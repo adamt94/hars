@@ -419,25 +419,30 @@ cargo build --release --locked
 
 # The Home Assistant web UI, the release the Dockerfile pins
 curl -fsSLO https://files.pythonhosted.org/packages/b0/2d/af298b8e695296360b91bf5d732618bd6fc87b9e61b3db84fa22bbd029ec/home_assistant_frontend-20260527.4-py3-none-any.whl
-echo "a85e6dbb007962a157bcd6b5c1ce98ed8872f966732773e4b6008444d1b10e18  home_assistant_frontend-20260527.4-py3-none-any.whl" | shasum -a 256 -c -
-unzip -q home_assistant_frontend-20260527.4-py3-none-any.whl 'hass_frontend/*' -d .
-python3 scripts/patch_frontend_map.py hass_frontend
+echo "a85e6dbb007962a157bcd6b5c1ce98ed8872f966732773e4b6008444d1b10e18  home_assistant_frontend-20260527.4-py3-none-any.whl" | shasum -a 256 -c - &&
+  rm -rf hass_frontend &&
+  unzip -q home_assistant_frontend-20260527.4-py3-none-any.whl 'hass_frontend/*' -d . &&
+  python3 scripts/patch_frontend_map.py hass_frontend
 
 HARS_CONFIG=./config HARS_FRONTEND=./hass_frontend ./target/release/hars
 ```
 
-The build takes a few minutes the first time. The last step points the
-web UI's maps at hars's own map tiles. When the log says
-`hars listening on http://0.0.0.0:8123`, open `http://localhost:8123` and
-follow the [first-time setup](../README.md#first-time-setup). Your data is in
+The build takes a few minutes the first time. The download stops if the
+checksum doesn't match. `patch_frontend_map.py` points the web UI's maps at
+hars's own map tiles. When the log says
+`hars listening on http://0.0.0.0:8123`, open `http://localhost:8123` (or
+your Mac's address from another device) and follow the screens to create
+your login and set your home's location. Your data is in
 `config` in the `hars` folder. hars runs until you close Terminal or press
 Ctrl-C, which stops it cleanly.
 
-- **Another port:** `HARS_BIND=0.0.0.0:8124` before the last command.
+- **Another port:** put it on the same line as the start command:
+  `HARS_BIND=0.0.0.0:8124 HARS_CONFIG=./config HARS_FRONTEND=./hass_frontend ./target/release/hars`.
 - **Bring your Home Assistant:** before the first start, run
   `HARS_CONFIG=./config ./target/release/hars import /path/to/ha-copy --dry-run`,
   then the same without `--dry-run` ([what it does](#importing-by-hand)).
 - **Upgrade:** stop hars, then `git pull && cargo build --release --locked`
   and start it again. If the pinned frontend changed (the
-  [Dockerfile](../Dockerfile)'s `FRONTEND_VERSION`), download it again as
-  above.
+  [Dockerfile](../Dockerfile)'s `FRONTEND_VERSION`), run the download
+  lines again with the new version and checksum from the Dockerfile; they
+  replace the old `hass_frontend` folder.
