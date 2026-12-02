@@ -396,7 +396,48 @@ them up to date, and copy it again.
   HARS_CONFIG=./config ./target/release/hars
   ```
 
-  Add `HARS_FRONTEND=./frontend` (copied from the image above) to serve the
-  Home Assistant web UI as well. Running natively on macOS talks directly to
-  your Mac's network, without Docker's VM limit. See
+  Add `HARS_FRONTEND=` and the path of an unpacked frontend folder to serve
+  the Home Assistant web UI as well. Copy it from the image as above, or
+  download it as the next section does. See
   [CONTRIBUTING.md](../CONTRIBUTING.md) for development commands and tests.
+
+## Natively on macOS (without Docker)
+
+hars builds and runs straight on a Mac (Apple Silicon or Intel). No Docker
+or OrbStack is needed. It uses your Mac's own network, so finding devices
+on your LAN works, as it does on Linux, and a LIFX bulb that changes IP
+address is still found. Unlike the installer, nothing restarts hars after a
+crash or a reboot, and you upgrade it yourself.
+
+You need Rust ([rustup](https://rustup.rs)), `git` (the Xcode command line
+tools: `xcode-select --install`) and `python3` (it comes with those tools).
+In **Terminal**:
+
+```sh
+git clone https://github.com/adamt94/hars && cd hars
+cargo build --release --locked
+
+# The Home Assistant web UI, the release the Dockerfile pins
+curl -fsSLO https://files.pythonhosted.org/packages/b0/2d/af298b8e695296360b91bf5d732618bd6fc87b9e61b3db84fa22bbd029ec/home_assistant_frontend-20260527.4-py3-none-any.whl
+echo "a85e6dbb007962a157bcd6b5c1ce98ed8872f966732773e4b6008444d1b10e18  home_assistant_frontend-20260527.4-py3-none-any.whl" | shasum -a 256 -c -
+unzip -q home_assistant_frontend-20260527.4-py3-none-any.whl 'hass_frontend/*' -d .
+python3 scripts/patch_frontend_map.py hass_frontend
+
+HARS_CONFIG=./config HARS_FRONTEND=./hass_frontend ./target/release/hars
+```
+
+The build takes a few minutes the first time. The last step points the
+web UI's maps at hars's own map tiles. When the log says
+`hars listening on http://0.0.0.0:8123`, open `http://localhost:8123` and
+follow the [first-time setup](../README.md#first-time-setup). Your data is in
+`config` in the `hars` folder. hars runs until you close Terminal or press
+Ctrl-C, which stops it cleanly.
+
+- **Another port:** `HARS_BIND=0.0.0.0:8124` before the last command.
+- **Bring your Home Assistant:** before the first start, run
+  `HARS_CONFIG=./config ./target/release/hars import /path/to/ha-copy --dry-run`,
+  then the same without `--dry-run` ([what it does](#importing-by-hand)).
+- **Upgrade:** stop hars, then `git pull && cargo build --release --locked`
+  and start it again. If the pinned frontend changed (the
+  [Dockerfile](../Dockerfile)'s `FRONTEND_VERSION`), download it again as
+  above.
