@@ -13,7 +13,7 @@ class NativeFrontendPinTests(unittest.TestCase):
         pin = dict(re.findall(r"^ARG (FRONTEND_\w+)=(\S+)$", dockerfile, re.M))
         url = pin["FRONTEND_URL"].replace("${FRONTEND_VERSION}", pin["FRONTEND_VERSION"])
         wheel = url.rsplit("/", 1)[1]
-        self.assertIn(f"curl -fsSLO {url}\n", doc)
+        self.assertIn(f"\ncurl -fsSLO {url}\n", doc)
         self.assertIn(f"{pin['FRONTEND_SHA256']}  {wheel}", doc)
         self.assertIn(f"unzip -q {wheel} ", doc)
 
