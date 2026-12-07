@@ -1105,7 +1105,7 @@ fn a_2026_7_install_runs() {
     edit_store(&dest, "core.config_entries", |store| {
         for entry in store["data"]["entries"].as_array_mut().unwrap() {
             let domain = entry["domain"].as_str().unwrap();
-            if ["met", "hue", "lifx", "switchbot_cloud", "mqtt"].contains(&domain) {
+            if ["met", "hue", "lifx", "switchbot_cloud", "mqtt", "esphome"].contains(&domain) {
                 entry["disabled_by"] = json!("user");
             }
         }
@@ -2416,7 +2416,7 @@ fn a_2026_11_install_runs() {
     edit_store(&dest, "core.config_entries", |store| {
         for entry in store["data"]["entries"].as_array_mut().unwrap() {
             let domain = entry["domain"].as_str().unwrap();
-            if ["met", "hue", "lifx", "switchbot_cloud", "mqtt"].contains(&domain) {
+            if ["met", "hue", "lifx", "switchbot_cloud", "mqtt", "esphome"].contains(&domain) {
                 entry["disabled_by"] = json!("user");
             }
         }
@@ -3813,5 +3813,79 @@ fn mqtt_entries_of_every_version_2026_6_1_writes_import() {
             .unwrap()
             .clone();
         assert_eq!(mqtt["supported"], true, "{version}.{minor}");
+    }
+}
+
+/// An `esphome` entry at version 1.1 (as HA 2026.6.1 writes it) imports as
+/// supported; a newer major or minor version is refused.
+#[test]
+fn esphome_entry_imports_and_refuses_newer_version() {
+    let make_entry = |version: u64, minor: u64| {
+        json!({
+            "created_at": "2026-06-01T00:00:00.000000+00:00",
+            "data": {
+                "host": "192.0.2.50",
+                "port": 6053,
+                "password": "",
+                "noise_psk": "",
+                "device_name": "hall-node"
+            },
+            "disabled_by": null,
+            "discovery_keys": {},
+            "domain": "esphome",
+            "entry_id": "01J0000000000000000ESPHOME",
+            "minor_version": minor,
+            "modified_at": "2026-06-01T00:00:00.000000+00:00",
+            "options": {"allow_service_calls": false},
+            "pref_disable_new_entities": false,
+            "pref_disable_polling": false,
+            "source": "user",
+            "subentries": [],
+            "title": "Hall Node",
+            "unique_id": "aa:bb:cc:dd:ee:50",
+            "version": version
+        })
+    };
+
+    // 1.1 imports as supported
+    let src = temp("esphome-1.1");
+    let dest = temp("esphome-1.1-dest");
+    release("2026.6.1", &src, &[]);
+    edit_store(&src, "core.config_entries", |s| {
+        s["data"]["entries"]
+            .as_array_mut()
+            .unwrap()
+            .push(make_entry(1, 1));
+    });
+    let out = hars(&dest, &["import", src.to_str().unwrap()]);
+    assert!(out.status.success(), "{out:?}");
+    let report = read_json(&dest.join("import-report.json"));
+    let esp = report["config_entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["domain"] == "esphome")
+        .unwrap()
+        .clone();
+    assert_eq!(esp["supported"], true);
+
+    // 2.1 and 1.2 are refused
+    for (v, m) in [(2, 1), (1, 2)] {
+        let src = temp(&format!("esphome-{v}.{m}"));
+        let dest = temp(&format!("esphome-{v}.{m}-dest"));
+        release("2026.6.1", &src, &[]);
+        edit_store(&src, "core.config_entries", |s| {
+            s["data"]["entries"]
+                .as_array_mut()
+                .unwrap()
+                .push(make_entry(v, m));
+        });
+        let out = hars(&dest, &["import", src.to_str().unwrap()]);
+        assert!(!out.status.success(), "expected {v}.{m} to be refused");
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            stderr.contains("the esphome integration's config entry"),
+            "unexpected stderr for {v}.{m}: {stderr}"
+        );
     }
 }

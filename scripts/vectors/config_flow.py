@@ -69,7 +69,7 @@ CLIENT = "http://127.0.0.1:8123/"
 FLOW = "/api/config/config_entries/flow"
 ENTRY = "/api/config/config_entries/entry"
 # The integrations hars runs: what the vectors keep of HA's long lists.
-KNOWN = ["hue", "lifx", "met", "mobile_app", "sun", "switchbot_cloud"]
+KNOWN = ["esphome", "hue", "lifx", "met", "mobile_app", "sun", "switchbot_cloud"]
 BOT, HUB = "AABBCC000001", "AABBCC000002"
 GOOD = {"api_token": "token-one", "api_key": "secret-one"}
 OTHER = {"api_token": "token-two", "api_key": "secret-two"}

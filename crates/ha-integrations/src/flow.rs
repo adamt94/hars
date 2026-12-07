@@ -73,6 +73,7 @@ pub const EXPIRES: Duration = Duration::from_secs(60 * 60);
 
 /// The flow handlers, by domain (`HANDLERS` in `config_entries.py`).
 pub const HANDLERS: &[&Handler] = &[
+    &crate::esphome::config_flow::HANDLER,
     &crate::hue::config_flow::HANDLER,
     &crate::lifx::config_flow::HANDLER,
     &switchbot_cloud::config_flow::HANDLER,
@@ -199,6 +200,42 @@ impl Cx<'_> {
         Some(Step::abort("already_configured"))
     }
 
+    /// `_abort_if_unique_id_configured(updates=updates)` returning the existing
+    /// entry's title when already configured (for flows like `esphome` that
+    /// include the title in abort `description_placeholders`).
+    pub fn abort_if_unique_id_configured_updating_map(
+        &mut self,
+        updates: Map<String, Value>,
+    ) -> Option<String> {
+        let unique_id = self.unique_id.as_deref()?;
+        let entry = self.entries.find_unique(self.domain, unique_id)?;
+        let entry_id = entry.get("entry_id").and_then(Value::as_str)?.to_owned();
+        let mut data = entry
+            .get("data")
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
+        for (k, v) in updates {
+            data.insert(k, v);
+        }
+        let state = self.entries.runtime(&entry_id).map(|r| r.state);
+        if self.entries.update_data(&entry_id, data)
+            && matches!(state, Some(EntryState::Loaded | EntryState::SetupRetry))
+        {
+            *self.reload = Some(entry_id);
+        }
+        if crate::config_entries::ignored(&entry) {
+            return None;
+        }
+        Some(
+            entry
+                .get("title")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+        )
+    }
+
     /// `_abort_if_unique_id_configured`: the abort, if an entry of this
     /// integration has the flow's unique id. An ignored entry is not in
     /// the way of a flow the user started.
@@ -211,6 +248,22 @@ impl Cx<'_> {
     }
 }
 
+/// A form field's default value (`vol.Optional(name, default=…)`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DefaultVal {
+    Str(Cow<'static, str>),
+    Int(i64),
+}
+
+impl DefaultVal {
+    fn to_value(&self) -> Value {
+        match self {
+            Self::Str(s) => Value::String(s.as_ref().to_owned()),
+            Self::Int(n) => json!(n),
+        }
+    }
+}
+
 /// A form's field: a key of its `vol.Schema` and what it accepts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Field {
@@ -219,7 +272,7 @@ pub struct Field {
     pub required: bool,
     pub kind: Kind,
     /// `vol.Optional(name, default=…)`: what a form sent without it gets.
-    pub default: Option<Cow<'static, str>>,
+    pub default: Option<DefaultVal>,
 }
 
 /// What a field accepts. A flow that needs a choice (`vol.In`) adds its
@@ -228,6 +281,8 @@ pub struct Field {
 pub enum Kind {
     /// `str`.
     Str,
+    /// `int` within `min..=max` (e.g. `cv.port`: `1..=65535`).
+    IntRange { min: i64, max: i64 },
     /// `vol.In({value: label, ...})`: one of the values, shown by label.
     Select(Vec<(String, String)>),
 }
@@ -254,7 +309,17 @@ impl Field {
             name: Cow::Borrowed(name),
             required: false,
             kind: Kind::Str,
-            default: Some(Cow::Borrowed(default)),
+            default: Some(DefaultVal::Str(Cow::Borrowed(default))),
+        }
+    }
+
+    /// `vol.Optional(name, default=default): vol.All(int, vol.Range(min, max))`.
+    pub const fn optional_int_range(name: &'static str, default: i64, min: i64, max: i64) -> Self {
+        Self {
+            name: Cow::Borrowed(name),
+            required: false,
+            kind: Kind::IntRange { min, max },
+            default: Some(DefaultVal::Int(default)),
         }
     }
 
@@ -262,6 +327,9 @@ impl Field {
     fn json(&self) -> Value {
         let mut field = match &self.kind {
             Kind::Str => json!({"type": "string", "name": self.name, "required": self.required}),
+            Kind::IntRange { .. } => {
+                json!({"type": "integer", "name": self.name, "required": self.required})
+            }
             Kind::Select(options) => {
                 let options: Vec<Value> = options.iter().map(|(v, l)| json!([v, l])).collect();
                 json!({"type": "select", "options": options, "name": self.name,
@@ -272,7 +340,7 @@ impl Field {
             field["optional"] = json!(true);
         }
         if let Some(default) = &self.default {
-            field["default"] = json!(default);
+            field["default"] = default.to_value();
         }
         field
     }
@@ -282,6 +350,22 @@ impl Field {
         match &self.kind {
             Kind::Str if value.is_string() => Ok(()),
             Kind::Str => Err("expected str".into()),
+            Kind::IntRange { min, max } => {
+                let n = if let Some(n) = value.as_i64() {
+                    i128::from(n)
+                } else if let Some(u) = value.as_u64() {
+                    i128::from(u)
+                } else {
+                    return Err("expected int".into());
+                };
+                if n < i128::from(*min) {
+                    Err(format!("value must be at least {min}"))
+                } else if n > i128::from(*max) {
+                    Err(format!("value must be at most {max}"))
+                } else {
+                    Ok(())
+                }
+            }
             Kind::Select(options) => {
                 if let Some(v) = value.as_str()
                     && options.iter().any(|(option, _)| option == v)
@@ -338,7 +422,7 @@ fn validate(
             continue;
         }
         if let Some(default) = &field.default {
-            values.insert(field.name.as_ref().into(), json!(default));
+            values.insert(field.name.as_ref().into(), default.to_value());
         } else if field.required {
             errors.insert(
                 field.name.as_ref().into(),
@@ -374,9 +458,11 @@ pub enum Step {
     CreateEntry {
         title: String,
         data: Map<String, Value>,
+        options: Option<Map<String, Value>>,
     },
     Abort {
         reason: Cow<'static, str>,
+        description_placeholders: Option<Map<String, Value>>,
     },
 }
 
@@ -400,6 +486,7 @@ impl Step {
     pub fn abort(reason: &'static str) -> Self {
         Self::Abort {
             reason: Cow::Borrowed(reason),
+            description_placeholders: None,
         }
     }
 }
@@ -431,6 +518,7 @@ pub enum FlowResult {
         flow_id: String,
         handler: Cow<'static, str>,
         reason: Cow<'static, str>,
+        description_placeholders: Option<Map<String, Value>>,
     },
 }
 
@@ -829,10 +917,14 @@ impl Manager {
             let this = self.clone();
             tokio::spawn(async move { this.reload(&entry_id).await });
         }
-        let abort = |reason: Cow<'static, str>| FlowResult::Abort {
-            flow_id: flow_id.to_owned(),
-            handler: domain.clone(),
-            reason,
+        let abort = |reason: Cow<'static, str>,
+                     description_placeholders: Option<Map<String, Value>>| {
+            FlowResult::Abort {
+                flow_id: flow_id.to_owned(),
+                handler: domain.clone(),
+                reason,
+                description_placeholders,
+            }
         };
         // Held from adding an entry until its task can be found and
         // stopped, so a removal comes before both or after both.
@@ -846,11 +938,14 @@ impl Manager {
                 // Deleted while the step ran: `UnknownFlow`, unless the
                 // step aborted anyway.
                 return match step {
-                    Step::Abort { reason } => Ok(abort(reason)),
+                    Step::Abort {
+                        reason,
+                        description_placeholders,
+                    } => Ok(abort(reason, description_placeholders)),
                     _ => Err(Error::UnknownFlow),
                 };
             };
-            let (title, data) = match step {
+            let (title, data, options) = match step {
                 Step::Form {
                     step_id,
                     schema,
@@ -870,11 +965,18 @@ impl Manager {
                         description_placeholders,
                     });
                 }
-                Step::Abort { reason } => {
+                Step::Abort {
+                    reason,
+                    description_placeholders,
+                } => {
                     remove(&mut flows, i);
-                    return Ok(abort(reason));
+                    return Ok(abort(reason, description_placeholders));
                 }
-                Step::CreateEntry { title, data } => (title, data),
+                Step::CreateEntry {
+                    title,
+                    data,
+                    options,
+                } => (title, data, options),
             };
             // `async_finish_flow`, as far as adding the entry, in one go so
             // two flows can't both add the same account.
@@ -892,7 +994,7 @@ impl Manager {
                             replaced = self.entries.take(id);
                         }
                     }
-                    Some(_) => return Ok(abort(Cow::Borrowed("already_configured"))),
+                    Some(_) => return Ok(abort(Cow::Borrowed("already_configured"), None)),
                     None => {}
                 }
                 // The handler's other flows for the same thing end.
@@ -908,6 +1010,9 @@ impl Manager {
                 unique_id.as_deref(),
                 data,
             );
+            if let Some(opts) = options {
+                entry.insert("options".into(), Value::Object(opts));
+            }
             entry.insert("version".into(), json!(version));
             entry.insert("minor_version".into(), json!(minor_version));
             self.entries.add_tracked(entry.clone());
@@ -1022,6 +1127,22 @@ impl Manager {
                     crate::spawn_lifx(&self.components, entry.clone(), &self.endpoints, status)
                 }),
                 crate::lifx::COMPONENTS
+                    .iter()
+                    .copied()
+                    .map(Cow::Borrowed)
+                    .collect(),
+            ),
+            Some(crate::esphome::DOMAIN) => (
+                Running::start_told(entry_id, status, attempted, |status| {
+                    crate::spawn_esphome(
+                        &self.components,
+                        entry.clone(),
+                        Some(self.entries.clone()),
+                        &self.endpoints,
+                        status,
+                    )
+                }),
+                crate::esphome::COMPONENTS
                     .iter()
                     .copied()
                     .map(Cow::Borrowed)

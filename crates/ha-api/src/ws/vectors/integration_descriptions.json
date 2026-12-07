@@ -15,6 +15,15 @@
   "helper": {}
  },
  "known": {
+  "esphome": {
+   "brand": null,
+   "description": {
+    "name": "ESPHome",
+    "integration_type": "device",
+    "config_flow": true,
+    "iot_class": "local_push"
+   }
+  },
   "hue": {
    "brand": "philips",
    "description": {

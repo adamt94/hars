@@ -64,6 +64,7 @@ impl Flow for SwitchBotFlow {
                     return Step::CreateEntry {
                         title: TITLE.into(),
                         data: input,
+                        options: None,
                     };
                 }
                 // `SwitchBotConnectionError`.

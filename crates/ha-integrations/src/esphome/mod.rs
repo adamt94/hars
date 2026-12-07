@@ -1,0 +1,402 @@
+//! The `esphome` integration (`components/esphome`), as HA 2026.6.1 runs it on
+//! `aioesphomeapi` 45.3.1: native TCP protocol (plaintext and
+//! `Noise_NNpsk0_25519_ChaChaPoly_SHA256`), UI config flow (`user`,
+//! `encryption_key`, `authenticate`), device and sub-device registration,
+//! entity platforms (`sensor`, `text_sensor`, `binary_sensor`, `switch`,
+//! `button`, `number`, `select`, `light`), keepalive pings, `GetTimeResponse`,
+//! and HA's reconnect backoff.
+//!
+//! Not yet: Bluetooth proxy, Assist satellite / voice assistant, Z-Wave /
+//! serial proxies, ESPHome dashboard key lookup, dynamic encryption key
+//! provisioning, user-defined ESPHome services, HA-to-ESPHome state/service
+//! forwarding, log streaming, zeroconf/mDNS-triggered fast reconnect, reauth /
+//! reconfigure / options flows, and the remaining entity platforms (`climate`,
+//! `cover`, `fan`, `lock`, `media_player`, `camera`, `event`, `update`,
+//! `text`, `date`, `time`, `datetime`, `valve`, `siren`, `water_heater`,
+//! `alarm_control_panel`).
+
+pub mod client;
+pub mod config_flow;
+pub mod entity;
+pub mod frame;
+pub mod noise;
+pub mod proto;
+pub mod register;
+#[cfg(test)]
+mod tests;
+
+use crate::components::Components;
+use crate::config_entries::{ConfigEntries, EntryState, Status};
+use client::{
+    ApiError, Command, ConnectParams, Dial, EXPECTED_DISCONNECT_COOLDOWN, KEEP_ALIVE_INTERVAL,
+    KEEP_ALIVE_TIMEOUT, Session,
+};
+use entity::NodeEntities;
+use ha_core::{CoreState, Hass, SetupGuard};
+use serde_json::{Map, Value};
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::sync::mpsc;
+use tokio::time::Instant;
+
+pub const DOMAIN: &str = "esphome";
+pub const DEFAULT_PORT: u16 = 6053;
+
+/// What a running `esphome` entry adds to `get_config`'s `components`.
+pub const COMPONENTS: &[&str] = &[
+    "esphome",
+    "sensor",
+    "binary_sensor",
+    "switch",
+    "button",
+    "light",
+    "number",
+    "select",
+];
+
+/// Bounded outbound command queue per ESPHome device (`PERF.md` rule 5).
+const COMMAND_QUEUE: usize = 64;
+
+/// Settings parsed from an `esphome` config entry (`core.config_entries`).
+#[derive(Debug, Clone)]
+pub struct Config {
+    pub entry_id: String,
+    pub title: String,
+    pub unique_id: Option<String>,
+    pub pref_disable_new: bool,
+    pub host: String,
+    pub port: u16,
+    pub password: String,
+    pub noise_psk: String,
+    pub device_name: Option<String>,
+}
+
+impl Config {
+    pub fn of(entry: &Map<String, Value>) -> Result<Self, String> {
+        let data = entry
+            .get("data")
+            .and_then(Value::as_object)
+            .ok_or_else(|| "missing data".to_owned())?;
+        let host = data
+            .get("host")
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| "missing host".to_owned())?
+            .to_owned();
+        let port = match data.get("port") {
+            None | Some(Value::Null) => DEFAULT_PORT,
+            Some(v) => v
+                .as_u64()
+                .and_then(|p| u16::try_from(p).ok())
+                .ok_or_else(|| format!("invalid port {v}"))?,
+        };
+        Ok(Self {
+            entry_id: entry
+                .get("entry_id")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+            title: entry
+                .get("title")
+                .and_then(Value::as_str)
+                .unwrap_or(&host)
+                .to_owned(),
+            unique_id: entry
+                .get("unique_id")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+            pref_disable_new: entry
+                .get("pref_disable_new_entities")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+            host,
+            port,
+            password: data
+                .get("password")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+            noise_psk: data
+                .get("noise_psk")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+            device_name: data
+                .get("device_name")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned),
+        })
+    }
+}
+
+pub(crate) fn is_stopping(hass: &Hass) -> bool {
+    matches!(
+        hass.core_state(),
+        CoreState::Stopping | CoreState::FinalWrite | CoreState::Stopped
+    )
+}
+
+/// `ReconnectLogic` backoff: `round(min(1.8 ** tries, 60.0))` seconds.
+pub fn reconnect_delay(tries: u32) -> Duration {
+    let exp = tries.min(10) as i32;
+    let secs = (1.8_f64.powi(exp)).min(60.0).round() as u64;
+    Duration::from_secs(secs)
+}
+
+/// Run an `esphome` entry until the runtime stops or the task is aborted
+/// (entry removal).
+pub async fn run(
+    components: Arc<Components>,
+    entry: Map<String, Value>,
+    entries: Option<Arc<ConfigEntries>>,
+    dial: Dial,
+    ready: SetupGuard,
+    status: Status,
+) {
+    let hass = components.hass().clone();
+    status.set(EntryState::SetupInProgress, None);
+    let mut cfg = match Config::of(&entry) {
+        Ok(c) => c,
+        Err(why) => {
+            tracing::error!("Invalid ESPHome entry: {why}");
+            status.set(EntryState::SetupError, None);
+            ready.done();
+            return;
+        }
+    };
+
+    let mut nodes = NodeEntities::new(
+        components.clone(),
+        cfg.entry_id.clone(),
+        cfg.title.clone(),
+        cfg.pref_disable_new,
+    );
+
+    // HA's `async_setup_entry` returns `True` right after starting `ReconnectLogic`,
+    // marking the entry `Loaded` while the background task connects and reconnects
+    // so an offline node never stalls server startup or automations.
+    status.set(EntryState::Loaded, None);
+    ready.done();
+    let mut tries: u32 = 0;
+
+    loop {
+        let params = ConnectParams {
+            host: &cfg.host,
+            port: cfg.port,
+            password: (!cfg.password.is_empty()).then_some(cfg.password.as_str()),
+            noise_psk: (!cfg.noise_psk.is_empty()).then_some(cfg.noise_psk.as_str()),
+            expected_name: None,
+            expected_mac: None,
+        };
+
+        let mut session = match Session::connect(&dial, &params, true).await {
+            Ok(s) => s,
+            Err(err) => {
+                tracing::info!(
+                    "esphome {}: connection failed: {err}",
+                    cfg.device_name.as_deref().unwrap_or(&cfg.host)
+                );
+                if err.is_auth_or_encryption_fatal() {
+                    tracing::error!(
+                        "esphome {}: authentication/encryption error ({err}); stopping reconnect",
+                        cfg.host
+                    );
+                    // Wait until aborted (entry removal or shutdown) so entities stay unregistered.
+                    std::future::pending::<()>().await;
+                }
+                tries = tries.saturating_add(1);
+                let wait = reconnect_delay(tries);
+                tokio::time::sleep_until(Instant::now() + wait).await;
+                continue;
+            }
+        };
+
+        let (device_info, entity_infos) = match session
+            .device_info_and_list_entities(Some(&hass))
+            .await
+        {
+            Ok(v) => v,
+            Err(err) => {
+                tracing::warn!("esphome {}: setup failed: {err}", cfg.host);
+                session.disconnect_gracefully().await;
+                drop(session);
+                if err.is_auth_or_encryption_fatal() {
+                    tracing::error!(
+                        "esphome {}: authentication/encryption error ({err}); stopping reconnect",
+                        cfg.host
+                    );
+                    std::future::pending::<()>().await;
+                }
+                tries = tries.saturating_add(1);
+                let wait = reconnect_delay(tries);
+                tokio::time::sleep_until(Instant::now() + wait).await;
+                continue;
+            }
+        };
+
+        // Check MAC identity against config entry's unique_id (manager.py lines 559-625).
+        let device_mac = ha_registry::format_mac(&device_info.mac_address);
+        if let Some(uid) = cfg.unique_id.as_deref()
+            && uid.contains(':')
+            && ha_registry::format_mac(uid) != device_mac
+        {
+            tracing::error!(
+                "Unexpected device found at {}; expected `{}` with mac address `{}`, found `{}` with mac address `{}`",
+                cfg.host,
+                cfg.device_name.as_deref().unwrap_or_default(),
+                uid,
+                device_info.name,
+                device_mac
+            );
+            session.disconnect_gracefully().await;
+            drop(session);
+            std::future::pending::<()>().await;
+            return;
+        }
+
+        // Persist updated device_name or missing unique_id, as HA's manager does.
+        if cfg.device_name.as_deref() != Some(device_info.name.as_str()) {
+            cfg.device_name = Some(device_info.name.clone());
+            if let Some(store) = &entries {
+                store.update(&cfg.entry_id, |e| {
+                    let mut changed = false;
+                    if let Some(data) = e.get_mut("data").and_then(Value::as_object_mut)
+                        && data.get("device_name").and_then(Value::as_str)
+                            != Some(device_info.name.as_str())
+                    {
+                        data.insert(
+                            "device_name".into(),
+                            Value::String(device_info.name.clone()),
+                        );
+                        changed = true;
+                    }
+                    if e.get("unique_id").is_none_or(Value::is_null) {
+                        e.insert("unique_id".into(), Value::String(device_mac.clone()));
+                        changed = true;
+                    }
+                    changed
+                });
+            }
+        }
+        if cfg.unique_id.is_none() {
+            cfg.unique_id = Some(device_mac);
+        }
+
+        tries = 0;
+        let (cmd_tx, mut cmd_rx) = mpsc::channel::<Command>(COMMAND_QUEUE);
+        nodes.on_connect(
+            &cfg.host,
+            session.api_version,
+            &device_info,
+            entity_infos,
+            cmd_tx,
+        );
+
+        if let Err(err) = session.subscribe_states().await {
+            tracing::warn!("esphome {}: subscribe_states failed: {err}", cfg.host);
+            nodes.on_disconnect(is_stopping(&hass));
+            session.disconnect_gracefully().await;
+            drop(session);
+            tries = 1;
+            tokio::time::sleep_until(Instant::now() + reconnect_delay(tries)).await;
+            continue;
+        }
+
+        // Steady-state event & keepalive loop (zero polling; sleeps until next
+        // socket frame, command, or 20 s keepalive deadline).
+        let disconnect_reason =
+            run_session_loop(&hass, &mut session, &mut nodes, &mut cmd_rx).await;
+        let expected = matches!(disconnect_reason, Err(ApiError::ExpectedDisconnect));
+        let auth_fatal = disconnect_reason
+            .as_ref()
+            .is_err_and(|e| e.is_auth_or_encryption_fatal());
+
+        nodes.on_disconnect(is_stopping(&hass));
+        if !expected && !matches!(disconnect_reason, Err(ApiError::Timeout(_))) {
+            session.disconnect_gracefully().await;
+        }
+        drop(session);
+
+        if is_stopping(&hass) {
+            return;
+        }
+        if auth_fatal {
+            tracing::error!("esphome {}: stopping reconnect after auth error", cfg.host);
+            std::future::pending::<()>().await;
+        }
+
+        let wait = if expected {
+            EXPECTED_DISCONNECT_COOLDOWN
+        } else {
+            Duration::ZERO
+        };
+        if !wait.is_zero() {
+            tokio::time::sleep_until(Instant::now() + wait).await;
+        }
+    }
+}
+
+async fn run_session_loop(
+    hass: &ha_core::Hass,
+    session: &mut Session,
+    nodes: &mut NodeEntities,
+    cmd_rx: &mut mpsc::Receiver<Command>,
+) -> Result<(), ApiError> {
+    let mut ping_due = Instant::now() + KEEP_ALIVE_INTERVAL;
+    let mut send_pending_ping = true;
+    let mut pong_deadline: Option<Instant> = None;
+
+    loop {
+        let next_timer = match pong_deadline {
+            Some(d) => d.min(ping_due),
+            None => ping_due,
+        };
+        let sleep = tokio::time::sleep_until(next_timer);
+        tokio::pin!(sleep);
+
+        enum LoopEvent {
+            Packet(Result<u32, ApiError>),
+            Cmd(Command),
+            Timer,
+        }
+
+        let ev = tokio::select! {
+            res = session.read_packet() => LoopEvent::Packet(res),
+            Some(cmd) = cmd_rx.recv() => LoopEvent::Cmd(cmd),
+            () = &mut sleep => LoopEvent::Timer,
+        };
+
+        match ev {
+            LoopEvent::Packet(Ok(mid)) => {
+                // Any valid message from the device resets keepalive timers,
+                // matching `aioesphomeapi/connection.py` lines 1102-1110.
+                pong_deadline = None;
+                send_pending_ping = false;
+                if let Some(st) = session.handle_packet(mid, hass).await? {
+                    nodes.on_state(st);
+                }
+            }
+            LoopEvent::Packet(Err(err)) => return Err(err),
+            LoopEvent::Cmd(cmd) => {
+                session.send_command(&cmd).await?;
+            }
+            LoopEvent::Timer => {
+                let now = Instant::now();
+                if pong_deadline.is_some_and(|d| now >= d) {
+                    return Err(ApiError::Timeout("PingResponse"));
+                }
+                if now >= ping_due {
+                    if send_pending_ping {
+                        session.send_ping().await?;
+                        if pong_deadline.is_none() {
+                            pong_deadline = Some(now + KEEP_ALIVE_TIMEOUT);
+                        }
+                    }
+                    send_pending_ping = true;
+                    ping_due = now + KEEP_ALIVE_INTERVAL;
+                }
+            }
+        }
+    }
+}

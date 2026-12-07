@@ -6,6 +6,7 @@ pub mod climate;
 pub mod components;
 pub mod config_entries;
 pub mod cover;
+pub mod esphome;
 pub mod fan;
 pub mod flow;
 pub mod hue;
@@ -48,6 +49,7 @@ pub const SUPPORTED: &[&str] = &[
     lifx::DOMAIN,
     mqtt::DOMAIN,
     tuya::DOMAIN,
+    esphome::DOMAIN,
 ];
 
 /// The config flow `VERSION` of every integration `hars` runs (and of
@@ -80,7 +82,7 @@ pub const USER_AGENT: &str = concat!(
 
 /// Where the integrations' services are: the real hosts, or stand-ins on
 /// 127.0.0.1 in tests.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Endpoints {
     /// The SwitchBot API's base URL ([`switchbot_cloud::api::HOST`]).
     pub switchbot: String,
@@ -98,6 +100,21 @@ pub struct Endpoints {
     /// `None`: Tuya's API is at the address its entry names. A base URL:
     /// every Tuya entry talks to it instead (tests).
     pub tuya: Option<String>,
+    /// How ESPHome devices are dialed (`esphome::client::tcp()` in production).
+    pub esphome: esphome::client::Dial,
+}
+
+impl std::fmt::Debug for Endpoints {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Endpoints")
+            .field("switchbot", &self.switchbot)
+            .field("hue_discovery", &self.hue_discovery)
+            .field("hue_discovery_timeout", &self.hue_discovery_timeout)
+            .field("hue_bridge", &self.hue_bridge)
+            .field("lifx", &self.lifx)
+            .field("tuya", &self.tuya)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Default for Endpoints {
@@ -109,6 +126,7 @@ impl Default for Endpoints {
             hue_bridge: None,
             lifx: lifx::Where::default(),
             tuya: None,
+            esphome: esphome::client::tcp(),
         }
     }
 }
@@ -270,6 +288,31 @@ pub(crate) fn spawn_mqtt(
     ))
 }
 
+/// Start an `esphome` entry: at start-up, or when a config flow has made it.
+pub(crate) fn spawn_esphome(
+    components: &Arc<components::Components>,
+    entry: Map<String, Value>,
+    store: Option<Arc<config_entries::ConfigEntries>>,
+    endpoints: &Endpoints,
+    status: config_entries::Status,
+) -> tokio::task::JoinHandle<()> {
+    let _ = (
+        components.switches(),
+        components.buttons(),
+        components.lights(),
+        components.numbers(),
+        components.selects(),
+    );
+    tokio::spawn(esphome::run(
+        components.clone(),
+        entry,
+        store,
+        endpoints.esphome.clone(),
+        components.hass().setup_guard(),
+        status,
+    ))
+}
+
 /// A fresh install (no `core.config_entries` file) gets the entries HA's
 /// default configuration imports at its first start: `sun`'s (`sun`'s
 /// `async_setup` runs its import flow when it has no entry). Saved like
@@ -416,6 +459,17 @@ pub fn start(
             spawn_mqtt(&components, entry, store.cloned(), status)
         }));
         running.extend(mqtt::COMPONENTS);
+    }
+    for entry in enabled(esphome::DOMAIN).cloned().collect::<Vec<_>>() {
+        let entry_id = field(&entry, "entry_id").unwrap_or_default();
+        let status = match store {
+            Some(store) => config_entries::Status::new(store.clone(), &entry_id),
+            None => config_entries::Status::none(),
+        };
+        tasks.push(Running::start(&entry_id, status, |status| {
+            spawn_esphome(&components, entry, store.cloned(), endpoints, status)
+        }));
+        running.extend(esphome::COMPONENTS);
     }
     running.sort_unstable();
     running.dedup();

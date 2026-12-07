@@ -1,0 +1,1288 @@
+//! Hand-rolled minimal protobuf wire codec and message types for the
+//! ESPHome Native API (`aioesphomeapi` 45.3.1 / `api.proto`).
+//!
+//! Covers the connection lifecycle (`Hello`, `Authentication`, `Ping`,
+//! `Disconnect`, `GetTime`, `DeviceInfo`, `ListEntities`, `SubscribeStates`)
+//! and the first-slice entity platforms (`sensor`, `text_sensor`,
+//! `binary_sensor`, `switch`, `button`, `number`, `select`, `light`).
+
+use std::fmt;
+
+/// ESPHome API message type IDs (`MESSAGE_TYPE_TO_PROTO` in `aioesphomeapi`).
+pub mod msg {
+    pub const HELLO_REQUEST: u32 = 1;
+    pub const HELLO_RESPONSE: u32 = 2;
+    pub const AUTHENTICATION_REQUEST: u32 = 3;
+    pub const AUTHENTICATION_RESPONSE: u32 = 4;
+    pub const DISCONNECT_REQUEST: u32 = 5;
+    pub const DISCONNECT_RESPONSE: u32 = 6;
+    pub const PING_REQUEST: u32 = 7;
+    pub const PING_RESPONSE: u32 = 8;
+    pub const DEVICE_INFO_REQUEST: u32 = 9;
+    pub const DEVICE_INFO_RESPONSE: u32 = 10;
+    pub const LIST_ENTITIES_REQUEST: u32 = 11;
+    pub const LIST_ENTITIES_BINARY_SENSOR_RESPONSE: u32 = 12;
+    pub const LIST_ENTITIES_LIGHT_RESPONSE: u32 = 15;
+    pub const LIST_ENTITIES_SENSOR_RESPONSE: u32 = 16;
+    pub const LIST_ENTITIES_SWITCH_RESPONSE: u32 = 17;
+    pub const LIST_ENTITIES_TEXT_SENSOR_RESPONSE: u32 = 18;
+    pub const LIST_ENTITIES_DONE_RESPONSE: u32 = 19;
+    pub const SUBSCRIBE_STATES_REQUEST: u32 = 20;
+    pub const BINARY_SENSOR_STATE_RESPONSE: u32 = 21;
+    pub const LIGHT_STATE_RESPONSE: u32 = 24;
+    pub const SENSOR_STATE_RESPONSE: u32 = 25;
+    pub const SWITCH_STATE_RESPONSE: u32 = 26;
+    pub const TEXT_SENSOR_STATE_RESPONSE: u32 = 27;
+    pub const LIGHT_COMMAND_REQUEST: u32 = 32;
+    pub const SWITCH_COMMAND_REQUEST: u32 = 33;
+    pub const GET_TIME_REQUEST: u32 = 36;
+    pub const GET_TIME_RESPONSE: u32 = 37;
+    pub const LIST_ENTITIES_NUMBER_RESPONSE: u32 = 49;
+    pub const NUMBER_STATE_RESPONSE: u32 = 50;
+    pub const NUMBER_COMMAND_REQUEST: u32 = 51;
+    pub const LIST_ENTITIES_SELECT_RESPONSE: u32 = 52;
+    pub const SELECT_STATE_RESPONSE: u32 = 53;
+    pub const SELECT_COMMAND_REQUEST: u32 = 54;
+    pub const LIST_ENTITIES_BUTTON_RESPONSE: u32 = 61;
+    pub const BUTTON_COMMAND_REQUEST: u32 = 62;
+}
+
+/// Wire decode error.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DecodeError(&'static str);
+
+impl fmt::Display for DecodeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.0)
+    }
+}
+
+impl std::error::Error for DecodeError {}
+
+/// Protobuf wire encoder writing into a reusable byte buffer.
+pub struct Encoder<'a> {
+    buf: &'a mut Vec<u8>,
+}
+
+impl<'a> Encoder<'a> {
+    pub fn new(buf: &'a mut Vec<u8>) -> Self {
+        Self { buf }
+    }
+
+    pub fn write_varint(&mut self, mut v: u64) {
+        loop {
+            let byte = (v & 0x7F) as u8;
+            v >>= 7;
+            if v != 0 {
+                self.buf.push(byte | 0x80);
+            } else {
+                self.buf.push(byte);
+                break;
+            }
+        }
+    }
+
+    fn tag(&mut self, field: u32, wire: u32) {
+        self.write_varint(u64::from((field << 3) | wire));
+    }
+
+    pub fn bool_field(&mut self, field: u32, v: bool) {
+        if v {
+            self.tag(field, 0);
+            self.buf.push(1);
+        }
+    }
+
+    pub fn u32_field(&mut self, field: u32, v: u32) {
+        if v != 0 {
+            self.tag(field, 0);
+            self.write_varint(u64::from(v));
+        }
+    }
+
+    pub fn fixed32_field(&mut self, field: u32, v: u32) {
+        if v != 0 {
+            self.tag(field, 5);
+            self.buf.extend_from_slice(&v.to_le_bytes());
+        }
+    }
+
+    pub fn f32_field(&mut self, field: u32, v: f32) {
+        if v != 0.0 || v.is_sign_negative() {
+            self.tag(field, 5);
+            self.buf.extend_from_slice(&v.to_bits().to_le_bytes());
+        }
+    }
+
+    pub fn str_field(&mut self, field: u32, s: &str) {
+        if !s.is_empty() {
+            self.tag(field, 2);
+            self.write_varint(s.len() as u64);
+            self.buf.extend_from_slice(s.as_bytes());
+        }
+    }
+}
+
+/// Protobuf wire decoder over a borrowed byte slice.
+pub struct Decoder<'a> {
+    data: &'a [u8],
+    pos: usize,
+}
+
+impl<'a> Decoder<'a> {
+    pub fn new(data: &'a [u8]) -> Self {
+        Self { data, pos: 0 }
+    }
+
+    pub fn is_eof(&self) -> bool {
+        self.pos >= self.data.len()
+    }
+
+    pub fn read_varint(&mut self) -> Result<u64, DecodeError> {
+        let mut res = 0u64;
+        let mut shift = 0u32;
+        while self.pos < self.data.len() {
+            let b = self.data[self.pos];
+            self.pos += 1;
+            if shift >= 64 {
+                return Err(DecodeError("varint overflow"));
+            }
+            if shift == 63 && b > 1 {
+                return Err(DecodeError("varint overflow"));
+            }
+            res |= u64::from(b & 0x7F) << shift;
+            if b & 0x80 == 0 {
+                return Ok(res);
+            }
+            shift += 7;
+        }
+        Err(DecodeError("truncated varint"))
+    }
+
+    pub fn next_tag(&mut self) -> Result<Option<(u32, u32)>, DecodeError> {
+        if self.is_eof() {
+            return Ok(None);
+        }
+        let tag = self.read_varint()?;
+        let field = u32::try_from(tag >> 3).map_err(|_| DecodeError("field number overflow"))?;
+        if field == 0 {
+            return Err(DecodeError("zero field number"));
+        }
+        let wire = (tag & 7) as u32;
+        Ok(Some((field, wire)))
+    }
+
+    pub fn read_fixed32(&mut self) -> Result<u32, DecodeError> {
+        if self.pos + 4 > self.data.len() {
+            return Err(DecodeError("truncated fixed32"));
+        }
+        let b: [u8; 4] = self.data[self.pos..self.pos + 4]
+            .try_into()
+            .expect("4 bytes");
+        self.pos += 4;
+        Ok(u32::from_le_bytes(b))
+    }
+
+    pub fn read_f32(&mut self) -> Result<f32, DecodeError> {
+        Ok(f32::from_bits(self.read_fixed32()?))
+    }
+
+    pub fn read_bytes(&mut self) -> Result<&'a [u8], DecodeError> {
+        let len =
+            usize::try_from(self.read_varint()?).map_err(|_| DecodeError("length overflow"))?;
+        if self
+            .pos
+            .checked_add(len)
+            .is_none_or(|e| e > self.data.len())
+        {
+            return Err(DecodeError("truncated length-delimited field"));
+        }
+        let slice = &self.data[self.pos..self.pos + len];
+        self.pos += len;
+        Ok(slice)
+    }
+
+    pub fn read_string(&mut self) -> Result<String, DecodeError> {
+        let bytes = self.read_bytes()?;
+        Ok(String::from_utf8_lossy(bytes).into_owned())
+    }
+
+    pub fn read_bool(&mut self) -> Result<bool, DecodeError> {
+        Ok(self.read_varint()? != 0)
+    }
+
+    pub fn read_u32(&mut self) -> Result<u32, DecodeError> {
+        Ok(self.read_varint()? as u32)
+    }
+
+    pub fn read_i32(&mut self) -> Result<i32, DecodeError> {
+        Ok(self.read_varint()? as i32)
+    }
+
+    pub fn skip(&mut self, wire: u32) -> Result<(), DecodeError> {
+        match wire {
+            0 => {
+                self.read_varint()?;
+                Ok(())
+            }
+            1 => {
+                if self.pos + 8 > self.data.len() {
+                    return Err(DecodeError("truncated fixed64"));
+                }
+                self.pos += 8;
+                Ok(())
+            }
+            2 => {
+                self.read_bytes()?;
+                Ok(())
+            }
+            5 => {
+                self.read_fixed32()?;
+                Ok(())
+            }
+            _ => Err(DecodeError("unsupported wire type")),
+        }
+    }
+
+    /// Read a packed or unpacked repeated varint (`u32`).
+    pub fn read_packed_u32(&mut self, wire: u32, out: &mut Vec<u32>) -> Result<(), DecodeError> {
+        match wire {
+            0 => out.push(self.read_u32()?),
+            2 => {
+                let slice = self.read_bytes()?;
+                let mut sub = Decoder::new(slice);
+                while !sub.is_eof() {
+                    out.push(sub.read_u32()?);
+                }
+            }
+            _ => self.skip(wire)?,
+        }
+        Ok(())
+    }
+}
+
+/// Encode a `u32` as a protobuf varuint into `out` (used by plaintext framing).
+pub fn push_varuint(out: &mut Vec<u8>, mut v: u32) {
+    loop {
+        let b = (v & 0x7F) as u8;
+        v >>= 7;
+        if v != 0 {
+            out.push(b | 0x80);
+        } else {
+            out.push(b);
+            break;
+        }
+    }
+}
+
+// --------------------------------------------------------------- handshake & control
+
+pub fn encode_hello_request(buf: &mut Vec<u8>, client_info: &str, major: u32, minor: u32) {
+    buf.clear();
+    let mut enc = Encoder::new(buf);
+    enc.str_field(1, client_info);
+    enc.u32_field(2, major);
+    enc.u32_field(3, minor);
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct HelloResponse {
+    pub api_version_major: u32,
+    pub api_version_minor: u32,
+    pub server_info: String,
+    pub name: String,
+}
+
+impl HelloResponse {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 0) => out.api_version_major = d.read_u32()?,
+                (2, 0) => out.api_version_minor = d.read_u32()?,
+                (3, 2) => out.server_info = d.read_string()?,
+                (4, 2) => out.name = d.read_string()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
+pub fn encode_auth_request(buf: &mut Vec<u8>, password: &str) {
+    buf.clear();
+    let mut enc = Encoder::new(buf);
+    enc.str_field(1, password);
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct AuthenticationResponse {
+    pub invalid_password: bool,
+}
+
+impl AuthenticationResponse {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 0) => out.invalid_password = d.read_bool()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
+pub fn encode_get_time_response(buf: &mut Vec<u8>, epoch_seconds: u32, timezone: &str) {
+    buf.clear();
+    let mut enc = Encoder::new(buf);
+    enc.fixed32_field(1, epoch_seconds);
+    enc.str_field(2, timezone);
+}
+
+// --------------------------------------------------------------- device info
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AreaInfo {
+    pub area_id: u32,
+    pub name: String,
+}
+
+impl AreaInfo {
+    fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 0) => out.area_id = d.read_u32()?,
+                (2, 2) => out.name = d.read_string()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SubDeviceInfo {
+    pub device_id: u32,
+    pub name: String,
+    pub area_id: u32,
+}
+
+impl SubDeviceInfo {
+    fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 0) => out.device_id = d.read_u32()?,
+                (2, 2) => out.name = d.read_string()?,
+                (3, 0) => out.area_id = d.read_u32()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DeviceInfoResponse {
+    pub uses_password: bool,
+    pub name: String,
+    pub mac_address: String,
+    pub esphome_version: String,
+    pub compilation_time: String,
+    pub model: String,
+    pub has_deep_sleep: bool,
+    pub project_name: String,
+    pub project_version: String,
+    pub webserver_port: u32,
+    pub manufacturer: String,
+    pub friendly_name: String,
+    pub suggested_area: String,
+    pub bluetooth_mac_address: String,
+    pub api_encryption_supported: bool,
+    pub devices: Vec<SubDeviceInfo>,
+    pub areas: Vec<AreaInfo>,
+    pub area: Option<AreaInfo>,
+}
+
+impl DeviceInfoResponse {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 0) => out.uses_password = d.read_bool()?,
+                (2, 2) => out.name = d.read_string()?,
+                (3, 2) => out.mac_address = d.read_string()?,
+                (4, 2) => out.esphome_version = d.read_string()?,
+                (5, 2) => out.compilation_time = d.read_string()?,
+                (6, 2) => out.model = d.read_string()?,
+                (7, 0) => out.has_deep_sleep = d.read_bool()?,
+                (8, 2) => out.project_name = d.read_string()?,
+                (9, 2) => out.project_version = d.read_string()?,
+                (10, 0) => out.webserver_port = d.read_u32()?,
+                (12, 2) => out.manufacturer = d.read_string()?,
+                (13, 2) => out.friendly_name = d.read_string()?,
+                (16, 2) => out.suggested_area = d.read_string()?,
+                (18, 2) => out.bluetooth_mac_address = d.read_string()?,
+                (19, 0) => out.api_encryption_supported = d.read_bool()?,
+                (20, 2) => out.devices.push(SubDeviceInfo::decode(d.read_bytes()?)?),
+                (21, 2) => out.areas.push(AreaInfo::decode(d.read_bytes()?)?),
+                (22, 2) => out.area = Some(AreaInfo::decode(d.read_bytes()?)?),
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
+// --------------------------------------------------------------- entity static info
+
+/// `EntityCategory` enum in `api.proto`.
+pub fn entity_category_str(raw: u32) -> Option<&'static str> {
+    match raw {
+        1 => Some("config"),
+        2 => Some("diagnostic"),
+        _ => None,
+    }
+}
+
+/// `SensorStateClass` enum in `api.proto` + `legacy_last_reset_type == AUTO (2)`.
+pub fn sensor_state_class_str(state_class: u32, legacy_last_reset: u32) -> Option<&'static str> {
+    if state_class == 1 && legacy_last_reset == 2 {
+        return Some("total_increasing");
+    }
+    match state_class {
+        1 => Some("measurement"),
+        2 => Some("total_increasing"),
+        3 => Some("total"),
+        4 => Some("measurement_angle"),
+        _ => None,
+    }
+}
+
+/// `NumberMode` enum in `api.proto`.
+pub fn number_mode_str(raw: u32) -> &'static str {
+    match raw {
+        1 => "box",
+        2 => "slider",
+        _ => "auto",
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SensorInfo {
+    pub object_id: String,
+    pub key: u32,
+    pub name: String,
+    pub icon: String,
+    pub unit_of_measurement: String,
+    pub accuracy_decimals: i32,
+    pub force_update: bool,
+    pub device_class: String,
+    pub state_class: u32,
+    pub legacy_last_reset_type: u32,
+    pub disabled_by_default: bool,
+    pub entity_category: u32,
+    pub device_id: u32,
+}
+
+impl SensorInfo {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 2) => out.object_id = d.read_string()?,
+                (2, 5) => out.key = d.read_fixed32()?,
+                (3, 2) => out.name = d.read_string()?,
+                (5, 2) => out.icon = d.read_string()?,
+                (6, 2) => out.unit_of_measurement = d.read_string()?,
+                (7, 0) => out.accuracy_decimals = d.read_i32()?,
+                (8, 0) => out.force_update = d.read_bool()?,
+                (9, 2) => out.device_class = d.read_string()?,
+                (10, 0) => out.state_class = d.read_u32()?,
+                (11, 0) => out.legacy_last_reset_type = d.read_u32()?,
+                (12, 0) => out.disabled_by_default = d.read_bool()?,
+                (13, 0) => out.entity_category = d.read_u32()?,
+                (14, 0) => out.device_id = d.read_u32()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TextSensorInfo {
+    pub object_id: String,
+    pub key: u32,
+    pub name: String,
+    pub icon: String,
+    pub disabled_by_default: bool,
+    pub entity_category: u32,
+    pub device_class: String,
+    pub device_id: u32,
+}
+
+impl TextSensorInfo {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 2) => out.object_id = d.read_string()?,
+                (2, 5) => out.key = d.read_fixed32()?,
+                (3, 2) => out.name = d.read_string()?,
+                (5, 2) => out.icon = d.read_string()?,
+                (6, 0) => out.disabled_by_default = d.read_bool()?,
+                (7, 0) => out.entity_category = d.read_u32()?,
+                (8, 2) => out.device_class = d.read_string()?,
+                (9, 0) => out.device_id = d.read_u32()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BinarySensorInfo {
+    pub object_id: String,
+    pub key: u32,
+    pub name: String,
+    pub device_class: String,
+    pub is_status_binary_sensor: bool,
+    pub disabled_by_default: bool,
+    pub icon: String,
+    pub entity_category: u32,
+    pub device_id: u32,
+}
+
+impl BinarySensorInfo {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 2) => out.object_id = d.read_string()?,
+                (2, 5) => out.key = d.read_fixed32()?,
+                (3, 2) => out.name = d.read_string()?,
+                (5, 2) => out.device_class = d.read_string()?,
+                (6, 0) => out.is_status_binary_sensor = d.read_bool()?,
+                (7, 0) => out.disabled_by_default = d.read_bool()?,
+                (8, 2) => out.icon = d.read_string()?,
+                (9, 0) => out.entity_category = d.read_u32()?,
+                (10, 0) => out.device_id = d.read_u32()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SwitchInfo {
+    pub object_id: String,
+    pub key: u32,
+    pub name: String,
+    pub icon: String,
+    pub assumed_state: bool,
+    pub disabled_by_default: bool,
+    pub entity_category: u32,
+    pub device_class: String,
+    pub device_id: u32,
+}
+
+impl SwitchInfo {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 2) => out.object_id = d.read_string()?,
+                (2, 5) => out.key = d.read_fixed32()?,
+                (3, 2) => out.name = d.read_string()?,
+                (5, 2) => out.icon = d.read_string()?,
+                (6, 0) => out.assumed_state = d.read_bool()?,
+                (7, 0) => out.disabled_by_default = d.read_bool()?,
+                (8, 0) => out.entity_category = d.read_u32()?,
+                (9, 2) => out.device_class = d.read_string()?,
+                (10, 0) => out.device_id = d.read_u32()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ButtonInfo {
+    pub object_id: String,
+    pub key: u32,
+    pub name: String,
+    pub icon: String,
+    pub disabled_by_default: bool,
+    pub entity_category: u32,
+    pub device_class: String,
+    pub device_id: u32,
+}
+
+impl ButtonInfo {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 2) => out.object_id = d.read_string()?,
+                (2, 5) => out.key = d.read_fixed32()?,
+                (3, 2) => out.name = d.read_string()?,
+                (5, 2) => out.icon = d.read_string()?,
+                (6, 0) => out.disabled_by_default = d.read_bool()?,
+                (7, 0) => out.entity_category = d.read_u32()?,
+                (8, 2) => out.device_class = d.read_string()?,
+                (9, 0) => out.device_id = d.read_u32()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct NumberInfo {
+    pub object_id: String,
+    pub key: u32,
+    pub name: String,
+    pub icon: String,
+    pub min_value: f32,
+    pub max_value: f32,
+    pub step: f32,
+    pub disabled_by_default: bool,
+    pub entity_category: u32,
+    pub unit_of_measurement: String,
+    pub mode: u32,
+    pub device_class: String,
+    pub device_id: u32,
+}
+
+impl NumberInfo {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 2) => out.object_id = d.read_string()?,
+                (2, 5) => out.key = d.read_fixed32()?,
+                (3, 2) => out.name = d.read_string()?,
+                (5, 2) => out.icon = d.read_string()?,
+                (6, 5) => out.min_value = d.read_f32()?,
+                (7, 5) => out.max_value = d.read_f32()?,
+                (8, 5) => out.step = d.read_f32()?,
+                (9, 0) => out.disabled_by_default = d.read_bool()?,
+                (10, 0) => out.entity_category = d.read_u32()?,
+                (11, 2) => out.unit_of_measurement = d.read_string()?,
+                (12, 0) => out.mode = d.read_u32()?,
+                (13, 2) => out.device_class = d.read_string()?,
+                (14, 0) => out.device_id = d.read_u32()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SelectInfo {
+    pub object_id: String,
+    pub key: u32,
+    pub name: String,
+    pub icon: String,
+    pub options: Vec<String>,
+    pub disabled_by_default: bool,
+    pub entity_category: u32,
+    pub device_id: u32,
+}
+
+impl SelectInfo {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 2) => out.object_id = d.read_string()?,
+                (2, 5) => out.key = d.read_fixed32()?,
+                (3, 2) => out.name = d.read_string()?,
+                (5, 2) => out.icon = d.read_string()?,
+                (6, 2) => out.options.push(d.read_string()?),
+                (7, 0) => out.disabled_by_default = d.read_bool()?,
+                (8, 0) => out.entity_category = d.read_u32()?,
+                (9, 0) => out.device_id = d.read_u32()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LightInfo {
+    pub object_id: String,
+    pub key: u32,
+    pub name: String,
+    pub supported_color_modes: Vec<u32>,
+    pub legacy_supports_brightness: bool,
+    pub legacy_supports_rgb: bool,
+    pub legacy_supports_white_value: bool,
+    pub legacy_supports_color_temperature: bool,
+    pub min_mireds: f32,
+    pub max_mireds: f32,
+    pub effects: Vec<String>,
+    pub disabled_by_default: bool,
+    pub icon: String,
+    pub entity_category: u32,
+    pub device_id: u32,
+}
+
+impl LightInfo {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 2) => out.object_id = d.read_string()?,
+                (2, 5) => out.key = d.read_fixed32()?,
+                (3, 2) => out.name = d.read_string()?,
+                (5, 0) => out.legacy_supports_brightness = d.read_bool()?,
+                (6, 0) => out.legacy_supports_rgb = d.read_bool()?,
+                (7, 0) => out.legacy_supports_white_value = d.read_bool()?,
+                (8, 0) => out.legacy_supports_color_temperature = d.read_bool()?,
+                (9, 5) => out.min_mireds = d.read_f32()?,
+                (10, 5) => out.max_mireds = d.read_f32()?,
+                (11, 2) => out.effects.push(d.read_string()?),
+                (12, w) => d.read_packed_u32(w, &mut out.supported_color_modes)?,
+                (13, 0) => out.disabled_by_default = d.read_bool()?,
+                (14, 2) => out.icon = d.read_string()?,
+                (15, 0) => out.entity_category = d.read_u32()?,
+                (16, 0) => out.device_id = d.read_u32()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+
+    /// `LightInfo.supported_color_modes_compat` for `api_version`.
+    pub fn supported_color_modes_compat(&self, major: u32, minor: u32) -> Vec<u32> {
+        if (major, minor) < (1, 6) {
+            let mode = match (
+                self.legacy_supports_brightness,
+                self.legacy_supports_rgb,
+                self.legacy_supports_white_value,
+                self.legacy_supports_color_temperature,
+            ) {
+                (false, false, false, false) => Some(1),
+                (true, false, false, false) => Some(1 | 2),
+                (true, false, false, true) => Some(1 | 2 | 8),
+                (true, true, false, false) => Some(1 | 2 | 32),
+                (true, true, true, false) => Some(1 | 2 | 32 | 4),
+                (true, true, false, true) => Some(1 | 2 | 32 | 8),
+                (true, true, true, true) => Some(1 | 2 | 32 | 4 | 8),
+                _ => None,
+            };
+            return mode.into_iter().collect();
+        }
+        self.supported_color_modes.clone()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum EntityInfo {
+    Sensor(SensorInfo),
+    TextSensor(TextSensorInfo),
+    BinarySensor(BinarySensorInfo),
+    Switch(SwitchInfo),
+    Button(ButtonInfo),
+    Number(NumberInfo),
+    Select(SelectInfo),
+    Light(LightInfo),
+}
+
+impl EntityInfo {
+    /// Decode one `ListEntities*Response`, returning `Ok(None)` for entity
+    /// platforms `hars` does not run yet.
+    pub fn decode(msg_type: u32, data: &[u8]) -> Result<Option<Self>, DecodeError> {
+        Ok(match msg_type {
+            msg::LIST_ENTITIES_SENSOR_RESPONSE => Some(Self::Sensor(SensorInfo::decode(data)?)),
+            msg::LIST_ENTITIES_TEXT_SENSOR_RESPONSE => {
+                Some(Self::TextSensor(TextSensorInfo::decode(data)?))
+            }
+            msg::LIST_ENTITIES_BINARY_SENSOR_RESPONSE => {
+                Some(Self::BinarySensor(BinarySensorInfo::decode(data)?))
+            }
+            msg::LIST_ENTITIES_SWITCH_RESPONSE => Some(Self::Switch(SwitchInfo::decode(data)?)),
+            msg::LIST_ENTITIES_BUTTON_RESPONSE => Some(Self::Button(ButtonInfo::decode(data)?)),
+            msg::LIST_ENTITIES_NUMBER_RESPONSE => Some(Self::Number(NumberInfo::decode(data)?)),
+            msg::LIST_ENTITIES_SELECT_RESPONSE => Some(Self::Select(SelectInfo::decode(data)?)),
+            msg::LIST_ENTITIES_LIGHT_RESPONSE => Some(Self::Light(LightInfo::decode(data)?)),
+            _ => None,
+        })
+    }
+
+    pub fn device_id(&self) -> u32 {
+        match self {
+            Self::Sensor(i) => i.device_id,
+            Self::TextSensor(i) => i.device_id,
+            Self::BinarySensor(i) => i.device_id,
+            Self::Switch(i) => i.device_id,
+            Self::Button(i) => i.device_id,
+            Self::Number(i) => i.device_id,
+            Self::Select(i) => i.device_id,
+            Self::Light(i) => i.device_id,
+        }
+    }
+
+    pub fn key(&self) -> u32 {
+        match self {
+            Self::Sensor(i) => i.key,
+            Self::TextSensor(i) => i.key,
+            Self::BinarySensor(i) => i.key,
+            Self::Switch(i) => i.key,
+            Self::Button(i) => i.key,
+            Self::Number(i) => i.key,
+            Self::Select(i) => i.key,
+            Self::Light(i) => i.key,
+        }
+    }
+
+    pub fn object_id(&self) -> &str {
+        match self {
+            Self::Sensor(i) => &i.object_id,
+            Self::TextSensor(i) => &i.object_id,
+            Self::BinarySensor(i) => &i.object_id,
+            Self::Switch(i) => &i.object_id,
+            Self::Button(i) => &i.object_id,
+            Self::Number(i) => &i.object_id,
+            Self::Select(i) => &i.object_id,
+            Self::Light(i) => &i.object_id,
+        }
+    }
+
+    /// HA entity domain (`sensor`, `binary_sensor`, ...).
+    pub fn ha_domain(&self) -> &'static str {
+        match self {
+            Self::Sensor(_) | Self::TextSensor(_) => "sensor",
+            Self::BinarySensor(_) => "binary_sensor",
+            Self::Switch(_) => "switch",
+            Self::Button(_) => "button",
+            Self::Number(_) => "number",
+            Self::Select(_) => "select",
+            Self::Light(_) => "light",
+        }
+    }
+
+    /// `_TYPE_TO_NAME` in `aioesphomeapi/model.py` (used in `build_unique_id`).
+    pub fn unique_type_name(&self) -> &'static str {
+        match self {
+            Self::Sensor(_) => "sensor",
+            Self::TextSensor(_) => "text_sensor",
+            Self::BinarySensor(_) => "binary_sensor",
+            Self::Switch(_) => "switch",
+            Self::Button(_) => "button",
+            Self::Number(_) => "number",
+            Self::Select(_) => "select",
+            Self::Light(_) => "light",
+        }
+    }
+
+    pub fn name(&self) -> &str {
+        match self {
+            Self::Sensor(i) => &i.name,
+            Self::TextSensor(i) => &i.name,
+            Self::BinarySensor(i) => &i.name,
+            Self::Switch(i) => &i.name,
+            Self::Button(i) => &i.name,
+            Self::Number(i) => &i.name,
+            Self::Select(i) => &i.name,
+            Self::Light(i) => &i.name,
+        }
+    }
+
+    pub fn icon(&self) -> &str {
+        match self {
+            Self::Sensor(i) => &i.icon,
+            Self::TextSensor(i) => &i.icon,
+            Self::BinarySensor(i) => &i.icon,
+            Self::Switch(i) => &i.icon,
+            Self::Button(i) => &i.icon,
+            Self::Number(i) => &i.icon,
+            Self::Select(i) => &i.icon,
+            Self::Light(i) => &i.icon,
+        }
+    }
+
+    pub fn disabled_by_default(&self) -> bool {
+        match self {
+            Self::Sensor(i) => i.disabled_by_default,
+            Self::TextSensor(i) => i.disabled_by_default,
+            Self::BinarySensor(i) => i.disabled_by_default,
+            Self::Switch(i) => i.disabled_by_default,
+            Self::Button(i) => i.disabled_by_default,
+            Self::Number(i) => i.disabled_by_default,
+            Self::Select(i) => i.disabled_by_default,
+            Self::Light(i) => i.disabled_by_default,
+        }
+    }
+
+    pub fn entity_category(&self) -> u32 {
+        match self {
+            Self::Sensor(i) => i.entity_category,
+            Self::TextSensor(i) => i.entity_category,
+            Self::BinarySensor(i) => i.entity_category,
+            Self::Switch(i) => i.entity_category,
+            Self::Button(i) => i.entity_category,
+            Self::Number(i) => i.entity_category,
+            Self::Select(i) => i.entity_category,
+            Self::Light(i) => i.entity_category,
+        }
+    }
+}
+
+// --------------------------------------------------------------- entity states
+
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct SensorState {
+    pub key: u32,
+    pub state: f32,
+    pub missing_state: bool,
+    pub device_id: u32,
+}
+
+impl SensorState {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 5) => out.key = d.read_fixed32()?,
+                (2, 5) => out.state = d.read_f32()?,
+                (3, 0) => out.missing_state = d.read_bool()?,
+                (4, 0) => out.device_id = d.read_u32()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TextSensorState {
+    pub key: u32,
+    pub state: String,
+    pub missing_state: bool,
+    pub device_id: u32,
+}
+
+impl TextSensorState {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 5) => out.key = d.read_fixed32()?,
+                (2, 2) => out.state = d.read_string()?,
+                (3, 0) => out.missing_state = d.read_bool()?,
+                (4, 0) => out.device_id = d.read_u32()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct BinarySensorState {
+    pub key: u32,
+    pub state: bool,
+    pub missing_state: bool,
+    pub device_id: u32,
+}
+
+impl BinarySensorState {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 5) => out.key = d.read_fixed32()?,
+                (2, 0) => out.state = d.read_bool()?,
+                (3, 0) => out.missing_state = d.read_bool()?,
+                (4, 0) => out.device_id = d.read_u32()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SwitchState {
+    pub key: u32,
+    pub state: bool,
+    pub device_id: u32,
+}
+
+impl SwitchState {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 5) => out.key = d.read_fixed32()?,
+                (2, 0) => out.state = d.read_bool()?,
+                (3, 0) => out.device_id = d.read_u32()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct NumberState {
+    pub key: u32,
+    pub state: f32,
+    pub missing_state: bool,
+    pub device_id: u32,
+}
+
+impl NumberState {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 5) => out.key = d.read_fixed32()?,
+                (2, 5) => out.state = d.read_f32()?,
+                (3, 0) => out.missing_state = d.read_bool()?,
+                (4, 0) => out.device_id = d.read_u32()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SelectState {
+    pub key: u32,
+    pub state: String,
+    pub missing_state: bool,
+    pub device_id: u32,
+}
+
+impl SelectState {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 5) => out.key = d.read_fixed32()?,
+                (2, 2) => out.state = d.read_string()?,
+                (3, 0) => out.missing_state = d.read_bool()?,
+                (4, 0) => out.device_id = d.read_u32()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LightState {
+    pub key: u32,
+    pub state: bool,
+    pub brightness: f32,
+    pub color_mode: u32,
+    pub color_brightness: f32,
+    pub red: f32,
+    pub green: f32,
+    pub blue: f32,
+    pub white: f32,
+    pub color_temperature: f32,
+    pub cold_white: f32,
+    pub warm_white: f32,
+    pub effect: String,
+    pub device_id: u32,
+}
+
+impl LightState {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 5) => out.key = d.read_fixed32()?,
+                (2, 0) => out.state = d.read_bool()?,
+                (3, 5) => out.brightness = d.read_f32()?,
+                (4, 5) => out.red = d.read_f32()?,
+                (5, 5) => out.green = d.read_f32()?,
+                (6, 5) => out.blue = d.read_f32()?,
+                (7, 5) => out.white = d.read_f32()?,
+                (8, 5) => out.color_temperature = d.read_f32()?,
+                (9, 2) => out.effect = d.read_string()?,
+                (10, 5) => out.color_brightness = d.read_f32()?,
+                (11, 0) => out.color_mode = d.read_u32()?,
+                (12, 5) => out.cold_white = d.read_f32()?,
+                (13, 5) => out.warm_white = d.read_f32()?,
+                (14, 0) => out.device_id = d.read_u32()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum EntityState {
+    Sensor(SensorState),
+    TextSensor(TextSensorState),
+    BinarySensor(BinarySensorState),
+    Switch(SwitchState),
+    Number(NumberState),
+    Select(SelectState),
+    Light(LightState),
+}
+
+impl EntityState {
+    pub fn decode(msg_type: u32, data: &[u8]) -> Result<Option<Self>, DecodeError> {
+        Ok(match msg_type {
+            msg::SENSOR_STATE_RESPONSE => Some(Self::Sensor(SensorState::decode(data)?)),
+            msg::TEXT_SENSOR_STATE_RESPONSE => {
+                Some(Self::TextSensor(TextSensorState::decode(data)?))
+            }
+            msg::BINARY_SENSOR_STATE_RESPONSE => {
+                Some(Self::BinarySensor(BinarySensorState::decode(data)?))
+            }
+            msg::SWITCH_STATE_RESPONSE => Some(Self::Switch(SwitchState::decode(data)?)),
+            msg::NUMBER_STATE_RESPONSE => Some(Self::Number(NumberState::decode(data)?)),
+            msg::SELECT_STATE_RESPONSE => Some(Self::Select(SelectState::decode(data)?)),
+            msg::LIGHT_STATE_RESPONSE => Some(Self::Light(LightState::decode(data)?)),
+            _ => None,
+        })
+    }
+}
+
+// --------------------------------------------------------------- commands
+
+pub fn encode_switch_command(buf: &mut Vec<u8>, key: u32, state: bool, device_id: u32) {
+    buf.clear();
+    let mut enc = Encoder::new(buf);
+    enc.fixed32_field(1, key);
+    enc.bool_field(2, state);
+    enc.u32_field(3, device_id);
+}
+
+pub fn encode_button_command(buf: &mut Vec<u8>, key: u32, device_id: u32) {
+    buf.clear();
+    let mut enc = Encoder::new(buf);
+    enc.fixed32_field(1, key);
+    enc.u32_field(2, device_id);
+}
+
+pub fn encode_number_command(buf: &mut Vec<u8>, key: u32, state: f32, device_id: u32) {
+    buf.clear();
+    let mut enc = Encoder::new(buf);
+    enc.fixed32_field(1, key);
+    enc.f32_field(2, state);
+    enc.u32_field(3, device_id);
+}
+
+pub fn encode_select_command(buf: &mut Vec<u8>, key: u32, state: &str, device_id: u32) {
+    buf.clear();
+    let mut enc = Encoder::new(buf);
+    enc.fixed32_field(1, key);
+    enc.str_field(2, state);
+    enc.u32_field(3, device_id);
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LightCommand {
+    pub key: u32,
+    pub device_id: u32,
+    pub state: Option<bool>,
+    pub brightness: Option<f32>,
+    pub color_mode: Option<u32>,
+    pub color_brightness: Option<f32>,
+    pub rgb: Option<[f32; 3]>,
+    pub white: Option<f32>,
+    pub color_temperature: Option<f32>,
+    pub cold_white: Option<f32>,
+    pub warm_white: Option<f32>,
+    pub transition_length_ms: Option<u32>,
+    pub flash_length_ms: Option<u32>,
+    pub effect: Option<String>,
+}
+
+impl LightCommand {
+    pub fn encode(&self, buf: &mut Vec<u8>) {
+        buf.clear();
+        let mut enc = Encoder::new(buf);
+        enc.fixed32_field(1, self.key);
+        if let Some(state) = self.state {
+            enc.bool_field(2, true);
+            enc.bool_field(3, state);
+        }
+        if let Some(brightness) = self.brightness {
+            enc.bool_field(4, true);
+            enc.f32_field(5, brightness);
+        }
+        if let Some([r, g, b]) = self.rgb {
+            enc.bool_field(6, true);
+            enc.f32_field(7, r);
+            enc.f32_field(8, g);
+            enc.f32_field(9, b);
+        }
+        if let Some(white) = self.white {
+            enc.bool_field(10, true);
+            enc.f32_field(11, white);
+        }
+        if let Some(ct) = self.color_temperature {
+            enc.bool_field(12, true);
+            enc.f32_field(13, ct);
+        }
+        if let Some(t) = self.transition_length_ms {
+            enc.bool_field(14, true);
+            enc.u32_field(15, t);
+        }
+        if let Some(fl) = self.flash_length_ms {
+            enc.bool_field(16, true);
+            enc.u32_field(17, fl);
+        }
+        if let Some(effect) = &self.effect {
+            enc.bool_field(18, true);
+            enc.str_field(19, effect);
+        }
+        if let Some(cb) = self.color_brightness {
+            enc.bool_field(20, true);
+            enc.f32_field(21, cb);
+        }
+        if let Some(cm) = self.color_mode {
+            enc.bool_field(22, true);
+            enc.u32_field(23, cm);
+        }
+        if let Some(cw) = self.cold_white {
+            enc.bool_field(24, true);
+            enc.f32_field(25, cw);
+        }
+        if let Some(ww) = self.warm_white {
+            enc.bool_field(26, true);
+            enc.f32_field(27, ww);
+        }
+        enc.u32_field(28, self.device_id);
+    }
+}

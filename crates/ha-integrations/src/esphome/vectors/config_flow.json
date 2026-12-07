@@ -1,0 +1,175 @@
+{
+ "plaintext_and_duplicate": [
+  {
+   "type": "form",
+   "step_id": "user",
+   "errors": {},
+   "data_schema": [
+    {
+     "type": "string",
+     "name": "host",
+     "required": true
+    },
+    {
+     "type": "integer",
+     "name": "port",
+     "required": false,
+     "optional": true,
+     "default": 6053
+    }
+   ]
+  },
+  {
+   "type": "create_entry",
+   "title": "Plain Node",
+   "data": {
+    "host": "127.0.0.1",
+    "port": "<port_plain>",
+    "password": "",
+    "noise_psk": "",
+    "device_name": "plain-node"
+   },
+   "options": {
+    "allow_service_calls": false
+   },
+   "unique_id": "aa:bb:cc:dd:ee:11",
+   "version": 1,
+   "minor_version": 1
+  },
+  {
+   "type": "abort",
+   "reason": "already_configured_updates",
+   "description_placeholders": {
+    "title": "Plain Node",
+    "name": "plain-node",
+    "mac": "aa:bb:cc:dd:ee:11"
+   }
+  }
+ ],
+ "encrypted_bad_then_good_psk": [
+  {
+   "type": "form",
+   "step_id": "encryption_key",
+   "errors": {},
+   "description_placeholders": {
+    "name": "enc-node"
+   },
+   "data_schema": [
+    {
+     "type": "string",
+     "name": "noise_psk",
+     "required": true
+    }
+   ]
+  },
+  {
+   "type": "form",
+   "step_id": "encryption_key",
+   "errors": {
+    "base": "invalid_psk"
+   },
+   "description_placeholders": {
+    "name": "enc-node"
+   },
+   "data_schema": [
+    {
+     "type": "string",
+     "name": "noise_psk",
+     "required": true
+    }
+   ]
+  },
+  {
+   "type": "create_entry",
+   "title": "Encrypted Node",
+   "data": {
+    "host": "127.0.0.1",
+    "port": "<port_enc>",
+    "password": "",
+    "noise_psk": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=",
+    "device_name": "enc-node"
+   },
+   "options": {
+    "allow_service_calls": false
+   },
+   "unique_id": "aa:bb:cc:dd:ee:12",
+   "version": 1,
+   "minor_version": 1
+  }
+ ],
+ "password_auth": [
+  {
+   "type": "form",
+   "step_id": "authenticate",
+   "errors": {},
+   "description_placeholders": {
+    "name": "Password Node (pw-node)"
+   },
+   "data_schema": [
+    {
+     "type": "string",
+     "name": "password",
+     "required": true
+    }
+   ]
+  },
+  {
+   "type": "form",
+   "step_id": "authenticate",
+   "errors": {
+    "base": "invalid_auth"
+   },
+   "description_placeholders": {
+    "name": "Password Node (pw-node)"
+   },
+   "data_schema": [
+    {
+     "type": "string",
+     "name": "password",
+     "required": true
+    }
+   ]
+  },
+  {
+   "type": "create_entry",
+   "title": "Password Node",
+   "data": {
+    "host": "127.0.0.1",
+    "port": "<port_pw>",
+    "password": "secret-password",
+    "noise_psk": "",
+    "device_name": "pw-node"
+   },
+   "options": {
+    "allow_service_calls": false
+   },
+   "unique_id": "aa:bb:cc:dd:ee:13",
+   "version": 1,
+   "minor_version": 1
+  }
+ ],
+ "connection_error": [
+  {
+   "type": "form",
+   "step_id": "user",
+   "errors": {
+    "base": "connection_error"
+   },
+   "data_schema": [
+    {
+     "type": "string",
+     "name": "host",
+     "required": true,
+     "default": "127.0.0.1"
+    },
+    {
+     "type": "integer",
+     "name": "port",
+     "required": false,
+     "optional": true,
+     "default": "<port_closed>"
+    }
+   ]
+  }
+ ]
+}
