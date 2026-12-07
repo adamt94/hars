@@ -15,9 +15,10 @@ web UI, the companion app (same APIs), and the offline CLI (`hars auth add`,
 - own port, the first free one in 18200–18299, bound to 127.0.0.1
 - own evidence dir `$HARS_VERIFY_HOME/evidence/<run>/` (never deleted by the helper)
 
-Two runs can go side by side; select one with `HARS_RUN=<run>` (the helper
-picks the only run when there's one, and refuses to guess when there are
-several). **Never drive port 8123** or any hars you didn't start: 8123 is
+Two runs can go side by side, even from two agents: ports are claimed
+atomically. Every command acts on the run named by `HARS_RUN` and never
+guesses one; `export HARS_RUN=<run>` in each Bash call (shell state doesn't
+persist). **Never drive port 8123** or any hars you didn't start: 8123 is
 where a real install runs (the installer's default), and other agents'
 instances may be on nearby ports.
 
@@ -53,7 +54,7 @@ $V build     # cargo build --release --locked (use the same CARGO_TARGET_DIR eve
 Start a run (from an empty config dir every time):
 
 ```sh
-eval "$($V up | tee /dev/stderr | head -1)"     # prints and exports HARS_RUN
+out=$($V up) && eval "$out"     # stdout is only `export HARS_RUN=<run>`; details go to stderr
 ```
 
 | Flag | Effect |
@@ -64,7 +65,9 @@ eval "$($V up | tee /dev/stderr | head -1)"     # prints and exports HARS_RUN
 | `--no-frontend` | API only |
 | `--no-start` | prepare the config dir only (for `cli` commands such as `import`), then `$V start` |
 
-`up` refuses a binary older than any `crates/**/*.rs` (rebuild first). It is
+Note the run id it prints; later Bash calls need `export HARS_RUN=<run>`.
+`up` refuses a binary older than any `crates/**/*.rs` (rebuild first), and
+an evidence dir that already has files (pick a new `HARS_RUN`). It is
 ready when it returns: the log has `hars listening on http://127.0.0.1:<port>`
 (logged after every integration's first setup and after automations attach;
 HTTP answers earlier, so a 200 alone is not readiness), and an authed
@@ -78,7 +81,7 @@ Run first, and whenever anything looks off. Read-only; exit 0 means drivable.
 $V doctor
 ```
 
-It checks: binary not older than the sources, the run's pid alive, the port
+It checks: binary not older than the sources and not rebuilt since the server started, the run's pid alive and still running that binary, the port
 held by that pid (not someone else), authed `GET /api/`, `/api/config`
 version (`2026.6.1`), WebSocket auth + ping, and the frontend (`GET /`, or
 `/onboarding.html` while onboarding is pending). `WARN checkout is now …`
@@ -90,9 +93,9 @@ means you changed commits since `up`: `down` and `up` again.
 |---|---|
 | `$V shot PATH NAME [--wait-text T]… [--no-login]` | log in through the real login page, open PATH, wait for each visible text, save `NAME.png` + `NAME.aria.txt`; exit 1 if a text never shows |
 | `$V browser SCRIPT.mjs [ARGS]` | run your own Playwright script; it gets a logged-in session from `HARS_BROWSER_LIB` (below) |
-| `$V api METHOD PATH [JSON] [--save NAME]` | REST with the run's token; prints `HTTP <code>` then the body; exit 1 on non-2xx |
+| `$V api METHOD PATH [JSON] [--save NAME] [--until TEXT]` | REST with the run's token; prints `HTTP <code>` then the body; exit 1 on non-2xx. `--until` asks again for up to 10 s until the body contains TEXT (for effects that follow asynchronously, such as an automation run) and fails if it never does |
 | `$V ws [--listen S] [--save NAME] MSG…` | WebSocket: auth, send each JSON message (ids added), wait for its result; `--listen` keeps printing events for S seconds; exit 1 if any result fails |
-| `$V cli [--] ARGS…` | an offline `hars` command on the run's config (`import`, `plugin`, `auth add`); refuses while the server runs |
+| `$V cli [--] ARGS…` | an offline `hars` command on the run's config (`import`, `plugin`, `auth add`); refuses while the server runs, and with no ARGS |
 | `$V stop` / `$V start` | stop (SIGTERM, hars saves) and start again on the same config and port: restart-persistence proofs |
 | `$V env` / `$V token` / `$V runs` | the run's URL, login, dirs, pid, log; an access token; all runs |
 
@@ -155,7 +158,11 @@ $V down          # this run: SIGTERM its pid (SIGKILL after 10 s), copy hars.log
 $V down --all    # every run under $HARS_VERIFY_HOME/runs
 ```
 
-`down` only kills pids it recorded at `up`/`start`; it never kills by name.
+`down` only signals the pid it recorded at `up`/`start`, and only while
+that pid is still running the run's binary; it never kills by name. If the
+log can't be copied to the evidence dir, `down` stops and keeps the run dir.
+Drive commands refuse to run unless the run's own server holds the run's
+port.
 Evidence stays in `$HARS_VERIFY_HOME/evidence/<run>/`; delete old evidence
 dirs yourself when they're no longer needed. If a shell died mid-run,
 `$V runs` lists what's left and `$V down --all` clears it.

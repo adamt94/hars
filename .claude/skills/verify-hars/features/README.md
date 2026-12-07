@@ -10,15 +10,18 @@ environment every shell needs).
 
 - A release binary no older than the sources: `$V build`.
 - `$V setup` has been run once (frontend + Playwright).
-- A run started by you: `eval "$($V up | tee /dev/stderr | head -1)"`, with
-  the flags the feature file asks for. Its login is `verify` / `verify-pass`.
+- A run started by you: `out=$($V up) && eval "$out"`, with the flags the
+  feature file asks for, then `export HARS_RUN=<run>` in every later Bash
+  call. Its login is `verify` / `verify-pass`.
 - `$V doctor` ends with `doctor: OK`.
 - Never drive port 8123 or any instance `$V runs` doesn't list.
 
 ## Driving conventions
 
-- Start each recipe from a fresh `up` unless it says otherwise; use
-  `HARS_RUN=<run>` when more than one run exists.
+- Start each recipe from a fresh `up` unless it says otherwise.
+- An automation runs after the state change that triggers it, not before
+  the POST returns: check its effects with `$V api … --until TEXT`, never a
+  bare GET or a fixed sleep.
 - Browser steps use Playwright role locators (`getByRole(role, { name, exact: true })`)
   through `$V shot`, `$V browser`, or a shipped journey in `scripts/journeys/`.
 - API steps use `$V api` (REST) and `$V ws` (WebSocket), the same endpoints
