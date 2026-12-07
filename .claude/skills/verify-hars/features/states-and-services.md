@@ -30,7 +30,7 @@ Preconditions:
 - **Report a state.** Run `$V api POST /api/states/sensor.verify_temp '{"state":"21.5","attributes":{"unit_of_measurement":"°C","friendly_name":"Verify temp"}}' --save temp-new`. `HTTP 201` (first time), then the same with `"22"` gives `HTTP 200`.
 - **Live events.** In one call, change a state while listening: `( sleep 1.5; $V api POST /api/states/sensor.verify_temp '{"state":"23"}' >/dev/null ) & $V ws --listen 3 --save events '{"type":"subscribe_events","event_type":"state_changed"}'; wait`. The transcript has an event with `"entity_id":"sensor.verify_temp"`, `old_state.state` `22` and `new_state.state` `23`.
 - **Services.** Run `$V api GET /api/services --save services`. Without a seed: only `system_log` (`clear`, `write`). With the automations seed: also `automation` (`reload`, `toggle`, `trigger`, `turn_off`, `turn_on`).
-- **Call a service.** Run `$V ws --save call '{"type":"call_service","domain":"system_log","service":"write","service_data":{"message":"from verify","level":"warning"}}'`, then `$V ws '{"type":"system_log/list"}'`. The first result is `success`; the log has `from verify`.
+- **Call a service.** Run `$V ws --save call '{"type":"call_service","domain":"system_log","service":"write","service_data":{"message":"from verify","level":"warning"}}'`, then `$V ws --until 'from verify' '{"type":"system_log/list"}'`. The first result is `success`; the log has `from verify`.
 - **Overview.** Run `$V shot /home/overview overview --wait-text Overview`. Exit 0; with no devices the page reads `No devices here yet` with `Add new device`.
 
 ## Gotchas

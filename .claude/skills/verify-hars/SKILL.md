@@ -93,8 +93,8 @@ means you changed commits since `up`: `down` and `up` again.
 |---|---|
 | `$V shot PATH NAME [--wait-text T]… [--no-login]` | log in through the real login page, open PATH, wait for each visible text, save `NAME.png` + `NAME.aria.txt`; exit 1 if a text never shows |
 | `$V browser SCRIPT.mjs [ARGS]` | run your own Playwright script; it gets a logged-in session from `HARS_BROWSER_LIB` (below) |
-| `$V api METHOD PATH [JSON] [--save NAME] [--until TEXT]` | REST with the run's token; prints `HTTP <code>` then the body; exit 1 on non-2xx. `--until` asks again for up to 10 s until the body contains TEXT (for effects that follow asynchronously, such as an automation run) and fails if it never does |
-| `$V ws [--listen S] [--save NAME] MSG…` | WebSocket: auth, send each JSON message (ids added), wait for its result; `--listen` keeps printing events for S seconds; exit 1 if any result fails |
+| `$V api METHOD PATH [JSON] [--save NAME] [--until TEXT]` | REST with the run's token; prints `HTTP <code>` then the body; exit 1 on non-2xx. `--until` (GET only) asks again for up to 10 s until the body contains TEXT (for effects that follow asynchronously, such as an automation run) and fails if it never does |
+| `$V ws [--listen S] [--save NAME] [--until TEXT] MSG…` | WebSocket: auth, send each JSON message (ids added), wait for its result; `--listen` keeps printing events for S seconds; exit 1 if any result fails. `--until` resends (reads only) for up to 10 s until the output has TEXT |
 | `$V cli [--] ARGS…` | an offline `hars` command on the run's config (`import`, `plugin`, `auth add`); refuses while the server runs, and with no ARGS |
 | `$V stop` / `$V start` | stop (SIGTERM, hars saves) and start again on the same config and port: restart-persistence proofs |
 | `$V env` / `$V token` / `$V runs` | the run's URL, login, dirs, pid, log; an access token; all runs |

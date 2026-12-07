@@ -20,8 +20,9 @@ environment every shell needs).
 
 - Start each recipe from a fresh `up` unless it says otherwise.
 - An automation runs after the state change that triggers it, not before
-  the POST returns: check its effects with `$V api … --until TEXT`, never a
-  bare GET or a fixed sleep.
+  the POST returns, and its actions after `last_triggered` is set: check
+  each effect with `$V api GET … --until TEXT` or `$V ws --until TEXT …`,
+  never a bare read or a fixed sleep.
 - Browser steps use Playwright role locators (`getByRole(role, { name, exact: true })`)
   through `$V shot`, `$V browser`, or a shipped journey in `scripts/journeys/`.
 - API steps use `$V api` (REST) and `$V ws` (WebSocket), the same endpoints
