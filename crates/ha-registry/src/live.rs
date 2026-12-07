@@ -135,6 +135,10 @@ pub struct EntityPatch {
     pub supported_features: Option<i64>,
     pub translation_key: Option<Option<String>>,
     pub unit_of_measurement: Option<Option<String>>,
+    /// `new_unique_id` in `async_update_entity`: migrate a row's unique id
+    /// (e.g. when an ESPHome entity moves between sub-devices). Ignored if
+    /// another row already owns `(domain, platform, new_unique_id)`.
+    pub new_unique_id: Option<String>,
     /// The entry's `pref_disable_new_entities`, for
     /// [`Registry::get_or_create_entity`]: a row that is made, or comes
     /// back from the deleted ones, enabled is disabled by the
@@ -244,7 +248,7 @@ fn new_area(areas: &[crate::Area], name: &str, now: &str) -> crate::Area {
 
 /// `format_mac`: a MAC address as HA keeps it (lower case, colons). One
 /// in a spelling HA doesn't know is left as it is.
-fn format_mac(mac: &str) -> String {
+pub fn format_mac(mac: &str) -> String {
     let hex = |s: &str| s.len() == 12 && s.bytes().all(|b| b.is_ascii_hexdigit());
     let colons = |s: &str| {
         let pairs: Vec<&str> = (0..6).map(|i| &s[i * 2..i * 2 + 2]).collect();
@@ -300,6 +304,9 @@ pub struct DeviceInfo {
     /// `via_device`: an identifier of the device this one is reached
     /// through. `Some` sets the link, to nothing if no device has it.
     pub via_device: Option<Value>,
+    /// Direct `via_device_id` (when the parent device is matched by
+    /// connection rather than identifier, as in `esphome` sub-devices).
+    pub via_device_id: Option<String>,
     /// `suggested_area`: a new device goes in the area of this name,
     /// which is made if there is none.
     pub suggested_area: Option<String>,
@@ -328,6 +335,7 @@ impl DeviceInfo {
             && self.serial_number.is_none()
             && self.configuration_url.is_none()
             && self.via_device.is_none()
+            && self.via_device_id.is_none()
             && self.suggested_area.is_none()
     }
 }
@@ -1555,6 +1563,11 @@ impl Registry {
                     changes.insert("via_device_id".into(), json!(d.via_device_id));
                     d.via_device_id = via;
                 }
+            } else if let Some(via) = &info.via_device_id
+                && d.via_device_id.as_deref() != Some(via.as_str())
+            {
+                changes.insert("via_device_id".into(), json!(d.via_device_id));
+                d.via_device_id = Some(via.clone());
             }
             if !is_new && changes.is_empty() {
                 return r.devices[i.expect("found")].clone();
@@ -1689,6 +1702,20 @@ fn update_row(
     disable: Option<Option<String>>,
 ) -> Option<Map<String, Value>> {
     let mut row = (*tx.r.entities[i]).clone();
+    if let Some(new_uid) = &patch.new_unique_id
+        && row.unique_id.as_ref().and_then(Value::as_str) != Some(new_uid.as_str())
+    {
+        let domain = row.entity_id.split('.').next().unwrap_or("");
+        if tx
+            .r
+            .entities
+            .iter()
+            .enumerate()
+            .any(|(j, e)| j != i && is_unique(e, domain, &row.platform, new_uid))
+        {
+            return None;
+        }
+    }
     let changes = apply(&mut row, patch);
     let followed = disable.is_some();
     if let Some(disabled_by) = disable {
@@ -1844,6 +1871,15 @@ fn apply(row: &mut Entity, patch: &EntityPatch) -> Map<String, Value> {
         &mut row.object_id_base,
         &patch.object_id_base,
     );
+    if let Some(new_uid) = &patch.new_unique_id
+        && row.unique_id.as_ref().and_then(Value::as_str) != Some(new_uid.as_str())
+    {
+        changes.insert(
+            "unique_id".into(),
+            row.unique_id.clone().unwrap_or(Value::Null),
+        );
+        row.unique_id = Some(Value::String(new_uid.clone()));
+    }
     if let Some(options) = &patch.options {
         let old = row.options.value();
         if &old != options {
