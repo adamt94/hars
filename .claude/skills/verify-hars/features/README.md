@@ -40,8 +40,9 @@ environment every shell needs).
   REST, the log line, the logbook, and persistence across `$V stop` / `$V start`.
 - Read `browser-errors.txt`; anything beyond the known noise listed in
   `../SKILL.md` is a finding.
-- Record the feature file, sub-feature IDs and entry point used with the
-  evidence directory.
+- Record the feature file, sub-feature IDs and entry points used in
+  `$EVIDENCE/PROOF.md`, one line per sub-feature with its evidence files
+  and verdict.
 - Report an entry point you couldn't drive with the command tried and the
   unmet precondition. Never report it as verified through another path.
 
