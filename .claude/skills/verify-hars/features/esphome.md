@@ -1,0 +1,48 @@
+# ESPHome
+
+A user adds an ESPHome device from **Settings > Devices & services > Add
+integration** by typing its host and port (and its Noise encryption key or API
+password when required). `hars` connects over TCP, creates the device and its
+entities (`sensor`, `text_sensor`, `binary_sensor`, `switch`, `button`,
+`number`, `select`, `light`), receives pushed state updates, forwards service
+calls back to the device, marks entities `unavailable` (and status binary
+sensors `off`) on disconnect, and keeps the entry working across restarts until
+the user deletes it.
+
+## Sub-features
+
+- `esphome-add-ui` adds a plaintext ESPHome node through **Settings > Devices & services > Add integration > ESPHome** and shows its created device.
+- `esphome-add-noise` adds a Noise-encrypted node (`Noise_NNpsk0_25519_ChaChaPoly_SHA256`), rejecting a wrong key with `invalid_psk` and succeeding with the right key.
+- `esphome-entities` populates sensor, text sensor, binary sensor, switch, button, number, select, and light states and registry rows from `ListEntities` and `SubscribeStates`.
+- `esphome-services` sends protobuf commands to the node on `switch.turn_on`, `button.press`, `number.set_value`, `select.select_option`, and `light.turn_on`/`turn_off`, updating entity states from echoed responses.
+- `esphome-disconnect` marks non-status entities `unavailable` and `is_status_binary_sensor` as `off` when the TCP connection drops, then recovers on reconnect.
+- `esphome-persist` reconnects and restores live states after `$V stop && $V start`.
+- `esphome-delete` removes the config entry and cleans up its entities without a restart.
+
+## How to get to it (user POV)
+
+- Settings > Devices & services (`/config/integrations/dashboard`) > `Add integration` > `ESPHome`, then fill `Host` and `Port` (and `Encryption key` or `Password` when prompted).
+- Settings > Devices & services > `ESPHome` > open an entry to view devices/entities or delete the entry.
+- Developer tools / REST `/api/services/{switch,button,number,select,light}/*` or entity controls on the dashboard.
+- Config flow HTTP endpoints `/api/config/config_entries/flow` and `/api/config/config_entries/entry/<entry_id>`.
+
+## Driving it with hars-verify
+
+Preconditions:
+
+- A fresh release run started with `$V up` and `$V doctor` OK. Then `eval "$($V env | grep -E '^(CONFIG|EVIDENCE)=')"`.
+- A local fake ESPHome TCP server on `127.0.0.1:<port>` (for example, a small Python asyncio server using `scripts/vectors/esphome.py`'s framing or a standalone TCP responder) serving a plaintext node and/or a Noise-encrypted node; never touch a real LAN device.
+
+- **Add via UI.** Open `/config/integrations/dashboard` in `$V browser`, click `Add integration`, search/select `ESPHome`, enter `127.0.0.1` and `<port>`, and submit. Capture before/after screenshots and ARIA snapshots; the created device appears in the confirmation dialog and under **ESPHome** on `/config/integrations/dashboard`.
+- **Verify entities & states.** Run `$V api GET /api/states --save esphome-states` and `$V ws '{"type":"config/device_registry/list"}' --save esphome-devices`. All expected entities exist with live states and expected attributes; `core.config_entries` holds the `esphome` entry with `version: 1`, `minor_version: 1`, and `options.allow_service_calls: false`.
+- **Call services.** Run `$V api POST /api/services/switch/turn_on '{"entity_id":"<switch_entity>"}'`, `light/turn_on` (with `brightness` and `rgb_color`), `number/set_value`, `select/select_option`, and `button/press`. Verify the fake node received each command and `$V api GET /api/states/<entity> --until <expected>` reflects each echoed state.
+- **Noise encryption.** Start a Noise-encrypted fake node on `127.0.0.1:<enc_port>`, add it via `/config/integrations/dashboard` (or `POST /api/config/config_entries/flow`), verify a wrong PSK shows the invalid encryption key error and stays on `encryption_key`, and the valid 32-byte base64 PSK creates the entry and connects.
+- **Disconnect & reconnect.** Drop the fake node's active TCP connection while rejecting reconnects briefly; verify `$V api GET /api/states/<sensor_entity> --until '"state":"unavailable"'` and the status binary sensor goes `"off"`. Re-enable connections and verify live states return.
+- **Restart persistence.** Run `$V stop && $V start`, then `$V api GET /api/states/<sensor_entity> --until <expected_value> --save esphome-after-restart`. The entry reconnects automatically and states return.
+- **Delete entry.** Delete the entry via the UI or `DELETE /api/config/config_entries/entry/<entry_id>`; verify the entry disappears from `config_entries/get` and its entities are removed without a restart.
+
+## Gotchas
+
+- `esphome` connects over plain TCP to whatever `host:port` you submit, so a real release binary works directly against `127.0.0.1:<port>` with no debug build or `HARS_DEV_*` flags needed.
+- On disconnect, `is_status_binary_sensor` entities intentionally report `"off"` (available), NOT `"unavailable"`, matching Home Assistant 2026.6.1.
+- The Add integration dialog lists `ESPHome` via `integration/descriptions` and `config_entries/flow_handlers`; verify `browser-errors.txt` has no unexpected console/page errors after completing the flow.

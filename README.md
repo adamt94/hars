@@ -144,7 +144,7 @@ limit as macOS.
 3. Create your login and set your home's location. The dashboard opens with
    a weather forecast for your home.
 4. Add your devices in **Settings > Devices & services > Add integration**
-   (Philips Hue, LIFX, and SwitchBot Cloud). To add your phone, install the
+   (ESPHome, Philips Hue, LIFX, and SwitchBot Cloud). To add your phone, install the
    Home Assistant app on your iPhone and give it the same address.
 
 **Do you already run Home Assistant?** Follow
@@ -161,7 +161,7 @@ port and data folder, see
 
 | Area | Works today | Not yet |
 |---|---|---|
-| Setup | Home Assistant's onboarding screens in the browser, logins, and import of a Home Assistant 2026.6 to 2026.11 install. A Philips Hue bridge, a LIFX bulb and SwitchBot Cloud can be added and removed in **Settings > Devices & services**. New devices can be given an area and a name as they are added. Any device can be moved to another area or labelled | LIFX light strips, tiles, the Clean and Night Vision bulbs from the UI. Renaming a device that has entities of another integration than SwitchBot Cloud, Philips Hue or LIFX (a Met.no or companion app device, for one), disabling a device, and editing or deleting an area |
+| Setup | Home Assistant's onboarding screens in the browser, logins, and import of a Home Assistant 2026.6 to 2026.11 install. An ESPHome device, a Philips Hue bridge, a LIFX bulb and SwitchBot Cloud can be added and removed in **Settings > Devices & services**. New devices can be given an area and a name as they are added. Any device can be moved to another area or labelled | LIFX light strips, tiles, the Clean and Night Vision bulbs from the UI. Renaming a device that has entities of another integration than SwitchBot Cloud, Philips Hue or LIFX (a Met.no or companion app device, for one), disabling a device, and editing or deleting an area |
 | Web UI | The official frontend: dashboards, device controls, the map, history, the logbook, and the automation list and editor in **Settings** | Translated names from integrations. The UI itself is translated, but entity and service names are in English |
 | Automations | YAML automations and ones you make in **Settings**. State, numeric-state, time, and template triggers. Templates in conditions, variables, and service calls. Reload without a restart | Traces, the `delay` and `wait_template` actions, scripts, and blueprints |
 | Templates | States, time, maths, and type casts | Areas, devices, labels, regex, and JSON functions. Live updates of a rendered template |
@@ -175,6 +175,7 @@ The [roadmap](docs/ROADMAP.md) tracks every item.
 
 | Integration | What you get | How you add it today |
 |---|---|---|
+| ESPHome (`esphome`) | ESPHome devices over their native API (plaintext or Noise-encrypted): sensors, text sensors, binary sensors, switches, buttons, numbers, selects, and lights | **Settings > Devices & services > Add integration**, or import |
 | Philips Hue (`hue`) | Lights, rooms and zones, scenes, and motion, temperature, light-level, and battery sensors | **Settings > Devices & services > Add integration**, or import |
 | LIFX (`lifx`) | Colour and white bulbs, with identify and restart buttons | **Settings > Devices & services > Add integration**, or import |
 | SwitchBot Cloud (`switchbot_cloud`) | Bot, Hub 2 temperature and humidity, and an infrared air conditioner | **Settings > Devices & services > Add integration**, or import |
@@ -188,7 +189,8 @@ The [roadmap](docs/ROADMAP.md) tracks every item.
 "Import" means the integration comes across when you
 [move from Home Assistant](#move-from-home-assistant).
 
-The other MQTT entity types (switches, lights and so on), ESPHome, and
+The other MQTT entity types (switches, lights and so on), the remaining
+ESPHome entity types (climate, cover, fan, lock, media player, ...), and
 adding MQTT from the UI are planned.
 [Supported and planned integrations](docs/INTEGRATIONS.md) has the full
 list, the limits of each integration, and how to ask for a new one.

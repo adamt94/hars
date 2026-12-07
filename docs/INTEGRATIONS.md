@@ -15,6 +15,7 @@ memory and wakeup cost is measured before it merges.
 
 | Integration | Domain | Connection | Add it by |
 |---|---|---|---|
+| [ESPHome](#esphome) | `esphome` | Local, pushed over TCP (plaintext or Noise) | The UI, or import |
 | [Philips Hue](#philips-hue) | `hue` | Local, pushed by the bridge | The UI, or import |
 | [LIFX](#lifx) | `lifx` | Local, polled every 10 s | The UI, or import |
 | [SwitchBot Cloud](#switchbot-cloud) | `switchbot_cloud` | Cloud, polled every 600 s | The UI, or import |
@@ -34,8 +35,8 @@ The domains that hars starts from config entries are the `SUPPORTED` list in
 An integration reaches hars in one of four ways:
 
 - **The UI.** Open **Settings > Devices & services**, choose **Add
-  integration**, and pick the integration. Today the list holds Philips
-  Hue, LIFX and SwitchBot Cloud. hars checks what you type before it saves
+  integration**, and pick the integration. Today the list holds ESPHome,
+  Philips Hue, LIFX and SwitchBot Cloud. hars checks what you type before it saves
   anything, starts the integration at once, and shows the devices that it
   found. In that last step you can give each device an area, or make a new
   area there, and give it a name. A device that you
@@ -79,6 +80,44 @@ An integration reaches hars in one of four ways:
 - **Onboarding.** The setup screens add the weather forecast for the
   location that you choose.
 - **The app.** The companion app registers itself when you log in.
+
+### ESPHome
+
+hars speaks the ESPHome native API directly over TCP, both plaintext and
+Noise-encrypted (`Noise_NNpsk0_25519_ChaChaPoly_SHA256`), with zero polling:
+devices push state changes over the persistent connection, and hars sends a
+keepalive ping only after 20 s of silence (90 s pong timeout, matching
+`aioesphomeapi`).
+
+**Adding a device.** In **Settings > Devices & services > Add integration**,
+pick **ESPHome** and enter the device's host (or IP address) and port (default
+`6053`). If the device requires Noise encryption, hars asks for its 32-byte
+base64 encryption key; if it uses a legacy API password, hars asks for the
+password. You can also import existing `esphome` entries from Home Assistant
+2026.6–2026.11. To remove a device, open it and delete its entry: hars closes
+the connection and removes its entities without a restart.
+
+- **Devices and sub-devices:** the main node and any ESPHome sub-devices, with
+  suggested areas, firmware/project metadata, and MAC connections matching Home
+  Assistant 2026.6.1.
+- **Sensors and text sensors:** numeric sensors (units, device classes, state
+  classes, `accuracy_decimals` display precision, temperature unit preservation,
+  missing/NaN -> `unknown`) and text sensors.
+- **Binary sensors:** contact, motion, connectivity, and status binary sensors
+  (`is_status_binary_sensor` stays available and reports `off` while the device
+  is disconnected, while other entities go `unavailable`).
+- **Switches and buttons:** `switch.turn_on`/`turn_off`/`toggle` (including
+  `assumed_state`) and `button.press` (restoring last press timestamp).
+- **Numbers and selects:** `number.set_value` (min, max, step, mode, unit) and
+  `select.select_option` / `first` / `last` / `next` / `previous`.
+- **Lights:** on/off, brightness, colour temperature (kelvin/mireds), RGB,
+  RGBW, RGBWW, white, effects, transitions, and short/long flash.
+
+Not yet: `climate`, `cover`, `fan`, `lock`, `media_player`, `valve`, `event`,
+`update`, `text`, `date`/`time`/`datetime`, `alarm_control_panel`, and `camera`
+entities; ESPHome user-defined actions/services and Home Assistant event calls;
+Bluetooth proxy and Assist voice satellite; zeroconf/DHCP discovery; reauth,
+reconfigure, and options flows.
 
 ### Philips Hue
 
@@ -370,7 +409,7 @@ New integrations and features:
 | Planned | What it brings |
 |---|---|
 | MQTT, what remains | Switches, lights, covers, climate and the other MQTT discovery types, so all of Zigbee2MQTT's devices; MQTT triggers, TLS, adding MQTT from the UI |
-| ESPHome (`esphome`) | ESPHome devices, over their native API |
+| ESPHome, what remains | `climate`, `cover`, `fan`, `lock`, `media_player` and other entity types; user-defined services/events; Bluetooth proxy; Assist; reauth/reconfigure |
 | Helpers (`input_*`, `template`) | Toggles, numbers, and template entities |
 | To-do lists (`todo`) | Shopping and to-do lists |
 | Text-to-speech | Spoken announcements |
