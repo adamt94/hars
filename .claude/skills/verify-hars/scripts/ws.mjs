@@ -32,7 +32,8 @@ const finish = (code) => {
   }
   process.exit(code);
 };
-setTimeout(() => { console.error("timed out"); finish(1); }, 30000 + listen * 1000).unref();
+const timeout = Number(process.env.HARS_WS_TIMEOUT_MS || 30000);
+setTimeout(() => { console.error("timed out"); finish(1); }, timeout + listen * 1000).unref();
 
 const ws = new WebSocket(url);
 let id = 0, failed = false;

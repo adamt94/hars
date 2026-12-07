@@ -251,7 +251,10 @@ cmd_up() {
   if [ "$onboarding" = 0 ] && [ ! -f "$R/config/.storage/auth_provider.homeassistant" ]; then
     HARS_CONFIG="$R/config" "$BIN" auth add "$HARS_USER" "$HARS_PASS" >>"$R/hars.log" 2>&1
   fi
-  [ "$start" = 1 ] && start_server
+  if [ "$start" = 1 ]; then
+    touch "$R/starting"   # fresh, however long the seed copy took
+    start_server
+  fi
   {
     echo "run:      $RUN"
     echo "url:      $URL"
@@ -270,6 +273,7 @@ stop_pid() {
   ours "$pid" || return 0
   kill -TERM "$pid"
   for i in $(seq 1 100); do ours "$pid" || return 0; sleep 0.1; done
+  ours "$pid" || return 0
   echo "hars did not stop in 10 s; killing $pid" >&2
   kill -KILL "$pid"
 }
@@ -411,11 +415,14 @@ cmd_ws() {
     HARS_URL=$URL HARS_TOKEN=$(token) HARS_EVIDENCE=$EVIDENCE node "$HERE/ws.mjs" "${args[@]}"
     return
   fi
-  local out i
+  local out i rc
   for i in $(seq 1 20); do
     [ "$i" = 1 ] || { sleep 0.5; need_up; }
-    out=$(HARS_URL=$URL HARS_TOKEN=$(token) HARS_EVIDENCE=$EVIDENCE node "$HERE/ws.mjs" "${args[@]}") || true
-    [[ $out == *"$until"* ]] && { echo "$out"; return 0; }
+    rc=0
+    out=$(HARS_WS_TIMEOUT_MS=5000 HARS_URL=$URL HARS_TOKEN=$(token) HARS_EVIDENCE=$EVIDENCE \
+      node "$HERE/ws.mjs" "${args[@]}") || rc=$?
+    # Only frames received (`< `) count, and only from a clean exchange.
+    [ "$rc" = 0 ] && grep '^< ' <<<"$out" | grep -qF -- "$until" && { echo "$out"; return 0; }
   done
   echo "$out"
   echo "never saw: $until" >&2
