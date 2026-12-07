@@ -124,6 +124,7 @@
      "handlers": "",
      "status": 200,
      "known": [
+      "esphome",
       "hue",
       "lifx",
       "met",
@@ -137,6 +138,7 @@
      "handlers": "?type=integration",
      "status": 200,
      "known": [
+      "esphome",
       "hue",
       "lifx",
       "met",
@@ -3699,6 +3701,7 @@
      "content_type": "application/json",
      "allow": null,
      "known": [
+      "esphome",
       "hue",
       "lifx",
       "met",

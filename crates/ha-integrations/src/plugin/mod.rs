@@ -511,6 +511,7 @@ impl Flow for PluginFlow {
                     );
                     return Step::Abort {
                         reason: Cow::Borrowed("unknown"),
+                        description_placeholders: None,
                     };
                 }
             };
@@ -544,10 +545,15 @@ impl Flow for PluginFlow {
                             return abort;
                         }
                     }
-                    Step::CreateEntry { title, data }
+                    Step::CreateEntry {
+                        title,
+                        data,
+                        options: None,
+                    }
                 }
                 FlowStepResult::Abort { reason } => Step::Abort {
                     reason: Cow::Owned(reason),
+                    description_placeholders: None,
                 },
             }
         })
@@ -563,7 +569,9 @@ fn convert_field(f: PluginField) -> Field {
         name: Cow::Owned(f.name),
         required: f.required,
         kind,
-        default: f.default.map(Cow::Owned),
+        default: f
+            .default
+            .map(|s| crate::flow::DefaultVal::Str(Cow::Owned(s))),
     }
 }
 

@@ -28,6 +28,7 @@ use std::sync::Arc;
 /// (HA 2026.6.1): (domain, options flow, `async_unload_entry`).
 /// None of them removes devices, reconfigures or has subentries.
 const HANDLERS: &[(&str, bool, bool)] = &[
+    ("esphome", false, true),
     ("hue", true, true),
     ("lifx", false, true),
     ("met", true, true),

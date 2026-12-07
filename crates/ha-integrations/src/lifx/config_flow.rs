@@ -127,6 +127,7 @@ fn create_entry(cx: &mut Cx<'_>, device: Device) -> Step {
     Step::CreateEntry {
         title: device.label,
         data,
+        options: None,
     }
 }
 

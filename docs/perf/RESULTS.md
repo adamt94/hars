@@ -703,3 +703,37 @@ The wake-ups are the keepalive: a ping and its answer each minute. RSS
 moved by several MiB between runs of the same binary here (an earlier run
 of the branch with the entry, pinging every 30 s, read 13.2 MiB), so these
 three runs don't show what the entry costs in memory to better than that.
+
+### ESPHome native API, 2026-12-07
+
+The `esphome` integration (part of #94): a hand-rolled ESPHome Native API
+client over TCP (plaintext and `Noise_NNpsk0_25519_ChaChaPoly_SHA256`),
+user config flow (host/port, Noise PSK, API password), sub-devices and
+areas, and seven entity platforms (`sensor` + `text_sensor`,
+`binary_sensor`, `switch`, `button`, `number`, `select`, `light`). Zero new
+crates in `Cargo.lock` (reuses `ring` already in `ha-integrations`). An
+install without an `esphome` entry runs none of it: no task, socket, or
+timer.
+
+Release binary (macOS arm64, stripped, `cargo build --release -p
+ha-server`):
+
+| | bytes |
+|---|---|
+| main (`5976998`) | 11,723,008 |
+| branch | 11,971,184 (+248,176) |
+
+Well under the 512 KiB of [rule 10](../PERF.md#rules), so it stays a module
+of `ha-integrations`.
+
+While connected and idle, each entry's task sleeps until the next socket
+frame, service command, or 20 s keepalive ping deadline (90 s pong timeout,
+matching `aioesphomeapi`). Indicative numbers on macOS (the Docker VM here
+has 972 MiB and cannot complete a Linux release build, same constraint as
+above; 15 s warm-up, then a 60 s quiet window, `ps` and `top`; a local fake
+ESPHome node with 14 entities across all 7 platforms and a sub-device):
+
+| | RSS | CPU time over the minute | context switches over the minute |
+|---|---|---|---|
+| branch (no `esphome` entry) | 4.52 MiB | 0 (10 ms resolution) | 0 |
+| branch (connected, 14 entities) | 8.70 MiB | 0 (10 ms resolution) | 29 |

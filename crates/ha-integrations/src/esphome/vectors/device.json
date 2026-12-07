@@ -1,0 +1,1339 @@
+{
+ "plaintext_device": {
+  "registries": {
+   "devices": [
+    {
+     "name": "Desk Sub",
+     "manufacturer": "Espressif",
+     "model": "esp32-s3-devkitc-1",
+     "sw_version": "2026.5.0 (May 10 2026, 12:00:00)",
+     "configuration_url": null,
+     "connections": [],
+     "identifiers": [
+      [
+       "esphome",
+       "AA:BB:CC:DD:EE:01_101"
+      ]
+     ],
+     "has_via_device": true,
+     "area_id": "study"
+    },
+    {
+     "name": "Living Room Node",
+     "manufacturer": "Espressif",
+     "model": "esp32-s3-devkitc-1",
+     "sw_version": "2026.5.0 (May 10 2026, 12:00:00)",
+     "configuration_url": "http://127.0.0.1:80",
+     "connections": [
+      [
+       "mac",
+       "aa:bb:cc:dd:ee:01"
+      ]
+     ],
+     "identifiers": [],
+     "has_via_device": false,
+     "area_id": "living_room"
+    }
+   ],
+   "entities": [
+    {
+     "entity_id": "binary_sensor.living_room_living_room_node_motion",
+     "unique_id": "AA:BB:CC:DD:EE:01-binary_sensor-motion",
+     "original_name": "Motion",
+     "original_icon": null,
+     "original_device_class": "motion",
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.living_room_living_room_node_status",
+     "unique_id": "AA:BB:CC:DD:EE:01-binary_sensor-status",
+     "original_name": "Status",
+     "original_icon": null,
+     "original_device_class": "connectivity",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "options": {}
+    },
+    {
+     "entity_id": "button.living_room_living_room_node_restart",
+     "unique_id": "AA:BB:CC:DD:EE:01-button-restart",
+     "original_name": "Restart",
+     "original_icon": null,
+     "original_device_class": "restart",
+     "entity_category": "config",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "options": {}
+    },
+    {
+     "entity_id": "light.living_room_living_room_node_ceiling_lamp",
+     "unique_id": "AA:BB:CC:DD:EE:01-light-ceiling_lamp",
+     "original_name": "Ceiling Lamp",
+     "original_icon": null,
+     "original_device_class": null,
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "options": {}
+    },
+    {
+     "entity_id": "light.living_room_living_room_node_porch_bulb",
+     "unique_id": "AA:BB:CC:DD:EE:01-light-porch_bulb",
+     "original_name": "Porch Bulb",
+     "original_icon": null,
+     "original_device_class": null,
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "options": {}
+    },
+    {
+     "entity_id": "number.living_room_living_room_node_brightness_limit",
+     "unique_id": "AA:BB:CC:DD:EE:01-number-brightness_limit",
+     "original_name": "Brightness Limit",
+     "original_icon": null,
+     "original_device_class": null,
+     "entity_category": "config",
+     "unit_of_measurement": "%",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "options": {}
+    },
+    {
+     "entity_id": "number.living_room_living_room_node_gain_ratio",
+     "unique_id": "AA:BB:CC:DD:EE:01-number-gain_ratio",
+     "original_name": "Gain Ratio",
+     "original_icon": null,
+     "original_device_class": null,
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "options": {}
+    },
+    {
+     "entity_id": "select.living_room_living_room_node_operating_mode",
+     "unique_id": "AA:BB:CC:DD:EE:01-select-operating_mode",
+     "original_name": "Operating Mode",
+     "original_icon": null,
+     "original_device_class": null,
+     "entity_category": "config",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.living_room_living_room_node_firmware_info",
+     "unique_id": "AA:BB:CC:DD:EE:01-text_sensor-firmware_info",
+     "original_name": "Firmware Info",
+     "original_icon": "mdi:chip",
+     "original_device_class": null,
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.living_room_living_room_node_last_boot",
+     "unique_id": "AA:BB:CC:DD:EE:01-text_sensor-last_boot",
+     "original_name": "Last Boot",
+     "original_icon": null,
+     "original_device_class": "timestamp",
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.living_room_living_room_node_temperature",
+     "unique_id": "AA:BB:CC:DD:EE:01-sensor-temperature",
+     "original_name": "Temperature",
+     "original_icon": null,
+     "original_device_class": "temperature",
+     "entity_category": null,
+     "unit_of_measurement": "°C",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "options": {
+      "sensor": {
+       "suggested_display_precision": 1
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.living_room_living_room_node_total_energy",
+     "unique_id": "AA:BB:CC:DD:EE:01-sensor-total_energy",
+     "original_name": "Total Energy",
+     "original_icon": null,
+     "original_device_class": "energy",
+     "entity_category": null,
+     "unit_of_measurement": "kWh",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "options": {
+      "sensor": {
+       "suggested_display_precision": 2
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.living_room_living_room_node_wifi_signal",
+     "unique_id": "AA:BB:CC:DD:EE:01-sensor-wifi_signal",
+     "original_name": "WiFi Signal",
+     "original_icon": null,
+     "original_device_class": "signal_strength",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": "dBm",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.study_desk_sub_humidity",
+     "unique_id": "AA:BB:CC:DD:EE:01-sensor-sub_humidity@101",
+     "original_name": "Humidity",
+     "original_icon": null,
+     "original_device_class": "humidity",
+     "entity_category": null,
+     "unit_of_measurement": "%",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "options": {
+      "sensor": {
+       "suggested_display_precision": 0
+      }
+     }
+    },
+    {
+     "entity_id": "switch.living_room_living_room_node_assumed_relay",
+     "unique_id": "AA:BB:CC:DD:EE:01-switch-assumed_relay",
+     "original_name": "Assumed Relay",
+     "original_icon": null,
+     "original_device_class": null,
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "options": {}
+    },
+    {
+     "entity_id": "switch.living_room_living_room_node_relay",
+     "unique_id": "AA:BB:CC:DD:EE:01-switch-relay",
+     "original_name": "Relay",
+     "original_icon": null,
+     "original_device_class": "outlet",
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "options": {}
+    }
+   ]
+  },
+  "initial_states": {
+   "binary_sensor.living_room_living_room_node_motion": {
+    "state": "on",
+    "attributes": {
+     "device_class": "motion",
+     "friendly_name": "Living Room Node Motion"
+    }
+   },
+   "binary_sensor.living_room_living_room_node_status": {
+    "state": "on",
+    "attributes": {
+     "device_class": "connectivity",
+     "friendly_name": "Living Room Node Status"
+    }
+   },
+   "button.living_room_living_room_node_restart": {
+    "state": "unknown",
+    "attributes": {
+     "device_class": "restart",
+     "friendly_name": "Living Room Node Restart"
+    }
+   },
+   "light.living_room_living_room_node_ceiling_lamp": {
+    "state": "on",
+    "attributes": {
+     "min_color_temp_kelvin": 2000,
+     "max_color_temp_kelvin": 6536,
+     "effect_list": [
+      "None",
+      "Pulse",
+      "Rainbow"
+     ],
+     "supported_color_modes": [
+      "color_temp",
+      "rgb"
+     ],
+     "effect": "None",
+     "color_mode": "rgb",
+     "brightness": 128,
+     "color_temp_kelvin": null,
+     "hs_color": [
+      30.118,
+      100.0
+     ],
+     "rgb_color": [
+      255,
+      128,
+      0
+     ],
+     "xy_color": [
+      0.611,
+      0.375
+     ],
+     "friendly_name": "Living Room Node Ceiling Lamp",
+     "supported_features": 44
+    }
+   },
+   "light.living_room_living_room_node_porch_bulb": {
+    "state": "off",
+    "attributes": {
+     "supported_color_modes": [
+      "onoff"
+     ],
+     "color_mode": null,
+     "friendly_name": "Living Room Node Porch Bulb",
+     "supported_features": 8
+    }
+   },
+   "number.living_room_living_room_node_brightness_limit": {
+    "state": "75.0",
+    "attributes": {
+     "min": 10.0,
+     "max": 100.0,
+     "step": 5.0,
+     "mode": "slider",
+     "unit_of_measurement": "%",
+     "friendly_name": "Living Room Node Brightness Limit"
+    }
+   },
+   "number.living_room_living_room_node_gain_ratio": {
+    "state": "0.3",
+    "attributes": {
+     "min": 0.0,
+     "max": 0.7,
+     "step": 0.1,
+     "mode": "box",
+     "friendly_name": "Living Room Node Gain Ratio"
+    }
+   },
+   "select.living_room_living_room_node_operating_mode": {
+    "state": "Auto",
+    "attributes": {
+     "options": [
+      "Auto",
+      "Manual",
+      "Sleep"
+     ],
+     "friendly_name": "Living Room Node Operating Mode"
+    }
+   },
+   "sensor.living_room_living_room_node_firmware_info": {
+    "state": "2026.5.0-s3",
+    "attributes": {
+     "icon": "mdi:chip",
+     "friendly_name": "Living Room Node Firmware Info"
+    }
+   },
+   "sensor.living_room_living_room_node_last_boot": {
+    "state": "2026-06-01T11:30:00+00:00",
+    "attributes": {
+     "device_class": "timestamp",
+     "friendly_name": "Living Room Node Last Boot"
+    }
+   },
+   "sensor.living_room_living_room_node_temperature": {
+    "state": "21.2999992370605",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "°C",
+     "device_class": "temperature",
+     "friendly_name": "Living Room Node Temperature"
+    }
+   },
+   "sensor.living_room_living_room_node_total_energy": {
+    "state": "14.25",
+    "attributes": {
+     "state_class": "total_increasing",
+     "unit_of_measurement": "kWh",
+     "device_class": "energy",
+     "friendly_name": "Living Room Node Total Energy"
+    }
+   },
+   "sensor.study_desk_sub_humidity": {
+    "state": "52.0",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "%",
+     "device_class": "humidity",
+     "friendly_name": "Desk Sub Humidity"
+    }
+   },
+   "switch.living_room_living_room_node_assumed_relay": {
+    "state": "on",
+    "attributes": {
+     "assumed_state": true,
+     "friendly_name": "Living Room Node Assumed Relay"
+    }
+   },
+   "switch.living_room_living_room_node_relay": {
+    "state": "off",
+    "attributes": {
+     "device_class": "outlet",
+     "friendly_name": "Living Room Node Relay"
+    }
+   }
+  },
+  "after_updates": {
+   "binary_sensor.living_room_living_room_node_motion": {
+    "state": "off",
+    "attributes": {
+     "device_class": "motion",
+     "friendly_name": "Living Room Node Motion"
+    }
+   },
+   "binary_sensor.living_room_living_room_node_status": {
+    "state": "on",
+    "attributes": {
+     "device_class": "connectivity",
+     "friendly_name": "Living Room Node Status"
+    }
+   },
+   "button.living_room_living_room_node_restart": {
+    "state": "unknown",
+    "attributes": {
+     "device_class": "restart",
+     "friendly_name": "Living Room Node Restart"
+    }
+   },
+   "light.living_room_living_room_node_ceiling_lamp": {
+    "state": "on",
+    "attributes": {
+     "min_color_temp_kelvin": 2000,
+     "max_color_temp_kelvin": 6536,
+     "effect_list": [
+      "None",
+      "Pulse",
+      "Rainbow"
+     ],
+     "supported_color_modes": [
+      "color_temp",
+      "rgb"
+     ],
+     "effect": "None",
+     "color_mode": "rgb",
+     "brightness": 230,
+     "color_temp_kelvin": null,
+     "hs_color": [
+      30.118,
+      100.0
+     ],
+     "rgb_color": [
+      255,
+      128,
+      0
+     ],
+     "xy_color": [
+      0.611,
+      0.375
+     ],
+     "friendly_name": "Living Room Node Ceiling Lamp",
+     "supported_features": 44
+    }
+   },
+   "light.living_room_living_room_node_porch_bulb": {
+    "state": "off",
+    "attributes": {
+     "supported_color_modes": [
+      "onoff"
+     ],
+     "color_mode": null,
+     "friendly_name": "Living Room Node Porch Bulb",
+     "supported_features": 8
+    }
+   },
+   "number.living_room_living_room_node_brightness_limit": {
+    "state": "75.0",
+    "attributes": {
+     "min": 10.0,
+     "max": 100.0,
+     "step": 5.0,
+     "mode": "slider",
+     "unit_of_measurement": "%",
+     "friendly_name": "Living Room Node Brightness Limit"
+    }
+   },
+   "number.living_room_living_room_node_gain_ratio": {
+    "state": "0.3",
+    "attributes": {
+     "min": 0.0,
+     "max": 0.7,
+     "step": 0.1,
+     "mode": "box",
+     "friendly_name": "Living Room Node Gain Ratio"
+    }
+   },
+   "select.living_room_living_room_node_operating_mode": {
+    "state": "Auto",
+    "attributes": {
+     "options": [
+      "Auto",
+      "Manual",
+      "Sleep"
+     ],
+     "friendly_name": "Living Room Node Operating Mode"
+    }
+   },
+   "sensor.living_room_living_room_node_firmware_info": {
+    "state": "2026.5.1-s3",
+    "attributes": {
+     "icon": "mdi:chip",
+     "friendly_name": "Living Room Node Firmware Info"
+    }
+   },
+   "sensor.living_room_living_room_node_last_boot": {
+    "state": "unknown",
+    "attributes": {
+     "device_class": "timestamp",
+     "friendly_name": "Living Room Node Last Boot"
+    }
+   },
+   "sensor.living_room_living_room_node_temperature": {
+    "state": "22.7000007629395",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "°C",
+     "device_class": "temperature",
+     "friendly_name": "Living Room Node Temperature"
+    }
+   },
+   "sensor.living_room_living_room_node_total_energy": {
+    "state": "unknown",
+    "attributes": {
+     "state_class": "total_increasing",
+     "unit_of_measurement": "kWh",
+     "device_class": "energy",
+     "friendly_name": "Living Room Node Total Energy"
+    }
+   },
+   "sensor.study_desk_sub_humidity": {
+    "state": "unknown",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "%",
+     "device_class": "humidity",
+     "friendly_name": "Desk Sub Humidity"
+    }
+   },
+   "switch.living_room_living_room_node_assumed_relay": {
+    "state": "on",
+    "attributes": {
+     "assumed_state": true,
+     "friendly_name": "Living Room Node Assumed Relay"
+    }
+   },
+   "switch.living_room_living_room_node_relay": {
+    "state": "off",
+    "attributes": {
+     "device_class": "outlet",
+     "friendly_name": "Living Room Node Relay"
+    }
+   }
+  },
+  "service_results": [
+   {
+    "call": {
+     "domain": "switch",
+     "service": "turn_on",
+     "data": {
+      "entity_id": "switch.living_room_living_room_node_relay"
+     }
+    },
+    "commands": [
+     {
+      "type": "SwitchCommandRequest",
+      "msg_id": 33,
+      "fields": {
+       "key": 4001,
+       "state": true
+      }
+     }
+    ],
+    "entity_state": {
+     "state": "on",
+     "attributes": {
+      "device_class": "outlet",
+      "friendly_name": "Living Room Node Relay"
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "switch",
+     "service": "toggle",
+     "data": {
+      "entity_id": "switch.living_room_living_room_node_relay"
+     }
+    },
+    "commands": [
+     {
+      "type": "SwitchCommandRequest",
+      "msg_id": 33,
+      "fields": {
+       "key": 4001
+      }
+     }
+    ],
+    "entity_state": {
+     "state": "off",
+     "attributes": {
+      "device_class": "outlet",
+      "friendly_name": "Living Room Node Relay"
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "button",
+     "service": "press",
+     "data": {
+      "entity_id": "button.living_room_living_room_node_restart"
+     }
+    },
+    "commands": [
+     {
+      "type": "ButtonCommandRequest",
+      "msg_id": 62,
+      "fields": {
+       "key": 5001
+      }
+     }
+    ],
+    "entity_state": {
+     "state": "<timestamp>",
+     "attributes": {
+      "device_class": "restart",
+      "friendly_name": "Living Room Node Restart"
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "number",
+     "service": "set_value",
+     "data": {
+      "entity_id": "number.living_room_living_room_node_brightness_limit",
+      "value": 85.0
+     }
+    },
+    "commands": [
+     {
+      "type": "NumberCommandRequest",
+      "msg_id": 51,
+      "fields": {
+       "key": 6001,
+       "state": 85.0
+      }
+     }
+    ],
+    "entity_state": {
+     "state": "85.0",
+     "attributes": {
+      "min": 10.0,
+      "max": 100.0,
+      "step": 5.0,
+      "mode": "slider",
+      "unit_of_measurement": "%",
+      "friendly_name": "Living Room Node Brightness Limit"
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "number",
+     "service": "set_value",
+     "data": {
+      "entity_id": "number.living_room_living_room_node_gain_ratio",
+      "value": 0.7
+     }
+    },
+    "commands": [
+     {
+      "type": "NumberCommandRequest",
+      "msg_id": 51,
+      "fields": {
+       "key": 6002,
+       "state": 0.7
+      }
+     }
+    ],
+    "entity_state": {
+     "state": "0.7",
+     "attributes": {
+      "min": 0.0,
+      "max": 0.7,
+      "step": 0.1,
+      "mode": "box",
+      "friendly_name": "Living Room Node Gain Ratio"
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "select",
+     "service": "select_option",
+     "data": {
+      "entity_id": "select.living_room_living_room_node_operating_mode",
+      "option": "Sleep"
+     }
+    },
+    "commands": [
+     {
+      "type": "SelectCommandRequest",
+      "msg_id": 54,
+      "fields": {
+       "key": 7001,
+       "state": "Sleep"
+      }
+     }
+    ],
+    "entity_state": {
+     "state": "Sleep",
+     "attributes": {
+      "options": [
+       "Auto",
+       "Manual",
+       "Sleep"
+      ],
+      "friendly_name": "Living Room Node Operating Mode"
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "light",
+     "service": "turn_on",
+     "data": {
+      "entity_id": "light.living_room_living_room_node_ceiling_lamp",
+      "brightness": 200,
+      "rgb_color": [
+       255,
+       128,
+       0
+      ],
+      "transition": 2.5
+     }
+    },
+    "commands": [
+     {
+      "type": "LightCommandRequest",
+      "msg_id": 32,
+      "fields": {
+       "key": 8001,
+       "has_state": true,
+       "state": true,
+       "has_brightness": true,
+       "brightness": 0.78431374,
+       "has_rgb": true,
+       "red": 1.0,
+       "green": 0.5019608,
+       "has_transition_length": true,
+       "transition_length": 2500,
+       "has_color_brightness": true,
+       "color_brightness": 1.0,
+       "has_color_mode": true,
+       "color_mode": "COLOR_MODE_RGB"
+      }
+     }
+    ],
+    "entity_state": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2000,
+      "max_color_temp_kelvin": 6536,
+      "effect_list": [
+       "None",
+       "Pulse",
+       "Rainbow"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "rgb"
+      ],
+      "effect": "None",
+      "color_mode": "rgb",
+      "brightness": 200,
+      "color_temp_kelvin": null,
+      "hs_color": [
+       30.118,
+       100.0
+      ],
+      "rgb_color": [
+       255,
+       128,
+       0
+      ],
+      "xy_color": [
+       0.611,
+       0.375
+      ],
+      "friendly_name": "Living Room Node Ceiling Lamp",
+      "supported_features": 44
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "light",
+     "service": "turn_on",
+     "data": {
+      "entity_id": "light.living_room_living_room_node_ceiling_lamp",
+      "color_temp_kelvin": 3000,
+      "effect": "Pulse"
+     }
+    },
+    "commands": [
+     {
+      "type": "LightCommandRequest",
+      "msg_id": 32,
+      "fields": {
+       "key": 8001,
+       "has_state": true,
+       "state": true,
+       "has_color_temperature": true,
+       "color_temperature": 333.33334,
+       "has_effect": true,
+       "effect": "Pulse",
+       "has_color_mode": true,
+       "color_mode": "COLOR_MODE_COLOR_TEMPERATURE"
+      }
+     }
+    ],
+    "entity_state": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2000,
+      "max_color_temp_kelvin": 6536,
+      "effect_list": [
+       "None",
+       "Pulse",
+       "Rainbow"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "rgb"
+      ],
+      "effect": "Pulse",
+      "color_mode": "color_temp",
+      "brightness": 255,
+      "color_temp_kelvin": 3000,
+      "hs_color": [
+       27.825,
+       56.895
+      ],
+      "rgb_color": [
+       255,
+       177,
+       110
+      ],
+      "xy_color": [
+       0.496,
+       0.383
+      ],
+      "friendly_name": "Living Room Node Ceiling Lamp",
+      "supported_features": 44
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "light",
+     "service": "turn_off",
+     "data": {
+      "entity_id": "light.living_room_living_room_node_ceiling_lamp",
+      "transition": 1.0
+     }
+    },
+    "commands": [
+     {
+      "type": "LightCommandRequest",
+      "msg_id": 32,
+      "fields": {
+       "key": 8001,
+       "has_state": true,
+       "has_transition_length": true,
+       "transition_length": 1000
+      }
+     }
+    ],
+    "entity_state": {
+     "state": "off",
+     "attributes": {
+      "min_color_temp_kelvin": 2000,
+      "max_color_temp_kelvin": 6536,
+      "effect_list": [
+       "None",
+       "Pulse",
+       "Rainbow"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "rgb"
+      ],
+      "effect": null,
+      "color_mode": null,
+      "brightness": null,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "friendly_name": "Living Room Node Ceiling Lamp",
+      "supported_features": 44
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "light",
+     "service": "turn_on",
+     "data": {
+      "entity_id": "light.living_room_living_room_node_porch_bulb",
+      "flash": "short"
+     }
+    },
+    "commands": [
+     {
+      "type": "LightCommandRequest",
+      "msg_id": 32,
+      "fields": {
+       "key": 8002,
+       "has_state": true,
+       "state": true,
+       "has_flash_length": true,
+       "flash_length": 2000,
+       "has_color_mode": true,
+       "color_mode": "COLOR_MODE_ON_OFF"
+      }
+     }
+    ],
+    "entity_state": {
+     "state": "on",
+     "attributes": {
+      "supported_color_modes": [
+       "onoff"
+      ],
+      "color_mode": "onoff",
+      "friendly_name": "Living Room Node Porch Bulb",
+      "supported_features": 8
+     }
+    }
+   }
+  ],
+  "after_disconnect": {
+   "binary_sensor.living_room_living_room_node_motion": {
+    "state": "unavailable",
+    "attributes": {
+     "device_class": "motion",
+     "friendly_name": "Living Room Node Motion"
+    }
+   },
+   "binary_sensor.living_room_living_room_node_status": {
+    "state": "off",
+    "attributes": {
+     "device_class": "connectivity",
+     "friendly_name": "Living Room Node Status"
+    }
+   },
+   "button.living_room_living_room_node_restart": {
+    "state": "unavailable",
+    "attributes": {
+     "device_class": "restart",
+     "friendly_name": "Living Room Node Restart"
+    }
+   },
+   "light.living_room_living_room_node_ceiling_lamp": {
+    "state": "unavailable",
+    "attributes": {
+     "min_color_temp_kelvin": 2000,
+     "max_color_temp_kelvin": 6536,
+     "effect_list": [
+      "None",
+      "Pulse",
+      "Rainbow"
+     ],
+     "supported_color_modes": [
+      "color_temp",
+      "rgb"
+     ],
+     "friendly_name": "Living Room Node Ceiling Lamp",
+     "supported_features": 44
+    }
+   },
+   "light.living_room_living_room_node_porch_bulb": {
+    "state": "unavailable",
+    "attributes": {
+     "supported_color_modes": [
+      "onoff"
+     ],
+     "friendly_name": "Living Room Node Porch Bulb",
+     "supported_features": 8
+    }
+   },
+   "number.living_room_living_room_node_brightness_limit": {
+    "state": "unavailable",
+    "attributes": {
+     "min": 10.0,
+     "max": 100.0,
+     "step": 5.0,
+     "mode": "slider",
+     "unit_of_measurement": "%",
+     "friendly_name": "Living Room Node Brightness Limit"
+    }
+   },
+   "number.living_room_living_room_node_gain_ratio": {
+    "state": "unavailable",
+    "attributes": {
+     "min": 0.0,
+     "max": 0.7,
+     "step": 0.1,
+     "mode": "box",
+     "friendly_name": "Living Room Node Gain Ratio"
+    }
+   },
+   "select.living_room_living_room_node_operating_mode": {
+    "state": "unavailable",
+    "attributes": {
+     "options": [
+      "Auto",
+      "Manual",
+      "Sleep"
+     ],
+     "friendly_name": "Living Room Node Operating Mode"
+    }
+   },
+   "sensor.living_room_living_room_node_firmware_info": {
+    "state": "unavailable",
+    "attributes": {
+     "icon": "mdi:chip",
+     "friendly_name": "Living Room Node Firmware Info"
+    }
+   },
+   "sensor.living_room_living_room_node_last_boot": {
+    "state": "unavailable",
+    "attributes": {
+     "device_class": "timestamp",
+     "friendly_name": "Living Room Node Last Boot"
+    }
+   },
+   "sensor.living_room_living_room_node_temperature": {
+    "state": "unavailable",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "°C",
+     "device_class": "temperature",
+     "friendly_name": "Living Room Node Temperature"
+    }
+   },
+   "sensor.living_room_living_room_node_total_energy": {
+    "state": "unavailable",
+    "attributes": {
+     "state_class": "total_increasing",
+     "unit_of_measurement": "kWh",
+     "device_class": "energy",
+     "friendly_name": "Living Room Node Total Energy"
+    }
+   },
+   "sensor.study_desk_sub_humidity": {
+    "state": "unavailable",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "%",
+     "device_class": "humidity",
+     "friendly_name": "Desk Sub Humidity"
+    }
+   },
+   "switch.living_room_living_room_node_assumed_relay": {
+    "state": "unavailable",
+    "attributes": {
+     "assumed_state": true,
+     "friendly_name": "Living Room Node Assumed Relay"
+    }
+   },
+   "switch.living_room_living_room_node_relay": {
+    "state": "unavailable",
+    "attributes": {
+     "device_class": "outlet",
+     "friendly_name": "Living Room Node Relay"
+    }
+   }
+  },
+  "after_reconnect": {
+   "binary_sensor.living_room_living_room_node_motion": {
+    "state": "on",
+    "attributes": {
+     "device_class": "motion",
+     "friendly_name": "Living Room Node Motion"
+    }
+   },
+   "binary_sensor.living_room_living_room_node_status": {
+    "state": "on",
+    "attributes": {
+     "device_class": "connectivity",
+     "friendly_name": "Living Room Node Status"
+    }
+   },
+   "button.living_room_living_room_node_restart": {
+    "state": "<timestamp>",
+    "attributes": {
+     "device_class": "restart",
+     "friendly_name": "Living Room Node Restart"
+    }
+   },
+   "light.living_room_living_room_node_ceiling_lamp": {
+    "state": "on",
+    "attributes": {
+     "min_color_temp_kelvin": 2000,
+     "max_color_temp_kelvin": 6536,
+     "effect_list": [
+      "None",
+      "Pulse",
+      "Rainbow"
+     ],
+     "supported_color_modes": [
+      "color_temp",
+      "rgb"
+     ],
+     "effect": "None",
+     "color_mode": "rgb",
+     "brightness": 128,
+     "color_temp_kelvin": null,
+     "hs_color": [
+      30.118,
+      100.0
+     ],
+     "rgb_color": [
+      255,
+      128,
+      0
+     ],
+     "xy_color": [
+      0.611,
+      0.375
+     ],
+     "friendly_name": "Living Room Node Ceiling Lamp",
+     "supported_features": 44
+    }
+   },
+   "light.living_room_living_room_node_porch_bulb": {
+    "state": "off",
+    "attributes": {
+     "supported_color_modes": [
+      "onoff"
+     ],
+     "color_mode": null,
+     "friendly_name": "Living Room Node Porch Bulb",
+     "supported_features": 8
+    }
+   },
+   "number.living_room_living_room_node_brightness_limit": {
+    "state": "75.0",
+    "attributes": {
+     "min": 10.0,
+     "max": 100.0,
+     "step": 5.0,
+     "mode": "slider",
+     "unit_of_measurement": "%",
+     "friendly_name": "Living Room Node Brightness Limit"
+    }
+   },
+   "number.living_room_living_room_node_gain_ratio": {
+    "state": "0.3",
+    "attributes": {
+     "min": 0.0,
+     "max": 0.7,
+     "step": 0.1,
+     "mode": "box",
+     "friendly_name": "Living Room Node Gain Ratio"
+    }
+   },
+   "select.living_room_living_room_node_operating_mode": {
+    "state": "Auto",
+    "attributes": {
+     "options": [
+      "Auto",
+      "Manual",
+      "Sleep"
+     ],
+     "friendly_name": "Living Room Node Operating Mode"
+    }
+   },
+   "sensor.living_room_living_room_node_firmware_info": {
+    "state": "2026.5.0-s3",
+    "attributes": {
+     "icon": "mdi:chip",
+     "friendly_name": "Living Room Node Firmware Info"
+    }
+   },
+   "sensor.living_room_living_room_node_last_boot": {
+    "state": "2026-06-01T11:30:00+00:00",
+    "attributes": {
+     "device_class": "timestamp",
+     "friendly_name": "Living Room Node Last Boot"
+    }
+   },
+   "sensor.living_room_living_room_node_temperature": {
+    "state": "21.2999992370605",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "°C",
+     "device_class": "temperature",
+     "friendly_name": "Living Room Node Temperature"
+    }
+   },
+   "sensor.living_room_living_room_node_total_energy": {
+    "state": "14.25",
+    "attributes": {
+     "state_class": "total_increasing",
+     "unit_of_measurement": "kWh",
+     "device_class": "energy",
+     "friendly_name": "Living Room Node Total Energy"
+    }
+   },
+   "sensor.study_desk_sub_humidity": {
+    "state": "52.0",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "%",
+     "device_class": "humidity",
+     "friendly_name": "Desk Sub Humidity"
+    }
+   },
+   "switch.living_room_living_room_node_assumed_relay": {
+    "state": "on",
+    "attributes": {
+     "assumed_state": true,
+     "friendly_name": "Living Room Node Assumed Relay"
+    }
+   },
+   "switch.living_room_living_room_node_relay": {
+    "state": "off",
+    "attributes": {
+     "device_class": "outlet",
+     "friendly_name": "Living Room Node Relay"
+    }
+   }
+  }
+ },
+ "noise_encrypted": {
+  "noise_psk": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=",
+  "registries": {
+   "devices": [
+    {
+     "name": "Kitchen Plug",
+     "manufacturer": "esphome",
+     "model": "smart-plug",
+     "sw_version": "1.2.0 (ESPHome 2026.5.0)",
+     "configuration_url": null,
+     "connections": [
+      [
+       "mac",
+       "aa:bb:cc:dd:ee:02"
+      ]
+     ],
+     "identifiers": [],
+     "has_via_device": false,
+     "area_id": null
+    }
+   ],
+   "entities": [
+    {
+     "entity_id": "sensor.kitchen_plug_power",
+     "unique_id": "AA:BB:CC:DD:EE:02-sensor-power",
+     "original_name": "Power",
+     "original_icon": null,
+     "original_device_class": "power",
+     "entity_category": null,
+     "unit_of_measurement": "W",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "options": {
+      "sensor": {
+       "suggested_display_precision": 1
+      }
+     }
+    },
+    {
+     "entity_id": "switch.kitchen_plug_plug",
+     "unique_id": "AA:BB:CC:DD:EE:02-switch-plug",
+     "original_name": "Plug",
+     "original_icon": null,
+     "original_device_class": "outlet",
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "options": {}
+    }
+   ]
+  },
+  "initial_states": {
+   "sensor.kitchen_plug_power": {
+    "state": "42.5",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "W",
+     "device_class": "power",
+     "friendly_name": "Kitchen Plug Power"
+    }
+   },
+   "switch.kitchen_plug_plug": {
+    "state": "on",
+    "attributes": {
+     "device_class": "outlet",
+     "friendly_name": "Kitchen Plug Plug"
+    }
+   }
+  },
+  "commands": [
+   {
+    "type": "SwitchCommandRequest",
+    "msg_id": 33,
+    "fields": {
+     "key": 9002
+    }
+   }
+  ],
+  "after_off": {
+   "sensor.kitchen_plug_power": {
+    "state": "42.5",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "W",
+     "device_class": "power",
+     "friendly_name": "Kitchen Plug Power"
+    }
+   },
+   "switch.kitchen_plug_plug": {
+    "state": "off",
+    "attributes": {
+     "device_class": "outlet",
+     "friendly_name": "Kitchen Plug Plug"
+    }
+   }
+  }
+ }
+}

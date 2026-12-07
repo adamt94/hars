@@ -341,6 +341,7 @@ impl HueFlow {
         Step::CreateEntry {
             title: format!("Hue Bridge {}", bridge.id),
             data: data.as_object().cloned().unwrap_or_default(),
+            options: None,
         }
     }
 }

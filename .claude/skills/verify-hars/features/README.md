@@ -63,6 +63,7 @@ stable handles, required state, commands and observable proof.
 - [Activity and history](./activity-and-history.md): the logbook (Activity) and History pages, and their WebSocket feeds.
 - [States and services](./states-and-services.md): entity states, service calls and live events, as dashboards and the phone app use them.
 - [Import from Home Assistant](./import.md): `hars import` of an HA 2026.6–2026.11 config folder, dry run first.
+- [ESPHome](./esphome.md): adding plaintext and Noise-encrypted ESPHome nodes from Settings, live entity states, service calls, disconnect/reconnect, restart persistence, and entry removal.
 
 Not mapped yet:
 

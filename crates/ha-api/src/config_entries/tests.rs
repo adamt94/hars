@@ -388,6 +388,7 @@ async fn home_on(hass: Hass, registry: Arc<ha_registry::Registry>) -> Home {
             hue_bridge: Some(base),
             lifx: api.lifx.at.clone(),
             tuya: None,
+            ..Default::default()
         },
         Vec::new(),
         None,
@@ -730,7 +731,7 @@ async fn replay_slowly(scenario: &Value, pause: std::time::Duration) {
                 let listed: Vec<String> = serde_json::from_str(&body).unwrap();
                 let want: &[&str] = match query {
                     "?type=helper" => &[],
-                    _ => &["hue", "lifx", "switchbot_cloud"],
+                    _ => &["esphome", "hue", "lifx", "switchbot_cloud"],
                 };
                 assert_eq!(listed, want, "{at}");
                 let known = step["known"].as_array().unwrap();
@@ -789,7 +790,11 @@ async fn replay_slowly(scenario: &Value, pause: std::time::Duration) {
             assert_eq!(allow, step["allow"], "{at}");
             if let Some(known) = step.get("known") {
                 let listed: Vec<String> = serde_json::from_str(&body).unwrap();
-                assert_eq!(listed, ["hue", "lifx", "switchbot_cloud"], "{at}");
+                assert_eq!(
+                    listed,
+                    ["esphome", "hue", "lifx", "switchbot_cloud"],
+                    "{at}"
+                );
                 assert!(
                     known
                         .as_array()
@@ -1412,7 +1417,8 @@ async fn the_dialog_lists_what_can_be_added() {
     assert_eq!(result["custom"], ha["custom"]);
     assert_eq!(
         result["core"]["integration"],
-        json!({"hue": ha["known"]["hue"]["description"],
+        json!({"esphome": ha["known"]["esphome"]["description"],
+               "hue": ha["known"]["hue"]["description"],
                "lifx": ha["known"]["lifx"]["description"],
                "switchbot_cloud": ha["known"]["switchbot_cloud"]["description"]})
     );
@@ -1434,7 +1440,8 @@ async fn the_dialog_lists_what_can_be_added() {
     let reply = admin.call(&titles).await;
     assert_eq!(
         reply[0]["result"]["resources"],
-        json!({"component.hue.title": "Philips Hue",
+        json!({"component.esphome.title": "ESPHome",
+               "component.hue.title": "Philips Hue",
                "component.lifx.title": "LIFX",
                "component.switchbot_cloud.title": "SwitchBot Cloud"})
     );
@@ -1475,7 +1482,7 @@ async fn the_dialog_lists_what_can_be_added() {
     let reply = admin.call(&titles).await;
     assert_eq!(
         reply[0]["result"]["resources"],
-        json!({"component.hue.title": "Philips Hue", "component.lifx.title": "LIFX"})
+        json!({"component.esphome.title": "ESPHome", "component.hue.title": "Philips Hue", "component.lifx.title": "LIFX"})
     );
     // Hue's dialog: HA's words, and `hars`'s own for a bridge it can't run.
     let hue = json!({"type": "frontend/get_translations", "language": "en",
@@ -1641,7 +1648,7 @@ async fn an_unwritable_store_is_said_where_the_user_tries() {
         send("GET", &format!("{}_handlers", super::FLOW), "")
             .await
             .2,
-        r#"["hue","lifx","switchbot_cloud"]"#
+        r#"["esphome","hue","lifx","switchbot_cloud"]"#
     );
     let mut ws = Client::authed(&server, &admin).await;
     ws.send(json!({"id": 1, "type": "integration/descriptions"}))

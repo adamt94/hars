@@ -888,7 +888,18 @@ integration items below for users.
   commands, restoring `expire_after` sensors. Deliberate differences: no
   subscriptions for other integrations' MQTT config flows, pings only when
   the connection is idle ([`client.rs`](../crates/ha-integrations/src/mqtt/client.rs))
-- ESPHome native API; `input_*` / `template` helpers, `todo`, TTS
+- ESPHome native API ([#94](https://github.com/adamt94/hars/issues/94)):
+  plaintext and `Noise_NNpsk0_25519_ChaChaPoly_SHA256` TCP client, user
+  config flow (host/port, Noise PSK, API password), sub-devices and areas,
+  and the core entity platforms (`sensor`, `text_sensor`, `binary_sensor`,
+  `switch`, `button`, `number`, `select`, `light`) are done
+  (`crates/ha-integrations/src/esphome/`); left: the remaining entity
+  platforms (`climate`, `cover`, `fan`, `lock`, `media_player`, `valve`,
+  `event`, `update`, `alarm_control_panel`, `camera`, `date`/`time`/`datetime`,
+  `text`), user-defined ESPHome services and events, Bluetooth proxy, Assist
+  voice satellite, zeroconf/DHCP discovery, and reauth/reconfigure/options
+  flows
+- `input_*` / `template` helpers, `todo`, TTS
 - Synthetic-scale HA vs `hars` benchmark harness
 
 ## Decisions

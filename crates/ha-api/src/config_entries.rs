@@ -185,7 +185,7 @@ fn result_json(views: &Views, result: FlowResult) -> Value {
             "description_placeholders": null,
             "title": title,
             "minor_version": minor_version,
-            "options": {},
+            "options": entry.get("options").cloned().unwrap_or_else(|| json!({})),
             "subentries": [],
             "version": version,
             "result": crate::ws::config_entries::entry_json_at(
@@ -198,12 +198,13 @@ fn result_json(views: &Views, result: FlowResult) -> Value {
             flow_id,
             handler,
             reason,
+            description_placeholders,
         } => json!({
             "type": "abort",
             "flow_id": flow_id,
             "handler": handler,
             "reason": reason,
-            "description_placeholders": null,
+            "description_placeholders": description_placeholders,
         }),
     }
 }

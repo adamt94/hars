@@ -24,7 +24,7 @@ import zipfile
 # frontend asks about. Others are answered with nothing.
 DOMAINS = sorted(
     """api auth automation binary_sensor button climate config cover
-    device_tracker event fan frontend group history homeassistant http hue
+    device_tracker esphome event fan frontend group history homeassistant http hue
     humidifier input_boolean lifx light lock logbook lovelace media_player met mobile_app mqtt
     notify number onboarding person persistent_notification recorder remote
     repairs scene script select sensor sun switch switchbot_cloud system_log

@@ -1,0 +1,1553 @@
+//! Runtime ESPHome entities for one device connection, mirroring
+//! `components/esphome/{entity,sensor,binary_sensor,switch,button,number,select,light}.py`.
+
+use super::client::Command;
+use super::proto::{self, DeviceInfoResponse, EntityInfo, EntityState};
+use super::register::{self, RegisteredDevices};
+use crate::button::Button;
+use crate::components::Components;
+use crate::light::{
+    self, BoxFuture, Capabilities, ColorMode, Flash, Light, LightState as HaLightState, Modes,
+    Params, TurnOff, White,
+};
+use crate::number::Number;
+use crate::select::Select;
+use crate::switch::Switch;
+use ha_core::{Attributes, Context, EntityId, Hass, ServiceError};
+use parking_lot::{Mutex, RwLock};
+use serde_json::{Value, json};
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use tokio::sync::mpsc;
+
+/// Lookup key matching HA's `(device_id, key)` within each platform.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum PlatformKey {
+    Sensor(u32, u32),
+    TextSensor(u32, u32),
+    BinarySensor(u32, u32),
+    Switch(u32, u32),
+    Button(u32, u32),
+    Number(u32, u32),
+    Select(u32, u32),
+    Light(u32, u32),
+}
+
+impl PlatformKey {
+    fn same_entity_moved(self, other: Self) -> bool {
+        use PlatformKey::*;
+        match (self, other) {
+            (Sensor(d1, k1), Sensor(d2, k2))
+            | (TextSensor(d1, k1), TextSensor(d2, k2))
+            | (BinarySensor(d1, k1), BinarySensor(d2, k2))
+            | (Switch(d1, k1), Switch(d2, k2))
+            | (Button(d1, k1), Button(d2, k2))
+            | (Number(d1, k1), Number(d2, k2))
+            | (Select(d1, k1), Select(d2, k2))
+            | (Light(d1, k1), Light(d2, k2)) => k1 == k2 && d1 != d2,
+            _ => false,
+        }
+    }
+}
+
+/// Shared connection state held by command entities (`Switch`, `Button`,
+/// `Number`, `Select`, `Light`) so they can check availability and queue
+/// commands on the active session.
+struct Link {
+    device_name: RwLock<String>,
+    available: AtomicBool,
+    tx: Mutex<Option<mpsc::Sender<Command>>>,
+}
+
+impl Link {
+    fn new(name: String) -> Self {
+        Self {
+            device_name: RwLock::new(name),
+            available: AtomicBool::new(false),
+            tx: Mutex::new(None),
+        }
+    }
+
+    fn is_available(&self) -> bool {
+        self.available.load(Ordering::Acquire)
+    }
+
+    fn send(&self, cmd: Command) -> Result<(), ServiceError> {
+        let tx = self.tx.lock().clone();
+        match tx {
+            Some(tx) => tx
+                .try_send(cmd)
+                .map_err(|_| self.comm_error("command queue full or disconnected")),
+            None => Err(self.comm_error("not connected")),
+        }
+    }
+
+    fn comm_error(&self, err: &str) -> ServiceError {
+        let name = self.device_name.read().clone();
+        let mut p = serde_json::Map::new();
+        p.insert("device_name".into(), json!(name));
+        p.insert("error".into(), json!(err));
+        ServiceError::translated(
+            super::DOMAIN,
+            "error_communicating_with_device",
+            Some(p),
+            format!("Error communicating with {name}: {err}"),
+        )
+    }
+}
+
+struct EntityMeta {
+    entity_id: EntityId,
+    friendly_name: String,
+    icon: Option<String>,
+}
+
+struct SensorEntry {
+    meta: EntityMeta,
+    info: proto::SensorInfo,
+    unit: Option<String>,
+    native_unit: Option<String>,
+    state_class: Option<&'static str>,
+    last: Option<proto::SensorState>,
+}
+
+struct TextSensorEntry {
+    meta: EntityMeta,
+    info: proto::TextSensorInfo,
+    last: Option<proto::TextSensorState>,
+}
+
+struct BinarySensorEntry {
+    meta: EntityMeta,
+    info: proto::BinarySensorInfo,
+    last: Option<proto::BinarySensorState>,
+}
+
+struct SwitchHandle {
+    entity_id: EntityId,
+    friendly_name: String,
+    icon: Option<String>,
+    info: proto::SwitchInfo,
+    link: Arc<Link>,
+    is_on: AtomicBool,
+    has_state: AtomicBool,
+}
+
+impl Switch for SwitchHandle {
+    fn entity_id(&self) -> &EntityId {
+        &self.entity_id
+    }
+    fn available(&self) -> bool {
+        self.link.is_available()
+    }
+    fn is_on(&self) -> bool {
+        self.has_state.load(Ordering::Acquire) && self.is_on.load(Ordering::Acquire)
+    }
+    fn turn(&self, on: bool) -> BoxFuture<'_> {
+        let res = self.link.send(Command::Switch {
+            key: self.info.key,
+            state: on,
+            device_id: self.info.device_id,
+        });
+        Box::pin(async move { res })
+    }
+}
+
+struct ButtonHandle {
+    entity_id: EntityId,
+    friendly_name: String,
+    icon: Option<String>,
+    info: proto::ButtonInfo,
+    hass: Hass,
+    link: Arc<Link>,
+    last_pressed: Mutex<Option<String>>,
+}
+
+impl ButtonHandle {
+    fn attrs(&self) -> Attributes {
+        let mut a = Attributes::new();
+        if !self.info.device_class.is_empty() {
+            a.insert("device_class".into(), json!(self.info.device_class));
+        }
+        if let Some(icon) = &self.icon {
+            a.insert("icon".into(), json!(icon));
+        }
+        a.insert("friendly_name".into(), json!(self.friendly_name));
+        a
+    }
+
+    fn write_state(&self, context: Option<Context>) {
+        let state = if !self.link.is_available() {
+            "unavailable".to_owned()
+        } else {
+            self.last_pressed
+                .lock()
+                .clone()
+                .unwrap_or_else(|| "unknown".to_owned())
+        };
+        self.hass
+            .set_state_with_context(self.entity_id.clone(), state, self.attrs(), context);
+    }
+}
+
+impl Button for ButtonHandle {
+    fn entity_id(&self) -> &EntityId {
+        &self.entity_id
+    }
+    fn available(&self) -> bool {
+        self.link.is_available()
+    }
+    fn pressed(&self, at: String, context: &Context) {
+        *self.last_pressed.lock() = Some(at);
+        self.write_state(Some(context.clone()));
+    }
+    fn press(&self) -> BoxFuture<'_> {
+        let res = self.link.send(Command::Button {
+            key: self.info.key,
+            device_id: self.info.device_id,
+        });
+        Box::pin(async move { res })
+    }
+}
+
+struct NumberHandle {
+    entity_id: EntityId,
+    friendly_name: String,
+    icon: Option<String>,
+    info: proto::NumberInfo,
+    link: Arc<Link>,
+    last: Mutex<Option<proto::NumberState>>,
+}
+
+/// Port of `aioesphomeapi.util.fix_float_single_double_conversion`: restores
+/// decimal precision of an `f32` carried over an `f64` (e.g. `0.7f32` -> `0.7`,
+/// `0.9f32` -> `0.9`).
+pub(crate) fn fix_f32(v: f32) -> f64 {
+    let val = f64::from(v);
+    if val == 0.0 || !val.is_finite() {
+        return val;
+    }
+    let l10 = val.abs().log10().ceil() as i32;
+    let prec = 7 - l10;
+    if prec >= 0 {
+        crate::num::round(val, prec as usize)
+    } else {
+        let scale = 10f64.powi(-prec);
+        (val / scale).round_ties_even() * scale
+    }
+}
+
+impl Number for NumberHandle {
+    fn entity_id(&self) -> &EntityId {
+        &self.entity_id
+    }
+    fn available(&self) -> bool {
+        self.link.is_available()
+    }
+    fn min_value(&self) -> f64 {
+        fix_f32(self.info.min_value)
+    }
+    fn max_value(&self) -> f64 {
+        fix_f32(self.info.max_value)
+    }
+    fn step(&self) -> f64 {
+        let s = fix_f32(self.info.step);
+        if s > 0.0 && s.is_finite() {
+            s
+        } else {
+            crate::number::calculate_step(self.min_value(), self.max_value(), None)
+        }
+    }
+    fn mode(&self) -> &str {
+        proto::number_mode_str(self.info.mode)
+    }
+    fn set_value(&self, value: f64) -> BoxFuture<'_> {
+        let res = self.link.send(Command::Number {
+            key: self.info.key,
+            state: value as f32,
+            device_id: self.info.device_id,
+        });
+        Box::pin(async move { res })
+    }
+}
+
+struct SelectHandle {
+    entity_id: EntityId,
+    friendly_name: String,
+    icon: Option<String>,
+    info: proto::SelectInfo,
+    link: Arc<Link>,
+    last: Mutex<Option<proto::SelectState>>,
+}
+
+impl Select for SelectHandle {
+    fn entity_id(&self) -> &EntityId {
+        &self.entity_id
+    }
+    fn available(&self) -> bool {
+        self.link.is_available()
+    }
+    fn options(&self) -> Vec<String> {
+        self.info.options.clone()
+    }
+    fn current_option(&self) -> Option<String> {
+        let guard = self.last.lock();
+        guard
+            .as_ref()
+            .filter(|s| !s.missing_state)
+            .map(|s| s.state.clone())
+    }
+    fn select_option(&self, option: &str) -> BoxFuture<'_> {
+        let res = self.link.send(Command::Select {
+            key: self.info.key,
+            state: option.to_owned(),
+            device_id: self.info.device_id,
+        });
+        Box::pin(async move { res })
+    }
+}
+
+// --------------------------------------------------------------- light maths
+
+/// `LightColorCapability` bit flags (`aioesphomeapi/model.py`).
+mod cap {
+    pub const ON_OFF: u32 = 1;
+    pub const BRIGHTNESS: u32 = 2;
+    pub const WHITE: u32 = 4;
+    pub const COLOR_TEMPERATURE: u32 = 8;
+    pub const COLD_WARM_WHITE: u32 = 16;
+    pub const RGB: u32 = 32;
+}
+
+/// `_mired_to_kelvin` in `components/esphome/light.py` (rounds rather than floors).
+fn mired_to_kelvin(mired: f32) -> i64 {
+    let m = fix_f32(mired);
+    if !m.is_finite() {
+        return 0;
+    }
+    if m <= 0.0 {
+        crate::num::round_int(m)
+    } else {
+        crate::num::round_int(1_000_000.0 / m)
+    }
+}
+
+/// `_color_mode_to_ha` in `components/esphome/light.py`.
+fn esphome_mode_to_ha(mode: u32) -> Option<ColorMode> {
+    const TABLE: &[(ColorMode, u32)] = &[
+        (ColorMode::Onoff, cap::ON_OFF),
+        (ColorMode::Brightness, cap::ON_OFF | cap::BRIGHTNESS),
+        (ColorMode::Brightness, cap::BRIGHTNESS),
+        (
+            ColorMode::ColorTemp,
+            cap::ON_OFF | cap::BRIGHTNESS | cap::COLOR_TEMPERATURE,
+        ),
+        (
+            ColorMode::ColorTemp,
+            cap::ON_OFF | cap::BRIGHTNESS | cap::COLD_WARM_WHITE,
+        ),
+        (ColorMode::Rgb, cap::ON_OFF | cap::BRIGHTNESS | cap::RGB),
+        (
+            ColorMode::Rgbw,
+            cap::ON_OFF | cap::BRIGHTNESS | cap::RGB | cap::WHITE,
+        ),
+        (
+            ColorMode::Rgbww,
+            cap::ON_OFF | cap::BRIGHTNESS | cap::RGB | cap::WHITE | cap::COLOR_TEMPERATURE,
+        ),
+        (
+            ColorMode::Rgbww,
+            cap::ON_OFF | cap::BRIGHTNESS | cap::RGB | cap::COLD_WARM_WHITE,
+        ),
+        (ColorMode::White, cap::ON_OFF | cap::BRIGHTNESS | cap::WHITE),
+    ];
+    let mut best: Option<(ColorMode, u32)> = None;
+    for &(ha_mode, caps) in TABLE {
+        if caps == mode {
+            return Some(ha_mode);
+        }
+        if (mode & caps) == caps {
+            let bits = caps.count_ones();
+            if best.is_none_or(|(_, b)| bits >= b) {
+                best = Some((ha_mode, bits));
+            }
+        }
+    }
+    best.map(|(m, _)| m)
+}
+
+fn filter_modes(modes: &[u32], required: u32) -> Vec<u32> {
+    modes
+        .iter()
+        .copied()
+        .filter(|&m| (m & required) == required)
+        .collect()
+}
+
+fn least_complex_mode(modes: &[u32]) -> Option<u32> {
+    modes.iter().copied().min_by_key(|m| m.count_ones())
+}
+
+fn color_temp_to_cold_warm(mired: f64, min_mireds: f64, max_mireds: f64) -> (f64, f64) {
+    if !mired.is_finite()
+        || !min_mireds.is_finite()
+        || !max_mireds.is_finite()
+        || max_mireds <= min_mireds
+    {
+        return (1.0, 1.0);
+    }
+    let clamped = mired.clamp(min_mireds, max_mireds);
+    let ww = (clamped - min_mireds) / (max_mireds - min_mireds);
+    let cw = 1.0 - ww;
+    let max_f = cw.max(ww);
+    if max_f == 0.0 {
+        (1.0, 1.0)
+    } else {
+        (cw / max_f, ww / max_f)
+    }
+}
+
+struct LightHandle {
+    entity_id: EntityId,
+    friendly_name: String,
+    icon: Option<String>,
+    info: proto::LightInfo,
+    native_modes: Vec<u32>,
+    supports_color_mode: bool,
+    caps: Capabilities,
+    min_kelvin: i64,
+    max_kelvin: i64,
+    link: Arc<Link>,
+    last: Mutex<Option<proto::LightState>>,
+}
+
+impl LightHandle {
+    fn new(
+        entity_id: EntityId,
+        friendly_name: String,
+        icon: Option<String>,
+        info: proto::LightInfo,
+        api_version: (u32, u32),
+        link: Arc<Link>,
+    ) -> Self {
+        let supports_color_mode = api_version >= (1, 6);
+        let native_modes = info.supported_color_modes_compat(api_version.0, api_version.1);
+        let mut features = light::FEATURE_FLASH;
+        if native_modes.iter().any(|&m| m != 0 && m != cap::ON_OFF) {
+            features |= light::FEATURE_TRANSITION;
+        }
+        if !info.effects.is_empty() {
+            features |= light::FEATURE_EFFECT;
+        }
+        let mut ha_modes: Vec<ColorMode> = native_modes
+            .iter()
+            .filter_map(|&m| esphome_mode_to_ha(m))
+            .collect();
+        ha_modes.sort_by_key(|m| m.as_str());
+        ha_modes.dedup();
+        if ha_modes.len() > 1 {
+            ha_modes.retain(|&m| m != ColorMode::Onoff);
+        }
+        if ha_modes.len() > 1 {
+            ha_modes.retain(|&m| m != ColorMode::Brightness);
+        }
+        if ha_modes.len() == 1 && ha_modes[0] == ColorMode::White {
+            ha_modes.clear();
+        }
+        if ha_modes.is_empty() {
+            ha_modes.push(ColorMode::Onoff);
+        }
+        let caps = Capabilities {
+            modes: Modes::new(ha_modes),
+            features,
+            effect_list: (!info.effects.is_empty()).then(|| info.effects.clone()),
+        };
+        let min_kelvin = mired_to_kelvin(info.max_mireds);
+        let max_kelvin = mired_to_kelvin(info.min_mireds);
+        Self {
+            entity_id,
+            friendly_name,
+            icon,
+            info,
+            native_modes,
+            supports_color_mode,
+            caps,
+            min_kelvin,
+            max_kelvin,
+            link,
+            last: Mutex::new(None),
+        }
+    }
+
+    fn ha_state(&self) -> Option<HaLightState> {
+        let guard = self.last.lock();
+        let st = guard.as_ref()?;
+        let mode = if !self.supports_color_mode {
+            self.caps.modes.iter().next()
+        } else {
+            esphome_mode_to_ha(st.color_mode)
+        };
+        let brightness = crate::num::round_int(fix_f32(st.brightness) * 255.0);
+        let (r_f, g_f, b_f, cb_f, w_f) = (
+            fix_f32(st.red),
+            fix_f32(st.green),
+            fix_f32(st.blue),
+            fix_f32(st.color_brightness),
+            fix_f32(st.white),
+        );
+        let rgb = if !self.supports_color_mode {
+            [
+                crate::num::round_int(r_f * 255.0) as f64,
+                crate::num::round_int(g_f * 255.0) as f64,
+                crate::num::round_int(b_f * 255.0) as f64,
+            ]
+        } else {
+            [
+                crate::num::round_int(r_f * cb_f * 255.0) as f64,
+                crate::num::round_int(g_f * cb_f * 255.0) as f64,
+                crate::num::round_int(b_f * cb_f * 255.0) as f64,
+            ]
+        };
+        let rgbw = [
+            rgb[0],
+            rgb[1],
+            rgb[2],
+            crate::num::round_int(w_f * 255.0) as f64,
+        ];
+        let rgbww = if mode == Some(ColorMode::Rgbww) {
+            Some(
+                if filter_modes(&self.native_modes, cap::COLD_WARM_WHITE).is_empty() {
+                    let (cw, ww) = color_temp_to_cold_warm(
+                        fix_f32(st.color_temperature),
+                        fix_f32(self.info.min_mireds),
+                        fix_f32(self.info.max_mireds),
+                    );
+                    [
+                        rgb[0],
+                        rgb[1],
+                        rgb[2],
+                        crate::num::round_int(w_f * cw * 255.0) as f64,
+                        crate::num::round_int(w_f * ww * 255.0) as f64,
+                    ]
+                } else {
+                    [
+                        rgb[0],
+                        rgb[1],
+                        rgb[2],
+                        crate::num::round_int(fix_f32(st.cold_white) * 255.0) as f64,
+                        crate::num::round_int(fix_f32(st.warm_white) * 255.0) as f64,
+                    ]
+                },
+            )
+        } else {
+            None
+        };
+        let color_temp_kelvin = Some(mired_to_kelvin(st.color_temperature));
+        let effect = (!st.effect.is_empty()).then(|| st.effect.clone());
+        Some(HaLightState {
+            on: st.state,
+            color_mode: mode,
+            brightness: Some(brightness),
+            color_temp_kelvin,
+            min_color_temp_kelvin: self.min_kelvin,
+            max_color_temp_kelvin: self.max_kelvin,
+            hs_color: None,
+            xy_color: None,
+            rgb_color: Some(rgb),
+            rgbw_color: Some(rgbw),
+            rgbww_color: rgbww,
+            effect,
+        })
+    }
+
+    fn write_state(&self, hass: &Hass) {
+        let avail = self.link.is_available();
+        let (state_str, ha_state) = match (avail, self.ha_state()) {
+            (false, s) => (
+                "unavailable",
+                s.unwrap_or(HaLightState {
+                    min_color_temp_kelvin: self.min_kelvin,
+                    max_color_temp_kelvin: self.max_kelvin,
+                    ..Default::default()
+                }),
+            ),
+            (true, None) => (
+                "unknown",
+                HaLightState {
+                    min_color_temp_kelvin: self.min_kelvin,
+                    max_color_temp_kelvin: self.max_kelvin,
+                    ..Default::default()
+                },
+            ),
+            (true, Some(s)) => (if s.on { "on" } else { "off" }, s),
+        };
+        let mut attrs = light::attributes(&self.caps, &ha_state, avail && state_str != "unknown");
+        if let Some(icon) = &self.icon {
+            attrs.insert("icon".into(), json!(icon));
+        }
+        attrs.insert("friendly_name".into(), json!(self.friendly_name));
+        attrs.insert("supported_features".into(), json!(self.caps.features));
+        hass.set_state(self.entity_id.clone(), state_str, attrs);
+    }
+}
+
+impl Light for LightHandle {
+    fn entity_id(&self) -> &EntityId {
+        &self.entity_id
+    }
+    fn available(&self) -> bool {
+        self.link.is_available()
+    }
+    fn capabilities(&self) -> Capabilities {
+        self.caps.clone()
+    }
+    fn state(&self) -> HaLightState {
+        self.ha_state().unwrap_or(HaLightState {
+            min_color_temp_kelvin: self.min_kelvin,
+            max_color_temp_kelvin: self.max_kelvin,
+            ..Default::default()
+        })
+    }
+    fn turn_on(&self, params: Params) -> BoxFuture<'_> {
+        let mut cmd = proto::LightCommand {
+            key: self.info.key,
+            device_id: self.info.device_id,
+            state: Some(true),
+            ..Default::default()
+        };
+        let mut modes = self.native_modes.clone();
+        let mut try_keep_current = true;
+
+        if let Some(bri) = params.brightness {
+            cmd.brightness = Some((bri as f64 / 255.0) as f32);
+            modes = filter_modes(&modes, cap::BRIGHTNESS);
+        }
+        if let Some(rgb) = params.rgb_color {
+            let r = rgb[0] as f64 / 255.0;
+            let g = rgb[1] as f64 / 255.0;
+            let b = rgb[2] as f64 / 255.0;
+            let cb = r.max(g).max(b);
+            let denom = if cb == 0.0 { 1.0 } else { cb };
+            cmd.rgb = Some([(r / denom) as f32, (g / denom) as f32, (b / denom) as f32]);
+            cmd.color_brightness = Some(cb as f32);
+            modes = filter_modes(&modes, cap::RGB);
+            try_keep_current = false;
+        }
+        if let Some(rgbw) = params.rgbw_color {
+            let r = rgbw[0] as f64 / 255.0;
+            let g = rgbw[1] as f64 / 255.0;
+            let b = rgbw[2] as f64 / 255.0;
+            let w = rgbw[3] as f64 / 255.0;
+            let cb = r.max(g).max(b);
+            let denom = if cb == 0.0 { 1.0 } else { cb };
+            cmd.rgb = Some([(r / denom) as f32, (g / denom) as f32, (b / denom) as f32]);
+            cmd.white = Some(w as f32);
+            cmd.color_brightness = Some(cb as f32);
+            modes = filter_modes(&modes, cap::RGB | cap::WHITE);
+            try_keep_current = false;
+        }
+        if let Some(rgbww) = params.rgbww_color {
+            let r = rgbww[0] as f64 / 255.0;
+            let g = rgbww[1] as f64 / 255.0;
+            let b = rgbww[2] as f64 / 255.0;
+            let cw = rgbww[3] as f64 / 255.0;
+            let ww = rgbww[4] as f64 / 255.0;
+            let cb = r.max(g).max(b);
+            let denom = if cb == 0.0 { 1.0 } else { cb };
+            cmd.rgb = Some([(r / denom) as f32, (g / denom) as f32, (b / denom) as f32]);
+            cmd.color_brightness = Some(cb as f32);
+            modes = filter_modes(&modes, cap::RGB);
+            let cwww = filter_modes(&modes, cap::COLD_WARM_WHITE);
+            if !cwww.is_empty() {
+                cmd.cold_white = Some(cw as f32);
+                cmd.warm_white = Some(ww as f32);
+                modes = cwww;
+            } else {
+                let white = cw.max(ww);
+                cmd.white = Some(white as f32);
+                if white != 0.0 {
+                    let min_ct = fix_f32(self.info.min_mireds);
+                    let max_ct = fix_f32(self.info.max_mireds);
+                    let ct_ratio = ww / (cw + ww);
+                    cmd.color_temperature = Some((min_ct + ct_ratio * (max_ct - min_ct)) as f32);
+                }
+                modes = filter_modes(&modes, cap::COLOR_TEMPERATURE | cap::WHITE);
+            }
+            try_keep_current = false;
+        }
+        if let Some(flash) = params.flash {
+            let secs = match flash {
+                Flash::Short => 2u32,
+                Flash::Long => 10u32,
+            };
+            cmd.flash_length_ms = Some(secs * 1000);
+        }
+        if let Some(transition) = params.transition {
+            cmd.transition_length_ms =
+                Some(crate::num::round_int(transition * 1000.0).max(0) as u32);
+        }
+        if let Some(kelvin) = params.color_temp_kelvin
+            && kelvin > 0
+        {
+            let mired = 1_000_000.0 / (kelvin as f64);
+            cmd.color_temperature = Some(mired as f32);
+            let ct_modes = filter_modes(&modes, cap::COLOR_TEMPERATURE);
+            if !ct_modes.is_empty() {
+                modes = ct_modes;
+            } else {
+                let (cw, ww) = color_temp_to_cold_warm(
+                    mired,
+                    fix_f32(self.info.min_mireds),
+                    fix_f32(self.info.max_mireds),
+                );
+                cmd.cold_white = Some(cw as f32);
+                cmd.warm_white = Some(ww as f32);
+                modes = filter_modes(&modes, cap::COLD_WARM_WHITE);
+            }
+            try_keep_current = false;
+        }
+        if let Some(effect) = params.effect {
+            cmd.effect = Some(effect);
+        }
+        if let Some(white) = params.white {
+            let level = match white {
+                White::Level(Some(v)) => Some(v),
+                White::True | White::Level(None) => self
+                    .last
+                    .lock()
+                    .as_ref()
+                    .map(|s| crate::num::round_int(f64::from(s.brightness) * 255.0)),
+            };
+            if let Some(w) = level {
+                cmd.brightness = Some((w as f64 / 255.0) as f32);
+            }
+            cmd.white = Some(1.0);
+            modes = filter_modes(&modes, cap::BRIGHTNESS | cap::WHITE);
+            try_keep_current = false;
+        }
+
+        if self.supports_color_mode && !modes.is_empty() {
+            let current_mode = self.last.lock().as_ref().map(|s| s.color_mode);
+            if try_keep_current
+                && let Some(cm) = current_mode
+                && modes.contains(&cm)
+            {
+                cmd.color_mode = Some(cm);
+            } else {
+                cmd.color_mode = least_complex_mode(&modes);
+            }
+        }
+
+        let res = self.link.send(Command::Light(cmd));
+        Box::pin(async move { res })
+    }
+    fn turn_off(&self, params: TurnOff) -> BoxFuture<'_> {
+        let mut cmd = proto::LightCommand {
+            key: self.info.key,
+            device_id: self.info.device_id,
+            state: Some(false),
+            ..Default::default()
+        };
+        if let Some(flash) = params.flash {
+            let secs = match flash {
+                Flash::Short => 2u32,
+                Flash::Long => 10u32,
+            };
+            cmd.flash_length_ms = Some(secs * 1000);
+        }
+        if let Some(transition) = params.transition {
+            cmd.transition_length_ms =
+                Some(crate::num::round_int(transition * 1000.0).max(0) as u32);
+        }
+        let res = self.link.send(Command::Light(cmd));
+        Box::pin(async move { res })
+    }
+}
+
+// --------------------------------------------------------------- store
+
+enum ActiveEntity {
+    Sensor(SensorEntry),
+    TextSensor(TextSensorEntry),
+    BinarySensor(BinarySensorEntry),
+    Switch(Arc<SwitchHandle>),
+    Button(Arc<ButtonHandle>),
+    Number(Arc<NumberHandle>),
+    Select(Arc<SelectHandle>),
+    Light(Arc<LightHandle>),
+}
+
+impl ActiveEntity {
+    fn entity_id(&self) -> &EntityId {
+        match self {
+            Self::Sensor(e) => &e.meta.entity_id,
+            Self::TextSensor(e) => &e.meta.entity_id,
+            Self::BinarySensor(e) => &e.meta.entity_id,
+            Self::Switch(e) => &e.entity_id,
+            Self::Button(e) => &e.entity_id,
+            Self::Number(e) => &e.entity_id,
+            Self::Select(e) => &e.entity_id,
+            Self::Light(e) => &e.entity_id,
+        }
+    }
+}
+
+/// Manages all runtime entities for one ESPHome config entry, cleaning up
+/// component registrations and states on `Drop` (entry unload/removal).
+pub struct NodeEntities {
+    hass: Hass,
+    components: Arc<Components>,
+    entry_id: String,
+    pref_disable_new: bool,
+    link: Arc<Link>,
+    entities: HashMap<PlatformKey, ActiveEntity>,
+}
+
+impl NodeEntities {
+    pub fn new(
+        components: Arc<Components>,
+        entry_id: String,
+        title: String,
+        pref_disable_new: bool,
+    ) -> Self {
+        let hass = components.hass().clone();
+        Self {
+            hass,
+            components,
+            entry_id,
+            pref_disable_new,
+            link: Arc::new(Link::new(title)),
+            entities: HashMap::new(),
+        }
+    }
+
+    /// Attach a newly connected session's command sender and update devices +
+    /// entity registrations from `DeviceInfoResponse` and `ListEntities`.
+    pub fn on_connect(
+        &mut self,
+        host: &str,
+        api_version: (u32, u32),
+        device_info: &DeviceInfoResponse,
+        infos: Vec<EntityInfo>,
+        cmd_tx: mpsc::Sender<Command>,
+    ) {
+        let display_name = if !device_info.friendly_name.is_empty() {
+            device_info.friendly_name.clone()
+        } else {
+            device_info.name.clone()
+        };
+        *self.link.device_name.write() = display_name;
+        *self.link.tx.lock() = Some(cmd_tx);
+        self.link.available.store(true, Ordering::Release);
+
+        let devices = self
+            .components
+            .registry()
+            .map(|reg| register::setup_devices(reg, &self.entry_id, host, device_info));
+
+        // Separate previous discovery map from the newly populated map so two
+        // listed entities sharing a key across different sub-devices never
+        // collide or treat each other as a move candidate.
+        let mut prev_entities = std::mem::take(&mut self.entities);
+        let incoming_keys: HashSet<PlatformKey> = infos.iter().map(platform_key).collect();
+        let mut seen_entity_ids = HashSet::with_capacity(infos.len());
+        let incoming_uids: HashSet<String> = infos
+            .iter()
+            .map(|i| register::unique_id(&device_info.mac_address, i))
+            .collect();
+        for info in infos {
+            let pkey = platform_key(&info);
+
+            // If this entity moved between the main device and a sub-device
+            // (same platform & key, different `device_id`, and its old
+            // `(device_id, key)` is no longer in the incoming listing), migrate
+            // its existing registry row's `unique_id` and `device_id` before
+            // `setup_entity` (HA `esphome/entity.py`).
+            let moved_key = prev_entities
+                .keys()
+                .copied()
+                .find(|&k| k.same_entity_moved(pkey) && !incoming_keys.contains(&k));
+            let moved_old = moved_key.and_then(|mk| prev_entities.remove(&mk));
+
+            // Register in entity registry when a live registry exists.
+            let row = if let (Some(reg), Some(devs)) = (self.components.registry(), &devices) {
+                let new_uid = register::unique_id(&device_info.mac_address, &info);
+                let target_dev_id = devs.for_entity(info.device_id()).id.clone();
+                if reg
+                    .entity_by_unique_id(info.ha_domain(), super::DOMAIN, &new_uid)
+                    .is_none()
+                {
+                    let migrate_eid = moved_old
+                        .as_ref()
+                        .map(|o| o.entity_id().as_str().to_owned())
+                        .or_else(|| {
+                            // Also migrate across restarts if a stale row for the same
+                            // `{mac}-{type}-{object_id}` exists under another `@device_id`.
+                            let base = format!(
+                                "{}-{}-{}",
+                                device_info.mac_address,
+                                info.unique_type_name(),
+                                info.object_id()
+                            );
+                            let dom = info.ha_domain();
+                            reg.snapshot()
+                                .entities
+                                .iter()
+                                .find(|e| {
+                                    e.config_entry_id.as_deref() == Some(self.entry_id.as_str())
+                                        && e.platform == super::DOMAIN
+                                        && e.entity_id.split('.').next() == Some(dom)
+                                        && e.unique_id.as_ref().and_then(Value::as_str).is_some_and(
+                                            |u| {
+                                                !incoming_uids.contains(u)
+                                                    && (u == base
+                                                        || u.strip_prefix(&base)
+                                                            .is_some_and(|s| s.starts_with('@')))
+                                            },
+                                        )
+                                })
+                                .map(|e| e.entity_id.clone())
+                        });
+                    if let Some(eid) = migrate_eid {
+                        reg.update_entity(
+                            &eid,
+                            ha_registry::EntityPatch {
+                                new_unique_id: Some(new_uid),
+                                device_id: Some(Some(target_dev_id)),
+                                ..Default::default()
+                            },
+                        );
+                    }
+                }
+                let row = register::setup_entity(
+                    &self.hass,
+                    reg,
+                    &self.entry_id,
+                    self.pref_disable_new,
+                    device_info,
+                    devs,
+                    &info,
+                );
+                seen_entity_ids.insert(row.entity_id.clone());
+                Some(row)
+            } else {
+                None
+            };
+
+            if let Some(old) = moved_old {
+                let keep_state = row.as_ref().is_some_and(|r| {
+                    r.disabled_by.is_none() && r.entity_id == old.entity_id().as_str()
+                });
+                self.unregister_entity(&old, !keep_state);
+            }
+
+            if row.as_ref().is_some_and(|r| r.disabled_by.is_some()) {
+                // Disabled entity: ensure it isn't running if it was before.
+                if let Some(old) = prev_entities.remove(&pkey) {
+                    self.unregister_entity(&old, true);
+                }
+                continue;
+            }
+
+            let meta = self.resolve_meta(&info, device_info, devices.as_ref(), row.as_deref());
+            let Some(meta) = meta else {
+                continue;
+            };
+
+            // Preserve last button press across reconnects if entity already exists.
+            let prev_button_press = match prev_entities.get(&pkey) {
+                Some(ActiveEntity::Button(b)) => b.last_pressed.lock().clone(),
+                _ => None,
+            };
+
+            if let Some(old) = prev_entities.remove(&pkey) {
+                self.unregister_entity(&old, old.entity_id() != &meta.entity_id);
+            }
+
+            let active =
+                self.make_entity(info, meta, row.as_deref(), api_version, prev_button_press);
+            self.register_entity(&active);
+            // Status binary sensors and buttons write their available state immediately.
+            match &active {
+                ActiveEntity::BinarySensor(bs) if bs.info.is_status_binary_sensor => {
+                    self.write_binary_sensor(bs);
+                }
+                ActiveEntity::Button(b) => {
+                    b.write_state(None);
+                }
+                _ => {}
+            }
+            if let Some(dup) = self.entities.insert(pkey, active) {
+                self.unregister_entity(&dup, false);
+            }
+        }
+
+        // Remove entities that are no longer listed by the device (both runtime
+        // state and entity registry rows for the platforms hars manages,
+        // matching HA's `entry_data.async_remove_entities`).
+        for (_, old) in prev_entities {
+            self.unregister_entity(&old, true);
+        }
+        if let Some(reg) = self.components.registry() {
+            const MANAGED_DOMAINS: &[&str] = &[
+                "sensor",
+                "binary_sensor",
+                "switch",
+                "button",
+                "number",
+                "select",
+                "light",
+            ];
+            let stale_ids: Vec<String> = reg
+                .snapshot()
+                .entities
+                .iter()
+                .filter(|e| {
+                    e.config_entry_id.as_deref() == Some(self.entry_id.as_str())
+                        && e.platform == super::DOMAIN
+                        && e.entity_id
+                            .split_once('.')
+                            .is_some_and(|(d, _)| MANAGED_DOMAINS.contains(&d))
+                        && !seen_entity_ids.contains(&e.entity_id)
+                })
+                .map(|e| e.entity_id.clone())
+                .collect();
+            for eid in stale_ids {
+                reg.remove_entity(&eid);
+                if let Ok(parsed) = EntityId::parse(&eid) {
+                    self.hass.remove_state(&parsed);
+                }
+            }
+        }
+    }
+
+    /// Mark the connection unavailable (called on disconnect). Unless `hass` is
+    /// stopping, writes `unavailable` for every entity except status binary
+    /// sensors (which report `off` while staying available).
+    pub fn on_disconnect(&mut self, stopping: bool) {
+        self.link.available.store(false, Ordering::Release);
+        *self.link.tx.lock() = None;
+        if stopping {
+            return;
+        }
+        for ent in self.entities.values_mut() {
+            match ent {
+                ActiveEntity::Sensor(e) => {
+                    e.last = None;
+                    write_sensor(&self.hass, e, false);
+                }
+                ActiveEntity::TextSensor(e) => {
+                    e.last = None;
+                    write_text_sensor(&self.hass, e, false);
+                }
+                ActiveEntity::BinarySensor(e) => {
+                    e.last = None;
+                    write_binary_sensor(&self.hass, e, false);
+                }
+                ActiveEntity::Switch(s) => {
+                    s.has_state.store(false, Ordering::Release);
+                    write_switch(&self.hass, s);
+                }
+                ActiveEntity::Button(b) => {
+                    b.write_state(None);
+                }
+                ActiveEntity::Number(n) => {
+                    *n.last.lock() = None;
+                    write_number(&self.hass, n);
+                }
+                ActiveEntity::Select(s) => {
+                    *s.last.lock() = None;
+                    write_select(&self.hass, s);
+                }
+                ActiveEntity::Light(l) => {
+                    *l.last.lock() = None;
+                    l.write_state(&self.hass);
+                }
+            }
+        }
+    }
+
+    /// Apply one incoming entity state update from the device.
+    pub fn on_state(&mut self, state: EntityState) {
+        match state {
+            EntityState::Sensor(st) => {
+                if let Some(ActiveEntity::Sensor(e)) = self
+                    .entities
+                    .get_mut(&PlatformKey::Sensor(st.device_id, st.key))
+                {
+                    e.last = Some(st);
+                    write_sensor(&self.hass, e, true);
+                }
+            }
+            EntityState::TextSensor(st) => {
+                if let Some(ActiveEntity::TextSensor(e)) = self
+                    .entities
+                    .get_mut(&PlatformKey::TextSensor(st.device_id, st.key))
+                {
+                    e.last = Some(st);
+                    write_text_sensor(&self.hass, e, true);
+                }
+            }
+            EntityState::BinarySensor(st) => {
+                if let Some(ActiveEntity::BinarySensor(e)) = self
+                    .entities
+                    .get_mut(&PlatformKey::BinarySensor(st.device_id, st.key))
+                {
+                    e.last = Some(st);
+                    write_binary_sensor(&self.hass, e, true);
+                }
+            }
+            EntityState::Switch(st) => {
+                if let Some(ActiveEntity::Switch(s)) = self
+                    .entities
+                    .get(&PlatformKey::Switch(st.device_id, st.key))
+                {
+                    s.is_on.store(st.state, Ordering::Release);
+                    s.has_state.store(true, Ordering::Release);
+                    write_switch(&self.hass, s);
+                }
+            }
+            EntityState::Number(st) => {
+                if let Some(ActiveEntity::Number(n)) = self
+                    .entities
+                    .get(&PlatformKey::Number(st.device_id, st.key))
+                {
+                    *n.last.lock() = Some(st);
+                    write_number(&self.hass, n);
+                }
+            }
+            EntityState::Select(st) => {
+                if let Some(ActiveEntity::Select(s)) = self
+                    .entities
+                    .get(&PlatformKey::Select(st.device_id, st.key))
+                {
+                    *s.last.lock() = Some(st);
+                    write_select(&self.hass, s);
+                }
+            }
+            EntityState::Light(st) => {
+                if let Some(ActiveEntity::Light(l)) =
+                    self.entities.get(&PlatformKey::Light(st.device_id, st.key))
+                {
+                    *l.last.lock() = Some(st);
+                    l.write_state(&self.hass);
+                }
+            }
+        }
+    }
+
+    fn resolve_meta(
+        &self,
+        info: &EntityInfo,
+        device_info: &DeviceInfoResponse,
+        devices: Option<&RegisteredDevices>,
+        row: Option<&ha_registry::Entity>,
+    ) -> Option<EntityMeta> {
+        let dev_name = match devices {
+            Some(d) => d.display_name(info.device_id()).to_owned(),
+            None => {
+                if info.device_id() != 0 {
+                    device_info
+                        .devices
+                        .iter()
+                        .find(|d| d.device_id == info.device_id())
+                        .map(|d| d.name.as_str())
+                        .filter(|s| !s.is_empty())
+                        .unwrap_or_else(|| {
+                            if !device_info.friendly_name.is_empty() {
+                                &device_info.friendly_name
+                            } else {
+                                &device_info.name
+                            }
+                        })
+                        .to_owned()
+                } else if !device_info.friendly_name.is_empty() {
+                    device_info.friendly_name.clone()
+                } else {
+                    device_info.name.clone()
+                }
+            }
+        };
+        let entity_id = match row {
+            Some(r) => EntityId::parse(&r.entity_id).ok()?,
+            None => {
+                let obj = if info.name().is_empty() {
+                    ha_components::slugify(&dev_name)
+                } else {
+                    ha_components::slugify(&format!("{dev_name} {}", info.name()))
+                };
+                EntityId::parse(&format!("{}.{obj}", info.ha_domain())).ok()?
+            }
+        };
+        let friendly_name = match (row.and_then(|r| r.name.as_deref()), info.name()) {
+            (Some(user), _) => user.to_owned(),
+            (None, "") => dev_name,
+            (None, n) => format!("{dev_name} {n}"),
+        };
+        let icon = row
+            .and_then(|r| r.icon.clone())
+            .or_else(|| register::valid_icon(info.icon()));
+        Some(EntityMeta {
+            entity_id,
+            friendly_name,
+            icon,
+        })
+    }
+
+    fn make_entity(
+        &self,
+        info: EntityInfo,
+        meta: EntityMeta,
+        row: Option<&ha_registry::Entity>,
+        api_version: (u32, u32),
+        prev_button_press: Option<String>,
+    ) -> ActiveEntity {
+        match info {
+            EntityInfo::Sensor(s) => {
+                let native_unit =
+                    (!s.unit_of_measurement.is_empty()).then(|| s.unit_of_measurement.clone());
+                let unit = if s.device_class == "temperature"
+                    && matches!(native_unit.as_deref(), Some("°C" | "°F" | "K"))
+                {
+                    Some(crate::sensor::state_unit(&self.hass, row).to_owned())
+                } else {
+                    native_unit.clone()
+                };
+                let state_class =
+                    proto::sensor_state_class_str(s.state_class, s.legacy_last_reset_type);
+                ActiveEntity::Sensor(SensorEntry {
+                    meta,
+                    info: s,
+                    unit,
+                    native_unit,
+                    state_class,
+                    last: None,
+                })
+            }
+            EntityInfo::TextSensor(s) => ActiveEntity::TextSensor(TextSensorEntry {
+                meta,
+                info: s,
+                last: None,
+            }),
+            EntityInfo::BinarySensor(s) => ActiveEntity::BinarySensor(BinarySensorEntry {
+                meta,
+                info: s,
+                last: None,
+            }),
+            EntityInfo::Switch(s) => ActiveEntity::Switch(Arc::new(SwitchHandle {
+                entity_id: meta.entity_id,
+                friendly_name: meta.friendly_name,
+                icon: meta.icon,
+                info: s,
+                link: self.link.clone(),
+                is_on: AtomicBool::new(false),
+                has_state: AtomicBool::new(false),
+            })),
+            EntityInfo::Button(s) => {
+                let restored = prev_button_press
+                    .or_else(|| crate::button::restore(&self.hass, &meta.entity_id));
+                ActiveEntity::Button(Arc::new(ButtonHandle {
+                    entity_id: meta.entity_id,
+                    friendly_name: meta.friendly_name,
+                    icon: meta.icon,
+                    info: s,
+                    hass: self.hass.clone(),
+                    link: self.link.clone(),
+                    last_pressed: Mutex::new(restored),
+                }))
+            }
+            EntityInfo::Number(s) => ActiveEntity::Number(Arc::new(NumberHandle {
+                entity_id: meta.entity_id,
+                friendly_name: meta.friendly_name,
+                icon: meta.icon,
+                info: s,
+                link: self.link.clone(),
+                last: Mutex::new(None),
+            })),
+            EntityInfo::Select(s) => ActiveEntity::Select(Arc::new(SelectHandle {
+                entity_id: meta.entity_id,
+                friendly_name: meta.friendly_name,
+                icon: meta.icon,
+                info: s,
+                link: self.link.clone(),
+                last: Mutex::new(None),
+            })),
+            EntityInfo::Light(s) => ActiveEntity::Light(Arc::new(LightHandle::new(
+                meta.entity_id,
+                meta.friendly_name,
+                meta.icon,
+                s,
+                api_version,
+                self.link.clone(),
+            ))),
+        }
+    }
+
+    fn register_entity(&self, ent: &ActiveEntity) {
+        match ent {
+            ActiveEntity::Switch(s) => self.components.switches().add(s.clone()),
+            ActiveEntity::Button(b) => self.components.buttons().add(b.clone()),
+            ActiveEntity::Number(n) => self.components.numbers().add(n.clone()),
+            ActiveEntity::Select(s) => self.components.selects().add(s.clone()),
+            ActiveEntity::Light(l) => self.components.lights().add(l.clone()),
+            ActiveEntity::Sensor(_)
+            | ActiveEntity::TextSensor(_)
+            | ActiveEntity::BinarySensor(_) => {}
+        }
+    }
+
+    fn unregister_entity(&self, ent: &ActiveEntity, remove_state: bool) {
+        match ent {
+            ActiveEntity::Switch(s) => self.components.switches().remove(&s.entity_id),
+            ActiveEntity::Button(b) => self.components.buttons().remove(&b.entity_id),
+            ActiveEntity::Number(n) => self.components.numbers().remove(&n.entity_id),
+            ActiveEntity::Select(s) => self.components.selects().remove(&s.entity_id),
+            ActiveEntity::Light(l) => self.components.lights().remove(&l.entity_id),
+            ActiveEntity::Sensor(_)
+            | ActiveEntity::TextSensor(_)
+            | ActiveEntity::BinarySensor(_) => {}
+        }
+        if remove_state {
+            self.hass.remove_state(ent.entity_id());
+        }
+    }
+
+    fn write_binary_sensor(&self, entry: &BinarySensorEntry) {
+        write_binary_sensor(&self.hass, entry, self.link.is_available());
+    }
+}
+
+impl Drop for NodeEntities {
+    fn drop(&mut self) {
+        self.link.available.store(false, Ordering::Release);
+        *self.link.tx.lock() = None;
+        let remove_states = !super::is_stopping(&self.hass);
+        let drained: Vec<ActiveEntity> = self.entities.drain().map(|(_, e)| e).collect();
+        for ent in drained {
+            self.unregister_entity(&ent, remove_states);
+        }
+    }
+}
+
+fn platform_key(info: &EntityInfo) -> PlatformKey {
+    let (d, k) = (info.device_id(), info.key());
+    match info {
+        EntityInfo::Sensor(_) => PlatformKey::Sensor(d, k),
+        EntityInfo::TextSensor(_) => PlatformKey::TextSensor(d, k),
+        EntityInfo::BinarySensor(_) => PlatformKey::BinarySensor(d, k),
+        EntityInfo::Switch(_) => PlatformKey::Switch(d, k),
+        EntityInfo::Button(_) => PlatformKey::Button(d, k),
+        EntityInfo::Number(_) => PlatformKey::Number(d, k),
+        EntityInfo::Select(_) => PlatformKey::Select(d, k),
+        EntityInfo::Light(_) => PlatformKey::Light(d, k),
+    }
+}
+
+fn convert_temperature(val: f64, from: &str, to: &str) -> f64 {
+    if from == to {
+        return val;
+    }
+    let celsius = match from {
+        "°F" => (val - 32.0) / 1.8,
+        "K" => val - 273.15,
+        _ => val,
+    };
+    crate::sensor::from_celsius(celsius, to)
+}
+
+fn write_sensor(hass: &Hass, e: &SensorEntry, available: bool) {
+    let mut a = Attributes::new();
+    if let Some(sc) = e.state_class {
+        a.insert("state_class".into(), json!(sc));
+    }
+    if let Some(u) = &e.unit {
+        a.insert("unit_of_measurement".into(), json!(u));
+    }
+    if !e.info.device_class.is_empty() {
+        a.insert("device_class".into(), json!(e.info.device_class));
+    }
+    if let Some(icon) = &e.meta.icon {
+        a.insert("icon".into(), json!(icon));
+    }
+    a.insert("friendly_name".into(), json!(e.meta.friendly_name));
+
+    let state = if !available {
+        "unavailable".to_owned()
+    } else if let Some(st) = e.last
+        && !st.missing_state
+        && st.state.is_finite()
+    {
+        let raw = f64::from(st.state);
+        if e.info.device_class == "timestamp" {
+            if let Ok(ts) = jiff::Timestamp::from_second(raw as i64) {
+                ts.strftime("%Y-%m-%dT%H:%M:%S+00:00").to_string()
+            } else {
+                "unknown".to_owned()
+            }
+        } else {
+            let val = match (&e.native_unit, &e.unit) {
+                (Some(from), Some(to)) if e.info.device_class == "temperature" && from != to => {
+                    convert_temperature(raw, from, to)
+                }
+                _ => raw,
+            };
+            crate::num::py_format(val, 15)
+        }
+    } else {
+        "unknown".to_owned()
+    };
+
+    if e.info.force_update {
+        hass.set_state_forced(e.meta.entity_id.clone(), state, a, None);
+    } else {
+        hass.set_state(e.meta.entity_id.clone(), state, a);
+    }
+}
+
+/// `dt_util.parse_datetime` for `EsphomeTextSensor` (`timestamp` / `date` device classes).
+fn parse_datetime(s: &str) -> Option<(jiff::civil::DateTime, Option<jiff::tz::Offset>)> {
+    let pieces = jiff::fmt::temporal::Pieces::parse(s.trim()).ok()?;
+    let time = pieces.time().unwrap_or(jiff::civil::Time::midnight());
+    Some((
+        pieces.date().to_datetime(time),
+        pieces.offset().map(|o| o.to_numeric_offset()),
+    ))
+}
+
+fn write_text_sensor(hass: &Hass, e: &TextSensorEntry, available: bool) {
+    let mut a = Attributes::new();
+    if !e.info.device_class.is_empty() {
+        a.insert("device_class".into(), json!(e.info.device_class));
+    }
+    if let Some(icon) = &e.meta.icon {
+        a.insert("icon".into(), json!(icon));
+    }
+    a.insert("friendly_name".into(), json!(e.meta.friendly_name));
+
+    let state = if !available {
+        "unavailable".to_owned()
+    } else if let Some(st) = &e.last
+        && !st.missing_state
+    {
+        match e.info.device_class.as_str() {
+            "timestamp" => match parse_datetime(&st.state) {
+                Some((local, Some(offset))) => offset
+                    .to_timestamp(local)
+                    .map(|t| t.strftime("%Y-%m-%dT%H:%M:%S+00:00").to_string())
+                    .unwrap_or_else(|_| "unknown".to_owned()),
+                _ => "unknown".to_owned(),
+            },
+            "date" => match parse_datetime(&st.state) {
+                Some((local, _)) => local.date().to_string(),
+                None => "unknown".to_owned(),
+            },
+            _ => st.state.clone(),
+        }
+    } else {
+        "unknown".to_owned()
+    };
+    hass.set_state(e.meta.entity_id.clone(), state, a);
+}
+
+fn write_binary_sensor(hass: &Hass, e: &BinarySensorEntry, available: bool) {
+    let mut a = Attributes::new();
+    if !e.info.device_class.is_empty() {
+        a.insert("device_class".into(), json!(e.info.device_class));
+    }
+    if let Some(icon) = &e.meta.icon {
+        a.insert("icon".into(), json!(icon));
+    }
+    a.insert("friendly_name".into(), json!(e.meta.friendly_name));
+
+    let state = if e.info.is_status_binary_sensor {
+        if available { "on" } else { "off" }
+    } else if !available {
+        "unavailable"
+    } else if let Some(st) = e.last
+        && !st.missing_state
+    {
+        if st.state { "on" } else { "off" }
+    } else {
+        "unknown"
+    };
+    hass.set_state(e.meta.entity_id.clone(), state, a);
+}
+
+fn write_switch(hass: &Hass, s: &SwitchHandle) {
+    let mut a = Attributes::new();
+    if s.info.assumed_state {
+        a.insert("assumed_state".into(), Value::Bool(true));
+    }
+    if !s.info.device_class.is_empty() {
+        a.insert("device_class".into(), json!(s.info.device_class));
+    }
+    if let Some(icon) = &s.icon {
+        a.insert("icon".into(), json!(icon));
+    }
+    a.insert("friendly_name".into(), json!(s.friendly_name));
+
+    let state = if !s.link.is_available() {
+        "unavailable"
+    } else if !s.has_state.load(Ordering::Acquire) {
+        "unknown"
+    } else if s.is_on.load(Ordering::Acquire) {
+        "on"
+    } else {
+        "off"
+    };
+    hass.set_state(s.entity_id.clone(), state, a);
+}
+
+fn write_number(hass: &Hass, n: &NumberHandle) {
+    let mut a = Attributes::new();
+    a.insert("min".into(), json!(n.min_value()));
+    a.insert("max".into(), json!(n.max_value()));
+    a.insert("step".into(), json!(n.step()));
+    a.insert("mode".into(), json!(n.mode()));
+    if !n.info.unit_of_measurement.is_empty() {
+        a.insert(
+            "unit_of_measurement".into(),
+            json!(n.info.unit_of_measurement),
+        );
+    }
+    if !n.info.device_class.is_empty() {
+        a.insert("device_class".into(), json!(n.info.device_class));
+    }
+    if let Some(icon) = &n.icon {
+        a.insert("icon".into(), json!(icon));
+    }
+    a.insert("friendly_name".into(), json!(n.friendly_name));
+
+    let state = if !n.link.is_available() {
+        "unavailable".to_owned()
+    } else if let Some(st) = *n.last.lock()
+        && !st.missing_state
+        && st.state.is_finite()
+    {
+        crate::num::py_format(fix_f32(st.state), 15)
+    } else {
+        "unknown".to_owned()
+    };
+    hass.set_state(n.entity_id.clone(), state, a);
+}
+
+fn write_select(hass: &Hass, s: &SelectHandle) {
+    let mut a = Attributes::new();
+    a.insert("options".into(), json!(s.info.options));
+    if let Some(icon) = &s.icon {
+        a.insert("icon".into(), json!(icon));
+    }
+    a.insert("friendly_name".into(), json!(s.friendly_name));
+
+    let state = if !s.link.is_available() {
+        "unavailable".to_owned()
+    } else if let Some(st) = s.last.lock().as_ref()
+        && !st.missing_state
+    {
+        st.state.clone()
+    } else {
+        "unknown".to_owned()
+    };
+    hass.set_state(s.entity_id.clone(), state, a);
+}

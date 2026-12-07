@@ -24,7 +24,7 @@ import zipfile
 
 DOMAINS = set(
     """api auth automation binary_sensor brands button climate config cover
-    default_config device_tracker event fan frontend group history
+    default_config device_tracker esphome event fan frontend group history
     homeassistant http hue humidifier input_boolean labs lifx light lock logbook lovelace
     media_player met mobile_app mqtt notify number onboarding person
     persistent_notification recorder remote repairs scene script select sensor
@@ -34,7 +34,7 @@ DOMAINS = set(
 )
 
 # What hars has a config flow for, or will next (docs/ROADMAP.md).
-FLOW_DOMAINS = {"hue", "lifx", "switchbot_cloud"}
+FLOW_DOMAINS = {"esphome", "hue", "lifx", "switchbot_cloud"}
 
 
 def main(wheel):

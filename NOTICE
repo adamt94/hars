@@ -19,8 +19,9 @@ Home Assistant Core 2026.6.1
   Apache License 2.0. Copyright Home Assistant Core authors.
   hars reproduces the behaviour, storage formats, HTTP and WebSocket API,
   and service schemas of Home Assistant's core and of these components:
-  api, auth, automation, brands, button, climate, config, frontend, history,
-  hue, humidifier, lifx, light, logbook, lovelace, met, mobile_app, mqtt, notify,
+  api, auth, automation, brands, button, climate, config, esphome, frontend,
+  history, hue, humidifier, lifx, light, logbook, lovelace, met, mobile_app,
+  mqtt, notify,
   onboarding, person, recorder, scene, sun, switch, switchbot_cloud,
   system_log, tuya, weather, websocket_api, and zone. The translations, icons, manifests, and
   the country, currency, language, unit, and light-profile tables that hars
@@ -74,6 +75,12 @@ switchbot-api 2.11.0
   The request signing, response envelope, and error classes in
   crates/ha-integrations/src/switchbot_cloud are a port.
 
+aioesphomeapi 45.3.1
+  https://github.com/esphome/aioesphomeapi
+  MIT License. Copyright (c) 2018 Otto Winter.
+  The ESPHome Native API framing, Noise_NNpsk0 handshake, keepalive timers,
+  and reconnect backoff in crates/ha-integrations/src/esphome are a port.
+
 Eclipse Paho MQTT Python Client 2.1.0
   https://github.com/eclipse-paho/paho.mqtt.python
   Eclipse Distribution License 1.0 (a BSD 3-Clause licence), offered with
@@ -117,8 +124,8 @@ Jinja 3.1.6
   The filters and tests in crates/ha-core/src/template reproduce Jinja's
   behaviour where minijinja's differs.
 
-The MIT License, which applies to PyMetno, aiolifx, switchbot-api, PyYAML,
-and ciso8601:
+The MIT License, which applies to PyMetno, aiolifx, switchbot-api,
+aioesphomeapi, PyYAML, and ciso8601:
 
   Permission is hereby granted, free of charge, to any person obtaining a
   copy of this software and associated documentation files (the "Software"),
