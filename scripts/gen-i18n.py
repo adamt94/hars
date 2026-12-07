@@ -28,7 +28,7 @@ DOMAINS = sorted(
     humidifier input_boolean lifx light lock logbook lovelace media_player met mobile_app mqtt
     notify number onboarding person persistent_notification recorder remote
     repairs scene script select sensor sun switch switchbot_cloud system_log
-    vacuum weather websocket_api zone""".split()
+    tuya vacuum weather websocket_api zone""".split()
 )
 
 

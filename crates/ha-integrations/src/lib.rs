@@ -30,6 +30,7 @@ pub(crate) mod sensor;
 pub mod sun;
 pub mod switch;
 pub mod switchbot_cloud;
+pub mod tuya;
 pub mod vacuum;
 pub mod weather;
 
@@ -46,6 +47,7 @@ pub const SUPPORTED: &[&str] = &[
     switchbot_cloud::DOMAIN,
     lifx::DOMAIN,
     mqtt::DOMAIN,
+    tuya::DOMAIN,
 ];
 
 /// The config flow `VERSION` of every integration `hars` runs (and of
@@ -93,6 +95,9 @@ pub struct Endpoints {
     pub hue_bridge: Option<String>,
     /// Where LIFX bulbs are reached, and where discovery broadcasts.
     pub lifx: lifx::Where,
+    /// `None`: Tuya's API is at the address its entry names. A base URL:
+    /// every Tuya entry talks to it instead (tests).
+    pub tuya: Option<String>,
 }
 
 impl Default for Endpoints {
@@ -103,6 +108,7 @@ impl Default for Endpoints {
             hue_discovery_timeout: std::time::Duration::from_secs(5),
             hue_bridge: None,
             lifx: lifx::Where::default(),
+            tuya: None,
         }
     }
 }
@@ -215,6 +221,32 @@ pub(crate) fn spawn_switchbot(
         components.clone(),
         entry,
         endpoints.switchbot.clone(),
+        components.hass().setup_guard(),
+        status,
+    ))
+}
+
+/// Start a `tuya` entry. Its components exist before its setup, so their
+/// services do even while Tuya's cloud can't be reached.
+pub(crate) fn spawn_tuya(
+    components: &Arc<components::Components>,
+    entry: Map<String, Value>,
+    endpoints: &Endpoints,
+    store: Option<Arc<config_entries::ConfigEntries>>,
+    status: config_entries::Status,
+) -> tokio::task::JoinHandle<()> {
+    let _ = (
+        components.switches(),
+        components.humidifiers(),
+        components.fans(),
+        components.numbers(),
+        components.selects(),
+    );
+    tokio::spawn(tuya::run(
+        components.clone(),
+        entry,
+        store,
+        endpoints.tuya.clone(),
         components.hass().setup_guard(),
         status,
     ))
@@ -361,6 +393,17 @@ pub fn start(
             spawn_lifx(&components, entry, endpoints, status)
         }));
         running.extend(lifx::COMPONENTS);
+    }
+    for entry in enabled(tuya::DOMAIN).cloned().collect::<Vec<_>>() {
+        let entry_id = field(&entry, "entry_id").unwrap_or_default();
+        let status = match store {
+            Some(store) => config_entries::Status::new(store.clone(), &entry_id),
+            None => config_entries::Status::none(),
+        };
+        tasks.push(Running::start(&entry_id, status, |status| {
+            spawn_tuya(&components, entry, endpoints, store.cloned(), status)
+        }));
+        running.extend(tuya::COMPONENTS);
     }
     // `single_config_entry`: one client.
     if let Some(entry) = enabled(mqtt::DOMAIN).next().cloned() {
