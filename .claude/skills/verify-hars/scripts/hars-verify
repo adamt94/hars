@@ -1,0 +1,392 @@
+#!/usr/bin/env bash
+# Launch, check, drive and tear down throwaway hars instances for
+# verification. Every instance has its own config dir, port and log; the
+# evidence it produces outlives it. See ../SKILL.md.
+#
+#   hars-verify setup                  frontend + Playwright into $HARS_VERIFY_HOME (once)
+#   hars-verify build                  cargo build --release --locked
+#   hars-verify up [--onboarding] [--no-frontend] [--seed DIR] [--no-start]
+#   hars-verify doctor
+#   hars-verify env                    print the run's URL, user, password, dirs
+#   hars-verify token
+#   hars-verify api METHOD PATH [JSON] [--save NAME]
+#   hars-verify ws [--listen SECONDS] [--save NAME] MSG_JSON...
+#   hars-verify shot PATH NAME [--wait-text TEXT]
+#   hars-verify browser SCRIPT.mjs [ARGS...]
+#   hars-verify cli [--] ARGS...       offline `hars` command on the run's config (server stopped)
+#   hars-verify stop | start           stop/start the server, keeping its config and port
+#   hars-verify down [--all]           stop and delete the run; evidence stays
+#   hars-verify runs                   list runs this tool started
+#
+# The run is $HARS_RUN, else the only run under $HARS_VERIFY_HOME/runs.
+set -euo pipefail
+
+H=${HARS_VERIFY_HOME:-$HOME/.cache/hars-verify}
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+REPO=$(cd "$HERE/../../../.." && pwd)
+PLAYWRIGHT_VERSION=1.64.1
+
+die() { echo "hars-verify: $*" >&2; exit 1; }
+
+bin_path() {
+  if [ -n "${HARS_BIN:-}" ]; then echo "$HARS_BIN"; return; fi
+  local t=${CARGO_TARGET_DIR:-$REPO/target}
+  echo "$t/release/hars"
+}
+
+# The frontend pin is read from the Dockerfile, so it never drifts from
+# what the image serves.
+fe_arg() { sed -n "s/^ARG $1=//p" "$REPO/Dockerfile" | head -1; }
+fe_dir() {
+  if [ -n "${HARS_FRONTEND:-}" ]; then echo "$HARS_FRONTEND"; return; fi
+  echo "$H/frontend/$(fe_arg FRONTEND_VERSION)/hass_frontend"
+}
+
+# Browsers go to Playwright's shared cache (~/Library/Caches/ms-playwright,
+# ~/.cache/ms-playwright), so a Chromium already there is reused.
+# A source file newer than the binary: the binary isn't this checkout.
+stale_src() { find "$REPO/crates" -name '*.rs' -newer "$1" -print -quit 2>/dev/null || true; }
+
+pw_ready() {
+  grep -q "\"version\": \"$PLAYWRIGHT_VERSION\"" "$H/node/node_modules/playwright/package.json" 2>/dev/null &&
+    [ -f "$H/node/.chromium-$PLAYWRIGHT_VERSION" ]
+}
+
+cmd_setup() {
+  mkdir -p "$H"
+  local fe; fe=$(fe_dir)
+  if [ -f "$fe/index.html" ] || [ -f "$fe/entrypoint.js" ] || [ -d "$fe/frontend_latest" ]; then
+    echo "frontend: $fe (present)"
+  else
+    local ver sha url tmp
+    ver=$(fe_arg FRONTEND_VERSION); sha=$(fe_arg FRONTEND_SHA256)
+    url=$(fe_arg FRONTEND_URL); url=${url//\$\{FRONTEND_VERSION\}/$ver}
+    [ -n "$ver" ] && [ -n "$sha" ] && [ -n "$url" ] || die "could not read the frontend pin from Dockerfile"
+    tmp=$(mktemp -d "$H/fe.XXXXXX")
+    echo "frontend: downloading $ver"
+    curl -fsSL "$url" -o "$tmp/fe.whl"
+    echo "$sha  $tmp/fe.whl" | shasum -a 256 -c - >/dev/null || { rm -rf "$tmp"; die "frontend checksum mismatch"; }
+    unzip -q "$tmp/fe.whl" 'hass_frontend/*' -d "$tmp"
+    rm -f "$tmp/hass_frontend/__init__.py" "$tmp/hass_frontend/py.typed"
+    python3 "$REPO/scripts/patch_frontend_map.py" "$tmp/hass_frontend" >/dev/null
+    mkdir -p "$(dirname "$fe")"
+    rm -rf "$fe"; mv "$tmp/hass_frontend" "$fe"; rm -rf "$tmp"
+    echo "frontend: $fe"
+  fi
+  if pw_ready; then
+    echo "playwright: $H/node (present)"
+  else
+    mkdir -p "$H/node"
+    [ -f "$H/node/package.json" ] || echo '{"private":true}' >"$H/node/package.json"
+    (cd "$H/node" && npm install --silent --no-audit --no-fund "playwright@$PLAYWRIGHT_VERSION")
+    (cd "$H/node" && npx --no-install playwright install chromium) && touch "$H/node/.chromium-$PLAYWRIGHT_VERSION"
+    echo "playwright: $H/node"
+  fi
+}
+
+cmd_build() {
+  command -v cargo >/dev/null || export PATH="$HOME/.cargo/bin:$PATH"
+  (cd "$REPO" && cargo build --release --locked)
+  echo "binary: $(bin_path)"
+}
+
+# ---- runs -----------------------------------------------------------------
+
+run_id() {
+  if [ -n "${HARS_RUN:-}" ]; then echo "$HARS_RUN"; return; fi
+  local runs=()
+  if [ -d "$H/runs" ]; then
+    while IFS= read -r d; do runs+=("$d"); done < <(ls -1 "$H/runs")
+  fi
+  case ${#runs[@]} in
+    0) die "no run; start one with: hars-verify up" ;;
+    1) echo "${runs[0]}" ;;
+    *) die "several runs (${runs[*]}); set HARS_RUN" ;;
+  esac
+}
+
+load() {
+  RUN=$(run_id)
+  R="$H/runs/$RUN"
+  [ -f "$R/run.env" ] || die "run $RUN has no run.env (removed?)"
+  # shellcheck disable=SC1091
+  . "$R/run.env"
+}
+
+alive() { [ -n "${1:-}" ] && kill -0 "$1" 2>/dev/null; }
+pid_of() { cat "$R/pid" 2>/dev/null || true; }
+
+free_port() {
+  local p
+  for p in $(seq 18200 18299); do
+    if ! (exec 3<>"/dev/tcp/127.0.0.1/$p") 2>/dev/null; then echo "$p"; return; fi
+  done
+  die "no free port in 18200-18299"
+}
+
+start_server() {
+  local pid
+  # Only lines written by this start count towards readiness.
+  local off; off=$(wc -c <"$R/hars.log" | tr -d ' ')
+  (
+    cd "$R"
+    if [ -n "$FRONTEND" ]; then export HARS_FRONTEND="$FRONTEND"; else unset HARS_FRONTEND; fi
+    HARS_CONFIG="$R/config" HARS_BIND="127.0.0.1:$PORT" RUST_LOG="${RUST_LOG:-info}" \
+      exec "$BIN" >>"$R/hars.log" 2>&1
+  ) &
+  pid=$!
+  echo "$pid" >"$R/pid"
+  local i
+  for i in $(seq 1 300); do
+    alive "$pid" || { tail -20 "$R/hars.log" >&2; die "hars exited during start-up (log: $R/hars.log)"; }
+    if tail -c +"$((off + 1))" "$R/hars.log" | grep -q "hars listening on http://127.0.0.1:$PORT"; then
+      break
+    fi
+    sleep 0.1
+  done
+  tail -c +"$((off + 1))" "$R/hars.log" | grep -q "hars listening on" ||
+    die "no 'hars listening on' line within 30 s (log: $R/hars.log)"
+  if [ "$ONBOARDING" = 0 ]; then
+    rm -f "$R/token"
+    local body; body=$(api_raw GET /api/ || true)
+    [ "$body" = '{"message":"API running."}' ] || die "authed GET /api/ answered: $body"
+  fi
+}
+
+cmd_up() {
+  local onboarding=0 frontend=1 seed="" start=1
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --onboarding) onboarding=1 ;;
+      --no-frontend) frontend=0 ;;
+      --seed) seed=$2; shift ;;
+      --no-start) start=0 ;;
+      *) die "up: unknown option $1" ;;
+    esac
+    shift
+  done
+  local bin; bin=$(bin_path)
+  [ -x "$bin" ] || die "no binary at $bin; run: hars-verify build (or set HARS_BIN)"
+  local stale; stale=$(stale_src "$bin")
+  [ -z "$stale" ] || die "$bin is older than $stale; run: hars-verify build (same CARGO_TARGET_DIR)"
+  local fe=""
+  if [ "$frontend" = 1 ]; then
+    fe=$(fe_dir)
+    [ -d "$fe" ] || die "no frontend at $fe; run: hars-verify setup (or pass --no-frontend)"
+  fi
+  RUN=${HARS_RUN:-$(date +%Y%m%d-%H%M%S)-$$}
+  R="$H/runs/$RUN"
+  [ -e "$R" ] && die "run $RUN exists"
+  mkdir -p "$R/config" "$H/evidence/$RUN"
+  if [ -n "$seed" ]; then
+    [ -d "$seed" ] || die "seed $seed is not a directory"
+    cp -a "$seed"/. "$R/config"/
+  fi
+  local port; port=$(free_port)
+  local rev; rev=$(git -C "$REPO" describe --always --dirty 2>/dev/null || echo unknown)
+  cat >"$R/run.env" <<EOF
+RUN='$RUN'
+PORT='$port'
+URL='http://127.0.0.1:$port'
+BIN='$bin'
+FRONTEND='$fe'
+ONBOARDING='$onboarding'
+HARS_USER='verify'
+HARS_PASS='verify-pass'
+REV='$rev'
+EVIDENCE='$H/evidence/$RUN'
+CONFIG='$R/config'
+EOF
+  # shellcheck disable=SC1091
+  . "$R/run.env"
+  : >"$R/hars.log"
+  if [ "$onboarding" = 0 ] && [ ! -f "$R/config/.storage/auth_provider.homeassistant" ]; then
+    HARS_CONFIG="$R/config" "$BIN" auth add "$HARS_USER" "$HARS_PASS" >>"$R/hars.log" 2>&1
+  fi
+  [ "$start" = 1 ] && start_server
+  echo "export HARS_RUN=$RUN"
+  echo "url:      $URL"
+  echo "login:    $HARS_USER / $HARS_PASS$([ "$onboarding" = 1 ] && echo '  (not created: onboarding pending)')"
+  echo "config:   $CONFIG"
+  echo "evidence: $EVIDENCE"
+  echo "build:    $REV ($BIN)"
+  [ "$start" = 1 ] && echo "pid:      $(pid_of)" || echo "server:   not started (hars-verify start)"
+}
+
+cmd_stop() {
+  load
+  local pid; pid=$(pid_of)
+  if alive "$pid"; then
+    kill -TERM "$pid"
+    local i
+    for i in $(seq 1 100); do alive "$pid" || break; sleep 0.1; done
+    alive "$pid" && { echo "hars did not stop in 10 s; killing $pid" >&2; kill -KILL "$pid"; }
+  fi
+  rm -f "$R/pid" "$R/token"
+  cp "$R/hars.log" "$EVIDENCE/hars.log" 2>/dev/null || true
+  echo "stopped $RUN"
+}
+
+cmd_start() {
+  load
+  alive "$(pid_of)" && die "run $RUN is already running"
+  # The port may have been taken while stopped.
+  if (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null; then die "port $PORT is taken now"; fi
+  # A user made by onboarding: authed checks work from now on.
+  if [ "$ONBOARDING" = 1 ] && [ -f "$CONFIG/.storage/onboarding" ] && grep -q '"integration"' "$CONFIG/.storage/onboarding"; then
+    sed -i.bak "s/^ONBOARDING=.*/ONBOARDING='0'/" "$R/run.env" && rm -f "$R/run.env.bak"
+    ONBOARDING=0
+  fi
+  start_server
+  echo "started $RUN on $URL (pid $(pid_of))"
+}
+
+cmd_down() {
+  if [ "${1:-}" = --all ]; then
+    [ -d "$H/runs" ] || { echo "no runs"; return; }
+    local r
+    for r in $(ls -1 "$H/runs"); do HARS_RUN=$r cmd_down; done
+    return
+  fi
+  load
+  cmd_stop >/dev/null
+  rm -rf "$R"
+  echo "removed run $RUN; evidence kept in $EVIDENCE"
+}
+
+cmd_runs() {
+  [ -n "$(ls -A "$H/runs" 2>/dev/null)" ] || { echo "no runs"; return; }
+  local r
+  for r in $(ls -1 "$H/runs"); do
+    (HARS_RUN=$r; load; echo "$RUN  $URL  pid=$(pid_of)  $(alive "$(pid_of)" && echo up || echo down)")
+  done
+}
+
+cmd_env() { load; cat "$R/run.env"; echo "PID='$(pid_of)'"; echo "LOG='$R/hars.log'"; }
+
+# ---- driving ---------------------------------------------------------------
+
+token() {
+  if [ ! -s "$R/token" ]; then
+    "$REPO/scripts/hars-token.sh" "$URL" "$HARS_USER" "$HARS_PASS" >"$R/token" ||
+      { rm -f "$R/token"; die "could not log in as $HARS_USER"; }
+  fi
+  cat "$R/token"
+}
+cmd_token() { load; token; }
+
+api_raw() {
+  local method=$1 path=$2 data=${3:-}
+  local args=(-s -X "$method" -H "Authorization: Bearer $(token)")
+  [ -n "$data" ] && args+=(-H 'Content-Type: application/json' --data-binary "$data")
+  curl "${args[@]}" "$URL$path"
+}
+
+cmd_api() {
+  load
+  local save="" pos=()
+  while [ $# -gt 0 ]; do
+    case $1 in --save) save=$2; shift ;; *) pos+=("$1") ;; esac
+    shift
+  done
+  [ ${#pos[@]} -ge 2 ] || die "usage: api METHOD PATH [JSON] [--save NAME]"
+  local method=${pos[0]} path=${pos[1]} data=${pos[2]:-}
+  local args=(-s -o "$R/api.body" -w '%{http_code}' -X "$method" -H "Authorization: Bearer $(token)")
+  [ -n "$data" ] && args+=(-H 'Content-Type: application/json' --data-binary "$data")
+  local status; status=$(curl "${args[@]}" "$URL$path")
+  local body; body=$(cat "$R/api.body"); rm -f "$R/api.body"
+  echo "HTTP $status"
+  echo "$body"
+  if [ -n "$save" ]; then
+    { echo "$method $path"; [ -n "$data" ] && echo "> $data"; echo "HTTP $status"; echo "$body"; } >"$EVIDENCE/$save.txt"
+    echo "saved $EVIDENCE/$save.txt" >&2
+  fi
+  [ "${status:0:1}" = 2 ]
+}
+
+cmd_ws() {
+  load
+  HARS_URL=$URL HARS_TOKEN=$(token) HARS_EVIDENCE=$EVIDENCE node "$HERE/ws.mjs" "$@"
+}
+
+need_pw() { pw_ready || die "Playwright missing; run: hars-verify setup"; }
+
+browser_env() {
+  export HARS_URL=$URL HARS_USER HARS_PASS HARS_EVIDENCE=$EVIDENCE HARS_VERIFY_HOME=$H
+  export HARS_BROWSER_LIB="$HERE/browser.mjs"
+}
+
+cmd_shot() {
+  load; need_pw; [ -n "$FRONTEND" ] || die "this run has no frontend (up without --no-frontend)"
+  browser_env
+  node "$HERE/shot.mjs" "$@"
+}
+
+cmd_browser() {
+  load; need_pw; [ -n "$FRONTEND" ] || die "this run has no frontend"
+  [ $# -ge 1 ] || die "usage: browser SCRIPT.mjs [ARGS...]"
+  browser_env
+  node "$@"
+}
+
+cmd_cli() {
+  load
+  [ "${1:-}" = -- ] && shift
+  alive "$(pid_of)" && die "stop the server first (hars-verify stop): offline commands need it stopped"
+  HARS_CONFIG="$CONFIG" "$BIN" "$@"
+}
+
+# ---- doctor ----------------------------------------------------------------
+
+cmd_doctor() {
+  load
+  local ok=1 pid; pid=$(pid_of)
+  say() { printf '%-9s %s\n' "$1" "$2"; }
+  bad() { say FAIL "$1"; ok=0; }
+  say run "$RUN  $URL"
+  say build "$REV  $BIN"
+  local newer
+  newer=$(stale_src "$BIN")
+  [ -n "$newer" ] && bad "binary is older than $newer (rebuild: hars-verify build)"
+  local head; head=$(git -C "$REPO" describe --always --dirty 2>/dev/null || echo unknown)
+  [ "$head" != "$REV" ] && say WARN "checkout is now $head, run started at $REV"
+  if alive "$pid"; then say pid "$pid alive"; else bad "server not running (pid '${pid}')"; fi
+  if alive "$pid"; then
+    if lsof -nP -a -p "$pid" -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
+      say port "$PORT owned by pid $pid"
+    else
+      bad "port $PORT is not held by pid $pid"
+    fi
+  fi
+  if alive "$pid"; then
+    if [ "$ONBOARDING" = 1 ]; then
+      say auth "onboarding pending: authed checks skipped"
+      local ob; ob=$(curl -s "$URL/api/onboarding")
+      say onboard "$ob"
+    else
+      local b; b=$(api_raw GET /api/ 2>/dev/null || true)
+      [ "$b" = '{"message":"API running."}' ] && say api "authed GET /api/ ok as $HARS_USER" || bad "authed GET /api/ answered: $b"
+      local v; v=$(api_raw GET /api/config | sed -n 's/.*"version": *"\([^"]*\)".*/\1/p')
+      [ -n "$v" ] && say version "$v" || bad "GET /api/config has no version"
+      local w; w=$(HARS_URL=$URL HARS_TOKEN=$(token) HARS_EVIDENCE=/dev/null node "$HERE/ws.mjs" '{"type":"ping"}' 2>&1 | tail -1)
+      echo "$w" | grep -q '"pong"' && say ws "auth + ping ok" || bad "websocket: $w"
+    fi
+    if [ -n "$FRONTEND" ]; then
+      # Until onboarding is done, / redirects to /onboarding.html.
+      local page=/; [ "$ONBOARDING" = 1 ] && page=/onboarding.html
+      local c; c=$(curl -s -o /dev/null -w '%{http_code}' "$URL$page")
+      [ "$c" = 200 ] && say frontend "GET $page 200 ($FRONTEND)" || bad "frontend GET $page answered $c"
+    else
+      say frontend "off (--no-frontend)"
+    fi
+  fi
+  say evidence "$EVIDENCE"
+  if [ "$ok" = 1 ]; then echo "doctor: OK"; else echo "doctor: NOT OK"; return 1; fi
+}
+
+case ${1:-} in
+  setup|build|up|doctor|env|token|api|ws|shot|browser|cli|stop|start|down|runs)
+    c=$1; shift; "cmd_$c" "$@" ;;
+  ""|-h|--help|help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) die "unknown command $1 (hars-verify help)" ;;
+esac
