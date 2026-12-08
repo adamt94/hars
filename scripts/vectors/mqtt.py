@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Vectors for `mqtt`: the client, discovery of sensors and binary sensors,
-and the `mqtt.publish` action, as Home Assistant 2026.6.1 runs them.
+"""Vectors for `mqtt`: the client, discovery of sensors, binary sensors,
+switches and JSON lights, and the `mqtt.publish` action, as Home Assistant
+2026.6.1 runs them.
 
     python3.14 -m venv .venv-mqtt
     .venv-mqtt/bin/pip install homeassistant==2026.6.1 paho-mqtt==2.1.0 \
@@ -28,7 +29,11 @@ temperature and humidity sensor (WSDCGQ11LM), an Aqara door and window
 sensor (MCCGQ11LM) and its bridge, what Tasmota's legacy discovery
 (`SetOption19 1`) publishes for a DS18B20 sensor and its status sensor, and
 one device-based discovery message (`<prefix>/device/<id>/config`) of a
-made-up weather station; addresses, names and serial numbers are made up.
+made-up weather station, what Zigbee2MQTT 2.6 publishes for an Aqara smart
+plug (ZNCZ02LM: a switch and its power sensor) and a Philips Hue colour
+bulb (a JSON light with xy and colour temperature), and an optimistic
+switch and JSON light of a made-up maker; addresses, names and serial
+numbers are made up.
 
 It writes, in crates/ha-integrations/src/mqtt/vectors/:
 
@@ -38,6 +43,10 @@ It writes, in crates/ha-integrations/src/mqtt/vectors/:
   `data`, no `protocol`: 3.1.1, a client id, keepalive, discovery prefix,
   birth and will of its own) on a broker that refuses MQTT 5: the entry is
   migrated to 1.2, the try at MQTT 5 fails, and 3.1.1 is used;
+- `platforms.json`: the switches and lights on an MQTT 5 entry, with a
+  `core.restore_state` written before Home Assistant starts (what the last
+  run left for the optimistic ones); its steps call `switch.*` and
+  `light.*` too;
 
 and the tables `hars` compiles in, from 2026.6.1's sources:
 
@@ -644,7 +653,7 @@ def scenario_v5():
     entry = {"data": {"broker": "127.0.0.1", "port": "<port>", "username": "hars",
                       "password": "fake-password", "protocol": "5"},
              "options": {}, "version": 2, "minor_version": 1, "title": "127.0.0.1"}
-    return entry, steps, start, after
+    return entry, steps, start, after, None
 
 
 def scenario_v311():
@@ -666,7 +675,154 @@ def scenario_v311():
          "data": {"topic": "hars/expiry", "payload": "x",
                   "message_expiry_interval": {"seconds": 5}}},
     ]
-    return entry, steps, {"do": "start"}, after
+    return entry, steps, {"do": "start"}, after, None
+
+
+PLUG = "0x54ef441000a1b2c7"
+BULB = "0x0017880100a1b2d8"
+PLUG_DEVICE = z2m_device(PLUG, "Kitchen plug", "Smart plug (with power monitoring)", "ZNCZ02LM",
+                         "Aqara", "0.0.0_0020")
+BULB_DEVICE = z2m_device(BULB, "Kitchen bulb", "Hue White and Color Ambiance E26/E27",
+                         "9290022166", "Philips", "1.104.2")
+BULB_EFFECTS = ["blink", "breathe", "okay", "channel_change", "finish_effect", "stop_effect"]
+
+
+def z2m_light(name_override=None):
+    return {"availability": z2m_availability("Kitchen bulb"), "availability_mode": "all",
+            "brightness": True, "brightness_scale": 254,
+            "command_topic": f"{Z2M}/Kitchen bulb/set", "device": BULB_DEVICE,
+            "effect": True, "effect_list": BULB_EFFECTS, "max_mireds": 454, "min_mireds": 158,
+            "name": name_override, "origin": Z2M_ORIGIN, "schema": "json",
+            "state_topic": f"{Z2M}/Kitchen bulb", "supported_color_modes": ["xy", "color_temp"],
+            "unique_id": f"{BULB}_light_zigbee2mqtt",
+            "default_entity_id": "light.kitchen_bulb"}
+
+
+DISCOVERY_PLATFORMS = [
+    (f"homeassistant/switch/{PLUG}/switch/config",
+     {"availability": z2m_availability("Kitchen plug"), "availability_mode": "all",
+      "command_topic": f"{Z2M}/Kitchen plug/set", "device": PLUG_DEVICE, "name": None,
+      "origin": Z2M_ORIGIN, "payload_off": "OFF", "payload_on": "ON",
+      "state_topic": f"{Z2M}/Kitchen plug", "unique_id": f"{PLUG}_switch_zigbee2mqtt",
+      "value_template": "{{ value_json.state }}", "default_entity_id": "switch.kitchen_plug"}),
+    (f"homeassistant/sensor/{PLUG}/power/config",
+     z2m_sensor(PLUG, PLUG_DEVICE, "power", device_class="power", enabled_by_default=True,
+                state_class="measurement", unit_of_measurement="W")),
+    (f"homeassistant/light/{BULB}/light/config", z2m_light()),
+    # No state topic: optimistic, restored from the last run, with a
+    # command template.
+    ("homeassistant/switch/acme_pump/config",
+     {"name": None, "cmd_t": "acme/pump/set", "cmd_tpl": '{"pump": "{{ value }}"}',
+      "dev_cla": "outlet", "uniq_id": "acme_pump01",
+      "dev": {"ids": ["acme_pump01"], "name": "Garden pump", "mf": "Acme"}}),
+    # A JSON light with no state topic, QoS 1 and retained commands.
+    ("homeassistant/light/acme_lamp/config",
+     {"schema": "json", "name": None, "cmd_t": "acme/lamp/set", "brightness": True,
+      "supported_color_modes": ["color_temp"], "min_kelvin": 2700, "max_kelvin": 6500,
+      "qos": 1, "ret": True, "flash": False, "uniq_id": "acme_lamp01",
+      "dev": {"ids": ["acme_lamp01"], "name": "Desk lamp", "mf": "Acme"}}),
+]
+
+# What the last run left for the optimistic entities (`core.restore_state`).
+RESTORE_PLATFORMS = [
+    {"state": {"entity_id": "switch.garden_pump", "state": "on",
+               "attributes": {"assumed_state": True, "device_class": "outlet",
+                              "friendly_name": "Garden pump"},
+               "last_changed": "2026-06-01T11:00:00+00:00",
+               "last_reported": "2026-06-01T11:00:00+00:00",
+               "last_updated": "2026-06-01T11:00:00+00:00",
+               "context": {"id": "01JWJ8Q2X0000000000000000A", "parent_id": None,
+                           "user_id": None}},
+     "extra_data": None, "last_seen": "2026-06-01T11:00:00+00:00"},
+    {"state": {"entity_id": "light.desk_lamp", "state": "on",
+               "attributes": {"min_color_temp_kelvin": 2700, "max_color_temp_kelvin": 6500,
+                              "supported_color_modes": ["color_temp"],
+                              "color_mode": "color_temp", "brightness": 128,
+                              "color_temp_kelvin": 3000, "hs_color": [27.835, 56.971],
+                              "rgb_color": [255, 177, 110], "xy_color": [0.498, 0.383],
+                              "assumed_state": True, "friendly_name": "Desk lamp",
+                              "supported_features": 32},
+               "last_changed": "2026-06-01T11:00:00+00:00",
+               "last_reported": "2026-06-01T11:00:00+00:00",
+               "last_updated": "2026-06-01T11:00:00+00:00",
+               "context": {"id": "01JWJ8Q2X0000000000000000B", "parent_id": None,
+                           "user_id": None}},
+     "extra_data": None, "last_seen": "2026-06-01T11:00:00+00:00"},
+]
+
+
+def service(domain, name, data):
+    return {"do": "service", "domain": domain, "service": name, "data": data}
+
+
+def scenario_platforms():
+    plug = f"{Z2M}/Kitchen plug"
+    bulb = f"{Z2M}/Kitchen bulb"
+    steps = [publish(t, j(c), retain=True) for t, c in DISCOVERY_PLATFORMS]
+    steps += [
+        publish(f"{Z2M}/bridge/state", j({"state": "online"}), retain=True),
+        publish(f"{plug}/availability", j({"state": "online"}), retain=True),
+        publish(f"{bulb}/availability", j({"state": "online"}), retain=True),
+    ]
+    switch, light = "switch.kitchen_plug", "light.kitchen_bulb"
+    after = [
+        publish(plug, j({"state": "ON", "power": 12.5, "linkquality": 102})),
+        publish(bulb, j({"brightness": 254, "color": {"x": 0.4599, "y": 0.4106},
+                         "color_mode": "color_temp", "color_temp": 370, "linkquality": 120,
+                         "state": "ON"})),
+        publish(bulb, j({"brightness": 127, "color": {"x": 0.1355, "y": 0.0399},
+                         "color_mode": "xy", "color_temp": 370, "state": "ON"})),
+        publish(bulb, j({"brightness": 127, "color": {"x": 0.1355, "y": 0.0399},
+                         "color_mode": "xy", "state": "OFF"})),
+        # A colour mode the light doesn't have, an incomplete colour, a
+        # brightness that isn't a number, a zero brightness, an effect.
+        publish(bulb, j({"state": "ON", "color_mode": "hs", "color": {"h": 10, "s": 20}})),
+        publish(bulb, j({"state": "ON", "color_mode": "xy", "color": {"x": 0.2}})),
+        publish(bulb, j({"state": "ON", "brightness": "bright"})),
+        publish(bulb, j({"state": "ON", "brightness": 0, "effect": "breathe"})),
+        publish(bulb, j({"state": "ON", "brightness": 200.4, "color_mode": "color_temp",
+                         "color_temp": "250"})),
+        # No `state`, and not JSON: the callback raises.
+        publish(bulb, j({"brightness": 10})),
+        publish(bulb, "not json"),
+        publish(bulb, j({"state": None})),
+        publish(bulb, j({"state": "ON", "brightness": 254, "color_mode": "color_temp",
+                         "color_temp": 370})),
+        service("switch", "turn_off", {"entity_id": switch}),
+        service("switch", "turn_on", {"entity_id": switch}),
+        publish(plug, j({"state": "OFF", "power": 0, "linkquality": 102})),
+        service("switch", "toggle", {"entity_id": switch}),
+        publish(plug, j({"state": "None"})),
+        service("light", "turn_on", {"entity_id": light, "brightness": 128}),
+        service("light", "turn_on", {"entity_id": light, "color_temp_kelvin": 2700}),
+        service("light", "turn_on", {"entity_id": light, "xy_color": [0.4, 0.35],
+                                     "transition": 2}),
+        service("light", "turn_on", {"entity_id": light, "hs_color": [240, 100]}),
+        service("light", "turn_on", {"entity_id": light, "rgb_color": [255, 0, 0],
+                                     "brightness": 200}),
+        service("light", "turn_on", {"entity_id": light, "effect": "breathe"}),
+        service("light", "turn_on", {"entity_id": light, "flash": "long",
+                                     "brightness_pct": 50}),
+        service("light", "turn_off", {"entity_id": light, "transition": 1.5}),
+        service("light", "turn_on", {"entity_id": light, "brightness_pct": 0}),
+        service("light", "toggle", {"entity_id": light}),
+        # The optimistic ones: the state follows the command.
+        service("switch", "turn_off", {"entity_id": "switch.garden_pump"}),
+        service("switch", "toggle", {"entity_id": "switch.garden_pump"}),
+        service("light", "turn_on", {"entity_id": "light.desk_lamp", "brightness": 51,
+                                     "color_temp_kelvin": 4000, "transition": 0.5}),
+        service("light", "turn_off", {"entity_id": "light.desk_lamp"}),
+        service("light", "turn_on", {"entity_id": "light.desk_lamp", "flash": "short"}),
+        # An updated config: the colour mode starts again as unknown.
+        publish(f"homeassistant/light/{BULB}/light/config", j(z2m_light("Bulb")),
+                retain=True),
+        # The plug goes away; then its switch is removed.
+        publish(f"{plug}/availability", j({"state": "offline"}), retain=True),
+        publish(f"homeassistant/switch/{PLUG}/switch/config", "", retain=True),
+    ]
+    entry = {"data": {"broker": "127.0.0.1", "port": "<port>", "protocol": "5"},
+             "options": {}, "version": 2, "minor_version": 1, "title": "127.0.0.1"}
+    return entry, steps, {"do": "start"}, after, RESTORE_PLATFORMS
 
 
 # ---------------------------------------------------------------- Home Assistant
@@ -680,6 +836,8 @@ class Logs(logging.Handler):
     def emit(self, record):
         if record.name.startswith("homeassistant.components.mqtt") or \
                 record.name.startswith("homeassistant.components.sensor") or \
+                record.name.startswith("homeassistant.components.light") or \
+                record.name.startswith("homeassistant.components.switch") or \
                 record.name.startswith("homeassistant.helpers.template"):
             self.lines.append([record.levelname, record.name, record.getMessage()])
 
@@ -724,7 +882,7 @@ def mqtt_states(hass, previous):
     now = {}
     for s in hass.states.async_all():
         row = entities.async_get(s.entity_id)
-        if s.domain not in ("sensor", "binary_sensor"):
+        if s.domain not in ("sensor", "binary_sensor", "switch", "light"):
             continue
         if row is not None and row.platform != "mqtt":
             continue
@@ -826,8 +984,8 @@ def steady(record):
 async def run(name, make):
     from homeassistant.config_entries import ConfigEntry
 
-    entry_in, before, start, after = make()
-    broker = Broker(v5=name == "v5")
+    entry_in, before, start, after, restore = make()
+    broker = Broker(v5=name != "v311")
     await broker.run()
     logs = Logs()
     logging.getLogger().addHandler(logs)
@@ -838,6 +996,11 @@ async def run(name, make):
         # Retained messages the broker has before Home Assistant connects.
         for step in before:
             broker.route(step["topic"], step["payload"].encode(), step["qos"], step["retain"])
+        if restore is not None:
+            (tmp / ".storage").mkdir()
+            (tmp / ".storage" / "core.restore_state").write_text(json.dumps(
+                {"version": 1, "minor_version": 1, "key": "core.restore_state",
+                 "data": restore}))
         hass = await boot(tmp)
         data = {k: (broker.port if v == "<port>" else v) for k, v in entry_in["data"].items()}
         entry = ConfigEntry(data=data, discovery_keys=MappingProxyType({}), domain="mqtt",
@@ -875,8 +1038,8 @@ async def run(name, make):
                 await asyncio.sleep(0.3)
             elif step["do"] == "service":
                 try:
-                    await hass.services.async_call("mqtt", step["service"], step["data"],
-                                                   blocking=True)
+                    await hass.services.async_call(step.get("domain", "mqtt"),
+                                                   step["service"], step["data"], blocking=True)
                     record["result"] = "ok"
                 except Exception as err:  # noqa: BLE001
                     record["result"] = {"error": type(err).__name__, "message": str(err)}
@@ -901,7 +1064,8 @@ async def run(name, make):
     for step in out_steps:
         for line in step.get("log", []):
             line[2] = line[2].replace(str(broker.port), "<port>")
-    return {"entry": entry_in, "retained_before": before, "steps": out_steps,
+    extra = {} if restore is None else {"restore_state": restore}
+    return {"entry": entry_in, "retained_before": before, **extra, "steps": out_steps,
             "stored_entry": stored_entry, **registry}
 
 
@@ -1013,7 +1177,8 @@ async def main():
     only = sys.argv[1:]
     if only == ["tables"]:
         return
-    for name, make in (("v5", scenario_v5), ("v311", scenario_v311)):
+    for name, make in (("v5", scenario_v5), ("v311", scenario_v311),
+                       ("platforms", scenario_platforms)):
         if only and name not in only:
             continue
         print(f"scenario {name}", flush=True)

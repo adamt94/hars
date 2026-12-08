@@ -179,7 +179,7 @@ The [roadmap](docs/ROADMAP.md) tracks every item.
 | Philips Hue (`hue`) | Lights, rooms and zones, scenes, and motion, temperature, light-level, and battery sensors | **Settings > Devices & services > Add integration**, or import |
 | LIFX (`lifx`) | Colour and white bulbs, with identify and restart buttons | **Settings > Devices & services > Add integration**, or import |
 | SwitchBot Cloud (`switchbot_cloud`) | Bot, Hub 2 temperature and humidity, and an infrared air conditioner | **Settings > Devices & services > Add integration**, or import |
-| MQTT (`mqtt`) | Sensors and binary sensors that devices announce over MQTT (Zigbee2MQTT, Tasmota), and `mqtt.publish` | Import |
+| MQTT (`mqtt`) | Sensors, binary sensors, switches and JSON lights that devices announce over MQTT (Zigbee2MQTT's plugs and bulbs, Tasmota's sensors), and `mqtt.publish` | Import |
 | Tuya (`tuya`) | Dehumidifiers and pet feeders: humidifier, fan, switches, selects, numbers, sensors and problem sensors, pushed over MQTT | Import |
 | Weather (`met`) | The forecast for your home from met.no | Set during setup |
 | Sun (`sun`) | Sunrise, sunset, and the sun's position | On by default |
@@ -189,7 +189,7 @@ The [roadmap](docs/ROADMAP.md) tracks every item.
 "Import" means the integration comes across when you
 [move from Home Assistant](#move-from-home-assistant).
 
-The other MQTT entity types (switches, lights and so on), the remaining
+The other MQTT entity types (covers, climate, fans and so on), the remaining
 ESPHome entity types (climate, cover, fan, lock, media player, ...), and
 adding MQTT from the UI are planned.
 [Supported and planned integrations](docs/INTEGRATIONS.md) has the full

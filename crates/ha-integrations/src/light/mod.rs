@@ -35,9 +35,28 @@ pub enum ColorMode {
     Rgbw,
     Rgbww,
     White,
+    /// `unknown`: a light that has said nothing of its mode yet (MQTT's
+    /// JSON lights start so). Never a supported mode.
+    Unknown,
 }
 
 impl ColorMode {
+    /// One of `VALID_COLOR_MODES` by name (not `unknown`).
+    pub fn parse(name: &str) -> Option<Self> {
+        Some(match name {
+            "onoff" => Self::Onoff,
+            "brightness" => Self::Brightness,
+            "color_temp" => Self::ColorTemp,
+            "hs" => Self::Hs,
+            "xy" => Self::Xy,
+            "rgb" => Self::Rgb,
+            "rgbw" => Self::Rgbw,
+            "rgbww" => Self::Rgbww,
+            "white" => Self::White,
+            _ => return None,
+        })
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Onoff => "onoff",
@@ -49,12 +68,13 @@ impl ColorMode {
             Self::Rgbw => "rgbw",
             Self::Rgbww => "rgbww",
             Self::White => "white",
+            Self::Unknown => "unknown",
         }
     }
 
-    /// `COLOR_MODES_BRIGHTNESS`: every mode but `onoff`.
-    fn has_brightness(self) -> bool {
-        self != Self::Onoff
+    /// `COLOR_MODES_BRIGHTNESS`: every valid mode but `onoff`.
+    pub fn has_brightness(self) -> bool {
+        !matches!(self, Self::Onoff | Self::Unknown)
     }
 
     /// `COLOR_MODES_COLOR`.
@@ -110,7 +130,8 @@ impl Modes {
         }
     }
 
-    fn brightness(&self) -> bool {
+    /// `brightness_supported`.
+    pub fn brightness(&self) -> bool {
         self.iter().any(ColorMode::has_brightness)
     }
 
@@ -222,7 +243,7 @@ fn convert_color(mode: ColorMode, s: &LightState, out: &mut Map<String, Value>) 
                 out.insert("xy_color".into(), pair(hs_to_xy(hs.0, hs.1)));
             }
         }
-        ColorMode::Onoff | ColorMode::Brightness | ColorMode::White => {}
+        ColorMode::Onoff | ColorMode::Brightness | ColorMode::White | ColorMode::Unknown => {}
     }
 }
 

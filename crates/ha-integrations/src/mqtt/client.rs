@@ -3,7 +3,8 @@
 //!
 //! One task per entry owns everything: the connection, HA's
 //! subscriptions, the discovered entities and their timers. It sleeps on
-//! the socket, the `mqtt.publish` channel and its next deadline; nothing
+//! the socket, its command channel (`mqtt.publish`, and the `switch` and
+//! `light` calls of the entities it runs) and its next deadline; nothing
 //! wakes it otherwise.
 //!
 //! What matches HA:
@@ -55,6 +56,7 @@
 use super::discovery::{self, Dropped, Found};
 use super::entity::{self, Domain, Mode, Platform};
 use super::packet::{self, Incoming, Version};
+use super::platforms::{self, Action, Handle, LightNative, LightOn};
 use super::{Config, Message};
 use crate::components::Components;
 use crate::config_entries::{EntryState, Status};
@@ -138,6 +140,33 @@ pub enum Command {
         expiry: Option<u32>,
         reply: oneshot::Sender<Result<(), ServiceError>>,
     },
+    /// A `switch` or `light` service call for a discovered entity.
+    Entity {
+        entity_id: EntityId,
+        action: Action,
+        reply: oneshot::Sender<Result<(), ServiceError>>,
+    },
+}
+
+/// Who waits for a publish: the caller, and what an optimistic entity
+/// assumes once the publish is done (`async_publish` returned).
+pub(crate) struct Reply {
+    tx: oneshot::Sender<Result<(), ServiceError>>,
+    then: Option<(EntityId, Change)>,
+}
+
+impl Reply {
+    fn plain(tx: oneshot::Sender<Result<(), ServiceError>>) -> Reply {
+        Reply { tx, then: None }
+    }
+}
+
+/// What an optimistic entity assumes after a command.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Change {
+    Switch(bool),
+    LightOn(Box<LightOn>),
+    LightOff,
 }
 
 /// `try_connection` with MQTT 5: the broker takes a v5 `CONNECT` (no will,
@@ -242,11 +271,13 @@ impl SubscriptionIds {
     }
 }
 
-/// A sensor's or binary sensor's value.
+/// An entity's value.
 #[derive(Debug, Clone, PartialEq)]
 enum Native {
     Sensor(Option<String>),
     Binary(Option<bool>),
+    Switch(Option<bool>),
+    Light(Box<LightNative>),
 }
 
 /// A discovered entity that runs.
@@ -275,6 +306,13 @@ struct Ent {
     convert_to: Option<&'static str>,
     /// The icon shown: the user's (the row's), else the config's.
     icon: Option<String>,
+    /// A switch's or light's handle in its component.
+    handle: Option<Arc<Handle>>,
+    /// A light's `supported_features`: they only grow when its config
+    /// changes (HA's `|=`).
+    features: u32,
+    /// A light's capabilities (its config's, with `features`).
+    caps: Option<crate::light::Capabilities>,
 }
 
 type TimerKey = (Instant, u64);
@@ -317,7 +355,7 @@ struct Out {
     dup: bool,
     /// The action waiting for it, and when HA stops waiting
     /// (`TIMEOUT_ACK`: a warning, and the action succeeds).
-    reply: Option<oneshot::Sender<Result<(), ServiceError>>>,
+    reply: Option<Reply>,
     deadline: Option<Instant>,
 }
 
@@ -403,6 +441,8 @@ pub(crate) struct Client {
     writes: Vec<usize>,
     /// A message's subscriptions' owners: kept between messages.
     scratch: Vec<Owner>,
+    /// Where a switch's or light's handle sends its commands.
+    commands: Option<mpsc::Sender<Command>>,
 }
 
 /// Run the client for an entry, forever.
@@ -415,8 +455,9 @@ pub(crate) async fn run(
     status: Status,
 ) {
     let (tx, rx) = mpsc::channel(COMMANDS);
-    register_publish(&hass, tx);
+    register_publish(&hass, tx.clone());
     let mut client = Client::new(hass, components, config, dial);
+    client.commands = Some(tx);
     client.start_discovery();
     // `async_setup_entry` waits for the first try only: the reconnect loop
     // runs on its own.
@@ -490,6 +531,7 @@ impl Client {
             timer_seq: 0,
             writes: Vec::new(),
             scratch: Vec::new(),
+            commands: None,
         }
     }
 
@@ -879,8 +921,17 @@ impl Client {
         self.id_freed();
         self.outbound_bytes -= o.message.topic.len() + o.message.payload.len();
         if let Some(reply) = o.reply {
-            let _ = reply.send(Ok(()));
+            self.done(reply);
         }
+    }
+
+    /// A publish is done: an optimistic entity takes what it assumes, then
+    /// the caller hears.
+    fn done(&mut self, reply: Reply) {
+        if let Some((entity_id, change)) = reply.then {
+            self.assume(&entity_id, change);
+        }
+        let _ = reply.tx.send(Ok(()));
     }
 
     /// A packet id is free again: subscriptions that waited for one go at
@@ -1062,6 +1113,7 @@ impl Client {
         self.flush_writes();
         // `_async_wait_for_mid_or_raise`: HA stops waiting (the message
         // stays with paho until the broker has it).
+        let mut late = Vec::new();
         for o in &mut self.outbound {
             if o.deadline.is_some_and(|d| d <= now) {
                 o.deadline = None;
@@ -1071,9 +1123,12 @@ impl Client {
                     o.mid
                 );
                 if let Some(reply) = o.reply.take() {
-                    let _ = reply.send(Ok(()));
+                    late.push(reply);
                 }
             }
+        }
+        for reply in late {
+            self.done(reply);
         }
     }
 
@@ -1089,21 +1144,10 @@ impl Client {
                 expiry,
                 reply,
             } => {
-                if expiry.is_some() && !self.version().is_v5() {
-                    let mut p = Map::new();
-                    p.insert("topic".into(), json!(topic));
-                    p.insert("protocol".into(), json!(self.version().as_str()));
-                    let message = format!(
-                        "Publishing to topic {topic} with a Message Expiry Interval is not \
-                         supported for protocol version {}",
-                        self.version().as_str()
-                    );
-                    let _ = reply.send(Err(ServiceError::validation(
-                        super::DOMAIN,
-                        "mqtt_message_expiry_interval_not_supported",
-                        Some(p),
-                        message,
-                    )));
+                if expiry.is_some()
+                    && let Some(err) = self.expiry_refused(&topic)
+                {
+                    let _ = reply.send(Err(err));
                     return;
                 }
                 let m = Message {
@@ -1112,11 +1156,199 @@ impl Client {
                     qos,
                     retain,
                 };
-                if let Err(e) = self.publish(&m, expiry, Some(reply)).await {
+                if let Err(e) = self.publish(&m, expiry, Some(Reply::plain(reply))).await {
                     tracing::debug!("{e}");
                 }
             }
+            Command::Entity {
+                entity_id,
+                action,
+                reply,
+            } => self.entity_command(entity_id, action, reply).await,
         }
+    }
+
+    /// `async_publish` with a message expiry interval on a protocol
+    /// without one.
+    fn expiry_refused(&self, topic: &str) -> Option<ServiceError> {
+        if self.version().is_v5() {
+            return None;
+        }
+        let mut p = Map::new();
+        p.insert("topic".into(), json!(topic));
+        p.insert("protocol".into(), json!(self.version().as_str()));
+        let message = format!(
+            "Publishing to topic {topic} with a Message Expiry Interval is not supported for \
+             protocol version {}",
+            self.version().as_str()
+        );
+        Some(ServiceError::validation(
+            super::DOMAIN,
+            "mqtt_message_expiry_interval_not_supported",
+            Some(p),
+            message,
+        ))
+    }
+
+    /// A switch's or light's `async_turn_on`/`async_turn_off`: the command
+    /// published with the entity's QoS and retain, and, for an optimistic
+    /// one, the state it assumes once that is done.
+    async fn entity_command(
+        &mut self,
+        entity_id: EntityId,
+        action: Action,
+        reply: oneshot::Sender<Result<(), ServiceError>>,
+    ) {
+        let Some(e) = self
+            .ents
+            .iter()
+            .position(|x| x.as_ref().is_some_and(|x| x.entity_id == entity_id))
+        else {
+            let _ = reply.send(Err(ServiceError::Failed(format!(
+                "{entity_id} is not running"
+            ))));
+            return;
+        };
+        let Some(ent) = self.ent(e) else { return };
+        let cfg = ent.cfg.clone();
+        let optimistic = cfg.optimistic();
+        let topic = cfg.command_topic.clone().unwrap_or_default();
+        let made: Result<(Vec<u8>, Change), ServiceError> = match (&action, cfg.light()) {
+            (Action::Switch(on), _) => {
+                let Platform::Switch {
+                    payload_on,
+                    payload_off,
+                    ..
+                } = &cfg.platform
+                else {
+                    return;
+                };
+                let value = if *on { payload_on } else { payload_off };
+                self.command_payload(e, value)
+                    .await
+                    .map(|p| (p, Change::Switch(*on)))
+            }
+            (Action::LightOn(params), Some(l)) => platforms::light_on(l, params)
+                .map(|(p, patch)| (p.into_bytes(), Change::LightOn(Box::new(patch)))),
+            (Action::LightOff(params), Some(l)) => Ok((
+                platforms::light_off(l, params).into_bytes(),
+                Change::LightOff,
+            )),
+            _ => return,
+        };
+        let (payload, change) = match made {
+            Ok(m) => m,
+            Err(err) => {
+                let _ = reply.send(Err(err));
+                return;
+            }
+        };
+        if cfg.expiry.is_some()
+            && let Some(err) = self.expiry_refused(&topic)
+        {
+            let _ = reply.send(Err(err));
+            return;
+        }
+        let m = Message {
+            topic,
+            payload,
+            qos: cfg.qos,
+            retain: cfg.retain,
+        };
+        let reply = Reply {
+            tx: reply,
+            then: optimistic.then_some((entity_id, change)),
+        };
+        if let Err(e) = self.publish(&m, cfg.expiry, Some(reply)).await {
+            tracing::debug!("{e}");
+        }
+    }
+
+    /// `MqttCommandTemplate.async_render`: `value` through the entity's
+    /// command template, if it has one.
+    async fn command_payload(&mut self, e: usize, value: &str) -> Result<Vec<u8>, ServiceError> {
+        let Some(ent) = self.ent(e) else {
+            return Ok(value.as_bytes().to_vec());
+        };
+        let Some(template) = ent.cfg.command_template.clone() else {
+            return Ok(value.as_bytes().to_vec());
+        };
+        let mut vars = Vars::new();
+        vars.insert("value".into(), Var::str(value));
+        vars.insert("entity_id".into(), Var::str(ent.entity_id.as_str()));
+        vars.insert(
+            "name".into(),
+            ent.name.as_deref().map_or_else(Var::none, Var::str),
+        );
+        vars.insert(
+            "this".into(),
+            Var::opt_state(self.hass.states().get(&ent.entity_id).as_ref()),
+        );
+        let home = ha_core::template::Home::new(self.hass.clone());
+        let source = template.clone();
+        let rendered = ha_core::template::run::run(move || {
+            source.render_vars(Some(&home), &vars, TplMode::Lenient, false)
+        })
+        .await;
+        let Some(r) = rendered else {
+            return Err(ServiceError::Failed(
+                "Could not render the command template".into(),
+            ));
+        };
+        for (_, line) in &r.log {
+            tracing::warn!("{line}");
+        }
+        match r.result {
+            Ok(out) => {
+                let text = out.as_text().unwrap_or_default();
+                // `convert_outgoing_mqtt_payload`.
+                Ok(match text.starts_with("b'") || text.starts_with("b\"") {
+                    true => bytes_literal(text).unwrap_or_else(|| text.as_bytes().to_vec()),
+                    false => text.as_bytes().to_vec(),
+                })
+            }
+            Err(err) => {
+                let mut p = Map::new();
+                let error = err.0.split_once(": ").map_or(err.0.as_str(), |(_, m)| m);
+                p.insert("error".into(), json!(error));
+                p.insert("entity_id".into(), json!(ent.entity_id.as_str()));
+                p.insert("command_template".into(), json!(template.source()));
+                Err(ServiceError::validation(
+                    super::DOMAIN,
+                    "command_template_error",
+                    Some(p),
+                    format!(
+                        "{} rendering template for entity '{}', template: '{}' and payload: \
+                         {value}",
+                        err.0,
+                        ent.entity_id,
+                        template.source()
+                    ),
+                ))
+            }
+        }
+    }
+
+    /// An optimistic entity takes what a command it published assumes,
+    /// and is written (`async_write_ha_state`).
+    fn assume(&mut self, entity_id: &EntityId, change: Change) {
+        let Some(e) = self
+            .ents
+            .iter()
+            .position(|x| x.as_ref().is_some_and(|x| &x.entity_id == entity_id))
+        else {
+            return;
+        };
+        let Some(Some(ent)) = self.ents.get_mut(e) else {
+            return;
+        };
+        match (&mut ent.native, change) {
+            (Native::Switch(on), Change::Switch(to)) => *on = Some(to),
+            (Native::Light(n), Change::LightOn(patch)) => patch.apply(n),
+            (Native::Light(n), Change::LightOff) => n.on = Some(false),
+            _ => return,
+        }
+        self.write(e);
     }
 
     /// `MQTT.async_publish`. With `reply`, the answer goes there once the
@@ -1125,15 +1357,15 @@ impl Client {
         &mut self,
         m: &Message,
         expiry: Option<u32>,
-        reply: Option<oneshot::Sender<Result<(), ServiceError>>>,
+        reply: Option<Reply>,
     ) -> Result<(), String> {
-        let fail = |reply: Option<oneshot::Sender<Result<(), ServiceError>>>, why: &str| {
+        let fail = |reply: Option<Reply>, why: &str| {
             // `_async_wait_for_mid_or_raise`'s `mqtt_broker_error`.
             let message = format!("Error talking to MQTT: {}", why.trim_end_matches('.'));
             if let Some(reply) = reply {
                 let mut p = Map::new();
                 p.insert("error_message".into(), json!(why));
-                let _ = reply.send(Err(ServiceError::translated(
+                let _ = reply.tx.send(Err(ServiceError::translated(
                     super::DOMAIN,
                     "mqtt_broker_error",
                     Some(p),
@@ -1167,7 +1399,7 @@ impl Client {
             );
             self.send(&bytes).await;
             if let Some(reply) = reply {
-                let _ = reply.send(Ok(()));
+                self.done(reply);
             }
             return Ok(());
         }
@@ -1931,6 +2163,22 @@ impl Client {
                 }
                 changed
             }
+            // `_state_message_received`: a payload the map doesn't have is
+            // ignored.
+            Platform::Switch { .. } => match platforms::switch_value(&ent.cfg.platform, value) {
+                Some(on) => {
+                    let changed = ent.native != Native::Switch(on);
+                    ent.native = Native::Switch(on);
+                    changed
+                }
+                None => false,
+            },
+            Platform::Light(l) => {
+                let Native::Light(n) = &mut ent.native else {
+                    return false;
+                };
+                platforms::light_message(n, l, ent.features, ent.entity_id.as_str(), topic, value)
+            }
         }
     }
 
@@ -2006,12 +2254,21 @@ impl Client {
             return;
         };
         let available = self.available(ent);
+        let on = match &ent.native {
+            Native::Binary(on) | Native::Switch(on) => *on,
+            Native::Light(n) => n.on,
+            Native::Sensor(_) => None,
+        };
         let state = match (available, &ent.native) {
             (false, _) => Ok("unavailable".to_owned()),
-            (true, Native::Binary(None)) | (true, Native::Sensor(None)) => Ok("unknown".to_owned()),
-            (true, Native::Binary(Some(true))) => Ok("on".to_owned()),
-            (true, Native::Binary(Some(false))) => Ok("off".to_owned()),
+            (true, Native::Sensor(None)) => Ok("unknown".to_owned()),
             (true, Native::Sensor(Some(v))) => sensor_state(ent, v),
+            (true, _) => Ok(match on {
+                None => "unknown",
+                Some(true) => "on",
+                Some(false) => "off",
+            }
+            .to_owned()),
         };
         let state = match state {
             Ok(s) => s,
@@ -2019,12 +2276,21 @@ impl Client {
                 tracing::error!(
                     "Value error while updating state of {}, topic: '{}': {err}",
                     ent.entity_id,
-                    ent.cfg.state_topic
+                    ent.cfg.state_topic.as_deref().unwrap_or("None")
                 );
                 return;
             }
         };
-        let mut a = ent.cfg.capabilities().unwrap_or_default();
+        // A light's capability and state attributes, as the `light`
+        // component makes them.
+        let light = match (&ent.native, ent.cfg.light(), &ent.caps) {
+            (Native::Light(n), Some(l), Some(caps)) => Some((caps, n.state(l))),
+            _ => None,
+        };
+        let mut a = match &light {
+            Some((caps, s)) => crate::light::attributes(caps, s, available),
+            None => ent.cfg.capabilities().unwrap_or_default(),
+        };
         if available && let Some(attrs) = &ent.attrs {
             for (k, v) in attrs {
                 a.insert(k.clone(), v.clone());
@@ -2032,6 +2298,10 @@ impl Client {
         }
         if let Some(unit) = &ent.unit {
             a.insert("unit_of_measurement".into(), json!(unit));
+        }
+        // `assumed_state`: an optimistic switch or light.
+        if ent.cfg.optimistic() {
+            a.insert("assumed_state".into(), json!(true));
         }
         if let Some(dc) = ent.cfg.device_class() {
             a.insert("device_class".into(), json!(dc));
@@ -2044,6 +2314,17 @@ impl Client {
         }
         if let Some(f) = ent.friendly.as_ref().filter(|f| !f.is_empty()) {
             a.insert("friendly_name".into(), json!(f));
+        }
+        // A light's `supported_features` (a switch has none).
+        if ent.cfg.domain == Domain::Light {
+            a.insert("supported_features".into(), json!(ent.features));
+        }
+        if let Some(h) = &ent.handle {
+            h.set(
+                available,
+                on == Some(true),
+                light.as_ref().map(|(caps, s)| (*caps, s.clone())),
+            );
         }
         match ent.cfg.force_update {
             true => {
@@ -2142,6 +2423,30 @@ impl Client {
             self.update(e, f, topic);
             return;
         }
+        // Only JSON lights run; a `basic` or `template` one is said once.
+        if domain == Domain::Light && !f.payload.is_empty() {
+            match entity::light_schema(&f.payload) {
+                Ok(schema) if schema == "json" => {}
+                Ok(schema) => {
+                    if self.unsupported.insert(format!("light {schema}")) {
+                        tracing::info!(
+                            "hars does not run MQTT discovered lights with schema {schema} yet: \
+                             light {}",
+                            f.discovery_id
+                        );
+                    }
+                    return;
+                }
+                Err(err) => {
+                    let message = Value::Object(f.payload.clone());
+                    tracing::error!(
+                        "Error '{err}' when processing MQTT discovery message topic: \
+                         '{topic}', message: '{message}'"
+                    );
+                    return;
+                }
+            }
+        }
         if f.payload.is_empty() {
             // A disabled entity's row and device go.
             if let Some((domain, unique_id)) = self.disabled.remove(&hash)
@@ -2221,12 +2526,22 @@ impl Client {
             );
             return;
         }
-        let native = match cfg.domain {
-            Domain::Sensor => Native::Sensor(None),
-            Domain::BinarySensor => Native::Binary(None),
+        let native = match (cfg.domain, cfg.light()) {
+            (Domain::Sensor, _) => Native::Sensor(None),
+            (Domain::BinarySensor, _) => Native::Binary(None),
+            (Domain::Switch, _) => Native::Switch(None),
+            (Domain::Light, Some(l)) => Native::Light(Box::new(LightNative::new(l))),
+            (Domain::Light, None) => return,
         };
         let expired = cfg.expire_after.filter(|a| *a > 0).map(|_| true);
+        let handle = match (cfg.domain.commands(), &self.commands) {
+            (true, Some(tx)) => Some(Arc::new(Handle::new(entity_id.clone(), tx.clone()))),
+            _ => None,
+        };
         let ent = Ent {
+            features: cfg.supported_features(),
+            caps: cfg.light_caps(cfg.supported_features()),
+            handle,
             available: vec![false; cfg.availability.len()],
             latest: false,
             hash: hash.clone(),
@@ -2259,7 +2574,45 @@ impl Client {
         };
         self.discovered.insert(hash, e);
         self.subscribe_entity(e);
+        if let Some(ent) = self.ent(e)
+            && ent.cfg.domain.commands()
+        {
+            // `RestoreEntity`: its state is kept across a restart.
+            self.hass.restore().register(ent.entity_id.as_str(), None);
+            if let Some(h) = ent.handle.clone() {
+                match ent.cfg.domain {
+                    Domain::Light => self.components.lights().add(h),
+                    _ => self.components.switches().add(h),
+                }
+            }
+            self.restore(e);
+        }
         self.write(e);
+    }
+
+    /// `_subscribe_topics`' restore: an optimistic switch or light takes
+    /// its state from the last run (what `core.restore_state` had at
+    /// start, or what it had when it was last removed).
+    fn restore(&mut self, e: usize) {
+        let Some(ent) = self.ent(e) else { return };
+        if !ent.cfg.optimistic() {
+            return;
+        }
+        let Some(last) = self.hass.restore().last_state(ent.entity_id.as_str()) else {
+            return;
+        };
+        let Some(Some(ent)) = self.ents.get_mut(e) else {
+            return;
+        };
+        match &mut ent.native {
+            Native::Switch(on) => {
+                if let Some(was) = platforms::restore_switch(&last) {
+                    *on = Some(was);
+                }
+            }
+            Native::Light(n) => platforms::restore_light(n, &last),
+            _ => {}
+        }
     }
 
     /// An entity's subscriptions, in HA's order: availability, JSON
@@ -2274,7 +2627,9 @@ impl Client {
         if let Some(t) = &ent.cfg.attributes_topic {
             wanted.push((t.clone(), Owner::Attributes(e)));
         }
-        wanted.push((ent.cfg.state_topic.clone(), Owner::State(e)));
+        if let Some(t) = &ent.cfg.state_topic {
+            wanted.push((t.clone(), Owner::State(e)));
+        }
         let mut subs = Vec::with_capacity(wanted.len());
         for (topic, owner) in wanted {
             subs.push(self.subscribe(&topic, qos, owner));
@@ -2325,9 +2680,10 @@ impl Client {
         let entity_id = ent.entity_id.clone();
         let registered = ent.registered;
         let old_subs = ent.subs.clone();
+        let features = ent.features | cfg.supported_features();
         // The device (`device_info_discovery_update`) and the row's names
         // and capabilities (what a state write syncs).
-        let shown = self.refresh_rows(&cfg, &name, &entity_id, registered);
+        let shown = self.refresh_rows(&cfg, &name, &entity_id, registered, features);
         let Some(Some(ent)) = self.ents.get_mut(e) else {
             return;
         };
@@ -2347,6 +2703,12 @@ impl Client {
         ent.unit = shown.unit;
         ent.convert_to = shown.convert_to;
         ent.icon = shown.icon;
+        ent.features = features;
+        ent.caps = cfg.light_caps(features);
+        // `_setup_from_config`: a light's colour mode starts again.
+        if let (Native::Light(n), Some(l)) = (&mut ent.native, cfg.light()) {
+            n.mode = l.initial_mode;
+        }
         ent.cfg = cfg;
         let _ = hash;
         // Subscriptions: those whose topic and QoS stay are kept.
@@ -2358,7 +2720,9 @@ impl Client {
         if let Some(t) = &ent.cfg.attributes_topic {
             wanted.push((t.clone(), Owner::Attributes(e)));
         }
-        wanted.push((ent.cfg.state_topic.clone(), Owner::State(e)));
+        if let Some(t) = &ent.cfg.state_topic {
+            wanted.push((t.clone(), Owner::State(e)));
+        }
         let qos = ent.cfg.qos;
         let mut subs = Vec::new();
         let mut unused: Vec<usize> = kept;
@@ -2385,6 +2749,7 @@ impl Client {
         if let Some(Some(ent)) = self.ents.get_mut(e) {
             ent.subs = subs;
         }
+        self.restore(e);
         self.write(e);
     }
 
@@ -2403,6 +2768,7 @@ impl Client {
             self.unsubscribe(s);
         }
         self.writes.retain(|&w| w != e);
+        self.release(&ent);
         if ent.registered
             && let Some(registry) = self.components.registry()
         {
@@ -2416,6 +2782,23 @@ impl Client {
             self.cleanup_device(device.as_deref());
         }
         self.hass.remove_state(&ent.entity_id);
+    }
+
+    /// A switch or light leaves its component, and its state is kept for
+    /// restore (`async_restore_entity_removed`): before the state goes.
+    fn release(&self, ent: &Ent) {
+        if !ent.cfg.domain.commands() {
+            return;
+        }
+        if ent.handle.is_some() {
+            match ent.cfg.domain {
+                Domain::Light => self.components.lights().remove(&ent.entity_id),
+                _ => self.components.switches().remove(&ent.entity_id),
+            }
+        }
+        self.hass
+            .restore()
+            .unregister(&self.hass, ent.entity_id.as_str());
     }
 
     /// `async_cleanup_device_registry`: the entry leaves a device with no
@@ -2524,7 +2907,7 @@ impl Client {
             original_device_class: Some(cfg.device_class().map(str::to_owned)),
             original_icon: Some(cfg.icon.clone()),
             original_name: Some(name.clone()),
-            supported_features: Some(0),
+            supported_features: Some(i64::from(cfg.supported_features())),
             translation_key: Some(None),
             unit_of_measurement: Some(unit.clone()),
             pref_disable_new: self.pref_disable_new,
@@ -2609,6 +2992,7 @@ impl Client {
         name: &Option<String>,
         entity_id: &EntityId,
         registered: bool,
+        features: u32,
     ) -> Shown {
         let registry = match (registered, self.components.registry()) {
             (true, Some(r)) => r.clone(),
@@ -2646,10 +3030,10 @@ impl Client {
         registry.update_entity(
             entity_id.as_str(),
             ha_registry::EntityPatch {
-                capabilities: Some(cfg.capabilities().map(Value::Object)),
+                capabilities: Some(cfg.capabilities_with(features).map(Value::Object)),
                 original_device_class: Some(cfg.device_class().map(str::to_owned)),
                 original_name: Some(name.clone()),
-                supported_features: Some(0),
+                supported_features: Some(i64::from(features)),
                 ..Default::default()
             },
         );
@@ -2686,6 +3070,7 @@ impl Drop for Client {
             return;
         }
         for ent in self.ents.iter().flatten() {
+            self.release(ent);
             self.hass.remove_state(&ent.entity_id);
         }
         // Only between frames (one cut off would take it in), and for a
@@ -3084,7 +3469,7 @@ fn publish_pre_validate(
 }
 
 /// `cv.positive_time_period_dict`, in whole seconds.
-fn period(v: &Value) -> Option<u32> {
+pub(crate) fn period(v: &Value) -> Option<u32> {
     let Value::Object(m) = v else {
         return None;
     };
@@ -3288,7 +3673,12 @@ mod unit {
             qos: 1,
             retain: false,
         };
-        assert!(client.publish(&m, None, Some(tx)).await.is_err());
+        assert!(
+            client
+                .publish(&m, None, Some(Reply::plain(tx)))
+                .await
+                .is_err()
+        );
         assert_eq!(
             rx.await.unwrap().unwrap_err().to_string(),
             "Error talking to MQTT: Message queue full"

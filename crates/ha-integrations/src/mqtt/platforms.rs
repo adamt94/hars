@@ -1,0 +1,861 @@
+//! What a discovered `switch` (`switch.py`) and JSON `light`
+//! (`light/schema_json.py`) do of their own: a state message read as HA
+//! reads it, the command a service call publishes (a JSON light's payload
+//! byte for byte as HA's `json_dumps` writes it), what an optimistic one
+//! assumes after publishing, what it takes back from the last run
+//! (`RestoreEntity`), and the handles the `switch` and `light` components
+//! call.
+//!
+//! The client task owns the entities; a handle keeps a copy of what the
+//! components ask between calls (available, on, a light's state) and sends
+//! each command to the client on the channel `mqtt.publish` uses.
+//!
+//! Known differences, for payloads no device sends: a JSON state's dict in
+//! a warning is written with its keys sorted (HA keeps the payload's
+//! order); an `effect` that isn't a string or null is kept as its Python
+//! `str()` (HA keeps the value: `5`, not `"5"`); a `color_temp` that isn't
+//! an integer on a light with `color_temp_kelvin` is refused with HA's
+//! warning (HA keeps it as given).
+
+use super::client::Command;
+use super::entity::{JsonLight, Platform};
+use crate::light::{
+    BoxFuture, Capabilities, ColorMode, Flash, Light, LightState, Params, TurnOff, White,
+};
+use crate::switch::Switch;
+use ha_core::{EntityId, ServiceError};
+use parking_lot::Mutex;
+use serde_json::{Map, Value};
+use std::fmt::Write;
+use tokio::sync::{mpsc, oneshot};
+
+/// A JSON light's state (`_attr_*`): what its messages and commands set.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct LightNative {
+    pub on: Option<bool>,
+    pub mode: ColorMode,
+    pub brightness: Option<i64>,
+    pub kelvin: Option<i64>,
+    pub hs: Option<(f64, f64)>,
+    pub xy: Option<(f64, f64)>,
+    pub rgb: Option<[i64; 3]>,
+    pub rgbw: Option<[i64; 4]>,
+    pub rgbww: Option<[i64; 5]>,
+    pub effect: Option<String>,
+}
+
+impl LightNative {
+    pub fn new(l: &JsonLight) -> LightNative {
+        LightNative {
+            on: None,
+            mode: l.initial_mode,
+            brightness: None,
+            kelvin: None,
+            hs: None,
+            xy: None,
+            rgb: None,
+            rgbw: None,
+            rgbww: None,
+            effect: None,
+        }
+    }
+
+    /// As the `light` component reads it.
+    pub fn state(&self, l: &JsonLight) -> LightState {
+        let f = |c: &[i64]| c.iter().map(|v| *v as f64).collect::<Vec<f64>>();
+        LightState {
+            on: self.on == Some(true),
+            color_mode: Some(self.mode),
+            brightness: self.brightness,
+            color_temp_kelvin: self.kelvin,
+            min_color_temp_kelvin: l.min_kelvin,
+            max_color_temp_kelvin: l.max_kelvin,
+            hs_color: self.hs,
+            xy_color: self.xy,
+            rgb_color: self.rgb.map(|c| {
+                let v = f(&c);
+                [v[0], v[1], v[2]]
+            }),
+            rgbw_color: self.rgbw.map(|c| {
+                let v = f(&c);
+                [v[0], v[1], v[2], v[3]]
+            }),
+            rgbww_color: self.rgbww.map(|c| {
+                let v = f(&c);
+                [v[0], v[1], v[2], v[3], v[4]]
+            }),
+            effect: self.effect.clone(),
+        }
+    }
+}
+
+// ---------------------------------------------------------------- messages
+
+/// `_is_on_map` (`{state_on or payload_on: True, state_off or payload_off:
+/// False, "None": None}`, later keys winning): `None` for a payload it
+/// doesn't have.
+pub(crate) fn switch_value(platform: &Platform, payload: &str) -> Option<Option<bool>> {
+    let Platform::Switch {
+        payload_on,
+        payload_off,
+        state_on,
+        state_off,
+        ..
+    } = platform
+    else {
+        return None;
+    };
+    let on = state_on
+        .as_deref()
+        .filter(|s| !s.is_empty())
+        .unwrap_or(payload_on);
+    let off = state_off
+        .as_deref()
+        .filter(|s| !s.is_empty())
+        .unwrap_or(payload_off);
+    if payload == "None" {
+        Some(None)
+    } else if payload == off {
+        Some(Some(false))
+    } else if payload == on {
+        Some(Some(true))
+    } else {
+        None
+    }
+}
+
+/// Python's truth of a JSON value.
+fn truthy(v: &Value) -> bool {
+    match v {
+        Value::Null => false,
+        Value::Bool(b) => *b,
+        Value::Number(n) => n.as_f64() != Some(0.0),
+        Value::String(s) => !s.is_empty(),
+        Value::Array(a) => !a.is_empty(),
+        Value::Object(m) => !m.is_empty(),
+    }
+}
+
+/// A number arithmetic takes (`TypeError` otherwise): a bool is 0 or 1.
+fn arith(v: &Value) -> Option<f64> {
+    match v {
+        Value::Bool(b) => Some(f64::from(u8::from(*b))),
+        Value::Number(n) => n.as_f64(),
+        _ => None,
+    }
+}
+
+/// Python's `float()` of a JSON value.
+fn py_float(v: &Value) -> Option<f64> {
+    match v {
+        Value::String(s) => crate::num::py_float_str(s),
+        v => arith(v),
+    }
+}
+
+/// Python's `int()` of a JSON value.
+fn py_int(v: &Value) -> Option<i64> {
+    match v {
+        Value::String(s) => crate::num::py_int_str(s).and_then(|i| i64::try_from(i).ok()),
+        Value::Number(n) => n.as_i64().or_else(|| {
+            n.as_f64()
+                .filter(|f| f.is_finite())
+                .map(|f| f.trunc() as i64)
+        }),
+        Value::Bool(b) => Some(i64::from(*b)),
+        _ => None,
+    }
+}
+
+/// Why `_update_color` stopped: a warning (HA's `except`) or an exception
+/// that leaves the callback.
+enum ColorError {
+    Invalid,
+    Raised,
+}
+
+/// `_update_color`: a colour all read before any is set.
+fn update_color(
+    n: &mut LightNative,
+    l: &JsonLight,
+    values: &Map<String, Value>,
+    mode: ColorMode,
+) -> Result<(), ColorError> {
+    let color = |k: &str| values.get("color").and_then(|c| c.get(k));
+    let f = |k: &str| color(k).and_then(py_float).ok_or(ColorError::Invalid);
+    let i = |k: &str| color(k).and_then(py_int).ok_or(ColorError::Invalid);
+    match mode {
+        ColorMode::ColorTemp => {
+            let ct = values.get("color_temp").ok_or(ColorError::Invalid)?;
+            let k = if l.color_temp_kelvin {
+                ct.as_i64().ok_or(ColorError::Invalid)?
+            } else {
+                let mired = arith(ct).ok_or(ColorError::Invalid)?;
+                // `ZeroDivisionError` isn't one HA catches.
+                if mired == 0.0 {
+                    return Err(ColorError::Raised);
+                }
+                (1_000_000.0 / mired).floor() as i64
+            };
+            n.kelvin = Some(k);
+            n.mode = ColorMode::ColorTemp;
+        }
+        ColorMode::Hs => {
+            let (h, s) = (f("h")?, f("s")?);
+            n.mode = ColorMode::Hs;
+            n.hs = Some((h, s));
+        }
+        ColorMode::Rgb => {
+            let c = [i("r")?, i("g")?, i("b")?];
+            n.mode = ColorMode::Rgb;
+            n.rgb = Some(c);
+        }
+        ColorMode::Rgbw => {
+            let c = [i("r")?, i("g")?, i("b")?, i("w")?];
+            n.mode = ColorMode::Rgbw;
+            n.rgbw = Some(c);
+        }
+        ColorMode::Rgbww => {
+            let c = [i("r")?, i("g")?, i("b")?, i("c")?, i("w")?];
+            n.mode = ColorMode::Rgbww;
+            n.rgbww = Some(c);
+        }
+        ColorMode::White => n.mode = ColorMode::White,
+        ColorMode::Xy => {
+            let (x, y) = (f("x")?, f("y")?);
+            n.mode = ColorMode::Xy;
+            n.xy = Some((x, y));
+        }
+        ColorMode::Onoff | ColorMode::Brightness | ColorMode::Unknown => {}
+    }
+    Ok(())
+}
+
+/// `_state_received`: true if what it tracks changed. A message the
+/// callback raises on is logged as HA's client logs it, and nothing is
+/// written (what it set before raising stays).
+pub(crate) fn light_message(
+    n: &mut LightNative,
+    l: &JsonLight,
+    features: u32,
+    entity_id: &str,
+    topic: &str,
+    text: &str,
+) -> bool {
+    let raised = || {
+        tracing::error!("Exception in _state_received when handling msg on '{topic}': '{text}'");
+    };
+    let values = match serde_json::from_str::<Value>(text) {
+        Ok(Value::Object(m)) => m,
+        _ => {
+            raised();
+            return false;
+        }
+    };
+    let Some(state) = values.get("state") else {
+        raised();
+        return false;
+    };
+    let before = n.clone();
+    match state {
+        Value::String(s) if s == "ON" => n.on = Some(true),
+        Value::String(s) if s == "OFF" => n.on = Some(false),
+        Value::Null => n.on = None,
+        _ => {}
+    }
+    if let Some(mode) = values.get("color_mode") {
+        // `color_mode in supported_color_modes`: an unhashable one raises.
+        if mode.is_array() || mode.is_object() {
+            raised();
+            return false;
+        }
+        let supported = mode
+            .as_str()
+            .and_then(ColorMode::parse)
+            .filter(|m| l.modes.contains(*m));
+        match supported {
+            None => tracing::warn!(
+                "Invalid color mode '{}' received for entity {entity_id}",
+                ha_core::py::str_json(mode)
+            ),
+            Some(m) => match update_color(n, l, &values, m) {
+                Ok(()) => {}
+                Err(ColorError::Invalid) => {
+                    let all = Value::Object(values.clone());
+                    let shown = ha_core::py::str_json(&all);
+                    tracing::warn!(
+                        "Invalid or incomplete color value '{shown}' received for entity \
+                         {entity_id}"
+                    );
+                }
+                Err(ColorError::Raised) => {
+                    raised();
+                    return false;
+                }
+            },
+        }
+    }
+    if l.modes.brightness()
+        && let Some(b) = values.get("brightness")
+    {
+        if !truthy(b) {
+            tracing::debug!("Ignoring zero brightness value for entity {entity_id}");
+        } else {
+            match arith(b) {
+                // `value_to_brightness((1, scale), value)`.
+                Some(v) => {
+                    let scaled = v * 255.0 / l.brightness_scale as f64;
+                    n.brightness = Some(crate::num::round_int(scaled).clamp(1, 255));
+                }
+                None => tracing::warn!(
+                    "Invalid brightness value '{}' received for entity {entity_id}",
+                    ha_core::py::str_json(b)
+                ),
+            }
+        }
+    }
+    // HA tests `supported_features and EFFECT`: any feature will do.
+    if features != 0
+        && let Some(effect) = values.get("effect")
+    {
+        n.effect = match effect {
+            Value::Null => None,
+            other => Some(ha_core::py::str_json(other).into_owned()),
+        };
+    }
+    *n != before
+}
+
+// ---------------------------------------------------------------- commands
+
+/// orjson's float: Python's shortest digits, with an exponent written
+/// without `+` and leading zeros (`1e-7`, `1e16`).
+fn json_float(out: &mut String, x: f64) {
+    let repr = ha_core::py::repr_float(x);
+    match repr.split_once('e') {
+        Some((m, e)) => {
+            let neg = e.starts_with('-');
+            let digits = e.trim_start_matches(['+', '-']).trim_start_matches('0');
+            let _ = write!(out, "{m}e{}{digits}", if neg { "-" } else { "" });
+        }
+        None => out.push_str(&repr),
+    }
+}
+
+/// A JSON object written as HA's `json_dumps` writes a `dict`: in the
+/// order keys were first set, compact.
+#[derive(Default)]
+struct Message(Vec<(&'static str, String)>);
+
+impl Message {
+    fn set(&mut self, key: &'static str, value: String) {
+        match self.0.iter_mut().find(|(k, _)| *k == key) {
+            Some(slot) => slot.1 = value,
+            None => self.0.push((key, value)),
+        }
+    }
+
+    fn int(&mut self, key: &'static str, v: i64) {
+        self.set(key, v.to_string());
+    }
+
+    fn float(&mut self, key: &'static str, v: f64) {
+        let mut s = String::new();
+        json_float(&mut s, v);
+        self.set(key, s);
+    }
+
+    fn finish(self) -> String {
+        let mut out = String::from("{");
+        for (i, (k, v)) in self.0.iter().enumerate() {
+            if i > 0 {
+                out.push(',');
+            }
+            let _ = write!(out, "\"{k}\":{v}");
+        }
+        out.push('}');
+        out
+    }
+}
+
+fn floats(pairs: &[(&str, f64)]) -> String {
+    let mut out = String::from("{");
+    for (i, (k, v)) in pairs.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        let _ = write!(out, "\"{k}\":");
+        json_float(&mut out, *v);
+    }
+    out.push('}');
+    out
+}
+
+fn ints(pairs: &[(&str, i64)]) -> String {
+    let mut out = String::from("{");
+    for (i, (k, v)) in pairs.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        let _ = write!(out, "\"{k}\":{v}");
+    }
+    out.push('}');
+    out
+}
+
+/// What an optimistic light takes on after `turn_on` has published, in
+/// the order HA sets it.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) struct LightOn {
+    hs: Option<(f64, f64)>,
+    rgb: Option<[i64; 3]>,
+    rgbw: Option<[i64; 4]>,
+    rgbww: Option<[i64; 5]>,
+    xy: Option<(f64, f64)>,
+    brightness: Option<i64>,
+    kelvin: Option<i64>,
+    effect: Option<String>,
+    white: Option<i64>,
+}
+
+impl LightOn {
+    pub fn apply(&self, n: &mut LightNative) {
+        if let Some(hs) = self.hs {
+            n.mode = ColorMode::Hs;
+            n.hs = Some(hs);
+        }
+        if let Some(c) = self.rgb {
+            n.mode = ColorMode::Rgb;
+            n.rgb = Some(c);
+        }
+        if let Some(c) = self.rgbw {
+            n.mode = ColorMode::Rgbw;
+            n.rgbw = Some(c);
+        }
+        if let Some(c) = self.rgbww {
+            n.mode = ColorMode::Rgbww;
+            n.rgbww = Some(c);
+        }
+        if let Some(xy) = self.xy {
+            n.mode = ColorMode::Xy;
+            n.xy = Some(xy);
+        }
+        if let Some(b) = self.brightness {
+            n.brightness = Some(b);
+        }
+        if let Some(k) = self.kelvin {
+            n.mode = ColorMode::ColorTemp;
+            n.kelvin = Some(k);
+            n.hs = None;
+        }
+        if let Some(e) = &self.effect {
+            n.effect = Some(e.clone());
+        }
+        if let Some(w) = self.white {
+            n.mode = ColorMode::White;
+            n.brightness = Some(w);
+        }
+        n.on = Some(true);
+    }
+}
+
+/// `_set_flash_and_transition`.
+fn flash_and_transition(
+    m: &mut Message,
+    l: &JsonLight,
+    transition: Option<f64>,
+    flash: Option<Flash>,
+) {
+    if let Some(t) = transition {
+        m.float("transition", t);
+    }
+    match flash {
+        Some(Flash::Long) => m.int("flash", l.flash_time_long as i64),
+        Some(Flash::Short) => m.int("flash", l.flash_time_short as i64),
+        None => {}
+    }
+}
+
+/// `async_turn_on`'s payload, and what an optimistic light then assumes.
+pub(crate) fn light_on(l: &JsonLight, p: &Params) -> Result<(String, LightOn), ServiceError> {
+    let mut m = Message::default();
+    let mut patch = LightOn::default();
+    m.set("state", "\"ON\"".into());
+    let supports = |mode| l.modes.contains(mode);
+    // `_scale_rgbxx`: without `brightness` in the config, the call's
+    // brightness scales the colour and isn't sent.
+    let mut brightness = p.brightness;
+    let mut scale = |c: &[i64]| -> Vec<i64> {
+        let b = if l.brightness {
+            255
+        } else {
+            brightness.take().unwrap_or(255)
+        };
+        c.iter()
+            .map(|v| crate::num::round_int(*v as f64 / 255.0 * b as f64))
+            .collect()
+    };
+    if let Some(hs) = p.hs_color.filter(|_| supports(ColorMode::Hs)) {
+        m.set("color", floats(&[("h", hs.0), ("s", hs.1)]));
+        patch.hs = Some(hs);
+    }
+    if let Some(c) = p.rgb_color.filter(|_| supports(ColorMode::Rgb)) {
+        let c = scale(&c);
+        m.set("color", ints(&[("r", c[0]), ("g", c[1]), ("b", c[2])]));
+        patch.rgb = Some([c[0], c[1], c[2]]);
+    }
+    if let Some(c) = p.rgbw_color.filter(|_| supports(ColorMode::Rgbw)) {
+        let c = scale(&c);
+        m.set(
+            "color",
+            ints(&[("r", c[0]), ("g", c[1]), ("b", c[2]), ("w", c[3])]),
+        );
+        patch.rgbw = Some([c[0], c[1], c[2], c[3]]);
+    }
+    if let Some(c) = p.rgbww_color.filter(|_| supports(ColorMode::Rgbww)) {
+        let c = scale(&c);
+        m.set(
+            "color",
+            ints(&[
+                ("r", c[0]),
+                ("g", c[1]),
+                ("b", c[2]),
+                ("c", c[3]),
+                ("w", c[4]),
+            ]),
+        );
+        patch.rgbww = Some([c[0], c[1], c[2], c[3], c[4]]);
+    }
+    if let Some(xy) = p.xy_color.filter(|_| supports(ColorMode::Xy)) {
+        m.set("color", floats(&[("x", xy.0), ("y", xy.1)]));
+        patch.xy = Some(xy);
+    }
+    flash_and_transition(&mut m, l, p.transition, p.flash);
+    if let Some(b) = brightness.filter(|_| l.modes.brightness()) {
+        // `brightness_to_value((1, scale), b)`, never rounded down to 0.
+        let device = crate::num::round_int(b as f64 * l.brightness_scale as f64 / 255.0).max(1);
+        m.int("brightness", device);
+        patch.brightness = Some(b);
+    }
+    if let Some(k) = p.color_temp_kelvin {
+        let ct = if l.color_temp_kelvin {
+            k
+        } else if k == 0 {
+            return Err(ServiceError::Failed("division by zero".into()));
+        } else {
+            (1_000_000.0 / k as f64).floor() as i64
+        };
+        m.int("color_temp", ct);
+        patch.kelvin = Some(k);
+    }
+    if let Some(e) = &p.effect {
+        m.set(
+            "effect",
+            serde_json::to_string(e).unwrap_or_else(|_| "null".into()),
+        );
+        patch.effect = Some(e.clone());
+    }
+    if let Some(White::Level(Some(w))) = p.white.filter(|_| supports(ColorMode::White)) {
+        let normalized = w as f64 / 255.0;
+        let level = crate::num::round_int(normalized * l.white_scale as f64)
+            .min(l.white_scale)
+            .max(1);
+        m.int("white", level);
+        patch.white = Some(w);
+    }
+    Ok((m.finish(), patch))
+}
+
+/// `async_turn_off`'s payload.
+pub(crate) fn light_off(l: &JsonLight, p: &TurnOff) -> String {
+    let mut m = Message::default();
+    m.set("state", "\"OFF\"".into());
+    flash_and_transition(&mut m, l, p.transition, p.flash);
+    m.finish()
+}
+
+// ---------------------------------------------------------------- restore
+
+/// An optimistic switch's last state: on if it was `on`.
+pub(crate) fn restore_switch(last: &Value) -> Option<bool> {
+    last.get("state")?.as_str().map(|s| s == "on")
+}
+
+fn pair(v: &Value) -> Option<(f64, f64)> {
+    let a = v.as_array()?;
+    match a.as_slice() {
+        [x, y] => Some((x.as_f64()?, y.as_f64()?)),
+        _ => None,
+    }
+}
+
+fn int_list<const N: usize>(v: &Value) -> Option<[i64; N]> {
+    let a = v.as_array()?;
+    let ints: Option<Vec<i64>> = a.iter().map(Value::as_i64).collect();
+    <[i64; N]>::try_from(ints?).ok()
+}
+
+/// An optimistic light's last state, over what it has: each attribute
+/// the last state has replaces it (`last_attributes.get(key, current)`).
+pub(crate) fn restore_light(n: &mut LightNative, last: &Value) {
+    let Some(state) = last.get("state").and_then(Value::as_str) else {
+        return;
+    };
+    n.on = Some(state == "on");
+    let Some(a) = last.get("attributes").and_then(Value::as_object) else {
+        return;
+    };
+    if let Some(v) = a.get("brightness") {
+        n.brightness = v.as_i64();
+    }
+    // `last_attributes.get(ATTR_COLOR_MODE) or self.color_mode`.
+    if let Some(m) = a.get("color_mode").and_then(Value::as_str) {
+        if m == "unknown" {
+            n.mode = ColorMode::Unknown;
+        } else if let Some(m) = ColorMode::parse(m) {
+            n.mode = m;
+        }
+    }
+    if let Some(v) = a.get("color_temp_kelvin") {
+        n.kelvin = v.as_i64();
+    }
+    if let Some(v) = a.get("effect") {
+        n.effect = v.as_str().map(str::to_owned);
+    }
+    if let Some(v) = a.get("hs_color") {
+        n.hs = pair(v);
+    }
+    if let Some(v) = a.get("rgb_color") {
+        n.rgb = int_list(v);
+    }
+    if let Some(v) = a.get("rgbw_color") {
+        n.rgbw = int_list(v);
+    }
+    if let Some(v) = a.get("rgbww_color") {
+        n.rgbww = int_list(v);
+    }
+    if let Some(v) = a.get("xy_color") {
+        n.xy = pair(v);
+    }
+}
+
+// ---------------------------------------------------------------- handles
+
+/// What a service call asks of a switch or light.
+#[derive(Debug)]
+pub enum Action {
+    Switch(bool),
+    LightOn(Box<Params>),
+    LightOff(TurnOff),
+}
+
+/// What the components read of an entity between commands.
+#[derive(Default)]
+struct Live {
+    available: bool,
+    on: bool,
+    caps: Capabilities,
+    state: LightState,
+}
+
+/// A discovered switch or light as the `switch` and `light` components
+/// hold it.
+pub(crate) struct Handle {
+    entity_id: EntityId,
+    tx: mpsc::Sender<Command>,
+    live: Mutex<Live>,
+}
+
+impl Handle {
+    pub fn new(entity_id: EntityId, tx: mpsc::Sender<Command>) -> Handle {
+        Handle {
+            entity_id,
+            tx,
+            live: Mutex::default(),
+        }
+    }
+
+    /// The entity was written: what the components read now.
+    pub fn set(&self, available: bool, on: bool, light: Option<(&Capabilities, LightState)>) {
+        let mut live = self.live.lock();
+        live.available = available;
+        live.on = on;
+        if let Some((caps, state)) = light {
+            if live.caps != *caps {
+                live.caps = caps.clone();
+            }
+            live.state = state;
+        }
+    }
+
+    async fn send(&self, action: Action) -> Result<(), ServiceError> {
+        let gone = || ServiceError::Failed("MQTT is not running".into());
+        let (reply, rx) = oneshot::channel();
+        let cmd = Command::Entity {
+            entity_id: self.entity_id.clone(),
+            action,
+            reply,
+        };
+        self.tx.send(cmd).await.map_err(|_| gone())?;
+        rx.await.unwrap_or_else(|_| Err(gone()))
+    }
+}
+
+impl Switch for Handle {
+    fn entity_id(&self) -> &EntityId {
+        &self.entity_id
+    }
+    fn available(&self) -> bool {
+        self.live.lock().available
+    }
+    fn is_on(&self) -> bool {
+        self.live.lock().on
+    }
+    fn turn(&self, on: bool) -> BoxFuture<'_> {
+        Box::pin(self.send(Action::Switch(on)))
+    }
+}
+
+impl Light for Handle {
+    fn entity_id(&self) -> &EntityId {
+        &self.entity_id
+    }
+    fn capabilities(&self) -> Capabilities {
+        self.live.lock().caps.clone()
+    }
+    fn state(&self) -> LightState {
+        self.live.lock().state.clone()
+    }
+    fn available(&self) -> bool {
+        self.live.lock().available
+    }
+    fn turn_on(&self, params: Params) -> BoxFuture<'_> {
+        Box::pin(self.send(Action::LightOn(Box::new(params))))
+    }
+    fn turn_off(&self, params: TurnOff) -> BoxFuture<'_> {
+        Box::pin(self.send(Action::LightOff(params)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn light(v: Value) -> JsonLight {
+        let cfg = super::super::entity::Config::parse(
+            super::super::entity::Domain::Light,
+            v.as_object().unwrap(),
+        )
+        .unwrap();
+        cfg.light().unwrap().clone()
+    }
+
+    #[test]
+    fn floats_are_orjsons() {
+        let f = |x| {
+            let mut s = String::new();
+            json_float(&mut s, x);
+            s
+        };
+        assert_eq!(f(2.0), "2.0");
+        assert_eq!(f(0.35), "0.35");
+        assert_eq!(f(1e-7), "1e-7");
+        assert_eq!(f(1.5e16), "1.5e16");
+    }
+
+    #[test]
+    fn rgb_is_scaled_by_the_brightness_without_brightness_support() {
+        let l = light(json!({"schema": "json", "command_topic": "c",
+                             "supported_color_modes": ["rgb"]}));
+        let p = Params {
+            rgb_color: Some([255, 128, 0]),
+            brightness: Some(128),
+            ..Default::default()
+        };
+        let (payload, patch) = light_on(&l, &p).unwrap();
+        assert_eq!(payload, r#"{"state":"ON","color":{"r":128,"g":64,"b":0}}"#);
+        assert_eq!(patch.brightness, None);
+        let l = light(
+            json!({"schema": "json", "command_topic": "c", "brightness": true,
+                             "brightness_scale": 100, "supported_color_modes": ["rgb"]}),
+        );
+        let (payload, _) = light_on(&l, &p).unwrap();
+        assert_eq!(
+            payload,
+            r#"{"state":"ON","color":{"r":255,"g":128,"b":0},"brightness":50}"#
+        );
+    }
+
+    #[test]
+    fn white_and_kelvin_payloads() {
+        let l = light(
+            json!({"schema": "json", "command_topic": "c", "white_scale": 100,
+                             "color_temp_kelvin": true,
+                             "supported_color_modes": ["hs", "white", "color_temp"]}),
+        );
+        let p = Params {
+            white: Some(White::Level(Some(128))),
+            ..Default::default()
+        };
+        assert_eq!(light_on(&l, &p).unwrap().0, r#"{"state":"ON","white":50}"#);
+        let p = Params {
+            color_temp_kelvin: Some(2700),
+            ..Default::default()
+        };
+        assert_eq!(
+            light_on(&l, &p).unwrap().0,
+            r#"{"state":"ON","color_temp":2700}"#
+        );
+        let p = Params {
+            hs_color: Some((30.0, 50.5)),
+            ..Default::default()
+        };
+        assert_eq!(
+            light_on(&l, &p).unwrap().0,
+            r#"{"state":"ON","color":{"h":30.0,"s":50.5}}"#
+        );
+    }
+
+    #[test]
+    fn switch_payloads_map_as_has_dict() {
+        let p = Platform::Switch {
+            device_class: None,
+            payload_on: "ON".into(),
+            payload_off: "OFF".into(),
+            state_on: Some("on".into()),
+            state_off: Some("on".into()),
+        };
+        // The later key wins.
+        assert_eq!(switch_value(&p, "on"), Some(Some(false)));
+        assert_eq!(switch_value(&p, "ON"), None);
+        assert_eq!(switch_value(&p, "None"), Some(None));
+    }
+
+    #[test]
+    fn a_rgbww_message_and_a_restored_light() {
+        let l = light(
+            json!({"schema": "json", "command_topic": "c", "state_topic": "s",
+                             "supported_color_modes": ["rgbww"]}),
+        );
+        let mut n = LightNative::new(&l);
+        assert_eq!(n.mode, ColorMode::Rgbww);
+        assert!(light_message(
+            &mut n,
+            &l,
+            l.features,
+            "light.x",
+            "s",
+            r#"{"state":"ON","color_mode":"rgbww","color":{"r":"1","g":2.7,"b":3,"c":4,"w":true}}"#
+        ));
+        assert_eq!(n.rgbww, Some([1, 2, 3, 4, 1]));
+        restore_light(
+            &mut n,
+            &json!({"state": "off", "attributes": {"color_mode": "rgbww",
+                    "rgbww_color": [5, 6, 7, 8, 9], "brightness": null}}),
+        );
+        assert_eq!(n.on, Some(false));
+        assert_eq!(n.rgbww, Some([5, 6, 7, 8, 9]));
+        assert_eq!(n.brightness, None);
+    }
+}
