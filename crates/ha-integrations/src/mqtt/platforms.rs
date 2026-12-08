@@ -430,6 +430,12 @@ pub(crate) struct LightOn {
 }
 
 impl LightOn {
+    /// The command sets nothing (a bare `turn_on`, or only a transition
+    /// or flash).
+    pub fn is_empty(&self) -> bool {
+        *self == LightOn::default()
+    }
+
     /// What `async_turn_on` sets before it publishes (an optimistic
     /// light's staged attributes; `is_on` waits for the publish).
     pub fn stage(&self, n: &mut LightNative) {
@@ -701,6 +707,12 @@ impl Handle {
             }
             live.state = state;
         }
+    }
+
+    /// A light's staged attributes, which the next call reads before they
+    /// are written (HA's entity has them).
+    pub fn stage(&self, state: LightState) {
+        self.live.lock().state = state;
     }
 
     async fn send(&self, action: Action) -> Result<(), ServiceError> {

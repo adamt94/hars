@@ -51,7 +51,8 @@
 //! Known gap: while a write waits on a broker that has stopped reading
 //! (up to the keepalive, then the connection is dropped), the entity
 //! timers (`off_delay`, `expire_after`) and the actions' 10 s wait for an
-//! acknowledgement wait with it.
+//! acknowledgement wait with it, including that of a QoS 0 publish whose
+//! write then fails (HA's starts when paho queues it).
 
 use super::discovery::{self, Dropped, Found};
 use super::entity::{self, Domain, Mode, Platform};
@@ -1271,14 +1272,20 @@ impl Client {
             (Action::LightOn(params), Some(l)) => {
                 platforms::light_on(l, params).map(|(p, patch)| {
                     // An optimistic light takes the command's attributes
-                    // before it publishes (written once that is done).
-                    if optimistic
+                    // before it publishes (written once that is done), and
+                    // the next call reads them (`should_update`: only if
+                    // there were any).
+                    let staged = optimistic && !patch.is_empty();
+                    if staged
                         && let Some(Some(ent)) = self.ents.get_mut(e)
                         && let Native::Light(n) = &mut ent.native
                     {
                         patch.stage(n);
+                        if let Some(h) = &ent.handle {
+                            h.stage(n.state(l));
+                        }
                     }
-                    (p.into_bytes(), Change::LightOn { staged: optimistic })
+                    (p.into_bytes(), Change::LightOn { staged })
                 })
             }
             (Action::LightOff(params), Some(l)) => Ok((
@@ -3548,7 +3555,7 @@ pub(crate) fn period(v: &Value) -> Option<u32> {
     if m.is_empty() {
         return None;
     }
-    let mut seconds = 0.0;
+    let (mut days, mut hours, mut minutes, mut seconds, mut millis) = (0.0, 0.0, 0.0, 0.0, 0.0);
     for (k, v) in m {
         let n = match v {
             Value::Number(n) => n.as_f64()?,
@@ -3559,16 +3566,25 @@ pub(crate) fn period(v: &Value) -> Option<u32> {
         if !n.is_finite() {
             return None;
         }
-        seconds += n * match k.as_str() {
-            "days" => 86400.0,
-            "hours" => 3600.0,
-            "minutes" => 60.0,
-            "seconds" => 1.0,
-            "milliseconds" => 0.001,
+        *match k.as_str() {
+            "days" => &mut days,
+            "hours" => &mut hours,
+            "minutes" => &mut minutes,
+            "seconds" => &mut seconds,
+            "milliseconds" => &mut millis,
             _ => return None,
-        };
+        } = n;
     }
-    (seconds >= 0.0).then_some(seconds as u32)
+    // `timedelta(**value)`: whole days and seconds kept apart from their
+    // fractions, which are rounded to microseconds half to even.
+    let seconds = seconds + (minutes * 60.0 + hours * 3600.0);
+    let day_seconds = days.fract() * 86400.0;
+    let whole = days.trunc() * 86400.0 + day_seconds.trunc() + seconds.trunc();
+    let fraction = seconds.fract() + day_seconds.fract();
+    let micros = (millis * 1000.0 + fraction * 1e6).round_ties_even();
+    // `int(td.total_seconds())`; `positive_timedelta`.
+    let total = (whole * 1e6 + micros) / 1e6;
+    (total >= 0.0 && total < f64::from(u32::MAX)).then_some(total.trunc() as u32)
 }
 
 /// `convert_outgoing_mqtt_payload`: a Python bytes literal (`b'\x01'`)
@@ -3877,6 +3893,14 @@ mod unit {
             Some(91)
         );
         assert_eq!(period(&json!({"seconds": "x"})), None);
+        // `timedelta` rounds to microseconds after taking the whole part
+        // out (each from CPython 3.14).
+        assert_eq!(period(&json!({"seconds": "0.9999996"})), Some(1));
+        assert_eq!(period(&json!({"seconds": 1.4999995})), Some(1));
+        assert_eq!(period(&json!({"seconds": 0.9999994})), Some(0));
+        assert_eq!(period(&json!({"milliseconds": 999.9995})), Some(1));
+        assert_eq!(period(&json!({"minutes": "0.0166666666"})), Some(1));
+        assert_eq!(period(&json!({"seconds": -1})), None);
         assert_eq!(period(&json!({})), None);
     }
 }
