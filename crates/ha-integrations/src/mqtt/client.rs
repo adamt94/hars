@@ -3555,36 +3555,59 @@ pub(crate) fn period(v: &Value) -> Option<u32> {
     if m.is_empty() {
         return None;
     }
-    let (mut days, mut hours, mut minutes, mut seconds, mut millis) = (0.0, 0.0, 0.0, 0.0, 0.0);
+    // CPython's C `timedelta(**value)` (`delta_new`/`accum`): each value's
+    // whole part times its unit in exact integer microseconds, its
+    // fraction times the unit in floating point (the whole of that added
+    // too, the rest left over), and the leftover rounded half to even once.
+    // In C's order: milliseconds, seconds, minutes, hours, days.
+    const UNITS: [(&str, i64); 5] = [
+        ("milliseconds", 1_000),
+        ("seconds", 1_000_000),
+        ("minutes", 60_000_000),
+        ("hours", 3_600_000_000),
+        ("days", 86_400_000_000),
+    ];
+    let mut values = [0.0_f64; 5];
     for (k, v) in m {
+        let i = UNITS.iter().position(|(u, _)| u == k)?;
         let n = match v {
             Value::Number(n) => n.as_f64()?,
             Value::Bool(b) => f64::from(u8::from(*b)),
             Value::String(s) => crate::num::py_float_str(s)?,
             _ => return None,
         };
-        if !n.is_finite() {
+        // Not finite, or far past what an expiry can be (HA's would
+        // overflow or fail the range below).
+        if !n.is_finite() || n.abs() > 1e18 {
             return None;
         }
-        *match k.as_str() {
-            "days" => &mut days,
-            "hours" => &mut hours,
-            "minutes" => &mut minutes,
-            "seconds" => &mut seconds,
-            "milliseconds" => &mut millis,
-            _ => return None,
-        } = n;
+        values[i] = n;
     }
-    // `timedelta(**value)`: whole days and seconds kept apart from their
-    // fractions, which are rounded to microseconds half to even.
-    let seconds = seconds + (minutes * 60.0 + hours * 3600.0);
-    let day_seconds = days.fract() * 86400.0;
-    let whole = days.trunc() * 86400.0 + day_seconds.trunc() + seconds.trunc();
-    let fraction = seconds.fract() + day_seconds.fract();
-    let micros = (millis * 1000.0 + fraction * 1e6).round_ties_even();
-    // `int(td.total_seconds())`; `positive_timedelta`.
-    let total = (whole * 1e6 + micros) / 1e6;
-    (total >= 0.0 && total < f64::from(u32::MAX)).then_some(total.trunc() as u32)
+    let mut us: i128 = 0;
+    let mut leftover = 0.0_f64;
+    for (n, (_, factor)) in values.into_iter().zip(UNITS) {
+        us += n.trunc() as i128 * i128::from(factor);
+        let part = n.fract() * factor as f64;
+        us += part.trunc() as i128;
+        leftover += part.fract();
+    }
+    if leftover != 0.0 {
+        // C's `round` (half away from zero), then the halfway case to even.
+        let mut whole = leftover.round();
+        if (whole - leftover).abs() == 0.5 {
+            let odd = (us & 1) as f64;
+            whole = 2.0 * ((leftover + odd) * 0.5).round() - odd;
+        }
+        us += whole as i128;
+    }
+    // `positive_timedelta`, then `int(td.total_seconds())` (the
+    // microseconds over 10**6, correctly rounded, truncated); MQTT 5's
+    // four-byte interval at most.
+    if !(0..=i128::from(u32::MAX) * 1_000_000 + 999_999).contains(&us) {
+        return None;
+    }
+    let total = (us as f64 / 1e6).trunc();
+    (total <= f64::from(u32::MAX)).then_some(total as u32)
 }
 
 /// `convert_outgoing_mqtt_payload`: a Python bytes literal (`b'\x01'`)
@@ -3900,6 +3923,23 @@ mod unit {
         assert_eq!(period(&json!({"seconds": 0.9999994})), Some(0));
         assert_eq!(period(&json!({"milliseconds": 999.9995})), Some(1));
         assert_eq!(period(&json!({"minutes": "0.0166666666"})), Some(1));
+        // Each unit in microseconds on its own, as C's `timedelta` (HA
+        // 2026.6.1 in its venv: 61, 43201, 3600).
+        assert_eq!(
+            period(&json!({"minutes": 1, "seconds": "1.9999995"})),
+            Some(61)
+        );
+        assert_eq!(
+            period(&json!({"days": 0.5, "seconds": 1.4999995})),
+            Some(43201)
+        );
+        assert_eq!(
+            period(&json!({"hours": 1, "milliseconds": 0.4999})),
+            Some(3600)
+        );
+        // MQTT 5's largest interval is valid; one more isn't.
+        assert_eq!(period(&json!({"seconds": 4294967295u64})), Some(u32::MAX));
+        assert_eq!(period(&json!({"seconds": 4294967296u64})), None);
         assert_eq!(period(&json!({"seconds": -1})), None);
         assert_eq!(period(&json!({})), None);
     }
