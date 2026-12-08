@@ -1,0 +1,3495 @@
+{
+ "entry": {
+  "data": {
+   "broker": "127.0.0.1",
+   "port": "<port>",
+   "protocol": "5"
+  },
+  "options": {},
+  "version": 2,
+  "minor_version": 1,
+  "title": "127.0.0.1"
+ },
+ "retained_before": [
+  {
+   "do": "publish",
+   "topic": "homeassistant/switch/0x54ef441000a1b2c7/switch/config",
+   "payload": "{\"availability\":[{\"topic\":\"zigbee2mqtt/bridge/state\",\"value_template\":\"{{ value_json.state }}\"},{\"topic\":\"zigbee2mqtt/Kitchen plug/availability\",\"value_template\":\"{{ value_json.state }}\"}],\"availability_mode\":\"all\",\"command_topic\":\"zigbee2mqtt/Kitchen plug/set\",\"device\":{\"identifiers\":[\"zigbee2mqtt_0x54ef441000a1b2c7\"],\"manufacturer\":\"Aqara\",\"model\":\"Smart plug (with power monitoring)\",\"model_id\":\"ZNCZ02LM\",\"name\":\"Kitchen plug\",\"sw_version\":\"0.0.0_0020\",\"via_device\":\"zigbee2mqtt_bridge_0x00124b00a1b2c3d4\"},\"name\":null,\"origin\":{\"name\":\"Zigbee2MQTT\",\"sw\":\"2.6.3\",\"url\":\"https://www.zigbee2mqtt.io\"},\"payload_off\":\"OFF\",\"payload_on\":\"ON\",\"state_topic\":\"zigbee2mqtt/Kitchen plug\",\"unique_id\":\"0x54ef441000a1b2c7_switch_zigbee2mqtt\",\"value_template\":\"{{ value_json.state }}\",\"default_entity_id\":\"switch.kitchen_plug\"}",
+   "retain": true,
+   "qos": 0
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/sensor/0x54ef441000a1b2c7/power/config",
+   "payload": "{\"availability\":[{\"topic\":\"zigbee2mqtt/bridge/state\",\"value_template\":\"{{ value_json.state }}\"},{\"topic\":\"zigbee2mqtt/Kitchen plug/availability\",\"value_template\":\"{{ value_json.state }}\"}],\"availability_mode\":\"all\",\"device\":{\"identifiers\":[\"zigbee2mqtt_0x54ef441000a1b2c7\"],\"manufacturer\":\"Aqara\",\"model\":\"Smart plug (with power monitoring)\",\"model_id\":\"ZNCZ02LM\",\"name\":\"Kitchen plug\",\"sw_version\":\"0.0.0_0020\",\"via_device\":\"zigbee2mqtt_bridge_0x00124b00a1b2c3d4\"},\"origin\":{\"name\":\"Zigbee2MQTT\",\"sw\":\"2.6.3\",\"url\":\"https://www.zigbee2mqtt.io\"},\"state_topic\":\"zigbee2mqtt/Kitchen plug\",\"unique_id\":\"0x54ef441000a1b2c7_power_zigbee2mqtt\",\"value_template\":\"{{ value_json.power }}\",\"device_class\":\"power\",\"enabled_by_default\":true,\"state_class\":\"measurement\",\"unit_of_measurement\":\"W\"}",
+   "retain": true,
+   "qos": 0
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/light/0x0017880100a1b2d8/light/config",
+   "payload": "{\"availability\":[{\"topic\":\"zigbee2mqtt/bridge/state\",\"value_template\":\"{{ value_json.state }}\"},{\"topic\":\"zigbee2mqtt/Kitchen bulb/availability\",\"value_template\":\"{{ value_json.state }}\"}],\"availability_mode\":\"all\",\"brightness\":true,\"brightness_scale\":254,\"command_topic\":\"zigbee2mqtt/Kitchen bulb/set\",\"device\":{\"identifiers\":[\"zigbee2mqtt_0x0017880100a1b2d8\"],\"manufacturer\":\"Philips\",\"model\":\"Hue White and Color Ambiance E26/E27\",\"model_id\":\"9290022166\",\"name\":\"Kitchen bulb\",\"sw_version\":\"1.104.2\",\"via_device\":\"zigbee2mqtt_bridge_0x00124b00a1b2c3d4\"},\"effect\":true,\"effect_list\":[\"blink\",\"breathe\",\"okay\",\"channel_change\",\"finish_effect\",\"stop_effect\"],\"max_mireds\":454,\"min_mireds\":158,\"name\":null,\"origin\":{\"name\":\"Zigbee2MQTT\",\"sw\":\"2.6.3\",\"url\":\"https://www.zigbee2mqtt.io\"},\"schema\":\"json\",\"state_topic\":\"zigbee2mqtt/Kitchen bulb\",\"supported_color_modes\":[\"xy\",\"color_temp\"],\"unique_id\":\"0x0017880100a1b2d8_light_zigbee2mqtt\",\"default_entity_id\":\"light.kitchen_bulb\"}",
+   "retain": true,
+   "qos": 0
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/switch/acme_pump/config",
+   "payload": "{\"name\":null,\"cmd_t\":\"acme/pump/set\",\"cmd_tpl\":\"{\\\"pump\\\": \\\"{{ value }}\\\"}\",\"dev_cla\":\"outlet\",\"uniq_id\":\"acme_pump01\",\"dev\":{\"ids\":[\"acme_pump01\"],\"name\":\"Garden pump\",\"mf\":\"Acme\"}}",
+   "retain": true,
+   "qos": 0
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/light/acme_lamp/config",
+   "payload": "{\"schema\":\"json\",\"name\":null,\"cmd_t\":\"acme/lamp/set\",\"brightness\":true,\"supported_color_modes\":[\"color_temp\"],\"min_kelvin\":2700,\"max_kelvin\":6500,\"qos\":1,\"ret\":true,\"flash\":false,\"uniq_id\":\"acme_lamp01\",\"dev\":{\"ids\":[\"acme_lamp01\"],\"name\":\"Desk lamp\",\"mf\":\"Acme\"}}",
+   "retain": true,
+   "qos": 0
+  },
+  {
+   "do": "publish",
+   "topic": "zigbee2mqtt/bridge/state",
+   "payload": "{\"state\":\"online\"}",
+   "retain": true,
+   "qos": 0
+  },
+  {
+   "do": "publish",
+   "topic": "zigbee2mqtt/Kitchen plug/availability",
+   "payload": "{\"state\":\"online\"}",
+   "retain": true,
+   "qos": 0
+  },
+  {
+   "do": "publish",
+   "topic": "zigbee2mqtt/Kitchen bulb/availability",
+   "payload": "{\"state\":\"online\"}",
+   "retain": true,
+   "qos": 0
+  }
+ ],
+ "restore_state": [
+  {
+   "state": {
+    "entity_id": "switch.garden_pump",
+    "state": "on",
+    "attributes": {
+     "assumed_state": true,
+     "device_class": "outlet",
+     "friendly_name": "Garden pump"
+    },
+    "last_changed": "2026-06-01T11:00:00+00:00",
+    "last_reported": "2026-06-01T11:00:00+00:00",
+    "last_updated": "2026-06-01T11:00:00+00:00",
+    "context": {
+     "id": "01JWJ8Q2X0000000000000000A",
+     "parent_id": null,
+     "user_id": null
+    }
+   },
+   "extra_data": null,
+   "last_seen": "2026-06-01T11:00:00+00:00"
+  },
+  {
+   "state": {
+    "entity_id": "light.desk_lamp",
+    "state": "on",
+    "attributes": {
+     "min_color_temp_kelvin": 2700,
+     "max_color_temp_kelvin": 6500,
+     "supported_color_modes": [
+      "color_temp"
+     ],
+     "color_mode": "color_temp",
+     "brightness": 128,
+     "color_temp_kelvin": 3000,
+     "hs_color": [
+      27.835,
+      56.971
+     ],
+     "rgb_color": [
+      255,
+      177,
+      110
+     ],
+     "xy_color": [
+      0.498,
+      0.383
+     ],
+     "assumed_state": true,
+     "friendly_name": "Desk lamp",
+     "supported_features": 32
+    },
+    "last_changed": "2026-06-01T11:00:00+00:00",
+    "last_reported": "2026-06-01T11:00:00+00:00",
+    "last_updated": "2026-06-01T11:00:00+00:00",
+    "context": {
+     "id": "01JWJ8Q2X0000000000000000B",
+     "parent_id": null,
+     "user_id": null
+    }
+   },
+   "extra_data": null,
+   "last_seen": "2026-06-01T11:00:00+00:00"
+  }
+ ],
+ "steps": [
+  {
+   "do": "setup",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 0.0,
+     "packet": {
+      "type": "CONNECT",
+      "protocol": "MQTT",
+      "level": 5,
+      "clean": true,
+      "keepalive": 60,
+      "properties": {},
+      "client_id": "<random>",
+      "will": {
+       "qos": 0,
+       "retain": false,
+       "properties": {},
+       "topic": "homeassistant/status",
+       "payload": "offline"
+      }
+     }
+    }
+   ],
+   "states": {},
+   "log": [],
+   "entry_state": "loaded"
+  },
+  {
+   "do": "start",
+   "waited": 7,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/light/acme_lamp/config",
+     "payload": "{\"schema\":\"json\",\"name\":null,\"cmd_t\":\"acme/lamp/set\",\"brightness\":true,\"supported_color_modes\":[\"color_temp\"],\"min_kelvin\":2700,\"max_kelvin\":6500,\"qos\":1,\"ret\":true,\"flash\":false,\"uniq_id\":\"acme_lamp01\",\"dev\":{\"ids\":[\"acme_lamp01\"],\"name\":\"Desk lamp\",\"mf\":\"Acme\"}}",
+     "qos": 0,
+     "retain": true,
+     "ids": [
+      17
+     ]
+    },
+    {
+     "conn": 0,
+     "topic": "zigbee2mqtt/Kitchen bulb/availability",
+     "payload": "{\"state\":\"online\"}",
+     "qos": 0,
+     "retain": true,
+     "ids": [
+      1
+     ]
+    },
+    {
+     "conn": 0,
+     "topic": "zigbee2mqtt/Kitchen plug/availability",
+     "payload": "{\"state\":\"online\"}",
+     "qos": 0,
+     "retain": true,
+     "ids": [
+      1
+     ]
+    },
+    {
+     "conn": 0,
+     "topic": "zigbee2mqtt/bridge/state",
+     "payload": "{\"state\":\"online\"}",
+     "qos": 0,
+     "retain": true,
+     "ids": [
+      1
+     ]
+    },
+    {
+     "conn": 0,
+     "topic": "homeassistant/switch/acme_pump/config",
+     "payload": "{\"name\":null,\"cmd_t\":\"acme/pump/set\",\"cmd_tpl\":\"{\\\"pump\\\": \\\"{{ value }}\\\"}\",\"dev_cla\":\"outlet\",\"uniq_id\":\"acme_pump01\",\"dev\":{\"ids\":[\"acme_pump01\"],\"name\":\"Garden pump\",\"mf\":\"Acme\"}}",
+     "qos": 0,
+     "retain": true,
+     "ids": [
+      25
+     ]
+    },
+    {
+     "conn": 0,
+     "topic": "homeassistant/light/0x0017880100a1b2d8/light/config",
+     "payload": "{\"availability\":[{\"topic\":\"zigbee2mqtt/bridge/state\",\"value_template\":\"{{ value_json.state }}\"},{\"topic\":\"zigbee2mqtt/Kitchen bulb/availability\",\"value_template\":\"{{ value_json.state }}\"}],\"availability_mode\":\"all\",\"brightness\":true,\"brightness_scale\":254,\"command_topic\":\"zigbee2mqtt/Kitchen bulb/set\",\"device\":{\"identifiers\":[\"zigbee2mqtt_0x0017880100a1b2d8\"],\"manufacturer\":\"Philips\",\"model\":\"Hue White and Color Ambiance E26/E27\",\"model_id\":\"9290022166\",\"name\":\"Kitchen bulb\",\"sw_version\":\"1.104.2\",\"via_device\":\"zigbee2mqtt_bridge_0x00124b00a1b2c3d4\"},\"effect\":true,\"effect_list\":[\"blink\",\"breathe\",\"okay\",\"channel_change\",\"finish_effect\",\"stop_effect\"],\"max_mireds\":454,\"min_mireds\":158,\"name\":null,\"origin\":{\"name\":\"Zigbee2MQTT\",\"sw\":\"2.6.3\",\"url\":\"https://www.zigbee2mqtt.io\"},\"schema\":\"json\",\"state_topic\":\"zigbee2mqtt/Kitchen bulb\",\"supported_color_modes\":[\"xy\",\"color_temp\"],\"unique_id\":\"0x0017880100a1b2d8_light_zigbee2mqtt\",\"default_entity_id\":\"light.kitchen_bulb\"}",
+     "qos": 0,
+     "retain": true,
+     "ids": [
+      48
+     ]
+    },
+    {
+     "conn": 0,
+     "topic": "homeassistant/sensor/0x54ef441000a1b2c7/power/config",
+     "payload": "{\"availability\":[{\"topic\":\"zigbee2mqtt/bridge/state\",\"value_template\":\"{{ value_json.state }}\"},{\"topic\":\"zigbee2mqtt/Kitchen plug/availability\",\"value_template\":\"{{ value_json.state }}\"}],\"availability_mode\":\"all\",\"device\":{\"identifiers\":[\"zigbee2mqtt_0x54ef441000a1b2c7\"],\"manufacturer\":\"Aqara\",\"model\":\"Smart plug (with power monitoring)\",\"model_id\":\"ZNCZ02LM\",\"name\":\"Kitchen plug\",\"sw_version\":\"0.0.0_0020\",\"via_device\":\"zigbee2mqtt_bridge_0x00124b00a1b2c3d4\"},\"origin\":{\"name\":\"Zigbee2MQTT\",\"sw\":\"2.6.3\",\"url\":\"https://www.zigbee2mqtt.io\"},\"state_topic\":\"zigbee2mqtt/Kitchen plug\",\"unique_id\":\"0x54ef441000a1b2c7_power_zigbee2mqtt\",\"value_template\":\"{{ value_json.power }}\",\"device_class\":\"power\",\"enabled_by_default\":true,\"state_class\":\"measurement\",\"unit_of_measurement\":\"W\"}",
+     "qos": 0,
+     "retain": true,
+     "ids": [
+      55
+     ]
+    },
+    {
+     "conn": 0,
+     "topic": "homeassistant/switch/0x54ef441000a1b2c7/switch/config",
+     "payload": "{\"availability\":[{\"topic\":\"zigbee2mqtt/bridge/state\",\"value_template\":\"{{ value_json.state }}\"},{\"topic\":\"zigbee2mqtt/Kitchen plug/availability\",\"value_template\":\"{{ value_json.state }}\"}],\"availability_mode\":\"all\",\"command_topic\":\"zigbee2mqtt/Kitchen plug/set\",\"device\":{\"identifiers\":[\"zigbee2mqtt_0x54ef441000a1b2c7\"],\"manufacturer\":\"Aqara\",\"model\":\"Smart plug (with power monitoring)\",\"model_id\":\"ZNCZ02LM\",\"name\":\"Kitchen plug\",\"sw_version\":\"0.0.0_0020\",\"via_device\":\"zigbee2mqtt_bridge_0x00124b00a1b2c3d4\"},\"name\":null,\"origin\":{\"name\":\"Zigbee2MQTT\",\"sw\":\"2.6.3\",\"url\":\"https://www.zigbee2mqtt.io\"},\"payload_off\":\"OFF\",\"payload_on\":\"ON\",\"state_topic\":\"zigbee2mqtt/Kitchen plug\",\"unique_id\":\"0x54ef441000a1b2c7_switch_zigbee2mqtt\",\"value_template\":\"{{ value_json.state }}\",\"default_entity_id\":\"switch.kitchen_plug\"}",
+     "qos": 0,
+     "retain": true,
+     "ids": [
+      56
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 0.5,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 1,
+      "properties": {
+       "SubscriptionIdentifier": [
+        2
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/alarm_control_panel/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.5,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 2,
+      "properties": {
+       "SubscriptionIdentifier": [
+        3
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/binary_sensor/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.5,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 3,
+      "properties": {
+       "SubscriptionIdentifier": [
+        4
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/button/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.5,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 4,
+      "properties": {
+       "SubscriptionIdentifier": [
+        5
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/camera/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.5,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 5,
+      "properties": {
+       "SubscriptionIdentifier": [
+        6
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/climate/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.5,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 6,
+      "properties": {
+       "SubscriptionIdentifier": [
+        7
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/cover/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.5,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 7,
+      "properties": {
+       "SubscriptionIdentifier": [
+        8
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/date/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.5,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 8,
+      "properties": {
+       "SubscriptionIdentifier": [
+        9
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/datetime/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.5,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 9,
+      "properties": {
+       "SubscriptionIdentifier": [
+        10
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_automation/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.5,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 10,
+      "properties": {
+       "SubscriptionIdentifier": [
+        11
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_tracker/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.5,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 11,
+      "properties": {
+       "SubscriptionIdentifier": [
+        12
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/event/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.5,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 12,
+      "properties": {
+       "SubscriptionIdentifier": [
+        13
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/fan/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.5,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 13,
+      "properties": {
+       "SubscriptionIdentifier": [
+        14
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/humidifier/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.5,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 14,
+      "properties": {
+       "SubscriptionIdentifier": [
+        15
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/image/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.5,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 15,
+      "properties": {
+       "SubscriptionIdentifier": [
+        16
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lawn_mower/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.5,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 16,
+      "properties": {
+       "SubscriptionIdentifier": [
+        17
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/light/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.5,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 17,
+      "properties": {
+       "SubscriptionIdentifier": [
+        18
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lock/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.5,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 18,
+      "properties": {
+       "SubscriptionIdentifier": [
+        19
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/notify/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.5,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 19,
+      "properties": {
+       "SubscriptionIdentifier": [
+        20
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/number/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.5,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 20,
+      "properties": {
+       "SubscriptionIdentifier": [
+        21
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/scene/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 21,
+      "properties": {
+       "SubscriptionIdentifier": [
+        22
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/siren/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 22,
+      "properties": {
+       "SubscriptionIdentifier": [
+        23
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/select/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 23,
+      "properties": {
+       "SubscriptionIdentifier": [
+        24
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/sensor/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 24,
+      "properties": {
+       "SubscriptionIdentifier": [
+        25
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/switch/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 25,
+      "properties": {
+       "SubscriptionIdentifier": [
+        26
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/tag/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 26,
+      "properties": {
+       "SubscriptionIdentifier": [
+        27
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/text/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 27,
+      "properties": {
+       "SubscriptionIdentifier": [
+        28
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/time/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 28,
+      "properties": {
+       "SubscriptionIdentifier": [
+        29
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/update/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 29,
+      "properties": {
+       "SubscriptionIdentifier": [
+        30
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/vacuum/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 30,
+      "properties": {
+       "SubscriptionIdentifier": [
+        31
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/valve/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 31,
+      "properties": {
+       "SubscriptionIdentifier": [
+        32
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/water_heater/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 32,
+      "properties": {
+       "SubscriptionIdentifier": [
+        33
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/alarm_control_panel/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 33,
+      "properties": {
+       "SubscriptionIdentifier": [
+        34
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/binary_sensor/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 34,
+      "properties": {
+       "SubscriptionIdentifier": [
+        35
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/button/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 35,
+      "properties": {
+       "SubscriptionIdentifier": [
+        36
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/camera/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 36,
+      "properties": {
+       "SubscriptionIdentifier": [
+        37
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/climate/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 37,
+      "properties": {
+       "SubscriptionIdentifier": [
+        38
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/cover/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 38,
+      "properties": {
+       "SubscriptionIdentifier": [
+        39
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/date/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 39,
+      "properties": {
+       "SubscriptionIdentifier": [
+        40
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/datetime/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 40,
+      "properties": {
+       "SubscriptionIdentifier": [
+        41
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_automation/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 41,
+      "properties": {
+       "SubscriptionIdentifier": [
+        42
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_tracker/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 42,
+      "properties": {
+       "SubscriptionIdentifier": [
+        43
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/event/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 43,
+      "properties": {
+       "SubscriptionIdentifier": [
+        44
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/fan/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 44,
+      "properties": {
+       "SubscriptionIdentifier": [
+        45
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/humidifier/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 45,
+      "properties": {
+       "SubscriptionIdentifier": [
+        46
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/image/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 46,
+      "properties": {
+       "SubscriptionIdentifier": [
+        47
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lawn_mower/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 47,
+      "properties": {
+       "SubscriptionIdentifier": [
+        48
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/light/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 48,
+      "properties": {
+       "SubscriptionIdentifier": [
+        49
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lock/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 49,
+      "properties": {
+       "SubscriptionIdentifier": [
+        50
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/notify/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 50,
+      "properties": {
+       "SubscriptionIdentifier": [
+        51
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/number/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 51,
+      "properties": {
+       "SubscriptionIdentifier": [
+        52
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/scene/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 52,
+      "properties": {
+       "SubscriptionIdentifier": [
+        53
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/siren/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 53,
+      "properties": {
+       "SubscriptionIdentifier": [
+        54
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/select/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 54,
+      "properties": {
+       "SubscriptionIdentifier": [
+        55
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/sensor/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 55,
+      "properties": {
+       "SubscriptionIdentifier": [
+        56
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/switch/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 56,
+      "properties": {
+       "SubscriptionIdentifier": [
+        57
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/tag/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 57,
+      "properties": {
+       "SubscriptionIdentifier": [
+        58
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/text/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 58,
+      "properties": {
+       "SubscriptionIdentifier": [
+        59
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/time/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 59,
+      "properties": {
+       "SubscriptionIdentifier": [
+        60
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/update/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 60,
+      "properties": {
+       "SubscriptionIdentifier": [
+        61
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/vacuum/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 61,
+      "properties": {
+       "SubscriptionIdentifier": [
+        62
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/valve/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 62,
+      "properties": {
+       "SubscriptionIdentifier": [
+        63
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/water_heater/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 63,
+      "properties": {
+       "SubscriptionIdentifier": [
+        64
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 64,
+      "properties": {
+       "SubscriptionIdentifier": [
+        65
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 65,
+      "properties": {
+       "SubscriptionIdentifier": [
+        66
+       ]
+      },
+      "topics": [
+       [
+        "drop_connect/discovery/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 66,
+      "properties": {
+       "SubscriptionIdentifier": [
+        67
+       ]
+      },
+      "topics": [
+       [
+        "dsmr/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 67,
+      "properties": {
+       "SubscriptionIdentifier": [
+        68
+       ]
+      },
+      "topics": [
+       [
+        "esphome/discover/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 68,
+      "properties": {
+       "SubscriptionIdentifier": [
+        69
+       ]
+      },
+      "topics": [
+       [
+        "fully/deviceInfo/+",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 69,
+      "properties": {
+       "SubscriptionIdentifier": [
+        70
+       ]
+      },
+      "topics": [
+       [
+        "inels/status/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 70,
+      "properties": {
+       "SubscriptionIdentifier": [
+        71
+       ]
+      },
+      "topics": [
+       [
+        "pglab/discovery/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 71,
+      "properties": {
+       "SubscriptionIdentifier": [
+        72
+       ]
+      },
+      "topics": [
+       [
+        "cloudapp/QBUSMQTTGW/+/state",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 72,
+      "properties": {
+       "SubscriptionIdentifier": [
+        73
+       ]
+      },
+      "topics": [
+       [
+        "tasmota/discovery/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 0.6,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 73,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "cloudapp/QBUSMQTTGW/config",
+        0
+       ],
+       [
+        "cloudapp/QBUSMQTTGW/state",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 1.1,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 74,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "zigbee2mqtt/Kitchen bulb",
+        0
+       ],
+       [
+        "zigbee2mqtt/Kitchen bulb/availability",
+        0
+       ],
+       [
+        "zigbee2mqtt/Kitchen plug",
+        0
+       ],
+       [
+        "zigbee2mqtt/Kitchen plug/availability",
+        0
+       ],
+       [
+        "zigbee2mqtt/bridge/state",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 6.1,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "homeassistant/status",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "online"
+     }
+    }
+   ],
+   "states": {
+    "light.desk_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2700,
+      "max_color_temp_kelvin": 6500,
+      "supported_color_modes": [
+       "color_temp"
+      ],
+      "color_mode": "color_temp",
+      "brightness": 128,
+      "color_temp_kelvin": 3000,
+      "hs_color": [
+       27.825,
+       56.895
+      ],
+      "rgb_color": [
+       255,
+       177,
+       110
+      ],
+      "xy_color": [
+       0.496,
+       0.383
+      ],
+      "assumed_state": true,
+      "friendly_name": "Desk lamp",
+      "supported_features": 32
+     }
+    },
+    "light.kitchen_bulb": {
+     "state": "unknown",
+     "attributes": {
+      "min_color_temp_kelvin": 2202,
+      "max_color_temp_kelvin": 6329,
+      "effect_list": [
+       "blink",
+       "breathe",
+       "okay",
+       "channel_change",
+       "finish_effect",
+       "stop_effect"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "xy"
+      ],
+      "effect": null,
+      "color_mode": null,
+      "brightness": null,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "friendly_name": "Kitchen bulb",
+      "supported_features": 44
+     }
+    },
+    "sensor.kitchen_plug_power": {
+     "state": "unknown",
+     "attributes": {
+      "state_class": "measurement",
+      "unit_of_measurement": "W",
+      "device_class": "power",
+      "friendly_name": "Kitchen plug Power"
+     }
+    },
+    "switch.garden_pump": {
+     "state": "on",
+     "attributes": {
+      "assumed_state": true,
+      "device_class": "outlet",
+      "friendly_name": "Garden pump"
+     }
+    },
+    "switch.kitchen_plug": {
+     "state": "unknown",
+     "attributes": {
+      "friendly_name": "Kitchen plug"
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "zigbee2mqtt/Kitchen plug",
+   "payload": "{\"state\":\"ON\",\"power\":12.5,\"linkquality\":102}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "zigbee2mqtt/Kitchen plug",
+     "payload": "{\"state\":\"ON\",\"power\":12.5,\"linkquality\":102}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "sensor.kitchen_plug_power": {
+     "state": "12.5",
+     "attributes": {
+      "state_class": "measurement",
+      "unit_of_measurement": "W",
+      "device_class": "power",
+      "friendly_name": "Kitchen plug Power"
+     },
+     "changed": true,
+     "updated": true
+    },
+    "switch.kitchen_plug": {
+     "state": "on",
+     "attributes": {
+      "friendly_name": "Kitchen plug"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "zigbee2mqtt/Kitchen bulb",
+   "payload": "{\"brightness\":254,\"color\":{\"x\":0.4599,\"y\":0.4106},\"color_mode\":\"color_temp\",\"color_temp\":370,\"linkquality\":120,\"state\":\"ON\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "zigbee2mqtt/Kitchen bulb",
+     "payload": "{\"brightness\":254,\"color\":{\"x\":0.4599,\"y\":0.4106},\"color_mode\":\"color_temp\",\"color_temp\":370,\"linkquality\":120,\"state\":\"ON\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "light.kitchen_bulb": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2202,
+      "max_color_temp_kelvin": 6329,
+      "effect_list": [
+       "blink",
+       "breathe",
+       "okay",
+       "channel_change",
+       "finish_effect",
+       "stop_effect"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "xy"
+      ],
+      "effect": null,
+      "color_mode": "color_temp",
+      "brightness": 255,
+      "color_temp_kelvin": 2702,
+      "hs_color": [
+       28.391,
+       65.659
+      ],
+      "rgb_color": [
+       255,
+       167,
+       88
+      ],
+      "xy_color": [
+       0.524,
+       0.388
+      ],
+      "friendly_name": "Kitchen bulb",
+      "supported_features": 44
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "zigbee2mqtt/Kitchen bulb",
+   "payload": "{\"brightness\":127,\"color\":{\"x\":0.1355,\"y\":0.0399},\"color_mode\":\"xy\",\"color_temp\":370,\"state\":\"ON\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "zigbee2mqtt/Kitchen bulb",
+     "payload": "{\"brightness\":127,\"color\":{\"x\":0.1355,\"y\":0.0399},\"color_mode\":\"xy\",\"color_temp\":370,\"state\":\"ON\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "light.kitchen_bulb": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2202,
+      "max_color_temp_kelvin": 6329,
+      "effect_list": [
+       "blink",
+       "breathe",
+       "okay",
+       "channel_change",
+       "finish_effect",
+       "stop_effect"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "xy"
+      ],
+      "effect": null,
+      "color_mode": "xy",
+      "brightness": 128,
+      "color_temp_kelvin": null,
+      "hs_color": [
+       240.0,
+       100.0
+      ],
+      "rgb_color": [
+       0,
+       0,
+       255
+      ],
+      "xy_color": [
+       0.1355,
+       0.0399
+      ],
+      "friendly_name": "Kitchen bulb",
+      "supported_features": 44
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "zigbee2mqtt/Kitchen bulb",
+   "payload": "{\"brightness\":127,\"color\":{\"x\":0.1355,\"y\":0.0399},\"color_mode\":\"xy\",\"state\":\"OFF\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "zigbee2mqtt/Kitchen bulb",
+     "payload": "{\"brightness\":127,\"color\":{\"x\":0.1355,\"y\":0.0399},\"color_mode\":\"xy\",\"state\":\"OFF\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "light.kitchen_bulb": {
+     "state": "off",
+     "attributes": {
+      "min_color_temp_kelvin": 2202,
+      "max_color_temp_kelvin": 6329,
+      "effect_list": [
+       "blink",
+       "breathe",
+       "okay",
+       "channel_change",
+       "finish_effect",
+       "stop_effect"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "xy"
+      ],
+      "effect": null,
+      "color_mode": null,
+      "brightness": null,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "friendly_name": "Kitchen bulb",
+      "supported_features": 44
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "zigbee2mqtt/Kitchen bulb",
+   "payload": "{\"state\":\"ON\",\"color_mode\":\"hs\",\"color\":{\"h\":10,\"s\":20}}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "zigbee2mqtt/Kitchen bulb",
+     "payload": "{\"state\":\"ON\",\"color_mode\":\"hs\",\"color\":{\"h\":10,\"s\":20}}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "light.kitchen_bulb": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2202,
+      "max_color_temp_kelvin": 6329,
+      "effect_list": [
+       "blink",
+       "breathe",
+       "okay",
+       "channel_change",
+       "finish_effect",
+       "stop_effect"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "xy"
+      ],
+      "effect": null,
+      "color_mode": "xy",
+      "brightness": 128,
+      "color_temp_kelvin": null,
+      "hs_color": [
+       240.0,
+       100.0
+      ],
+      "rgb_color": [
+       0,
+       0,
+       255
+      ],
+      "xy_color": [
+       0.1355,
+       0.0399
+      ],
+      "friendly_name": "Kitchen bulb",
+      "supported_features": 44
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": [
+    [
+     "WARNING",
+     "homeassistant.components.mqtt.light.schema_json",
+     "Invalid color mode 'hs' received for entity light.kitchen_bulb"
+    ]
+   ]
+  },
+  {
+   "do": "publish",
+   "topic": "zigbee2mqtt/Kitchen bulb",
+   "payload": "{\"state\":\"ON\",\"color_mode\":\"xy\",\"color\":{\"x\":0.2}}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "zigbee2mqtt/Kitchen bulb",
+     "payload": "{\"state\":\"ON\",\"color_mode\":\"xy\",\"color\":{\"x\":0.2}}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": [
+    [
+     "WARNING",
+     "homeassistant.components.mqtt.light.schema_json",
+     "Invalid or incomplete color value '{'state': 'ON', 'color_mode': 'xy', 'color': {'x': 0.2}}' received for entity light.kitchen_bulb"
+    ]
+   ]
+  },
+  {
+   "do": "publish",
+   "topic": "zigbee2mqtt/Kitchen bulb",
+   "payload": "{\"state\":\"ON\",\"brightness\":\"bright\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "zigbee2mqtt/Kitchen bulb",
+     "payload": "{\"state\":\"ON\",\"brightness\":\"bright\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": [
+    [
+     "WARNING",
+     "homeassistant.components.mqtt.light.schema_json",
+     "Invalid brightness value 'bright' received for entity light.kitchen_bulb"
+    ]
+   ]
+  },
+  {
+   "do": "publish",
+   "topic": "zigbee2mqtt/Kitchen bulb",
+   "payload": "{\"state\":\"ON\",\"brightness\":0,\"effect\":\"breathe\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "zigbee2mqtt/Kitchen bulb",
+     "payload": "{\"state\":\"ON\",\"brightness\":0,\"effect\":\"breathe\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "light.kitchen_bulb": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2202,
+      "max_color_temp_kelvin": 6329,
+      "effect_list": [
+       "blink",
+       "breathe",
+       "okay",
+       "channel_change",
+       "finish_effect",
+       "stop_effect"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "xy"
+      ],
+      "effect": "breathe",
+      "color_mode": "xy",
+      "brightness": 128,
+      "color_temp_kelvin": null,
+      "hs_color": [
+       240.0,
+       100.0
+      ],
+      "rgb_color": [
+       0,
+       0,
+       255
+      ],
+      "xy_color": [
+       0.1355,
+       0.0399
+      ],
+      "friendly_name": "Kitchen bulb",
+      "supported_features": 44
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "zigbee2mqtt/Kitchen bulb",
+   "payload": "{\"state\":\"ON\",\"brightness\":200.4,\"color_mode\":\"color_temp\",\"color_temp\":\"250\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "zigbee2mqtt/Kitchen bulb",
+     "payload": "{\"state\":\"ON\",\"brightness\":200.4,\"color_mode\":\"color_temp\",\"color_temp\":\"250\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "light.kitchen_bulb": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2202,
+      "max_color_temp_kelvin": 6329,
+      "effect_list": [
+       "blink",
+       "breathe",
+       "okay",
+       "channel_change",
+       "finish_effect",
+       "stop_effect"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "xy"
+      ],
+      "effect": "breathe",
+      "color_mode": "xy",
+      "brightness": 201,
+      "color_temp_kelvin": null,
+      "hs_color": [
+       240.0,
+       100.0
+      ],
+      "rgb_color": [
+       0,
+       0,
+       255
+      ],
+      "xy_color": [
+       0.1355,
+       0.0399
+      ],
+      "friendly_name": "Kitchen bulb",
+      "supported_features": 44
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": [
+    [
+     "WARNING",
+     "homeassistant.components.mqtt.light.schema_json",
+     "Invalid or incomplete color value '{'state': 'ON', 'brightness': 200.4, 'color_mode': 'color_temp', 'color_temp': '250'}' received for entity light.kitchen_bulb"
+    ]
+   ]
+  },
+  {
+   "do": "publish",
+   "topic": "zigbee2mqtt/Kitchen bulb",
+   "payload": "{\"brightness\":10}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "zigbee2mqtt/Kitchen bulb",
+     "payload": "{\"brightness\":10}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": [
+    [
+     "ERROR",
+     "homeassistant.components.mqtt.client",
+     "Exception in _state_received when handling msg on 'zigbee2mqtt/Kitchen bulb': '{\"brightness\":10}'\nTraceback (most recent call last):\n  File \"/Volumes/SSD/github/hars-scratch/mqtt-venv/lib/python3.14/site-packages/homeassistant/components/mqtt/entity.py\", line 1642, in _message_callback\n    msg_callback(msg)\n    ~~~~~~~~~~~~^^^^^\n  File \"/Volumes/SSD/github/hars-scratch/mqtt-venv/lib/python3.14/site-packages/homeassistant/components/mqtt/light/schema_json.py\", line 270, in _state_received\n    if values[\"state\"] == \"ON\":\n       ~~~~~~^^^^^^^^^\nKeyError: 'state'\n"
+    ]
+   ]
+  },
+  {
+   "do": "publish",
+   "topic": "zigbee2mqtt/Kitchen bulb",
+   "payload": "not json",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "zigbee2mqtt/Kitchen bulb",
+     "payload": "not json",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": [
+    [
+     "ERROR",
+     "homeassistant.components.mqtt.client",
+     "Exception in _state_received when handling msg on 'zigbee2mqtt/Kitchen bulb': 'not json'\nTraceback (most recent call last):\n  File \"/Volumes/SSD/github/hars-scratch/mqtt-venv/lib/python3.14/site-packages/homeassistant/components/mqtt/entity.py\", line 1642, in _message_callback\n    msg_callback(msg)\n    ~~~~~~~~~~~~^^^^^\n  File \"/Volumes/SSD/github/hars-scratch/mqtt-venv/lib/python3.14/site-packages/homeassistant/components/mqtt/light/schema_json.py\", line 268, in _state_received\n    values = json_loads_object(msg.payload)\n  File \"/Volumes/SSD/github/hars-scratch/mqtt-venv/lib/python3.14/site-packages/homeassistant/util/json.py\", line 54, in json_loads_object\n    value: JsonValueType = json_loads(obj)\n                           ~~~~~~~~~~^^^^^\n  File \"/Volumes/SSD/github/hars-scratch/mqtt-venv/lib/python3.14/site-packages/homeassistant/util/json.py\", line 40, in json_loads\n    return orjson.loads(obj)  # type:ignore[no-any-return]\n           ~~~~~~~~~~~~^^^^^\norjson.JSONDecodeError: invalid literal: line 1 column 1 (char 0)\n"
+    ]
+   ]
+  },
+  {
+   "do": "publish",
+   "topic": "zigbee2mqtt/Kitchen bulb",
+   "payload": "{\"state\":null}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "zigbee2mqtt/Kitchen bulb",
+     "payload": "{\"state\":null}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "light.kitchen_bulb": {
+     "state": "unknown",
+     "attributes": {
+      "min_color_temp_kelvin": 2202,
+      "max_color_temp_kelvin": 6329,
+      "effect_list": [
+       "blink",
+       "breathe",
+       "okay",
+       "channel_change",
+       "finish_effect",
+       "stop_effect"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "xy"
+      ],
+      "effect": null,
+      "color_mode": null,
+      "brightness": null,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "friendly_name": "Kitchen bulb",
+      "supported_features": 44
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "zigbee2mqtt/Kitchen bulb",
+   "payload": "{\"state\":\"ON\",\"brightness\":254,\"color_mode\":\"color_temp\",\"color_temp\":370}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "zigbee2mqtt/Kitchen bulb",
+     "payload": "{\"state\":\"ON\",\"brightness\":254,\"color_mode\":\"color_temp\",\"color_temp\":370}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "light.kitchen_bulb": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2202,
+      "max_color_temp_kelvin": 6329,
+      "effect_list": [
+       "blink",
+       "breathe",
+       "okay",
+       "channel_change",
+       "finish_effect",
+       "stop_effect"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "xy"
+      ],
+      "effect": "breathe",
+      "color_mode": "color_temp",
+      "brightness": 255,
+      "color_temp_kelvin": 2702,
+      "hs_color": [
+       28.391,
+       65.659
+      ],
+      "rgb_color": [
+       255,
+       167,
+       88
+      ],
+      "xy_color": [
+       0.524,
+       0.388
+      ],
+      "friendly_name": "Kitchen bulb",
+      "supported_features": 44
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "switch",
+   "service": "turn_off",
+   "data": {
+    "entity_id": "switch.kitchen_plug"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 13.3,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "zigbee2mqtt/Kitchen plug/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "OFF"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "switch",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "switch.kitchen_plug"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 13.7,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "zigbee2mqtt/Kitchen plug/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "ON"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "zigbee2mqtt/Kitchen plug",
+   "payload": "{\"state\":\"OFF\",\"power\":0,\"linkquality\":102}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "zigbee2mqtt/Kitchen plug",
+     "payload": "{\"state\":\"OFF\",\"power\":0,\"linkquality\":102}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "sensor.kitchen_plug_power": {
+     "state": "0",
+     "attributes": {
+      "state_class": "measurement",
+      "unit_of_measurement": "W",
+      "device_class": "power",
+      "friendly_name": "Kitchen plug Power"
+     },
+     "changed": true,
+     "updated": true
+    },
+    "switch.kitchen_plug": {
+     "state": "off",
+     "attributes": {
+      "friendly_name": "Kitchen plug"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "switch",
+   "service": "toggle",
+   "data": {
+    "entity_id": "switch.kitchen_plug"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 14.6,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "zigbee2mqtt/Kitchen plug/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "ON"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "zigbee2mqtt/Kitchen plug",
+   "payload": "{\"state\":\"None\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "zigbee2mqtt/Kitchen plug",
+     "payload": "{\"state\":\"None\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "switch.kitchen_plug": {
+     "state": "unknown",
+     "attributes": {
+      "friendly_name": "Kitchen plug"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": [
+    [
+     "WARNING",
+     "homeassistant.helpers.template",
+     "Template variable warning: 'dict object' has no attribute 'power' when rendering '{{ value_json.power }}'"
+    ]
+   ]
+  },
+  {
+   "do": "service",
+   "domain": "light",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "light.kitchen_bulb",
+    "brightness": 128
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 15.5,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "zigbee2mqtt/Kitchen bulb/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "{\"state\":\"ON\",\"brightness\":127}"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "light",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "light.kitchen_bulb",
+    "color_temp_kelvin": 2700
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 16.0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "zigbee2mqtt/Kitchen bulb/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "{\"state\":\"ON\",\"color_temp\":370}"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "light",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "light.kitchen_bulb",
+    "xy_color": [
+     0.4,
+     0.35
+    ],
+    "transition": 2
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 16.4,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "zigbee2mqtt/Kitchen bulb/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "{\"state\":\"ON\",\"color\":{\"x\":0.4,\"y\":0.35},\"transition\":2.0}"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "light",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "light.kitchen_bulb",
+    "hs_color": [
+     240,
+     100
+    ]
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 16.9,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "zigbee2mqtt/Kitchen bulb/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "{\"state\":\"ON\",\"color\":{\"x\":0.136,\"y\":0.04}}"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "light",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "light.kitchen_bulb",
+    "rgb_color": [
+     255,
+     0,
+     0
+    ],
+    "brightness": 200
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 17.4,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "zigbee2mqtt/Kitchen bulb/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "{\"state\":\"ON\",\"color\":{\"x\":0.701,\"y\":0.299},\"brightness\":199}"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "light",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "light.kitchen_bulb",
+    "effect": "breathe"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 17.8,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "zigbee2mqtt/Kitchen bulb/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "{\"state\":\"ON\",\"effect\":\"breathe\"}"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "light",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "light.kitchen_bulb",
+    "flash": "long",
+    "brightness_pct": 50
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 18.3,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "zigbee2mqtt/Kitchen bulb/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "{\"state\":\"ON\",\"flash\":10,\"brightness\":127}"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "light",
+   "service": "turn_off",
+   "data": {
+    "entity_id": "light.kitchen_bulb",
+    "transition": 1.5
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 18.7,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "zigbee2mqtt/Kitchen bulb/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "{\"state\":\"OFF\",\"transition\":1.5}"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "light",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "light.kitchen_bulb",
+    "brightness_pct": 0
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 19.2,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "zigbee2mqtt/Kitchen bulb/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "{\"state\":\"OFF\"}"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "light",
+   "service": "toggle",
+   "data": {
+    "entity_id": "light.kitchen_bulb"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 19.6,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "zigbee2mqtt/Kitchen bulb/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "{\"state\":\"OFF\"}"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "switch",
+   "service": "turn_off",
+   "data": {
+    "entity_id": "switch.garden_pump"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 20.1,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "acme/pump/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "{\"pump\": \"OFF\"}"
+     }
+    }
+   ],
+   "states": {
+    "switch.garden_pump": {
+     "state": "off",
+     "attributes": {
+      "assumed_state": true,
+      "device_class": "outlet",
+      "friendly_name": "Garden pump"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "switch",
+   "service": "toggle",
+   "data": {
+    "entity_id": "switch.garden_pump"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 20.5,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "acme/pump/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "{\"pump\": \"ON\"}"
+     }
+    }
+   ],
+   "states": {
+    "switch.garden_pump": {
+     "state": "on",
+     "attributes": {
+      "assumed_state": true,
+      "device_class": "outlet",
+      "friendly_name": "Garden pump"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "light",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "light.desk_lamp",
+    "brightness": 51,
+    "color_temp_kelvin": 4000,
+    "transition": 0.5
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 21.0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "acme/lamp/set",
+      "qos": 1,
+      "retain": true,
+      "dup": false,
+      "packet_id": 91,
+      "properties": {},
+      "payload": "{\"state\":\"ON\",\"transition\":0.5,\"brightness\":51,\"color_temp\":250}"
+     }
+    }
+   ],
+   "states": {
+    "light.desk_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2700,
+      "max_color_temp_kelvin": 6500,
+      "supported_color_modes": [
+       "color_temp"
+      ],
+      "color_mode": "color_temp",
+      "brightness": 51,
+      "color_temp_kelvin": 4000,
+      "hs_color": [
+       26.812,
+       34.87
+      ],
+      "rgb_color": [
+       255,
+       206,
+       166
+      ],
+      "xy_color": [
+       0.42,
+       0.365
+      ],
+      "assumed_state": true,
+      "friendly_name": "Desk lamp",
+      "supported_features": 32
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "light",
+   "service": "turn_off",
+   "data": {
+    "entity_id": "light.desk_lamp"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 21.5,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "acme/lamp/set",
+      "qos": 1,
+      "retain": true,
+      "dup": false,
+      "packet_id": 92,
+      "properties": {},
+      "payload": "{\"state\":\"OFF\"}"
+     }
+    }
+   ],
+   "states": {
+    "light.desk_lamp": {
+     "state": "off",
+     "attributes": {
+      "min_color_temp_kelvin": 2700,
+      "max_color_temp_kelvin": 6500,
+      "supported_color_modes": [
+       "color_temp"
+      ],
+      "color_mode": null,
+      "brightness": null,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "assumed_state": true,
+      "friendly_name": "Desk lamp",
+      "supported_features": 32
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "light",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "light.desk_lamp",
+    "flash": "short"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 21.9,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "acme/lamp/set",
+      "qos": 1,
+      "retain": true,
+      "dup": false,
+      "packet_id": 93,
+      "properties": {},
+      "payload": "{\"state\":\"ON\"}"
+     }
+    }
+   ],
+   "states": {
+    "light.desk_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2700,
+      "max_color_temp_kelvin": 6500,
+      "supported_color_modes": [
+       "color_temp"
+      ],
+      "color_mode": "color_temp",
+      "brightness": 51,
+      "color_temp_kelvin": 4000,
+      "hs_color": [
+       26.812,
+       34.87
+      ],
+      "rgb_color": [
+       255,
+       206,
+       166
+      ],
+      "xy_color": [
+       0.42,
+       0.365
+      ],
+      "assumed_state": true,
+      "friendly_name": "Desk lamp",
+      "supported_features": 32
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/light/0x0017880100a1b2d8/light/config",
+   "payload": "{\"availability\":[{\"topic\":\"zigbee2mqtt/bridge/state\",\"value_template\":\"{{ value_json.state }}\"},{\"topic\":\"zigbee2mqtt/Kitchen bulb/availability\",\"value_template\":\"{{ value_json.state }}\"}],\"availability_mode\":\"all\",\"brightness\":true,\"brightness_scale\":254,\"command_topic\":\"zigbee2mqtt/Kitchen bulb/set\",\"device\":{\"identifiers\":[\"zigbee2mqtt_0x0017880100a1b2d8\"],\"manufacturer\":\"Philips\",\"model\":\"Hue White and Color Ambiance E26/E27\",\"model_id\":\"9290022166\",\"name\":\"Kitchen bulb\",\"sw_version\":\"1.104.2\",\"via_device\":\"zigbee2mqtt_bridge_0x00124b00a1b2c3d4\"},\"effect\":true,\"effect_list\":[\"blink\",\"breathe\",\"okay\",\"channel_change\",\"finish_effect\",\"stop_effect\"],\"max_mireds\":454,\"min_mireds\":158,\"name\":\"Bulb\",\"origin\":{\"name\":\"Zigbee2MQTT\",\"sw\":\"2.6.3\",\"url\":\"https://www.zigbee2mqtt.io\"},\"schema\":\"json\",\"state_topic\":\"zigbee2mqtt/Kitchen bulb\",\"supported_color_modes\":[\"xy\",\"color_temp\"],\"unique_id\":\"0x0017880100a1b2d8_light_zigbee2mqtt\",\"default_entity_id\":\"light.kitchen_bulb\"}",
+   "retain": true,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/light/0x0017880100a1b2d8/light/config",
+     "payload": "{\"availability\":[{\"topic\":\"zigbee2mqtt/bridge/state\",\"value_template\":\"{{ value_json.state }}\"},{\"topic\":\"zigbee2mqtt/Kitchen bulb/availability\",\"value_template\":\"{{ value_json.state }}\"}],\"availability_mode\":\"all\",\"brightness\":true,\"brightness_scale\":254,\"command_topic\":\"zigbee2mqtt/Kitchen bulb/set\",\"device\":{\"identifiers\":[\"zigbee2mqtt_0x0017880100a1b2d8\"],\"manufacturer\":\"Philips\",\"model\":\"Hue White and Color Ambiance E26/E27\",\"model_id\":\"9290022166\",\"name\":\"Kitchen bulb\",\"sw_version\":\"1.104.2\",\"via_device\":\"zigbee2mqtt_bridge_0x00124b00a1b2c3d4\"},\"effect\":true,\"effect_list\":[\"blink\",\"breathe\",\"okay\",\"channel_change\",\"finish_effect\",\"stop_effect\"],\"max_mireds\":454,\"min_mireds\":158,\"name\":\"Bulb\",\"origin\":{\"name\":\"Zigbee2MQTT\",\"sw\":\"2.6.3\",\"url\":\"https://www.zigbee2mqtt.io\"},\"schema\":\"json\",\"state_topic\":\"zigbee2mqtt/Kitchen bulb\",\"supported_color_modes\":[\"xy\",\"color_temp\"],\"unique_id\":\"0x0017880100a1b2d8_light_zigbee2mqtt\",\"default_entity_id\":\"light.kitchen_bulb\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      48
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "light.kitchen_bulb": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2202,
+      "max_color_temp_kelvin": 6329,
+      "effect_list": [
+       "blink",
+       "breathe",
+       "okay",
+       "channel_change",
+       "finish_effect",
+       "stop_effect"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "xy"
+      ],
+      "effect": "breathe",
+      "color_mode": "unknown",
+      "brightness": null,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "friendly_name": "Kitchen bulb Bulb",
+      "supported_features": 44
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "zigbee2mqtt/Kitchen plug/availability",
+   "payload": "{\"state\":\"offline\"}",
+   "retain": true,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "zigbee2mqtt/Kitchen plug/availability",
+     "payload": "{\"state\":\"offline\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "sensor.kitchen_plug_power": {
+     "state": "unavailable",
+     "attributes": {
+      "state_class": "measurement",
+      "unit_of_measurement": "W",
+      "device_class": "power",
+      "friendly_name": "Kitchen plug Power"
+     },
+     "changed": true,
+     "updated": true
+    },
+    "switch.kitchen_plug": {
+     "state": "unavailable",
+     "attributes": {
+      "friendly_name": "Kitchen plug"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/switch/0x54ef441000a1b2c7/switch/config",
+   "payload": "",
+   "retain": true,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/switch/0x54ef441000a1b2c7/switch/config",
+     "payload": "",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      56
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "switch.kitchen_plug": null
+   },
+   "log": []
+  }
+ ],
+ "stored_entry": {
+  "data": {
+   "broker": "127.0.0.1",
+   "port": "<port>",
+   "protocol": "5"
+  },
+  "options": {},
+  "version": 2,
+  "minor_version": 1
+ },
+ "devices": [
+  {
+   "id": "<device 1>",
+   "identifiers": [
+    [
+     "mqtt",
+     "acme_lamp01"
+    ]
+   ],
+   "connections": [],
+   "manufacturer": "Acme",
+   "model": null,
+   "model_id": null,
+   "name": "Desk lamp",
+   "name_by_user": null,
+   "sw_version": null,
+   "hw_version": null,
+   "serial_number": null,
+   "configuration_url": null,
+   "via_device_id": null,
+   "entry_type": null,
+   "area_id": null,
+   "primary_config_entry": "<entry>"
+  },
+  {
+   "id": "<device 2>",
+   "identifiers": [
+    [
+     "mqtt",
+     "acme_pump01"
+    ]
+   ],
+   "connections": [],
+   "manufacturer": "Acme",
+   "model": null,
+   "model_id": null,
+   "name": "Garden pump",
+   "name_by_user": null,
+   "sw_version": null,
+   "hw_version": null,
+   "serial_number": null,
+   "configuration_url": null,
+   "via_device_id": null,
+   "entry_type": null,
+   "area_id": null,
+   "primary_config_entry": "<entry>"
+  },
+  {
+   "id": "<device 3>",
+   "identifiers": [
+    [
+     "mqtt",
+     "zigbee2mqtt_0x0017880100a1b2d8"
+    ]
+   ],
+   "connections": [],
+   "manufacturer": "Philips",
+   "model": "Hue White and Color Ambiance E26/E27",
+   "model_id": "9290022166",
+   "name": "Kitchen bulb",
+   "name_by_user": null,
+   "sw_version": "1.104.2",
+   "hw_version": null,
+   "serial_number": null,
+   "configuration_url": null,
+   "via_device_id": "<device 5>",
+   "entry_type": null,
+   "area_id": null,
+   "primary_config_entry": "<entry>"
+  },
+  {
+   "id": "<device 4>",
+   "identifiers": [
+    [
+     "mqtt",
+     "zigbee2mqtt_0x54ef441000a1b2c7"
+    ]
+   ],
+   "connections": [],
+   "manufacturer": "Aqara",
+   "model": "Smart plug (with power monitoring)",
+   "model_id": "ZNCZ02LM",
+   "name": "Kitchen plug",
+   "name_by_user": null,
+   "sw_version": "0.0.0_0020",
+   "hw_version": null,
+   "serial_number": null,
+   "configuration_url": null,
+   "via_device_id": "<device 5>",
+   "entry_type": null,
+   "area_id": null,
+   "primary_config_entry": "<entry>"
+  },
+  {
+   "id": "<device 5>",
+   "identifiers": [
+    [
+     "mqtt",
+     "zigbee2mqtt_bridge_0x00124b00a1b2c3d4"
+    ]
+   ],
+   "connections": [],
+   "manufacturer": null,
+   "model": null,
+   "model_id": null,
+   "name": null,
+   "name_by_user": null,
+   "sw_version": null,
+   "hw_version": null,
+   "serial_number": null,
+   "configuration_url": null,
+   "via_device_id": null,
+   "entry_type": null,
+   "area_id": null,
+   "primary_config_entry": null
+  }
+ ],
+ "entities": [
+  {
+   "entity_id": "light.desk_lamp",
+   "unique_id": "acme_lamp01",
+   "platform": "mqtt",
+   "config_entry_id": "<entry>",
+   "device_id": "<device 1>",
+   "disabled_by": null,
+   "hidden_by": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "original_name": null,
+   "original_device_class": null,
+   "original_icon": null,
+   "object_id_base": null,
+   "suggested_object_id": null,
+   "capabilities": {
+    "min_color_temp_kelvin": 2700,
+    "max_color_temp_kelvin": 6500,
+    "supported_color_modes": [
+     "color_temp"
+    ]
+   },
+   "supported_features": 32,
+   "unit_of_measurement": null,
+   "options": {},
+   "translation_key": null
+  },
+  {
+   "entity_id": "light.kitchen_bulb",
+   "unique_id": "0x0017880100a1b2d8_light_zigbee2mqtt",
+   "platform": "mqtt",
+   "config_entry_id": "<entry>",
+   "device_id": "<device 3>",
+   "disabled_by": null,
+   "hidden_by": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "original_name": "Bulb",
+   "original_device_class": null,
+   "original_icon": null,
+   "object_id_base": null,
+   "suggested_object_id": "kitchen_bulb",
+   "capabilities": {
+    "min_color_temp_kelvin": 2202,
+    "max_color_temp_kelvin": 6329,
+    "effect_list": [
+     "blink",
+     "breathe",
+     "okay",
+     "channel_change",
+     "finish_effect",
+     "stop_effect"
+    ],
+    "supported_color_modes": [
+     "color_temp",
+     "xy"
+    ]
+   },
+   "supported_features": 44,
+   "unit_of_measurement": null,
+   "options": {},
+   "translation_key": null
+  },
+  {
+   "entity_id": "sensor.kitchen_plug_power",
+   "unique_id": "0x54ef441000a1b2c7_power_zigbee2mqtt",
+   "platform": "mqtt",
+   "config_entry_id": "<entry>",
+   "device_id": "<device 4>",
+   "disabled_by": null,
+   "hidden_by": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "original_name": "Power",
+   "original_device_class": "power",
+   "original_icon": null,
+   "object_id_base": "Power",
+   "suggested_object_id": null,
+   "capabilities": {
+    "state_class": "measurement"
+   },
+   "supported_features": 0,
+   "unit_of_measurement": "W",
+   "options": {
+    "sensor": {
+     "suggested_display_precision": 0
+    }
+   },
+   "translation_key": null
+  },
+  {
+   "entity_id": "switch.garden_pump",
+   "unique_id": "acme_pump01",
+   "platform": "mqtt",
+   "config_entry_id": "<entry>",
+   "device_id": "<device 2>",
+   "disabled_by": null,
+   "hidden_by": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "original_name": null,
+   "original_device_class": "outlet",
+   "original_icon": null,
+   "object_id_base": null,
+   "suggested_object_id": null,
+   "capabilities": null,
+   "supported_features": 0,
+   "unit_of_measurement": null,
+   "options": {},
+   "translation_key": null
+  }
+ ],
+ "deleted_entities": [
+  [
+   "switch",
+   "mqtt",
+   "0x54ef441000a1b2c7_switch_zigbee2mqtt"
+  ]
+ ]
+}

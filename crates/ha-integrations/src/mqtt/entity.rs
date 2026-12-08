@@ -1,14 +1,18 @@
-//! A discovered `sensor` or `binary_sensor`: its configuration, checked as
-//! HA's discovery schemas check it (`schemas.py`, `config.py`, the
-//! platforms' `DISCOVERY_SCHEMA`), and what it does with a message
-//! (`entity.py`'s availability and JSON attributes mixins, `sensor.py`,
-//! `binary_sensor.py`) and how its state is written (the `sensor` and
-//! `binary_sensor` components and `helpers/entity.py`).
+//! A discovered `sensor`, `binary_sensor`, `switch` or JSON `light`: its
+//! configuration, checked as HA's discovery schemas check it
+//! (`schemas.py`, `config.py`, the platforms' `DISCOVERY_SCHEMA`), and what
+//! it does with a message (`entity.py`'s availability and JSON attributes
+//! mixins, `sensor.py`, `binary_sensor.py`, `switch.py`,
+//! `light/schema_json.py`) and how its state is written (the components
+//! and `helpers/entity.py`).
 //!
 //! Checked against what HA 2026.6.1 made of Zigbee2MQTT's, Tasmota's and
-//! a device-based discovery message (`vectors/v5.json`).
+//! a device-based discovery message (`vectors/v5.json`), and of
+//! Zigbee2MQTT's plug and bulb and two optimistic entities
+//! (`vectors/platforms.json`).
 
 use super::tables;
+use crate::light::{ColorMode, Modes};
 use ha_core::template::Template;
 use serde_json::{Map, Value};
 use std::sync::Arc;
@@ -18,6 +22,9 @@ use std::sync::Arc;
 pub enum Domain {
     Sensor,
     BinarySensor,
+    Switch,
+    /// A light with `schema: json` (others are not run).
+    Light,
 }
 
 impl Domain {
@@ -25,6 +32,8 @@ impl Domain {
         match component {
             "sensor" => Some(Domain::Sensor),
             "binary_sensor" => Some(Domain::BinarySensor),
+            "switch" => Some(Domain::Switch),
+            "light" => Some(Domain::Light),
             _ => None,
         }
     }
@@ -33,6 +42,8 @@ impl Domain {
         match self {
             Domain::Sensor => "sensor",
             Domain::BinarySensor => "binary_sensor",
+            Domain::Switch => "switch",
+            Domain::Light => "light",
         }
     }
 
@@ -41,7 +52,14 @@ impl Domain {
         match self {
             Domain::Sensor => "MQTT Sensor",
             Domain::BinarySensor => "MQTT Binary sensor",
+            Domain::Switch => "MQTT Switch",
+            Domain::Light => "MQTT JSON Light",
         }
+    }
+
+    /// A platform that publishes commands (`MQTT_RW_SCHEMA`).
+    pub fn commands(self) -> bool {
+        matches!(self, Domain::Switch | Domain::Light)
     }
 }
 
@@ -103,6 +121,34 @@ pub enum Platform {
         payload_off: String,
         off_delay: Option<u64>,
     },
+    Switch {
+        device_class: Option<String>,
+        payload_on: String,
+        payload_off: String,
+        state_on: Option<String>,
+        state_off: Option<String>,
+    },
+    Light(Box<JsonLight>),
+}
+
+/// A JSON light's own options (`PLATFORM_SCHEMA_MODERN_JSON`), and what
+/// `_setup_from_config` makes of them.
+#[derive(Debug, Clone, PartialEq)]
+pub struct JsonLight {
+    pub brightness: bool,
+    pub brightness_scale: i64,
+    pub color_temp_kelvin: bool,
+    pub effect_list: Option<Vec<String>>,
+    pub flash_time_long: u64,
+    pub flash_time_short: u64,
+    pub white_scale: i64,
+    pub min_kelvin: i64,
+    pub max_kelvin: i64,
+    /// The supported colour modes, and the mode a light starts in.
+    pub modes: Modes,
+    pub initial_mode: ColorMode,
+    /// `LightEntityFeature`: effect, flash and transition.
+    pub features: u32,
 }
 
 /// A discovered entity's configuration.
@@ -123,8 +169,18 @@ pub struct Config {
     pub entity_picture: Option<String>,
     pub qos: u8,
     pub encoding: String,
-    pub state_topic: String,
+    /// Required for a sensor; a switch or light without one is
+    /// optimistic.
+    pub state_topic: Option<String>,
     pub value_template: Option<Arc<Template>>,
+    /// A switch's or light's.
+    pub command_topic: Option<String>,
+    pub command_template: Option<Arc<Template>>,
+    pub retain: bool,
+    /// `optimistic` as configured ([`Config::optimistic`] is what runs).
+    pub optimistic: bool,
+    /// `message_expiry_interval`, in seconds, for what it publishes.
+    pub expiry: Option<u32>,
     pub expire_after: Option<u64>,
     pub force_update: bool,
     pub platform: Platform,
@@ -159,6 +215,32 @@ fn cv_boolean(v: &Value) -> Result<bool, String> {
         },
         _ => Err(format!("invalid boolean value {v}")),
     }
+}
+
+/// `vol.Coerce(int)`: Python's `int()` of a number, a string or a bool.
+fn coerce_int(v: &Value) -> Result<i64, String> {
+    let bad = || "expected int".to_owned();
+    match v {
+        Value::Bool(b) => Ok(i64::from(*b)),
+        Value::Number(n) => match (n.as_i64(), n.as_f64()) {
+            (Some(i), _) => Ok(i),
+            (_, Some(f)) if f.is_finite() && f.abs() < 9.2e18 => Ok(f.trunc() as i64),
+            _ => Err(bad()),
+        },
+        Value::String(s) => crate::num::py_int_str(s)
+            .and_then(|i| i64::try_from(i).ok())
+            .ok_or_else(bad),
+        _ => Err(bad()),
+    }
+}
+
+/// `valid_message_expiry_interval`: seconds, or a time period.
+fn expiry_interval(v: &Value) -> Result<u32, String> {
+    if v.is_object() {
+        return super::client::period(v).ok_or_else(|| "expected a time period".to_owned());
+    }
+    let n = positive_int(v)?;
+    u32::try_from(n).map_err(|_| "value too large".to_owned())
 }
 
 /// `cv.positive_int`.
@@ -367,11 +449,24 @@ impl Config {
                 _ => return Err(at("qos", "value must be one of [0, 1, 2]".into())),
             },
         };
+        let rw = domain.commands();
         let state_topic = match get("state_topic") {
+            None if rw => None,
             None => return Err("required key not provided @ data['state_topic']".into()),
-            Some(v) => cv_string(v).map_err(|e| at("state_topic", e))?,
+            Some(v) => Some(cv_string(v).map_err(|e| at("state_topic", e))?),
         };
-        valid_subscribe_topic(&state_topic).map_err(|e| at("state_topic", e))?;
+        if let Some(t) = &state_topic {
+            valid_subscribe_topic(t).map_err(|e| at("state_topic", e))?;
+        }
+        let command_topic = match (rw, get("command_topic")) {
+            (false, _) => None,
+            (true, None) => return Err("required key not provided @ data['command_topic']".into()),
+            (true, Some(v)) => {
+                let t = cv_string(v).map_err(|e| at("command_topic", e))?;
+                valid_publish_topic(&t).map_err(|e| at("command_topic", e))?;
+                Some(t)
+            }
+        };
         // `availability_topic` or an `availability` list, not both.
         if get("availability_topic").is_some() && get("availability").is_some() {
             return Err(
@@ -461,7 +556,19 @@ impl Config {
                 payload_off: opt_str("payload_off")?.unwrap_or_else(|| "OFF".into()),
                 off_delay: opt_int("off_delay")?,
             },
+            Domain::Switch => Platform::Switch {
+                device_class: device_class(get("device_class"), SWITCH_CLASSES)?,
+                payload_on: opt_str("payload_on")?.unwrap_or_else(|| "ON".into()),
+                payload_off: opt_str("payload_off")?.unwrap_or_else(|| "OFF".into()),
+                state_on: opt_str("state_on")?,
+                state_off: opt_str("state_off")?,
+            },
+            Domain::Light => {
+                light_schema(p)?;
+                Platform::Light(Box::new(json_light(p)?))
+            }
         };
+        let sensors = matches!(domain, Domain::Sensor | Domain::BinarySensor);
         Ok(Config {
             domain,
             name,
@@ -483,19 +590,55 @@ impl Config {
             qos,
             encoding: opt_str("encoding")?.unwrap_or_else(|| "utf-8".into()),
             state_topic,
-            value_template: opt_tpl("value_template")?,
-            expire_after: opt_int("expire_after")?,
-            force_update: bool_or("force_update", false)?,
+            value_template: match domain {
+                Domain::Light => None,
+                _ => opt_tpl("value_template")?,
+            },
+            command_topic,
+            command_template: match domain {
+                Domain::Switch => opt_tpl("command_template")?,
+                _ => None,
+            },
+            retain: rw && bool_or("retain", false)?,
+            optimistic: rw && bool_or("optimistic", false)?,
+            expiry: get("message_expiry_interval")
+                .map(|v| expiry_interval(v).map_err(|e| at("message_expiry_interval", e)))
+                .transpose()?,
+            expire_after: match sensors {
+                true => opt_int("expire_after")?,
+                false => None,
+            },
+            force_update: sensors && bool_or("force_update", false)?,
             platform,
         })
     }
 
     pub fn device_class(&self) -> Option<&str> {
         match &self.platform {
-            Platform::Sensor { device_class, .. } | Platform::BinarySensor { device_class, .. } => {
-                device_class.as_deref()
-            }
+            Platform::Sensor { device_class, .. }
+            | Platform::BinarySensor { device_class, .. }
+            | Platform::Switch { device_class, .. } => device_class.as_deref(),
+            Platform::Light(_) => None,
         }
+    }
+
+    /// A switch's or light's `_optimistic`: configured so, or no state
+    /// topic.
+    pub fn optimistic(&self) -> bool {
+        self.domain.commands() && (self.optimistic || self.state_topic.is_none())
+    }
+
+    /// The JSON light's options.
+    pub fn light(&self) -> Option<&JsonLight> {
+        match &self.platform {
+            Platform::Light(l) => Some(l),
+            _ => None,
+        }
+    }
+
+    /// `supported_features` as this config sets it (a light's).
+    pub fn supported_features(&self) -> u32 {
+        self.light().map_or(0, |l| l.features)
     }
 
     /// `Entity.name`: the configured name (`None` for `name: null`), else
@@ -508,6 +651,10 @@ impl Config {
                 let table = match self.domain {
                     Domain::Sensor => tables::SENSOR_NAMES,
                     Domain::BinarySensor => tables::BINARY_SENSOR_NAMES,
+                    // `_default_to_device_class_name` is false.
+                    Domain::Switch | Domain::Light => {
+                        return Some(self.domain.default_name().to_owned());
+                    }
                 };
                 // `_default_to_device_class_name`: a sensor's `enum` class
                 // doesn't name it.
@@ -522,8 +669,33 @@ impl Config {
         }
     }
 
-    /// `capability_attributes`: a sensor's state class and options.
+    /// A light's capabilities, with the features it has now (they only
+    /// grow when its config changes, as HA's `|=`).
+    pub fn light_caps(&self, features: u32) -> Option<crate::light::Capabilities> {
+        let l = self.light()?;
+        Some(crate::light::Capabilities {
+            modes: l.modes.clone(),
+            features,
+            effect_list: l.effect_list.clone(),
+        })
+    }
+
+    /// `capability_attributes`: a sensor's state class and options, a
+    /// light's colour modes, colour temperatures and effects.
     pub fn capabilities(&self) -> Option<Map<String, Value>> {
+        self.capabilities_with(self.supported_features())
+    }
+
+    /// [`Config::capabilities`] with a light's features as they are now.
+    pub fn capabilities_with(&self, features: u32) -> Option<Map<String, Value>> {
+        if let (Some(l), Some(caps)) = (self.light(), self.light_caps(features)) {
+            let state = crate::light::LightState {
+                min_color_temp_kelvin: l.min_kelvin,
+                max_color_temp_kelvin: l.max_kelvin,
+                ..Default::default()
+            };
+            return Some(crate::light::attributes(&caps, &state, false));
+        }
         let Platform::Sensor {
             state_class,
             options,
@@ -700,6 +872,169 @@ pub fn attribute_blocked(domain: Domain, key: &str) -> bool {
     ];
     BLOCKED.contains(&key)
         || (domain == Domain::Sensor && matches!(key, "last_reset" | "state_class"))
+        || (domain == Domain::Light && LIGHT_BLOCKED.contains(&key))
+}
+
+/// `MQTT_LIGHT_ATTRIBUTES_BLOCKED`.
+const LIGHT_BLOCKED: [&str; 13] = [
+    "brightness",
+    "color_mode",
+    "color_temp_kelvin",
+    "effect",
+    "effect_list",
+    "hs_color",
+    "max_color_temp_kelvin",
+    "min_color_temp_kelvin",
+    "rgb_color",
+    "rgbw_color",
+    "rgbww_color",
+    "supported_color_modes",
+    "xy_color",
+];
+
+/// `SwitchDeviceClass`'s values, sorted.
+const SWITCH_CLASSES: &[&str] = &["outlet", "switch"];
+
+/// `DEFAULT_MIN_KELVIN` and `DEFAULT_MAX_KELVIN`.
+const DEFAULT_MIN_KELVIN: i64 = 2000;
+const DEFAULT_MAX_KELVIN: i64 = 6535;
+
+/// A light's `schema` (`MQTT_LIGHT_SCHEMA_SCHEMA`): `basic` unless given.
+pub fn light_schema(p: &Map<String, Value>) -> Result<String, String> {
+    let Some(v) = p.get("schema") else {
+        return Ok("basic".into());
+    };
+    let s = cv_string(v).map_err(|e| at("schema", e))?.to_lowercase();
+    match s.as_str() {
+        "basic" | "json" | "template" => Ok(s),
+        _ => Err(at(
+            "schema",
+            format!("value must be one of ['basic', 'json', 'template'], got {s}"),
+        )),
+    }
+}
+
+/// `PLATFORM_SCHEMA_MODERN_JSON`'s own options and `_setup_from_config`.
+fn json_light(p: &Map<String, Value>) -> Result<JsonLight, String> {
+    let bool_or = |k: &str, default: bool| -> Result<bool, String> {
+        p.get(k)
+            .map_or(Ok(default), |v| cv_boolean(v).map_err(|e| at(k, e)))
+    };
+    let scale = |k: &str| -> Result<i64, String> {
+        match p.get(k) {
+            None => Ok(255),
+            Some(v) => match coerce_int(v).map_err(|e| at(k, e))? {
+                n if n >= 1 => Ok(n),
+                _ => Err(at(k, "value must be at least 1".into())),
+            },
+        }
+    };
+    let int = |k: &str| -> Result<Option<u64>, String> {
+        p.get(k)
+            .map(|v| positive_int(v).map_err(|e| at(k, e)))
+            .transpose()
+    };
+    let effect_list = match p.get("effect_list") {
+        None => None,
+        Some(v) => Some(
+            list(v)
+                .into_iter()
+                .map(cv_string)
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|e| at("effect_list", e))?,
+        ),
+    };
+    let modes = match p.get("supported_color_modes") {
+        None => None,
+        Some(v) => {
+            let mut found = Vec::new();
+            for m in list(v) {
+                let name = m.as_str().unwrap_or_default();
+                let Some(mode) = ColorMode::parse(name) else {
+                    return Err(at(
+                        "supported_color_modes",
+                        format!("value must be one of the colour modes, got {m}"),
+                    ));
+                };
+                if found.contains(&mode) {
+                    return Err(at(
+                        "supported_color_modes",
+                        "contains duplicate items".into(),
+                    ));
+                }
+                found.push(mode);
+            }
+            let has = |m: ColorMode| found.contains(&m);
+            let color = found.iter().any(|m| {
+                matches!(
+                    m,
+                    ColorMode::Hs
+                        | ColorMode::Xy
+                        | ColorMode::Rgb
+                        | ColorMode::Rgbw
+                        | ColorMode::Rgbww
+                )
+            });
+            // `valid_supported_color_modes`.
+            if found.is_empty()
+                || (has(ColorMode::Brightness) && found.len() > 1)
+                || (has(ColorMode::Onoff) && found.len() > 1)
+                || (has(ColorMode::White) && !color)
+            {
+                let mut names: Vec<&str> = found.iter().map(|m| m.as_str()).collect();
+                names.sort_unstable();
+                return Err(at(
+                    "supported_color_modes",
+                    format!("Invalid supported_color_modes {names:?}"),
+                ));
+            }
+            Some(Modes::new(found))
+        }
+    };
+    let brightness = bool_or("brightness", false)?;
+    let mireds = |k: &str| -> Result<Option<i64>, String> {
+        Ok(int(k)?.filter(|m| *m > 0).map(|m| (1_000_000 / m) as i64))
+    };
+    let min_kelvin = match mireds("max_mireds")? {
+        Some(k) => k,
+        None => int("min_kelvin")?.map_or(DEFAULT_MIN_KELVIN, |k| k as i64),
+    };
+    let max_kelvin = match mireds("min_mireds")? {
+        Some(k) => k,
+        None => int("max_kelvin")?.map_or(DEFAULT_MAX_KELVIN, |k| k as i64),
+    };
+    let (modes, initial_mode) = match modes {
+        Some(m) => {
+            let initial = m.single().unwrap_or(ColorMode::Unknown);
+            (m, initial)
+        }
+        None if brightness => (Modes::new([ColorMode::Brightness]), ColorMode::Brightness),
+        None => (Modes::new([ColorMode::Onoff]), ColorMode::Onoff),
+    };
+    let mut features = 0;
+    if bool_or("effect", false)? {
+        features |= crate::light::FEATURE_EFFECT;
+    }
+    if bool_or("flash", true)? {
+        features |= crate::light::FEATURE_FLASH;
+    }
+    if bool_or("transition", true)? {
+        features |= crate::light::FEATURE_TRANSITION;
+    }
+    Ok(JsonLight {
+        brightness,
+        brightness_scale: scale("brightness_scale")?,
+        color_temp_kelvin: bool_or("color_temp_kelvin", false)?,
+        effect_list,
+        flash_time_long: int("flash_time_long")?.unwrap_or(10),
+        flash_time_short: int("flash_time_short")?.unwrap_or(2),
+        white_scale: scale("white_scale")?,
+        min_kelvin,
+        max_kelvin,
+        modes,
+        initial_mode,
+        features,
+    })
 }
 
 #[cfg(test)]
@@ -784,6 +1119,14 @@ mod tests {
             )
             .is_err()
         );
+        // `message_expiry_interval` coerces a period's strings, as
+        // `cv.time_period_dict` does.
+        let c = cfg(
+            Domain::Sensor,
+            json!({"state_topic": "t", "message_expiry_interval": {"seconds": "30"}}),
+        )
+        .unwrap();
+        assert_eq!(c.expiry, Some(30));
         // Unknown keys are dropped, not refused.
         assert!(cfg(Domain::Sensor, json!({"state_topic": "t", "whatever": 1})).is_ok());
         // An empty unit is no unit.
@@ -793,6 +1136,65 @@ mod tests {
         )
         .unwrap();
         assert!(matches!(c.platform, Platform::Sensor { unit: None, .. }));
+    }
+
+    #[test]
+    fn switches_and_lights_take_their_platforms_defaults() {
+        // A switch isn't named by its device class.
+        let c = cfg(
+            Domain::Switch,
+            json!({"command_topic": "c", "device_class": "OUTLET"}),
+        )
+        .unwrap();
+        assert_eq!(c.entity_name().as_deref(), Some("MQTT Switch"));
+        assert_eq!(c.device_class(), Some("outlet"));
+        assert!(c.optimistic());
+        assert!(cfg(Domain::Switch, json!({"state_topic": "s"})).is_err());
+        assert!(cfg(Domain::Switch, json!({"command_topic": "c/+"})).is_err());
+        let c = cfg(
+            Domain::Light,
+            json!({"schema": "json", "command_topic": "c", "state_topic": "s",
+                   "max_mireds": 454, "min_mireds": 158, "effect": true,
+                   "supported_color_modes": ["xy", "color_temp"]}),
+        )
+        .unwrap();
+        assert_eq!(c.entity_name().as_deref(), Some("MQTT JSON Light"));
+        assert!(!c.optimistic());
+        let l = c.light().unwrap();
+        assert_eq!((l.min_kelvin, l.max_kelvin), (2202, 6329));
+        assert_eq!(l.initial_mode, ColorMode::Unknown);
+        assert_eq!(l.features, 44);
+        assert_eq!(
+            Value::Object(c.capabilities().unwrap()),
+            json!({"min_color_temp_kelvin": 2202, "max_color_temp_kelvin": 6329,
+                   "effect_list": null, "supported_color_modes": ["color_temp", "xy"]})
+        );
+        // No modes: brightness, else on/off.
+        let l = |v: Value| cfg(Domain::Light, v).map(|c| c.light().unwrap().clone());
+        let b = l(json!({"schema": "json", "command_topic": "c", "brightness": true})).unwrap();
+        assert_eq!(b.initial_mode, ColorMode::Brightness);
+        let o = l(
+            json!({"schema": "json", "command_topic": "c", "flash": false,
+                         "transition": false}),
+        )
+        .unwrap();
+        assert_eq!((o.initial_mode, o.features), (ColorMode::Onoff, 0));
+        // `valid_supported_color_modes`.
+        for bad in [
+            json!([]),
+            json!(["onoff", "xy"]),
+            json!(["white"]),
+            json!(["xy", "xy"]),
+        ] {
+            let v = json!({"schema": "json", "command_topic": "c", "supported_color_modes": bad});
+            assert!(l(v).is_err());
+        }
+        assert!(l(json!({"schema": "json", "command_topic": "c", "brightness_scale": 0})).is_err());
+        assert_eq!(
+            light_schema(json!({}).as_object().unwrap()).unwrap(),
+            "basic"
+        );
+        assert!(light_schema(json!({"schema": "other"}).as_object().unwrap()).is_err());
     }
 
     #[test]

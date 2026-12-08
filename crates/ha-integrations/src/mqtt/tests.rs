@@ -630,7 +630,10 @@ fn changed(
 ) -> BTreeMap<String, Value> {
     let mut now = BTreeMap::new();
     for s in hass.states().all() {
-        if matches!(s.entity_id.domain(), "sensor" | "binary_sensor") {
+        if matches!(
+            s.entity_id.domain(),
+            "sensor" | "binary_sensor" | "switch" | "light"
+        ) {
             now.insert(s.entity_id.as_str().to_owned(), s);
         }
     }
@@ -669,6 +672,7 @@ fn vector(name: &str) -> Value {
     let text = match name {
         "v5" => include_str!("vectors/v5.json"),
         "v311" => include_str!("vectors/v311.json"),
+        "platforms" => include_str!("vectors/platforms.json"),
         _ => unreachable!(),
     };
     serde_json::from_str(text).unwrap()
@@ -691,7 +695,19 @@ async fn replay(name: &str) -> Replayed {
     let registry = Registry::in_memory(&hass, Registries::default());
     let components =
         crate::components::Components::new(&hass, registry.clone(), Profiles::default());
-    let broker = Broker::start(name == "v5").await;
+    // What the last run left (`core.restore_state`), as HA loaded it.
+    if let Some(items) = v.get("restore_state") {
+        let dir =
+            std::env::temp_dir().join(format!("hars-mqtt-restore-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        ha_core::storage::Store::new(&dir, ha_core::restore::KEY, 1, 1, false)
+            .save(items)
+            .unwrap();
+        hass.set_restore(ha_core::restore::RestoreState::load(&dir));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    let broker = Broker::start(name != "v311").await;
     for step in v["retained_before"].as_array().unwrap() {
         broker.publish(
             step["topic"].as_str().unwrap(),
@@ -752,7 +768,7 @@ async fn replay(name: &str) -> Replayed {
                 let data = step["data"].as_object().unwrap().clone();
                 let got = hass
                     .call_service(
-                        "mqtt",
+                        step["domain"].as_str().unwrap_or("mqtt"),
                         step["service"].as_str().unwrap(),
                         data,
                         None,
@@ -958,6 +974,17 @@ async fn mqtt_5_matches_ha() {
     let r = replay("v5").await;
     check_rows("v5", &r);
     let _ = (&r.hass, &r.broker);
+}
+
+/// Zigbee2MQTT's plug (a `switch` and its power sensor) and colour bulb
+/// (a JSON `light`), and an optimistic switch and light restored from the
+/// last run: their states and messages (bad ones too), every `switch.*`
+/// and `light.*` call and the packet it publishes, a changed config, the
+/// plug going away and its switch removed.
+#[tokio::test(start_paused = true)]
+async fn switches_and_json_lights_match_ha() {
+    let r = replay("platforms").await;
+    check_rows("platforms", &r);
 }
 
 /// An older entry on a 3.1.1 broker: migrated to 1.2, MQTT 5 tried and
@@ -1878,4 +1905,393 @@ async fn unreleased_qos_2_messages_with_many_identifiers_are_bounded() {
     tokio::time::sleep(Duration::from_secs(11)).await;
     let dials = r.dials.lock().clone();
     assert_eq!(dials.len(), 2, "{dials:?}");
+}
+
+// ---------------------------------------------------------------- switches and lights
+
+fn state_of(hass: &Hass, id: &str) -> Option<String> {
+    hass.states()
+        .get(&EntityId::parse(id).unwrap())
+        .map(|s| s.state.to_string())
+}
+
+async fn entity_call(hass: &Hass, domain: &str, service: &str, id: &str) -> Result<(), String> {
+    let data = json!({"entity_id": id}).as_object().unwrap().clone();
+    hass.call_service(domain, service, data, None, false, None)
+        .await
+        .map(drop)
+        .map_err(|e| e.to_string())
+}
+
+/// A light with the `basic` (default) or `template` schema is received and
+/// left alone (said once); a JSON one beside it runs. Removing one that
+/// never ran is nothing.
+#[tokio::test(start_paused = true)]
+async fn lights_without_the_json_schema_are_not_run() {
+    let broker = Broker::start(true).await;
+    broker.publish(
+        "homeassistant/light/basic/config",
+        r#"{"cmd_t": "b/set", "stat_t": "b/state", "uniq_id": "b1", "name": "B"}"#,
+        true,
+        0,
+    );
+    broker.publish(
+        "homeassistant/light/tpl/config",
+        r#"{"schema": "template", "cmd_t": "t/set", "uniq_id": "t1", "name": "T",
+            "command_on_template": "on", "command_off_template": "off"}"#,
+        true,
+        0,
+    );
+    broker.publish(
+        "homeassistant/light/json/config",
+        r#"{"schema": "JSON", "cmd_t": "j/set", "stat_t": "j/state", "uniq_id": "j1",
+            "name": "J"}"#,
+        true,
+        0,
+    );
+    let r = start(
+        &broker,
+        json!({"broker": "127.0.0.1", "port": 1883, "protocol": "5"}),
+    )
+    .await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert_eq!(state_of(&r.hass, "light.b"), None);
+    assert_eq!(state_of(&r.hass, "light.t"), None);
+    assert_eq!(state_of(&r.hass, "light.j").as_deref(), Some("unknown"));
+    broker.publish("j/state", r#"{"state": "ON"}"#, false, 0);
+    broker.publish("homeassistant/light/basic/config", "", true, 0);
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(state_of(&r.hass, "light.j").as_deref(), Some("on"));
+    let a = r
+        .hass
+        .states()
+        .get(&EntityId::parse("light.j").unwrap())
+        .unwrap();
+    assert_eq!(a.attributes.get("color_mode"), Some(&json!("onoff")));
+    assert_eq!(a.attributes.get("supported_features"), Some(&json!(40)));
+}
+
+/// An optimistic switch removed and discovered again takes the state it
+/// had when it went (`async_restore_entity_removed`).
+#[tokio::test(start_paused = true)]
+async fn a_rediscovered_optimistic_switch_keeps_its_state() {
+    let broker = Broker::start(true).await;
+    let config = r#"{"cmd_t": "p/set", "uniq_id": "p1", "name": "P"}"#;
+    broker.publish("homeassistant/switch/p/config", config, true, 0);
+    let r = start(
+        &broker,
+        json!({"broker": "127.0.0.1", "port": 1883, "protocol": "5"}),
+    )
+    .await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert_eq!(state_of(&r.hass, "switch.p").as_deref(), Some("unknown"));
+    entity_call(&r.hass, "switch", "turn_on", "switch.p")
+        .await
+        .unwrap();
+    assert_eq!(state_of(&r.hass, "switch.p").as_deref(), Some("on"));
+    broker.publish("homeassistant/switch/p/config", "", true, 0);
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(state_of(&r.hass, "switch.p"), None);
+    // Gone from the component too.
+    assert!(
+        entity_call(&r.hass, "switch", "turn_off", "switch.p")
+            .await
+            .is_ok()
+    );
+    broker.publish("homeassistant/switch/p/config", config, true, 0);
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(state_of(&r.hass, "switch.p").as_deref(), Some("on"));
+    let published: Vec<Value> = broker
+        .take()
+        .into_iter()
+        .filter(|(_, p)| p["type"] == "PUBLISH" && p["topic"] == "p/set")
+        .map(|(_, p)| p["payload"].clone())
+        .collect();
+    assert_eq!(published, [json!("ON")]);
+}
+
+/// A command template that fails to render fails the call with HA's
+/// message, and publishes nothing; a message expiry interval on MQTT
+/// 3.1.1 is refused as `async_publish` refuses it.
+#[tokio::test(start_paused = true)]
+async fn switch_commands_that_cannot_be_published_fail_the_call() {
+    let broker = Broker::start(false).await;
+    broker.publish(
+        "homeassistant/switch/p/config",
+        r#"{"cmd_t": "p/set", "stat_t": "p/state", "uniq_id": "p1", "name": "P",
+            "cmd_tpl": "{{ value + 1 }}"}"#,
+        true,
+        0,
+    );
+    broker.publish(
+        "homeassistant/switch/q/config",
+        r#"{"cmd_t": "q/set", "uniq_id": "q1", "name": "Q",
+            "message_expiry_interval": 30}"#,
+        true,
+        0,
+    );
+    let r = start(&broker, json!({"broker": "127.0.0.1", "port": 1883})).await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    broker.take();
+    let err = entity_call(&r.hass, "switch", "turn_on", "switch.p")
+        .await
+        .unwrap_err();
+    assert!(
+        err.contains(
+            "rendering template for entity 'switch.p', template: '{{ value + 1 }}' and payload: ON"
+        ),
+        "{err}"
+    );
+    let err = entity_call(&r.hass, "switch", "turn_on", "switch.q")
+        .await
+        .unwrap_err();
+    assert_eq!(
+        err,
+        "Publishing to topic q/set with a Message Expiry Interval is not supported for protocol \
+         version 3.1.1"
+    );
+    assert_eq!(state_of(&r.hass, "switch.q").as_deref(), Some("unknown"));
+    assert!(broker.take().iter().all(|(_, p)| p["type"] != "PUBLISH"));
+}
+
+fn spawn_call(
+    hass: &Hass,
+    domain: &'static str,
+    service: &'static str,
+    data: Value,
+) -> tokio::task::JoinHandle<Result<(), String>> {
+    let hass = hass.clone();
+    tokio::spawn(async move {
+        let data = data.as_object().unwrap().clone();
+        hass.call_service(domain, service, data, None, false, None)
+            .await
+            .map(drop)
+            .map_err(|e| e.to_string())
+    })
+}
+
+fn attr(hass: &Hass, id: &str, key: &str) -> Value {
+    hass.states()
+        .get(&EntityId::parse(id).unwrap())
+        .and_then(|s| s.attributes.get(key).cloned())
+        .unwrap_or(Value::Null)
+}
+
+/// A command's publish that completes after its entity was removed (and
+/// another discovered under the same id) changes neither: HA resumes the
+/// removed entity's `async_turn_on`, which writes no state.
+#[tokio::test(start_paused = true)]
+async fn an_ack_for_a_removed_switch_leaves_its_successor_alone() {
+    let broker = Broker::start(true).await;
+    let topic = "homeassistant/switch/p/config";
+    let config = r#"{"cmd_t": "p/set", "uniq_id": "p1", "name": "P", "qos": 1}"#;
+    broker.publish(topic, config, true, 0);
+    let r = start(
+        &broker,
+        json!({"broker": "127.0.0.1", "port": 1883, "protocol": "5"}),
+    )
+    .await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    broker.state.lock().no_ack = true;
+    let call = spawn_call(
+        &r.hass,
+        "switch",
+        "turn_on",
+        json!({"entity_id": "switch.p"}),
+    );
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    // Optimistic: the state waits for the publish.
+    assert_eq!(state_of(&r.hass, "switch.p").as_deref(), Some("unknown"));
+    broker.publish(topic, "", true, 0);
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    broker.publish(topic, config, true, 0);
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    // Restored from the removed one's `unknown`: off.
+    assert_eq!(state_of(&r.hass, "switch.p").as_deref(), Some("off"));
+    // `TIMEOUT_ACK`: the call ends, and the new switch stays off.
+    tokio::time::sleep(Duration::from_secs(11)).await;
+    assert_eq!(call.await.unwrap(), Ok(()));
+    assert_eq!(state_of(&r.hass, "switch.p").as_deref(), Some("off"));
+}
+
+/// An optimistic JSON light takes a command's attributes before it
+/// publishes (`schema_json.py`), so a report that comes before the
+/// publish is done wins, and the end of the command writes only `on`.
+#[tokio::test(start_paused = true)]
+async fn an_optimistic_lights_report_before_the_ack_wins() {
+    let broker = Broker::start(true).await;
+    broker.publish(
+        "homeassistant/light/l/config",
+        r#"{"schema": "json", "cmd_t": "l/set", "stat_t": "l/state", "optimistic": true,
+            "brightness": true, "qos": 1, "uniq_id": "l1", "name": "L"}"#,
+        true,
+        0,
+    );
+    let r = start(
+        &broker,
+        json!({"broker": "127.0.0.1", "port": 1883, "protocol": "5"}),
+    )
+    .await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    broker.state.lock().no_ack = true;
+    let call = spawn_call(
+        &r.hass,
+        "light",
+        "turn_on",
+        json!({"entity_id": "light.l", "brightness": 100}),
+    );
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    // Staged, not written.
+    assert_eq!(state_of(&r.hass, "light.l").as_deref(), Some("unknown"));
+    broker.publish(
+        "l/state",
+        r#"{"state": "OFF", "brightness": 200}"#,
+        false,
+        0,
+    );
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(state_of(&r.hass, "light.l").as_deref(), Some("off"));
+    tokio::time::sleep(Duration::from_secs(11)).await;
+    assert_eq!(call.await.unwrap(), Ok(()));
+    assert_eq!(state_of(&r.hass, "light.l").as_deref(), Some("on"));
+    assert_eq!(attr(&r.hass, "light.l", "brightness"), json!(200));
+}
+
+/// A switch made not optimistic while its command's publish is waiting
+/// leaves its state alone when that is done (HA reads `_optimistic`
+/// after the await).
+#[tokio::test(start_paused = true)]
+async fn a_switch_no_longer_optimistic_ignores_its_ack() {
+    let broker = Broker::start(true).await;
+    let topic = "homeassistant/switch/p/config";
+    broker.publish(
+        topic,
+        r#"{"cmd_t": "p/set", "stat_t": "p/state", "optimistic": true, "uniq_id": "p1",
+            "name": "P", "qos": 1}"#,
+        true,
+        0,
+    );
+    let r = start(
+        &broker,
+        json!({"broker": "127.0.0.1", "port": 1883, "protocol": "5"}),
+    )
+    .await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    broker.state.lock().no_ack = true;
+    let call = spawn_call(
+        &r.hass,
+        "switch",
+        "turn_on",
+        json!({"entity_id": "switch.p"}),
+    );
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    broker.publish(
+        topic,
+        r#"{"cmd_t": "p/set", "stat_t": "p/state", "uniq_id": "p1", "name": "P", "qos": 1}"#,
+        true,
+        0,
+    );
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(attr(&r.hass, "switch.p", "assumed_state"), Value::Null);
+    tokio::time::sleep(Duration::from_secs(11)).await;
+    assert_eq!(call.await.unwrap(), Ok(()));
+    assert_eq!(state_of(&r.hass, "switch.p").as_deref(), Some("unknown"));
+}
+
+fn published(broker: &Broker, topic: &str) -> Vec<Value> {
+    broker
+        .take()
+        .into_iter()
+        .filter(|(_, p)| p["type"] == "PUBLISH" && p["topic"] == topic)
+        .map(|(_, p)| p["payload"].clone())
+        .collect()
+}
+
+/// A brightness step while an optimistic light's last command is still
+/// waiting for its acknowledgement starts from that command's brightness:
+/// HA's entity has it staged.
+#[tokio::test(start_paused = true)]
+async fn a_brightness_step_reads_the_staged_brightness() {
+    let broker = Broker::start(true).await;
+    broker.publish(
+        "homeassistant/light/l/config",
+        r#"{"schema": "json", "cmd_t": "l/set", "brightness": true, "qos": 1,
+            "uniq_id": "l1", "name": "L"}"#,
+        true,
+        0,
+    );
+    let r = start(
+        &broker,
+        json!({"broker": "127.0.0.1", "port": 1883, "protocol": "5"}),
+    )
+    .await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    let on = |data: Value| spawn_call(&r.hass, "light", "turn_on", data);
+    on(json!({"entity_id": "light.l", "brightness": 100}))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(attr(&r.hass, "light.l", "brightness"), json!(100));
+    broker.take();
+    broker.state.lock().no_ack = true;
+    let first = on(json!({"entity_id": "light.l", "brightness": 140}));
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let second = on(json!({"entity_id": "light.l", "brightness_step": 10}));
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(
+        published(&broker, "l/set"),
+        [
+            json!(r#"{"state":"ON","brightness":140}"#),
+            json!(r#"{"state":"ON","brightness":150}"#)
+        ]
+    );
+    tokio::time::sleep(Duration::from_secs(11)).await;
+    assert_eq!(first.await.unwrap(), Ok(()));
+    assert_eq!(second.await.unwrap(), Ok(()));
+    assert_eq!(attr(&r.hass, "light.l", "brightness"), json!(150));
+}
+
+/// A bare `turn_on` stages nothing: once the light is no longer
+/// optimistic, the end of the command writes nothing (`should_update`
+/// stays false), so `last_reported` doesn't move.
+#[tokio::test(start_paused = true)]
+async fn a_bare_turn_on_stages_nothing_to_write() {
+    let broker = Broker::start(true).await;
+    let topic = "homeassistant/light/l/config";
+    broker.publish(
+        topic,
+        r#"{"schema": "json", "cmd_t": "l/set", "stat_t": "l/state", "optimistic": true,
+            "qos": 1, "uniq_id": "l1", "name": "L"}"#,
+        true,
+        0,
+    );
+    let r = start(
+        &broker,
+        json!({"broker": "127.0.0.1", "port": 1883, "protocol": "5"}),
+    )
+    .await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    broker.state.lock().no_ack = true;
+    let call = spawn_call(&r.hass, "light", "turn_on", json!({"entity_id": "light.l"}));
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    broker.publish(
+        topic,
+        r#"{"schema": "json", "cmd_t": "l/set", "stat_t": "l/state", "qos": 1,
+            "uniq_id": "l1", "name": "L"}"#,
+        true,
+        0,
+    );
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let reported = |hass: &Hass| {
+        hass.states()
+            .get(&EntityId::parse("light.l").unwrap())
+            .unwrap()
+            .last_reported
+            .get()
+    };
+    let before = reported(&r.hass);
+    tokio::time::sleep(Duration::from_secs(11)).await;
+    assert_eq!(call.await.unwrap(), Ok(()));
+    assert_eq!(state_of(&r.hass, "light.l").as_deref(), Some("unknown"));
+    assert_eq!(reported(&r.hass), before);
 }

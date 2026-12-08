@@ -1,8 +1,8 @@
 //! The `mqtt` integration (`components/mqtt`), as HA 2026.6.1 runs it on
 //! paho-mqtt 2.1.0: one client per entry over plain TCP (MQTT 3.1, 3.1.1
-//! and 5), HA's birth and will messages, discovery of `sensor` and
-//! `binary_sensor` entities (per component and per device), and the
-//! `mqtt.publish` action.
+//! and 5), HA's birth and will messages, discovery of `sensor`,
+//! `binary_sensor`, `switch` and JSON `light` entities (per component and
+//! per device), and the `mqtt.publish` action.
 //!
 //! - **The entry** ([`Config`]): `data` and `options` merged, as HA's
 //!   `entry.data | entry.options`. A version 1.1 entry has its options moved
@@ -13,10 +13,22 @@
 //!   message dispatch and birth message.
 //! - **Discovery** ([`discovery`]) and the entities ([`entity`]):
 //!   `discovery.py`, `entity.py`, `sensor.py` and `binary_sensor.py`.
+//! - **Switches and JSON lights** (`platforms`): `switch.py` and
+//!   `light/schema_json.py` (Zigbee2MQTT's schema for every bulb). State
+//!   from the state topic; `switch.*` and `light.*` calls publish to the
+//!   command topic through the client task, at the entity's QoS and
+//!   retain (a JSON light's payload as HA's `json_dumps` writes it); an
+//!   optimistic one (no state topic, or `optimistic`) takes the state it
+//!   was sent once the publish is done, and restores its last state
+//!   (`RestoreEntity`, from `core.restore_state`).
 //!
 //! Not yet: TLS, WebSockets, client certificates (an entry that asks for
-//! one is not set up, and says so); the other discovered platforms (their
-//! discovery messages are received and logged); YAML `mqtt:` entities;
+//! one is not set up, and says so); the other discovered platforms, and
+//! lights with the `basic` (default) or `template` schema (their discovery
+//! messages are received and logged, once per platform or schema); an
+//! entity's `encoding` other than UTF-8, for every platform (sensors',
+//! binary sensors', switches' and lights' messages are read, and
+//! switches' and lights' commands sent, as UTF-8); YAML `mqtt:` entities;
 //! MQTT device triggers and tags; the `mqtt.dump` and `mqtt.reload`
 //! actions; the WebSocket commands (`mqtt/subscribe`, debug info); the
 //! config flow; the `subscribe` side of other integrations (HA subscribes
@@ -31,6 +43,7 @@ pub mod client;
 pub mod discovery;
 pub mod entity;
 pub mod packet;
+mod platforms;
 mod tables;
 #[cfg(test)]
 mod tests;
@@ -45,7 +58,7 @@ use std::sync::Arc;
 pub const DOMAIN: &str = "mqtt";
 
 /// What a running entry adds to `get_config`'s `components`.
-pub const COMPONENTS: &[&str] = &["mqtt", "sensor", "binary_sensor"];
+pub const COMPONENTS: &[&str] = &["mqtt", "sensor", "binary_sensor", "switch", "light"];
 
 /// The entry versions `async_migrate_entry` takes: 1.x, and 2.1 (what the
 /// config flow writes).

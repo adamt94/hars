@@ -308,15 +308,25 @@ settings, the same birth and will messages on `homeassistant/status`, and
 reconnects 10 s after the broker goes away. Entities are unavailable while
 the broker is gone.
 
-- **Discovery:** `sensor` and `binary_sensor` entities that devices announce
-  on the discovery topic (`homeassistant/...` by default), one entity per
-  message or several in one device message. Zigbee2MQTT and Tasmota (with
-  `SetOption19 1`) announce their sensors this way. Changed and removed
-  announcements update and remove the entity, its registry entry and its
-  device.
+- **Discovery:** `sensor`, `binary_sensor`, `switch` and `light` entities
+  that devices announce on the discovery topic (`homeassistant/...` by
+  default), one entity per message or several in one device message.
+  Zigbee2MQTT announces its plugs and bulbs this way, and Tasmota (with
+  `SetOption19 1`) its sensors. Changed and removed announcements update and
+  remove the entity, its registry entry and its device.
 - **What a sensor does:** value templates, units, device and state classes,
   availability topics, JSON attributes, `expire_after`, `force_update`,
   `off_delay`, icons, entity categories, and entities that start disabled.
+- **Switches:** on and off from a state topic (with `state_on`/`state_off`
+  and a value template), `switch.turn_on`, `turn_off` and `toggle`
+  published to the command topic (with a command template, QoS and
+  retain), and optimistic switches (no state topic, or `optimistic`) that
+  take the state they were sent and keep it across a restart.
+- **Lights with `schema: json`** (what Zigbee2MQTT announces for every
+  bulb): brightness and its scale, colour modes (colour temperature, hs,
+  xy, rgb, rgbw, rgbww, white), effects, flash and transition, read from the
+  device's JSON state and sent as the same JSON commands Home Assistant
+  sends; optimistic lights as for switches.
 - **The `mqtt.publish` action**, with QoS 0, 1 and 2, retain, and a
   message expiry on MQTT 5.
 
@@ -325,8 +335,9 @@ moves an entry to MQTT 5 if your broker takes it.
 
 Not yet: adding MQTT from the UI (it comes across in an import), TLS,
 WebSockets, client certificates, the other discovered entity types
-(switches, lights, covers, climate and the rest: hars logs that it skipped
-them), MQTT triggers in automations, entities from `mqtt:` in
+(covers, climate, fans and the rest, and lights with the default `basic`
+or the `template` schema: hars logs that it skipped them), MQTT triggers
+in automations, entities from `mqtt:` in
 `configuration.yaml`, the `mqtt.dump` and `mqtt.reload` actions, the MQTT
 pages of the UI, and Tasmota's and other integrations that are set up
 through MQTT. Of a sensor's options, `last_reset_value_template` and
@@ -408,7 +419,7 @@ New integrations and features:
 
 | Planned | What it brings |
 |---|---|
-| MQTT, what remains | Switches, lights, covers, climate and the other MQTT discovery types, so all of Zigbee2MQTT's devices; MQTT triggers, TLS, adding MQTT from the UI |
+| MQTT, what remains | Covers, climate, fans and the other MQTT discovery types, and `basic`/`template` lights, so all of Zigbee2MQTT's devices; MQTT triggers, TLS, adding MQTT from the UI |
 | ESPHome, what remains | `climate`, `cover`, `fan`, `lock`, `media_player` and other entity types; user-defined services/events; Bluetooth proxy; Assist; reauth/reconfigure |
 | Helpers (`input_*`, `template`) | Toggles, numbers, and template entities |
 | To-do lists (`todo`) | Shopping and to-do lists |
