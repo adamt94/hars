@@ -1119,6 +1119,14 @@ mod tests {
             )
             .is_err()
         );
+        // `message_expiry_interval` coerces a period's strings, as
+        // `cv.time_period_dict` does.
+        let c = cfg(
+            Domain::Sensor,
+            json!({"state_topic": "t", "message_expiry_interval": {"seconds": "30"}}),
+        )
+        .unwrap();
+        assert_eq!(c.expiry, Some(30));
         // Unknown keys are dropped, not refused.
         assert!(cfg(Domain::Sensor, json!({"state_topic": "t", "whatever": 1})).is_ok());
         // An empty unit is no unit.

@@ -26,6 +26,7 @@ use crate::switch::Switch;
 use ha_core::{EntityId, ServiceError};
 use parking_lot::Mutex;
 use serde_json::{Map, Value};
+use smol_str::SmolStr;
 use std::fmt::Write;
 use tokio::sync::{mpsc, oneshot};
 
@@ -41,7 +42,8 @@ pub(crate) struct LightNative {
     pub rgb: Option<[i64; 3]>,
     pub rgbw: Option<[i64; 4]>,
     pub rgbww: Option<[i64; 5]>,
-    pub effect: Option<String>,
+    /// Shared, not copied, when the state is compared or snapshotted.
+    pub effect: Option<SmolStr>,
 }
 
 impl LightNative {
@@ -62,7 +64,7 @@ impl LightNative {
 
     /// As the `light` component reads it.
     pub fn state(&self, l: &JsonLight) -> LightState {
-        let f = |c: &[i64]| c.iter().map(|v| *v as f64).collect::<Vec<f64>>();
+        let f = |v: i64| v as f64;
         LightState {
             on: self.on == Some(true),
             color_mode: Some(self.mode),
@@ -72,19 +74,10 @@ impl LightNative {
             max_color_temp_kelvin: l.max_kelvin,
             hs_color: self.hs,
             xy_color: self.xy,
-            rgb_color: self.rgb.map(|c| {
-                let v = f(&c);
-                [v[0], v[1], v[2]]
-            }),
-            rgbw_color: self.rgbw.map(|c| {
-                let v = f(&c);
-                [v[0], v[1], v[2], v[3]]
-            }),
-            rgbww_color: self.rgbww.map(|c| {
-                let v = f(&c);
-                [v[0], v[1], v[2], v[3], v[4]]
-            }),
-            effect: self.effect.clone(),
+            rgb_color: self.rgb.map(|c| c.map(f)),
+            rgbw_color: self.rgbw.map(|c| c.map(f)),
+            rgbww_color: self.rgbww.map(|c| c.map(f)),
+            effect: self.effect.as_deref().map(str::to_owned),
         }
     }
 }
@@ -318,27 +311,45 @@ pub(crate) fn light_message(
     if features != 0
         && let Some(effect) = values.get("effect")
     {
-        n.effect = match effect {
+        let new = match effect {
             Value::Null => None,
-            other => Some(ha_core::py::str_json(other).into_owned()),
+            other => Some(ha_core::py::str_json(other)),
         };
+        // Replaced only when it differs: an unchanged effect allocates
+        // nothing.
+        if n.effect.as_deref() != new.as_deref() {
+            n.effect = new.map(|e| SmolStr::new(e.as_ref()));
+        }
     }
     *n != before
 }
 
 // ---------------------------------------------------------------- commands
 
-/// orjson's float: Python's shortest digits, with an exponent written
-/// without `+` and leading zeros (`1e-7`, `1e16`).
+/// orjson's float: the same shortest digits as Python's `repr`, fixed
+/// from `1e-5` (Python switches below `1e-4`) up to `1e16`, otherwise an
+/// exponent without leading zeros (`0.00001`, `1e-6`, `1.5e+16`).
 fn json_float(out: &mut String, x: f64) {
     let repr = ha_core::py::repr_float(x);
-    match repr.split_once('e') {
-        Some((m, e)) => {
-            let neg = e.starts_with('-');
-            let digits = e.trim_start_matches(['+', '-']).trim_start_matches('0');
-            let _ = write!(out, "{m}e{}{digits}", if neg { "-" } else { "" });
-        }
-        None => out.push_str(&repr),
+    let Some((m, e)) = repr.split_once('e') else {
+        out.push_str(&repr);
+        return;
+    };
+    let exp: i32 = e.parse().unwrap_or(0);
+    let (sign, m) = match m.strip_prefix('-') {
+        Some(rest) => ("-", rest),
+        None => ("", m),
+    };
+    if exp == -5 {
+        let digits = m.replace('.', "");
+        let _ = write!(out, "{sign}0.0000{digits}");
+    } else {
+        let _ = write!(
+            out,
+            "{sign}{m}e{}{}",
+            if exp < 0 { '-' } else { '+' },
+            exp.unsigned_abs()
+        );
     }
 }
 
@@ -414,12 +425,14 @@ pub(crate) struct LightOn {
     xy: Option<(f64, f64)>,
     brightness: Option<i64>,
     kelvin: Option<i64>,
-    effect: Option<String>,
+    effect: Option<SmolStr>,
     white: Option<i64>,
 }
 
 impl LightOn {
-    pub fn apply(&self, n: &mut LightNative) {
+    /// What `async_turn_on` sets before it publishes (an optimistic
+    /// light's staged attributes; `is_on` waits for the publish).
+    pub fn stage(&self, n: &mut LightNative) {
         if let Some(hs) = self.hs {
             n.mode = ColorMode::Hs;
             n.hs = Some(hs);
@@ -455,7 +468,6 @@ impl LightOn {
             n.mode = ColorMode::White;
             n.brightness = Some(w);
         }
-        n.on = Some(true);
     }
 }
 
@@ -485,27 +497,29 @@ pub(crate) fn light_on(l: &JsonLight, p: &Params) -> Result<(String, LightOn), S
     // `_scale_rgbxx`: without `brightness` in the config, the call's
     // brightness scales the colour and isn't sent.
     let mut brightness = p.brightness;
-    let mut scale = |c: &[i64]| -> Vec<i64> {
+    let mut factor = || -> f64 {
         let b = if l.brightness {
             255
         } else {
             brightness.take().unwrap_or(255)
         };
-        c.iter()
-            .map(|v| crate::num::round_int(*v as f64 / 255.0 * b as f64))
-            .collect()
+        b as f64
     };
+    // `round(i / 255 * brightness)`.
+    let scaled = |v: i64, b: f64| crate::num::round_int(v as f64 / 255.0 * b);
     if let Some(hs) = p.hs_color.filter(|_| supports(ColorMode::Hs)) {
         m.set("color", floats(&[("h", hs.0), ("s", hs.1)]));
         patch.hs = Some(hs);
     }
     if let Some(c) = p.rgb_color.filter(|_| supports(ColorMode::Rgb)) {
-        let c = scale(&c);
+        let f = factor();
+        let c = c.map(|v| scaled(v, f));
         m.set("color", ints(&[("r", c[0]), ("g", c[1]), ("b", c[2])]));
         patch.rgb = Some([c[0], c[1], c[2]]);
     }
     if let Some(c) = p.rgbw_color.filter(|_| supports(ColorMode::Rgbw)) {
-        let c = scale(&c);
+        let f = factor();
+        let c = c.map(|v| scaled(v, f));
         m.set(
             "color",
             ints(&[("r", c[0]), ("g", c[1]), ("b", c[2]), ("w", c[3])]),
@@ -513,7 +527,8 @@ pub(crate) fn light_on(l: &JsonLight, p: &Params) -> Result<(String, LightOn), S
         patch.rgbw = Some([c[0], c[1], c[2], c[3]]);
     }
     if let Some(c) = p.rgbww_color.filter(|_| supports(ColorMode::Rgbww)) {
-        let c = scale(&c);
+        let f = factor();
+        let c = c.map(|v| scaled(v, f));
         m.set(
             "color",
             ints(&[
@@ -553,7 +568,7 @@ pub(crate) fn light_on(l: &JsonLight, p: &Params) -> Result<(String, LightOn), S
             "effect",
             serde_json::to_string(e).unwrap_or_else(|_| "null".into()),
         );
-        patch.effect = Some(e.clone());
+        patch.effect = Some(SmolStr::new(e));
     }
     if let Some(White::Level(Some(w))) = p.white.filter(|_| supports(ColorMode::White)) {
         let normalized = w as f64 / 255.0;
@@ -620,7 +635,7 @@ pub(crate) fn restore_light(n: &mut LightNative, last: &Value) {
         n.kelvin = v.as_i64();
     }
     if let Some(v) = a.get("effect") {
-        n.effect = v.as_str().map(str::to_owned);
+        n.effect = v.as_str().map(SmolStr::new);
     }
     if let Some(v) = a.get("hs_color") {
         n.hs = pair(v);
@@ -758,10 +773,38 @@ mod tests {
             json_float(&mut s, x);
             s
         };
-        assert_eq!(f(2.0), "2.0");
-        assert_eq!(f(0.35), "0.35");
-        assert_eq!(f(1e-7), "1e-7");
-        assert_eq!(f(1.5e16), "1.5e16");
+        // What `orjson.dumps` 3.11 wrote for each (in the mqtt venv).
+        for (x, want) in [
+            (2.0, "2.0"),
+            (0.35, "0.35"),
+            (1e-5, "0.00001"),
+            (-1e-5, "-0.00001"),
+            (1.5e-5, "0.000015"),
+            (0.0001, "0.0001"),
+            (1e-6, "1e-6"),
+            (1.234e-6, "1.234e-6"),
+            (1e-7, "1e-7"),
+            (1.5e-7, "1.5e-7"),
+            (1e15, "1000000000000000.0"),
+            (1e16, "1e+16"),
+            (1.5e16, "1.5e+16"),
+            (123456789012345680000.0, "1.2345678901234568e+20"),
+            (1e23, "1e+23"),
+            (5e-324, "5e-324"),
+            (1.7976931348623157e308, "1.7976931348623157e+308"),
+            (-0.0, "-0.0"),
+        ] {
+            assert_eq!(f(x), want, "{x:e}");
+        }
+        let l = light(json!({"schema": "json", "command_topic": "c"}));
+        let off = TurnOff {
+            transition: Some(0.00001),
+            flash: None,
+        };
+        assert_eq!(
+            light_off(&l, &off),
+            r#"{"state":"OFF","transition":0.00001}"#
+        );
     }
 
     #[test]

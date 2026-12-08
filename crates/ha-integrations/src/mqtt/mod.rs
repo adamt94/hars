@@ -25,9 +25,10 @@
 //! Not yet: TLS, WebSockets, client certificates (an entry that asks for
 //! one is not set up, and says so); the other discovered platforms, and
 //! lights with the `basic` (default) or `template` schema (their discovery
-//! messages are received and logged, once per platform or schema); a
-//! payload `encoding` other than UTF-8 for what a switch or light
-//! publishes (it is sent as UTF-8); YAML `mqtt:` entities;
+//! messages are received and logged, once per platform or schema); an
+//! entity's `encoding` other than UTF-8, for every platform (sensors',
+//! binary sensors', switches' and lights' messages are read, and
+//! switches' and lights' commands sent, as UTF-8); YAML `mqtt:` entities;
 //! MQTT device triggers and tags; the `mqtt.dump` and `mqtt.reload`
 //! actions; the WebSocket commands (`mqtt/subscribe`, debug info); the
 //! config flow; the `subscribe` side of other integrations (HA subscribes

@@ -56,7 +56,7 @@
 use super::discovery::{self, Dropped, Found};
 use super::entity::{self, Domain, Mode, Platform};
 use super::packet::{self, Incoming, Version};
-use super::platforms::{self, Action, Handle, LightNative, LightOn};
+use super::platforms::{self, Action, Handle, LightNative};
 use super::{Config, Message};
 use crate::components::Components;
 use crate::config_entries::{EntryState, Status};
@@ -148,11 +148,21 @@ pub enum Command {
     },
 }
 
-/// Who waits for a publish: the caller, and what an optimistic entity
-/// assumes once the publish is done (`async_publish` returned).
+/// Who waits for a publish: the caller, and the entity command that
+/// resumes once the publish is done (`async_publish` returned).
 pub(crate) struct Reply {
     tx: oneshot::Sender<Result<(), ServiceError>>,
-    then: Option<(EntityId, Change)>,
+    then: Option<Then>,
+}
+
+/// The rest of a switch's or light's `async_turn_on`/`async_turn_off`,
+/// for the entity that published (its slot and serial: one removed
+/// meanwhile, or another in its slot, is left alone, as HA writes no
+/// state for a removed entity).
+pub(crate) struct Then {
+    e: usize,
+    serial: u64,
+    change: Change,
 }
 
 impl Reply {
@@ -161,11 +171,16 @@ impl Reply {
     }
 }
 
-/// What an optimistic entity assumes after a command.
-#[derive(Debug, Clone, PartialEq)]
+/// What an optimistic entity assumes after a command's publish, if it is
+/// optimistic then (HA reads `_optimistic` after the await).
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Change {
     Switch(bool),
-    LightOn(Box<LightOn>),
+    /// `staged`: it was optimistic when the command was sent, and took
+    /// the command's attributes then (so it is written either way).
+    LightOn {
+        staged: bool,
+    },
     LightOff,
 }
 
@@ -313,6 +328,8 @@ struct Ent {
     features: u32,
     /// A light's capabilities (its config's, with `features`).
     caps: Option<crate::light::Capabilities>,
+    /// This entity among all that have had its slot.
+    serial: u64,
 }
 
 type TimerKey = (Instant, u64);
@@ -443,6 +460,12 @@ pub(crate) struct Client {
     scratch: Vec<Owner>,
     /// Where a switch's or light's handle sends its commands.
     commands: Option<mpsc::Sender<Command>>,
+    /// The last entity's [`Ent::serial`].
+    serial: u64,
+    /// QoS 0 publishes whose write failed: paho had taken them, so HA
+    /// waits for an `on_publish` that never comes until `TIMEOUT_ACK`
+    /// (when, and the packet id).
+    stalled: Vec<(Instant, u16, Reply)>,
 }
 
 /// Run the client for an entry, forever.
@@ -532,6 +555,8 @@ impl Client {
             writes: Vec::new(),
             scratch: Vec::new(),
             commands: None,
+            serial: 0,
+            stalled: Vec::new(),
         }
     }
 
@@ -711,6 +736,7 @@ impl Client {
         at(self.birth_at);
         at(self.timers.keys().next().map(|k| k.0));
         at(self.outbound.iter().filter_map(|o| o.deadline).min());
+        at(self.stalled.iter().map(|s| s.0).min());
         next
     }
 
@@ -928,8 +954,8 @@ impl Client {
     /// A publish is done: an optimistic entity takes what it assumes, then
     /// the caller hears.
     fn done(&mut self, reply: Reply) {
-        if let Some((entity_id, change)) = reply.then {
-            self.assume(&entity_id, change);
+        if let Some(then) = reply.then {
+            self.assume(then);
         }
         let _ = reply.tx.send(Ok(()));
     }
@@ -1127,6 +1153,19 @@ impl Client {
                 }
             }
         }
+        let mut i = 0;
+        while i < self.stalled.len() {
+            if self.stalled[i].0 <= now {
+                let (_, mid, reply) = self.stalled.swap_remove(i);
+                tracing::warn!(
+                    "No ACK from MQTT server in {} seconds (mid: {mid})",
+                    TIMEOUT_ACK.as_secs()
+                );
+                late.push(reply);
+            } else {
+                i += 1;
+            }
+        }
         for reply in late {
             self.done(reply);
         }
@@ -1211,6 +1250,7 @@ impl Client {
         };
         let Some(ent) = self.ent(e) else { return };
         let cfg = ent.cfg.clone();
+        let serial = ent.serial;
         let optimistic = cfg.optimistic();
         let topic = cfg.command_topic.clone().unwrap_or_default();
         let made: Result<(Vec<u8>, Change), ServiceError> = match (&action, cfg.light()) {
@@ -1228,8 +1268,19 @@ impl Client {
                     .await
                     .map(|p| (p, Change::Switch(*on)))
             }
-            (Action::LightOn(params), Some(l)) => platforms::light_on(l, params)
-                .map(|(p, patch)| (p.into_bytes(), Change::LightOn(Box::new(patch)))),
+            (Action::LightOn(params), Some(l)) => {
+                platforms::light_on(l, params).map(|(p, patch)| {
+                    // An optimistic light takes the command's attributes
+                    // before it publishes (written once that is done).
+                    if optimistic
+                        && let Some(Some(ent)) = self.ents.get_mut(e)
+                        && let Native::Light(n) = &mut ent.native
+                    {
+                        patch.stage(n);
+                    }
+                    (p.into_bytes(), Change::LightOn { staged: optimistic })
+                })
+            }
             (Action::LightOff(params), Some(l)) => Ok((
                 platforms::light_off(l, params).into_bytes(),
                 Change::LightOff,
@@ -1257,7 +1308,7 @@ impl Client {
         };
         let reply = Reply {
             tx: reply,
-            then: optimistic.then_some((entity_id, change)),
+            then: Some(Then { e, serial, change }),
         };
         if let Err(e) = self.publish(&m, cfg.expiry, Some(reply)).await {
             tracing::debug!("{e}");
@@ -1331,24 +1382,35 @@ impl Client {
 
     /// An optimistic entity takes what a command it published assumes,
     /// and is written (`async_write_ha_state`).
-    fn assume(&mut self, entity_id: &EntityId, change: Change) {
-        let Some(e) = self
-            .ents
-            .iter()
-            .position(|x| x.as_ref().is_some_and(|x| &x.entity_id == entity_id))
-        else {
-            return;
-        };
+    fn assume(&mut self, then: Then) {
+        let Then { e, serial, change } = then;
         let Some(Some(ent)) = self.ents.get_mut(e) else {
             return;
         };
-        match (&mut ent.native, change) {
-            (Native::Switch(on), Change::Switch(to)) => *on = Some(to),
-            (Native::Light(n), Change::LightOn(patch)) => patch.apply(n),
-            (Native::Light(n), Change::LightOff) => n.on = Some(false),
-            _ => return,
+        if ent.serial != serial {
+            return;
         }
-        self.write(e);
+        let optimistic = ent.cfg.optimistic();
+        let write = match (&mut ent.native, change) {
+            (Native::Switch(on), Change::Switch(to)) if optimistic => {
+                *on = Some(to);
+                true
+            }
+            (Native::Light(n), Change::LightOn { staged }) => {
+                if optimistic {
+                    n.on = Some(true);
+                }
+                optimistic || staged
+            }
+            (Native::Light(n), Change::LightOff) if optimistic => {
+                n.on = Some(false);
+                true
+            }
+            _ => false,
+        };
+        if write {
+            self.write(e);
+        }
     }
 
     /// `MQTT.async_publish`. With `reply`, the answer goes there once the
@@ -1397,9 +1459,15 @@ impl Client {
                     expiry,
                 },
             );
-            self.send(&bytes).await;
+            let sent_at = Instant::now();
+            let sent = self.send(&bytes).await;
             if let Some(reply) = reply {
-                self.done(reply);
+                match sent {
+                    true => self.done(reply),
+                    // paho queued it (`MQTT_ERR_SUCCESS`) and never wrote
+                    // it: no `on_publish`, so HA waits out `TIMEOUT_ACK`.
+                    false => self.stalled.push((sent_at + TIMEOUT_ACK, mid, reply)),
+                }
             }
             return Ok(());
         }
@@ -2538,7 +2606,9 @@ impl Client {
             (true, Some(tx)) => Some(Arc::new(Handle::new(entity_id.clone(), tx.clone()))),
             _ => None,
         };
+        self.serial += 1;
         let ent = Ent {
+            serial: self.serial,
             features: cfg.supported_features(),
             caps: cfg.light_caps(cfg.supported_features()),
             handle,
@@ -3468,14 +3538,27 @@ fn publish_pre_validate(
     Ok(None)
 }
 
-/// `cv.positive_time_period_dict`, in whole seconds.
+/// `cv.positive_time_period_dict`, in whole seconds: each value as
+/// `vol.Coerce(float)` takes it (a number, a bool or a numeric string),
+/// and at least one key.
 pub(crate) fn period(v: &Value) -> Option<u32> {
     let Value::Object(m) = v else {
         return None;
     };
+    if m.is_empty() {
+        return None;
+    }
     let mut seconds = 0.0;
     for (k, v) in m {
-        let n = v.as_f64()?;
+        let n = match v {
+            Value::Number(n) => n.as_f64()?,
+            Value::Bool(b) => f64::from(u8::from(*b)),
+            Value::String(s) => crate::num::py_float_str(s)?,
+            _ => return None,
+        };
+        if !n.is_finite() {
+            return None;
+        }
         seconds += n * match k.as_str() {
             "days" => 86400.0,
             "hours" => 3600.0,
@@ -3739,9 +3822,61 @@ mod unit {
         assert_eq!(client.pending.len(), 1);
     }
 
+    /// A QoS 0 publish whose write fails isn't refused (paho queued it,
+    /// `MQTT_ERR_SUCCESS`) and never gets its `on_publish`: HA waits out
+    /// `TIMEOUT_ACK`, warns, and the call ends without an error.
+    #[tokio::test(start_paused = true)]
+    async fn a_qos_0_publish_whose_write_fails_waits_out_the_ack_timeout() {
+        let (ours, theirs) = tokio::io::duplex(1 << 16);
+        let slot = Arc::new(parking_lot::Mutex::new(Some(ours)));
+        let dial: Dial = Arc::new(move |_, _| {
+            let stream = slot.lock().take();
+            Box::pin(async move {
+                stream
+                    .map(|s| Box::new(s) as Box<dyn Stream>)
+                    .ok_or_else(|| std::io::ErrorKind::ConnectionRefused.into())
+            })
+        });
+        let mut client = client();
+        client.dial = dial;
+        client.connect().await;
+        client.connected = true;
+        drop(theirs);
+        let (tx, mut rx) = oneshot::channel();
+        let m = Message {
+            topic: "t".into(),
+            payload: b"x".to_vec(),
+            qos: 0,
+            retain: false,
+        };
+        assert!(
+            client
+                .publish(&m, None, Some(Reply::plain(tx)))
+                .await
+                .is_ok()
+        );
+        assert!(!client.connected);
+        assert!(rx.try_recv().is_err());
+        tokio::time::advance(Duration::from_secs(9)).await;
+        client.due().await;
+        assert!(rx.try_recv().is_err());
+        tokio::time::advance(Duration::from_secs(1)).await;
+        client.due().await;
+        assert!(rx.try_recv().unwrap().is_ok());
+        assert!(client.stalled.is_empty());
+    }
+
     #[test]
     fn periods_are_seconds() {
         assert_eq!(period(&json!({"minutes": 1, "seconds": 5})), Some(65));
         assert_eq!(period(&json!(5)), None);
+        // `vol.Coerce(float)` takes strings and bools; `{}` has no key.
+        assert_eq!(period(&json!({"seconds": "30"})), Some(30));
+        assert_eq!(
+            period(&json!({"minutes": " 1.5 ", "seconds": true})),
+            Some(91)
+        );
+        assert_eq!(period(&json!({"seconds": "x"})), None);
+        assert_eq!(period(&json!({})), None);
     }
 }
