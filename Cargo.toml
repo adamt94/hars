@@ -45,6 +45,14 @@ strip = true
 [profile.release.package.minijinja]
 opt-level = "z"
 
+# Only `tracing-subscriber`'s env filter uses them, to parse `RUST_LOG`
+# once at start: cold code, built for size.
+[profile.release.package.regex-automata]
+opt-level = "z"
+
+[profile.release.package.regex-syntax]
+opt-level = "z"
+
 # Fast-to-build, still-optimised profile for profiling/benchmarks.
 [profile.profiling]
 inherits = "release"
