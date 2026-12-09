@@ -129,6 +129,7 @@
       "lifx",
       "met",
       "mobile_app",
+      "mqtt",
       "sun",
       "switchbot_cloud"
      ],
@@ -143,6 +144,7 @@
       "lifx",
       "met",
       "mobile_app",
+      "mqtt",
       "sun",
       "switchbot_cloud"
      ],
@@ -3706,6 +3708,7 @@
       "lifx",
       "met",
       "mobile_app",
+      "mqtt",
       "sun",
       "switchbot_cloud"
      ],

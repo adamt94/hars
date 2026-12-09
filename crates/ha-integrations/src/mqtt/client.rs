@@ -189,33 +189,91 @@ pub(crate) enum Change {
 /// keepalive 60) within 5 s. The connection is closed with a
 /// `DISCONNECT`.
 pub async fn try_v5(config: &Config, dial: &Dial) -> bool {
-    let attempt = async {
-        let mut stream = dial(config.broker.clone(), config.port).await?;
-        let client_id = config
-            .client_id
-            .clone()
-            .unwrap_or_else(super::random_client_id);
-        let connect = packet::connect(&packet::Connect {
+    try_connection(
+        dial,
+        &Probe {
+            broker: &config.broker,
+            port: config.port,
             version: Version::V5,
-            client_id: &client_id,
+            client_id: config.client_id.as_deref(),
+            username: config.username.as_deref(),
+            password: config.password.as_deref(),
+        },
+    )
+    .await
+}
+
+/// Past this, what a broker sends the connection test is not taken as a
+/// `CONNACK` (one is a few bytes; MQTT 5's properties, user properties
+/// among them, can make it longer, though never near this). paho has no
+/// bound; `hars` keeps one so a peer can't fill memory for 5 s.
+const PROBE_BYTES: usize = 64 << 10;
+
+/// The client id paho sends for `client_id`: `None` for a random one.
+/// paho makes one for MQTT 3.1 when it is given none or `""` (3.1 brokers
+/// need an id); on 3.1.1 and 5 `""` is sent as it is.
+pub(crate) fn client_id_for(client_id: Option<&str>, version: Version) -> Option<&str> {
+    match client_id {
+        Some("") if version == Version::V31 => None,
+        id => id,
+    }
+}
+
+/// What `try_connection` connects with (the rest is paho's defaults).
+#[derive(Debug, Clone, Copy)]
+pub struct Probe<'a> {
+    pub broker: &'a str,
+    pub port: u16,
+    pub version: Version,
+    /// `None`: a random one, as `MqttClientSetup` makes.
+    pub client_id: Option<&'a str>,
+    pub username: Option<&'a str>,
+    /// Sent only with a username, as paho does.
+    pub password: Option<&'a str>,
+}
+
+/// `client.py`'s `try_connection`: whether the broker takes a `CONNECT`
+/// (no will, paho's keepalive of 60 s, a clean session) within
+/// `MQTT_TIMEOUT` (5 s). A connection it took is closed with a
+/// `DISCONNECT`; one it refused, or that never answered, is just closed.
+pub async fn try_connection(dial: &Dial, probe: &Probe<'_>) -> bool {
+    let attempt = async {
+        let mut stream = dial(probe.broker.to_owned(), probe.port).await?;
+        let random;
+        let client_id = match client_id_for(probe.client_id, probe.version) {
+            Some(id) => id,
+            None => {
+                random = super::random_client_id();
+                random.as_str()
+            }
+        };
+        let connect = packet::connect(&packet::Connect {
+            version: probe.version,
+            client_id,
             keepalive: 60,
             clean: true,
             will: None,
-            username: config.username.as_deref(),
-            password: config.password.as_deref(),
+            username: probe.username,
+            password: probe.password,
         });
         stream.write_all(&connect).await?;
         let mut buf = Vec::with_capacity(64);
         loop {
-            if let Ok(Some((first, body))) = packet::frame(&buf) {
-                let ok = matches!(
-                    packet::parse(first, &buf[body], Version::V5),
-                    Ok(Incoming::ConnAck { code: 0, .. })
-                );
-                if ok {
-                    let _ = stream.write_all(&packet::DISCONNECT).await;
+            match packet::frame(&buf) {
+                Ok(Some((first, body))) => {
+                    let ok = matches!(
+                        packet::parse(first, &buf[body], probe.version),
+                        Ok(Incoming::ConnAck { code: 0, .. })
+                    );
+                    if ok {
+                        let _ = stream.write_all(&packet::DISCONNECT).await;
+                    }
+                    return Ok::<bool, std::io::Error>(ok);
                 }
-                return Ok::<bool, std::io::Error>(ok);
+                // Not a `CONNACK` a broker sends: no more is read.
+                Err(_) => return Ok(false),
+                Ok(None) if buf.len() > PROBE_BYTES => return Ok(false),
+                Ok(None) => {}
             }
             let mut chunk = [0u8; 256];
             let n = stream.read(&mut chunk).await?;
@@ -505,10 +563,8 @@ impl Client {
         let now = Instant::now();
         Client {
             dial,
-            client_id: config
-                .client_id
-                .clone()
-                .unwrap_or_else(super::random_client_id),
+            client_id: client_id_for(config.client_id.as_deref(), config.version)
+                .map_or_else(super::random_client_id, str::to_owned),
             hass,
             components,
             entry_id: config.entry_id.clone(),

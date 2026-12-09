@@ -26,6 +26,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tower::ServiceExt;
 
 mod lifx_fake;
+mod mqtt_fake;
 
 const BOT: &str = "AABBCC000001";
 const HUB: &str = "AABBCC000002";
@@ -43,6 +44,8 @@ struct FakeApi {
     events: tokio::sync::broadcast::Sender<String>,
     /// The LIFX bulbs.
     lifx: Arc<lifx_fake::LifxFake>,
+    /// The MQTT broker.
+    mqtt: Arc<mqtt_fake::MqttFake>,
 }
 
 /// `Hue.set` in `hue_flow.py`.
@@ -71,6 +74,9 @@ impl FakeApi {
     /// An `api` step: how SwitchBot's API, the bridge or the discovery
     /// answers from here on.
     fn set(&self, mode: &str) {
+        if self.mqtt.set(mode) {
+            return;
+        }
         // A mode both have (`discovery_none`) is set for both.
         let lifx = self.lifx.set(mode);
         let mut hue = self.hue.lock();
@@ -265,6 +271,7 @@ impl FakeApi {
             requests: parking_lot::Mutex::default(),
             events: tokio::sync::broadcast::channel(16).0,
             lifx: lifx_fake::LifxFake::start().await,
+            mqtt: mqtt_fake::MqttFake::new(),
         });
         let served = api.clone();
         tokio::spawn(async move {
@@ -388,6 +395,7 @@ async fn home_on(hass: Hass, registry: Arc<ha_registry::Registry>) -> Home {
             hue_bridge: Some(base),
             lifx: api.lifx.at.clone(),
             tuya: None,
+            mqtt: api.mqtt.dial(),
             ..Default::default()
         },
         Vec::new(),
@@ -625,6 +633,18 @@ fn by_row(event: &Value) -> String {
         .to_owned()
 }
 
+/// A scenario of `mqtt_flow.py`: its requests are connections to the
+/// broker.
+fn name_is_mqtt(scenario: &Value) -> bool {
+    scenario["steps"].as_array().is_some_and(|steps| {
+        steps.iter().any(|s| {
+            s["requests"]
+                .as_array()
+                .is_some_and(|r| r.iter().any(|r| r.get("connect").is_some()))
+        })
+    })
+}
+
 /// A scenario of `lifx_flow.py`: its requests are datagrams.
 fn name_is_lifx(scenario: &Value) -> bool {
     scenario["steps"].as_array().is_some_and(|steps| {
@@ -731,7 +751,7 @@ async fn replay_slowly(scenario: &Value, pause: std::time::Duration) {
                 let listed: Vec<String> = serde_json::from_str(&body).unwrap();
                 let want: &[&str] = match query {
                     "?type=helper" => &[],
-                    _ => &["esphome", "hue", "lifx", "switchbot_cloud"],
+                    _ => &["esphome", "hue", "lifx", "mqtt", "switchbot_cloud"],
                 };
                 assert_eq!(listed, want, "{at}");
                 let known = step["known"].as_array().unwrap();
@@ -792,7 +812,7 @@ async fn replay_slowly(scenario: &Value, pause: std::time::Duration) {
                 let listed: Vec<String> = serde_json::from_str(&body).unwrap();
                 assert_eq!(
                     listed,
-                    ["esphome", "hue", "lifx", "switchbot_cloud"],
+                    ["esphome", "hue", "lifx", "mqtt", "switchbot_cloud"],
                     "{at}"
                 );
                 assert!(
@@ -814,7 +834,19 @@ async fn replay_slowly(scenario: &Value, pause: std::time::Duration) {
         // (its event stream's reconnect rule), at a moment of its own:
         // those requests are only counted on.
         // What the bulbs and the broadcast got, datagram by datagram.
-        if let Some(want) = step.get("requests").filter(|_| name_is_lifx(scenario)) {
+        if let Some(want) = step.get("requests").filter(|_| name_is_mqtt(scenario)) {
+            // The connections the step opened that have ended: the flow's
+            // test, and the protocol test of an entry's setup. The entry's
+            // client stays connected and is `mqtt`'s own vectors' subject.
+            let want: Vec<&Value> = want
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|r| r.get("then").is_some())
+                .collect();
+            let got = home.api.mqtt.take_closed(want.len()).await;
+            assert_eq!(json!(got), json!(want), "{at}: connections");
+        } else if let Some(want) = step.get("requests").filter(|_| name_is_lifx(scenario)) {
             // As many as HA sent: what an entry's reload sends comes after
             // the reply.
             let want = want.as_array().unwrap();
@@ -1086,6 +1118,99 @@ async fn a_lifx_bulb_is_added_as_in_home_assistant() {
     for scenario in scenarios {
         replay(scenario).await;
     }
+}
+
+/// MQTT's flow as HA 2026.6.1 has it with paho-mqtt 2.1.0
+/// (`vectors/mqtt_flow.json`, from `scripts/vectors/mqtt_flow.py`): a
+/// broker added by its address, with credentials on 3.1.1, refused and
+/// then taken (HA's form with no fields after a failed test), nobody
+/// listening, the advanced options, answers the schema refuses, a second
+/// flow refused as `mqtt` allows one entry, and a user who isn't an admin.
+/// For each step: the reply, the subscriptions' events, and the `CONNECT`
+/// of each connection that ended (the flow's test, the setup's try at
+/// MQTT 5) with what followed it.
+///
+/// Where `hars` differs on purpose, the expected replies are changed
+/// first: the advanced form has no TLS or WebSocket fields, and an entry
+/// says it has no options or reconfigure flow, no MQTT devices
+/// (subentries) and doesn't remove devices.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_mqtt_broker_is_added_as_in_home_assistant() {
+    fn differ(v: &mut Value) {
+        match v {
+            Value::Object(m) => {
+                if m.get("domain") == Some(&json!("mqtt")) && m.contains_key("supports_reconfigure")
+                {
+                    m.insert("supports_reconfigure".into(), json!(false));
+                    m.insert("supports_options".into(), json!(false));
+                    m.insert("supports_remove_device".into(), json!(false));
+                    m.insert("supported_subentry_types".into(), json!({}));
+                }
+                if let Some(Value::Array(schema)) = m.get_mut("data_schema") {
+                    const TLS: [&str; 4] = [
+                        "set_client_cert",
+                        "set_ca_cert",
+                        "tls_insecure",
+                        "transport",
+                    ];
+                    schema.retain(|f| !TLS.contains(&f["name"].as_str().unwrap_or_default()));
+                }
+                m.values_mut().for_each(differ);
+            }
+            Value::Array(a) => a.iter_mut().for_each(differ),
+            _ => {}
+        }
+    }
+    let mut all: Value = serde_json::from_str(include_str!("vectors/mqtt_flow.json")).unwrap();
+    differ(&mut all);
+    let scenarios = all["scenarios"].as_array().unwrap();
+    assert_eq!(scenarios.len(), 7);
+    for scenario in scenarios {
+        replay(scenario).await;
+    }
+}
+
+/// `mqtt` allows one entry: a second flow opened before the first made its
+/// entry is ended by it (HA aborts the handler's other flows), so its
+/// answer finds no flow; one started afterwards is refused at once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn one_mqtt_entry_ends_the_other_flows() {
+    use ha_integrations::flow::{Error, FlowResult, SOURCE_USER};
+    let home = home().await;
+    let flows = home.config.flows.clone().unwrap();
+    let mut ids = Vec::new();
+    for _ in 0..2 {
+        let Ok(FlowResult::Form { flow_id, .. }) = flows.init("mqtt", SOURCE_USER).await else {
+            panic!("no form");
+        };
+        ids.push(flow_id);
+    }
+    let broker = || {
+        vec![
+            ("broker".to_owned(), json!(mqtt_fake::HOST)),
+            ("port".to_owned(), json!(mqtt_fake::PORT)),
+        ]
+    };
+    let made = flows.configure(&ids[0], Some(broker())).await.unwrap();
+    assert!(matches!(made, FlowResult::CreateEntry { .. }), "{made:?}");
+    assert_eq!(
+        flows.configure(&ids[1], Some(broker())).await.unwrap_err(),
+        Error::UnknownFlow
+    );
+    let Ok(FlowResult::Abort {
+        reason,
+        translation_domain,
+        ..
+    }) = flows.init("mqtt", SOURCE_USER).await
+    else {
+        panic!("not refused");
+    };
+    assert_eq!(
+        (reason.as_ref(), translation_domain),
+        ("single_instance_allowed", Some("homeassistant"))
+    );
+    assert_eq!(flows.in_progress(), 0);
+    assert_eq!(home.entries.list().unwrap().len(), 1);
 }
 
 /// A LIFX product `hars` doesn't run as HA does ends the flow with its
@@ -1420,6 +1545,7 @@ async fn the_dialog_lists_what_can_be_added() {
         json!({"esphome": ha["known"]["esphome"]["description"],
                "hue": ha["known"]["hue"]["description"],
                "lifx": ha["known"]["lifx"]["description"],
+               "mqtt": ha["known"]["mqtt"]["description"],
                "switchbot_cloud": ha["known"]["switchbot_cloud"]["description"]})
     );
     assert_eq!(result["core"]["helper"], json!({}));
@@ -1443,6 +1569,7 @@ async fn the_dialog_lists_what_can_be_added() {
         json!({"component.esphome.title": "ESPHome",
                "component.hue.title": "Philips Hue",
                "component.lifx.title": "LIFX",
+               "component.mqtt.title": "MQTT",
                "component.switchbot_cloud.title": "SwitchBot Cloud"})
     );
     // The form's labels and errors, as the dialog asks for them.
@@ -1482,7 +1609,8 @@ async fn the_dialog_lists_what_can_be_added() {
     let reply = admin.call(&titles).await;
     assert_eq!(
         reply[0]["result"]["resources"],
-        json!({"component.esphome.title": "ESPHome", "component.hue.title": "Philips Hue", "component.lifx.title": "LIFX"})
+        json!({"component.esphome.title": "ESPHome", "component.hue.title": "Philips Hue",
+               "component.lifx.title": "LIFX", "component.mqtt.title": "MQTT"})
     );
     // Hue's dialog: HA's words, and `hars`'s own for a bridge it can't run.
     let hue = json!({"type": "frontend/get_translations", "language": "en",
@@ -1648,7 +1776,7 @@ async fn an_unwritable_store_is_said_where_the_user_tries() {
         send("GET", &format!("{}_handlers", super::FLOW), "")
             .await
             .2,
-        r#"["esphome","hue","lifx","switchbot_cloud"]"#
+        r#"["esphome","hue","lifx","mqtt","switchbot_cloud"]"#
     );
     let mut ws = Client::authed(&server, &admin).await;
     ws.send(json!({"id": 1, "type": "integration/descriptions"}))

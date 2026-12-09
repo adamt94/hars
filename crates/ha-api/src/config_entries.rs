@@ -198,7 +198,21 @@ fn result_json(views: &Views, result: FlowResult) -> Value {
             flow_id,
             handler,
             reason,
+            description_placeholders: _,
+            translation_domain: Some(translation_domain),
+        } => json!({
+            "type": "abort",
+            "flow_id": flow_id,
+            "handler": handler,
+            "reason": reason,
+            "translation_domain": translation_domain,
+        }),
+        FlowResult::Abort {
+            flow_id,
+            handler,
+            reason,
             description_placeholders,
+            translation_domain: None,
         } => json!({
             "type": "abort",
             "flow_id": flow_id,

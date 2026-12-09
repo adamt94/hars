@@ -87,5 +87,6 @@ pub(crate) const DESCRIPTIONS: &[(&str, &str, bool)] = &[
     ("esphome", r#"{"name":"ESPHome","integration_type":"device","config_flow":true,"iot_class":"local_push"}"#, false),
     ("hue", r#"{"integration_type":"hub","config_flow":true,"iot_class":"local_push","name":"Philips Hue"}"#, false),
     ("lifx", r#"{"name":"LIFX","integration_type":"device","config_flow":true,"iot_class":"local_polling"}"#, false),
+    ("mqtt", r#"{"integration_type":"service","config_flow":true,"iot_class":"local_push","name":"MQTT"}"#, false),
     ("switchbot_cloud", r#"{"integration_type":"hub","config_flow":true,"iot_class":"cloud_polling","name":"SwitchBot Cloud"}"#, false),
 ];

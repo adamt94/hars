@@ -31,6 +31,7 @@ pub static HANDLER: Handler = Handler {
     version: 1,
     minor_version: 1,
     steps: &["user", "pick_device"],
+    single_config_entry: false,
     new: || Box::new(LifxFlow::default()),
 };
 
