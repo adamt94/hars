@@ -2297,8 +2297,10 @@ async fn a_bare_turn_on_stages_nothing_to_write() {
 }
 
 /// The config flow's connection test (`try_connection`): what the broker
-/// gets, and replies that are not a `CONNACK` end it at once.
-#[tokio::test]
+/// gets, and replies that are not a `CONNACK` end it at once. On the
+/// simulated clock: it only moves when the test waits, so a probe that
+/// read on after a bad reply would reach its 1 s deadline.
+#[tokio::test(start_paused = true)]
 async fn the_connection_test_connects_as_paho() {
     // A broker that answers with `reply` and records the `CONNECT`.
     async fn probe(

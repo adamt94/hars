@@ -434,8 +434,9 @@ fn py_float(value: &Value) -> Option<f64> {
     match value {
         Value::Number(n) => n.as_f64(),
         Value::Bool(b) => Some(f64::from(u8::from(*b))),
-        // `float()` doesn't strip the separators U+001C..U+001F that
-        // `int()` does (HA's selector refuses `"\u001c1883"`).
+        // `float()` refuses the separators U+001C..U+001F around a number
+        // (HA's selector answers `"\u001c1883"` with "expected float"),
+        // which the shared parser strips.
         Value::String(s) if s.contains(|c| ('\x1c'..='\x1f').contains(&c)) => None,
         Value::String(s) => crate::num::py_float_str(s),
         _ => None,
