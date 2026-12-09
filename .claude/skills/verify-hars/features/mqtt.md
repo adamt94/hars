@@ -1,0 +1,44 @@
+# MQTT
+
+A user adds their MQTT broker from **Settings > Devices & services > Add
+integration > MQTT** by typing its address and port (and a user name and
+password if the broker wants them). `hars` tests the connection the way Home
+Assistant's `try_connection` does before it saves the entry, then connects,
+subscribes to the discovery prefix and creates the entities devices announce
+there (`sensor`, `binary_sensor`, `switch`, JSON-schema `light`). Only one
+broker can be added.
+
+## Sub-features
+
+- `mqtt-add-ui` adds a broker through the Add integration dialog; the entry shows on the MQTT page as loaded.
+- `mqtt-credentials` sends the typed user name and password in the test `CONNECT` and keeps them in the entry.
+- `mqtt-cannot-connect` shows `cannot_connect` when nothing listens or the broker refuses the credentials; the form then has no fields (Home Assistant's behaviour) and an empty submit brings them back.
+- `mqtt-advanced` shows the client id and keepalive after **Advanced options** is ticked, and stores them (no TLS or WebSocket fields: hars can't connect that way yet).
+- `mqtt-single` refuses a second MQTT flow with "Already configured. Only a single configuration possible."
+- `mqtt-discovery` creates an entity from a retained discovery message published to the broker after the entry is added.
+
+## How to get to it (user POV)
+
+- Settings > Devices & services (`/config/integrations/dashboard`) > `Add integration` > `MQTT`, then fill `Broker` and `Port` (and `Username`/`Password`), or tick `Advanced options` first.
+- Settings > Devices & services > `MQTT` to see or delete the entry.
+- Config flow HTTP endpoints `/api/config/config_entries/flow` and `/api/config/config_entries/flow/<flow_id>`.
+
+## Driving it with hars-verify
+
+Preconditions:
+
+- A fresh release run started with `$V up` and `$V doctor` OK. Then `eval "$($V env | grep -E '^(CONFIG|EVIDENCE)=')"`.
+- A local broker on `127.0.0.1:<port>`: run the `Broker` class from `scripts/vectors/mqtt.py` (or `Refusing` from `scripts/vectors/mqtt_flow.py` to refuse credentials) under a Python with paho-mqtt 2.1.0. Never point a run at a real broker.
+
+- **Add via UI.** Open `/config/integrations/dashboard` in `$V browser`, click `Add integration`, search/select `MQTT`, enter `127.0.0.1` and `<port>`, and submit. Capture screenshots before and after; the success dialog appears and `MQTT` is listed on `/config/integrations/dashboard`. `core.config_entries` holds an `mqtt` entry with `version: 2`, `minor_version: 1`, `data.protocol: "5"`.
+- **Credentials.** Repeat on a fresh run with a user name and password; the broker's log shows them in the test `CONNECT` followed by a `DISCONNECT`, then the client's own `CONNECT`.
+- **Cannot connect.** Submit a port nothing listens on: the dialog shows "Failed to connect" and no fields; press Submit once to get the fields back.
+- **Advanced.** Tick `Advanced options` and submit: `Client ID` and `Keep alive (seconds)` appear. Submit with a client id; the entry stores it.
+- **One broker.** With an entry added, start the flow again: it aborts with `single_instance_allowed`.
+- **Discovery.** Publish a retained `homeassistant/sensor/test/config` message to the broker and check `$V api GET /api/states/sensor.<name> --until <state>`.
+
+## Gotchas
+
+- The test connection uses a random 22-character client id unless one is given, keepalive 60 and no will, exactly as paho's defaults in HA's `try_connection`.
+- After a failed test the form really has no fields; that is Home Assistant 2026.6.1's behaviour, not a hars bug.
+- An `mqtt` entry with TLS or WebSocket settings (imported from HA) is not set up; the log says why.

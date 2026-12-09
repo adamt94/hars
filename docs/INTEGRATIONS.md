@@ -19,7 +19,7 @@ memory and wakeup cost is measured before it merges.
 | [Philips Hue](#philips-hue) | `hue` | Local, pushed by the bridge | The UI, or import |
 | [LIFX](#lifx) | `lifx` | Local, polled every 10 s | The UI, or import |
 | [SwitchBot Cloud](#switchbot-cloud) | `switchbot_cloud` | Cloud, polled every 600 s | The UI, or import |
-| [MQTT](#mqtt) | `mqtt` | Local, pushed by your broker | Import |
+| [MQTT](#mqtt) | `mqtt` | Local, pushed by your broker | The UI, or import |
 | [Tuya](#tuya) | `tuya` | Cloud, pushed over MQTT | Import only |
 | [Weather](#weather) | `met` | Cloud, fetched about once an hour | Onboarding |
 | [Sun](#sun) | `sun` | None, calculated | On by default |
@@ -333,7 +333,15 @@ the broker is gone.
 hars speaks MQTT 3.1, 3.1.1 and 5 over plain TCP. Like Home Assistant, it
 moves an entry to MQTT 5 if your broker takes it.
 
-Not yet: adding MQTT from the UI (it comes across in an import), TLS,
+To add your broker, go to **Settings > Devices & services > Add
+integration > MQTT** and type its address and port, and a user name and
+password if it asks for them. hars tests the connection before it saves
+the broker, as Home Assistant does. **Advanced options** sets the client
+id and keepalive. You can add one broker. If the test fails, the form comes
+back without its fields, as in Home Assistant: press **Submit** once to get
+them back.
+
+Not yet: TLS,
 WebSockets, client certificates, the other discovered entity types
 (covers, climate, fans and the rest, and lights with the default `basic`
 or the `template` schema: hars logs that it skipped them), MQTT triggers
@@ -419,7 +427,7 @@ New integrations and features:
 
 | Planned | What it brings |
 |---|---|
-| MQTT, what remains | Covers, climate, fans and the other MQTT discovery types, and `basic`/`template` lights, so all of Zigbee2MQTT's devices; MQTT triggers, TLS, adding MQTT from the UI |
+| MQTT, what remains | Covers, climate, fans and the other MQTT discovery types, and `basic`/`template` lights, so all of Zigbee2MQTT's devices; MQTT triggers, TLS, changing the broker's settings from the UI |
 | ESPHome, what remains | `climate`, `cover`, `fan`, `lock`, `media_player` and other entity types; user-defined services/events; Bluetooth proxy; Assist; reauth/reconfigure |
 | Helpers (`input_*`, `template`) | Toggles, numbers, and template entities |
 | To-do lists (`todo`) | Shopping and to-do lists |

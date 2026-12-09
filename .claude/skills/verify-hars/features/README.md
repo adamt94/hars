@@ -64,6 +64,7 @@ stable handles, required state, commands and observable proof.
 - [States and services](./states-and-services.md): entity states, service calls and live events, as dashboards and the phone app use them.
 - [Import from Home Assistant](./import.md): `hars import` of an HA 2026.6–2026.11 config folder, dry run first.
 - [ESPHome](./esphome.md): adding plaintext and Noise-encrypted ESPHome nodes from Settings, live entity states, service calls, disconnect/reconnect, restart persistence, and entry removal.
+- [MQTT](./mqtt.md): adding a broker from Settings (connection test, credentials, advanced options, one broker only) and discovered entities from it.
 
 Not mapped yet:
 
