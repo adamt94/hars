@@ -34,7 +34,7 @@ DOMAINS = set(
 )
 
 # What hars has a config flow for, or will next (docs/ROADMAP.md).
-FLOW_DOMAINS = {"esphome", "hue", "lifx", "switchbot_cloud"}
+FLOW_DOMAINS = {"esphome", "hue", "lifx", "mqtt", "switchbot_cloud"}
 
 
 def main(wheel):

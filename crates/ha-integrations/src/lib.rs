@@ -102,6 +102,9 @@ pub struct Endpoints {
     pub tuya: Option<String>,
     /// How ESPHome devices are dialed (`esphome::client::tcp()` in production).
     pub esphome: esphome::client::Dial,
+    /// How MQTT brokers are dialed (`mqtt::client::tcp()` in production):
+    /// by the config flow's test and by the entry's client.
+    pub mqtt: mqtt::client::Dial,
 }
 
 impl std::fmt::Debug for Endpoints {
@@ -127,6 +130,7 @@ impl Default for Endpoints {
             lifx: lifx::Where::default(),
             tuya: None,
             esphome: esphome::client::tcp(),
+            mqtt: mqtt::client::tcp(),
         }
     }
 }
@@ -276,13 +280,14 @@ pub(crate) fn spawn_mqtt(
     components: &Arc<components::Components>,
     entry: Map<String, Value>,
     store: Option<Arc<config_entries::ConfigEntries>>,
+    endpoints: &Endpoints,
     status: config_entries::Status,
 ) -> tokio::task::JoinHandle<()> {
     tokio::spawn(mqtt::run(
         components.clone(),
         entry,
         store,
-        mqtt::client::tcp(),
+        endpoints.mqtt.clone(),
         components.hass().setup_guard(),
         status,
     ))
@@ -456,7 +461,7 @@ pub fn start(
             None => config_entries::Status::none(),
         };
         tasks.push(Running::start(&entry_id, status, |status| {
-            spawn_mqtt(&components, entry, store.cloned(), status)
+            spawn_mqtt(&components, entry, store.cloned(), endpoints, status)
         }));
         running.extend(mqtt::COMPONENTS);
     }

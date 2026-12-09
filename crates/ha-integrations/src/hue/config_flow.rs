@@ -39,6 +39,7 @@ pub const HANDLER: Handler = Handler {
     version: 1,
     minor_version: 1,
     steps: &["user", "init", "manual", "link"],
+    single_config_entry: false,
     new: || Box::new(HueFlow::default()),
 };
 

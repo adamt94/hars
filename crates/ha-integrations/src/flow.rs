@@ -10,6 +10,17 @@
 //! integration and waits for the first setup attempt, as HA's `async_add`
 //! does before the flow's reply.
 //!
+//! An integration whose manifest has `single_config_entry` (`mqtt`) is
+//! refused a user's flow once it has an entry that isn't ignored
+//! (`single_instance_allowed`, translated by `homeassistant`), and the
+//! entry one of its flows makes ends its other flows, as in HA.
+//!
+//! Forms are `voluptuous` schemas as far as the flows need them: plain
+//! `str`, `int` ranges and `vol.In`, and HA's text, number, select and
+//! boolean selectors (with `description={"suggested_value": …}`), each
+//! serialized as `voluptuous_serialize` does and checked with HA's
+//! messages. A field's default is checked like a value sent.
+//!
 //! Where `hars` differs from HA, on purpose:
 //! - Only flows a user starts (source `user`). There is no discovery,
 //!   import, reauth, reconfigure, options or subentry flow yet.
@@ -76,6 +87,7 @@ pub const HANDLERS: &[&Handler] = &[
     &crate::esphome::config_flow::HANDLER,
     &crate::hue::config_flow::HANDLER,
     &crate::lifx::config_flow::HANDLER,
+    &crate::mqtt::config_flow::HANDLER,
     &switchbot_cloud::config_flow::HANDLER,
 ];
 
@@ -96,6 +108,10 @@ pub struct Handler {
     pub minor_version: u32,
     /// The steps it has (`async_step_<id>`); a flow starts at its source's.
     pub steps: &'static [&'static str],
+    /// The manifest's `single_config_entry`: a user's flow is refused
+    /// (`single_instance_allowed`) once the integration has an entry that
+    /// isn't ignored, and the entry one flow makes ends the others.
+    pub single_config_entry: bool,
     /// A new flow.
     pub new: fn() -> Box<dyn Flow>,
 }
@@ -253,6 +269,9 @@ impl Cx<'_> {
 pub enum DefaultVal {
     Str(Cow<'static, str>),
     Int(i64),
+    /// `default=None`: the field takes `None`, which its check then sees
+    /// (voluptuous checks a default like a value sent).
+    Null,
 }
 
 impl DefaultVal {
@@ -260,6 +279,7 @@ impl DefaultVal {
         match self {
             Self::Str(s) => Value::String(s.as_ref().to_owned()),
             Self::Int(n) => json!(n),
+            Self::Null => Value::Null,
         }
     }
 }
@@ -273,6 +293,9 @@ pub struct Field {
     pub kind: Kind,
     /// `vol.Optional(name, default=…)`: what a form sent without it gets.
     pub default: Option<DefaultVal>,
+    /// `description={"suggested_value": …}`: what the form shows filled in,
+    /// which a form sent without it doesn't get.
+    pub suggested: Option<Value>,
 }
 
 /// What a field accepts. A flow that needs a choice (`vol.In`) adds its
@@ -285,6 +308,153 @@ pub enum Kind {
     IntRange { min: i64, max: i64 },
     /// `vol.In({value: label, ...})`: one of the values, shown by label.
     Select(Vec<(String, String)>),
+    /// One of HA's selectors (`helpers/selector.py`).
+    Selector(Selector),
+}
+
+/// A selector, with the config HA serializes for it and its check.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Selector {
+    /// `TextSelector(type=text)`, or `type=password`.
+    Text { password: bool },
+    /// `NumberSelector(mode=box, …)`, and `vol.Coerce(int)` after it when
+    /// `int` (`vol.All(NumberSelector(…), vol.Coerce(int))`).
+    Number {
+        min: Option<f64>,
+        max: Option<f64>,
+        /// `None`: `step="any"`.
+        step: Option<f64>,
+        unit: Option<&'static str>,
+        int: bool,
+    },
+    /// `SelectSelector(options=[…], mode=dropdown)` of plain strings.
+    Select(&'static [&'static str]),
+    /// `BooleanSelector()`.
+    Boolean,
+}
+
+// `Eq` for `Field`: the numbers are a form's constants, never NaN.
+impl Eq for Selector {}
+
+impl Selector {
+    /// `Selector.serialize()`, and what `voluptuous_serialize` adds for a
+    /// `vol.Coerce(int)` after it.
+    fn json(&self, field: &mut Map<String, Value>) {
+        let config = match self {
+            Self::Text { password } => json!({"text": {
+                "type": if *password { "password" } else { "text" },
+                "multiline": false, "multiple": false}}),
+            Self::Number {
+                min,
+                max,
+                step,
+                unit,
+                int,
+            } => {
+                let mut c = Map::new();
+                c.insert("mode".into(), json!("box"));
+                if let Some(min) = min {
+                    c.insert("min".into(), json!(min));
+                }
+                if let Some(max) = max {
+                    c.insert("max".into(), json!(max));
+                }
+                c.insert("step".into(), step.map_or(json!("any"), |s| json!(s)));
+                if let Some(unit) = unit {
+                    c.insert("unit_of_measurement".into(), json!(unit));
+                }
+                if *int {
+                    field.insert("type".into(), json!("integer"));
+                }
+                json!({ "number": c })
+            }
+            Self::Select(options) => json!({"select": {
+                "options": options, "mode": "dropdown", "sort": false,
+                "custom_value": false, "multiple": false}}),
+            Self::Boolean => json!({"boolean": {}}),
+        };
+        field.insert("selector".into(), config);
+    }
+
+    /// `Selector.__call__` (and the `vol.Coerce(int)` after a number): the
+    /// value the step gets, or voluptuous's message.
+    fn check(&self, value: &Value) -> Result<Value, String> {
+        match self {
+            Self::Text { .. } => match value {
+                Value::String(_) => Ok(value.clone()),
+                _ => Err("expected str".into()),
+            },
+            Self::Boolean => Ok(Value::Bool(py_bool(value))),
+            Self::Select(options) => {
+                let Some(v) = value.as_str() else {
+                    return Err("expected str".into());
+                };
+                if options.contains(&v) {
+                    return Ok(value.clone());
+                }
+                Err(one_of(options.iter().copied()))
+            }
+            Self::Number { min, max, int, .. } => {
+                let x = py_float(value).ok_or("expected float")?;
+                if min.is_some_and(|min| x < min) {
+                    return Err(format!("Value {} is too small", ha_core::py::repr_float(x)));
+                }
+                if max.is_some_and(|max| x > max) {
+                    return Err(format!("Value {} is too large", ha_core::py::repr_float(x)));
+                }
+                if !*int {
+                    return Ok(json!(x));
+                }
+                // `int(x)`: towards zero. HA fails on NaN ("expected int")
+                // and crashes on an infinity; `hars` says "expected int".
+                if !x.is_finite() || x.abs() >= 9.2e18 {
+                    return Err("expected int".into());
+                }
+                Ok(json!(x.trunc() as i64))
+            }
+        }
+    }
+}
+
+/// Python's `bool(value)` (`vol.Coerce(bool)`), which never fails.
+pub(crate) fn py_bool(value: &Value) -> bool {
+    match value {
+        Value::Null => false,
+        Value::Bool(b) => *b,
+        Value::Number(n) => n.as_f64().is_some_and(|x| x != 0.0),
+        Value::String(s) => !s.is_empty(),
+        Value::Array(a) => !a.is_empty(),
+        Value::Object(o) => !o.is_empty(),
+    }
+}
+
+/// Python's `float(value)` for what JSON can send: a number, a bool, or a
+/// string as `float()` reads it. `None` where it raises.
+fn py_float(value: &Value) -> Option<f64> {
+    match value {
+        Value::Number(n) => n.as_f64(),
+        Value::Bool(b) => Some(f64::from(u8::from(*b))),
+        // `float()` doesn't strip the separators U+001C..U+001F that
+        // `int()` does (HA's selector refuses `"\u001c1883"`).
+        Value::String(s) if s.contains(|c| ('\x1c'..='\x1f').contains(&c)) => None,
+        Value::String(s) => crate::num::py_float_str(s),
+        _ => None,
+    }
+}
+
+/// `vol.In`'s message: the values sorted, as Python writes a list of
+/// strings.
+fn one_of<'a>(values: impl Iterator<Item = &'a str>) -> String {
+    let mut values: Vec<&str> = values.collect();
+    values.sort_unstable();
+    let mut list = String::new();
+    for (n, value) in values.iter().enumerate() {
+        if n > 0 {
+            list.push_str(", ");
+        }
+        ha_core::py::repr_str(&mut list, value);
+    }
+    format!("value must be one of [{list}]")
 }
 
 impl Field {
@@ -300,6 +470,35 @@ impl Field {
             required: true,
             kind,
             default: None,
+            suggested: None,
+        }
+    }
+
+    /// `vol.Required(name, default=default): selector`, `None` for
+    /// `default=None`.
+    pub fn required_selector(name: &'static str, selector: Selector, default: DefaultVal) -> Self {
+        Self {
+            name: Cow::Borrowed(name),
+            required: true,
+            kind: Kind::Selector(selector),
+            default: Some(default),
+            suggested: None,
+        }
+    }
+
+    /// `vol.Optional(name, description={"suggested_value": suggested})`
+    /// with a selector; `suggested` `None` for no description.
+    pub fn optional_selector(
+        name: &'static str,
+        selector: Selector,
+        suggested: Option<Value>,
+    ) -> Self {
+        Self {
+            name: Cow::Borrowed(name),
+            required: false,
+            kind: Kind::Selector(selector),
+            default: None,
+            suggested,
         }
     }
 
@@ -310,6 +509,7 @@ impl Field {
             required: false,
             kind: Kind::Str,
             default: Some(DefaultVal::Str(Cow::Borrowed(default))),
+            suggested: None,
         }
     }
 
@@ -320,6 +520,7 @@ impl Field {
             required: false,
             kind: Kind::IntRange { min, max },
             default: Some(DefaultVal::Int(default)),
+            suggested: None,
         }
     }
 
@@ -335,6 +536,13 @@ impl Field {
                 json!({"type": "select", "options": options, "name": self.name,
                        "required": self.required})
             }
+            Kind::Selector(selector) => {
+                let mut field = Map::new();
+                selector.json(&mut field);
+                field.insert("name".into(), json!(self.name));
+                field.insert("required".into(), json!(self.required));
+                Value::Object(field)
+            }
         };
         if !self.required {
             field["optional"] = json!(true);
@@ -342,12 +550,25 @@ impl Field {
         if let Some(default) = &self.default {
             field["default"] = default.to_value();
         }
+        if let Some(suggested) = &self.suggested {
+            field["description"] = json!({ "suggested_value": suggested });
+        }
         field
     }
 
-    /// The field's check of a value: its error message.
-    fn check(&self, value: &Value) -> Result<(), String> {
+    /// The field's check of a value: what the step gets (a selector's
+    /// conversion), or its error message.
+    fn check(&self, value: &Value) -> Result<Value, String> {
         match &self.kind {
+            Kind::Selector(selector) => selector.check(value),
+            _ => self.check_plain(value).map(|()| value.clone()),
+        }
+    }
+
+    /// [`Field::check`] of the kinds that take a value as it is.
+    fn check_plain(&self, value: &Value) -> Result<(), String> {
+        match &self.kind {
+            Kind::Selector(_) => Ok(()),
             Kind::Str if value.is_string() => Ok(()),
             Kind::Str => Err("expected str".into()),
             Kind::IntRange { min, max } => {
@@ -372,18 +593,7 @@ impl Field {
                 {
                     return Ok(());
                 }
-                // `vol.In`'s message: the values sorted, as Python
-                // writes a list of strings.
-                let mut values: Vec<&str> = options.iter().map(|(v, _)| v.as_str()).collect();
-                values.sort_unstable();
-                let mut list = String::new();
-                for (n, value) in values.iter().enumerate() {
-                    if n > 0 {
-                        list.push_str(", ");
-                    }
-                    ha_core::py::repr_str(&mut list, value);
-                }
-                Err(format!("value must be one of [{list}]"))
+                Err(one_of(options.iter().map(|(v, _)| v.as_str())))
             }
         }
     }
@@ -407,7 +617,7 @@ fn validate(
     for (key, value) in input {
         match schema.iter().find(|f| f.name.as_ref() == key) {
             Some(field) => match field.check(&value) {
-                Ok(()) => {
+                Ok(value) => {
                     values.insert(key, value);
                 }
                 Err(message) => {
@@ -422,7 +632,21 @@ fn validate(
             continue;
         }
         if let Some(default) = &field.default {
-            values.insert(field.name.as_ref().into(), default.to_value());
+            // A selector's default is checked like a value sent, as
+            // voluptuous does. The plain kinds' are taken as they are (a
+            // plugin's select may default to a value it doesn't list).
+            if !matches!(field.kind, Kind::Selector(_)) {
+                values.insert(field.name.as_ref().into(), default.to_value());
+                continue;
+            }
+            match field.check(&default.to_value()) {
+                Ok(value) => {
+                    values.insert(field.name.as_ref().into(), value);
+                }
+                Err(message) => {
+                    errors.insert(field.name.as_ref().into(), json!(message));
+                }
+            }
         } else if field.required {
             errors.insert(
                 field.name.as_ref().into(),
@@ -519,6 +743,10 @@ pub enum FlowResult {
         handler: Cow<'static, str>,
         reason: Cow<'static, str>,
         description_placeholders: Option<Map<String, Value>>,
+        /// Where the reason's translation is, when it isn't the
+        /// integration's: `homeassistant` for `single_instance_allowed`,
+        /// whose reply has this and no `description_placeholders`.
+        translation_domain: Option<&'static str>,
     },
 }
 
@@ -725,6 +953,14 @@ impl Manager {
             .collect()
     }
 
+    /// `async_has_entries(domain, include_ignore=False)`.
+    fn has_entry(&self, domain: &str) -> bool {
+        self.entries.list().unwrap_or_default().iter().any(|e| {
+            e.get("domain").and_then(Value::as_str) == Some(domain)
+                && !crate::config_entries::ignored(e)
+        })
+    }
+
     /// How many flows are in progress, whoever started them.
     pub fn in_progress(&self) -> usize {
         self.flows.lock().len()
@@ -792,8 +1028,18 @@ impl Manager {
         } else {
             return Err(Error::UnknownHandler);
         };
+        // An integration that allows one entry, and has it: the flow isn't
+        // started (a reconfigure flow is). Checked under the lock the entry
+        // is added under, so a flow is either refused here or ended there.
+        let single = source == SOURCE_USER
+            && HANDLERS
+                .iter()
+                .any(|h| h.domain == domain && h.single_config_entry);
         {
             let mut flows = self.flows.lock();
+            if single && self.has_entry(domain.as_ref()) {
+                return Ok(single_instance(flow_id, domain));
+            }
             // Forms nobody came back to, and the longest untouched if
             // there are still too many: checked here, when a flow starts,
             // so nothing has to wake for it.
@@ -924,6 +1170,7 @@ impl Manager {
                 handler: domain.clone(),
                 reason,
                 description_placeholders,
+                translation_domain: None,
             }
         };
         // Held from adding an entry until its task can be found and
@@ -981,6 +1228,26 @@ impl Manager {
             // `async_finish_flow`, as far as adding the entry, in one go so
             // two flows can't both add the same account.
             remove(&mut flows, i);
+            let single = HANDLERS
+                .iter()
+                .any(|h| h.domain == domain && h.single_config_entry);
+            if single {
+                if self.has_entry(domain.as_ref()) {
+                    return Ok(single_instance(flow_id.to_owned(), domain));
+                }
+                // The handler's other flows end: one entry is all there
+                // can be.
+                flows.retain(|p| {
+                    let other = p.domain == domain;
+                    if other {
+                        p.deleted.send_replace(true);
+                    }
+                    !other
+                });
+                if flows.is_empty() {
+                    *flows = Vec::new();
+                }
+            }
             let mut replaced = None;
             if let Some(unique_id) = &unique_id {
                 // An entry that is set up is found before an ignored one.
@@ -1127,6 +1394,22 @@ impl Manager {
                     crate::spawn_lifx(&self.components, entry.clone(), &self.endpoints, status)
                 }),
                 crate::lifx::COMPONENTS
+                    .iter()
+                    .copied()
+                    .map(Cow::Borrowed)
+                    .collect(),
+            ),
+            Some(crate::mqtt::DOMAIN) => (
+                Running::start_told(entry_id, status, attempted, |status| {
+                    crate::spawn_mqtt(
+                        &self.components,
+                        entry.clone(),
+                        Some(self.entries.clone()),
+                        &self.endpoints,
+                        status,
+                    )
+                }),
+                crate::mqtt::COMPONENTS
                     .iter()
                     .copied()
                     .map(Cow::Borrowed)
@@ -1407,6 +1690,18 @@ impl Manager {
 }
 
 /// Drop flow `i`; an empty list gives its memory back.
+/// `ConfigFlowResult(type=ABORT, reason="single_instance_allowed",
+/// translation_domain="homeassistant")`.
+fn single_instance(flow_id: String, handler: Cow<'static, str>) -> FlowResult {
+    FlowResult::Abort {
+        flow_id,
+        handler,
+        reason: Cow::Borrowed("single_instance_allowed"),
+        description_placeholders: None,
+        translation_domain: Some("homeassistant"),
+    }
+}
+
 fn remove(flows: &mut Vec<Progress>, i: usize) {
     flows.remove(i);
     if flows.is_empty() {

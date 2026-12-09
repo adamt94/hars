@@ -18,6 +18,7 @@ pub const HANDLER: Handler = Handler {
     version: 1,
     minor_version: 1,
     steps: &[SOURCE_USER],
+    single_config_entry: false,
     new: || Box::new(SwitchBotFlow),
 };
 

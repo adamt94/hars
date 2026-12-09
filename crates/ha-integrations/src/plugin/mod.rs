@@ -572,6 +572,7 @@ fn convert_field(f: PluginField) -> Field {
         default: f
             .default
             .map(|s| crate::flow::DefaultVal::Str(Cow::Owned(s))),
+        suggested: None,
     }
 }
 

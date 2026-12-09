@@ -2,7 +2,8 @@
 //! paho-mqtt 2.1.0: one client per entry over plain TCP (MQTT 3.1, 3.1.1
 //! and 5), HA's birth and will messages, discovery of `sensor`,
 //! `binary_sensor`, `switch` and JSON `light` entities (per component and
-//! per device), and the `mqtt.publish` action.
+//! per device), the `mqtt.publish` action, and the config flow that adds
+//! a broker from the UI ([`config_flow`]).
 //!
 //! - **The entry** ([`Config`]): `data` and `options` merged, as HA's
 //!   `entry.data | entry.options`. A version 1.1 entry has its options moved
@@ -31,7 +32,8 @@
 //! switches' and lights' commands sent, as UTF-8); YAML `mqtt:` entities;
 //! MQTT device triggers and tags; the `mqtt.dump` and `mqtt.reload`
 //! actions; the WebSocket commands (`mqtt/subscribe`, debug info); the
-//! config flow; the `subscribe` side of other integrations (HA subscribes
+//! options, reconfigure and MQTT device (subentry) flows; the `subscribe`
+//! side of other integrations (HA subscribes
 //! to the topics other integrations' manifests list, to start their config
 //! flows: `hars` has none of those flows and doesn't); restoring an
 //! `expire_after` sensor's last value across a restart; `last_reset`
@@ -40,6 +42,7 @@
 //! Deliberate differences are listed on [`client`].
 
 pub mod client;
+pub mod config_flow;
 pub mod discovery;
 pub mod entity;
 pub mod packet;
@@ -287,7 +290,14 @@ pub async fn run(
         .and_then(Value::as_str)
         .unwrap_or_default()
         .to_owned();
-    status.set(EntryState::SetupInProgress, None);
+    // A config flow's entry is in progress already: HA says so once.
+    let in_progress = status
+        .entry()
+        .and_then(|(entries, id)| entries.runtime(id))
+        .is_some_and(|r| r.state == EntryState::SetupInProgress);
+    if !in_progress {
+        status.set(EntryState::SetupInProgress, None);
+    }
     if let Some(entries) = &entries
         && let Some(migrated) = migrate(entries, &entry_id)
     {

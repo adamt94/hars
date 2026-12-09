@@ -2292,3 +2292,67 @@ async fn a_command_in_flight_does_not_bring_back_a_climate_that_failed_to_move()
         "the command wrote a state for an entity that was not added"
     );
 }
+
+/// A number selector reads what it is sent as Python's `float()` does
+/// (`vol.Coerce(float)`), then `vol.Coerce(int)` cuts it towards zero; a
+/// boolean selector takes anything, as `bool()` does; a field's default
+/// is checked like a value sent (HA's MQTT broker field: `None`, "expected
+/// str").
+#[test]
+fn selectors_check_as_voluptuous_does() {
+    let port = Field::required_selector(
+        "port",
+        Selector::Number {
+            min: Some(1.0),
+            max: Some(65535.0),
+            step: Some(1.0),
+            unit: None,
+            int: true,
+        },
+        DefaultVal::Int(1883),
+    );
+    for (sent, got) in [
+        (json!(1883.9), Ok(json!(1883))),
+        (json!(" 1_883 "), Ok(json!(1883))),
+        (json!("1e3"), Ok(json!(1000))),
+        (json!("١٨٨٣"), Ok(json!(1883))),
+        (json!("\u{1c}1883\u{1f}"), Err("expected float")),
+        (json!(true), Ok(json!(1))),
+        (json!("1__883"), Err("expected float")),
+        (json!("_1883"), Err("expected float")),
+        (json!("one"), Err("expected float")),
+        (json!(null), Err("expected float")),
+        (json!([]), Err("expected float")),
+        (json!("nan"), Err("expected int")),
+    ] {
+        assert_eq!(port.check(&sent), got.map_err(str::to_owned), "{sent}");
+    }
+    assert_eq!(
+        port.check(&json!("inf")),
+        Err("Value inf is too large".to_owned())
+    );
+    assert_eq!(
+        port.check(&json!(-0.5)),
+        Err("Value -0.5 is too small".to_owned())
+    );
+    let flag = Field::optional_selector("x", Selector::Boolean, None);
+    for (sent, got) in [
+        (json!(null), false),
+        (json!(0), false),
+        (json!(""), false),
+        (json!("false"), true),
+        (json!([0]), true),
+    ] {
+        assert_eq!(flag.check(&sent), Ok(json!(got)), "{sent}");
+    }
+    let broker = Field::required_selector(
+        "broker",
+        Selector::Text { password: false },
+        DefaultVal::Null,
+    );
+    let errors = validate(&[broker, port], Vec::new()).unwrap_err();
+    assert_eq!(
+        errors,
+        *json!({"broker": "expected str"}).as_object().unwrap()
+    );
+}

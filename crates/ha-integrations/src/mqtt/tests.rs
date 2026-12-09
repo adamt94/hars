@@ -2295,3 +2295,78 @@ async fn a_bare_turn_on_stages_nothing_to_write() {
     assert_eq!(state_of(&r.hass, "light.l").as_deref(), Some("unknown"));
     assert_eq!(reported(&r.hass), before);
 }
+
+/// The config flow's connection test (`try_connection`): what the broker
+/// gets, and replies that are not a `CONNACK` end it at once.
+#[tokio::test]
+async fn the_connection_test_connects_as_paho() {
+    // A broker that answers with `reply` and records the `CONNECT`.
+    async fn probe(
+        reply: &'static [u8],
+        version: packet::Version,
+        id: Option<&str>,
+    ) -> (bool, Vec<u8>) {
+        let (ours, mut theirs) = tokio::io::duplex(1 << 16);
+        let slot = Arc::new(Mutex::new(Some(ours)));
+        let dial: client::Dial = Arc::new(move |_, _| {
+            let s = slot.lock().take().unwrap();
+            Box::pin(async move { Ok(Box::new(s) as Box<dyn client::Stream>) })
+        });
+        let broker = tokio::spawn(async move {
+            let mut got = vec![0u8; 512];
+            let n = theirs.read(&mut got).await.unwrap();
+            got.truncate(n);
+            // A peer that keeps sending, as a misbehaving one could, and
+            // never closes: only the test's own checks can end it within
+            // the second it is given (its timeout is 5 s).
+            for _ in 0..1024 {
+                if theirs.write_all(reply).await.is_err() {
+                    return got;
+                }
+            }
+            tokio::time::sleep(Duration::from_secs(3)).await;
+            got
+        });
+        let probe = client::Probe {
+            broker: "127.0.0.1",
+            port: 1883,
+            version,
+            client_id: id,
+            username: None,
+            password: None,
+        };
+        let ok = tokio::time::timeout(
+            Duration::from_secs(1),
+            client::try_connection(&dial, &probe),
+        )
+        .await
+        .expect("the test ends before its own timeout");
+        (ok, broker.await.unwrap())
+    }
+    // A `CONNACK` that accepts.
+    let (ok, connect) = probe(&[0x20, 3, 0, 0, 0], packet::Version::V5, Some("me")).await;
+    assert!(ok);
+    assert_eq!(&connect[connect.len() - 4..], b"\x00\x02me");
+    // A remaining length longer than any packet: refused, not read on.
+    let (ok, _) = probe(
+        &[0x20, 0xff, 0xff, 0xff, 0xff, 0x7f],
+        packet::Version::V5,
+        None,
+    )
+    .await;
+    assert!(!ok);
+    // A packet that never ends within the bound.
+    let mut endless = vec![0x30, 0xff, 0xff, 0x7f];
+    endless.resize(256, 0);
+    let endless: &'static [u8] = endless.leak();
+    let (ok, _) = probe(endless, packet::Version::V311, None).await;
+    assert!(!ok);
+    // `""` on MQTT 3.1: paho makes a random id; on 3.1.1 it sends `""`.
+    let (_, connect) = probe(&[0x20, 2, 0, 0], packet::Version::V31, Some("")).await;
+    assert_eq!(
+        &connect[connect.len() - 24..connect.len() - 22],
+        b"\x00\x16"
+    );
+    let (_, connect) = probe(&[0x20, 2, 0, 0], packet::Version::V311, Some("")).await;
+    assert_eq!(&connect[connect.len() - 2..], b"\x00\x00");
+}

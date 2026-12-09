@@ -27,6 +27,7 @@ pub static HANDLER: Handler = Handler {
     version: 1,
     minor_version: 1,
     steps: &["user", "encryption_key", "authenticate"],
+    single_config_entry: false,
     new: || Box::new(EsphomeFlow::default()),
 };
 
@@ -76,6 +77,7 @@ impl EsphomeFlow {
                 required: true,
                 kind: Kind::Str,
                 default: Some(DefaultVal::Str(Cow::Owned(h.clone()))),
+                suggested: None,
             },
             None => Field::required_str("host"),
         };
