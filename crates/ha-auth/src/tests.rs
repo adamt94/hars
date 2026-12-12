@@ -682,6 +682,7 @@ fn profile_tokens_are_user_scoped_and_survive_restart_until_expiry_or_deletion()
         .unwrap();
     let access = auth
         .long_lived_access_token(&owner, "Example", None, 3650)
+        .unwrap()
         .unwrap();
     let id = auth
         .validate_access_token(&access, lan())
@@ -702,9 +703,10 @@ fn profile_tokens_are_user_scoped_and_survive_restart_until_expiry_or_deletion()
             .len(),
         1
     );
-    assert!(!auth.delete_refresh_token(&other, &id));
+    assert!(!auth.delete_refresh_token(&other, &id).unwrap());
     let short = auth
         .long_lived_access_token(&other, "Example", None, 1)
+        .unwrap()
         .unwrap();
     auth.save().unwrap();
     let auth = Auth::load_with_cost(&dir, sim.clock(), 4).unwrap();
@@ -714,12 +716,75 @@ fn profile_tokens_are_user_scoped_and_survive_restart_until_expiry_or_deletion()
     sim.jump_to(start() + SignedDuration::from_hours(100 * 24));
     let caller = auth.validate_access_token(&access, lan()).unwrap();
     assert_eq!(caller.user_id, owner.user_id);
-    assert!(auth.delete_refresh_token(&caller, &id));
+    assert!(auth.delete_refresh_token(&caller, &id).unwrap());
     assert!(
         auth.long_lived_access_token(&caller, "Example", None, 1)
+            .unwrap()
             .is_none()
     );
     auth.save().unwrap();
     let auth = Auth::load_with_cost(&dir, sim.clock(), 4).unwrap();
     assert!(auth.validate_access_token(&access, lan()).is_none());
+}
+
+#[test]
+fn profile_tokens_retry_failed_writes_and_reject_stale_sessions() {
+    let (auth, sim, dir) = setup("profile-retry");
+    let login = login(&auth);
+    let owner = auth
+        .validate_access_token(&login.access_token, lan())
+        .unwrap();
+    auth.save().unwrap();
+    let path = dir.join(".storage/auth");
+    let backup = dir.join("backup");
+    let fail_writes = || {
+        std::fs::rename(&path, &backup).unwrap();
+        std::fs::create_dir(&path).unwrap();
+    };
+    let restore = || {
+        std::fs::remove_dir(&path).unwrap();
+        std::fs::rename(&backup, &path).unwrap();
+    };
+    let create = || auth.long_lived_access_token(&owner, "Retry", None, 3650);
+    fail_writes();
+    assert!(create().is_err());
+    restore();
+    let access = create().unwrap().unwrap();
+    let caller = auth.validate_access_token(&access, lan()).unwrap();
+    let id = &caller.refresh_token_id;
+    fail_writes();
+    assert!(auth.delete_refresh_token(&owner, id).is_err());
+    restore();
+    assert!(auth.delete_refresh_token(&owner, id).unwrap());
+    assert!(
+        !auth
+            .delete_refresh_token(&caller, &owner.refresh_token_id)
+            .unwrap()
+    );
+    assert_eq!(auth.refresh_token_metadata(&caller), json!([]));
+    let access = create().unwrap().unwrap();
+    let current = auth.validate_access_token(&access, lan()).unwrap();
+    sim.jump_to(start() + SignedDuration::from_hours(100 * 24));
+    assert!(
+        !auth
+            .delete_refresh_token(&owner, &current.refresh_token_id)
+            .unwrap()
+    );
+    assert!(auth.validate_access_token(&access, lan()).is_some());
+}
+
+#[test]
+fn profile_tokens_omit_empty_names_and_icons() {
+    let (auth, _, _) = setup("profile-empty");
+    let owner = auth
+        .validate_access_token(&login(&auth).access_token, lan())
+        .unwrap();
+    for _ in 0..2 {
+        auth.long_lived_access_token(&owner, "", Some(""), 1)
+            .unwrap()
+            .unwrap();
+    }
+    let rows = auth.refresh_token_metadata(&owner);
+    assert_eq!(rows.as_array().unwrap().len(), 3);
+    assert!(rows[1]["client_name"].is_null() && rows[1]["client_icon"].is_null());
 }

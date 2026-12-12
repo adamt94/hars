@@ -801,35 +801,30 @@ impl Auth {
     /// `auth/__init__.py::async_create_refresh_token` for a long-lived
     /// access token. Check the session and unique name under the same lock
     /// as insertion, including when a revocation is still queued on the WS.
+    /// Blocking: publish the token only after its store write succeeds.
     pub fn long_lived_access_token(
         &self,
         caller: &Principal,
         name: &str,
         icon: Option<&str>,
         days: i64,
-    ) -> Option<String> {
+    ) -> std::io::Result<Option<String>> {
         const KIND: &str = "long_lived_access_token";
+        let _order = self.0.save_lock.lock();
         let mut s = self.0.state.lock();
         let now = self.0.clock.now();
-        let user = s.data.users.iter().find(|u| u.id == caller.user_id)?;
-        if !user.is_active
-            || user.system_generated
-            || !s.data.refresh_tokens.iter().any(|t| {
-                t.user_id == caller.user_id
-                    && t.id == caller.refresh_token_id
-                    && !expired(t, now.as_microsecond() as f64 / 1e6)
-            })
+        if !profile_session(&s, caller, now)
             || s.data.refresh_tokens.iter().any(|t| {
                 t.user_id == caller.user_id
                     && t.token_type.as_deref() == Some(KIND)
                     && t.client_name.as_deref() == Some(name)
             })
         {
-            return None;
+            return Ok(None);
         }
         // Python's timedelta day range, before conversion to seconds.
         if !(-999_999_999..=999_999_999).contains(&days) {
-            return None;
+            return Ok(None);
         }
         let lifetime = days * 86400;
         let idx = s.data.refresh_tokens.len();
@@ -837,8 +832,8 @@ impl Auth {
             id: uuid_hex(),
             user_id: caller.user_id.clone(),
             client_id: None,
-            client_name: Some(name.into()),
-            client_icon: icon.map(Into::into),
+            client_name: (!name.is_empty()).then(|| name.into()),
+            client_icon: icon.filter(|v| !v.is_empty()).map(Into::into),
             token_type: Some(KIND.into()),
             created_at: iso(now),
             access_token_expiration: lifetime as f64,
@@ -851,13 +846,26 @@ impl Auth {
             version: Some(HA_VERSION.into()),
             extra: Map::new(),
         });
-        Some(issue_access_token(&mut s, idx, None, now).0)
+        // Stage the row under the state lock, but never hold it across I/O.
+        // The save lock serializes this snapshot with every other writer.
+        let dirty = s.dirty;
+        let access = issue_access_token(&mut s, idx, None, now).0;
+        let snapshot = serde_json::to_value(&s.data);
+        let token = s.data.refresh_tokens.pop().expect("just pushed");
+        s.dirty = dirty;
+        drop(s);
+        self.0.auth_store.save(&snapshot?)?;
+        self.0.state.lock().data.refresh_tokens.push(token);
+        Ok(Some(access))
     }
 
     /// `components/auth/__init__.py::websocket_refresh_tokens`. Project
     /// public fields only: storage rows contain signing keys and secrets.
     pub fn refresh_token_metadata(&self, caller: &Principal) -> Value {
         let s = self.0.state.lock();
+        if !profile_session(&s, caller, self.0.clock.now()) {
+            return Value::Array(Vec::new());
+        }
         Value::Array(
             s.data
                 .refresh_tokens
@@ -887,26 +895,40 @@ impl Auth {
     }
 
     /// `websocket_delete_refresh_token` only looks in the caller's tokens.
-    pub fn delete_refresh_token(&self, caller: &Principal, id: &str) -> bool {
+    /// Blocking: a failed write leaves the row available for a retry.
+    pub fn delete_refresh_token(&self, caller: &Principal, id: &str) -> std::io::Result<bool> {
+        let _order = self.0.save_lock.lock();
         let mut s = self.0.state.lock();
-        let index = s
+        if !profile_session(&s, caller, self.0.clock.now()) {
+            return Ok(false);
+        }
+        let Some(index) = s
             .data
             .refresh_tokens
             .iter()
-            .position(|t| t.id == id && t.user_id == caller.user_id);
-        self.remove_token(&mut s, index)
+            .position(|t| t.id == id && t.user_id == caller.user_id)
+        else {
+            return Ok(false);
+        };
+        let token = s.data.refresh_tokens.remove(index);
+        let snapshot = serde_json::to_value(&s.data);
+        s.data.refresh_tokens.insert(index, token);
+        drop(s);
+        self.0.auth_store.save(&snapshot?)?;
+        let mut s = self.0.state.lock();
+        // A concurrent HTTP revocation can already have removed this row.
+        if let Some(index) = s.data.refresh_tokens.iter().position(|t| t.id == id) {
+            let token = s.data.refresh_tokens.remove(index);
+            let _ = self.0.revoked.send(token.id);
+        }
+        Ok(true)
     }
 
     /// `POST /auth/revoke`: drop a refresh token and with it every access
     /// token it issued. Unknown tokens are ignored.
     pub fn revoke(&self, refresh_token: &str) -> bool {
         let mut s = self.0.state.lock();
-        let index = find_by_token(&s.data.refresh_tokens, refresh_token);
-        self.remove_token(&mut s, index)
-    }
-
-    fn remove_token(&self, s: &mut State, index: Option<usize>) -> bool {
-        match index {
+        match find_by_token(&s.data.refresh_tokens, refresh_token) {
             Some(i) => {
                 let token = s.data.refresh_tokens.remove(i);
                 s.dirty |= DIRTY_AUTH;
@@ -1168,6 +1190,19 @@ fn issue_access_token(
     );
     s.dirty |= DIRTY_AUTH;
     (token, lifetime)
+}
+
+/// A revocation may be queued while a profile command is being handled.
+fn profile_session(s: &State, caller: &Principal, now: Timestamp) -> bool {
+    s.data
+        .users
+        .iter()
+        .any(|u| u.id == caller.user_id && u.is_active && !u.system_generated)
+        && s.data.refresh_tokens.iter().any(|t| {
+            t.user_id == caller.user_id
+                && t.id == caller.refresh_token_id
+                && !expired(t, now.as_microsecond() as f64 / 1e6)
+        })
 }
 
 /// Constant-time over every token, like HA's `hmac.compare_digest` loop.

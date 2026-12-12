@@ -57,7 +57,9 @@ async def main():
                 await ws.send_json({"type": "auth", "access_token": token})
                 assert (await ws.receive_json())["type"] == "auth_ok"
                 for i, command in enumerate([create, create, listing, delete, delete,
-                                             dict(create, lifespan="bad")], 1):
+                                             dict(create, lifespan="bad"),
+                                             dict(create, client_name=1, lifespan="bad"),
+                                             dict(create, lifespan=2**63)], 1):
                     msg = dict(command, id=i)
                     sent = dict(msg, refresh_token_id=target) if command == delete else msg
                     await ws.send_json(sent)
@@ -71,7 +73,7 @@ async def main():
                         target = row["id"]
                         row.update(id="<id>", created_at="<time>", last_used_at="<time>")
                         reply["result"] = [row]
-                    elif command == create:
+                    elif command["type"] == create["type"]:
                         assert not reply["success"]
                     steps.append({"input": msg, "reply": reply})
         await hass.async_stop(force=True)
