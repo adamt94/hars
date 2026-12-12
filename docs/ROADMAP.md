@@ -476,6 +476,8 @@ ids, addresses, names and coordinates replaced with fake ones
       `variables`, `if`, `repeat` and other actions
 
 ### M4: Integrations (binary and RSS cost recorded in `docs/perf/RESULTS.md` as each lands)
+- [x] Optional `tplink` feature for the Tapo P110M. Local discovery, TPAP
+      login, relay control and power, daily and monthly energy readings.
 - [x] `sun` (solar elevation/azimuth + `sensor.sun_next_*`, HA-matched maths:
       a port of astral 2.2 that matches HA to the microsecond on 231 event
       times), `person`, `zone.home`; started from `core.config_entries`

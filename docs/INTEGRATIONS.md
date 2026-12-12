@@ -22,6 +22,7 @@ using it.
 |---|---|---|---|
 | [ESPHome](#esphome) | `esphome` | Local, pushed over TCP (plaintext or Noise) | The UI, or import |
 | [Philips Hue](#philips-hue) | `hue` | Local, pushed by the bridge | The UI, or import |
+| [TP-Link Smart Home](#tp-link-smart-home) | `tplink` | Local, polled every 5 s | The UI with the `tplink` build feature |
 | [LIFX](#lifx) | `lifx` | Local, polled every 10 s | The UI, or import |
 | [SwitchBot Cloud](#switchbot-cloud) | `switchbot_cloud` | Cloud, polled every 600 s | The UI, or import |
 | [MQTT](#mqtt) | `mqtt` | Local, pushed by your broker | The UI, or import |
@@ -41,7 +42,7 @@ An integration reaches hars in one of four ways:
 
 - **The UI.** Open **Settings > Devices & services**, choose **Add
   integration**, and pick the integration. Today the list holds ESPHome,
-  Philips Hue, LIFX and SwitchBot Cloud. hars checks what you type before it saves
+  Philips Hue, LIFX, MQTT and SwitchBot Cloud. Builds with the `tplink` feature also offer TP-Link Smart Home. hars checks what you type before it saves
   anything, starts the integration at once, and shows the devices that it
   found. In that last step you can give each device an area, or make a new
   area there, and give it a name. A device that you
@@ -196,6 +197,29 @@ Not yet:
   say). Home Assistant opens the link dialog by itself; in hars, delete the
   entry and add the bridge again.
 - Options (Home Assistant's **Configure** button for a bridge).
+
+### TP-Link Smart Home
+
+Build with `cargo build --release --locked -p ha-server --features tplink`.
+Keep that feature enabled when upgrading. It adds a native Rust client for
+Tapo P110M plugs including firmware that uses TPAP. Home Assistant 2026.6.1's
+python-kasa 0.10.2 cannot authenticate that protocol.
+
+In **Settings > Devices & services > Add integration**, choose **TP-Link
+Smart Home**. Leave the host empty to discover plugs on the local subnet,
+or enter a private IPv4 address. Allow UDP port 20002 for discovery in
+either case. Choose the plug and enter the case-sensitive TP-Link ID
+and password used in Tapo. Use a trusted connection to hars for setup.
+The switch controls the relay. Sensors show current power in W and today's
+and this month's consumption in kWh. Discovery runs during setup and
+after a connection failure. No discovery listener runs while idle.
+
+TPAP needs the account credentials again after a restart. Each entry
+references a separate plaintext file under `.storage/tplink.*` (mode
+0600 on Unix). Protect the config directory and its backups. Removing
+the entry removes its file. To change credentials, remove and add the
+plug again. Existing HA credential hashes, other TP-Link models, Matter
+commissioning and cloud control are outside this implementation.
 
 ### LIFX
 

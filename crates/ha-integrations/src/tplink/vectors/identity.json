@@ -1,0 +1,10 @@
+{
+  "mac": "02:00:00:00:00:aa",
+  "device_id": "plug001",
+  "entities": {
+    "state": "plug001",
+    "current_consumption": "plug001_current_power_w",
+    "consumption_today": "plug001_today_energy_kwh",
+    "consumption_this_month": "plug001_consumption_this_month"
+  }
+}

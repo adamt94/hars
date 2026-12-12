@@ -31,6 +31,8 @@ pub(crate) mod sensor;
 pub mod sun;
 pub mod switch;
 pub mod switchbot_cloud;
+#[cfg(feature = "tplink")]
+mod tplink;
 pub mod tuya;
 pub mod vacuum;
 pub mod weather;
@@ -48,6 +50,8 @@ pub const SUPPORTED: &[&str] = &[
     switchbot_cloud::DOMAIN,
     lifx::DOMAIN,
     mqtt::DOMAIN,
+    #[cfg(feature = "tplink")]
+    tplink::DOMAIN,
     tuya::DOMAIN,
     esphome::DOMAIN,
 ];
@@ -441,6 +445,18 @@ pub fn start(
             spawn_lifx(&components, entry, endpoints, status)
         }));
         running.extend(lifx::COMPONENTS);
+    }
+    #[cfg(feature = "tplink")]
+    for entry in enabled(tplink::DOMAIN).cloned().collect::<Vec<_>>() {
+        let entry_id = field(&entry, "entry_id").unwrap_or_default();
+        let status = match store {
+            Some(store) => config_entries::Status::new(store.clone(), &entry_id),
+            None => config_entries::Status::none(),
+        };
+        tasks.push(Running::start(&entry_id, status, |status| {
+            tplink::spawn(&components, entry, status)
+        }));
+        running.extend(tplink::COMPONENTS);
     }
     for entry in enabled(tuya::DOMAIN).cloned().collect::<Vec<_>>() {
         let entry_id = field(&entry, "entry_id").unwrap_or_default();

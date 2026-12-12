@@ -89,6 +89,8 @@ pub const HANDLERS: &[&Handler] = &[
     &crate::lifx::config_flow::HANDLER,
     &crate::mqtt::config_flow::HANDLER,
     &switchbot_cloud::config_flow::HANDLER,
+    #[cfg(feature = "tplink")]
+    &crate::tplink::config_flow::HANDLER,
 ];
 
 /// `SOURCE_USER`.
@@ -134,7 +136,9 @@ pub struct Cx<'a> {
     pub hass: &'a Hass,
     /// Where the integrations' services are.
     pub endpoints: &'a Endpoints,
-    entries: &'a ConfigEntries,
+    pub(crate) entries: &'a ConfigEntries,
+    #[cfg(feature = "tplink")]
+    pub(crate) pending_secret: &'a mut Option<crate::tplink::Pending>,
     domain: &'a str,
     unique_id: &'a mut Option<String>,
     /// An entry to reload once the step has answered
@@ -1141,6 +1145,8 @@ impl Manager {
             (Input::Answer(input), None) => Some(input.into_iter().collect()),
             (Input::Show, _) => None,
         };
+        #[cfg(feature = "tplink")]
+        let mut pending_secret = None;
         let mut reload = None;
         let step = {
             let mut cx = Cx {
@@ -1150,6 +1156,8 @@ impl Manager {
                 domain: domain.as_ref(),
                 unique_id: &mut unique_id,
                 reload: &mut reload,
+                #[cfg(feature = "tplink")]
+                pending_secret: &mut pending_secret,
             };
             // A flow deleted while its step runs: the step ends there, as
             // its reply would be `UnknownFlow` anyway. (HA lets the step run
@@ -1284,6 +1292,10 @@ impl Manager {
             entry.insert("version".into(), json!(version));
             entry.insert("minor_version".into(), json!(minor_version));
             self.entries.add_tracked(entry.clone());
+            #[cfg(feature = "tplink")]
+            if let Some(secret) = pending_secret {
+                secret.commit()
+            }
             (title, entry, replaced)
         };
         let entry_id = entry
@@ -1395,6 +1407,17 @@ impl Manager {
                     crate::spawn_lifx(&self.components, entry.clone(), &self.endpoints, status)
                 }),
                 crate::lifx::COMPONENTS
+                    .iter()
+                    .copied()
+                    .map(Cow::Borrowed)
+                    .collect(),
+            ),
+            #[cfg(feature = "tplink")]
+            Some(crate::tplink::DOMAIN) => (
+                Running::start_told(entry_id, status, attempted, |status| {
+                    crate::tplink::spawn(&self.components, entry.clone(), status)
+                }),
+                crate::tplink::COMPONENTS
                     .iter()
                     .copied()
                     .map(Cow::Borrowed)
@@ -1656,6 +1679,10 @@ impl Manager {
         }
         self.entries.remove(entry_id);
         self.save(false).await;
+        #[cfg(feature = "tplink")]
+        if entry["domain"] == crate::tplink::DOMAIN {
+            crate::tplink::forget(&self.entries, &entry).await;
+        }
         Some(!(unloads || disabled))
     }
 

@@ -84,6 +84,8 @@ const BUILTIN_DOMAINS: &[&str] = &[
     "switch",
     "switchbot_cloud",
     "system_log",
+    #[cfg(feature = "tplink")]
+    "tplink",
     "vacuum",
     "weather",
     "websocket_api",
@@ -625,8 +627,8 @@ mod tests {
     #[test]
     fn validates_domains_and_paths() {
         assert!(
-            sample_manifest("tplink", "bin/tplink")
-                .validate(Some("tplink"))
+            sample_manifest("sample_plug", "bin/sample_plug")
+                .validate(Some("sample_plug"))
                 .is_ok()
         );
         // Built-in domain collision rejected.
@@ -648,18 +650,18 @@ mod tests {
         );
         // Command colliding with manifest or metadata files is rejected.
         assert!(
-            sample_manifest("tplink", "plugin.json")
-                .validate(Some("tplink"))
+            sample_manifest("sample_plug", "plugin.json")
+                .validate(Some("sample_plug"))
                 .is_err()
         );
         assert!(
-            sample_manifest("tplink", "./plugin.json")
-                .validate(Some("tplink"))
+            sample_manifest("sample_plug", "./plugin.json")
+                .validate(Some("sample_plug"))
                 .is_err()
         );
         assert!(
-            sample_manifest("tplink", "translations/en.json")
-                .validate(Some("tplink"))
+            sample_manifest("sample_plug", "translations/en.json")
+                .validate(Some("sample_plug"))
                 .is_err()
         );
         // Invalid domain characters rejected.
@@ -676,36 +678,37 @@ mod tests {
         );
         // Directory name mismatch rejected.
         assert!(
-            sample_manifest("tplink", "bin/tplink")
+            sample_manifest("sample_plug", "bin/sample_plug")
                 .validate(Some("other"))
                 .is_err()
         );
         // Path traversal and absolute paths rejected.
         assert!(
-            sample_manifest("tplink", "../outside")
-                .validate(Some("tplink"))
+            sample_manifest("sample_plug", "../outside")
+                .validate(Some("sample_plug"))
                 .is_err()
         );
         assert!(
-            sample_manifest("tplink", "/usr/bin/sh")
-                .validate(Some("tplink"))
+            sample_manifest("sample_plug", "/usr/bin/sh")
+                .validate(Some("sample_plug"))
                 .is_err()
         );
         // Unsupported entity domain rejected.
-        let mut bad_cap = sample_manifest("tplink", "bin/tplink");
+        let mut bad_cap = sample_manifest("sample_plug", "bin/sample_plug");
         bad_cap.capabilities.entity_domains.push("camera".into());
-        assert!(bad_cap.validate(Some("tplink")).is_err());
+        assert!(bad_cap.validate(Some("sample_plug")).is_err());
     }
 
     #[test]
     fn loads_manifest_translations_icons_and_brand_image() {
         let dir = std::env::temp_dir().join(format!("hars-plugin-manifest-{}", std::process::id()));
-        let plugin_dir = dir.join("tplink");
+        let plugin_dir = dir.join("sample_plug");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(plugin_dir.join("translations")).unwrap();
         std::fs::write(
             plugin_dir.join("plugin.json"),
-            serde_json::to_string_pretty(&sample_manifest("tplink", "bin/tplink")).unwrap(),
+            serde_json::to_string_pretty(&sample_manifest("sample_plug", "bin/sample_plug"))
+                .unwrap(),
         )
         .unwrap();
         std::fs::write(
@@ -714,7 +717,7 @@ mod tests {
                 "config": {
                     "step": {
                         "user": {
-                            "title": "Connect TP-Link",
+                            "title": "Connect Sample Plug",
                             "data": { "host": "Host" }
                         }
                     },
@@ -732,12 +735,12 @@ mod tests {
         std::fs::write(plugin_dir.join("icon.png"), b"PNGDATA").unwrap();
 
         let loaded = InstalledPlugin::load(&plugin_dir).unwrap();
-        assert_eq!(loaded.domain(), "tplink");
+        assert_eq!(loaded.domain(), "sample_plug");
         assert!(loaded.allows_entity_domain("switch"));
         assert!(!loaded.allows_entity_domain("light"));
 
         let manifest: Value = serde_json::from_str(&loaded.manifest_json()).unwrap();
-        assert_eq!(manifest["domain"], "tplink");
+        assert_eq!(manifest["domain"], "sample_plug");
         assert_eq!(manifest["is_built_in"], false);
 
         let desc: Value = serde_json::from_str(&loaded.description_json()).unwrap();
@@ -753,16 +756,19 @@ mod tests {
             loaded.translations_for("title").unwrap()
         ))
         .unwrap();
-        assert_eq!(title["component.tplink.title"], "Sample Plug");
+        assert_eq!(title["component.sample_plug.title"], "Sample Plug");
 
         let cfg: Value = serde_json::from_str(&format!(
             "{{{}}}",
             loaded.translations_for("config").unwrap()
         ))
         .unwrap();
-        assert_eq!(cfg["component.tplink.config.step.user.data.host"], "Host");
         assert_eq!(
-            cfg["component.tplink.config.error.cannot_connect"],
+            cfg["component.sample_plug.config.step.user.data.host"],
+            "Host"
+        );
+        assert_eq!(
+            cfg["component.sample_plug.config.error.cannot_connect"],
             "Cannot connect"
         );
 

@@ -737,3 +737,19 @@ ESPHome node with 14 entities across all 7 platforms and a sub-device):
 |---|---|---|---|
 | branch (no `esphome` entry) | 4.52 MiB | 0 (10 ms resolution) | 0 |
 | branch (connected, 14 entities) | 8.70 MiB | 0 (10 ms resolution) | 29 |
+
+### Optional TP-Link P110M, 2026-12-12
+
+Apple silicon, macOS, release builds from the same checkout. The baseline
+at `7856b1f` was 11,956,064 bytes. The P110M build at `c5a408d` with
+`cargo build --release --locked -p ha-server --features tplink` was
+15,187,904 bytes (+3,231,840). The Tapo client and its dependencies are
+therefore opt-in. Default builds omit the client.
+
+An isolated `hars-verify` instance with the frontend disabled and one
+physical P110M read the relay, watts and two energy totals before and
+after a 60 s quiet window. After 15 s warm-up, macOS `ps -o rss,time`
+reported 16,784 KiB RSS and 0.28 s cumulative CPU. At the end it reported
+12,048 KiB and 0.28 s. CPU changes below 0.01 s are unresolved. These
+are macOS observations only. The Linux Docker gate covers the default
+build and does not measure a physical plug.

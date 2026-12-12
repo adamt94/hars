@@ -42,7 +42,7 @@ def packages():
     """Every registry package cargo resolves, sorted by name and version."""
     meta = json.loads(
         subprocess.run(
-            ["cargo", "metadata", "--format-version", "1", "--locked"],
+            ["cargo", "metadata", "--all-features", "--format-version", "1", "--locked"],
             cwd=ROOT,
             check=True,
             capture_output=True,
