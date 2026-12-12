@@ -139,7 +139,13 @@ fn a_cancelled_flow_does_not_keep_credentials() {
         .unwrap();
         let path = secret_path(&entries, &key).unwrap();
         assert!(path.exists());
-        drop(pending);
+        // Keep the request alive until the runtime cancels its tasks.
+        tokio::spawn(async move {
+            let _pending = pending;
+            std::future::pending::<()>().await;
+        });
+        tokio::task::yield_now().await;
+        assert!(path.exists());
         path
     });
     // Shutdown joins blocking jobs, including the cancelled write's cleanup.
