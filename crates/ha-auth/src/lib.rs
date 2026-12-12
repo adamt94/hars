@@ -798,6 +798,28 @@ impl Auth {
         })
     }
 
+    /// Called with the save lock held. As in `save`, a staged owner must
+    /// never reach disk before the provider containing their password.
+    fn save_profile_snapshot(
+        &self,
+        state: parking_lot::MutexGuard<'_, State>,
+        snapshot: Value,
+    ) -> std::io::Result<()> {
+        let provider =
+            (state.dirty & DIRTY_PROVIDER != 0).then(|| serde_json::to_value(&state.provider));
+        drop(state);
+        if let Some(data) = provider {
+            self.0.provider_store.save(&data?)?;
+        }
+        if let Some(error) = self.0.auth_store.save_with_sync_status(&snapshot)? {
+            // The replacement is already visible. Publish the same change
+            // in memory and retry durability at the next save.
+            tracing::error!("syncing auth directory after token change: {error}");
+            self.0.state.lock().dirty |= DIRTY_AUTH;
+        }
+        Ok(())
+    }
+
     /// `auth/__init__.py::async_create_refresh_token` for a long-lived
     /// access token. Check the session and unique name under the same lock
     /// as insertion, including when a revocation is still queued on the WS.
@@ -814,6 +836,10 @@ impl Auth {
         let mut s = self.0.state.lock();
         let now = self.0.clock.now();
         if !profile_session(&s, caller, now)
+            || s.data
+                .users
+                .iter()
+                .any(|u| u.id == caller.user_id && u.system_generated)
             || s.data.refresh_tokens.iter().any(|t| {
                 t.user_id == caller.user_id
                     && t.token_type.as_deref() == Some(KIND)
@@ -853,8 +879,7 @@ impl Auth {
         let snapshot = serde_json::to_value(&s.data);
         let token = s.data.refresh_tokens.pop().expect("just pushed");
         s.dirty = dirty;
-        drop(s);
-        self.0.auth_store.save(&snapshot?)?;
+        self.save_profile_snapshot(s, snapshot?)?;
         self.0.state.lock().data.refresh_tokens.push(token);
         Ok(Some(access))
     }
@@ -913,8 +938,7 @@ impl Auth {
         let token = s.data.refresh_tokens.remove(index);
         let snapshot = serde_json::to_value(&s.data);
         s.data.refresh_tokens.insert(index, token);
-        drop(s);
-        self.0.auth_store.save(&snapshot?)?;
+        self.save_profile_snapshot(s, snapshot?)?;
         let mut s = self.0.state.lock();
         // A concurrent HTTP revocation can already have removed this row.
         if let Some(index) = s.data.refresh_tokens.iter().position(|t| t.id == id) {
@@ -1197,7 +1221,7 @@ fn profile_session(s: &State, caller: &Principal, now: Timestamp) -> bool {
     s.data
         .users
         .iter()
-        .any(|u| u.id == caller.user_id && u.is_active && !u.system_generated)
+        .any(|u| u.id == caller.user_id && u.is_active)
         && s.data.refresh_tokens.iter().any(|t| {
             t.user_id == caller.user_id
                 && t.id == caller.refresh_token_id

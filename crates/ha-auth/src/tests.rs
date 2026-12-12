@@ -788,3 +788,34 @@ fn profile_tokens_omit_empty_names_and_icons() {
     assert_eq!(rows.as_array().unwrap().len(), 3);
     assert!(rows[1]["client_name"].is_null() && rows[1]["client_icon"].is_null());
 }
+
+#[test]
+fn profile_tokens_save_passwords_first_and_allow_system_session_management() {
+    let (auth, _, dir) = setup("profile-provider");
+    let owner = auth
+        .validate_access_token(&login(&auth).access_token, lan())
+        .unwrap();
+    let path = dir.join(".storage/auth_provider.homeassistant");
+    std::fs::create_dir_all(&path).unwrap();
+    assert!(
+        auth.long_lived_access_token(&owner, "Example", None, 1)
+            .is_err()
+    );
+    assert!(!dir.join(".storage/auth").exists());
+    std::fs::remove_dir(path).unwrap();
+    auth.0.state.lock().data.users[0].system_generated = true;
+    assert!(
+        auth.long_lived_access_token(&owner, "Example", None, 1)
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(
+        auth.refresh_token_metadata(&owner)[0]["id"],
+        owner.refresh_token_id
+    );
+    assert!(
+        auth.delete_refresh_token(&owner, &owner.refresh_token_id)
+            .unwrap()
+    );
+    assert!(dir.join(".storage/auth_provider.homeassistant").is_file());
+}

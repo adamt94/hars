@@ -20,7 +20,15 @@ pub(super) fn dispatch(
 }
 
 fn create(conn: &mut Conn, id: u64, msg: &Map<String, Value>) -> Result<(), Invalid> {
-    let keys = only_keys(msg, &["client_name", "client_icon", "lifespan"]);
+    let extra = msg
+        .keys()
+        .filter(|k| {
+            !matches!(
+                k.as_str(),
+                "id" | "type" | "client_name" | "client_icon" | "lifespan"
+            )
+        })
+        .map(|k| format!("extra keys not allowed @ data['{k}']"));
     let name = required_str(msg, "client_name");
     let icon = msg
         .get("client_icon")
@@ -32,14 +40,15 @@ fn create(conn: &mut Conn, id: u64, msg: &Map<String, Value>) -> Result<(), Inva
         Some(v) if v.is_u64() || v.is_i64() => Ok(v.as_i64().unwrap_or(i64::MAX)),
         Some(_) => Err("expected int for dictionary value @ data['lifespan']".to_owned()),
     };
-    let (Ok(()), Ok(name), Ok(icon), Ok(days)) = (&keys, &name, &icon, &days) else {
-        return Err([keys.err(), name.err(), icon.err(), days.err()]
+    if extra.clone().next().is_some() || name.is_err() || icon.is_err() || days.is_err() {
+        return Err([name.err(), icon.err(), days.err()]
             .into_iter()
             .flatten()
+            .chain(extra)
             .collect::<Vec<_>>()
             .join("\n"));
     };
-    let (name, icon, days) = (name.to_string(), icon.map(str::to_owned), *days);
+    let (name, icon, days) = (name?.to_owned(), icon?.map(str::to_owned), days?);
     save(
         conn,
         id,

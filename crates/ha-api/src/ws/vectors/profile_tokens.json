@@ -140,5 +140,25 @@
         "message": "Unknown error"
       }
     }
+  },
+  {
+    "input": {
+      "type": "auth/long_lived_access_token",
+      "client_name": "Example",
+      "client_icon": "mdi:home",
+      "lifespan": 3650,
+      "foo": 1,
+      "bar": 2,
+      "id": 9
+    },
+    "reply": {
+      "id": 9,
+      "type": "result",
+      "success": false,
+      "error": {
+        "code": "invalid_format",
+        "message": "extra keys not allowed @ data['bar']. Got 2\nextra keys not allowed @ data['foo']. Got 1"
+      }
+    }
   }
 ]

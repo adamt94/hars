@@ -59,7 +59,8 @@ async def main():
                 for i, command in enumerate([create, create, listing, delete, delete,
                                              dict(create, lifespan="bad"),
                                              dict(create, client_name=1, lifespan="bad"),
-                                             dict(create, lifespan=2**63)], 1):
+                                             dict(create, lifespan=2**63),
+                                             dict(create, foo=1, bar=2)], 1):
                     msg = dict(command, id=i)
                     sent = dict(msg, refresh_token_id=target) if command == delete else msg
                     await ws.send_json(sent)
