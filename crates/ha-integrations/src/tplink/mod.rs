@@ -35,21 +35,13 @@ fn secret_path(entries: &ConfigEntries, key: &str) -> Option<PathBuf> {
     Some(entries.secret_dir.as_ref()?.join(format!("tplink.{key}")))
 }
 
-// A cancelled request can outlive its blocking write. Carry the guard
-// from that write to the instant the manager admits the unique entry.
-pub(crate) struct Pending(Option<PathBuf>);
+// Only the manager admitting the unique entry commits this write. The
+// original worker removes the file on cancellation, even during shutdown
+// when the runtime would reject a newly spawned cleanup job.
+pub(crate) struct Pending(oneshot::Sender<()>);
 impl Pending {
-    pub(crate) fn commit(mut self) {
-        self.0 = None
-    }
-}
-impl Drop for Pending {
-    fn drop(&mut self) {
-        if let Some(path) = self.0.take() {
-            tokio::task::spawn_blocking(move || {
-                let _ = std::fs::remove_file(path);
-            });
-        }
+    pub(crate) fn commit(self) {
+        let _ = self.0.send(());
     }
 }
 
@@ -58,7 +50,9 @@ impl Drop for Pending {
 async fn save(entries: &ConfigEntries, credentials: Credentials) -> Option<(String, Pending)> {
     let key = format!("{:032x}", rand::random::<u128>());
     let path = secret_path(entries, &key)?;
+    let (written, ready) = oneshot::channel();
     tokio::task::spawn_blocking(move || {
+        let bytes = serde_json::to_vec(&credentials).ok()?;
         let mut options = std::fs::OpenOptions::new();
         options.write(true).create_new(true);
         #[cfg(unix)]
@@ -67,18 +61,20 @@ async fn save(entries: &ConfigEntries, credentials: Credentials) -> Option<(Stri
             options.mode(0o600);
         }
         let mut file = options.open(&path).ok()?;
+        let (commit, committed) = oneshot::channel();
         if file
-            .write_all(&serde_json::to_vec(&credentials).ok()?)
+            .write_all(&bytes)
             .and_then(|()| file.sync_all())
             .is_err()
+            || written.send(Pending(commit)).is_err()
+            || committed.blocking_recv().is_err()
         {
+            drop(file);
             let _ = std::fs::remove_file(path);
-            return None;
         }
-        Some((key, Pending(Some(path))))
-    })
-    .await
-    .ok()?
+        Some(())
+    });
+    Some((key, ready.await.ok()?))
 }
 
 pub(crate) async fn forget(entries: &ConfigEntries, entry: &Map<String, Value>) {
@@ -324,26 +320,38 @@ impl Entities {
         if self.rows[1..].iter().all(Option::is_none) {
             return;
         }
-        let usage = plug.get_energy_usage().await.ok();
-        let mut power = usage.as_ref().and_then(|e| e.current_power);
-        if power.is_none() && self.rows[1].is_some() {
-            power = match plug.get_energy_meter_data().await {
-                Ok(meter) => Some(meter.power_mw),
-                Err(_) => plug
-                    .get_current_power()
-                    .await
-                    .ok()
-                    .and_then(|p| p.current_power.checked_mul(1000)),
-            };
-        }
-        let totals = usage.map(|e| (e.today_energy, e.month_energy));
-        for (i, value) in measurements(power, totals).into_iter().enumerate() {
+        let values = poll_energy(
+            self.rows[1].is_some(),
+            plug.get_energy_usage(),
+            plug.get_energy_meter_data(),
+            plug.get_current_power(),
+        )
+        .await;
+        for (i, value) in values.into_iter().enumerate() {
             self.write(i + 1, value.as_deref().unwrap_or("unavailable"));
         }
     }
 }
 
-fn measurements(power: Option<u64>, totals: Option<(u64, u64)>) -> [Option<smol_str::SmolStr>; 3] {
+// Futures are lazy. A device with power in its usage reply needs one RPC.
+async fn poll_energy(
+    want_power: bool,
+    usage: impl Future<Output = Result<tapo::responses::EnergyUsageResult, tapo::Error>>,
+    meter: impl Future<Output = Result<tapo::responses::EnergyMeterDataResult, tapo::Error>>,
+    current: impl Future<Output = Result<tapo::responses::CurrentPowerResult, tapo::Error>>,
+) -> [Option<smol_str::SmolStr>; 3] {
+    let usage = usage.await.ok();
+    let mut power = usage.as_ref().and_then(|e| e.current_power);
+    if power.is_none() && want_power {
+        power = match meter.await {
+            Ok(meter) => Some(meter.power_mw),
+            Err(_) => current
+                .await
+                .ok()
+                .and_then(|p| p.current_power.checked_mul(1000)),
+        };
+    }
+    let totals = usage.map(|e| (e.today_energy, e.month_energy));
     [power, totals.map(|p| p.0), totals.map(|p| p.1)]
         .map(|n| n.map(|n| smol_str::format_smolstr!("{:?}", n as f64 / 1000.0)))
 }
@@ -393,6 +401,7 @@ async fn run(
     };
     let polling = entry.get("pref_disable_polling") != Some(&Value::Bool(true));
     let mut tries = 0u32;
+    let mut tried_alternate = false;
     let mut entities: Option<Entities> = None;
     let mut revision = status
         .entry()
@@ -404,11 +413,11 @@ async fn run(
             Err("invalid_auth") => {
                 // A new tenant of the old lease may reject this account.
                 // Never retry the same rejected login in a loop.
-                if tries == 0
+                if !tried_alternate
                     && let Some(ip) = moved(&config_flow::discover(None).await, &id, host)
                 {
                     host = ip;
-                    tries = 1;
+                    tried_alternate = true;
                     continue;
                 }
                 status.set(
@@ -446,6 +455,7 @@ async fn run(
             revision = entries.data_value(key, "host").map_or(rev, |(_, r)| r);
         }
         tries = 0;
+        tried_alternate = false;
         drop(entities.take());
         let (tx, mut rx) = mpsc::channel(8);
         let Some(rows) = Entities::register(&c, &entry, &info, tx.clone()) else {

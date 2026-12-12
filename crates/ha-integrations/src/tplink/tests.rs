@@ -72,14 +72,38 @@ async fn credentials_are_private_and_removed_with_the_entry() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
-#[test]
-fn meter_only_plug_still_reports_watts() {
+#[tokio::test(start_paused = true)]
+async fn meter_only_plug_still_reports_watts() {
+    let values = poll_energy(
+        true,
+        async { Err(tapo::Error::DeviceNotFound) },
+        async {
+            Ok(tapo::responses::EnergyMeterDataResult {
+                power_mw: 12345,
+                current_ma: 0,
+                voltage_mv: 0,
+                energy_wh: 0,
+                energy_mwh: 0,
+            })
+        },
+        async { panic!("meter supplied power") },
+    )
+    .await;
+    assert_eq!(values, [Some("12.345".into()), None, None]);
+    let values = poll_energy(
+        true,
+        async {
+            Ok(serde_json::from_value(json!({
+       "local_time":"2026-01-01 01:00:00","current_power":0,"today_energy":250,"month_energy":3140,
+       "today_runtime":10,"month_runtime":20}))
+            .unwrap())
+        },
+        async { panic!("usage supplied power") },
+        async { panic!("usage supplied power") },
+    )
+    .await;
     assert_eq!(
-        measurements(Some(12345), None),
-        [Some("12.345".into()), None, None]
-    );
-    assert_eq!(
-        measurements(Some(0), Some((250, 3140))),
+        values,
         [Some("0.0".into()), Some("0.25".into()), Some("3.14".into())]
     );
 }
