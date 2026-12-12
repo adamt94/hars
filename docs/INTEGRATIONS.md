@@ -13,6 +13,11 @@ memory and wakeup cost is measured before it merges.
 
 ## Supported today
 
+For clients that use the REST or WebSocket API, open **Profile > Security**
+to create, list or delete long-lived access tokens. Copy the token when it
+is shown. The list only shows metadata. Deleting a token disconnects clients
+using it.
+
 | Integration | Domain | Connection | Add it by |
 |---|---|---|---|
 | [ESPHome](#esphome) | `esphome` | Local, pushed over TCP (plaintext or Noise) | The UI, or import |

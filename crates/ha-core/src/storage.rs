@@ -142,13 +142,23 @@ impl Store {
     /// disk, then renamed over the old one. A crash leaves the old or the new
     /// file, never a torn one.
     pub fn save<T: Serialize>(&self, data: &T) -> io::Result<()> {
+        match self.save_with_sync_status(data)? {
+            Some(err) => Err(err),
+            None => Ok(()),
+        }
+    }
+
+    /// Like `save`, but distinguish failure before replacement (`Err`) from
+    /// a directory sync failure after the new file is visible (`Ok(Some)`).
+    /// Callers maintaining a live copy must publish the latter and retry sync.
+    pub fn save_with_sync_status<T: Serialize>(&self, data: &T) -> io::Result<Option<io::Error>> {
         let json = serde_json::to_vec_pretty(&EnvelopeRef {
             version: self.version,
             minor_version: self.minor_version,
             key: &self.key,
             data,
         })?;
-        self.save_raw(&json)
+        replace_file(&self.path, &json, self.private, sync_dir)
     }
 
     /// Write an already-serialized store file as is (the importer copies
@@ -163,6 +173,24 @@ impl Store {
 /// crash leaves the old or the new file, never a torn one. Its directory
 /// is made if missing. Blocking.
 pub fn write_atomic(path: &Path, data: &[u8], private: bool) -> io::Result<()> {
+    match replace_file(path, data, private, sync_dir)? {
+        Some(err) => Err(err),
+        None => Ok(()),
+    }
+}
+
+fn sync_dir(_dir: &Path) -> io::Result<()> {
+    #[cfg(unix)]
+    fs::File::open(_dir)?.sync_all()?;
+    Ok(())
+}
+
+fn replace_file(
+    path: &Path,
+    data: &[u8],
+    private: bool,
+    sync: fn(&Path) -> io::Result<()>,
+) -> io::Result<Option<io::Error>> {
     let dir = path
         .parent()
         .ok_or_else(|| io::Error::other("the file has no directory"))?;
@@ -182,9 +210,7 @@ pub fn write_atomic(path: &Path, data: &[u8], private: bool) -> io::Result<()> {
         fs::rename(&tmp, path)?;
         // Make the rename itself durable: without this, power loss can
         // bring back the old file (a revoked token, say).
-        #[cfg(unix)]
-        fs::File::open(dir)?.sync_all()?;
-        Ok(())
+        Ok(sync(dir).err())
     })();
     if result.is_err() {
         let _ = fs::remove_file(&tmp);
@@ -225,6 +251,17 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("hars-store-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         dir
+    }
+
+    #[test]
+    fn directory_sync_error_reports_a_visible_replacement() {
+        let dir = temp_dir("sync-error");
+        let path = dir.join("file");
+        write_atomic(&path, b"before", true).unwrap();
+        let error = replace_file(&path, b"after", true, |_| Err(io::Error::other("sync"))).unwrap();
+        assert!(error.is_some());
+        assert_eq!(fs::read(&path).unwrap(), b"after");
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

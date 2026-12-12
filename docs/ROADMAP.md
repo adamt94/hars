@@ -307,6 +307,8 @@ ids, addresses, names and coordinates replaced with fake ones
       `get_config`, `get_services`, `call_service`, `get_panels`,
       `auth/current_user`; HA's id rules and error codes, the 55 s heartbeat,
       4096-message cut-off, and close on token revocation. Binary 2.70 → 3.08 MiB
+- [x] Profile security: `auth/long_lived_access_token`, `auth/refresh_tokens`
+      and `auth/delete_refresh_token` over WebSocket
 - [x] WS `subscribe_entities`: compressed `a`/`c`/`r` diffs, attribute
       removals, context; subscribe and snapshot taken atomically. A client
       that falls behind is disconnected, as in HA, and gets a fresh snapshot

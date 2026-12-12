@@ -1,0 +1,164 @@
+[
+  {
+    "input": {
+      "type": "auth/long_lived_access_token",
+      "client_name": "Example",
+      "client_icon": "mdi:home",
+      "lifespan": 3650,
+      "id": 1
+    },
+    "reply": {
+      "id": 1,
+      "type": "result",
+      "success": true,
+      "result": "<access>"
+    }
+  },
+  {
+    "input": {
+      "type": "auth/long_lived_access_token",
+      "client_name": "Example",
+      "client_icon": "mdi:home",
+      "lifespan": 3650,
+      "id": 2
+    },
+    "reply": {
+      "id": 2,
+      "type": "result",
+      "success": false,
+      "error": {
+        "code": "unknown_error",
+        "message": "Unknown error"
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "auth/refresh_tokens",
+      "id": 3
+    },
+    "reply": {
+      "id": 3,
+      "type": "result",
+      "success": true,
+      "result": [
+        {
+          "auth_provider_type": null,
+          "client_icon": "mdi:home",
+          "client_id": null,
+          "client_name": "Example",
+          "created_at": "<time>",
+          "expire_at": null,
+          "id": "<id>",
+          "is_current": false,
+          "last_used_at": "<time>",
+          "last_used_ip": null,
+          "type": "long_lived_access_token"
+        }
+      ]
+    }
+  },
+  {
+    "input": {
+      "type": "auth/delete_refresh_token",
+      "refresh_token_id": "<id>",
+      "id": 4
+    },
+    "reply": {
+      "id": 4,
+      "type": "result",
+      "success": true,
+      "result": {}
+    }
+  },
+  {
+    "input": {
+      "type": "auth/delete_refresh_token",
+      "refresh_token_id": "<id>",
+      "id": 5
+    },
+    "reply": {
+      "id": 5,
+      "type": "result",
+      "success": false,
+      "error": {
+        "code": "invalid_token_id",
+        "message": "Received invalid token"
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "auth/long_lived_access_token",
+      "client_name": "Example",
+      "client_icon": "mdi:home",
+      "lifespan": "bad",
+      "id": 6
+    },
+    "reply": {
+      "id": 6,
+      "type": "result",
+      "success": false,
+      "error": {
+        "code": "invalid_format",
+        "message": "expected int for dictionary value @ data['lifespan']. Got 'bad'"
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "auth/long_lived_access_token",
+      "client_name": 1,
+      "client_icon": "mdi:home",
+      "lifespan": "bad",
+      "id": 7
+    },
+    "reply": {
+      "id": 7,
+      "type": "result",
+      "success": false,
+      "error": {
+        "code": "invalid_format",
+        "message": "expected int for dictionary value @ data['lifespan']. Got 'bad'\nexpected str for dictionary value @ data['client_name']. Got 1"
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "auth/long_lived_access_token",
+      "client_name": "Example",
+      "client_icon": "mdi:home",
+      "lifespan": 9223372036854775808,
+      "id": 8
+    },
+    "reply": {
+      "id": 8,
+      "type": "result",
+      "success": false,
+      "error": {
+        "code": "unknown_error",
+        "message": "Unknown error"
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "auth/long_lived_access_token",
+      "client_name": "Example",
+      "client_icon": "mdi:home",
+      "lifespan": 3650,
+      "foo": 1,
+      "bar": 2,
+      "id": 9
+    },
+    "reply": {
+      "id": 9,
+      "type": "result",
+      "success": false,
+      "error": {
+        "code": "invalid_format",
+        "message": "extra keys not allowed @ data['bar']. Got 2\nextra keys not allowed @ data['foo']. Got 1"
+      }
+    }
+  }
+]

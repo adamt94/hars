@@ -34,6 +34,7 @@ Preconditions:
 - **Restart.** Run `$V stop && $V start && $V doctor`. Doctor now runs the authed checks (`api authed GET /api/ ok as verify`) and `GET / 200`; `$V shot / after-restart` lands on `/home/overview`, not onboarding.
 - **Login page.** Log in as a user would. Run `$V shot /config/dashboard settings --wait-text Settings`. The helper fills the two `ha-auth-flow` inputs and clicks `Log in`; the snapshot URL is `/config/dashboard`.
 - **Token and REST.** Run `$V api GET /api/ --save api-root` and `$V api GET /api/config --save api-config`. `HTTP 200` with `{"message":"API running."}`; the config body has `"version":"2026.6.1"`.
+- **Long-lived tokens.** On an onboarded run open `/profile/security` and create a long-lived access token. Keep the result in memory only. Use it as a Bearer token on the run's `GET /api/` (200), restart and repeat (200). Check `auth/refresh_tokens` lists the name once without secrets. Delete it in the profile and repeat the request (401). Never capture the reveal dialog or save a token in evidence.
 - **Bad password.** Run `scripts/hars-token.sh "$URL" verify wrong-pass` (after `eval "$($V env | grep ^URL=)"`). Exit 1 with `login failed for verify`.
 - **WebSocket.** Run `$V ws --save ws-user '{"type":"auth/current_user"}'`. Exit 0; the result has `"name":"Verify"` after onboarding (`"name":"verify"` after `auth add`) and `"is_owner":true`.
 
