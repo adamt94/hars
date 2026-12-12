@@ -248,11 +248,11 @@ fn render_template(conn: &mut Conn, id: u64, msg: &Map<String, Value>) -> Result
         reply.send(&template, setup, refresh);
         Some(id)
     });
-    conn.busy = Some(Busy {
+    conn.busy = Some(super::Busy::Render(Busy {
         task,
         #[cfg(test)]
         source,
-    });
+    }));
     Ok(())
 }
 
@@ -324,7 +324,7 @@ async fn timed(
 
 /// The `render_template` a connection is waiting on.
 pub(crate) struct Busy {
-    task: JoinHandle<Option<u64>>,
+    pub(super) task: JoinHandle<Option<u64>>,
     /// Its template, for tests.
     #[cfg(test)]
     source: String,
@@ -346,15 +346,6 @@ impl Busy {
         }
         #[cfg(not(test))]
         let _ = why;
-    }
-}
-
-/// When the busy command ends: the id it subscribed, if any. Never, while
-/// nothing is busy.
-pub(crate) async fn finished(busy: &mut Option<Busy>) -> Option<u64> {
-    match busy {
-        Some(b) => (&mut b.task).await.ok().flatten(),
-        None => std::future::pending().await,
     }
 }
 

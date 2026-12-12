@@ -68,7 +68,8 @@ pub(super) fn dispatch(conn: &mut Conn, id: u64, ty: &str, msg: &Map<String, Val
         "subscribe_events" => subscribe_events(conn, id, msg),
         "unsubscribe_events" => unsubscribe_events(conn, id, msg),
         "subscribe_entities" => subscribe_entities(conn, id, msg),
-        _ => match super::frontend::dispatch(conn, id, ty, msg)
+        _ => match super::profile::dispatch(conn, id, ty, msg)
+            .or_else(|| super::frontend::dispatch(conn, id, ty, msg))
             .or_else(|| super::weather::dispatch(conn, id, ty, msg))
             .or_else(|| super::sensor::dispatch(conn, id, ty, msg))
             .or_else(|| super::manifest::dispatch(conn, id, ty, msg))
@@ -99,7 +100,7 @@ fn field<'a>(msg: &'a Map<String, Value>, key: &str) -> Option<&'a Value> {
     msg.get(key)
 }
 
-fn required_str<'a>(msg: &'a Map<String, Value>, key: &str) -> Result<&'a str, Invalid> {
+pub(super) fn required_str<'a>(msg: &'a Map<String, Value>, key: &str) -> Result<&'a str, Invalid> {
     match field(msg, key) {
         Some(Value::String(s)) => Ok(s),
         Some(_) => Err(format!("expected str for dictionary value @ data['{key}']")),

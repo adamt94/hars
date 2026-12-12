@@ -798,11 +798,115 @@ impl Auth {
         })
     }
 
+    /// `auth/__init__.py::async_create_refresh_token` for a long-lived
+    /// access token. Check the session and unique name under the same lock
+    /// as insertion, including when a revocation is still queued on the WS.
+    pub fn long_lived_access_token(
+        &self,
+        caller: &Principal,
+        name: &str,
+        icon: Option<&str>,
+        days: i64,
+    ) -> Option<String> {
+        const KIND: &str = "long_lived_access_token";
+        let mut s = self.0.state.lock();
+        let now = self.0.clock.now();
+        let user = s.data.users.iter().find(|u| u.id == caller.user_id)?;
+        if !user.is_active
+            || user.system_generated
+            || !s.data.refresh_tokens.iter().any(|t| {
+                t.user_id == caller.user_id
+                    && t.id == caller.refresh_token_id
+                    && !expired(t, now.as_microsecond() as f64 / 1e6)
+            })
+            || s.data.refresh_tokens.iter().any(|t| {
+                t.user_id == caller.user_id
+                    && t.token_type.as_deref() == Some(KIND)
+                    && t.client_name.as_deref() == Some(name)
+            })
+        {
+            return None;
+        }
+        // Python's timedelta day range, before conversion to seconds.
+        if !(-999_999_999..=999_999_999).contains(&days) {
+            return None;
+        }
+        let lifetime = days * 86400;
+        let idx = s.data.refresh_tokens.len();
+        s.data.refresh_tokens.push(RefreshToken {
+            id: uuid_hex(),
+            user_id: caller.user_id.clone(),
+            client_id: None,
+            client_name: Some(name.into()),
+            client_icon: icon.map(Into::into),
+            token_type: Some(KIND.into()),
+            created_at: iso(now),
+            access_token_expiration: lifetime as f64,
+            token: token_hex(),
+            jwt_key: Some(token_hex()),
+            last_used_at: None,
+            last_used_ip: None,
+            expire_at: None,
+            credential_id: None,
+            version: Some(HA_VERSION.into()),
+            extra: Map::new(),
+        });
+        Some(issue_access_token(&mut s, idx, None, now).0)
+    }
+
+    /// `components/auth/__init__.py::websocket_refresh_tokens`. Project
+    /// public fields only: storage rows contain signing keys and secrets.
+    pub fn refresh_token_metadata(&self, caller: &Principal) -> Value {
+        let s = self.0.state.lock();
+        Value::Array(
+            s.data
+                .refresh_tokens
+                .iter()
+                .filter(|t| t.user_id == caller.user_id)
+                .map(|t| {
+                    let provider = t
+                        .credential_id
+                        .as_ref()
+                        .and_then(|id| s.data.credentials.iter().find(|c| c.id == *id))
+                        .map(|c| &c.auth_provider_type);
+                    let expiry = t
+                        .expire_at
+                        .and_then(|ts| Timestamp::from_microsecond((ts * 1e6).round() as i64).ok())
+                        .map(iso);
+                    json!({
+                        "auth_provider_type": provider, "client_icon": t.client_icon,
+                        "client_id": t.client_id, "client_name": t.client_name,
+                        "created_at": t.created_at, "expire_at": expiry, "id": t.id,
+                        "is_current": t.id == caller.refresh_token_id,
+                        "last_used_at": t.last_used_at, "last_used_ip": t.last_used_ip,
+                        "type": t.token_type,
+                    })
+                })
+                .collect(),
+        )
+    }
+
+    /// `websocket_delete_refresh_token` only looks in the caller's tokens.
+    pub fn delete_refresh_token(&self, caller: &Principal, id: &str) -> bool {
+        let mut s = self.0.state.lock();
+        let index = s
+            .data
+            .refresh_tokens
+            .iter()
+            .position(|t| t.id == id && t.user_id == caller.user_id);
+        self.remove_token(&mut s, index)
+    }
+
     /// `POST /auth/revoke`: drop a refresh token and with it every access
     /// token it issued. Unknown tokens are ignored.
     pub fn revoke(&self, refresh_token: &str) -> bool {
         let mut s = self.0.state.lock();
-        match find_by_token(&s.data.refresh_tokens, refresh_token) {
+        let index = find_by_token(&s.data.refresh_tokens, refresh_token);
+        self.remove_token(&mut s, index)
+    }
+
+    fn remove_token(&self, s: &mut State, index: Option<usize>) -> bool {
+        match index {
             Some(i) => {
                 let token = s.data.refresh_tokens.remove(i);
                 s.dirty |= DIRTY_AUTH;

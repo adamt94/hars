@@ -673,3 +673,53 @@ fn codes_die_with_a_replaced_leftover_login() {
     assert!(auth.user(&p.user_id).unwrap().is_owner);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn profile_tokens_are_user_scoped_and_survive_restart_until_expiry_or_deletion() {
+    let (auth, sim, dir) = setup("profile");
+    let owner = auth
+        .validate_access_token(&login(&auth).access_token, lan())
+        .unwrap();
+    let access = auth
+        .long_lived_access_token(&owner, "Example", None, 3650)
+        .unwrap();
+    let id = auth
+        .validate_access_token(&access, lan())
+        .unwrap()
+        .refresh_token_id;
+    auth.add_user("bob", "pw").unwrap();
+    let code = auth.create_auth_code(CLIENT, "bob").unwrap();
+    let second = auth
+        .exchange_code(Some(CLIENT), Some(&code), lan())
+        .unwrap();
+    let other = auth
+        .validate_access_token(&second.access_token, lan())
+        .unwrap();
+    assert_eq!(
+        auth.refresh_token_metadata(&other)
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert!(!auth.delete_refresh_token(&other, &id));
+    let short = auth
+        .long_lived_access_token(&other, "Example", None, 1)
+        .unwrap();
+    auth.save().unwrap();
+    let auth = Auth::load_with_cost(&dir, sim.clock(), 4).unwrap();
+    assert!(auth.validate_access_token(&short, lan()).is_some());
+    sim.jump_to(start() + SignedDuration::from_hours(25));
+    assert!(auth.validate_access_token(&short, lan()).is_none());
+    sim.jump_to(start() + SignedDuration::from_hours(100 * 24));
+    let caller = auth.validate_access_token(&access, lan()).unwrap();
+    assert_eq!(caller.user_id, owner.user_id);
+    assert!(auth.delete_refresh_token(&caller, &id));
+    assert!(
+        auth.long_lived_access_token(&caller, "Example", None, 1)
+            .is_none()
+    );
+    auth.save().unwrap();
+    let auth = Auth::load_with_cost(&dir, sim.clock(), 4).unwrap();
+    assert!(auth.validate_access_token(&access, lan()).is_none());
+}

@@ -795,7 +795,7 @@ fn handle(conn: &mut super::Conn, msg: Value) {
 async fn settle(conn: &mut super::Conn) {
     let mut busy = conn.busy.take();
     if busy.is_some() {
-        let done = super::template::finished(&mut busy).await;
+        let done = super::finished(&mut busy).await;
         conn.done(done);
         conn.drain();
     }
@@ -3656,4 +3656,57 @@ async fn plugins_appear_in_descriptions_manifests_translations_and_icons() {
     );
 
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn profile_tokens_match_home_assistant() {
+    let s = server().await;
+    let mut c = Client::authed(&s, &token(&s.auth).0).await;
+    let steps: Vec<Value> =
+        serde_json::from_str(include_str!("vectors/profile_tokens.json")).unwrap();
+    let mut target = Value::Null;
+    let mut issued = String::new();
+    let mut client = None;
+    for step in steps {
+        let mut msg = step["input"].clone();
+        if msg["refresh_token_id"] == "<id>" {
+            msg["refresh_token_id"] = target.clone();
+        }
+        let mut reply = c.call(msg).await;
+        match step["input"]["id"].as_u64().unwrap() {
+            1 => {
+                issued = reply["result"].take().as_str().unwrap().into();
+                client = Some(Client::authed(&s, &issued).await);
+                reply["result"] = json!("<access>");
+            }
+            3 => {
+                let rows = reply["result"].as_array_mut().unwrap();
+                assert_eq!(rows.len(), 2);
+                let current = rows.remove(0);
+                assert_eq!(current["is_current"], true);
+                assert_eq!(current["auth_provider_type"], "homeassistant");
+                assert!(current["expire_at"].is_string());
+                let row = &mut rows[0];
+                target = row["id"].take();
+                assert_eq!(
+                    target,
+                    s.auth
+                        .validate_access_token(&issued, None)
+                        .unwrap()
+                        .refresh_token_id
+                );
+                row["id"] = json!("<id>");
+                for key in ["created_at", "last_used_at"] {
+                    assert!(row[key].is_string());
+                    row[key] = json!("<time>");
+                }
+            }
+            4 => {
+                assert!(s.auth.validate_access_token(&issued, None).is_none());
+                assert!(client.as_mut().unwrap().closed().await);
+            }
+            _ => {}
+        }
+        assert_eq!(reply, step["reply"]);
+    }
 }

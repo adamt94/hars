@@ -20,6 +20,7 @@ mod history;
 mod logbook;
 pub(crate) mod manifest;
 mod mobile_app;
+mod profile;
 mod recorder;
 mod sensor;
 pub(crate) mod template;
@@ -180,6 +181,22 @@ pub(crate) enum Subscription {
 /// the map and queues its result, so results and events are ordered.
 pub(crate) type EventSubs = Arc<parking_lot::Mutex<HashMap<String, Vec<u64>>>>;
 
+/// A render can be cancelled on disconnect. An auth save must finish
+/// even if the client revoked its own session.
+enum Busy {
+    Render(template::Busy),
+    Save(tokio::task::JoinHandle<Option<u64>>),
+}
+
+async fn finished(busy: &mut Option<Busy>) -> Option<u64> {
+    let task = match busy {
+        Some(Busy::Render(render)) => &mut render.task,
+        Some(Busy::Save(save)) => save,
+        None => return std::future::pending().await,
+    };
+    task.await.ok().flatten()
+}
+
 pub(crate) struct Conn {
     shared: Shared,
     principal: Principal,
@@ -192,10 +209,10 @@ pub(crate) struct Conn {
     /// however many types it wants. It runs only while the map is non-empty.
     events: EventSubs,
     event_listener: Option<AbortHandle>,
-    /// A command still at work (`render_template`): the connection reads
+    /// A command still at work (rendering or saving auth): the connection reads
     /// nothing more until it ends, as HA handles it before the next
     /// message. Messages already read wait in `queue`.
-    busy: Option<template::Busy>,
+    busy: Option<Busy>,
     /// Each with its share of the frame's bytes.
     queue: std::collections::VecDeque<(Value, usize)>,
     /// The frame bytes of the messages in `queue`.
@@ -267,7 +284,7 @@ async fn run(mut socket: WebSocket, shared: Shared, ip: Option<IpAddr>) {
             busy = conn.busy.take();
         }
         tokio::select! {
-            done = template::finished(&mut busy) => {
+            done = finished(&mut busy) => {
                 busy = None;
                 conn.done(done);
                 conn.drain();
@@ -326,7 +343,7 @@ async fn run(mut socket: WebSocket, shared: Shared, ip: Option<IpAddr>) {
             _ = &mut writer => break true,
         }
     };
-    if let Some(busy) = busy {
+    if let Some(Busy::Render(busy)) = busy {
         #[cfg(test)]
         busy.abort(ended);
         #[cfg(not(test))]
@@ -639,7 +656,7 @@ impl Conn {
     fn close(&mut self) {
         // Work for a connection that is gone: stop it, and drop what it
         // holds (a render already running ends at its fuel budget).
-        if let Some(busy) = self.busy.take() {
+        if let Some(Busy::Render(busy)) = self.busy.take() {
             busy.abort("gone");
         }
         self.queue.clear();
