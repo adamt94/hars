@@ -586,9 +586,10 @@ and to the diagram above in the same pull request.
 
 ## Open design questions
 
-- **Feature-gating integrations.** All integrations are compiled in today
-  and there are no Cargo features. [PERF.md](PERF.md#rules) says when that
-  changes. Third-party integrations run out-of-process over NDJSON JSON-RPC
+- **Feature-gating integrations.** The optional `tplink` feature of
+  `ha-server` enables the native P110M client in `ha-integrations`. Its
+  protocol dependencies and polling task are absent from default builds.
+  See [PERF.md](PERF.md#rules). Third-party integrations run out-of-process over NDJSON JSON-RPC
   (`ha_integrations::plugin`, [ADR 0011](adr/0011-plugin-system.md)): static
   binaries over `stdio` or sidecar containers over Unix sockets, managed via
   the built-in `hars_plugins` config flow or `hars plugin` CLI.

@@ -174,6 +174,8 @@ pub type Live = Arc<parking_lot::Mutex<bool>>;
 pub type Listener = Box<dyn Fn(Change, &Map<String, Value>) -> bool + Send + Sync>;
 
 pub struct ConfigEntries {
+    #[cfg(feature = "tplink")]
+    pub(crate) secret_dir: Option<std::path::PathBuf>,
     hass: Hass,
     /// `None`: there was no file (a fresh install).
     entries: RwLock<Option<Vec<Map<String, Value>>>>,
@@ -263,6 +265,8 @@ impl ConfigEntries {
                 tracing::warn!("{KEY} is not at minor version {MINOR}; it won't be written");
             }
             Self {
+                #[cfg(feature = "tplink")]
+                secret_dir: Some(config_dir.join(".storage")),
                 hass: hass.clone(),
                 entries: RwLock::new(entries),
                 save,
@@ -277,6 +281,8 @@ impl ConfigEntries {
     /// Kept in memory only (tests).
     pub fn in_memory(hass: &Hass, entries: Vec<Map<String, Value>>) -> Arc<Self> {
         Arc::new(Self {
+            #[cfg(feature = "tplink")]
+            secret_dir: None,
             hass: hass.clone(),
             entries: RwLock::new(Some(entries)),
             save: None,

@@ -243,7 +243,10 @@ impl Builder {
             http.set_keepalive_retries(Some(3));
         }
         let https = if self.verify_tls {
-            hyper_rustls::HttpsConnectorBuilder::new().with_webpki_roots()
+            // Optional integrations may enable another rustls provider.
+            hyper_rustls::HttpsConnectorBuilder::new()
+                .with_provider_and_webpki_roots(rustls::crypto::ring::default_provider())
+                .map_err(|e| Error::Request(e.to_string()))?
         } else {
             let config = tls::accept_any().map_err(|e| Error::Request(e.to_string()))?;
             hyper_rustls::HttpsConnectorBuilder::new().with_tls_config(config)

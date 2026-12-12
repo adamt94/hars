@@ -131,7 +131,8 @@
       "mobile_app",
       "mqtt",
       "sun",
-      "switchbot_cloud"
+      "switchbot_cloud",
+      "tplink"
      ],
      "has_more": true
     },
@@ -146,7 +147,8 @@
       "mobile_app",
       "mqtt",
       "sun",
-      "switchbot_cloud"
+      "switchbot_cloud",
+      "tplink"
      ],
      "has_more": true
     },
@@ -3710,7 +3712,8 @@
       "mobile_app",
       "mqtt",
       "sun",
-      "switchbot_cloud"
+      "switchbot_cloud",
+      "tplink"
      ],
      "has_more": true,
      "events": []

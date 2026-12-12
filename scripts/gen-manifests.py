@@ -28,13 +28,13 @@ DOMAINS = set(
     homeassistant http hue humidifier input_boolean labs lifx light lock logbook lovelace
     media_player met mobile_app mqtt notify number onboarding person
     persistent_notification recorder remote repairs scene script select sensor
-    sun switch switchbot_cloud system_log tuya vacuum weather websocket_api zone
+    sun switch switchbot_cloud system_log tplink tuya vacuum weather websocket_api zone
     analytics backup shopping_list google_translate radio_browser tts
     """.split()
 )
 
 # What hars has a config flow for, or will next (docs/ROADMAP.md).
-FLOW_DOMAINS = {"esphome", "hue", "lifx", "mqtt", "switchbot_cloud"}
+FLOW_DOMAINS = {"esphome", "hue", "lifx", "mqtt", "switchbot_cloud", "tplink"}
 
 
 def main(wheel):

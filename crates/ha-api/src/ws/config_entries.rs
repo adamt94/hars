@@ -37,6 +37,7 @@ const HANDLERS: &[(&str, bool, bool)] = &[
     ("mqtt", false, true),
     ("sun", false, true),
     ("switchbot_cloud", false, true),
+    ("tplink", false, true),
 ];
 
 pub(super) fn dispatch(

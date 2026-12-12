@@ -89,6 +89,8 @@ pub const HANDLERS: &[&Handler] = &[
     &crate::lifx::config_flow::HANDLER,
     &crate::mqtt::config_flow::HANDLER,
     &switchbot_cloud::config_flow::HANDLER,
+    #[cfg(feature = "tplink")]
+    &crate::tplink::config_flow::HANDLER,
 ];
 
 /// `SOURCE_USER`.
@@ -134,7 +136,7 @@ pub struct Cx<'a> {
     pub hass: &'a Hass,
     /// Where the integrations' services are.
     pub endpoints: &'a Endpoints,
-    entries: &'a ConfigEntries,
+    pub(crate) entries: &'a ConfigEntries,
     domain: &'a str,
     unique_id: &'a mut Option<String>,
     /// An entry to reload once the step has answered
@@ -1400,6 +1402,17 @@ impl Manager {
                     .map(Cow::Borrowed)
                     .collect(),
             ),
+            #[cfg(feature = "tplink")]
+            Some(crate::tplink::DOMAIN) => (
+                Running::start_told(entry_id, status, attempted, |status| {
+                    crate::tplink::spawn(&self.components, entry.clone(), status)
+                }),
+                crate::tplink::COMPONENTS
+                    .iter()
+                    .copied()
+                    .map(Cow::Borrowed)
+                    .collect(),
+            ),
             Some(crate::mqtt::DOMAIN) => (
                 Running::start_told(entry_id, status, attempted, |status| {
                     crate::spawn_mqtt(
@@ -1656,6 +1669,10 @@ impl Manager {
         }
         self.entries.remove(entry_id);
         self.save(false).await;
+        #[cfg(feature = "tplink")]
+        if entry["domain"] == crate::tplink::DOMAIN {
+            crate::tplink::forget(&self.entries, &entry).await;
+        }
         Some(!(unloads || disabled))
     }
 

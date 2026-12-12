@@ -28,6 +28,21 @@ use tower::ServiceExt;
 mod lifx_fake;
 mod mqtt_fake;
 
+fn expected_handlers() -> &'static [&'static str] {
+    if ha_integrations::SUPPORTED.contains(&"tplink") {
+        &[
+            "esphome",
+            "hue",
+            "lifx",
+            "mqtt",
+            "switchbot_cloud",
+            "tplink",
+        ]
+    } else {
+        &["esphome", "hue", "lifx", "mqtt", "switchbot_cloud"]
+    }
+}
+
 const BOT: &str = "AABBCC000001";
 const HUB: &str = "AABBCC000002";
 
@@ -751,7 +766,7 @@ async fn replay_slowly(scenario: &Value, pause: std::time::Duration) {
                 let listed: Vec<String> = serde_json::from_str(&body).unwrap();
                 let want: &[&str] = match query {
                     "?type=helper" => &[],
-                    _ => &["esphome", "hue", "lifx", "mqtt", "switchbot_cloud"],
+                    _ => expected_handlers(),
                 };
                 assert_eq!(listed, want, "{at}");
                 let known = step["known"].as_array().unwrap();
@@ -810,11 +825,7 @@ async fn replay_slowly(scenario: &Value, pause: std::time::Duration) {
             assert_eq!(allow, step["allow"], "{at}");
             if let Some(known) = step.get("known") {
                 let listed: Vec<String> = serde_json::from_str(&body).unwrap();
-                assert_eq!(
-                    listed,
-                    ["esphome", "hue", "lifx", "mqtt", "switchbot_cloud"],
-                    "{at}"
-                );
+                assert_eq!(listed, expected_handlers(), "{at}");
                 assert!(
                     known
                         .as_array()
@@ -1540,14 +1551,16 @@ async fn the_dialog_lists_what_can_be_added() {
         assert_eq!(json!(got), *keys);
     }
     assert_eq!(result["custom"], ha["custom"]);
-    assert_eq!(
-        result["core"]["integration"],
-        json!({"esphome": ha["known"]["esphome"]["description"],
-               "hue": ha["known"]["hue"]["description"],
-               "lifx": ha["known"]["lifx"]["description"],
-               "mqtt": ha["known"]["mqtt"]["description"],
-               "switchbot_cloud": ha["known"]["switchbot_cloud"]["description"]})
-    );
+    let expected: Map<_, _> = expected_handlers()
+        .iter()
+        .map(|&domain| {
+            (
+                domain.to_owned(),
+                ha["known"][domain]["description"].clone(),
+            )
+        })
+        .collect();
+    assert_eq!(result["core"]["integration"], Value::Object(expected));
     assert_eq!(result["core"]["helper"], json!({}));
     assert_eq!(result["core"]["translated_name"], json!([]));
     // The generated table is HA's, for every integration it describes.
@@ -1564,14 +1577,11 @@ async fn the_dialog_lists_what_can_be_added() {
     let titles = json!({"type": "frontend/get_translations", "language": "en",
                         "category": "title", "config_flow": true});
     let reply = admin.call(&titles).await;
-    assert_eq!(
-        reply[0]["result"]["resources"],
-        json!({"component.esphome.title": "ESPHome",
-               "component.hue.title": "Philips Hue",
-               "component.lifx.title": "LIFX",
-               "component.mqtt.title": "MQTT",
-               "component.switchbot_cloud.title": "SwitchBot Cloud"})
-    );
+    let mut names = json!({"component.esphome.title":"ESPHome","component.hue.title":"Philips Hue","component.lifx.title":"LIFX","component.mqtt.title":"MQTT","component.switchbot_cloud.title":"SwitchBot Cloud"});
+    if expected_handlers().contains(&"tplink") {
+        names["component.tplink.title"] = ha["known"]["tplink"]["description"]["name"].clone();
+    }
+    assert_eq!(reply[0]["result"]["resources"], names);
     // The form's labels and errors, as the dialog asks for them.
     let reply = admin
         .call(
@@ -1607,11 +1617,11 @@ async fn the_dialog_lists_what_can_be_added() {
     ];
     flows.configure(&flow_id, Some(input)).await.unwrap();
     let reply = admin.call(&titles).await;
-    assert_eq!(
-        reply[0]["result"]["resources"],
-        json!({"component.esphome.title": "ESPHome", "component.hue.title": "Philips Hue",
-               "component.lifx.title": "LIFX", "component.mqtt.title": "MQTT"})
-    );
+    names
+        .as_object_mut()
+        .unwrap()
+        .remove("component.switchbot_cloud.title");
+    assert_eq!(reply[0]["result"]["resources"], names);
     // Hue's dialog: HA's words, and `hars`'s own for a bridge it can't run.
     let hue = json!({"type": "frontend/get_translations", "language": "en",
                      "category": "config", "integration": ["hue"]});
@@ -1776,7 +1786,7 @@ async fn an_unwritable_store_is_said_where_the_user_tries() {
         send("GET", &format!("{}_handlers", super::FLOW), "")
             .await
             .2,
-        r#"["esphome","hue","lifx","mqtt","switchbot_cloud"]"#
+        serde_json::to_string(expected_handlers()).unwrap()
     );
     let mut ws = Client::authed(&server, &admin).await;
     ws.send(json!({"id": 1, "type": "integration/descriptions"}))
