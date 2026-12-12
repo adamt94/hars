@@ -35,9 +35,27 @@ fn secret_path(entries: &ConfigEntries, key: &str) -> Option<PathBuf> {
     Some(entries.secret_dir.as_ref()?.join(format!("tplink.{key}")))
 }
 
+// A cancelled request can outlive its blocking write. Carry the guard
+// from that write to the instant the manager admits the unique entry.
+pub(crate) struct Pending(Option<PathBuf>);
+impl Pending {
+    pub(crate) fn commit(mut self) {
+        self.0 = None
+    }
+}
+impl Drop for Pending {
+    fn drop(&mut self) {
+        if let Some(path) = self.0.take() {
+            tokio::task::spawn_blocking(move || {
+                let _ = std::fs::remove_file(path);
+            });
+        }
+    }
+}
+
 // The TPAP client needs the original credentials on reconnect. Never put
 // either value in flow results, registry rows, diagnostics or log messages.
-async fn save(entries: &ConfigEntries, credentials: Credentials) -> Option<String> {
+async fn save(entries: &ConfigEntries, credentials: Credentials) -> Option<(String, Pending)> {
     let key = format!("{:032x}", rand::random::<u128>());
     let path = secret_path(entries, &key)?;
     tokio::task::spawn_blocking(move || {
@@ -57,7 +75,7 @@ async fn save(entries: &ConfigEntries, credentials: Credentials) -> Option<Strin
             let _ = std::fs::remove_file(path);
             return None;
         }
-        Some(key)
+        Some((key, Pending(Some(path))))
     })
     .await
     .ok()?
@@ -203,6 +221,9 @@ impl Entities {
         tx: mpsc::Sender<Command>,
     ) -> Option<Self> {
         let registry = c.registry()?;
+        if registry.read_only().is_some() {
+            return None;
+        }
         let entry_id = entry.get("entry_id")?.as_str()?;
         let _guard = crate::switchbot_cloud::SETUP.lock();
         let device = registry.get_or_create_device(DeviceInfo {
@@ -303,31 +324,34 @@ impl Entities {
         if self.rows[1..].iter().all(Option::is_none) {
             return;
         }
-        if let Ok(e) = plug.get_energy_usage().await {
-            let power = match e.current_power {
-                Some(mw) => Some(mw),
-                None => plug
+        let usage = plug.get_energy_usage().await.ok();
+        let mut power = usage.as_ref().and_then(|e| e.current_power);
+        if power.is_none() && self.rows[1].is_some() {
+            power = match plug.get_energy_meter_data().await {
+                Ok(meter) => Some(meter.power_mw),
+                Err(_) => plug
                     .get_current_power()
                     .await
                     .ok()
                     .and_then(|p| p.current_power.checked_mul(1000)),
             };
-            for (i, v) in [power, Some(e.today_energy), Some(e.month_energy)]
-                .into_iter()
-                .enumerate()
-            {
-                if let Some(v) = v {
-                    self.write(i + 1, &format!("{:?}", v as f64 / 1000.0))
-                } else {
-                    self.write(i + 1, "unavailable")
-                }
-            }
-        } else {
-            for i in 1..4 {
-                self.write(i, "unavailable")
-            }
+        }
+        let totals = usage.map(|e| (e.today_energy, e.month_energy));
+        for (i, value) in measurements(power, totals).into_iter().enumerate() {
+            self.write(i + 1, value.as_deref().unwrap_or("unavailable"));
         }
     }
+}
+
+fn measurements(power: Option<u64>, totals: Option<(u64, u64)>) -> [Option<smol_str::SmolStr>; 3] {
+    [power, totals.map(|p| p.0), totals.map(|p| p.1)]
+        .map(|n| n.map(|n| smol_str::format_smolstr!("{:?}", n as f64 / 1000.0)))
+}
+fn moved(found: &[(String, Ipv4Addr)], id: &str, host: Ipv4Addr) -> Option<Ipv4Addr> {
+    found
+        .iter()
+        .find(|(mac, ip)| mac == id && *ip != host)
+        .map(|(_, ip)| *ip)
 }
 
 pub fn spawn(
@@ -370,10 +394,23 @@ async fn run(
     let polling = entry.get("pref_disable_polling") != Some(&Value::Bool(true));
     let mut tries = 0u32;
     let mut entities: Option<Entities> = None;
+    let mut revision = status
+        .entry()
+        .and_then(|(e, k)| e.data_value(k, "host"))
+        .map_or(0, |(_, rev)| rev);
     loop {
         let (plug, info) = match login(host, &id, &credentials).await {
             Ok(ok) => ok,
             Err("invalid_auth") => {
+                // A new tenant of the old lease may reject this account.
+                // Never retry the same rejected login in a loop.
+                if tries == 0
+                    && let Some(ip) = moved(&config_flow::discover(None).await, &id, host)
+                {
+                    host = ip;
+                    tries = 1;
+                    continue;
+                }
                 status.set(
                     EntryState::SetupError,
                     Some("Check TP-Link credentials".into()),
@@ -400,6 +437,14 @@ async fn run(
                 continue;
             }
         };
+        if let Some((entries, key)) = status.entry()
+            && let Some((saved, rev)) = entries.data_value(key, "host")
+            && rev == revision
+            && saved != host.to_string()
+            && entries.replace_data_value(key, "host", rev, &host.to_string())
+        {
+            revision = entries.data_value(key, "host").map_or(rev, |(_, r)| r);
+        }
         tries = 0;
         drop(entities.take());
         let (tx, mut rx) = mpsc::channel(8);
@@ -414,17 +459,17 @@ async fn run(
         let mut next = c.hass().clock().instant() + POLL;
         loop {
             tokio::select! {
-                Some(cmd)=rx.recv()=>{
-                    let sent=if cmd.on{plug.on().await}else{plug.off().await};
-                    if sent.is_ok(){rows.relay(cmd.on)}
-                    let _=cmd.reply.send(sent.is_ok());
-                    if sent.is_err(){break}
+                Some(cmd) = rx.recv() => {
+                    let sent = if cmd.on { plug.on().await } else { plug.off().await };
+                    if sent.is_ok() { rows.relay(cmd.on) }
+                    let _ = cmd.reply.send(sent.is_ok());
+                    if sent.is_err() { break }
                 }
-                ()=tokio::time::sleep_until(next),if polling=>{
-                    let Ok(updated)=plug.get_device_info().await else{break};
+                () = tokio::time::sleep_until(next), if polling => {
+                    let Ok(updated) = plug.get_device_info().await else { break };
                     rows.relay(updated.device_on);
                     rows.energy(&plug).await;
-                    next=c.hass().clock().instant()+POLL;
+                    next = c.hass().clock().instant() + POLL;
                 }
             }
         }

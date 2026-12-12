@@ -48,7 +48,7 @@ async fn credentials_are_private_and_removed_with_the_entry() {
     std::fs::create_dir_all(dir.join(".storage")).unwrap();
     let entries = ConfigEntries::load(&Hass::new(), &dir);
     assert!(secret_path(&entries, "../../auth").is_none());
-    let key = save(
+    let (key, guard) = save(
         &entries,
         Credentials {
             username: "example".into(),
@@ -57,6 +57,7 @@ async fn credentials_are_private_and_removed_with_the_entry() {
     )
     .await
     .unwrap();
+    guard.commit();
     let path = secret_path(&entries, &key).unwrap();
     #[cfg(unix)]
     {
@@ -67,6 +68,58 @@ async fn credentials_are_private_and_removed_with_the_entry() {
     assert_eq!(saved.password, "fixture");
     let entry = json!({"data":{"credential_id":key}});
     forget(&entries, entry.as_object().unwrap()).await;
+    assert!(!path.exists());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn meter_only_plug_still_reports_watts() {
+    assert_eq!(
+        measurements(Some(12345), None),
+        [Some("12.345".into()), None, None]
+    );
+    assert_eq!(
+        measurements(Some(0), Some((250, 3140))),
+        [Some("0.0".into()), Some("0.25".into()), Some("3.14".into())]
+    );
+}
+
+#[test]
+fn recover_only_a_different_address_for_the_same_plug() {
+    let old = Ipv4Addr::new(192, 0, 2, 1);
+    let new = Ipv4Addr::new(192, 0, 2, 2);
+    let found = [("other".into(), old), ("plug".into(), new)];
+    assert_eq!(moved(&found, "plug", old), Some(new));
+    assert_eq!(moved(&found, "plug", new), None);
+    assert_eq!(moved(&found, "absent", old), None);
+}
+
+#[test]
+fn a_cancelled_flow_does_not_keep_credentials() {
+    let dir = std::env::temp_dir().join(format!("hars-cancel-{:032x}", rand::random::<u128>()));
+    std::fs::create_dir_all(dir.join(".storage")).unwrap();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .build()
+        .unwrap();
+    let path = runtime.block_on(async {
+        let entries = ConfigEntries::load(&Hass::new(), &dir);
+        let (key, pending) = save(
+            &entries,
+            Credentials {
+                username: "example".into(),
+                password: "fixture".into(),
+            },
+        )
+        .await
+        .unwrap();
+        let path = secret_path(&entries, &key).unwrap();
+        assert!(path.exists());
+        drop(pending);
+        path
+    });
+    // Shutdown joins blocking jobs, including the cancelled write's cleanup.
+    drop(runtime);
     assert!(!path.exists());
     std::fs::remove_dir_all(dir).unwrap();
 }

@@ -449,8 +449,6 @@ pub fn start(
     #[cfg(feature = "tplink")]
     for entry in enabled(tplink::DOMAIN).cloned().collect::<Vec<_>>() {
         let entry_id = field(&entry, "entry_id").unwrap_or_default();
-        // Where its set-up is goes to the entries (a bulb that can't be
-        // reached waits for a retry).
         let status = match store {
             Some(store) => config_entries::Status::new(store.clone(), &entry_id),
             None => config_entries::Status::none(),

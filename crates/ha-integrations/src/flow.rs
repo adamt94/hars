@@ -137,6 +137,8 @@ pub struct Cx<'a> {
     /// Where the integrations' services are.
     pub endpoints: &'a Endpoints,
     pub(crate) entries: &'a ConfigEntries,
+    #[cfg(feature = "tplink")]
+    pub(crate) pending_secret: &'a mut Option<crate::tplink::Pending>,
     domain: &'a str,
     unique_id: &'a mut Option<String>,
     /// An entry to reload once the step has answered
@@ -1143,6 +1145,8 @@ impl Manager {
             (Input::Answer(input), None) => Some(input.into_iter().collect()),
             (Input::Show, _) => None,
         };
+        #[cfg(feature = "tplink")]
+        let mut pending_secret = None;
         let mut reload = None;
         let step = {
             let mut cx = Cx {
@@ -1152,6 +1156,8 @@ impl Manager {
                 domain: domain.as_ref(),
                 unique_id: &mut unique_id,
                 reload: &mut reload,
+                #[cfg(feature = "tplink")]
+                pending_secret: &mut pending_secret,
             };
             // A flow deleted while its step runs: the step ends there, as
             // its reply would be `UnknownFlow` anyway. (HA lets the step run
@@ -1286,6 +1292,10 @@ impl Manager {
             entry.insert("version".into(), json!(version));
             entry.insert("minor_version".into(), json!(minor_version));
             self.entries.add_tracked(entry.clone());
+            #[cfg(feature = "tplink")]
+            if let Some(secret) = pending_secret {
+                secret.commit()
+            }
             (title, entry, replaced)
         };
         let entry_id = entry

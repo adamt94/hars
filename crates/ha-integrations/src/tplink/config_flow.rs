@@ -107,6 +107,28 @@ fn auth(error: Option<&'static str>) -> Step {
     step
 }
 
+impl Setup {
+    fn picker(&self) -> Step {
+        let options = self
+            .found
+            .iter()
+            .map(|(id, ip)| (id.clone(), format!("P110M ({ip})")))
+            .collect();
+        Step::form(
+            "pick_device",
+            vec![Field::required("device", Kind::Select(options))],
+            None,
+        )
+    }
+    fn show(&self, step: &str) -> Step {
+        match step {
+            "pick_device" => self.picker(),
+            "user_auth_confirm" => auth(None),
+            _ => Step::form("user", vec![Field::optional_str("host", "")], None),
+        }
+    }
+}
+
 impl Flow for Setup {
     fn step<'a>(
         &'a mut self,
@@ -116,7 +138,7 @@ impl Flow for Setup {
     ) -> StepFuture<'a> {
         Box::pin(async move {
             let Some(input) = input else {
-                return Step::form("user", vec![Field::optional_str("host", "")], None);
+                return self.show(step);
             };
             let value = |k: &str| input.get(k).and_then(Value::as_str).unwrap_or_default();
             match step {
@@ -136,9 +158,10 @@ impl Flow for Setup {
                     if let Some(abort) = cx.abort_if_unique_id_configured() {
                         return abort;
                     }
-                    let Some(key) = save(cx.entries, credentials).await else {
+                    let Some((key, guard)) = save(cx.entries, credentials).await else {
                         return Step::abort("cannot_connect");
                     };
+                    *cx.pending_secret = Some(guard);
                     let mut data = Map::new();
                     data.insert("host".into(), json!(host));
                     data.insert("alias".into(), json!(info.nickname));
@@ -167,16 +190,7 @@ impl Flow for Setup {
                         if self.found.is_empty() {
                             return Step::abort("no_devices_found");
                         }
-                        let options = self
-                            .found
-                            .iter()
-                            .map(|(id, ip)| (id.clone(), format!("P110M ({ip})")))
-                            .collect();
-                        return Step::form(
-                            "pick_device",
-                            vec![Field::required("device", Kind::Select(options))],
-                            None,
-                        );
+                        return self.picker();
                     }
                     if let Ok(ip) = host.parse::<Ipv4Addr>()
                         && ip.is_private()
@@ -198,6 +212,17 @@ impl Flow for Setup {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn refresh_preserves_the_current_form() {
+        let flow = Setup::default();
+        for expected in HANDLER.steps {
+            let Step::Form { step_id, .. } = flow.show(expected) else {
+                panic!("expected form")
+            };
+            assert_eq!(step_id, *expected);
+        }
+    }
+
     #[test]
     fn only_accept_p110m_announcements() {
         let packet = |model: &str| {
