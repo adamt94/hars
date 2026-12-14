@@ -645,7 +645,7 @@ impl crate::scene::Scene for HueEntity {
         true
     }
 
-    fn activate(&self, transition: Option<f64>) -> BoxFuture<'_> {
+    fn activate(&self, transition: Option<f64>, _context: &ha_core::Context) -> BoxFuture<'_> {
         Box::pin(HueEntity::activate(self, transition, false, None, None))
     }
 }

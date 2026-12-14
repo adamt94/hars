@@ -337,7 +337,7 @@ settings, the same birth and will messages on `homeassistant/status`, and
 reconnects 10 s after the broker goes away. Entities are unavailable while
 the broker is gone.
 
-- **Discovery:** `sensor`, `binary_sensor`, `switch` and `light` entities
+- **Discovery:** `sensor`, `binary_sensor`, `button`, `scene`, `switch` and `light` entities
   that devices announce on the discovery topic (`homeassistant/...` by
   default), one entity per message or several in one device message.
   Zigbee2MQTT announces its plugs and bulbs this way, and Tasmota (with
@@ -351,6 +351,13 @@ the broker is gone.
   published to the command topic (with a command template, QoS and
   retain), and optimistic switches (no state topic, or `optimistic`) that
   take the state they were sent and keep it across a restart.
+- **Buttons and scenes** record the time of the last `button.press` or
+  `scene.turn_on` and publish to the command topic. Buttons send
+  `payload_press` (default `PRESS`) through an optional command template.
+  Scenes send `payload_on`. Both keep their timestamps across restarts.
+  Text commands support UTF-8, ASCII and Latin-1. With no encoding
+  (`encoding: ""`), only byte payloads from button templates are sent.
+  Unsupported encodings log an error and skip the text command.
 - **Lights with `schema: json`** (what Zigbee2MQTT announces for every
   bulb): brightness and its scale, colour modes (colour temperature, hs,
   xy, rgb, rgbw, rgbww, white), effects, flash and transition, read from the

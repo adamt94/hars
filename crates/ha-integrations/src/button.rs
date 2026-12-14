@@ -16,8 +16,7 @@ pub trait Button: Send + Sync {
     fn available(&self) -> bool;
     /// Record `at` (an isoformat UTC time) as the last press, and write it
     /// with the call's context.
-    fn pressed(&self, at: String, context: &Context);
-    fn press(&self) -> BoxFuture<'_>;
+    fn press(&self, at: String, context: &Context) -> BoxFuture<'_>;
 }
 
 /// `ButtonEntity.async_internal_added_to_hass`: the last stored press,
@@ -86,10 +85,9 @@ impl Buttons {
                         &target,
                         &indirect,
                     );
-                    let presses = chosen.iter().map(|b| {
-                        b.pressed(ha_core::isoformat(clock.now()), &call.context);
-                        b.press()
-                    });
+                    let presses = chosen
+                        .iter()
+                        .map(|b| b.press(ha_core::isoformat(clock.now()), &call.context));
                     crate::light::join_all(presses)
                         .await
                         .into_iter()
@@ -122,15 +120,13 @@ mod tests {
         fn available(&self) -> bool {
             true
         }
-        fn pressed(&self, at: String, context: &Context) {
+        fn press(&self, at: String, context: &Context) -> BoxFuture<'_> {
             self.hass.set_state_with_context(
                 self.id.clone(),
                 at,
                 ha_core::Attributes::new(),
                 Some(context.clone()),
             );
-        }
-        fn press(&self) -> BoxFuture<'_> {
             *self.presses.lock() += 1;
             let fail = self.fail;
             Box::pin(async move {

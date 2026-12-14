@@ -1,0 +1,2476 @@
+{
+ "entry": {
+  "data": {
+   "broker": "127.0.0.1",
+   "port": "<port>",
+   "protocol": "5"
+  },
+  "options": {},
+  "version": 2,
+  "minor_version": 1,
+  "title": "127.0.0.1"
+ },
+ "retained_before": [],
+ "steps": [
+  {
+   "do": "setup",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 2.7,
+     "packet": {
+      "type": "CONNECT",
+      "protocol": "MQTT",
+      "level": 5,
+      "clean": true,
+      "keepalive": 60,
+      "properties": {},
+      "client_id": "<random>",
+      "will": {
+       "qos": 0,
+       "retain": false,
+       "properties": {},
+       "topic": "homeassistant/status",
+       "payload": "offline"
+      }
+     }
+    }
+   ],
+   "states": {},
+   "log": [],
+   "entry_state": "loaded"
+  },
+  {
+   "do": "start",
+   "waited": 7,
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 1,
+      "properties": {
+       "SubscriptionIdentifier": [
+        2
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/alarm_control_panel/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 2,
+      "properties": {
+       "SubscriptionIdentifier": [
+        3
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/binary_sensor/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 3,
+      "properties": {
+       "SubscriptionIdentifier": [
+        4
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/button/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 4,
+      "properties": {
+       "SubscriptionIdentifier": [
+        5
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/camera/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 5,
+      "properties": {
+       "SubscriptionIdentifier": [
+        6
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/climate/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 6,
+      "properties": {
+       "SubscriptionIdentifier": [
+        7
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/cover/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 7,
+      "properties": {
+       "SubscriptionIdentifier": [
+        8
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/date/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 8,
+      "properties": {
+       "SubscriptionIdentifier": [
+        9
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/datetime/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 9,
+      "properties": {
+       "SubscriptionIdentifier": [
+        10
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_automation/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 10,
+      "properties": {
+       "SubscriptionIdentifier": [
+        11
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_tracker/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 11,
+      "properties": {
+       "SubscriptionIdentifier": [
+        12
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/event/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 12,
+      "properties": {
+       "SubscriptionIdentifier": [
+        13
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/fan/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 13,
+      "properties": {
+       "SubscriptionIdentifier": [
+        14
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/humidifier/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 14,
+      "properties": {
+       "SubscriptionIdentifier": [
+        15
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/image/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 15,
+      "properties": {
+       "SubscriptionIdentifier": [
+        16
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lawn_mower/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 16,
+      "properties": {
+       "SubscriptionIdentifier": [
+        17
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/light/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 17,
+      "properties": {
+       "SubscriptionIdentifier": [
+        18
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lock/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 18,
+      "properties": {
+       "SubscriptionIdentifier": [
+        19
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/notify/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 19,
+      "properties": {
+       "SubscriptionIdentifier": [
+        20
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/number/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 20,
+      "properties": {
+       "SubscriptionIdentifier": [
+        21
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/scene/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 21,
+      "properties": {
+       "SubscriptionIdentifier": [
+        22
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/siren/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 22,
+      "properties": {
+       "SubscriptionIdentifier": [
+        23
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/select/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 23,
+      "properties": {
+       "SubscriptionIdentifier": [
+        24
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/sensor/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 24,
+      "properties": {
+       "SubscriptionIdentifier": [
+        25
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/switch/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 25,
+      "properties": {
+       "SubscriptionIdentifier": [
+        26
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/tag/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 26,
+      "properties": {
+       "SubscriptionIdentifier": [
+        27
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/text/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 27,
+      "properties": {
+       "SubscriptionIdentifier": [
+        28
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/time/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 28,
+      "properties": {
+       "SubscriptionIdentifier": [
+        29
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/update/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 29,
+      "properties": {
+       "SubscriptionIdentifier": [
+        30
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/vacuum/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 30,
+      "properties": {
+       "SubscriptionIdentifier": [
+        31
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/valve/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 31,
+      "properties": {
+       "SubscriptionIdentifier": [
+        32
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/water_heater/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 32,
+      "properties": {
+       "SubscriptionIdentifier": [
+        33
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/alarm_control_panel/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 33,
+      "properties": {
+       "SubscriptionIdentifier": [
+        34
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/binary_sensor/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 34,
+      "properties": {
+       "SubscriptionIdentifier": [
+        35
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/button/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 35,
+      "properties": {
+       "SubscriptionIdentifier": [
+        36
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/camera/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 36,
+      "properties": {
+       "SubscriptionIdentifier": [
+        37
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/climate/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 37,
+      "properties": {
+       "SubscriptionIdentifier": [
+        38
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/cover/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 38,
+      "properties": {
+       "SubscriptionIdentifier": [
+        39
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/date/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 39,
+      "properties": {
+       "SubscriptionIdentifier": [
+        40
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/datetime/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 40,
+      "properties": {
+       "SubscriptionIdentifier": [
+        41
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_automation/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 41,
+      "properties": {
+       "SubscriptionIdentifier": [
+        42
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_tracker/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 42,
+      "properties": {
+       "SubscriptionIdentifier": [
+        43
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/event/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 43,
+      "properties": {
+       "SubscriptionIdentifier": [
+        44
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/fan/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 44,
+      "properties": {
+       "SubscriptionIdentifier": [
+        45
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/humidifier/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 45,
+      "properties": {
+       "SubscriptionIdentifier": [
+        46
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/image/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 46,
+      "properties": {
+       "SubscriptionIdentifier": [
+        47
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lawn_mower/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 47,
+      "properties": {
+       "SubscriptionIdentifier": [
+        48
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/light/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 48,
+      "properties": {
+       "SubscriptionIdentifier": [
+        49
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lock/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 49,
+      "properties": {
+       "SubscriptionIdentifier": [
+        50
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/notify/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 50,
+      "properties": {
+       "SubscriptionIdentifier": [
+        51
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/number/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 51,
+      "properties": {
+       "SubscriptionIdentifier": [
+        52
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/scene/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 52,
+      "properties": {
+       "SubscriptionIdentifier": [
+        53
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/siren/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 53,
+      "properties": {
+       "SubscriptionIdentifier": [
+        54
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/select/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 54,
+      "properties": {
+       "SubscriptionIdentifier": [
+        55
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/sensor/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 55,
+      "properties": {
+       "SubscriptionIdentifier": [
+        56
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/switch/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 56,
+      "properties": {
+       "SubscriptionIdentifier": [
+        57
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/tag/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 57,
+      "properties": {
+       "SubscriptionIdentifier": [
+        58
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/text/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 58,
+      "properties": {
+       "SubscriptionIdentifier": [
+        59
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/time/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 59,
+      "properties": {
+       "SubscriptionIdentifier": [
+        60
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/update/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 60,
+      "properties": {
+       "SubscriptionIdentifier": [
+        61
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/vacuum/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 61,
+      "properties": {
+       "SubscriptionIdentifier": [
+        62
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/valve/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 62,
+      "properties": {
+       "SubscriptionIdentifier": [
+        63
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/water_heater/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 63,
+      "properties": {
+       "SubscriptionIdentifier": [
+        64
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 64,
+      "properties": {
+       "SubscriptionIdentifier": [
+        65
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 65,
+      "properties": {
+       "SubscriptionIdentifier": [
+        66
+       ]
+      },
+      "topics": [
+       [
+        "drop_connect/discovery/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 66,
+      "properties": {
+       "SubscriptionIdentifier": [
+        67
+       ]
+      },
+      "topics": [
+       [
+        "dsmr/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 67,
+      "properties": {
+       "SubscriptionIdentifier": [
+        68
+       ]
+      },
+      "topics": [
+       [
+        "esphome/discover/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 68,
+      "properties": {
+       "SubscriptionIdentifier": [
+        69
+       ]
+      },
+      "topics": [
+       [
+        "fully/deviceInfo/+",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 69,
+      "properties": {
+       "SubscriptionIdentifier": [
+        70
+       ]
+      },
+      "topics": [
+       [
+        "inels/status/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 70,
+      "properties": {
+       "SubscriptionIdentifier": [
+        71
+       ]
+      },
+      "topics": [
+       [
+        "pglab/discovery/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 71,
+      "properties": {
+       "SubscriptionIdentifier": [
+        72
+       ]
+      },
+      "topics": [
+       [
+        "cloudapp/QBUSMQTTGW/+/state",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 72,
+      "properties": {
+       "SubscriptionIdentifier": [
+        73
+       ]
+      },
+      "topics": [
+       [
+        "tasmota/discovery/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 3.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 73,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "cloudapp/QBUSMQTTGW/config",
+        0
+       ],
+       [
+        "cloudapp/QBUSMQTTGW/state",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "at": 8.2,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "homeassistant/status",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "online"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/button/reset/config",
+   "payload": "{\"uniq_id\":\"reset\",\"name\":\"Reset\",\"dev_cla\":\"restart\",\"cmd_t\":\"panel/reset\",\"avty_t\":\"panel/status\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/button/reset/config",
+     "payload": "{\"uniq_id\":\"reset\",\"name\":\"Reset\",\"dev_cla\":\"restart\",\"cmd_t\":\"panel/reset\",\"avty_t\":\"panel/status\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      4
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 10.2,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 75,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "panel/status",
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "button.reset": {
+     "state": "unavailable",
+     "attributes": {
+      "device_class": "restart",
+      "friendly_name": "Reset"
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/scene/movie/config",
+   "payload": "{\"uniq_id\":\"movie\",\"name\":\"Movie\",\"cmd_t\":\"panel/scene\",\"pl_on\":\"cinema\",\"qos\":1,\"retain\":true}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/scene/movie/config",
+     "payload": "{\"uniq_id\":\"movie\",\"name\":\"Movie\",\"cmd_t\":\"panel/scene\",\"pl_on\":\"cinema\",\"qos\":1,\"retain\":true}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      21
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "scene.movie": {
+     "state": "unknown",
+     "attributes": {
+      "friendly_name": "Movie"
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "panel/status",
+   "payload": "online",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "panel/status",
+     "payload": "online",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "button.reset": {
+     "state": "unknown",
+     "attributes": {
+      "device_class": "restart",
+      "friendly_name": "Reset"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "button",
+   "service": "press",
+   "data": {
+    "entity_id": "button.reset"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 11.4,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "panel/reset",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "PRESS"
+     }
+    }
+   ],
+   "states": {
+    "button.reset": {
+     "state": "<utc-0>",
+     "attributes": {
+      "device_class": "restart",
+      "friendly_name": "Reset"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "scene",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "scene.movie",
+    "transition": 2
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 11.9,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "panel/scene",
+      "qos": 1,
+      "retain": true,
+      "dup": false,
+      "packet_id": 77,
+      "properties": {},
+      "payload": "cinema"
+     }
+    }
+   ],
+   "states": {
+    "scene.movie": {
+     "state": "<utc-1>",
+     "attributes": {
+      "friendly_name": "Movie"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "panel/status",
+   "payload": "offline",
+   "retain": false,
+   "qos": 0,
+   "same_press_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "panel/status",
+     "payload": "offline",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "button.reset": {
+     "state": "unavailable",
+     "attributes": {
+      "device_class": "restart",
+      "friendly_name": "Reset"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "wait",
+   "seconds": 6,
+   "received": [],
+   "sent": [],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "panel/status",
+   "payload": "online",
+   "retain": false,
+   "qos": 0,
+   "same_press_context": false,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "panel/status",
+     "payload": "online",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "button.reset": {
+     "state": "<utc-0>",
+     "attributes": {
+      "device_class": "restart",
+      "friendly_name": "Reset"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/button/reset/config",
+   "payload": "{\"uniq_id\":\"reset\",\"name\":\"Reset\",\"dev_cla\":\"restart\",\"cmd_t\":\"panel/reset\",\"avty_t\":\"panel/status\",\"pl_prs\":\"reset\",\"cmd_tpl\":\"do:{{ value }}\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/button/reset/config",
+     "payload": "{\"uniq_id\":\"reset\",\"name\":\"Reset\",\"dev_cla\":\"restart\",\"cmd_t\":\"panel/reset\",\"avty_t\":\"panel/status\",\"pl_prs\":\"reset\",\"cmd_tpl\":\"do:{{ value }}\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      4
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "button",
+   "service": "press",
+   "data": {
+    "entity_id": "button.reset"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 19.9,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "panel/reset",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "do:reset"
+     }
+    }
+   ],
+   "states": {
+    "button.reset": {
+     "state": "<utc-2>",
+     "attributes": {
+      "device_class": "restart",
+      "friendly_name": "Reset"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/scene/movie/config",
+   "payload": "",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/scene/movie/config",
+     "payload": "",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      21
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "scene.movie": null
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/scene/movie/config",
+   "payload": "{\"uniq_id\":\"movie\",\"name\":\"Movie\",\"cmd_t\":\"panel/scene\",\"pl_on\":\"cinema\",\"qos\":1,\"retain\":true}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/scene/movie/config",
+     "payload": "{\"uniq_id\":\"movie\",\"name\":\"Movie\",\"cmd_t\":\"panel/scene\",\"pl_on\":\"cinema\",\"qos\":1,\"retain\":true}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      21
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "scene.movie": {
+     "state": "<utc-1>",
+     "attributes": {
+      "friendly_name": "Movie"
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/scene/movie/config",
+   "payload": "{\"uniq_id\":\"movie\",\"name\":\"Movie\",\"cmd_t\":\"panel/scene\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/scene/movie/config",
+     "payload": "{\"uniq_id\":\"movie\",\"name\":\"Movie\",\"cmd_t\":\"panel/scene\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      21
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "scene",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "scene.movie"
+   },
+   "result": {
+    "error": "KeyError",
+    "message": "'payload_on'"
+   },
+   "received": [],
+   "sent": [],
+   "states": {
+    "scene.movie": {
+     "state": "<utc-3>",
+     "attributes": {
+      "friendly_name": "Movie"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/button/unnamed/config",
+   "payload": "{\"uniq_id\":\"unnamed\",\"dev_cla\":\"restart\",\"cmd_t\":\"panel/latin\",\"pl_prs\":\"café\",\"encoding\":\"latin-1\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/button/unnamed/config",
+     "payload": "{\"uniq_id\":\"unnamed\",\"dev_cla\":\"restart\",\"cmd_t\":\"panel/latin\",\"pl_prs\":\"café\",\"encoding\":\"latin-1\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      4
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "button.restart": {
+     "state": "unknown",
+     "attributes": {
+      "device_class": "restart",
+      "friendly_name": "Restart"
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "button",
+   "service": "press",
+   "data": {
+    "entity_id": "button.restart"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 22.6,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "panel/latin",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": {
+       "hex": "636166e9"
+      }
+     }
+    }
+   ],
+   "states": {
+    "button.restart": {
+     "state": "<utc-4>",
+     "attributes": {
+      "device_class": "restart",
+      "friendly_name": "Restart"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/scene/movie/config",
+   "payload": "{\"uniq_id\":\"movie\",\"name\":\"Movie\",\"cmd_t\":\"panel/scene\",\"pl_on\":\"café\",\"qos\":1,\"retain\":true,\"encoding\":\"latin\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/scene/movie/config",
+     "payload": "{\"uniq_id\":\"movie\",\"name\":\"Movie\",\"cmd_t\":\"panel/scene\",\"pl_on\":\"café\",\"qos\":1,\"retain\":true,\"encoding\":\"latin\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      21
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "scene",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "scene.movie"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 23.5,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "panel/scene",
+      "qos": 1,
+      "retain": true,
+      "dup": false,
+      "packet_id": 80,
+      "properties": {},
+      "payload": {
+       "hex": "636166e9"
+      }
+     }
+    }
+   ],
+   "states": {
+    "scene.movie": {
+     "state": "<utc-5>",
+     "attributes": {
+      "friendly_name": "Movie"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/scene/movie/config",
+   "payload": "{\"uniq_id\":\"movie\",\"name\":\"Movie\",\"cmd_t\":\"panel/scene\",\"pl_on\":\"café\",\"qos\":1,\"retain\":true,\"encoding\":\"iso8859.1\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/scene/movie/config",
+     "payload": "{\"uniq_id\":\"movie\",\"name\":\"Movie\",\"cmd_t\":\"panel/scene\",\"pl_on\":\"café\",\"qos\":1,\"retain\":true,\"encoding\":\"iso8859.1\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      21
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "scene",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "scene.movie"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 24.5,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "panel/scene",
+      "qos": 1,
+      "retain": true,
+      "dup": false,
+      "packet_id": 81,
+      "properties": {},
+      "payload": {
+       "hex": "636166e9"
+      }
+     }
+    }
+   ],
+   "states": {
+    "scene.movie": {
+     "state": "<utc-6>",
+     "attributes": {
+      "friendly_name": "Movie"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/scene/movie/config",
+   "payload": "{\"uniq_id\":\"movie\",\"name\":\"Movie\",\"cmd_t\":\"panel/scene\",\"pl_on\":\"café\",\"qos\":1,\"retain\":true,\"encoding\":\"latéin\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/scene/movie/config",
+     "payload": "{\"uniq_id\":\"movie\",\"name\":\"Movie\",\"cmd_t\":\"panel/scene\",\"pl_on\":\"café\",\"qos\":1,\"retain\":true,\"encoding\":\"latéin\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      21
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "scene",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "scene.movie"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [],
+   "states": {
+    "scene.movie": {
+     "state": "<utc-7>",
+     "attributes": {
+      "friendly_name": "Movie"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": [
+    [
+     "ERROR",
+     "homeassistant.components.mqtt.client",
+     "Can't encode payload for publishing café on panel/scene with encoding latéin"
+    ]
+   ]
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/scene/movie/config",
+   "payload": "{\"uniq_id\":\"movie\",\"name\":\"Movie\",\"cmd_t\":\"panel/scene\",\"pl_on\":\"café\",\"qos\":1,\"retain\":true,\"encoding\":\"lat-in1\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/scene/movie/config",
+     "payload": "{\"uniq_id\":\"movie\",\"name\":\"Movie\",\"cmd_t\":\"panel/scene\",\"pl_on\":\"café\",\"qos\":1,\"retain\":true,\"encoding\":\"lat-in1\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      21
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "scene",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "scene.movie"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [],
+   "states": {
+    "scene.movie": {
+     "state": "<utc-8>",
+     "attributes": {
+      "friendly_name": "Movie"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": [
+    [
+     "ERROR",
+     "homeassistant.components.mqtt.client",
+     "Can't encode payload for publishing café on panel/scene with encoding lat-in1"
+    ]
+   ]
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/button/reset/config",
+   "payload": "{\"uniq_id\":\"reset\",\"name\":\"Reset\",\"dev_cla\":\"restart\",\"cmd_t\":\"panel/reset\",\"avty_t\":\"panel/status\",\"encoding\":\"\",\"cmd_tpl\":\"b'one'junk'\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/button/reset/config",
+     "payload": "{\"uniq_id\":\"reset\",\"name\":\"Reset\",\"dev_cla\":\"restart\",\"cmd_t\":\"panel/reset\",\"avty_t\":\"panel/status\",\"encoding\":\"\",\"cmd_tpl\":\"b'one'junk'\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      4
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 26.9,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 82,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "panel/status",
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "button",
+   "service": "press",
+   "data": {
+    "entity_id": "button.reset"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [],
+   "states": {
+    "button.reset": {
+     "state": "<utc-9>",
+     "attributes": {
+      "device_class": "restart",
+      "friendly_name": "Reset"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": [
+    [
+     "ERROR",
+     "homeassistant.components.mqtt.client",
+     "Can't pass-through payload for publishing b'one'junk' on panel/reset with no encoding set, need 'bytes' got <class 'str'>"
+    ]
+   ]
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/button/reset/config",
+   "payload": "{\"uniq_id\":\"reset\",\"name\":\"Reset\",\"dev_cla\":\"restart\",\"cmd_t\":\"panel/reset\",\"avty_t\":\"panel/status\",\"encoding\":\"\",\"cmd_tpl\":\"b'one\\\\\\u0000'\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/button/reset/config",
+     "payload": "{\"uniq_id\":\"reset\",\"name\":\"Reset\",\"dev_cla\":\"restart\",\"cmd_t\":\"panel/reset\",\"avty_t\":\"panel/status\",\"encoding\":\"\",\"cmd_tpl\":\"b'one\\\\\\u0000'\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      4
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "button",
+   "service": "press",
+   "data": {
+    "entity_id": "button.reset"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [],
+   "states": {
+    "button.reset": {
+     "state": "<utc-10>",
+     "attributes": {
+      "device_class": "restart",
+      "friendly_name": "Reset"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": [
+    [
+     "ERROR",
+     "homeassistant.components.mqtt.client",
+     "Can't pass-through payload for publishing b'one\\\u0000' on panel/reset with no encoding set, need 'bytes' got <class 'str'>"
+    ]
+   ]
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/button/reset/config",
+   "payload": "{\"uniq_id\":\"reset\",\"name\":\"Reset\",\"dev_cla\":\"restart\",\"cmd_t\":\"panel/reset\",\"avty_t\":\"panel/status\",\"encoding\":\"\",\"cmd_tpl\":\"b'raw'\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/button/reset/config",
+     "payload": "{\"uniq_id\":\"reset\",\"name\":\"Reset\",\"dev_cla\":\"restart\",\"cmd_t\":\"panel/reset\",\"avty_t\":\"panel/status\",\"encoding\":\"\",\"cmd_tpl\":\"b'raw'\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      4
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "button",
+   "service": "press",
+   "data": {
+    "entity_id": "button.reset"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 29.0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "panel/reset",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "raw"
+     }
+    }
+   ],
+   "states": {
+    "button.reset": {
+     "state": "<utc-11>",
+     "attributes": {
+      "device_class": "restart",
+      "friendly_name": "Reset"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/scene/movie/config",
+   "payload": "{\"uniq_id\":\"movie\",\"name\":\"Movie\",\"cmd_t\":\"panel/scene\",\"pl_on\":\"cinema\",\"qos\":1,\"retain\":true,\"encoding\":\"\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/scene/movie/config",
+     "payload": "{\"uniq_id\":\"movie\",\"name\":\"Movie\",\"cmd_t\":\"panel/scene\",\"pl_on\":\"cinema\",\"qos\":1,\"retain\":true,\"encoding\":\"\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      21
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "scene",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "scene.movie"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [],
+   "states": {
+    "scene.movie": {
+     "state": "<utc-12>",
+     "attributes": {
+      "friendly_name": "Movie"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": [
+    [
+     "ERROR",
+     "homeassistant.components.mqtt.client",
+     "Can't pass-through payload for publishing cinema on panel/scene with no encoding set, need 'bytes' got <class 'str'>"
+    ]
+   ]
+  }
+ ],
+ "stored_entry": {
+  "data": {
+   "broker": "127.0.0.1",
+   "port": "<port>",
+   "protocol": "5"
+  },
+  "options": {},
+  "version": 2,
+  "minor_version": 1
+ },
+ "devices": [],
+ "entities": [
+  {
+   "entity_id": "button.reset",
+   "unique_id": "reset",
+   "platform": "mqtt",
+   "config_entry_id": "<entry>",
+   "device_id": null,
+   "disabled_by": null,
+   "hidden_by": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "original_name": "Reset",
+   "original_device_class": "restart",
+   "original_icon": null,
+   "object_id_base": "Reset",
+   "suggested_object_id": null,
+   "capabilities": null,
+   "supported_features": 0,
+   "unit_of_measurement": null,
+   "options": {},
+   "translation_key": null
+  },
+  {
+   "entity_id": "button.restart",
+   "unique_id": "unnamed",
+   "platform": "mqtt",
+   "config_entry_id": "<entry>",
+   "device_id": null,
+   "disabled_by": null,
+   "hidden_by": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "original_name": "Restart",
+   "original_device_class": "restart",
+   "original_icon": null,
+   "object_id_base": "Restart",
+   "suggested_object_id": null,
+   "capabilities": null,
+   "supported_features": 0,
+   "unit_of_measurement": null,
+   "options": {},
+   "translation_key": null
+  },
+  {
+   "entity_id": "scene.movie",
+   "unique_id": "movie",
+   "platform": "mqtt",
+   "config_entry_id": "<entry>",
+   "device_id": null,
+   "disabled_by": null,
+   "hidden_by": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "original_name": "Movie",
+   "original_device_class": null,
+   "original_icon": null,
+   "object_id_base": "Movie",
+   "suggested_object_id": null,
+   "capabilities": null,
+   "supported_features": 0,
+   "unit_of_measurement": null,
+   "options": {},
+   "translation_key": null
+  }
+ ],
+ "deleted_entities": []
+}

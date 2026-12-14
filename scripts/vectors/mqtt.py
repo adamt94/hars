@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Vectors for `mqtt`: the client, discovery of sensors, binary sensors,
-switches and JSON lights, and the `mqtt.publish` action, as Home Assistant
+switches, JSON lights, buttons and scenes, and the `mqtt.publish` action, as Home Assistant
 2026.6.1 runs them.
 
     python3.14 -m venv .venv-mqtt
@@ -47,6 +47,8 @@ It writes, in crates/ha-integrations/src/mqtt/vectors/:
   `core.restore_state` written before Home Assistant starts (what the last
   run left for the optimistic ones); its steps call `switch.*` and
   `light.*` too;
+
+- `actions.json`: button presses and scene activations on MQTT 5.
 
 and the tables `hars` compiles in, from 2026.6.1's sources:
 
@@ -755,6 +757,56 @@ def service(domain, name, data):
     return {"do": "service", "domain": domain, "service": name, "data": data}
 
 
+def scenario_actions():
+    button = "homeassistant/button/reset/config"
+    scene = "homeassistant/scene/movie/config"
+    reset = {"uniq_id": "reset", "name": "Reset", "dev_cla": "restart",
+             "cmd_t": "panel/reset", "avty_t": "panel/status"}
+    movie = {"uniq_id": "movie", "name": "Movie", "cmd_t": "panel/scene",
+             "pl_on": "cinema", "qos": 1, "retain": True}
+    press = service("button", "press", {"entity_id": "button.reset"})
+    after = [
+        publish(button, j(reset)),
+        publish(scene, j(movie)),
+        publish("panel/status", "online"),
+        press,
+        service("scene", "turn_on", {"entity_id": "scene.movie", "transition": 2}),
+        publish("panel/status", "offline"),
+        {"do": "wait", "seconds": 6},
+        publish("panel/status", "online"),
+        publish(button, j(reset | {"pl_prs": "reset", "cmd_tpl": "do:{{ value }}"})),
+        press.copy(),
+        publish(scene, ""),
+        publish(scene, j(movie)),
+        # The discovery schema allows a missing payload, activation needs it.
+        publish(scene, j({"uniq_id": "movie", "name": "Movie", "cmd_t": "panel/scene"})),
+        service("scene", "turn_on", {"entity_id": "scene.movie"}),
+        publish("homeassistant/button/unnamed/config", j({
+            "uniq_id": "unnamed", "dev_cla": "restart", "cmd_t": "panel/latin",
+            "pl_prs": "café", "encoding": "latin-1"})),
+        service("button", "press", {"entity_id": "button.restart"}),
+        publish(scene, j(movie | {"encoding": "latin", "pl_on": "café"})),
+        service("scene", "turn_on", {"entity_id": "scene.movie"}),
+        publish(scene, j(movie | {"encoding": "iso8859.1", "pl_on": "café"})),
+        service("scene", "turn_on", {"entity_id": "scene.movie"}),
+        publish(scene, j(movie | {"encoding": "latéin", "pl_on": "café"})),
+        service("scene", "turn_on", {"entity_id": "scene.movie"}),
+        publish(scene, j(movie | {"encoding": "lat-in1", "pl_on": "café"})),
+        service("scene", "turn_on", {"entity_id": "scene.movie"}),
+        publish(button, j(reset | {"encoding": "", "cmd_tpl": "b'one'junk'"})),
+        press.copy(),
+        publish(button, j(reset | {"encoding": "", "cmd_tpl": "b'one" + chr(92) + chr(0) + "'"})),
+        press.copy(),
+        publish(button, j(reset | {"encoding": "", "cmd_tpl": "b'raw'"})),
+        press.copy(),
+        publish(scene, j(movie | {"encoding": ""})),
+        service("scene", "turn_on", {"entity_id": "scene.movie"}),
+    ]
+    entry = {"data": {"broker": "127.0.0.1", "port": "<port>", "protocol": "5"},
+             "options": {}, "version": 2, "minor_version": 1, "title": "127.0.0.1"}
+    return entry, [], {"do": "start"}, after, None
+
+
 def scenario_platforms():
     plug = f"{Z2M}/Kitchen plug"
     bulb = f"{Z2M}/Kitchen bulb"
@@ -873,7 +925,7 @@ async def boot(tmp):
     return hass
 
 
-def mqtt_states(hass, previous):
+def mqtt_states(hass, previous, timestamps):
     from homeassistant.helpers import entity_registry as er
     from homeassistant.helpers.json import json_dumps
 
@@ -882,7 +934,7 @@ def mqtt_states(hass, previous):
     now = {}
     for s in hass.states.async_all():
         row = entities.async_get(s.entity_id)
-        if s.domain not in ("sensor", "binary_sensor", "switch", "light"):
+        if s.domain not in ("sensor", "binary_sensor", "switch", "light", "button", "scene"):
             continue
         if row is not None and row.platform != "mqtt":
             continue
@@ -901,6 +953,11 @@ def mqtt_states(hass, previous):
             if old is not None:
                 value["changed"] = old["last_changed"] != now[entity_id]["last_changed"]
                 value["updated"] = old["last_updated"] != now[entity_id]["last_updated"]
+            if entity_id.startswith(("button.", "scene.")) and value["state"] not in (
+                    "unknown", "unavailable"):
+                from datetime import datetime
+                assert datetime.fromisoformat(value["state"]).utcoffset().total_seconds() == 0
+                value["state"] = timestamps.setdefault(value["state"], f"<utc-{len(timestamps)}>")
             out[entity_id] = value
     return out, now
 
@@ -991,6 +1048,8 @@ async def run(name, make):
     logging.getLogger().addHandler(logs)
     logging.getLogger().setLevel(logging.INFO)
     tmp = pathlib.Path(tempfile.mkdtemp())
+    press_context = None
+    timestamps = {}
     out_steps = []
     try:
         # Retained messages the broker has before Home Assistant connects.
@@ -1011,7 +1070,7 @@ async def run(name, make):
         await hass.config_entries.async_add(entry)
         await settle(hass)
         states = {}
-        changed, states = mqtt_states(hass, states)
+        changed, states = mqtt_states(hass, states, timestamps)
         out_steps.append(steady({"do": "setup", "received": broker.received(),
                                  "sent": clean_packets(broker.take(), broker.port, entry_in),
                                  "states": changed, "log": logs.take(),
@@ -1021,7 +1080,7 @@ async def run(name, make):
         # quiet for 5 s.
         await asyncio.sleep(7)
         await settle(hass)
-        changed, states = mqtt_states(hass, states)
+        changed, states = mqtt_states(hass, states, timestamps)
         out_steps.append(steady({"do": "start", "waited": 7, "received": broker.received(),
                                  "sent": clean_packets(broker.take(), broker.port, entry_in),
                                  "states": changed, "log": logs.take()}))
@@ -1045,7 +1104,13 @@ async def run(name, make):
                     record["result"] = {"error": type(err).__name__, "message": str(err)}
                 await asyncio.sleep(0.3)
             await settle(hass)
-            changed, states = mqtt_states(hass, states)
+            changed, states = mqtt_states(hass, states, timestamps)
+            if name == "actions" and "button.reset" in changed:
+                context = hass.states.get("button.reset").context.id
+                if step["do"] == "service":
+                    press_context = context
+                elif press_context is not None:
+                    record["same_press_context"] = context == press_context
             record |= {"received": broker.received(),
                        "sent": clean_packets(broker.take(), broker.port, entry_in),
                        "states": changed, "log": logs.take()}
@@ -1073,9 +1138,11 @@ async def run(name, make):
 
 
 def tables():
+    from encodings.aliases import aliases
     from homeassistant.components.binary_sensor import BinarySensorDeviceClass
     from homeassistant.components.mqtt import abbreviations, const
     from homeassistant.components.sensor import SensorDeviceClass
+    import homeassistant.components.button as button
     import homeassistant.components.binary_sensor as bs
     import homeassistant.components.sensor as se
 
@@ -1096,7 +1163,7 @@ def tables():
 
     out = ["//! Generated by `scripts/vectors/mqtt.py` from Home Assistant 2026.6.1:",
            "//! `components/mqtt/abbreviations.py` and `const.py`, and the English names",
-           "//! of the `sensor` and `binary_sensor` device classes. Don't edit by hand.",
+           "//! of the `sensor`, `button` and `binary_sensor` device classes. Don't edit by hand.",
            ""]
     out += table("ABBREVIATIONS", sorted(abbreviations.ABBREVIATIONS.items()),
                  "`ABBREVIATIONS`, sorted by abbreviation.")
@@ -1110,6 +1177,12 @@ def tables():
     out += ["];", ""]
     out += table("SENSOR_NAMES", sorted(names(se, SensorDeviceClass)),
                  "A `sensor` device class and its English name, sorted by class.")
+    codecs = ("ascii", "latin_1", "utf_8")
+    out += table("COMMAND_CODECS", sorted([(k, v) for k, v in aliases.items() if v in codecs]
+                                           + [(v, v) for v in codecs]),
+                 "Python aliases for the supported command encodings, sorted by alias.")
+    out += table("BUTTON_NAMES", sorted(names(button, button.ButtonDeviceClass)),
+                 "A `button` device class and its English name, sorted by class.")
     out += table("BINARY_SENSOR_NAMES", sorted(names(bs, BinarySensorDeviceClass)),
                  "A `binary_sensor` device class and its English name, sorted by class.")
     out += ["/// `SensorDeviceClass`'s values, sorted.", "pub const SENSOR_CLASSES: &[&str] = &["]
@@ -1178,7 +1251,7 @@ async def main():
     if only == ["tables"]:
         return
     for name, make in (("v5", scenario_v5), ("v311", scenario_v311),
-                       ("platforms", scenario_platforms)):
+                       ("platforms", scenario_platforms), ("actions", scenario_actions)):
         if only and name not in only:
             continue
         print(f"scenario {name}", flush=True)

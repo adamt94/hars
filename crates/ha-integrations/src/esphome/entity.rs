@@ -198,11 +198,9 @@ impl Button for ButtonHandle {
     fn available(&self) -> bool {
         self.link.is_available()
     }
-    fn pressed(&self, at: String, context: &Context) {
+    fn press(&self, at: String, context: &Context) -> BoxFuture<'_> {
         *self.last_pressed.lock() = Some(at);
         self.write_state(Some(context.clone()));
-    }
-    fn press(&self) -> BoxFuture<'_> {
         let res = self.link.send(Command::Button {
             key: self.info.key,
             device_id: self.info.device_id,

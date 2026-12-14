@@ -5,7 +5,7 @@ integration > MQTT** by typing its address and port (and a user name and
 password if the broker wants them). `hars` tests the connection the way Home
 Assistant's `try_connection` does before it saves the entry, then connects,
 subscribes to the discovery prefix and creates the entities devices announce
-there (`sensor`, `binary_sensor`, `switch`, JSON-schema `light`). Only one
+there (`sensor`, `binary_sensor`, `button`, `scene`, `switch`, JSON-schema `light`). Only one
 broker can be added.
 
 ## Sub-features
@@ -36,6 +36,14 @@ Preconditions:
 - **Advanced.** Tick `Advanced options` and submit: `Client ID` and `Keep alive (seconds)` appear. Submit with a client id; the entry stores it.
 - **One broker.** With an entry added, start the flow again (`POST /api/config/config_entries/flow {"handler":"mqtt"}`): it aborts with `single_instance_allowed`. The UI dialog shows that key untranslated (see above).
 - **Discovery.** Publish a retained `homeassistant/sensor/test/config` message to the broker and check `$V api GET /api/states/sensor.<name> --until <state>`.
+
+- **Buttons and scenes.** Publish the button and scene configs from
+  `scenario_actions` in `scripts/vectors/mqtt.py` and send `online` to
+  `panel/status`. Call `button.press` on `button.reset` and `scene.turn_on`
+  on `scene.movie` through the REST API. Check both states are UTC
+  timestamps and the broker received `PRESS` on `panel/reset` and
+  `cinema` on `panel/scene` (QoS 1, retained). Take the button offline
+  and online again and check it still shows the same time.
 
 ## Gotchas
 

@@ -627,12 +627,13 @@ fn sent(packets: &[Value], ids: &mut BTreeMap<u64, usize>) -> Sent {
 fn changed(
     hass: &Hass,
     before: &mut BTreeMap<String, Arc<ha_core::State>>,
+    timestamps: &mut BTreeMap<jiff::Timestamp, usize>,
 ) -> BTreeMap<String, Value> {
     let mut now = BTreeMap::new();
     for s in hass.states().all() {
         if matches!(
             s.entity_id.domain(),
-            "sensor" | "binary_sensor" | "switch" | "light"
+            "sensor" | "binary_sensor" | "switch" | "light" | "button" | "scene"
         ) {
             now.insert(s.entity_id.as_str().to_owned(), s);
         }
@@ -655,6 +656,15 @@ fn changed(
                     continue;
                 }
                 let mut v = json!({"state": new.state.as_str(), "attributes": new.attributes});
+                if matches!(new.entity_id.domain(), "button" | "scene")
+                    && !matches!(new.state.as_str(), "unknown" | "unavailable")
+                {
+                    assert!(new.state.ends_with("+00:00"));
+                    let at = new.state.parse::<jiff::Timestamp>().unwrap();
+                    let next = timestamps.len();
+                    let index = timestamps.entry(at).or_insert(next);
+                    v["state"] = json!(format!("<utc-{index}>"));
+                }
                 if let Some(o) = old {
                     v["changed"] = json!(o.last_changed != new.last_changed);
                     v["updated"] = json!(o.last_updated != new.last_updated);
@@ -672,6 +682,7 @@ fn vector(name: &str) -> Value {
     let text = match name {
         "v5" => include_str!("vectors/v5.json"),
         "v311" => include_str!("vectors/v311.json"),
+        "actions" => include_str!("vectors/actions.json"),
         "platforms" => include_str!("vectors/platforms.json"),
         _ => unreachable!(),
     };
@@ -733,6 +744,8 @@ async fn replay(name: &str) -> Replayed {
     let mut ids = BTreeMap::new();
     let mut hars_ids = BTreeMap::new();
     let mut states = BTreeMap::new();
+    let mut timestamps = BTreeMap::new();
+    let mut press_context = None;
     for (k, step) in v["steps"].as_array().unwrap().iter().enumerate() {
         let what = format!("{name} step {k} ({})", step["do"]);
         match step["do"].as_str().unwrap() {
@@ -766,6 +779,7 @@ async fn replay(name: &str) -> Replayed {
             }
             "service" => {
                 let data = step["data"].as_object().unwrap().clone();
+                let context = ha_core::Context::at(hass.clock().now());
                 let got = hass
                     .call_service(
                         step["domain"].as_str().unwrap_or("mqtt"),
@@ -773,9 +787,22 @@ async fn replay(name: &str) -> Replayed {
                         data,
                         None,
                         false,
-                        None,
+                        Some(context.clone()),
                     )
                     .await;
+                if name == "actions" {
+                    let state = hass
+                        .states()
+                        .get(
+                            &ha_core::EntityId::parse(step["data"]["entity_id"].as_str().unwrap())
+                                .unwrap(),
+                        )
+                        .unwrap();
+                    assert_eq!(state.context.id, context.id, "{what}");
+                    if state.entity_id.as_str() == "button.reset" {
+                        press_context = Some(context.id);
+                    }
+                }
                 let want = &step["result"];
                 match (&got, want.as_str()) {
                     (Ok(_), Some("ok")) => {}
@@ -844,7 +871,15 @@ async fn replay(name: &str) -> Replayed {
             assert_eq!(g, w, "{what}: received #{i}");
         }
         assert_eq!(got_received.len(), want_received.len(), "{what}: received");
-        let got_states = changed(&hass, &mut states);
+        if let Some(same) = step["same_press_context"].as_bool() {
+            let id = ha_core::EntityId::parse("button.reset").unwrap();
+            assert_eq!(
+                hass.states().get(&id).unwrap().context.id == press_context.unwrap(),
+                same,
+                "{what}"
+            );
+        }
+        let got_states = changed(&hass, &mut states, &mut timestamps);
         let want_states: BTreeMap<String, Value> = step["states"]
             .as_object()
             .unwrap()
@@ -974,6 +1009,12 @@ async fn mqtt_5_matches_ha() {
     let r = replay("v5").await;
     check_rows("v5", &r);
     let _ = (&r.hass, &r.broker);
+}
+
+#[tokio::test(start_paused = true)]
+async fn buttons_and_scenes_match_ha() {
+    let r = replay("actions").await;
+    check_rows("actions", &r);
 }
 
 /// Zigbee2MQTT's plug (a `switch` and its power sensor) and colour bulb

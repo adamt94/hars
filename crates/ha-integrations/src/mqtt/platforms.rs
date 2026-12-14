@@ -662,9 +662,10 @@ pub(crate) fn restore_light(n: &mut LightNative, last: &Value) {
 
 // ---------------------------------------------------------------- handles
 
-/// What a service call asks of a switch or light.
+/// What a service call asks of a discovered entity.
 #[derive(Debug)]
 pub enum Action {
+    Record(Box<(Option<String>, ha_core::Context)>),
     Switch(bool),
     LightOn(Box<Params>),
     LightOff(TurnOff),
@@ -679,17 +680,18 @@ struct Live {
     state: LightState,
 }
 
-/// A discovered switch or light as the `switch` and `light` components
-/// hold it.
+/// A discovered entity as its component holds it.
 pub(crate) struct Handle {
+    serial: u64,
     entity_id: EntityId,
     tx: mpsc::Sender<Command>,
     live: Mutex<Live>,
 }
 
 impl Handle {
-    pub fn new(entity_id: EntityId, tx: mpsc::Sender<Command>) -> Handle {
+    pub fn new(entity_id: EntityId, serial: u64, tx: mpsc::Sender<Command>) -> Handle {
         Handle {
+            serial,
             entity_id,
             tx,
             live: Mutex::default(),
@@ -719,12 +721,37 @@ impl Handle {
         let gone = || ServiceError::Failed("MQTT is not running".into());
         let (reply, rx) = oneshot::channel();
         let cmd = Command::Entity {
+            serial: self.serial,
             entity_id: self.entity_id.clone(),
             action,
             reply,
         };
         self.tx.send(cmd).await.map_err(|_| gone())?;
         rx.await.unwrap_or_else(|_| Err(gone()))
+    }
+}
+
+impl crate::button::Button for Handle {
+    fn entity_id(&self) -> &EntityId {
+        &self.entity_id
+    }
+    fn available(&self) -> bool {
+        self.live.lock().available
+    }
+    fn press(&self, at: String, context: &ha_core::Context) -> BoxFuture<'_> {
+        Box::pin(self.send(Action::Record(Box::new((Some(at), context.clone())))))
+    }
+}
+
+impl crate::scene::Scene for Handle {
+    fn entity_id(&self) -> &EntityId {
+        &self.entity_id
+    }
+    fn available(&self) -> bool {
+        self.live.lock().available
+    }
+    fn activate(&self, _transition: Option<f64>, context: &ha_core::Context) -> BoxFuture<'_> {
+        Box::pin(self.send(Action::Record(Box::new((None, context.clone())))))
     }
 }
 

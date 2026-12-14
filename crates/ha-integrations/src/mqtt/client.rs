@@ -141,8 +141,9 @@ pub enum Command {
         expiry: Option<u32>,
         reply: oneshot::Sender<Result<(), ServiceError>>,
     },
-    /// A `switch` or `light` service call for a discovered entity.
+    /// A service call for a discovered entity.
     Entity {
+        serial: u64,
         entity_id: EntityId,
         action: Action,
         reply: oneshot::Sender<Result<(), ServiceError>>,
@@ -176,6 +177,7 @@ impl Reply {
 /// optimistic then (HA reads `_optimistic` after the await).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Change {
+    Recorded,
     Switch(bool),
     /// `staged`: it was optimistic when the command was sent, and took
     /// the command's attributes then (so it is written either way).
@@ -348,10 +350,30 @@ impl SubscriptionIds {
 /// An entity's value.
 #[derive(Debug, Clone, PartialEq)]
 enum Native {
+    LastAction(
+        Option<SmolStr>,
+        Option<Box<(jiff::Timestamp, ha_core::Context)>>,
+    ),
     Sensor(Option<String>),
     Binary(Option<bool>),
     Switch(Option<bool>),
     Light(Box<LightNative>),
+}
+
+impl Native {
+    /// Entity._async_write_ha_state discards expired contexts on the next
+    /// write. A subsequent wall-clock correction cannot revive one.
+    fn recent_context(&mut self, clock: &ha_core::Clock) -> Option<ha_core::Context> {
+        let Self::LastAction(_, recent) = self else {
+            return None;
+        };
+        let (set, context) = recent.as_deref()?;
+        if clock.now().as_microsecond() - set.as_microsecond() > 5_000_000 {
+            *recent = None;
+            return None;
+        }
+        Some(context.clone())
+    }
 }
 
 /// A discovered entity that runs.
@@ -380,7 +402,7 @@ struct Ent {
     convert_to: Option<&'static str>,
     /// The icon shown: the user's (the row's), else the config's.
     icon: Option<String>,
-    /// A switch's or light's handle in its component.
+    /// The entity's handle in its component.
     handle: Option<Arc<Handle>>,
     /// A light's `supported_features`: they only grow when its config
     /// changes (HA's `|=`).
@@ -517,7 +539,7 @@ pub(crate) struct Client {
     writes: Vec<usize>,
     /// A message's subscriptions' owners: kept between messages.
     scratch: Vec<Owner>,
-    /// Where a switch's or light's handle sends its commands.
+    /// Where a handle sends its commands.
     commands: Option<mpsc::Sender<Command>>,
     /// The last entity's [`Ent::serial`].
     serial: u64,
@@ -1257,10 +1279,11 @@ impl Client {
                 }
             }
             Command::Entity {
+                serial,
                 entity_id,
                 action,
                 reply,
-            } => self.entity_command(entity_id, action, reply).await,
+            } => self.entity_command(entity_id, serial, action, reply).await,
         }
     }
 
@@ -1292,13 +1315,14 @@ impl Client {
     async fn entity_command(
         &mut self,
         entity_id: EntityId,
+        serial: u64,
         action: Action,
         reply: oneshot::Sender<Result<(), ServiceError>>,
     ) {
         let Some(e) = self
             .ents
             .iter()
-            .position(|x| x.as_ref().is_some_and(|x| x.entity_id == entity_id))
+            .position(|x| x.as_ref().is_some_and(|x| x.serial == serial))
         else {
             let _ = reply.send(Err(ServiceError::Failed(format!(
                 "{entity_id} is not running"
@@ -1307,10 +1331,33 @@ impl Client {
         };
         let Some(ent) = self.ent(e) else { return };
         let cfg = ent.cfg.clone();
-        let serial = ent.serial;
         let optimistic = cfg.optimistic();
         let topic = cfg.command_topic.clone().unwrap_or_default();
-        let made: Result<(Vec<u8>, Change), ServiceError> = match (&action, cfg.light()) {
+        let made: Result<(Option<Vec<u8>>, Change), ServiceError> = match (action, cfg.light()) {
+            (Action::Record(record), _) => {
+                // ButtonEntity and Scene write before rendering or publishing,
+                // including when the command fails.
+                let (at, context) = *record;
+                let at = at.unwrap_or_else(|| ha_core::isoformat(self.hass.clock().now()));
+                if let Some(Some(ent)) = self.ents.get_mut(e) {
+                    ent.native = Native::LastAction(
+                        Some(at.into()),
+                        Some(Box::new((self.hass.clock().now(), context))),
+                    );
+                }
+                self.write(e);
+                match &cfg.platform {
+                    Platform::Button { payload, .. } => self
+                        .command_payload(e, payload)
+                        .await
+                        .map(|p| (p, Change::Recorded)),
+                    Platform::Scene { payload } => payload
+                        .as_ref()
+                        .map(|p| (encode_action(&cfg, p), Change::Recorded))
+                        .ok_or_else(|| ServiceError::Unknown("'payload_on'".into())),
+                    _ => return,
+                }
+            }
             (Action::Switch(on), _) => {
                 let Platform::Switch {
                     payload_on,
@@ -1320,13 +1367,13 @@ impl Client {
                 else {
                     return;
                 };
-                let value = if *on { payload_on } else { payload_off };
+                let value = if on { payload_on } else { payload_off };
                 self.command_payload(e, value)
                     .await
-                    .map(|p| (p, Change::Switch(*on)))
+                    .map(|p| (p, Change::Switch(on)))
             }
             (Action::LightOn(params), Some(l)) => {
-                platforms::light_on(l, params).map(|(p, patch)| {
+                platforms::light_on(l, &params).map(|(p, patch)| {
                     // An optimistic light takes the command's attributes
                     // before it publishes (written once that is done), and
                     // the next call reads them (`should_update`: only if
@@ -1341,11 +1388,11 @@ impl Client {
                             h.stage(n.state(l));
                         }
                     }
-                    (p.into_bytes(), Change::LightOn { staged })
+                    (Some(p.into_bytes()), Change::LightOn { staged })
                 })
             }
             (Action::LightOff(params), Some(l)) => Ok((
-                platforms::light_off(l, params).into_bytes(),
+                Some(platforms::light_off(l, &params).into_bytes()),
                 Change::LightOff,
             )),
             _ => return,
@@ -1356,6 +1403,11 @@ impl Client {
                 let _ = reply.send(Err(err));
                 return;
             }
+        };
+        let Some(payload) = payload else {
+            // HA logs an encoding error and returns success without sending.
+            let _ = reply.send(Ok(()));
+            return;
         };
         if cfg.expiry.is_some()
             && let Some(err) = self.expiry_refused(&topic)
@@ -1380,12 +1432,14 @@ impl Client {
 
     /// `MqttCommandTemplate.async_render`: `value` through the entity's
     /// command template, if it has one.
-    async fn command_payload(&mut self, e: usize, value: &str) -> Result<Vec<u8>, ServiceError> {
-        let Some(ent) = self.ent(e) else {
-            return Ok(value.as_bytes().to_vec());
-        };
+    async fn command_payload(
+        &mut self,
+        e: usize,
+        value: &str,
+    ) -> Result<Option<Vec<u8>>, ServiceError> {
+        let ent = self.ent(e).expect("command has a live entity");
         let Some(template) = ent.cfg.command_template.clone() else {
-            return Ok(value.as_bytes().to_vec());
+            return Ok(encode_action(&ent.cfg, value));
         };
         let mut vars = Vars::new();
         vars.insert("value".into(), Var::str(value));
@@ -1416,10 +1470,7 @@ impl Client {
             Ok(out) => {
                 let text = out.as_text().unwrap_or_default();
                 // `convert_outgoing_mqtt_payload`.
-                Ok(match text.starts_with("b'") || text.starts_with("b\"") {
-                    true => bytes_literal(text).unwrap_or_else(|| text.as_bytes().to_vec()),
-                    false => text.as_bytes().to_vec(),
-                })
+                Ok(bytes_literal(text).or_else(|| encode_action(&ent.cfg, text)))
             }
             Err(err) => {
                 let mut p = Map::new();
@@ -2294,8 +2345,8 @@ impl Client {
                 }
                 changed
             }
-            // `_state_message_received`: a payload the map doesn't have is
-            // ignored.
+            Platform::Button { .. } | Platform::Scene { .. } => false,
+            // `_state_message_received`: a payload the map doesn't have is ignored.
             Platform::Switch { .. } => match platforms::switch_value(&ent.cfg.platform, value) {
                 Some(on) => {
                     let changed = ent.native != Native::Switch(on);
@@ -2380,18 +2431,21 @@ impl Client {
     }
 
     /// `async_write_ha_state`.
-    fn write(&self, e: usize) {
-        let Some(ent) = self.ent(e) else {
+    fn write(&mut self, e: usize) {
+        let Some(Some(ent)) = self.ents.get_mut(e) else {
             return;
         };
+        let context = ent.native.recent_context(self.hass.clock());
+        let Some(ent) = self.ent(e) else { return };
         let available = self.available(ent);
         let on = match &ent.native {
             Native::Binary(on) | Native::Switch(on) => *on,
             Native::Light(n) => n.on,
-            Native::Sensor(_) => None,
+            Native::Sensor(_) | Native::LastAction(..) => None,
         };
         let state = match (available, &ent.native) {
             (false, _) => Ok("unavailable".to_owned()),
+            (true, Native::LastAction(at, _)) => Ok(at.as_deref().unwrap_or("unknown").to_owned()),
             (true, Native::Sensor(None)) => Ok("unknown".to_owned()),
             (true, Native::Sensor(Some(v))) => sensor_state(ent, v),
             (true, _) => Ok(match on {
@@ -2464,7 +2518,7 @@ impl Client {
             }
             false => {
                 self.hass
-                    .set_state_with_context(ent.entity_id.clone(), state, a, None);
+                    .set_state_with_context(ent.entity_id.clone(), state, a, context);
             }
         }
     }
@@ -2660,16 +2714,30 @@ impl Client {
         let native = match (cfg.domain, cfg.light()) {
             (Domain::Sensor, _) => Native::Sensor(None),
             (Domain::BinarySensor, _) => Native::Binary(None),
+            (Domain::Button | Domain::Scene, _) => Native::LastAction(
+                self.hass
+                    .restore()
+                    .last_state(entity_id.as_str())
+                    .as_ref()
+                    .and_then(|s| s["state"].as_str())
+                    .filter(|s| !matches!(*s, "unavailable" | "unknown"))
+                    .map(SmolStr::new),
+                None,
+            ),
             (Domain::Switch, _) => Native::Switch(None),
             (Domain::Light, Some(l)) => Native::Light(Box::new(LightNative::new(l))),
             (Domain::Light, None) => return,
         };
         let expired = cfg.expire_after.filter(|a| *a > 0).map(|_| true);
+        self.serial += 1;
         let handle = match (cfg.domain.commands(), &self.commands) {
-            (true, Some(tx)) => Some(Arc::new(Handle::new(entity_id.clone(), tx.clone()))),
+            (true, Some(tx)) => Some(Arc::new(Handle::new(
+                entity_id.clone(),
+                self.serial,
+                tx.clone(),
+            ))),
             _ => None,
         };
-        self.serial += 1;
         let ent = Ent {
             serial: self.serial,
             features: cfg.supported_features(),
@@ -2714,6 +2782,8 @@ impl Client {
             self.hass.restore().register(ent.entity_id.as_str(), None);
             if let Some(h) = ent.handle.clone() {
                 match ent.cfg.domain {
+                    Domain::Button => self.components.buttons().add(h),
+                    Domain::Scene => self.components.scenes().add(h),
                     Domain::Light => self.components.lights().add(h),
                     _ => self.components.switches().add(h),
                 }
@@ -2842,9 +2912,11 @@ impl Client {
         if let (Native::Light(n), Some(l)) = (&mut ent.native, cfg.light()) {
             n.mode = l.initial_mode;
         }
+        // EntitySubscription._should_resubscribe compares encoding as well
+        // as topic and QoS, even when the last availability value is kept.
+        let same_encoding = ent.cfg.encoding == cfg.encoding;
         ent.cfg = cfg;
         let _ = hash;
-        // Subscriptions: those whose topic and QoS stay are kept.
         let kept: Vec<usize> = old_subs;
         let mut wanted: Vec<(String, Owner)> = Vec::new();
         for (a, av) in ent.cfg.availability.iter().enumerate() {
@@ -2862,7 +2934,10 @@ impl Client {
         for (topic, owner) in wanted {
             let same = unused.iter().position(|&s| {
                 self.subs[s].as_ref().is_some_and(|x| {
-                    x.topic == topic.as_str() && x.qos == qos && same_role(x.owner, owner)
+                    same_encoding
+                        && x.topic == topic.as_str()
+                        && x.qos == qos
+                        && same_role(x.owner, owner)
                 })
             });
             match same {
@@ -2917,7 +2992,7 @@ impl Client {
         self.hass.remove_state(&ent.entity_id);
     }
 
-    /// A switch or light leaves its component, and its state is kept for
+    /// An entity leaves its component, and its state is kept for
     /// restore (`async_restore_entity_removed`): before the state goes.
     fn release(&self, ent: &Ent) {
         if !ent.cfg.domain.commands() {
@@ -2925,6 +3000,8 @@ impl Client {
         }
         if ent.handle.is_some() {
             match ent.cfg.domain {
+                Domain::Button => self.components.buttons().remove(&ent.entity_id),
+                Domain::Scene => self.components.scenes().remove(&ent.entity_id),
                 Domain::Light => self.components.lights().remove(&ent.entity_id),
                 _ => self.components.switches().remove(&ent.entity_id),
             }
@@ -3673,12 +3750,15 @@ fn bytes_literal(s: &str) -> Option<Vec<u8>> {
         .strip_prefix("b'")
         .and_then(|r| r.strip_suffix('\''))
         .or_else(|| s.strip_prefix("b\"").and_then(|r| r.strip_suffix('"')))?;
+    if body.as_bytes().contains(&0) {
+        return None;
+    }
     let mut out = Vec::with_capacity(body.len());
     let b = body.as_bytes();
     let mut i = 0;
     while i < b.len() {
         if b[i] != b'\\' {
-            if !b[i].is_ascii() {
+            if !b[i].is_ascii() || b[i] == s.as_bytes()[1] || matches!(b[i], b'\n' | b'\r') {
                 return None;
             }
             out.push(b[i]);
@@ -3716,6 +3796,68 @@ fn bytes_literal(s: &str) -> Option<Vec<u8>> {
         }
     }
     Some(out)
+}
+
+/// client.async_publish encodes text only. A bytes literal from a command
+/// template bypasses the codec. Older switch commands still use UTF-8.
+fn encode_action(cfg: &entity::Config, text: &str) -> Option<Vec<u8>> {
+    let encoding = cfg.encoding.as_str();
+    if cfg.domain == Domain::Switch
+        || encoding.eq_ignore_ascii_case("utf-8")
+        || encoding.eq_ignore_ascii_case("utf8")
+    {
+        return Some(text.as_bytes().to_vec());
+    }
+    let topic = cfg.command_topic.as_deref().unwrap_or_default();
+    if encoding.is_empty() {
+        tracing::error!(
+            "Can't pass-through payload for publishing {text} on {topic} with no encoding set, need 'bytes' got <class 'str'>"
+        );
+        return None;
+    }
+    // encodings.normalize_encoding collapses non-alphanumeric runs to
+    // underscores and preserves dots. Removing separators changes aliases.
+    let mut key = String::with_capacity(encoding.len());
+    let mut separator = false;
+    for c in encoding.chars() {
+        if c.is_ascii_alphanumeric() || c == '.' {
+            if separator && !key.is_empty() {
+                key.push('_');
+            }
+            key.push(c.to_ascii_lowercase());
+            separator = false;
+        } else {
+            separator = true;
+        }
+    }
+    let aliases = super::tables::COMMAND_CODECS;
+    let lookup = |name: &str| {
+        aliases
+            .binary_search_by_key(&name, |&(k, _)| k)
+            .ok()
+            .map(|i| aliases[i].1)
+    };
+    let codec = lookup(&key).or_else(|| {
+        // Python retries dotted names only in its alias table, not as
+        // module names (so iso8859.1 is valid but utf.8 is not).
+        if !key.contains('.') {
+            return None;
+        }
+        let alias = key.replace('.', "_");
+        lookup(&alias).filter(|&canonical| canonical != alias)
+    });
+    let encoded = match codec {
+        Some("utf_8") => Some(text.as_bytes().to_vec()),
+        Some("ascii") if text.is_ascii() => Some(text.as_bytes().to_vec()),
+        Some("latin_1") => text.chars().map(|c| u8::try_from(c).ok()).collect(),
+        _ => None,
+    };
+    if encoded.is_none() {
+        tracing::error!(
+            "Can't encode payload for publishing {text} on {topic} with encoding {encoding}"
+        );
+    }
+    encoded
 }
 
 #[cfg(test)]
@@ -3792,6 +3934,49 @@ mod unit {
         let entry = json!({"entry_id": "e", "data": {"broker": "b"}});
         let config = Config::of(entry.as_object().unwrap()).unwrap();
         Client::new(hass, components, Arc::new(config), tcp())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_expired_context_stays_expired_after_a_clock_correction() {
+        let start = jiff::Timestamp::UNIX_EPOCH;
+        let simulated = ha_core::SimulatedClock::new(start);
+        let clock = simulated.clock();
+        let mut action =
+            Native::LastAction(None, Some(Box::new((start, ha_core::Context::at(start)))));
+        tokio::time::advance(Duration::from_secs(6)).await;
+        assert!(action.recent_context(&clock).is_none());
+        simulated.jump_to(start);
+        assert!(action.recent_context(&clock).is_none());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn queued_press_cannot_reach_a_replacement_button() {
+        use crate::button::Button;
+        let mut client = client();
+        client.connected = true;
+        let (tx, mut rx) = mpsc::channel(1);
+        client.commands = Some(tx);
+        let topic = "homeassistant/button/reset/config";
+        client.discovery_message(topic, r#"{"name":"Reset","cmd_t":"first"}"#);
+        let old = client.ent(0).unwrap().handle.clone().unwrap();
+        let call = old.press(
+            ha_core::isoformat(client.hass.clock().now()),
+            &ha_core::Context::new(),
+        );
+        tokio::pin!(call);
+        let command = tokio::select! {
+            cmd = rx.recv() => cmd.unwrap(),
+            _ = &mut call => panic!("press finished before dispatch"),
+        };
+        client.discovery_message(topic, "");
+        client.discovery_message(topic, r#"{"name":"Reset","cmd_t":"second"}"#);
+        assert_eq!(client.ent(0).unwrap().entity_id, *old.entity_id());
+        client.command(command).await;
+        assert!(call.await.unwrap_err().to_string().contains("not running"));
+        assert_eq!(
+            client.hass.states().get(old.entity_id()).unwrap().state,
+            "unknown"
+        );
     }
 
     /// Past 100 years an entity timer is never set, wherever `Instant`'s
