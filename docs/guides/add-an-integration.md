@@ -275,8 +275,8 @@ Integrations add code, timers and sockets, so the pull request needs numbers
 
 - Tick the integration's items in the [roadmap](../ROADMAP.md), listing
   deliberate differences from HA.
-- Add the integration to the "Integrations" table in the
-  [README](../../README.md#integrations) and to
+- Mention the integration in the
+  [README](../../README.md#integrations) and document it in
   [INTEGRATIONS.md](../INTEGRATIONS.md), with what it doesn't do yet.
 - Open the pull request with the template filled in.
 

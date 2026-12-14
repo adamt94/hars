@@ -52,6 +52,36 @@ macOS, `$env:HARS_PORT = '8124'; irm … | iex` in PowerShell.
 the installer keeps it across upgrades) and can hold `RUST_LOG=debug` for
 more detail in the log. Edit it, then run the install command again.
 
+## Install a specific version
+
+The normal install command tracks the latest build from `main`. To use a
+[GitHub Release](https://github.com/adamt94/hars/releases), replace `X.Y.Z`
+below with the version number, leaving off the leading `v`. Use the same
+command again to stay on that version. The installer doesn't save this choice.
+
+**Linux or macOS**
+
+```sh
+version=X.Y.Z
+curl -fsSL "https://raw.githubusercontent.com/adamt94/hars/v$version/install.sh" | HARS_IMAGE="ghcr.io/adamt94/hars:$version" sh
+```
+
+**Windows PowerShell**
+
+```powershell
+$version = 'X.Y.Z'
+$env:HARS_IMAGE = "ghcr.io/adamt94/hars:$version"
+try { irm "https://raw.githubusercontent.com/adamt94/hars/v$version/install.ps1" | iex }
+finally { Remove-Item Env:HARS_IMAGE }
+```
+
+## Managing hars
+
+After a one-command install, use `docker logs -f hars` to see the log,
+`docker stop hars` to stop it and `docker start hars` to start it again.
+On Linux, add `sudo` if the installer needed it. To uninstall, stop hars
+and run `docker rm hars`. Your data stays in the `hars` folder.
+
 ## Your data and backups
 
 Everything is in `hars/config`:
@@ -155,6 +185,68 @@ Put in your own values. `unit_system_v2` is `metric` or `us_customary`.
 file, not from `TZ`, and an unknown name means UTC. `elevation` and `radius`
 (the size of the home zone) are in meters. Keep every key: if the file
 doesn't load, hars won't start and `docker logs hars` says why.
+
+## Move from Home Assistant
+
+hars can take over a Home Assistant **2026.6 to 2026.11** install. It brings
+your logins, devices, areas, dashboards, integration settings, location, and
+YAML automations. History starts fresh.
+
+After an import hars behaves like Home Assistant 2026.6.1 and shows the
+2026.6 UI, whichever release you came from. Newer things are missing, such
+as the triggers 2026.7 added to the automation editor and dashboard cards
+added since. The import lists what it finds that hars can't do yet. It
+can't find everything, so look your home over afterwards.
+
+> [!NOTE]
+> **Coming from Home Assistant 2026.8 to 2026.11?** Those releases store
+> devices, entity names, and the LIFX and weather settings in newer formats.
+> The import puts them back into the 2026.6 form that hars reads and
+> writes, and tells you what it converted. Your Home Assistant folder is
+> not changed. A device that two integrations shared stays the two devices
+> that 2026.8 made of it, so an automation that still uses the old device
+> id needs the new ones. This is tested on a made-up install, not yet on a
+> real one. [What to expect](#coming-from-20268-to-202611).
+
+> [!WARNING]
+> Don't let Home Assistant and hars run the same home at the same time. Both
+> would run your automations and send commands to your devices. Stop Home
+> Assistant before step 2, or use [shadow mode](SHADOW.md), where hars
+> sends nothing to a device.
+
+1. Copy your Home Assistant config folder, the one that holds
+   `configuration.yaml`. Either make a backup in Home Assistant and unpack
+   it, or stop Home Assistant and copy the folder. Never use the folder that
+   Home Assistant is running from.
+2. Run the install command with the location of the copy.
+
+   Mac or Linux:
+
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/adamt94/hars/main/install.sh | HARS_IMPORT=/path/to/ha-copy sh
+   ```
+
+   Windows:
+
+   ```powershell
+   $env:HARS_IMPORT = 'C:\path\to\ha-copy'; irm https://raw.githubusercontent.com/adamt94/hars/main/install.ps1 | iex; Remove-Item Env:HARS_IMPORT
+   ```
+
+3. Log in as you did on Home Assistant. If hars has the address that Home
+   Assistant had, browsers and the companion app stay logged in.
+4. Open `hars/config/import-report.json`. It says whether hars has each
+   integration and can load each automation.
+
+hars takes port 8123. If something else holds that port, hars picks the next
+free port up to 8133 and tells you. To move hars to port 8123 later, free
+the port and run the install command again with `HARS_PORT=8123` in front of
+`sh`. In PowerShell, put `$env:HARS_PORT = '8123';` in front of `irm`.
+[The cutover steps](SHADOW.md#cutover) cover a switch on one computer,
+and how to go back.
+
+To try hars beside Home Assistant first, use
+[shadow mode](SHADOW.md). In shadow mode, nothing that hars decides
+reaches a device, and a script compares its decisions with Home Assistant's.
 
 ## Importing by hand
 
@@ -366,6 +458,27 @@ them up to date, and copy it again.
 
 ## Troubleshooting
 
+- **The command says Docker isn't running.** Open your Docker app (Docker
+  Desktop, OrbStack, or colima on a Mac; Docker Desktop on Windows) and wait
+  until it says that it is running. Paste the command again. On a Mac you
+  can also [skip Docker](#natively-on-macos-without-docker).
+- **The page doesn't load from another device.** Use the address with
+  numbers that the installer printed, not `localhost`. Check that both
+  devices are on the same network. On Windows, allow Docker Desktop through
+  the firewall if it asks.
+- **Something else went wrong.** `docker logs hars` shows why. For more
+  detail, uncomment `RUST_LOG=debug` in `hars/hars.env` and run the install
+  command again.
+- **An integration or automation is missing after an import.**
+  `hars/config/import-report.json` says why.
+- **"Integrations can't be added or removed here"** when you pick an
+  integration in **Add integration**, **"This can't be changed here"** when
+  you save a device or an area, or nothing happens when you delete an
+  integration. Your config folder has a file from an older Home Assistant release,
+  which hars reads but won't overwrite, so it couldn't save the change. The
+  message and the log name the file. Start Home Assistant 2026.6 or 2026.7
+  once on the folder, then
+  [import it again](#which-home-assistant-releases).
 - **The browser shows Home Assistant's onboarding screen** and the log says
   `not set up yet`: there is no login yet. Follow the screens, or set up
   [without a browser](#without-a-browser-scripted-setup).

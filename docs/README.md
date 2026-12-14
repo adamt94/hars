@@ -2,14 +2,14 @@
 
 ## Using hars
 
-- [Get started, upgrade, troubleshoot](../README.md#get-started): the main
+- [Get started](../README.md#get-started): the main
   README, with the one-command install.
-- [Move from Home Assistant](../README.md#move-from-home-assistant):
+- [Move from Home Assistant](INSTALL.md#move-from-home-assistant):
   importing an existing install.
 - [Supported and planned integrations](INTEGRATIONS.md): what each
   integration does today, its limits, and what is planned.
 - [Installing in detail](INSTALL.md): what the install command does and its
-  settings, data and backups, Docker Compose, setting up without a browser,
+  settings, data and backups, troubleshooting, Docker Compose, setting up without a browser,
   the plain binary.
 - [Shadow mode](SHADOW.md): run hars beside Home Assistant, with nothing it
   decides reaching a device, and compare their decisions.
@@ -41,7 +41,19 @@
 - [Code of conduct](../CODE_OF_CONDUCT.md).
 - CI and publishing: [`ci.yml`](../.github/workflows/ci.yml) (checks, image
   smoke test, resource budgets) and
-  [`publish.yml`](../.github/workflows/publish.yml) (the ghcr.io image).
+  [`publish.yml`](../.github/workflows/publish.yml) (the ghcr.io image and GitHub Releases).
+
+### Publishing a release
+
+Choose a commit on `main` that passed CI. Tag that commit with a new
+version such as `v0.1.0` and push just that tag to `origin`. The
+[workflow](../.github/workflows/publish.yml) publishes both architectures
+and checks the combined image before creating a GitHub Release with
+generated notes and [installation instructions](INSTALL.md#install-a-specific-version).
+
+Only tags of the form `vX.Y.Z` create releases. Rerunning the workflow
+leaves existing release notes intact. Pushes to `main` keep updating
+`:latest` without creating a release.
 
 ### Launch checklist
 

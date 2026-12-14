@@ -3,7 +3,7 @@ name: Publish image
 # Builds the Docker image for linux/amd64 and linux/arm64 on native runners
 # and pushes it to ghcr.io/<owner>/<repo> (the image compose.yaml pulls):
 #   push to main  -> :latest and :sha-<short sha>
-#   tag vX.Y.Z    -> :X.Y.Z and :X.Y
+#   tag vX.Y.Z    -> :X.Y.Z, :X.Y and a GitHub Release
 on:
   push:
     branches: [main]
@@ -76,6 +76,8 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ${{ steps.image.outputs.name }}
+          # Only main should move the default installer image.
+          flavor: latest=false
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=sha
@@ -88,3 +90,18 @@ jobs:
             $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
             $(printf '${{ steps.image.outputs.name }}@sha256:%s ' *)
       - run: docker buildx imagetools inspect ${{ steps.image.outputs.name }}:${{ steps.meta.outputs.version }}
+
+  release:
+    needs: merge
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Publish release notes and the versioned Docker image link
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/release.sh
