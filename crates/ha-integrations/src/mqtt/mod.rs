@@ -1,7 +1,7 @@
 //! The `mqtt` integration (`components/mqtt`), as HA 2026.6.1 runs it on
 //! paho-mqtt 2.1.0: one client per entry over plain TCP (MQTT 3.1, 3.1.1
 //! and 5), HA's birth and will messages, discovery of `sensor`,
-//! `binary_sensor`, `switch` and JSON `light` entities (per component and
+//! `binary_sensor`, `button`, `scene`, `switch` and JSON `light` entities (per component and
 //! per device), the `mqtt.publish` action, and the config flow that adds
 //! a broker from the UI ([`config_flow`]).
 //!
@@ -14,6 +14,8 @@
 //!   message dispatch and birth message.
 //! - **Discovery** ([`discovery`]) and the entities ([`entity`]):
 //!   `discovery.py`, `entity.py`, `sensor.py` and `binary_sensor.py`.
+//! - **Buttons and scenes** (`button.py`, `scene.py`): record the last
+//!   press or activation before publishing to the command topic.
 //! - **Switches and JSON lights** (`platforms`): `switch.py` and
 //!   `light/schema_json.py` (Zigbee2MQTT's schema for every bulb). State
 //!   from the state topic; `switch.*` and `light.*` calls publish to the
@@ -61,7 +63,15 @@ use std::sync::Arc;
 pub const DOMAIN: &str = "mqtt";
 
 /// What a running entry adds to `get_config`'s `components`.
-pub const COMPONENTS: &[&str] = &["mqtt", "sensor", "binary_sensor", "switch", "light"];
+pub const COMPONENTS: &[&str] = &[
+    "mqtt",
+    "sensor",
+    "binary_sensor",
+    "switch",
+    "light",
+    "button",
+    "scene",
+];
 
 /// The entry versions `async_migrate_entry` takes: 1.x, and 2.1 (what the
 /// config flow writes).

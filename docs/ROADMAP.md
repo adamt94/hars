@@ -885,7 +885,7 @@ integration items below for users.
 - Config flows for adding the integrations beyond the MVP's; UI script editor
 - Long-term statistics
 - MQTT ([#92](https://github.com/adamt94/hars/issues/92)): the client (3.1,
-  3.1.1 and 5 over TCP), discovery of `sensor`, `binary_sensor`, `switch`
+  3.1.1 and 5 over TCP), discovery of `sensor`, `binary_sensor`, `button`, `scene`, `switch`
   and `light` with `schema: json` (with optimistic restore), and
   `mqtt.publish` are done (`crates/ha-integrations/src/mqtt/`), and so is
   the config flow's `broker` step (a broker added from the UI, tested as

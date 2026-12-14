@@ -1,4 +1,4 @@
-//! A discovered `sensor`, `binary_sensor`, `switch` or JSON `light`: its
+//! A discovered `sensor`, `binary_sensor`, `button`, `scene`, `switch` or JSON `light`: its
 //! configuration, checked as HA's discovery schemas check it
 //! (`schemas.py`, `config.py`, the platforms' `DISCOVERY_SCHEMA`), and what
 //! it does with a message (`entity.py`'s availability and JSON attributes
@@ -22,6 +22,8 @@ use std::sync::Arc;
 pub enum Domain {
     Sensor,
     BinarySensor,
+    Button,
+    Scene,
     Switch,
     /// A light with `schema: json` (others are not run).
     Light,
@@ -32,6 +34,8 @@ impl Domain {
         match component {
             "sensor" => Some(Domain::Sensor),
             "binary_sensor" => Some(Domain::BinarySensor),
+            "button" => Some(Domain::Button),
+            "scene" => Some(Domain::Scene),
             "switch" => Some(Domain::Switch),
             "light" => Some(Domain::Light),
             _ => None,
@@ -42,6 +46,8 @@ impl Domain {
         match self {
             Domain::Sensor => "sensor",
             Domain::BinarySensor => "binary_sensor",
+            Domain::Button => "button",
+            Domain::Scene => "scene",
             Domain::Switch => "switch",
             Domain::Light => "light",
         }
@@ -52,14 +58,16 @@ impl Domain {
         match self {
             Domain::Sensor => "MQTT Sensor",
             Domain::BinarySensor => "MQTT Binary sensor",
+            Domain::Button => "MQTT Button",
+            Domain::Scene => "MQTT Scene",
             Domain::Switch => "MQTT Switch",
             Domain::Light => "MQTT JSON Light",
         }
     }
 
-    /// A platform that publishes commands (`MQTT_RW_SCHEMA`).
+    /// A platform that publishes commands.
     pub fn commands(self) -> bool {
-        matches!(self, Domain::Switch | Domain::Light)
+        !matches!(self, Domain::Sensor | Domain::BinarySensor)
     }
 }
 
@@ -120,6 +128,13 @@ pub enum Platform {
         payload_on: String,
         payload_off: String,
         off_delay: Option<u64>,
+    },
+    Button {
+        device_class: Option<String>,
+        payload: String,
+    },
+    Scene {
+        payload: Option<String>,
     },
     Switch {
         device_class: Option<String>,
@@ -450,7 +465,9 @@ impl Config {
             },
         };
         let rw = domain.commands();
+        let action = matches!(domain, Domain::Button | Domain::Scene);
         let state_topic = match get("state_topic") {
+            _ if action => None,
             None if rw => None,
             None => return Err("required key not provided @ data['state_topic']".into()),
             Some(v) => Some(cv_string(v).map_err(|e| at("state_topic", e))?),
@@ -556,6 +573,16 @@ impl Config {
                 payload_off: opt_str("payload_off")?.unwrap_or_else(|| "OFF".into()),
                 off_delay: opt_int("off_delay")?,
             },
+            Domain::Button => Platform::Button {
+                device_class: device_class(
+                    get("device_class"),
+                    &["identify", "restart", "update"],
+                )?,
+                payload: opt_str("payload_press")?.unwrap_or_else(|| "PRESS".into()),
+            },
+            Domain::Scene => Platform::Scene {
+                payload: opt_str("payload_on")?,
+            },
             Domain::Switch => Platform::Switch {
                 device_class: device_class(get("device_class"), SWITCH_CLASSES)?,
                 payload_on: opt_str("payload_on")?.unwrap_or_else(|| "ON".into()),
@@ -591,16 +618,16 @@ impl Config {
             encoding: opt_str("encoding")?.unwrap_or_else(|| "utf-8".into()),
             state_topic,
             value_template: match domain {
-                Domain::Light => None,
+                Domain::Light | Domain::Button | Domain::Scene => None,
                 _ => opt_tpl("value_template")?,
             },
             command_topic,
             command_template: match domain {
-                Domain::Switch => opt_tpl("command_template")?,
+                Domain::Button | Domain::Switch => opt_tpl("command_template")?,
                 _ => None,
             },
             retain: rw && bool_or("retain", false)?,
-            optimistic: rw && bool_or("optimistic", false)?,
+            optimistic: rw && !action && bool_or("optimistic", false)?,
             expiry: get("message_expiry_interval")
                 .map(|v| expiry_interval(v).map_err(|e| at("message_expiry_interval", e)))
                 .transpose()?,
@@ -617,15 +644,17 @@ impl Config {
         match &self.platform {
             Platform::Sensor { device_class, .. }
             | Platform::BinarySensor { device_class, .. }
+            | Platform::Button { device_class, .. }
             | Platform::Switch { device_class, .. } => device_class.as_deref(),
-            Platform::Light(_) => None,
+            Platform::Scene { .. } | Platform::Light(_) => None,
         }
     }
 
     /// A switch's or light's `_optimistic`: configured so, or no state
     /// topic.
     pub fn optimistic(&self) -> bool {
-        self.domain.commands() && (self.optimistic || self.state_topic.is_none())
+        matches!(self.domain, Domain::Light | Domain::Switch)
+            && (self.optimistic || self.state_topic.is_none())
     }
 
     /// The JSON light's options.
@@ -652,7 +681,7 @@ impl Config {
                     Domain::Sensor => tables::SENSOR_NAMES,
                     Domain::BinarySensor => tables::BINARY_SENSOR_NAMES,
                     // `_default_to_device_class_name` is false.
-                    Domain::Switch | Domain::Light => {
+                    Domain::Button | Domain::Scene | Domain::Switch | Domain::Light => {
                         return Some(self.domain.default_name().to_owned());
                     }
                 };
