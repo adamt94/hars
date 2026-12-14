@@ -360,6 +360,22 @@ enum Native {
     Light(Box<LightNative>),
 }
 
+impl Native {
+    /// Entity._async_write_ha_state discards expired contexts on the next
+    /// write. A subsequent wall-clock correction cannot revive one.
+    fn recent_context(&mut self, clock: &ha_core::Clock) -> Option<ha_core::Context> {
+        let Self::LastAction(_, recent) = self else {
+            return None;
+        };
+        let (set, context) = recent.as_deref()?;
+        if clock.now().as_microsecond() - set.as_microsecond() > 5_000_000 {
+            *recent = None;
+            return None;
+        }
+        Some(context.clone())
+    }
+}
+
 /// A discovered entity that runs.
 struct Ent {
     cfg: entity::Config,
@@ -2415,10 +2431,12 @@ impl Client {
     }
 
     /// `async_write_ha_state`.
-    fn write(&self, e: usize) {
-        let Some(ent) = self.ent(e) else {
+    fn write(&mut self, e: usize) {
+        let Some(Some(ent)) = self.ents.get_mut(e) else {
             return;
         };
+        let context = ent.native.recent_context(self.hass.clock());
+        let Some(ent) = self.ent(e) else { return };
         let available = self.available(ent);
         let on = match &ent.native {
             Native::Binary(on) | Native::Switch(on) => *on,
@@ -2493,17 +2511,6 @@ impl Client {
                 light.as_ref().map(|(caps, s)| (*caps, s.clone())),
             );
         }
-        // Entity._async_write_ha_state keeps the service context for five
-        // seconds. Check it on writes without scheduling a timer.
-        let context = match &ent.native {
-            Native::LastAction(_, Some(recent))
-                if self.hass.clock().now().as_microsecond() - recent.0.as_microsecond()
-                    <= 5_000_000 =>
-            {
-                Some(recent.1.clone())
-            }
-            _ => None,
-        };
         match ent.cfg.force_update {
             true => {
                 self.hass
@@ -2905,9 +2912,11 @@ impl Client {
         if let (Native::Light(n), Some(l)) = (&mut ent.native, cfg.light()) {
             n.mode = l.initial_mode;
         }
+        // EntitySubscription._should_resubscribe compares encoding as well
+        // as topic and QoS, even when the last availability value is kept.
+        let same_encoding = ent.cfg.encoding == cfg.encoding;
         ent.cfg = cfg;
         let _ = hash;
-        // Subscriptions: those whose topic and QoS stay are kept.
         let kept: Vec<usize> = old_subs;
         let mut wanted: Vec<(String, Owner)> = Vec::new();
         for (a, av) in ent.cfg.availability.iter().enumerate() {
@@ -2925,7 +2934,10 @@ impl Client {
         for (topic, owner) in wanted {
             let same = unused.iter().position(|&s| {
                 self.subs[s].as_ref().is_some_and(|x| {
-                    x.topic == topic.as_str() && x.qos == qos && same_role(x.owner, owner)
+                    same_encoding
+                        && x.topic == topic.as_str()
+                        && x.qos == qos
+                        && same_role(x.owner, owner)
                 })
             });
             match same {
@@ -3738,12 +3750,15 @@ fn bytes_literal(s: &str) -> Option<Vec<u8>> {
         .strip_prefix("b'")
         .and_then(|r| r.strip_suffix('\''))
         .or_else(|| s.strip_prefix("b\"").and_then(|r| r.strip_suffix('"')))?;
+    if body.as_bytes().contains(&0) {
+        return None;
+    }
     let mut out = Vec::with_capacity(body.len());
     let b = body.as_bytes();
     let mut i = 0;
     while i < b.len() {
         if b[i] != b'\\' {
-            if !b[i].is_ascii() {
+            if !b[i].is_ascii() || b[i] == s.as_bytes()[1] || matches!(b[i], b'\n' | b'\r') {
                 return None;
             }
             out.push(b[i]);
@@ -3800,14 +3815,41 @@ fn encode_action(cfg: &entity::Config, text: &str) -> Option<Vec<u8>> {
         );
         return None;
     }
-    let encoded = match encoding
-        .to_ascii_lowercase()
-        .replace(['-', '_'], "")
-        .as_str()
-    {
-        "utf8" => Some(text.as_bytes().to_vec()),
-        "ascii" | "usascii" if text.is_ascii() => Some(text.as_bytes().to_vec()),
-        "latin1" | "iso88591" | "l1" => text.chars().map(|c| u8::try_from(c).ok()).collect(),
+    // encodings.normalize_encoding collapses non-alphanumeric runs to
+    // underscores and preserves dots. Removing separators changes aliases.
+    let mut key = String::with_capacity(encoding.len());
+    let mut separator = false;
+    for c in encoding.chars() {
+        if c.is_ascii_alphanumeric() || c == '.' {
+            if separator && !key.is_empty() {
+                key.push('_');
+            }
+            key.push(c.to_ascii_lowercase());
+            separator = false;
+        } else {
+            separator = true;
+        }
+    }
+    let aliases = super::tables::COMMAND_CODECS;
+    let lookup = |name: &str| {
+        aliases
+            .binary_search_by_key(&name, |&(k, _)| k)
+            .ok()
+            .map(|i| aliases[i].1)
+    };
+    let codec = lookup(&key).or_else(|| {
+        // Python retries dotted names only in its alias table, not as
+        // module names (so iso8859.1 is valid but utf.8 is not).
+        if !key.contains('.') {
+            return None;
+        }
+        let alias = key.replace('.', "_");
+        lookup(&alias).filter(|&canonical| canonical != alias)
+    });
+    let encoded = match codec {
+        Some("utf_8") => Some(text.as_bytes().to_vec()),
+        Some("ascii") if text.is_ascii() => Some(text.as_bytes().to_vec()),
+        Some("latin_1") => text.chars().map(|c| u8::try_from(c).ok()).collect(),
         _ => None,
     };
     if encoded.is_none() {
@@ -3892,6 +3934,19 @@ mod unit {
         let entry = json!({"entry_id": "e", "data": {"broker": "b"}});
         let config = Config::of(entry.as_object().unwrap()).unwrap();
         Client::new(hass, components, Arc::new(config), tcp())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_expired_context_stays_expired_after_a_clock_correction() {
+        let start = jiff::Timestamp::UNIX_EPOCH;
+        let simulated = ha_core::SimulatedClock::new(start);
+        let clock = simulated.clock();
+        let mut action =
+            Native::LastAction(None, Some(Box::new((start, ha_core::Context::at(start)))));
+        tokio::time::advance(Duration::from_secs(6)).await;
+        assert!(action.recent_context(&clock).is_none());
+        simulated.jump_to(start);
+        assert!(action.recent_context(&clock).is_none());
     }
 
     #[tokio::test(start_paused = true)]

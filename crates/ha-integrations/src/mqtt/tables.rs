@@ -410,6 +410,43 @@ pub const SENSOR_NAMES: &[(&str, &str)] = &[
     ("wind_speed", "Wind speed"),
 ];
 
+/// Python aliases for the supported command encodings, sorted by alias.
+pub const COMMAND_CODECS: &[(&str, &str)] = &[
+    ("646", "ascii"),
+    ("8859", "latin_1"),
+    ("ansi_x3.4_1968", "ascii"),
+    ("ansi_x3.4_1986", "ascii"),
+    ("ansi_x3_4_1968", "ascii"),
+    ("ascii", "ascii"),
+    ("cp367", "ascii"),
+    ("cp65001", "utf_8"),
+    ("cp819", "latin_1"),
+    ("csascii", "ascii"),
+    ("csisolatin1", "latin_1"),
+    ("ibm367", "ascii"),
+    ("ibm819", "latin_1"),
+    ("iso646_us", "ascii"),
+    ("iso8859", "latin_1"),
+    ("iso8859_1", "latin_1"),
+    ("iso_646.irv_1991", "ascii"),
+    ("iso_8859_1", "latin_1"),
+    ("iso_8859_1_1987", "latin_1"),
+    ("iso_ir_100", "latin_1"),
+    ("iso_ir_6", "ascii"),
+    ("l1", "latin_1"),
+    ("latin", "latin_1"),
+    ("latin1", "latin_1"),
+    ("latin_1", "latin_1"),
+    ("u8", "utf_8"),
+    ("us", "ascii"),
+    ("us_ascii", "ascii"),
+    ("utf", "utf_8"),
+    ("utf8", "utf_8"),
+    ("utf8_ucs2", "utf_8"),
+    ("utf8_ucs4", "utf_8"),
+    ("utf_8", "utf_8"),
+];
+
 /// A `button` device class and its English name, sorted by class.
 pub const BUTTON_NAMES: &[(&str, &str)] = &[
     ("identify", "Identify"),

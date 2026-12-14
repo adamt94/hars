@@ -785,6 +785,20 @@ def scenario_actions():
             "uniq_id": "unnamed", "dev_cla": "restart", "cmd_t": "panel/latin",
             "pl_prs": "café", "encoding": "latin-1"})),
         service("button", "press", {"entity_id": "button.restart"}),
+        publish(scene, j(movie | {"encoding": "latin", "pl_on": "café"})),
+        service("scene", "turn_on", {"entity_id": "scene.movie"}),
+        publish(scene, j(movie | {"encoding": "iso8859.1", "pl_on": "café"})),
+        service("scene", "turn_on", {"entity_id": "scene.movie"}),
+        publish(scene, j(movie | {"encoding": "latéin", "pl_on": "café"})),
+        service("scene", "turn_on", {"entity_id": "scene.movie"}),
+        publish(scene, j(movie | {"encoding": "lat-in1", "pl_on": "café"})),
+        service("scene", "turn_on", {"entity_id": "scene.movie"}),
+        publish(button, j(reset | {"encoding": "", "cmd_tpl": "b'one'junk'"})),
+        press.copy(),
+        publish(button, j(reset | {"encoding": "", "cmd_tpl": "b'one" + chr(92) + chr(0) + "'"})),
+        press.copy(),
+        publish(button, j(reset | {"encoding": "", "cmd_tpl": "b'raw'"})),
+        press.copy(),
         publish(scene, j(movie | {"encoding": ""})),
         service("scene", "turn_on", {"entity_id": "scene.movie"}),
     ]
@@ -1124,6 +1138,7 @@ async def run(name, make):
 
 
 def tables():
+    from encodings.aliases import aliases
     from homeassistant.components.binary_sensor import BinarySensorDeviceClass
     from homeassistant.components.mqtt import abbreviations, const
     from homeassistant.components.sensor import SensorDeviceClass
@@ -1162,6 +1177,10 @@ def tables():
     out += ["];", ""]
     out += table("SENSOR_NAMES", sorted(names(se, SensorDeviceClass)),
                  "A `sensor` device class and its English name, sorted by class.")
+    codecs = ("ascii", "latin_1", "utf_8")
+    out += table("COMMAND_CODECS", sorted([(k, v) for k, v in aliases.items() if v in codecs]
+                                           + [(v, v) for v in codecs]),
+                 "Python aliases for the supported command encodings, sorted by alias.")
     out += table("BUTTON_NAMES", sorted(names(button, button.ButtonDeviceClass)),
                  "A `button` device class and its English name, sorted by class.")
     out += table("BINARY_SENSOR_NAMES", sorted(names(bs, BinarySensorDeviceClass)),
