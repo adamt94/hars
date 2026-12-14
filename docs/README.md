@@ -4,13 +4,14 @@
 
 - [Get started](../README.md#get-started): the main
   README, with the one-command install.
-- [Move from Home Assistant](INSTALL.md#move-from-home-assistant):
+- [Move from Home Assistant](MIGRATE.md):
   importing an existing install.
 - [Supported and planned integrations](INTEGRATIONS.md): what each
   integration does today, its limits, and what is planned.
-- [Installing in detail](INSTALL.md): what the install command does and its
-  settings, data and backups, troubleshooting, Docker Compose, setting up without a browser,
-  the plain binary.
+- [Installation, updates and backups](INSTALL.md)
+- [Run without Docker on Linux or macOS](NATIVE.md)
+- [Docker Compose and advanced settings](INSTALL-ADVANCED.md)
+- [Import details and version compatibility](IMPORT.md)
 - [Shadow mode](SHADOW.md): run hars beside Home Assistant, with nothing it
   decides reaching a device, and compare their decisions.
 - [Security policy](../SECURITY.md): reporting a vulnerability, and what
@@ -95,5 +96,5 @@ a public image. Before announcing hars, in this order:
 7. Paste the README's install command, outside any clone, on Linux, macOS
    and Windows. It downloads the raw `install.sh` or `install.ps1` and pulls
    the image, so this proves both are public. Create a login at the address
-   it prints. Then follow [the Compose steps](INSTALL.md#docker-compose) in
+   it prints. Then follow [the Compose steps](INSTALL-ADVANCED.md#docker-compose) in
    an empty folder (no Dockerfile there to fall back on).

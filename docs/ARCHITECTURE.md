@@ -559,7 +559,7 @@ imported, with `ha_version_tested: false` in the report and a warning
 After an import, hars still behaves like 2026.6.1 and serves 2026.6's
 frontend, whichever release the files came from. What the user should
 expect from each release is in
-[INSTALL.md](INSTALL.md#which-home-assistant-releases).
+[INSTALL.md](IMPORT.md#which-home-assistant-releases).
 
 ## Where new code goes
 

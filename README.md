@@ -7,7 +7,7 @@ official Home Assistant dashboard and iPhone app. On the same home,
 [hars used 11 MiB of memory compared with Home Assistant’s 203 MiB](docs/perf/RESULTS.md#reference-install-again-2026-11-20).
 
 **Already running Home Assistant?** [Try hars alongside it in shadow mode](docs/SHADOW.md)
-or [move an existing setup](#move-from-home-assistant) before installing.
+or [move an existing setup](docs/MIGRATE.md) before installing.
 
 ## What works today
 
@@ -28,7 +28,8 @@ or automation delays yet. The Android app is untested.
 ## Get started
 
 Use a 64-bit computer that stays on. The installer runs hars in Docker
-and can help install Docker if needed.
+and can help install Docker if needed. Prefer to run without Docker?
+[Build hars on Linux or macOS](docs/NATIVE.md).
 
 **Linux or macOS** · Open Terminal
 
@@ -61,7 +62,7 @@ may need changes.
 
 **Use a copy of your configuration and stop Home Assistant before starting
 hars.** Otherwise both systems could run the same automations.
-[Follow the migration guide](docs/INSTALL.md#move-from-home-assistant).
+[Follow the migration guide](docs/MIGRATE.md).
 
 ## Help and updates
 
