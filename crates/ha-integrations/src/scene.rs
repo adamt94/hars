@@ -15,7 +15,7 @@ pub const DOMAIN: &str = "scene";
 pub trait Scene: Send + Sync {
     fn entity_id(&self) -> &EntityId;
     fn available(&self) -> bool;
-    fn activate(&self, transition: Option<f64>) -> BoxFuture<'_>;
+    fn activate(&self, transition: Option<f64>, context: &ha_core::Context) -> BoxFuture<'_>;
 }
 
 #[derive(Default)]
@@ -70,10 +70,12 @@ impl Scenes {
                         &target,
                         &indirect,
                     );
-                    crate::light::join_all(chosen.iter().map(|s| s.activate(transition)))
-                        .await
-                        .into_iter()
-                        .collect::<Result<Vec<()>, _>>()?;
+                    crate::light::join_all(
+                        chosen.iter().map(|s| s.activate(transition, &call.context)),
+                    )
+                    .await
+                    .into_iter()
+                    .collect::<Result<Vec<()>, _>>()?;
                     Ok(None)
                 }
             },

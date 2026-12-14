@@ -1127,13 +1127,9 @@ impl Button for BotButton {
         self.shared.ok(&self.device)
     }
 
-    fn pressed(&self, at: String, context: &ha_core::Context) {
+    fn press(&self, at: String, context: &ha_core::Context) -> BoxFuture<'_> {
         *self.last.lock() = Some(at);
         self.write_with(Some(context.clone()));
-    }
-
-    /// The library's errors escape unmapped (`unknown_error`).
-    fn press(&self) -> BoxFuture<'_> {
         Box::pin(async move {
             let entry = &self.shared;
             entry

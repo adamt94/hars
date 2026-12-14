@@ -1872,7 +1872,7 @@ impl Button for PluginButton {
         self.state.lock().available
     }
 
-    fn pressed(&self, at: String, context: &Context) {
+    fn press(&self, at: String, context: &Context) -> BoxFuture<'_> {
         let mut inner = self.state.lock();
         inner.last_pressed = Some(at.clone());
         let mut attrs = Attributes::new();
@@ -1881,9 +1881,7 @@ impl Button for PluginButton {
         }
         self.hass
             .set_state_with_context(self.entity_id.clone(), at, attrs, Some(context.clone()));
-    }
-
-    fn press(&self) -> BoxFuture<'_> {
+        drop(inner);
         let call = (self.call_plugin)(EntityCallParams {
             entry_id: self.entry_id.clone(),
             unique_id: self.unique_id.clone(),
@@ -1914,7 +1912,7 @@ impl Scene for PluginScene {
         *self.available.read()
     }
 
-    fn activate(&self, transition: Option<f64>) -> BoxFuture<'_> {
+    fn activate(&self, transition: Option<f64>, _context: &ha_core::Context) -> BoxFuture<'_> {
         let now = ha_core::isoformat(self.hass.clock().now());
         let mut attrs = Attributes::new();
         if let Some(name) = &self.friendly_name {

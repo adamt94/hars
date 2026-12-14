@@ -1247,11 +1247,8 @@ impl Button for LifxButton {
         self.0.ok.load(Ordering::Relaxed)
     }
 
-    fn pressed(&self, at: String, context: &ha_core::Context) {
+    fn press(&self, at: String, context: &ha_core::Context) -> BoxFuture<'_> {
         self.0.pressed(self.1, at, context);
-    }
-
-    fn press(&self) -> BoxFuture<'_> {
         Box::pin(async move {
             match self.0.buttons[self.1].class {
                 "restart" => {

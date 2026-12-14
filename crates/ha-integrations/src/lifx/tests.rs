@@ -579,7 +579,13 @@ async fn a_command_ends_when_its_entry_is_removed() {
     drop(components);
     // A press of a button it still holds reaches nothing either.
     let id = b.now.lock().buttons[0].entity_id.clone();
-    LifxButton(b.clone(), 0, id).press().await.unwrap();
+    LifxButton(b.clone(), 0, id)
+        .press(
+            ha_core::isoformat(hass.clock().now()),
+            &ha_core::Context::new(),
+        )
+        .await
+        .unwrap();
     assert_eq!(f.got.lock().len(), sent);
     // And its socket is closed, though the bulb is still held: its port
     // is free again.
@@ -1008,7 +1014,7 @@ async fn a_press_while_its_button_moves_is_written_whole_under_the_new_id() {
     });
     let context = ha_core::Context::new();
     let at = "2026-01-01T00:00:00+00:00".to_owned();
-    LifxButton(b.clone(), 0, old.clone()).pressed(at.clone(), &context);
+    b.pressed(0, at.clone(), &context);
     assert!(!crate::components::hooks::pending("lifx_pressed"));
     let pressed_first = later.lock().is_some();
     if let Some(moved) = later.lock().take() {
