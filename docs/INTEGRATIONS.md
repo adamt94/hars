@@ -355,6 +355,9 @@ the broker is gone.
   `scene.turn_on` and publish to the command topic. Buttons send
   `payload_press` (default `PRESS`) through an optional command template.
   Scenes send `payload_on`. Both keep their timestamps across restarts.
+  Text commands support UTF-8, ASCII and Latin-1. With no encoding
+  (`encoding: ""`), only byte payloads from button templates are sent.
+  Unsupported encodings log an error and skip the text command.
 - **Lights with `schema: json`** (what Zigbee2MQTT announces for every
   bulb): brightness and its scale, colour modes (colour temperature, hs,
   xy, rgb, rgbw, rgbww, white), effects, flash and transition, read from the

@@ -745,6 +745,7 @@ async fn replay(name: &str) -> Replayed {
     let mut hars_ids = BTreeMap::new();
     let mut states = BTreeMap::new();
     let mut timestamps = BTreeMap::new();
+    let mut press_context = None;
     for (k, step) in v["steps"].as_array().unwrap().iter().enumerate() {
         let what = format!("{name} step {k} ({})", step["do"]);
         match step["do"].as_str().unwrap() {
@@ -798,6 +799,9 @@ async fn replay(name: &str) -> Replayed {
                         )
                         .unwrap();
                     assert_eq!(state.context.id, context.id, "{what}");
+                    if state.entity_id.as_str() == "button.reset" {
+                        press_context = Some(context.id);
+                    }
                 }
                 let want = &step["result"];
                 match (&got, want.as_str()) {
@@ -867,6 +871,14 @@ async fn replay(name: &str) -> Replayed {
             assert_eq!(g, w, "{what}: received #{i}");
         }
         assert_eq!(got_received.len(), want_received.len(), "{what}: received");
+        if let Some(same) = step["same_press_context"].as_bool() {
+            let id = ha_core::EntityId::parse("button.reset").unwrap();
+            assert_eq!(
+                hass.states().get(&id).unwrap().context.id == press_context.unwrap(),
+                same,
+                "{what}"
+            );
+        }
         let got_states = changed(&hass, &mut states, &mut timestamps);
         let want_states: BTreeMap<String, Value> = step["states"]
             .as_object()

@@ -18,7 +18,7 @@
    "sent": [
     {
      "conn": 0,
-     "at": 2.5,
+     "at": 3.2,
      "packet": {
       "type": "CONNECT",
       "protocol": "MQTT",
@@ -48,7 +48,7 @@
    "sent": [
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 1,
@@ -67,7 +67,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 2,
@@ -86,7 +86,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 3,
@@ -105,7 +105,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 4,
@@ -124,7 +124,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 5,
@@ -143,7 +143,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 6,
@@ -162,7 +162,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 7,
@@ -181,7 +181,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 8,
@@ -200,7 +200,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 9,
@@ -219,7 +219,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 10,
@@ -238,7 +238,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 11,
@@ -257,7 +257,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 12,
@@ -276,7 +276,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 13,
@@ -295,7 +295,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 14,
@@ -314,7 +314,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 15,
@@ -333,7 +333,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 16,
@@ -352,7 +352,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 17,
@@ -371,7 +371,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 18,
@@ -390,7 +390,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 19,
@@ -409,7 +409,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 20,
@@ -428,7 +428,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 21,
@@ -447,7 +447,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 22,
@@ -466,7 +466,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 23,
@@ -485,7 +485,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 24,
@@ -504,7 +504,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 25,
@@ -523,7 +523,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 26,
@@ -542,7 +542,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 27,
@@ -561,7 +561,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 28,
@@ -580,7 +580,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 29,
@@ -599,7 +599,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 30,
@@ -618,7 +618,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 31,
@@ -637,7 +637,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 32,
@@ -656,7 +656,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 33,
@@ -675,7 +675,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 34,
@@ -694,7 +694,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 35,
@@ -713,7 +713,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 36,
@@ -732,7 +732,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 37,
@@ -751,7 +751,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 38,
@@ -770,7 +770,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 39,
@@ -789,7 +789,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 40,
@@ -808,7 +808,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 41,
@@ -827,7 +827,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 42,
@@ -846,7 +846,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 43,
@@ -865,7 +865,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 44,
@@ -884,7 +884,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 45,
@@ -903,7 +903,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 46,
@@ -922,7 +922,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 47,
@@ -941,7 +941,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 48,
@@ -960,7 +960,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 49,
@@ -979,7 +979,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 50,
@@ -998,7 +998,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 51,
@@ -1017,7 +1017,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 52,
@@ -1036,7 +1036,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.8,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 53,
@@ -1055,7 +1055,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.8,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 54,
@@ -1074,7 +1074,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.8,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 55,
@@ -1093,7 +1093,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.8,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 56,
@@ -1112,7 +1112,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.8,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 57,
@@ -1131,7 +1131,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.8,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 58,
@@ -1150,7 +1150,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.8,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 59,
@@ -1169,7 +1169,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.8,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 60,
@@ -1188,7 +1188,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.8,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 61,
@@ -1207,7 +1207,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.8,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 62,
@@ -1226,7 +1226,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.8,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 63,
@@ -1245,7 +1245,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.8,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 64,
@@ -1264,7 +1264,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.8,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 65,
@@ -1283,7 +1283,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.8,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 66,
@@ -1302,7 +1302,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.8,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 67,
@@ -1321,7 +1321,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.8,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 68,
@@ -1340,7 +1340,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.8,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 69,
@@ -1359,7 +1359,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.8,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 70,
@@ -1378,7 +1378,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.8,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 71,
@@ -1397,7 +1397,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.8,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 72,
@@ -1416,7 +1416,7 @@
     },
     {
      "conn": 0,
-     "at": 3.0,
+     "at": 3.8,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 73,
@@ -1439,7 +1439,7 @@
     },
     {
      "conn": 0,
-     "at": 8.0,
+     "at": 8.8,
      "packet": {
       "type": "PUBLISH",
       "topic": "homeassistant/status",
@@ -1475,7 +1475,7 @@
    "sent": [
     {
      "conn": 0,
-     "at": 9.9,
+     "at": 10.7,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 75,
@@ -1577,7 +1577,7 @@
    "sent": [
     {
      "conn": 0,
-     "at": 11.2,
+     "at": 12.0,
      "packet": {
       "type": "PUBLISH",
       "topic": "panel/reset",
@@ -1615,7 +1615,7 @@
    "sent": [
     {
      "conn": 0,
-     "at": 11.7,
+     "at": 12.4,
      "packet": {
       "type": "PUBLISH",
       "topic": "panel/scene",
@@ -1646,6 +1646,7 @@
    "payload": "offline",
    "retain": false,
    "qos": 0,
+   "same_press_context": true,
    "received": [
     {
      "conn": 0,
@@ -1673,11 +1674,20 @@
    "log": []
   },
   {
+   "do": "wait",
+   "seconds": 6,
+   "received": [],
+   "sent": [],
+   "states": {},
+   "log": []
+  },
+  {
    "do": "publish",
    "topic": "panel/status",
    "payload": "online",
    "retain": false,
    "qos": 0,
+   "same_press_context": false,
    "received": [
     {
      "conn": 0,
@@ -1738,7 +1748,7 @@
    "sent": [
     {
      "conn": 0,
-     "at": 13.6,
+     "at": 20.4,
      "packet": {
       "type": "PUBLISH",
       "topic": "panel/reset",
@@ -1862,6 +1872,125 @@
     }
    },
    "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/button/unnamed/config",
+   "payload": "{\"uniq_id\":\"unnamed\",\"dev_cla\":\"restart\",\"cmd_t\":\"panel/latin\",\"pl_prs\":\"café\",\"encoding\":\"latin-1\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/button/unnamed/config",
+     "payload": "{\"uniq_id\":\"unnamed\",\"dev_cla\":\"restart\",\"cmd_t\":\"panel/latin\",\"pl_prs\":\"café\",\"encoding\":\"latin-1\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      4
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "button.restart": {
+     "state": "unknown",
+     "attributes": {
+      "device_class": "restart",
+      "friendly_name": "Restart"
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "button",
+   "service": "press",
+   "data": {
+    "entity_id": "button.restart"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 23.2,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "panel/latin",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": {
+       "hex": "636166e9"
+      }
+     }
+    }
+   ],
+   "states": {
+    "button.restart": {
+     "state": "<utc-4>",
+     "attributes": {
+      "device_class": "restart",
+      "friendly_name": "Restart"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/scene/movie/config",
+   "payload": "{\"uniq_id\":\"movie\",\"name\":\"Movie\",\"cmd_t\":\"panel/scene\",\"pl_on\":\"cinema\",\"qos\":1,\"retain\":true,\"encoding\":\"\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/scene/movie/config",
+     "payload": "{\"uniq_id\":\"movie\",\"name\":\"Movie\",\"cmd_t\":\"panel/scene\",\"pl_on\":\"cinema\",\"qos\":1,\"retain\":true,\"encoding\":\"\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      21
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "scene",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "scene.movie"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [],
+   "states": {
+    "scene.movie": {
+     "state": "<utc-5>",
+     "attributes": {
+      "friendly_name": "Movie"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": [
+    [
+     "ERROR",
+     "homeassistant.components.mqtt.client",
+     "Can't pass-through payload for publishing cinema on panel/scene with no encoding set, need 'bytes' got <class 'str'>"
+    ]
+   ]
   }
  ],
  "stored_entry": {
@@ -1890,6 +2019,27 @@
    "original_device_class": "restart",
    "original_icon": null,
    "object_id_base": "Reset",
+   "suggested_object_id": null,
+   "capabilities": null,
+   "supported_features": 0,
+   "unit_of_measurement": null,
+   "options": {},
+   "translation_key": null
+  },
+  {
+   "entity_id": "button.restart",
+   "unique_id": "unnamed",
+   "platform": "mqtt",
+   "config_entry_id": "<entry>",
+   "device_id": null,
+   "disabled_by": null,
+   "hidden_by": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "original_name": "Restart",
+   "original_device_class": "restart",
+   "original_icon": null,
+   "object_id_base": "Restart",
    "suggested_object_id": null,
    "capabilities": null,
    "supported_features": 0,

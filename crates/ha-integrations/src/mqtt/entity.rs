@@ -681,7 +681,8 @@ impl Config {
                     Domain::Sensor => tables::SENSOR_NAMES,
                     Domain::BinarySensor => tables::BINARY_SENSOR_NAMES,
                     // `_default_to_device_class_name` is false.
-                    Domain::Button | Domain::Scene | Domain::Switch | Domain::Light => {
+                    Domain::Button => tables::BUTTON_NAMES,
+                    Domain::Scene | Domain::Switch | Domain::Light => {
                         return Some(self.domain.default_name().to_owned());
                     }
                 };

@@ -682,14 +682,16 @@ struct Live {
 
 /// A discovered entity as its component holds it.
 pub(crate) struct Handle {
+    serial: u64,
     entity_id: EntityId,
     tx: mpsc::Sender<Command>,
     live: Mutex<Live>,
 }
 
 impl Handle {
-    pub fn new(entity_id: EntityId, tx: mpsc::Sender<Command>) -> Handle {
+    pub fn new(entity_id: EntityId, serial: u64, tx: mpsc::Sender<Command>) -> Handle {
         Handle {
+            serial,
             entity_id,
             tx,
             live: Mutex::default(),
@@ -719,6 +721,7 @@ impl Handle {
         let gone = || ServiceError::Failed("MQTT is not running".into());
         let (reply, rx) = oneshot::channel();
         let cmd = Command::Entity {
+            serial: self.serial,
             entity_id: self.entity_id.clone(),
             action,
             reply,
