@@ -53,6 +53,11 @@ opt-level = "z"
 [profile.release.package.regex-syntax]
 opt-level = "z"
 
+# Build the outbound HTTPS and MQTT TLS protocol code for size. The ring
+# cryptographic primitives keep the release profile's speed optimisations.
+[profile.release.package.rustls]
+opt-level = "s"
+
 # Fast-to-build, still-optimised profile for profiling/benchmarks.
 [profile.profiling]
 inherits = "release"
