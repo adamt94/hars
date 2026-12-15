@@ -1342,7 +1342,7 @@ impl Client {
                     _ => return,
                 }
             }
-            (Action::Select(option), _) => {
+            (Action::Select(option, context), _) => {
                 let Platform::Select(options) = &cfg.platform else {
                     return;
                 };
@@ -1356,11 +1356,11 @@ impl Client {
                 let result = self.command_payload(e, &option, None).await;
                 if optimistic && result.is_ok() {
                     self.ents[e].as_mut().unwrap().native = Native::Select(Some(option));
-                    self.write(e);
+                    self.write_with_context(e, context.map(|c| *c));
                 }
                 result.map(|p| (p, Change::Recorded))
             }
-            (Action::SetValue(value), _) => {
+            (Action::SetValue(value, context), _) => {
                 let Platform::Number(n) = &cfg.platform else {
                     return;
                 };
@@ -1375,7 +1375,7 @@ impl Client {
                 let result = self.command_payload(e, &native.text(), Some(native)).await;
                 if optimistic && result.is_ok() {
                     self.ents[e].as_mut().unwrap().native = Native::Number(Some(native));
-                    self.write(e);
+                    self.write_with_context(e, context.map(|c| *c));
                 }
                 result.map(|p| (p, Change::Recorded))
             }
@@ -2496,6 +2496,10 @@ impl Client {
 
     /// `async_write_ha_state`.
     fn write(&mut self, e: usize) {
+        self.write_with_context(e, None);
+    }
+
+    fn write_with_context(&mut self, e: usize, caller: Option<ha_core::Context>) {
         let Some(Some(ent)) = self.ents.get_mut(e) else {
             return;
         };
@@ -2610,8 +2614,12 @@ impl Client {
                     .set_state_forced(ent.entity_id.clone(), state, a, None);
             }
             false => {
-                self.hass
-                    .set_state_with_context(ent.entity_id.clone(), state, a, context);
+                self.hass.set_state_with_context(
+                    ent.entity_id.clone(),
+                    state,
+                    a,
+                    caller.or(context),
+                );
             }
         }
     }

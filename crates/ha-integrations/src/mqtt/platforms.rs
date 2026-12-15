@@ -668,8 +668,8 @@ pub(crate) fn restore_light(n: &mut LightNative, last: &Value) {
 #[derive(Debug)]
 pub enum Action {
     Record(Box<(Option<String>, ha_core::Context)>),
-    Select(SmolStr),
-    SetValue(f64),
+    Select(SmolStr, Option<Box<ha_core::Context>>),
+    SetValue(f64, Option<Box<ha_core::Context>>),
     Switch(bool),
     LightOn(Box<Params>),
     LightOff(TurnOff),
@@ -856,7 +856,17 @@ impl crate::select::Select for Handle {
         }
     }
     fn select_option(&self, option: &str) -> BoxFuture<'_> {
-        Box::pin(self.send(Action::Select(option.into())))
+        Box::pin(self.send(Action::Select(option.into(), None)))
+    }
+    fn select_option_with_context(
+        &self,
+        option: &str,
+        context: &ha_core::Context,
+    ) -> BoxFuture<'_> {
+        Box::pin(self.send(Action::Select(
+            option.into(),
+            Some(Box::new(context.clone())),
+        )))
     }
 }
 
@@ -877,7 +887,10 @@ impl crate::number::Number for Handle {
         }
     }
     fn set_value(&self, value: f64) -> BoxFuture<'_> {
-        Box::pin(self.send(Action::SetValue(value)))
+        Box::pin(self.send(Action::SetValue(value, None)))
+    }
+    fn set_value_with_context(&self, value: f64, context: &ha_core::Context) -> BoxFuture<'_> {
+        Box::pin(self.send(Action::SetValue(value, Some(Box::new(context.clone())))))
     }
 }
 

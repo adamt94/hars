@@ -64,7 +64,7 @@
    "sent": [
     {
      "conn": 0,
-     "at": 4.8,
+     "at": 2.4,
      "packet": {
       "type": "CONNECT",
       "protocol": "MQTT",
@@ -94,7 +94,7 @@
    "sent": [
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 1,
@@ -113,7 +113,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 2,
@@ -132,7 +132,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 3,
@@ -151,7 +151,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 4,
@@ -170,7 +170,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 5,
@@ -189,7 +189,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 6,
@@ -208,7 +208,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 7,
@@ -227,7 +227,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 8,
@@ -246,7 +246,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 9,
@@ -265,7 +265,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 10,
@@ -284,7 +284,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 11,
@@ -303,7 +303,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 12,
@@ -322,7 +322,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 13,
@@ -341,7 +341,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 14,
@@ -360,7 +360,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 15,
@@ -379,7 +379,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 16,
@@ -398,7 +398,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 17,
@@ -417,7 +417,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 18,
@@ -436,7 +436,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 19,
@@ -455,7 +455,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 20,
@@ -474,7 +474,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 21,
@@ -493,7 +493,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 22,
@@ -512,7 +512,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 23,
@@ -531,7 +531,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 24,
@@ -550,7 +550,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 25,
@@ -569,7 +569,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 26,
@@ -588,7 +588,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 27,
@@ -607,7 +607,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 28,
@@ -626,7 +626,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 29,
@@ -645,7 +645,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 30,
@@ -664,7 +664,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 31,
@@ -683,7 +683,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 32,
@@ -702,7 +702,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 33,
@@ -721,7 +721,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 34,
@@ -740,7 +740,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 35,
@@ -759,7 +759,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 36,
@@ -778,7 +778,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 37,
@@ -797,7 +797,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 38,
@@ -816,7 +816,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 39,
@@ -835,7 +835,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 40,
@@ -854,7 +854,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 41,
@@ -873,7 +873,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 42,
@@ -892,7 +892,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 43,
@@ -911,7 +911,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 44,
@@ -930,7 +930,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 45,
@@ -949,7 +949,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 46,
@@ -968,7 +968,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 47,
@@ -987,7 +987,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 48,
@@ -1006,7 +1006,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 49,
@@ -1025,7 +1025,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 50,
@@ -1044,7 +1044,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 51,
@@ -1063,7 +1063,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 52,
@@ -1082,7 +1082,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 53,
@@ -1101,7 +1101,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 54,
@@ -1120,7 +1120,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 55,
@@ -1139,7 +1139,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 56,
@@ -1158,7 +1158,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 57,
@@ -1177,7 +1177,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 58,
@@ -1196,7 +1196,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 59,
@@ -1215,7 +1215,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 60,
@@ -1234,7 +1234,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 61,
@@ -1253,7 +1253,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 62,
@@ -1272,7 +1272,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 63,
@@ -1291,7 +1291,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 64,
@@ -1310,7 +1310,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 65,
@@ -1329,7 +1329,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 66,
@@ -1348,7 +1348,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 67,
@@ -1367,7 +1367,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 68,
@@ -1386,7 +1386,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 69,
@@ -1405,7 +1405,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 70,
@@ -1424,7 +1424,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 71,
@@ -1443,7 +1443,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 72,
@@ -1462,7 +1462,7 @@
     },
     {
      "conn": 0,
-     "at": 5.3,
+     "at": 2.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 73,
@@ -1485,7 +1485,7 @@
     },
     {
      "conn": 0,
-     "at": 10.3,
+     "at": 7.9,
      "packet": {
       "type": "PUBLISH",
       "topic": "homeassistant/status",
@@ -1521,7 +1521,7 @@
    "sent": [
     {
      "conn": 0,
-     "at": 12.2,
+     "at": 9.8,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 75,
@@ -1600,7 +1600,7 @@
    "sent": [
     {
      "conn": 0,
-     "at": 13.0,
+     "at": 10.6,
      "packet": {
       "type": "PUBLISH",
       "topic": "fan/set",
@@ -1764,7 +1764,7 @@
    "sent": [
     {
      "conn": 0,
-     "at": 15.3,
+     "at": 12.9,
      "packet": {
       "type": "PUBLISH",
       "topic": "fan/set",
@@ -1825,7 +1825,7 @@
    "sent": [
     {
      "conn": 0,
-     "at": 16.4,
+     "at": 13.9,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 78,
@@ -1936,7 +1936,7 @@
    "sent": [
     {
      "conn": 0,
-     "at": 17.6,
+     "at": 15.2,
      "packet": {
       "type": "PUBLISH",
       "topic": "level/set",
@@ -2244,7 +2244,7 @@
    "sent": [
     {
      "conn": 0,
-     "at": 21.8,
+     "at": 19.3,
      "packet": {
       "type": "PUBLISH",
       "topic": "level/set",
@@ -2321,7 +2321,7 @@
    "sent": [
     {
      "conn": 0,
-     "at": 22.7,
+     "at": 20.2,
      "packet": {
       "type": "PUBLISH",
       "topic": "speed/set",
@@ -2412,7 +2412,7 @@
    "sent": [
     {
      "conn": 0,
-     "at": 23.6,
+     "at": 21.1,
      "packet": {
       "type": "PUBLISH",
       "topic": "target/set",
@@ -2462,7 +2462,7 @@
    "sent": [
     {
      "conn": 0,
-     "at": 24.1,
+     "at": 21.6,
      "packet": {
       "type": "PUBLISH",
       "topic": "target/set",
@@ -2519,7 +2519,7 @@
    "sent": [
     {
      "conn": 0,
-     "at": 24.6,
+     "at": 22.2,
      "packet": {
       "type": "SUBSCRIBE",
       "packet_id": 84,
@@ -2654,7 +2654,7 @@
    "sent": [
     {
      "conn": 0,
-     "at": 25.9,
+     "at": 23.4,
      "packet": {
       "type": "PUBLISH",
       "topic": "temp/set",
@@ -2682,7 +2682,7 @@
    "sent": [
     {
      "conn": 0,
-     "at": 26.4,
+     "at": 23.9,
      "packet": {
       "type": "PUBLISH",
       "topic": "temp/set",
@@ -2691,6 +2691,136 @@
       "dup": false,
       "properties": {},
       "payload": "100"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/number/count/config",
+   "payload": "{\"name\":\"Count\",\"max\":1e+20,\"cmd_t\":\"count/set\",\"stat_t\":\"count/state\"}",
+   "retain": false,
+   "qos": 0,
+   "extra": {
+    "native_max_value": 1e+20,
+    "native_min_value": 0.0,
+    "native_step": 1.0,
+    "native_unit_of_measurement": null,
+    "native_value": null
+   },
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/number/count/config",
+     "payload": "{\"name\":\"Count\",\"max\":1e+20,\"cmd_t\":\"count/set\",\"stat_t\":\"count/state\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      20
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 24.4,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 87,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "count/state",
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "number.count": {
+     "state": "unknown",
+     "attributes": {
+      "min": 0.0,
+      "max": 1e+20,
+      "step": 1.0,
+      "mode": "auto",
+      "friendly_name": "Count"
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "count/state",
+   "payload": "10000000000000000000",
+   "retain": false,
+   "qos": 0,
+   "extra": {
+    "native_max_value": 1e+20,
+    "native_min_value": 0.0,
+    "native_step": 1.0,
+    "native_unit_of_measurement": null,
+    "native_value": 10000000000000000000
+   },
+   "received": [
+    {
+     "conn": 0,
+     "topic": "count/state",
+     "payload": "10000000000000000000",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "number.count": {
+     "state": "10000000000000000000",
+     "attributes": {
+      "min": 0.0,
+      "max": 1e+20,
+      "step": 1.0,
+      "mode": "auto",
+      "friendly_name": "Count"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "number",
+   "service": "set_value",
+   "data": {
+    "entity_id": "number.count",
+    "value": 1e+19
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "at": 25.3,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "count/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "10000000000000000000"
      }
     }
    ],
@@ -2827,10 +2957,10 @@
    "sent": [
     {
      "conn": 0,
-     "at": 34.5,
+     "at": 33.4,
      "packet": {
       "type": "UNSUBSCRIBE",
-      "packet_id": 87,
+      "packet_id": 89,
       "properties": {},
       "topics": [
        "fan/state"
@@ -2864,10 +2994,10 @@
    "sent": [
     {
      "conn": 0,
-     "at": 35.0,
+     "at": 33.8,
      "packet": {
       "type": "UNSUBSCRIBE",
-      "packet_id": 88,
+      "packet_id": 90,
       "properties": {},
       "topics": [
        "level/state"

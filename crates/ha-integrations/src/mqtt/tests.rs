@@ -2239,6 +2239,74 @@ async fn an_optimistic_lights_report_before_the_ack_wins() {
     assert_eq!(attr(&r.hass, "light.l", "brightness"), json!(200));
 }
 
+/// Both calls can queue on the same executor turn before the MQTT task
+/// writes either optimistic state. Each event belongs to its own caller.
+#[tokio::test(start_paused = true)]
+async fn concurrent_controls_keep_the_callers_context() {
+    let broker = Broker::start(true).await;
+    broker.publish(
+        "homeassistant/number/level/config",
+        r#"{"name":"Level","cmd_t":"level/set"}"#,
+        true,
+        0,
+    );
+    broker.publish(
+        "homeassistant/select/mode/config",
+        r#"{"name":"Mode","options":["quiet","boost"],"cmd_t":"mode/set"}"#,
+        true,
+        0,
+    );
+    let r = start(
+        &broker,
+        json!({"broker":"127.0.0.1","port":1883,"protocol":"5"}),
+    )
+    .await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    for (domain, service, data) in [
+        (
+            "number",
+            "set_value",
+            [
+                json!({"entity_id":"number.level","value":1}),
+                json!({"entity_id":"number.level","value":2}),
+            ],
+        ),
+        (
+            "select",
+            "select_option",
+            [
+                json!({"entity_id":"select.mode","option":"quiet"}),
+                json!({"entity_id":"select.mode","option":"boost"}),
+            ],
+        ),
+    ] {
+        let mut changes = r.hass.subscribe_state_changes();
+        let contexts = data
+            .each_ref()
+            .map(|_| ha_core::Context::at(r.hass.clock().now()));
+        let call = |i: usize| {
+            r.hass.call_service(
+                domain,
+                service,
+                data[i].as_object().unwrap().clone(),
+                None,
+                false,
+                Some(contexts[i].clone()),
+            )
+        };
+        let (a, b) = tokio::join!(biased; call(0), call(1));
+        a.unwrap();
+        b.unwrap();
+        for context in contexts {
+            assert_eq!(
+                changes.try_recv().unwrap().context.id,
+                context.id,
+                "{domain}"
+            );
+        }
+    }
+}
+
 /// MqttNumber and MqttSelect write before async_publish_with_config.
 /// A later report from the device wins even when PUBACK is late.
 #[tokio::test(start_paused = true)]

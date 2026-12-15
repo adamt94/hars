@@ -809,6 +809,10 @@ def scenario_controls():
         publish("temp/state", "69.5"),
         set_value("temperature", 25),
         set_value("temperature", 37.8),
+        publish("homeassistant/number/count/config", j({
+            "name": "Count", "max": 1e20, "cmd_t": "count/set", "stat_t": "count/state"})),
+        publish("count/state", "10000000000000000000"),
+        set_value("count", 1e19),
         {"do": "wait", "seconds": 6},
         publish("level/state", "6"),
         publish("homeassistant/number/bad/config", j(target | {"min": 200})),

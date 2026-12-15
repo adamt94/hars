@@ -55,6 +55,11 @@ pub trait Number: Send + Sync {
         "auto"
     }
     fn set_value(&self, value: f64) -> BoxFuture<'_>;
+    /// A queued command must keep the caller even if a later call has
+    /// already replaced the entity's context for future reports.
+    fn set_value_with_context(&self, value: f64, _context: &ha_core::Context) -> BoxFuture<'_> {
+        self.set_value(value)
+    }
 }
 
 /// The running number entities, for the services.
@@ -139,7 +144,7 @@ impl Numbers {
                                 ),
                             ));
                         }
-                        n.set_value(value).await
+                        n.set_value_with_context(value, context).await
                     });
                     crate::light::join_all(calls)
                         .await

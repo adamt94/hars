@@ -22,7 +22,7 @@ pub struct Number {
 /// templates and in the text published to the broker.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Reading {
-    Int(i64),
+    Int(i128),
     Float(f64),
 }
 
@@ -34,9 +34,18 @@ impl Reading {
         }
     }
 
+    fn json(self) -> Value {
+        match self {
+            Self::Int(i) => serde_json::Number::from_i128(i)
+                .map(Value::Number)
+                .unwrap_or_else(|| json!(i as f64)),
+            Self::Float(f) => json!(f),
+        }
+    }
+
     pub fn var(self) -> Var {
         match self {
-            Self::Int(i) => Var::int(i),
+            Self::Int(_) => Var::json(&self.json()),
             Self::Float(f) => Var::float(f),
         }
     }
@@ -69,7 +78,7 @@ impl Reading {
         let v = extra.get("native_value")?;
         Some(if v.is_null() {
             None
-        } else if let Some(i) = v.as_i64() {
+        } else if let Some(i) = v.as_number()?.as_i128() {
             Some(Self::Int(i))
         } else {
             Some(Self::Float(v.as_f64()?))
@@ -128,8 +137,8 @@ impl Number {
             }
             None => value,
         };
-        if native.fract() == 0.0 && native.abs() < -(i64::MIN as f64) {
-            Reading::Int(native as i64)
+        if native.fract() == 0.0 && native.abs() < -(i128::MIN as f64) {
+            Reading::Int(native as i128)
         } else {
             Reading::Float(native)
         }
@@ -148,7 +157,7 @@ impl Number {
             payload
                 .parse()
                 .ok()
-                .or_else(|| crate::num::py_int_str(payload)?.try_into().ok())
+                .or_else(|| crate::num::py_int_str(payload))
                 .map(Reading::Int)
         } else {
             payload
@@ -175,10 +184,7 @@ impl Number {
     }
 
     pub fn extra(&self, reading: Option<Reading>) -> Value {
-        let value = reading.map(|v| match v {
-            Reading::Int(i) => json!(i),
-            Reading::Float(f) => json!(f),
-        });
+        let value = reading.map(Reading::json);
         json!({"native_min_value": self.min, "native_max_value": self.max,
             "native_step": self.step, "native_unit_of_measurement": self.unit, "native_value": value})
     }
