@@ -3,8 +3,8 @@
 //!
 //! One task per entry owns everything: the connection, HA's
 //! subscriptions, the discovered entities and their timers. It sleeps on
-//! the socket, its command channel (`mqtt.publish`, and the `switch` and
-//! `light` calls of the entities it runs) and its next deadline; nothing
+//! the socket, its command channel (`mqtt.publish` and entity service
+//! calls) and its next deadline. Nothing
 //! wakes it otherwise.
 //!
 //! What matches HA:
@@ -54,10 +54,11 @@
 //! acknowledgement wait with it, including that of a QoS 0 publish whose
 //! write then fails (HA's starts when paho queues it).
 
+use super::controls::Reading;
 use super::discovery::{self, Dropped, Found};
 use super::entity::{self, Domain, Mode, Platform};
 use super::packet::{self, Incoming, Version};
-use super::platforms::{self, Action, Handle, LightNative};
+use super::platforms::{self, Action, Handle, LightNative, Recent};
 use super::{Config, Message};
 use crate::components::Components;
 use crate::config_entries::{EntryState, Status};
@@ -350,30 +351,13 @@ impl SubscriptionIds {
 /// An entity's value.
 #[derive(Debug, Clone, PartialEq)]
 enum Native {
-    LastAction(
-        Option<SmolStr>,
-        Option<Box<(jiff::Timestamp, ha_core::Context)>>,
-    ),
+    LastAction(Option<SmolStr>, Recent),
+    Select(Option<SmolStr>),
+    Number(Option<Reading>),
     Sensor(Option<String>),
     Binary(Option<bool>),
     Switch(Option<bool>),
     Light(Box<LightNative>),
-}
-
-impl Native {
-    /// Entity._async_write_ha_state discards expired contexts on the next
-    /// write. A subsequent wall-clock correction cannot revive one.
-    fn recent_context(&mut self, clock: &ha_core::Clock) -> Option<ha_core::Context> {
-        let Self::LastAction(_, recent) = self else {
-            return None;
-        };
-        let (set, context) = recent.as_deref()?;
-        if clock.now().as_microsecond() - set.as_microsecond() > 5_000_000 {
-            *recent = None;
-            return None;
-        }
-        Some(context.clone())
-    }
 }
 
 /// A discovered entity that runs.
@@ -1309,9 +1293,9 @@ impl Client {
         ))
     }
 
-    /// A switch's or light's `async_turn_on`/`async_turn_off`: the command
-    /// published with the entity's QoS and retain, and, for an optimistic
-    /// one, the state it assumes once that is done.
+    /// Publish with the entity's QoS and retain settings. Optimistic
+    /// selects and numbers write after rendering, before the publish.
+    /// Switches and lights finish their update after the acknowledgement.
     async fn entity_command(
         &mut self,
         entity_id: EntityId,
@@ -1342,13 +1326,13 @@ impl Client {
                 if let Some(Some(ent)) = self.ents.get_mut(e) {
                     ent.native = Native::LastAction(
                         Some(at.into()),
-                        Some(Box::new((self.hass.clock().now(), context))),
+                        Recent::new(self.hass.clock(), context),
                     );
                 }
                 self.write(e);
                 match &cfg.platform {
                     Platform::Button { payload, .. } => self
-                        .command_payload(e, payload)
+                        .command_payload(e, payload, None)
                         .await
                         .map(|p| (p, Change::Recorded)),
                     Platform::Scene { payload } => payload
@@ -1357,6 +1341,43 @@ impl Client {
                         .ok_or_else(|| ServiceError::Unknown("'payload_on'".into())),
                     _ => return,
                 }
+            }
+            (Action::Select(option), _) => {
+                let Platform::Select(options) = &cfg.platform else {
+                    return;
+                };
+                // Discovery may have replaced the options since service validation.
+                if !options.iter().any(|o| o == option.as_str()) {
+                    let _ = reply.send(Err(ServiceError::Failed(format!(
+                        "Invalid option for {entity_id}: {option}"
+                    ))));
+                    return;
+                }
+                let result = self.command_payload(e, &option, None).await;
+                if optimistic && result.is_ok() {
+                    self.ents[e].as_mut().unwrap().native = Native::Select(Some(option));
+                    self.write(e);
+                }
+                result.map(|p| (p, Change::Recorded))
+            }
+            (Action::SetValue(value), _) => {
+                let Platform::Number(n) = &cfg.platform else {
+                    return;
+                };
+                let (min, max) = n.bounds();
+                if !(min..=max).contains(&value) {
+                    let _ = reply.send(Err(ServiceError::Failed(format!(
+                        "Invalid value for {entity_id}: {value}"
+                    ))));
+                    return;
+                }
+                let native = n.command(value);
+                let result = self.command_payload(e, &native.text(), Some(native)).await;
+                if optimistic && result.is_ok() {
+                    self.ents[e].as_mut().unwrap().native = Native::Number(Some(native));
+                    self.write(e);
+                }
+                result.map(|p| (p, Change::Recorded))
             }
             (Action::Switch(on), _) => {
                 let Platform::Switch {
@@ -1368,7 +1389,7 @@ impl Client {
                     return;
                 };
                 let value = if on { payload_on } else { payload_off };
-                self.command_payload(e, value)
+                self.command_payload(e, value, None)
                     .await
                     .map(|p| (p, Change::Switch(on)))
             }
@@ -1436,13 +1457,17 @@ impl Client {
         &mut self,
         e: usize,
         value: &str,
+        number: Option<Reading>,
     ) -> Result<Option<Vec<u8>>, ServiceError> {
         let ent = self.ent(e).expect("command has a live entity");
         let Some(template) = ent.cfg.command_template.clone() else {
             return Ok(encode_action(&ent.cfg, value));
         };
         let mut vars = Vars::new();
-        vars.insert("value".into(), Var::str(value));
+        vars.insert(
+            "value".into(),
+            number.map_or_else(|| Var::str(value), Reading::var),
+        );
         vars.insert("entity_id".into(), Var::str(ent.entity_id.as_str()));
         vars.insert(
             "name".into(),
@@ -2345,6 +2370,45 @@ impl Client {
                 }
                 changed
             }
+            Platform::Select(options) => {
+                if value.trim().is_empty() {
+                    return false;
+                }
+                let next = if value.eq_ignore_ascii_case("none") {
+                    None
+                } else if options.iter().any(|o| o == value) {
+                    Some(value)
+                } else {
+                    tracing::error!(
+                        "Invalid option for {}: '{value}' (valid options: {})",
+                        ent.entity_id,
+                        ha_core::py::str_json(&json!(options.as_ref()))
+                    );
+                    return false;
+                };
+                if matches!(&ent.native, Native::Select(old) if old.as_deref() == next) {
+                    return false;
+                }
+                ent.native = Native::Select(next.map(SmolStr::new));
+                true
+            }
+            Platform::Number(n) => {
+                let Some(next) = n.report(&ent.entity_id, value) else {
+                    return false;
+                };
+                let Native::Number(old) = &mut ent.native else {
+                    return false;
+                };
+                if *old == next {
+                    return false;
+                }
+                let changed = !old.zip(next).is_some_and(|(a, b)| a.same_value(b));
+                *old = next;
+                if !changed && let Some(h) = &ent.handle {
+                    h.update_reading(next);
+                }
+                changed
+            }
             Platform::Button { .. } | Platform::Scene { .. } => false,
             // `_state_message_received`: a payload the map doesn't have is ignored.
             Platform::Switch { .. } => match platforms::switch_value(&ent.cfg.platform, value) {
@@ -2435,17 +2499,38 @@ impl Client {
         let Some(Some(ent)) = self.ents.get_mut(e) else {
             return;
         };
-        let context = ent.native.recent_context(self.hass.clock());
+        let mut context = match &mut ent.native {
+            Native::LastAction(_, recent) => recent.get(self.hass.clock()),
+            _ => None,
+        };
         let Some(ent) = self.ent(e) else { return };
         let available = self.available(ent);
         let on = match &ent.native {
             Native::Binary(on) | Native::Switch(on) => *on,
             Native::Light(n) => n.on,
-            Native::Sensor(_) | Native::LastAction(..) => None,
+            Native::Sensor(_) | Native::Select(_) | Native::Number(_) | Native::LastAction(..) => {
+                None
+            }
         };
         let state = match (available, &ent.native) {
             (false, _) => Ok("unavailable".to_owned()),
             (true, Native::LastAction(at, _)) => Ok(at.as_deref().unwrap_or("unknown").to_owned()),
+            (true, Native::Select(current)) => {
+                let Platform::Select(options) = &ent.cfg.platform else {
+                    return;
+                };
+                Ok(current
+                    .as_deref()
+                    .filter(|v| options.iter().any(|o| o == v))
+                    .unwrap_or("unknown")
+                    .to_owned())
+            }
+            (true, Native::Number(value)) => {
+                let Platform::Number(n) = &ent.cfg.platform else {
+                    return;
+                };
+                Ok(value.map_or_else(|| "unknown".into(), |v| n.state(v)))
+            }
             (true, Native::Sensor(None)) => Ok("unknown".to_owned()),
             (true, Native::Sensor(Some(v))) => sensor_state(ent, v),
             (true, _) => Ok(match on {
@@ -2484,7 +2569,7 @@ impl Client {
         if let Some(unit) = &ent.unit {
             a.insert("unit_of_measurement".into(), json!(unit));
         }
-        // `assumed_state`: an optimistic switch or light.
+        // `assumed_state`: an optimistic entity.
         if ent.cfg.optimistic() {
             a.insert("assumed_state".into(), json!(true));
         }
@@ -2505,11 +2590,19 @@ impl Client {
             a.insert("supported_features".into(), json!(ent.features));
         }
         if let Some(h) = &ent.handle {
-            h.set(
-                available,
-                on == Some(true),
-                light.as_ref().map(|(caps, s)| (*caps, s.clone())),
-            );
+            match (&ent.cfg.platform, &ent.native) {
+                (Platform::Select(o), Native::Select(current)) => {
+                    context = h.set_select(available, o.clone(), current.clone(), self.hass.clock())
+                }
+                (Platform::Number(n), Native::Number(v)) => {
+                    context = h.set_number(available, n.clone(), *v, self.hass.clock())
+                }
+                _ => h.set(
+                    available,
+                    on == Some(true),
+                    light.as_ref().map(|(caps, s)| (*caps, s.clone())),
+                ),
+            }
         }
         match ent.cfg.force_update {
             true => {
@@ -2693,6 +2786,7 @@ impl Client {
             );
             return;
         }
+        let cfg = with_system_unit(cfg, &self.hass);
         let name = cfg.entity_name();
         let Some(Shown {
             entity_id,
@@ -2722,8 +2816,10 @@ impl Client {
                     .and_then(|s| s["state"].as_str())
                     .filter(|s| !matches!(*s, "unavailable" | "unknown"))
                     .map(SmolStr::new),
-                None,
+                Recent::default(),
             ),
+            (Domain::Number, _) => Native::Number(None),
+            (Domain::Select, _) => Native::Select(None),
             (Domain::Switch, _) => Native::Switch(None),
             (Domain::Light, Some(l)) => Native::Light(Box::new(LightNative::new(l))),
             (Domain::Light, None) => return,
@@ -2779,9 +2875,16 @@ impl Client {
             && ent.cfg.domain.commands()
         {
             // `RestoreEntity`: its state is kept across a restart.
-            self.hass.restore().register(ent.entity_id.as_str(), None);
+            let extra = ent
+                .handle
+                .clone()
+                .filter(|_| ent.cfg.domain == Domain::Number)
+                .map(|h| Arc::new(move || h.extra()) as ha_core::restore::ExtraData);
+            self.hass.restore().register(ent.entity_id.as_str(), extra);
             if let Some(h) = ent.handle.clone() {
                 match ent.cfg.domain {
+                    Domain::Number => self.components.numbers().add(h),
+                    Domain::Select => self.components.selects().add(h),
                     Domain::Button => self.components.buttons().add(h),
                     Domain::Scene => self.components.scenes().add(h),
                     Domain::Light => self.components.lights().add(h),
@@ -2793,7 +2896,7 @@ impl Client {
         self.write(e);
     }
 
-    /// `_subscribe_topics`' restore: an optimistic switch or light takes
+    /// `_subscribe_topics`' restore: an optimistic entity takes
     /// its state from the last run (what `core.restore_state` had at
     /// start, or what it had when it was last removed).
     fn restore(&mut self, e: usize) {
@@ -2808,6 +2911,18 @@ impl Client {
             return;
         };
         match &mut ent.native {
+            Native::Select(current) => *current = last["state"].as_str().map(SmolStr::new),
+            Native::Number(value) => {
+                if let Some(restored) = self
+                    .hass
+                    .restore()
+                    .last_extra_data(ent.entity_id.as_str())
+                    .as_ref()
+                    .and_then(Reading::restored)
+                {
+                    *value = restored;
+                }
+            }
             Native::Switch(on) => {
                 if let Some(was) = platforms::restore_switch(&last) {
                     *on = Some(was);
@@ -2878,6 +2993,7 @@ impl Client {
                 return;
             }
         };
+        let cfg = with_system_unit(cfg, &self.hass);
         let name = cfg.entity_name();
         let hash = ent.hash.clone();
         let entity_id = ent.entity_id.clone();
@@ -3000,6 +3116,8 @@ impl Client {
         }
         if ent.handle.is_some() {
             match ent.cfg.domain {
+                Domain::Number => self.components.numbers().remove(&ent.entity_id),
+                Domain::Select => self.components.selects().remove(&ent.entity_id),
                 Domain::Button => self.components.buttons().remove(&ent.entity_id),
                 Domain::Scene => self.components.scenes().remove(&ent.entity_id),
                 Domain::Light => self.components.lights().remove(&ent.entity_id),
@@ -3381,6 +3499,19 @@ fn friendly_name(
     (!full.is_empty()).then(|| full.join(" "))
 }
 
+fn with_system_unit(mut cfg: entity::Config, hass: &Hass) -> entity::Config {
+    if let Platform::Number(n) = &mut cfg.platform
+        && n.device_class.as_deref() == Some("temperature")
+        && let Some(unit @ ("°C" | "°F")) = n.unit.as_deref()
+    {
+        let to = crate::sensor::system_unit(hass);
+        if unit != to {
+            Arc::make_mut(n).convert_to = Some(to);
+        }
+    }
+    cfg
+}
+
 /// The unit a sensor shows, and what a temperature is converted to: a
 /// temperature in °C, °F or K follows the row's options, else the unit
 /// system (HA's legacy temperature conversion).
@@ -3389,6 +3520,12 @@ fn display_unit(
     cfg: &entity::Config,
     row: Option<&ha_registry::Entity>,
 ) -> (Option<String>, Option<&'static str>) {
+    if let Platform::Number(n) = &cfg.platform {
+        return (
+            n.convert_to.map(str::to_owned).or_else(|| n.unit.clone()),
+            None,
+        );
+    }
     let Platform::Sensor {
         device_class, unit, ..
     } = &cfg.platform
@@ -3941,12 +4078,11 @@ mod unit {
         let start = jiff::Timestamp::UNIX_EPOCH;
         let simulated = ha_core::SimulatedClock::new(start);
         let clock = simulated.clock();
-        let mut action =
-            Native::LastAction(None, Some(Box::new((start, ha_core::Context::at(start)))));
+        let mut action = Recent::new(&clock, ha_core::Context::at(start));
         tokio::time::advance(Duration::from_secs(6)).await;
-        assert!(action.recent_context(&clock).is_none());
+        assert!(action.get(&clock).is_none());
         simulated.jump_to(start);
-        assert!(action.recent_context(&clock).is_none());
+        assert!(action.get(&clock).is_none());
     }
 
     #[tokio::test(start_paused = true)]

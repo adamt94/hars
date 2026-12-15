@@ -1,0 +1,132 @@
+//! One in-memory MQTT connection shared by the allocation test and Criterion.
+//! A batch ends with a changed value so the reader can tell it has drained.
+
+use ha_core::{EntityId, Hass};
+use ha_integrations::mqtt;
+use serde_json::json;
+use std::sync::Arc;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+fn publish(out: &mut Vec<u8>, topic: &str, payload: &[u8]) {
+    let len = 2 + topic.len() + 1 + payload.len();
+    out.push(0x30);
+    let mut n = len;
+    loop {
+        let b = (n % 128) as u8;
+        n /= 128;
+        out.push(if n > 0 { b | 0x80 } else { b });
+        if n == 0 {
+            break;
+        }
+    }
+    out.extend_from_slice(&(topic.len() as u16).to_be_bytes());
+    out.extend_from_slice(topic.as_bytes());
+    out.push(0); // MQTT 5: no properties.
+    out.extend_from_slice(payload);
+}
+
+pub struct Feed {
+    hass: Hass,
+    id: EntityId,
+    write: tokio::io::WriteHalf<tokio::io::DuplexStream>,
+    batches: [Vec<u8>; 2],
+    next: usize,
+}
+
+impl Feed {
+    pub async fn new(domain: &str, n: usize) -> Self {
+        let hass = Hass::new();
+        hass.start();
+        let registry = ha_registry::Registry::in_memory(&hass, Default::default());
+        let components = ha_integrations::components::Components::new(
+            &hass,
+            registry,
+            ha_integrations::light::Profiles::default(),
+        );
+        let (ours, theirs) = tokio::io::duplex(1 << 20);
+        let slot = Arc::new(parking_lot::Mutex::new(Some(theirs)));
+        let dial: mqtt::client::Dial = Arc::new(move |_, _| {
+            let stream = slot.lock().take();
+            Box::pin(async move {
+                stream
+                    .map(|s| Box::new(s) as Box<dyn mqtt::client::Stream>)
+                    .ok_or_else(|| std::io::ErrorKind::ConnectionRefused.into())
+            })
+        });
+        let entry = json!({"entry_id": "e", "domain": "mqtt", "title": "b", "version": 2,
+                       "minor_version": 1, "options": {},
+                       "data": {"broker": "b", "port": 1883, "protocol": "5"}});
+        tokio::spawn(mqtt::run(
+            components,
+            entry.as_object().unwrap().clone(),
+            None,
+            dial,
+            hass.setup_guard(),
+            ha_integrations::config_entries::Status::none(),
+        ));
+        let (mut read, mut write) = tokio::io::split(ours);
+        // The broker: take whatever comes, answer the CONNECT.
+        let mut first = [0u8; 1];
+        read.read_exact(&mut first).await.unwrap();
+        tokio::spawn(async move {
+            let mut sink = vec![0u8; 1 << 16];
+            while read.read(&mut sink).await.is_ok_and(|n| n > 0) {}
+        });
+        write.write_all(&[0x20, 3, 0, 0, 0]).await.unwrap();
+        let mut out = Vec::new();
+        let config = json!({"stat_t":"s/state","uniq_id":"s1","name":"S",
+        "cmd_t":"s/set","options":["1","2"]});
+        let mut config = config.as_object().unwrap().clone();
+        if domain != "select" {
+            config.remove("options");
+        }
+        publish(
+            &mut out,
+            &format!("homeassistant/{domain}/s/config"),
+            &serde_json::to_vec(&config).unwrap(),
+        );
+        publish(&mut out, "s/state", b"1");
+        write.write_all(&out).await.unwrap();
+        let batch = |value, end| {
+            let mut bytes = Vec::with_capacity((n + 1) * 13);
+            for _ in 0..n {
+                publish(&mut bytes, "s/state", &[value]);
+            }
+            publish(&mut bytes, "s/state", &[end]);
+            bytes
+        };
+        let feed = Self {
+            hass,
+            id: EntityId::parse(&format!("{domain}.s")).unwrap(),
+            write,
+            batches: [batch(b'1', b'2'), batch(b'2', b'1')],
+            next: 0,
+        };
+        feed.wait("1").await;
+        feed
+    }
+
+    async fn wait(&self, want: &str) {
+        tokio::time::timeout(std::time::Duration::from_secs(10), async {
+            while !self
+                .hass
+                .states()
+                .get(&self.id)
+                .is_some_and(|s| s.state == want)
+            {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("MQTT batch did not reach the entity");
+    }
+
+    pub async fn send(&mut self) {
+        self.write
+            .write_all(&self.batches[self.next])
+            .await
+            .unwrap();
+        self.wait(if self.next == 0 { "2" } else { "1" }).await;
+        self.next ^= 1;
+    }
+}

@@ -16,6 +16,8 @@ pub const DOMAIN: &str = "select";
 pub trait Select: Send + Sync {
     fn entity_id(&self) -> &EntityId;
     fn available(&self) -> bool;
+    /// helpers/service.py sets context before the entity validates its argument.
+    fn set_context(&self, _clock: &ha_core::Clock, _context: &ha_core::Context) {}
     /// Selectable options in order.
     fn options(&self) -> Vec<String>;
     /// Currently selected option, or `None` when unknown.
@@ -129,12 +131,14 @@ impl Selects {
         for (name, schema) in services {
             let selects = self.clone();
             let registries = registries.clone();
+            let clock = hass.clock().clone();
             hass.services().register_with_schema(
                 DOMAIN,
                 name,
                 Some(schema),
                 SupportsResponse::None,
                 move |call| {
+                    let clock = clock.clone();
                     let selects = selects.clone();
                     let registries = registries.clone();
                     async move {
@@ -149,7 +153,10 @@ impl Selects {
                             &indirect,
                         );
                         let data = &call.data;
+                        let clock = &clock;
+                        let context = &call.context;
                         let calls = chosen.iter().map(|s| async move {
+                            s.set_context(clock, context);
                             let options = s.options();
                             match name {
                                 "select_option" => {

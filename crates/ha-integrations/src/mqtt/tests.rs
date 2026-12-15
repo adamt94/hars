@@ -633,7 +633,14 @@ fn changed(
     for s in hass.states().all() {
         if matches!(
             s.entity_id.domain(),
-            "sensor" | "binary_sensor" | "switch" | "light" | "button" | "scene"
+            "sensor"
+                | "binary_sensor"
+                | "switch"
+                | "light"
+                | "button"
+                | "scene"
+                | "select"
+                | "number"
         ) {
             now.insert(s.entity_id.as_str().to_owned(), s);
         }
@@ -682,6 +689,7 @@ fn vector(name: &str) -> Value {
     let text = match name {
         "v5" => include_str!("vectors/v5.json"),
         "v311" => include_str!("vectors/v311.json"),
+        "controls" => include_str!("vectors/controls.json"),
         "actions" => include_str!("vectors/actions.json"),
         "platforms" => include_str!("vectors/platforms.json"),
         _ => unreachable!(),
@@ -699,6 +707,11 @@ struct Replayed {
 
 /// Replay a vector's scenario against `hars` and check each step.
 async fn replay(name: &str) -> Replayed {
+    // Each test has a paused clock, but template render permits are shared
+    // by the process. A replay waiting behind two others can advance past
+    // the birth deadline before its retained messages finish rendering.
+    static REPLAY: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _turn = REPLAY.lock().await;
     let v = vector(name);
     let hass = Hass::with_clock(
         ha_core::SimulatedClock::new("2026-06-01T12:00:00Z".parse().unwrap()).clock(),
@@ -746,6 +759,7 @@ async fn replay(name: &str) -> Replayed {
     let mut states = BTreeMap::new();
     let mut timestamps = BTreeMap::new();
     let mut press_context = None;
+    let mut service_contexts = BTreeMap::new();
     for (k, step) in v["steps"].as_array().unwrap().iter().enumerate() {
         let what = format!("{name} step {k} ({})", step["do"]);
         match step["do"].as_str().unwrap() {
@@ -790,6 +804,10 @@ async fn replay(name: &str) -> Replayed {
                         Some(context.clone()),
                     )
                     .await;
+                if name == "controls" {
+                    service_contexts
+                        .insert(step["data"]["entity_id"].as_str().unwrap(), context.id);
+                }
                 if name == "actions" {
                     let state = hass
                         .states()
@@ -887,6 +905,23 @@ async fn replay(name: &str) -> Replayed {
             .map(|(k, v)| (k.clone(), v.clone()))
             .collect();
         assert_eq!(got_states, want_states, "{what}: states");
+        for id in got_states.keys() {
+            if let Some(expected) = step["service_context"].as_bool() {
+                let current = hass.states().get(&EntityId::parse(id).unwrap()).unwrap();
+                assert_eq!(
+                    current.context.id == service_contexts[id.as_str()],
+                    expected,
+                    "{what}: context"
+                );
+            }
+            if let Some(extra) = step.get("extra") {
+                assert_eq!(
+                    hass.restore().extra_data_now(id).as_ref(),
+                    Some(extra),
+                    "{what}: restore"
+                );
+            }
+        }
     }
     Replayed {
         hass,
@@ -1009,6 +1044,12 @@ async fn mqtt_5_matches_ha() {
     let r = replay("v5").await;
     check_rows("v5", &r);
     let _ = (&r.hass, &r.broker);
+}
+
+#[tokio::test(start_paused = true)]
+async fn selects_and_numbers_match_ha() {
+    let r = replay("controls").await;
+    check_rows("controls", &r);
 }
 
 #[tokio::test(start_paused = true)]
@@ -2196,6 +2237,51 @@ async fn an_optimistic_lights_report_before_the_ack_wins() {
     assert_eq!(call.await.unwrap(), Ok(()));
     assert_eq!(state_of(&r.hass, "light.l").as_deref(), Some("on"));
     assert_eq!(attr(&r.hass, "light.l", "brightness"), json!(200));
+}
+
+/// MqttNumber and MqttSelect write before async_publish_with_config.
+/// A later report from the device wins even when PUBACK is late.
+#[tokio::test(start_paused = true)]
+async fn controls_accept_reports_while_waiting_for_the_broker() {
+    let broker = Broker::start(true).await;
+    broker.publish(
+        "homeassistant/number/level/config",
+        r#"{"name":"Level","cmd_t":"level/set","stat_t":"level/state","optimistic":true,"qos":1}"#,
+        true,
+        0,
+    );
+    broker.publish("homeassistant/select/mode/config",
+        r#"{"name":"Mode","options":["quiet","boost"],"cmd_t":"mode/set","stat_t":"mode/state","optimistic":true,"qos":1}"#,true,0);
+    let r = start(
+        &broker,
+        json!({"broker":"127.0.0.1","port":1883,"protocol":"5"}),
+    )
+    .await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    broker.state.lock().no_ack = true;
+    let level = spawn_call(
+        &r.hass,
+        "number",
+        "set_value",
+        json!({"entity_id":"number.level","value":8}),
+    );
+    let mode = spawn_call(
+        &r.hass,
+        "select",
+        "select_first",
+        json!({"entity_id":"select.mode"}),
+    );
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(!level.is_finished() && !mode.is_finished());
+    assert_eq!(state_of(&r.hass, "number.level").as_deref(), Some("8"));
+    assert_eq!(state_of(&r.hass, "select.mode").as_deref(), Some("quiet"));
+    broker.publish("level/state", "6", false, 0);
+    broker.publish("mode/state", "boost", false, 0);
+    tokio::time::sleep(Duration::from_secs(11)).await;
+    assert_eq!(level.await.unwrap(), Ok(()));
+    assert_eq!(mode.await.unwrap(), Ok(()));
+    assert_eq!(state_of(&r.hass, "number.level").as_deref(), Some("6"));
+    assert_eq!(state_of(&r.hass, "select.mode").as_deref(), Some("boost"));
 }
 
 /// A switch made not optimistic while its command's publish is waiting

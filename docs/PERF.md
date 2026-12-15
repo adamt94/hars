@@ -168,7 +168,10 @@ are there and when they are not.
 `crates/ha-integrations/tests/mqtt_allocations.rs` (`cargo test -p
 ha-integrations --test mqtt_allocations -- --nocapture`) counts the
 allocations of MQTT readings that change nothing, from the socket to the
-sensor: none (it fails at 100 for 10,000 readings).
+sensor, select or number. It fails at 100 allocations for 10,000 unchanged
+reports and one changed report. The Criterion bench
+`cargo bench -p ha-integrations --bench mqtt` uses the same in-memory
+broker with 1,000 unchanged reports and one changed report per batch.
 
 ### Binary size
 
