@@ -116,9 +116,10 @@ Fixtures are sanitised before they are committed: no tokens, and hardware
 ids, addresses, names and coordinates replaced with fake ones
 ([the list](../scripts/vectors/README.md#sanitising-a-fixture)).
 
-- [ ] Generators for every legacy vector set and inline HA/Python expectation,
-      plus extractors for the compatibility tables without one (sensor units,
-      statistic units, Labs features and Python case folding). The
+- [x] Extract sensor units, statistic units, Labs features and Python case
+      folding with [gen-compat.py](../scripts/gen-compat.py). All four match
+      the committed tables at the current pin.
+- [ ] Generators for every legacy vector set and inline HA/Python expectation. The
       [inventory](../scripts/vectors/README.md#vector-sets-made-before-this-rule)
       lists sources and status. Each must reproduce the current data before
       the pinned HA version moves; rerun the existing translation/icon and
