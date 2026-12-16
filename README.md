@@ -18,7 +18,7 @@ receive notifications on your iPhone.
 ### Integrations
 
 - Add **ESPHome, Philips Hue, LIFX, MQTT and SwitchBot Cloud** in Settings.
-- Discover MQTT buttons and scenes and run them from dashboards or automations.
+- Use MQTT buttons and scenes, choose a device mode with a select, or set a number from a dashboard or automation.
 - Import supported **Tuya** devices from Home Assistant.
 - Get local weather, sunrise and sunset times, and see who’s home.
 

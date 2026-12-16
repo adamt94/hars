@@ -35,6 +35,8 @@ pub fn calculate_step(min_value: f64, max_value: f64, native_step: Option<f64>) 
 pub trait Number: Send + Sync {
     fn entity_id(&self) -> &EntityId;
     fn available(&self) -> bool;
+    /// helpers/service.py sets context before the entity validates its argument.
+    fn set_context(&self, _clock: &ha_core::Clock, _context: &ha_core::Context) {}
     fn min_value(&self) -> f64 {
         DEFAULT_MIN_VALUE
     }
@@ -53,6 +55,11 @@ pub trait Number: Send + Sync {
         "auto"
     }
     fn set_value(&self, value: f64) -> BoxFuture<'_>;
+    /// A queued command must keep the caller even if a later call has
+    /// already replaced the entity's context for future reports.
+    fn set_value_with_context(&self, value: f64, _context: &ha_core::Context) -> BoxFuture<'_> {
+        self.set_value(value)
+    }
 }
 
 /// The running number entities, for the services.
@@ -78,12 +85,14 @@ impl Numbers {
     ) {
         let registries = registries.into();
         let numbers = self.clone();
+        let clock = hass.clock().clone();
         hass.services().register_with_schema(
             DOMAIN,
             "set_value",
             Some(Schema::entity_service().required("value", Kind::Float(Range::ANY))),
             SupportsResponse::None,
             move |call| {
+                let clock = clock.clone();
                 let numbers = numbers.clone();
                 let registries = registries.clone();
                 async move {
@@ -102,7 +111,10 @@ impl Numbers {
                         .get("value")
                         .and_then(Value::as_f64)
                         .unwrap_or(f64::NAN);
+                    let clock = &clock;
+                    let context = &call.context;
                     let calls = chosen.iter().map(|n| async move {
+                        n.set_context(clock, context);
                         let (min, max) = n.bounds();
                         if !value.is_finite() || value < min || value > max {
                             let val_s = crate::sun::py_float(value);
@@ -132,7 +144,7 @@ impl Numbers {
                                 ),
                             ));
                         }
-                        n.set_value(value).await
+                        n.set_value_with_context(value, context).await
                     });
                     crate::light::join_all(calls)
                         .await

@@ -1,4 +1,4 @@
-//! A discovered `sensor`, `binary_sensor`, `button`, `scene`, `switch` or JSON `light`: its
+//! A discovered `sensor`, `binary_sensor`, `button`, `scene`, `select`, `number`, `switch` or JSON `light`: its
 //! configuration, checked as HA's discovery schemas check it
 //! (`schemas.py`, `config.py`, the platforms' `DISCOVERY_SCHEMA`), and what
 //! it does with a message (`entity.py`'s availability and JSON attributes
@@ -24,6 +24,8 @@ pub enum Domain {
     BinarySensor,
     Button,
     Scene,
+    Select,
+    Number,
     Switch,
     /// A light with `schema: json` (others are not run).
     Light,
@@ -35,6 +37,8 @@ impl Domain {
             "sensor" => Some(Domain::Sensor),
             "binary_sensor" => Some(Domain::BinarySensor),
             "button" => Some(Domain::Button),
+            "select" => Some(Domain::Select),
+            "number" => Some(Domain::Number),
             "scene" => Some(Domain::Scene),
             "switch" => Some(Domain::Switch),
             "light" => Some(Domain::Light),
@@ -47,6 +51,8 @@ impl Domain {
             Domain::Sensor => "sensor",
             Domain::BinarySensor => "binary_sensor",
             Domain::Button => "button",
+            Domain::Select => "select",
+            Domain::Number => "number",
             Domain::Scene => "scene",
             Domain::Switch => "switch",
             Domain::Light => "light",
@@ -59,6 +65,8 @@ impl Domain {
             Domain::Sensor => "MQTT Sensor",
             Domain::BinarySensor => "MQTT Binary sensor",
             Domain::Button => "MQTT Button",
+            Domain::Select => "MQTT Select",
+            Domain::Number => "MQTT Number",
             Domain::Scene => "MQTT Scene",
             Domain::Switch => "MQTT Switch",
             Domain::Light => "MQTT JSON Light",
@@ -143,6 +151,8 @@ pub enum Platform {
         state_on: Option<String>,
         state_off: Option<String>,
     },
+    Select(Arc<[String]>),
+    Number(Arc<super::controls::Number>),
     Light(Box<JsonLight>),
 }
 
@@ -583,6 +593,21 @@ impl Config {
             Domain::Scene => Platform::Scene {
                 payload: opt_str("payload_on")?,
             },
+            Domain::Select => {
+                let options =
+                    get("options").ok_or("required key not provided @ data['options']")?;
+                Platform::Select(
+                    list(options)
+                        .into_iter()
+                        .map(|v| {
+                            v.as_str()
+                                .map(str::to_owned)
+                                .ok_or_else(|| at("options", "expected strings".into()))
+                        })
+                        .collect::<Result<_, _>>()?,
+                )
+            }
+            Domain::Number => number(p)?,
             Domain::Switch => Platform::Switch {
                 device_class: device_class(get("device_class"), SWITCH_CLASSES)?,
                 payload_on: opt_str("payload_on")?.unwrap_or_else(|| "ON".into()),
@@ -623,7 +648,9 @@ impl Config {
             },
             command_topic,
             command_template: match domain {
-                Domain::Button | Domain::Switch => opt_tpl("command_template")?,
+                Domain::Button | Domain::Select | Domain::Number | Domain::Switch => {
+                    opt_tpl("command_template")?
+                }
                 _ => None,
             },
             retain: rw && bool_or("retain", false)?,
@@ -646,15 +673,17 @@ impl Config {
             | Platform::BinarySensor { device_class, .. }
             | Platform::Button { device_class, .. }
             | Platform::Switch { device_class, .. } => device_class.as_deref(),
-            Platform::Scene { .. } | Platform::Light(_) => None,
+            Platform::Number(n) => n.device_class.as_deref(),
+            Platform::Select(_) | Platform::Scene { .. } | Platform::Light(_) => None,
         }
     }
 
-    /// A switch's or light's `_optimistic`: configured so, or no state
-    /// topic.
+    /// A writable state is optimistic when configured so or missing a state topic.
     pub fn optimistic(&self) -> bool {
-        matches!(self.domain, Domain::Light | Domain::Switch)
-            && (self.optimistic || self.state_topic.is_none())
+        matches!(
+            self.domain,
+            Domain::Light | Domain::Switch | Domain::Select | Domain::Number
+        ) && (self.optimistic || self.state_topic.is_none())
     }
 
     /// The JSON light's options.
@@ -682,7 +711,8 @@ impl Config {
                     Domain::BinarySensor => tables::BINARY_SENSOR_NAMES,
                     // `_default_to_device_class_name` is false.
                     Domain::Button => tables::BUTTON_NAMES,
-                    Domain::Scene | Domain::Switch | Domain::Light => {
+                    Domain::Number => tables::NUMBER_NAMES,
+                    Domain::Select | Domain::Scene | Domain::Switch | Domain::Light => {
                         return Some(self.domain.default_name().to_owned());
                     }
                 };
@@ -710,14 +740,23 @@ impl Config {
         })
     }
 
-    /// `capability_attributes`: a sensor's state class and options, a
-    /// light's colour modes, colour temperatures and effects.
+    /// `capability_attributes` for states and the entity registry.
     pub fn capabilities(&self) -> Option<Map<String, Value>> {
         self.capabilities_with(self.supported_features())
     }
 
     /// [`Config::capabilities`] with a light's features as they are now.
     pub fn capabilities_with(&self, features: u32) -> Option<Map<String, Value>> {
+        match &self.platform {
+            Platform::Select(options) => {
+                return Some(Map::from_iter([(
+                    "options".into(),
+                    serde_json::json!(options.as_ref()),
+                )]));
+            }
+            Platform::Number(n) => return Some(n.capabilities()),
+            _ => {}
+        }
         if let (Some(l), Some(caps)) = (self.light(), self.light_caps(features)) {
             let state = crate::light::LightState {
                 min_color_temp_kelvin: l.min_kelvin,
@@ -743,6 +782,61 @@ impl Config {
         }
         (!m.is_empty()).then_some(m)
     }
+}
+
+/// `number.py`'s DISCOVERY_SCHEMA and validate_config.
+fn number(p: &Map<String, Value>) -> Result<Platform, String> {
+    let float = |key, default| {
+        let Some(v) = p.get(key) else {
+            return Ok(default);
+        };
+        match v {
+            Value::String(s) => crate::num::py_float_str(s),
+            Value::Bool(b) => Some(f64::from(*b)),
+            _ => v.as_f64(),
+        }
+        .filter(|f| f.is_finite())
+        .ok_or_else(|| at(key, "expected float".into()))
+    };
+    let min = float("min", crate::number::DEFAULT_MIN_VALUE)?;
+    let max = float("max", crate::number::DEFAULT_MAX_VALUE)?;
+    let step = float("step", crate::number::DEFAULT_STEP)?;
+    if min > max {
+        return Err("max must be >= min".into());
+    }
+    if step < 0.001 {
+        return Err(at("step", "value must be at least 0.001".into()));
+    }
+    let mode = match p.get("mode") {
+        None => "auto",
+        Some(Value::String(s)) if matches!(s.as_str(), "auto" | "box" | "slider") => s,
+        _ => return Err(at("mode", "expected NumberMode".into())),
+    };
+    let unit = p
+        .get("unit_of_measurement")
+        .filter(|v| !v.is_null())
+        .map(cv_string)
+        .transpose()?
+        .map(|u| {
+            tables::AMBIGUOUS_UNITS
+                .iter()
+                .find(|(from, _)| *from == u)
+                .map_or(u, |(_, to)| (*to).to_owned())
+        });
+    Ok(Platform::Number(Arc::new(super::controls::Number {
+        device_class: device_class(p.get("device_class"), tables::NUMBER_CLASSES)?,
+        unit,
+        min,
+        max,
+        step,
+        mode: mode.to_owned(),
+        reset: p
+            .get("payload_reset")
+            .map(cv_string)
+            .transpose()?
+            .unwrap_or_else(|| "None".into()),
+        convert_to: None,
+    })))
 }
 
 /// `sensor.py`'s schema and `validate_sensor_state_and_device_class_config`.
@@ -902,6 +996,8 @@ pub fn attribute_blocked(domain: Domain, key: &str) -> bool {
     ];
     BLOCKED.contains(&key)
         || (domain == Domain::Sensor && matches!(key, "last_reset" | "state_class"))
+        || (domain == Domain::Select && key == "options")
+        || (domain == Domain::Number && matches!(key, "min" | "max" | "step"))
         || (domain == Domain::Light && LIGHT_BLOCKED.contains(&key))
 }
 

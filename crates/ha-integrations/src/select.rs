@@ -16,12 +16,23 @@ pub const DOMAIN: &str = "select";
 pub trait Select: Send + Sync {
     fn entity_id(&self) -> &EntityId;
     fn available(&self) -> bool;
+    /// helpers/service.py sets context before the entity validates its argument.
+    fn set_context(&self, _clock: &ha_core::Clock, _context: &ha_core::Context) {}
     /// Selectable options in order.
     fn options(&self) -> Vec<String>;
     /// Currently selected option, or `None` when unknown.
     fn current_option(&self) -> Option<String>;
     /// Change the selected option (`async_select_option`).
     fn select_option(&self, option: &str) -> BoxFuture<'_>;
+    /// A queued command must keep the caller even if a later call has
+    /// already replaced the entity's context for future reports.
+    fn select_option_with_context(
+        &self,
+        option: &str,
+        _context: &ha_core::Context,
+    ) -> BoxFuture<'_> {
+        self.select_option(option)
+    }
 }
 
 /// The running select entities, for the services.
@@ -129,12 +140,14 @@ impl Selects {
         for (name, schema) in services {
             let selects = self.clone();
             let registries = registries.clone();
+            let clock = hass.clock().clone();
             hass.services().register_with_schema(
                 DOMAIN,
                 name,
                 Some(schema),
                 SupportsResponse::None,
                 move |call| {
+                    let clock = clock.clone();
                     let selects = selects.clone();
                     let registries = registries.clone();
                     async move {
@@ -149,22 +162,25 @@ impl Selects {
                             &indirect,
                         );
                         let data = &call.data;
+                        let clock = &clock;
+                        let context = &call.context;
                         let calls = chosen.iter().map(|s| async move {
+                            s.set_context(clock, context);
                             let options = s.options();
                             match name {
                                 "select_option" => {
                                     let option =
                                         data.get("option").and_then(Value::as_str).unwrap_or("");
                                     validate_option(s.entity_id(), option, &options)?;
-                                    s.select_option(option).await
+                                    s.select_option_with_context(option, context).await
                                 }
                                 "select_first" => {
                                     let target_opt = pick_index(&options, 0)?;
-                                    s.select_option(target_opt).await
+                                    s.select_option_with_context(target_opt, context).await
                                 }
                                 "select_last" => {
                                     let target_opt = pick_index(&options, -1)?;
-                                    s.select_option(target_opt).await
+                                    s.select_option_with_context(target_opt, context).await
                                 }
                                 "select_next" => {
                                     let cycle =
@@ -174,7 +190,7 @@ impl Selects {
                                         None => pick_index(&options, 0)?,
                                         Some(cur) => offset_option(&options, Some(cur), 1, cycle)?,
                                     };
-                                    s.select_option(target_opt).await
+                                    s.select_option_with_context(target_opt, context).await
                                 }
                                 "select_previous" => {
                                     let cycle =
@@ -184,7 +200,7 @@ impl Selects {
                                         None => pick_index(&options, -1)?,
                                         Some(cur) => offset_option(&options, Some(cur), -1, cycle)?,
                                     };
-                                    s.select_option(target_opt).await
+                                    s.select_option_with_context(target_opt, context).await
                                 }
                                 _ => Err(ServiceError::Unknown(format!(
                                     "select.{name} is not supported"

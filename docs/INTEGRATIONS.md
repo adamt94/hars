@@ -337,7 +337,8 @@ settings, the same birth and will messages on `homeassistant/status`, and
 reconnects 10 s after the broker goes away. Entities are unavailable while
 the broker is gone.
 
-- **Discovery:** `sensor`, `binary_sensor`, `button`, `scene`, `switch` and `light` entities
+- **Discovery:** `sensor`, `binary_sensor`, `button`, `scene`, `select`,
+  `number`, `switch` and `light` entities
   that devices announce on the discovery topic (`homeassistant/...` by
   default), one entity per message or several in one device message.
   Zigbee2MQTT announces its plugs and bulbs this way, and Tasmota (with
@@ -346,6 +347,14 @@ the broker is gone.
 - **What a sensor does:** value templates, units, device and state classes,
   availability topics, JSON attributes, `expire_after`, `force_update`,
   `off_delay`, icons, entity categories, and entities that start disabled.
+- **Selects and numbers** publish `select.*` and `number.set_value` commands.
+  A select offers the device's list of string options. A number shows its
+  range, step, mode and unit. Temperature controls display the system unit
+  and send values in the device's unit. Per-entity unit overrides aren't
+  supported yet. Both controls accept value and command templates. With
+  a state topic they wait for the device to report the value. With
+  `optimistic: true` or no state topic they update immediately and restore
+  the last value after a restart.
 - **Switches:** on and off from a state topic (with `state_on`/`state_off`
   and a value template), `switch.turn_on`, `turn_off` and `toggle`
   published to the command topic (with a command template, QoS and

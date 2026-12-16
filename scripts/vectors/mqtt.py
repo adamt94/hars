@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Vectors for `mqtt`: the client, discovery of sensors, binary sensors,
-switches, JSON lights, buttons and scenes, and the `mqtt.publish` action, as Home Assistant
+switches, JSON lights, buttons, scenes, selects and numbers, and the `mqtt.publish` action, as Home Assistant
 2026.6.1 runs them.
 
     python3.14 -m venv .venv-mqtt
@@ -48,7 +48,8 @@ It writes, in crates/ha-integrations/src/mqtt/vectors/:
   run left for the optimistic ones); its steps call `switch.*` and
   `light.*` too;
 
-- `actions.json`: button presses and scene activations on MQTT 5.
+- `actions.json`: button presses and scene activations on MQTT 5;
+- `controls.json`: select and number reports, commands and optimistic restore.
 
 and the tables `hars` compiles in, from 2026.6.1's sources:
 
@@ -757,6 +758,84 @@ def service(domain, name, data):
     return {"do": "service", "domain": domain, "service": name, "data": data}
 
 
+def scenario_controls():
+    mode = "homeassistant/select/mode/config"
+    level = "homeassistant/number/level/config"
+    fan = {"uniq_id": "mode", "name": "Mode", "cmd_t": "fan/set",
+           "stat_t": "fan/state", "options": ["quiet", "boost"], "qos": 1,
+           "cmd_tpl": "mode={{ value }}", "val_tpl": "{{ value_json.mode }}"}
+    power = {"uniq_id": "level", "name": "Level", "cmd_t": "level/set",
+             "stat_t": "level/state", "min": "-5", "max": 10, "step": 0.5,
+             "mode": "slider", "unit_of_meas": "%", "payload_reset": "reset",
+             "cmd_tpl": "{{ value * 2 }}", "retain": True}
+    speed = {"uniq_id": "speed", "name": "Speed", "cmd_t": "speed/set", "options": ["slow", "fast"]}
+    target = {"uniq_id": "target", "name": "Target", "cmd_t": "target/set"}
+
+    def set_value(name, value):
+        return service("number", "set_value", {"entity_id": f"number.{name}", "value": value})
+
+    after = [
+        publish(mode, j(fan)),
+        publish("fan/state", j({"mode": "quiet"})),
+        service("select", "select_next", {"entity_id": "select.mode"}),
+        publish("fan/state", j({"mode": "boost"})),
+        publish("fan/state", j({"mode": "bad"})),
+        publish("fan/state", j({"mode": "nOnE"})),
+        publish(mode, j(fan | {"options": ["quiet", "turbo"]})),
+        service("select", "select_last", {"entity_id": "select.mode"}),
+        service("select", "select_option", {"entity_id": "select.mode", "option": "boost"}),
+        publish(level, j(power)),
+        publish("level/state", "4"),
+        publish("level/state", "4.0"),
+        set_value("level", 2.5),
+        publish("level/state", "2.5"),
+        publish("level/state", "2.50"),
+        publish("level/state", "11"),
+        publish("level/state", "oops"),
+        publish("level/state", "-3"),
+        publish("level/state", "reset"),
+        set_value("level", -6),
+        publish(level, j(power | {"max": 20, "optimistic": True})),
+        set_value("level", 15),
+        publish("homeassistant/select/speed/config", j(speed)),
+        service("select", "select_previous", {"entity_id": "select.speed"}),
+        publish("homeassistant/number/target/config", j(target)),
+        set_value("target", 8),
+        set_value("target", 8.5),
+        publish("homeassistant/number/temp/config", j({
+            "cmd_t": "temp/set", "dev_cla": "temperature", "unit_of_meas": "°F",
+            "min": 32, "max": 100, "stat_t": "temp/state"})),
+        publish("temp/state", "68"),
+        publish("temp/state", "69.5"),
+        set_value("temperature", 25),
+        set_value("temperature", 37.8),
+        publish("homeassistant/number/count/config", j({
+            "name": "Count", "max": 1e20, "cmd_t": "count/set", "stat_t": "count/state"})),
+        publish("count/state", "10000000000000000000"),
+        set_value("count", 1e19),
+        {"do": "wait", "seconds": 6},
+        publish("level/state", "6"),
+        publish("homeassistant/number/bad/config", j(target | {"min": 200})),
+        publish("homeassistant/select/bad/config", j({"cmd_t": "bad/set"})),
+        publish(mode, ""),
+        publish(level, ""),
+    ]
+    restore = [
+        {"state": RESTORE_PLATFORMS[i]["state"] | {
+            "entity_id": entity, "state": state, "attributes": {"assumed_state": True}},
+         "last_seen": RESTORE_PLATFORMS[i]["last_seen"], "extra_data": extra}
+        for i, (entity, state, extra) in enumerate([
+            ("select.speed", "fast", None),
+            ("number.target", "3.5", {"native_min_value": 0.0, "native_max_value": 100.0,
+                                      "native_step": 1.0, "native_unit_of_measurement": None,
+                                      "native_value": 3.5}),
+        ])
+    ]
+    entry = {"data": {"broker": "127.0.0.1", "port": "<port>", "protocol": "5"},
+             "options": {}, "version": 2, "minor_version": 1, "title": "127.0.0.1"}
+    return entry, [], {"do": "start"}, after, restore
+
+
 def scenario_actions():
     button = "homeassistant/button/reset/config"
     scene = "homeassistant/scene/movie/config"
@@ -891,7 +970,13 @@ class Logs(logging.Handler):
                 record.name.startswith("homeassistant.components.light") or \
                 record.name.startswith("homeassistant.components.switch") or \
                 record.name.startswith("homeassistant.helpers.template"):
-            self.lines.append([record.levelname, record.name, record.getMessage()])
+            message = record.getMessage()
+            if "when processing MQTT discovery message topic" in record.msg:
+                # HA expands abbreviations in set order. Keep its diagnostic
+                # and format the discovery dict with stable key order.
+                error, topic, payload = record.args
+                message = record.msg % (error, topic, dict(sorted(payload.items())))
+            self.lines.append([record.levelname, record.name, message])
 
     def take(self):
         lines, self.lines = self.lines, []
@@ -934,7 +1019,7 @@ def mqtt_states(hass, previous, timestamps):
     now = {}
     for s in hass.states.async_all():
         row = entities.async_get(s.entity_id)
-        if s.domain not in ("sensor", "binary_sensor", "switch", "light", "button", "scene"):
+        if s.domain not in ("sensor", "binary_sensor", "switch", "light", "button", "scene", "number", "select"):
             continue
         if row is not None and row.platform != "mqtt":
             continue
@@ -1049,6 +1134,7 @@ async def run(name, make):
     logging.getLogger().setLevel(logging.INFO)
     tmp = pathlib.Path(tempfile.mkdtemp())
     press_context = None
+    service_contexts = {}
     timestamps = {}
     out_steps = []
     try:
@@ -1096,15 +1182,29 @@ async def run(name, make):
                 broker.drop()
                 await asyncio.sleep(0.3)
             elif step["do"] == "service":
+                from homeassistant.core import Context
+                context = Context()
+                if name == "controls":
+                    service_contexts[step["data"]["entity_id"]] = context.id
                 try:
                     await hass.services.async_call(step.get("domain", "mqtt"),
-                                                   step["service"], step["data"], blocking=True)
+                                                   step["service"], step["data"], blocking=True,
+                                                   context=context)
                     record["result"] = "ok"
                 except Exception as err:  # noqa: BLE001
                     record["result"] = {"error": type(err).__name__, "message": str(err)}
                 await asyncio.sleep(0.3)
             await settle(hass)
             changed, states = mqtt_states(hass, states, timestamps)
+            if name == "controls":
+                from homeassistant.helpers.restore_state import async_get
+                for entity_id, state in changed.items():
+                    if state and entity_id in service_contexts:
+                        record["service_context"] = (
+                            hass.states.get(entity_id).context.id == service_contexts[entity_id])
+                    if state and entity_id.startswith("number."):
+                        entity = async_get(hass).entities[entity_id]
+                        record["extra"] = entity.extra_restore_state_data.as_dict()
             if name == "actions" and "button.reset" in changed:
                 context = hass.states.get("button.reset").context.id
                 if step["do"] == "service":
@@ -1143,6 +1243,7 @@ def tables():
     from homeassistant.components.mqtt import abbreviations, const
     from homeassistant.components.sensor import SensorDeviceClass
     import homeassistant.components.button as button
+    import homeassistant.components.number as number
     import homeassistant.components.binary_sensor as bs
     import homeassistant.components.sensor as se
 
@@ -1163,7 +1264,7 @@ def tables():
 
     out = ["//! Generated by `scripts/vectors/mqtt.py` from Home Assistant 2026.6.1:",
            "//! `components/mqtt/abbreviations.py` and `const.py`, and the English names",
-           "//! of the `sensor`, `button` and `binary_sensor` device classes. Don't edit by hand.",
+           "//! of the `sensor`, `number`, `button` and `binary_sensor` device classes. Don't edit by hand.",
            ""]
     out += table("ABBREVIATIONS", sorted(abbreviations.ABBREVIATIONS.items()),
                  "`ABBREVIATIONS`, sorted by abbreviation.")
@@ -1181,6 +1282,11 @@ def tables():
     out += table("COMMAND_CODECS", sorted([(k, v) for k, v in aliases.items() if v in codecs]
                                            + [(v, v) for v in codecs]),
                  "Python aliases for the supported command encodings, sorted by alias.")
+    out += table("NUMBER_NAMES", sorted(names(number, number.NumberDeviceClass)),
+                 "A `number` device class and its English name, sorted by class.")
+    out += ["/// `NumberDeviceClass` values, sorted.", "pub const NUMBER_CLASSES: &[&str] = &["]
+    out += [f"    {json.dumps(c.value)}," for c in sorted(number.NumberDeviceClass)]
+    out += ["];", ""]
     out += table("BUTTON_NAMES", sorted(names(button, button.ButtonDeviceClass)),
                  "A `button` device class and its English name, sorted by class.")
     out += table("BINARY_SENSOR_NAMES", sorted(names(bs, BinarySensorDeviceClass)),
@@ -1251,7 +1357,8 @@ async def main():
     if only == ["tables"]:
         return
     for name, make in (("v5", scenario_v5), ("v311", scenario_v311),
-                       ("platforms", scenario_platforms), ("actions", scenario_actions)):
+                       ("platforms", scenario_platforms), ("actions", scenario_actions),
+                       ("controls", scenario_controls)):
         if only and name not in only:
             continue
         print(f"scenario {name}", flush=True)

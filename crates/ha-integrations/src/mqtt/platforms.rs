@@ -18,6 +18,7 @@
 //! warning (HA keeps it as given).
 
 use super::client::Command;
+use super::controls::{Number, Reading};
 use super::entity::{JsonLight, Platform};
 use crate::light::{
     BoxFuture, Capabilities, ColorMode, Flash, Light, LightState, Params, TurnOff, White,
@@ -28,6 +29,7 @@ use parking_lot::Mutex;
 use serde_json::{Map, Value};
 use smol_str::SmolStr;
 use std::fmt::Write;
+use std::sync::Arc;
 use tokio::sync::{mpsc, oneshot};
 
 /// A JSON light's state (`_attr_*`): what its messages and commands set.
@@ -666,9 +668,31 @@ pub(crate) fn restore_light(n: &mut LightNative, last: &Value) {
 #[derive(Debug)]
 pub enum Action {
     Record(Box<(Option<String>, ha_core::Context)>),
+    Select(SmolStr, Option<Box<ha_core::Context>>),
+    SetValue(f64, Option<Box<ha_core::Context>>),
     Switch(bool),
     LightOn(Box<Params>),
     LightOff(TurnOff),
+}
+
+/// Entity._async_write_ha_state discards expired contexts on the next
+/// write. A subsequent wall-clock correction cannot revive one.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub(crate) struct Recent(Option<Box<(jiff::Timestamp, ha_core::Context)>>);
+
+impl Recent {
+    pub fn new(clock: &ha_core::Clock, context: ha_core::Context) -> Self {
+        Self(Some(Box::new((clock.now(), context))))
+    }
+
+    pub fn get(&mut self, clock: &ha_core::Clock) -> Option<ha_core::Context> {
+        let (set, context) = self.0.as_deref()?;
+        if clock.now().as_microsecond() - set.as_microsecond() > 5_000_000 {
+            self.0 = None;
+            return None;
+        }
+        Some(context.clone())
+    }
 }
 
 /// What the components read of an entity between commands.
@@ -676,8 +700,17 @@ pub enum Action {
 struct Live {
     available: bool,
     on: bool,
-    caps: Capabilities,
-    state: LightState,
+    details: Details,
+    recent: Recent,
+}
+
+#[derive(Default)]
+enum Details {
+    #[default]
+    Plain,
+    Select(Arc<[String]>, Option<SmolStr>),
+    Number(Arc<Number>, Option<Reading>),
+    Light(Box<(Capabilities, LightState)>),
 }
 
 /// A discovered entity as its component holds it.
@@ -704,17 +737,62 @@ impl Handle {
         live.available = available;
         live.on = on;
         if let Some((caps, state)) = light {
-            if live.caps != *caps {
-                live.caps = caps.clone();
+            if let Details::Light(pair) = &mut live.details {
+                if pair.0 != *caps {
+                    pair.0 = caps.clone();
+                }
+                pair.1 = state;
+            } else {
+                live.details = Details::Light(Box::new((caps.clone(), state)));
             }
-            live.state = state;
         }
     }
 
     /// A light's staged attributes, which the next call reads before they
     /// are written (HA's entity has them).
     pub fn stage(&self, state: LightState) {
-        self.live.lock().state = state;
+        if let Details::Light(pair) = &mut self.live.lock().details {
+            pair.1 = state;
+        }
+    }
+
+    pub fn set_select(
+        &self,
+        available: bool,
+        options: Arc<[String]>,
+        current: Option<SmolStr>,
+        clock: &ha_core::Clock,
+    ) -> Option<ha_core::Context> {
+        let mut live = self.live.lock();
+        live.available = available;
+        live.details = Details::Select(options, current);
+        live.recent.get(clock)
+    }
+
+    pub fn set_number(
+        &self,
+        available: bool,
+        config: Arc<Number>,
+        value: Option<Reading>,
+        clock: &ha_core::Clock,
+    ) -> Option<ha_core::Context> {
+        let mut live = self.live.lock();
+        live.available = available;
+        live.details = Details::Number(config, value);
+        live.recent.get(clock)
+    }
+
+    pub fn update_reading(&self, value: Option<Reading>) {
+        if let Details::Number(_, current) = &mut self.live.lock().details {
+            *current = value;
+        }
+    }
+
+    pub fn extra(&self) -> Option<Value> {
+        match &self.live.lock().details {
+            Details::Number(n, value) => Some(n.extra(*value)),
+            _ => None,
+        }
     }
 
     async fn send(&self, action: Action) -> Result<(), ServiceError> {
@@ -755,6 +833,67 @@ impl crate::scene::Scene for Handle {
     }
 }
 
+impl crate::select::Select for Handle {
+    fn set_context(&self, clock: &ha_core::Clock, context: &ha_core::Context) {
+        self.live.lock().recent = Recent::new(clock, context.clone());
+    }
+    fn entity_id(&self) -> &EntityId {
+        &self.entity_id
+    }
+    fn available(&self) -> bool {
+        self.live.lock().available
+    }
+    fn options(&self) -> Vec<String> {
+        match &self.live.lock().details {
+            Details::Select(options, _) => options.to_vec(),
+            _ => Vec::new(),
+        }
+    }
+    fn current_option(&self) -> Option<String> {
+        match &self.live.lock().details {
+            Details::Select(_, current) => current.as_deref().map(str::to_owned),
+            _ => None,
+        }
+    }
+    fn select_option(&self, option: &str) -> BoxFuture<'_> {
+        Box::pin(self.send(Action::Select(option.into(), None)))
+    }
+    fn select_option_with_context(
+        &self,
+        option: &str,
+        context: &ha_core::Context,
+    ) -> BoxFuture<'_> {
+        Box::pin(self.send(Action::Select(
+            option.into(),
+            Some(Box::new(context.clone())),
+        )))
+    }
+}
+
+impl crate::number::Number for Handle {
+    fn set_context(&self, clock: &ha_core::Clock, context: &ha_core::Context) {
+        self.live.lock().recent = Recent::new(clock, context.clone());
+    }
+    fn entity_id(&self) -> &EntityId {
+        &self.entity_id
+    }
+    fn available(&self) -> bool {
+        self.live.lock().available
+    }
+    fn bounds(&self) -> (f64, f64) {
+        match &self.live.lock().details {
+            Details::Number(n, _) => n.bounds(),
+            _ => (f64::NAN, f64::NAN),
+        }
+    }
+    fn set_value(&self, value: f64) -> BoxFuture<'_> {
+        Box::pin(self.send(Action::SetValue(value, None)))
+    }
+    fn set_value_with_context(&self, value: f64, context: &ha_core::Context) -> BoxFuture<'_> {
+        Box::pin(self.send(Action::SetValue(value, Some(Box::new(context.clone())))))
+    }
+}
+
 impl Switch for Handle {
     fn entity_id(&self) -> &EntityId {
         &self.entity_id
@@ -775,10 +914,16 @@ impl Light for Handle {
         &self.entity_id
     }
     fn capabilities(&self) -> Capabilities {
-        self.live.lock().caps.clone()
+        match &self.live.lock().details {
+            Details::Light(pair) => pair.0.clone(),
+            _ => Capabilities::default(),
+        }
     }
     fn state(&self) -> LightState {
-        self.live.lock().state.clone()
+        match &self.live.lock().details {
+            Details::Light(pair) => pair.1.clone(),
+            _ => LightState::default(),
+        }
     }
     fn available(&self) -> bool {
         self.live.lock().available

@@ -5,7 +5,7 @@ integration > MQTT** by typing its address and port (and a user name and
 password if the broker wants them). `hars` tests the connection the way Home
 Assistant's `try_connection` does before it saves the entry, then connects,
 subscribes to the discovery prefix and creates the entities devices announce
-there (`sensor`, `binary_sensor`, `button`, `scene`, `switch`, JSON-schema `light`). Only one
+there (`sensor`, `binary_sensor`, `button`, `scene`, `select`, `number`, `switch`, JSON-schema `light`). Only one
 broker can be added.
 
 ## Sub-features
@@ -15,12 +15,14 @@ broker can be added.
 - `mqtt-cannot-connect` shows `cannot_connect` when nothing listens or the broker refuses the credentials; the form then has no fields (Home Assistant's behaviour) and an empty submit brings them back.
 - `mqtt-advanced` shows the client id and keepalive after **Advanced options** is ticked, and stores them (no TLS or WebSocket fields: hars can't connect that way yet).
 - `mqtt-single` refuses a second MQTT flow: the reply is HA's abort (`reason: single_instance_allowed`, `translation_domain: homeassistant`). The pinned frontend only loads `mqtt`'s config translations for that dialog, so it shows the bare key `single_instance_allowed`, as it would on Home Assistant.
+- `mqtt-controls` selects an option, sets a number and restores optimistic values on restart.
 - `mqtt-discovery` creates an entity from a retained discovery message published to the broker after the entry is added.
 
 ## How to get to it (user POV)
 
 - Settings > Devices & services (`/config/integrations/dashboard`) > `Add integration` > `MQTT`, then fill `Broker` and `Port` (and `Username`/`Password`), or tick `Advanced options` first.
 - Settings > Devices & services > `MQTT` to see or delete the entry.
+- Use the select and number controls on a dashboard or call their services in Developer Tools > Actions.
 - Config flow HTTP endpoints `/api/config/config_entries/flow` and `/api/config/config_entries/flow/<flow_id>`.
 
 ## Driving it with hars-verify
@@ -44,6 +46,16 @@ Preconditions:
   timestamps and the broker received `PRESS` on `panel/reset` and
   `cinema` on `panel/scene` (QoS 1, retained). Take the button offline
   and online again and check it still shows the same time.
+
+- **Select and number.** Retain the `speed` and `target` announcements from
+  `scenario_controls` in `scripts/vectors/mqtt.py` on the local broker.
+  Check `$V api GET /api/states/select.speed --until unknown` and
+  `$V api GET /api/states/number.target --until unknown`. Run
+  `$V api POST /api/services/select/select_last '{"entity_id":"select.speed"}'`
+  and `$V api POST /api/services/number/set_value '{"entity_id":"number.target","value":7.5}'`.
+  Check the broker received `fast` on `speed/set` and `7.5` on `target/set`.
+  Repeat both GETs with `--until fast` and `--until 7.5`, then run `$V stop`
+  and `$V start` and repeat the GETs again.
 
 ## Gotchas
 

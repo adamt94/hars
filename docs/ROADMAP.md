@@ -885,14 +885,16 @@ integration items below for users.
 - Config flows for adding the integrations beyond the MVP's; UI script editor
 - Long-term statistics
 - MQTT ([#92](https://github.com/adamt94/hars/issues/92)): the client (3.1,
-  3.1.1 and 5 over TCP), discovery of `sensor`, `binary_sensor`, `button`, `scene`, `switch`
-  and `light` with `schema: json` (with optimistic restore), and
+  3.1.1 and 5 over TCP), discovery of `sensor`, `binary_sensor`, `button`, `scene`,
+  `select` (string options), `number` (system units), `switch` and `light` with
+  `schema: json` (with optimistic restore), and
   `mqtt.publish` are done (`crates/ha-integrations/src/mqtt/`), and so is
   the config flow's `broker` step (a broker added from the UI, tested as
   HA's `try_connection` tests it; all 7 scenarios of
   `scripts/vectors/mqtt_flow.py` match, its TLS and WebSocket fields left
   off the form); left: the
-  other discovered platforms (and `basic`/`template` lights), MQTT triggers, TLS and WebSockets, the
+  other discovered platforms, per-entity number units, non-string select
+  options, `basic`/`template` lights, MQTT triggers, TLS and WebSockets, the
   options, reconfigure and MQTT device (subentry) flows, `mqtt:` YAML entities, `mqtt.dump`/`reload`, the WebSocket
   commands, restoring `expire_after` sensors. Deliberate differences: no
   subscriptions for other integrations' MQTT config flows, pings only when
