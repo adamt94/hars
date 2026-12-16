@@ -20,6 +20,9 @@ class CompatibilityTables(unittest.TestCase):
         replace = GEN["replace_table"]
         self.assertEqual(replace(source, "static FOLDS:", table), f"before\n{table}\nafter\n")
         inline = source.replace("[\n];", "[];") + "fn keep() {}\nconst OTHER: &[u8] = &[\n];"
+        adjacent = "const FEATURES: &[u8] = &[]; const KEEP: &[u8] = &[\n    1,\n];"
+        with self.assertRaises(ValueError):
+            replace(adjacent, "const FEATURES:", "NEW")
         for malformed in ("", source + source, source.split("];")[0], inline):
             with self.assertRaises(ValueError):
                 replace(malformed, "static FOLDS:", table)
