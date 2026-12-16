@@ -104,7 +104,14 @@ def replace_table(source, prefix, table):
     if source.count(prefix) != 1:
         raise ValueError(f"Expected one {prefix} declaration")
     start = source.index(prefix)
-    end = source.index("\n];", start) + 3
+    # The type of FOLDS contains a semicolon. Only search the initializer,
+    # and fail closed if its first statement ends in an unexpected format.
+    declaration, _, _ = source[start:].partition("\n")
+    if not declaration.endswith((" = [", " = &[")):
+        raise ValueError(f"Unexpected {prefix} initializer")
+    end = source.index(";", start + len(declaration)) + 1
+    if source[end - 3:end] != "\n];":
+        raise ValueError(f"Unexpected {prefix} terminator")
     return source[:start] + table + source[end:]
 
 

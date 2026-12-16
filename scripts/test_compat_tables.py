@@ -19,7 +19,8 @@ class CompatibilityTables(unittest.TestCase):
         table = 'static FOLDS: [(u32, &str); 1] = [\n    (0xdf, "ss"),\n];'
         replace = GEN["replace_table"]
         self.assertEqual(replace(source, "static FOLDS:", table), f"before\n{table}\nafter\n")
-        for malformed in ("", source + source, source.split("];")[0]):
+        inline = source.replace("[\n];", "[];") + "fn keep() {}\nconst OTHER: &[u8] = &[\n];"
+        for malformed in ("", source + source, source.split("];")[0], inline):
             with self.assertRaises(ValueError):
                 replace(malformed, "static FOLDS:", table)
 
