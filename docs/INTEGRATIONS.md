@@ -350,6 +350,9 @@ the broker is gone.
 - **What a sensor does:** value templates, units, device and state classes,
   availability topics, JSON attributes, `expire_after`, `force_update`,
   `off_delay`, icons, entity categories, and entities that start disabled.
+  For a JSON payload like `{"watts":42}`, the value template
+  `{{ (value | from_json({})).watts | default(0) }}` reads the wattage
+  and uses zero if the message is invalid or lacks that field.
 - **Selects and numbers** publish `select.*` and `number.set_value` commands.
   A select offers the device's list of string options. A number shows its
   range, step, mode and unit. Temperature controls display the system unit

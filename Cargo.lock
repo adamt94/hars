@@ -1977,6 +1977,7 @@ name = "minijinja"
 version = "3.1.0"
 dependencies = [
  "indexmap 2.14.2",
+ "serde",
 ]
 
 [[package]]

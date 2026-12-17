@@ -30,6 +30,7 @@ Preconditions:
 - A run started with `$V up --seed .claude/skills/verify-hars/seeds/automations` (adds `configuration.yaml` and the automation `Verify probe`, which writes `verify probe fired` to the system log when `sensor.verify_probe` turns `on`).
 - `$V doctor` is OK. Then `eval "$($V env | grep -E '^(CONFIG|EVIDENCE)=')"`.
 
+- **JSON input.** Run `$V ws --listen 1 --save json-input '{"type":"render_template","template":"{{ (payload | from_json).watts }}","variables":{"payload":"{\"watts\":42}"}}'`. Check the event result is 42.
 - **YAML loaded.** Run `$V api GET /api/states/automation.verify_probe --save probe-before`. `HTTP 200`, `"state":"on"`, `"last_triggered":null`.
 - **List.** Run `$V shot /config/automation/dashboard list-before --wait-text "Verify probe"`. Exit 0; the ARIA snapshot has row `Verify probe Never Overflow menu` with a checked `switch`.
 - **Trigger.** A sensor reports `on`. Run `$V api POST /api/states/sensor.verify_probe '{"state":"on"}' --save probe-trigger`. `HTTP 201`.

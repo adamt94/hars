@@ -1025,6 +1025,8 @@ fn functions_stop_at_the_budget() {
     let home = big_home();
     let big = "{% set s = '1' * 1000000 %}";
     for source in [
+        // JSON decoding must pay even if a fallback catches the parse error.
+        "{% set s = '[' ~ '0,' * 20000 %}{% for i in range(1000) %}{{ s | from_json(0) }}{% endfor %}",
         // Parsing a long string again and again.
         &format!("{big}{{% for i in range(100000) %}}{{{{ s | float(0) }}}}{{% endfor %}}"),
         &format!("{big}{{% for i in range(100000) %}}{{{{ s | int(0) }}}}{{% endfor %}}"),
