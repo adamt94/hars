@@ -115,6 +115,25 @@ fn or_default(
     default.ok_or_else(|| raise_no_default(state, function, value))
 }
 
+/// HA's `extensions/functional.py`. Both branches have already been
+/// evaluated, including their state reads, before Jinja calls us.
+pub(super) fn iif(state: &State, args: Rest<ValueOrKwargs>) -> Result<Value, Error> {
+    let [value, yes, no, if_none] = bind(
+        "FunctionalExtension.iif",
+        ["value", "if_true", "if_false", "if_none"],
+        1,
+        &values(args),
+    )?;
+    let value = value.expect("required");
+    if value.is_none()
+        && let Some(other) = if_none
+    {
+        return Ok(other);
+    }
+    let truth = super::jinja::truth(state, &value)?;
+    Ok((if truth { yes } else { no }).unwrap_or_else(|| Value::from(truth)))
+}
+
 /// `float(value)`: `None` for Python's `ValueError` or `TypeError`; an
 /// undefined value raises (quietly: `Undefined.__float__`).
 fn to_float(state: &State, v: &Value) -> Result<Option<f64>, Error> {

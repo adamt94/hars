@@ -455,6 +455,8 @@ ids, addresses, names and coordinates replaced with fake ones
       over 10 days of recorded data (1,345 triggers, 1,627 light calls; the
       vector is the reference install's motion timeline, which is personal
       data, so it's kept out of the repo: `HARS_AUTOMATION_REPLAY` runs it)
+- [x] Choose between values with `iif` as a function or filter, including
+      the optional `if_none` branch. Both alternatives are evaluated.
 - [x] Templates in YAML automations: the `trigger` variable of every
       supported trigger (HA's `State` objects, `for` as a `timedelta`,
       `now` as a local `datetime`), `this`, `variables` and
