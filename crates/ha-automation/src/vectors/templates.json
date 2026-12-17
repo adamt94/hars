@@ -23,6 +23,17 @@
   {
    "value": {
     "minutes": 1,
+    "seconds": 2.5e-06
+   },
+   "micros": 60000002
+  },
+  {
+   "value": "00:01:00.0000025",
+   "micros": 60000002
+  },
+  {
+   "value": {
+    "minutes": 1,
     "seconds": -5
    },
    "micros": 55000000

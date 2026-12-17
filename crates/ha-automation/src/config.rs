@@ -399,7 +399,15 @@ fn duration(v: &Value, what: &str, at: &str) -> R<Duration> {
         Value::Bool(b) => Ok(f64::from(*b)),
         _ => v.as_f64().ok_or_else(bad),
     };
-    let secs = match v {
+    // Like timedelta, split each component before scaling and carry its
+    // fractional microseconds separately until the final ties-to-even round.
+    let (mut whole, mut fraction) = (0.0, 0.0);
+    let mut add = |amount: f64, unit: f64| {
+        let partial = amount.fract() * unit;
+        whole += amount.trunc() * unit + partial.trunc();
+        fraction += partial.fract();
+    };
+    match v {
         Value::String(s) if s.contains(':') => {
             // HA applies a leading sign to the whole offset, including -00:MM.
             let mut parts = s.strip_prefix(['+', '-']).unwrap_or(s).split(':');
@@ -419,33 +427,32 @@ fn duration(v: &Value, what: &str, at: &str) -> R<Duration> {
             if parts.next().is_some() {
                 return Err(bad());
             }
-            let total = h as f64 * 3600.0 + m as f64 * 60.0 + sec;
-            if s.starts_with('-') { -total } else { total }
+            let sign = if s.starts_with('-') { -1.0 } else { 1.0 };
+            add(h as f64 * sign, 3_600_000_000.0);
+            add(m as f64 * sign, 60_000_000.0);
+            add(sec * sign, 1_000_000.0);
         }
         Value::Object(o) if !o.is_empty() => {
-            let mut t = 0.0;
             for (k, v) in o {
-                let n = number(v)?;
-                t += n * match k.as_str() {
-                    "days" => 86400.0,
-                    "hours" => 3600.0,
-                    "minutes" => 60.0,
-                    "seconds" => 1.0,
-                    "milliseconds" => 0.001,
+                let unit = match k.as_str() {
+                    "days" => 86_400_000_000.0,
+                    "hours" => 3_600_000_000.0,
+                    "minutes" => 60_000_000.0,
+                    "seconds" => 1_000_000.0,
+                    "milliseconds" => 1_000.0,
                     _ => return Err(format!("extra keys not allowed @ data{at}['{k}']")),
                 };
+                add(number(v)?, unit);
             }
-            t
         }
-        _ => number(v)?,
-    };
-    // Python timedelta has microsecond resolution.
-    let micros = secs.trunc() * 1e6 + (secs.fract() * 1e6).round_ties_even();
-    let secs = micros / 1e6;
-    if !(0.0..1e10).contains(&secs) {
+        _ => add(number(v)?, 1_000_000.0),
+    }
+    let parity = whole % 2.0;
+    let micros = whole + ((fraction + parity).round_ties_even() - parity);
+    if !(0.0..1e16).contains(&micros) {
         return Err(format!("Time period must be positive @ data{at}"));
     }
-    Ok(Duration::from_secs_f64(secs))
+    Ok(Duration::from_micros(micros as u64))
 }
 
 fn only_keys(o: &Map<String, Value>, allowed: &[&str], at: &str) -> R<()> {

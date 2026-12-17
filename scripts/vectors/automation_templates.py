@@ -1048,6 +1048,7 @@ def main():
     # timedelta separately for fractional and invalid fixed delays.
     delays = []
     for value in (2.0000005, "1_0:00", {"milliseconds": "1_000"}, "00:01:02.75",
+                  {"minutes": 1, "seconds": 0.0000025}, "00:01:00.0000025",
                   {"minutes": 1, "seconds": -5}, "-00:01", "1.5:00", {}, "1__0"):
         try:
             delta = cv.SCRIPT_SCHEMA({"delay": value})[0]["delay"]
