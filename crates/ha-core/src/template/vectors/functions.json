@@ -3337,6 +3337,108 @@
   }
  },
  {
+  "template": "{{ ('-0' | from_json) is integer }}",
+  "strict": false,
+  "result": {
+   "json": true
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ ('-0' | from_json) is integer }}",
+  "strict": true,
+  "result": {
+   "json": true
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ '[-0, -0.0, -0e1, 1e-0, \"-0\", {\"n\":-0}]' | from_json }}",
+  "strict": false,
+  "result": {
+   "json": [
+    0,
+    -0.0,
+    -0.0,
+    1.0,
+    "-0",
+    {
+     "n": 0
+    }
+   ]
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ '[-0, -0.0, -0e1, 1e-0, \"-0\", {\"n\":-0}]' | from_json }}",
+  "strict": true,
+  "result": {
+   "json": [
+    0,
+    -0.0,
+    -0.0,
+    1.0,
+    "-0",
+    {
+     "n": 0
+    }
+   ]
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ '--0' | from_json('invalid') }}",
+  "strict": false,
+  "result": {
+   "json": "invalid"
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ '--0' | from_json('invalid') }}",
+  "strict": true,
+  "result": {
+   "json": "invalid"
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
   "template": "{{ '18446744073709551615' | from_json }}",
   "strict": false,
   "result": {

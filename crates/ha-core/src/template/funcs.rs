@@ -241,11 +241,43 @@ fn from_json(state: &State, args: Rest<ValueOrKwargs>) -> Result<Value, Error> {
         // Even a two-byte array element can allocate a full Value. Charge
         // before parsing, including malformed input and repeated calls.
         state.consume_fuel(input.len() as u64)?;
-        if let Ok(decoded) = serde_json::from_slice(input) {
+        if let Ok(decoded) = serde_json::from_slice(&json_integers(input)) {
             return Ok(decoded);
         }
     }
     or_default(state, default, "from_json", &value)
+}
+
+/// orjson reads the integer token `-0` as 0. serde_json would return a
+/// float, changing `is integer`. Leave strings, fractions and exponents
+/// alone, and allocate only if a token actually needs normalizing.
+fn json_integers(input: &[u8]) -> std::borrow::Cow<'_, [u8]> {
+    let mut bytes = std::borrow::Cow::Borrowed(input);
+    if !input.contains(&b'-') {
+        return bytes;
+    }
+    let mut quoted = false;
+    let mut escaped = false;
+    for (i, &b) in input.iter().enumerate() {
+        if escaped {
+            escaped = false;
+        } else if b == b'"' {
+            quoted = !quoted;
+        } else if quoted {
+            escaped = b == b'\\';
+        } else if b == b'-'
+            && input.get(i + 1) == Some(&b'0')
+            && (i == 0
+                || matches!(input[i - 1], b'[' | b':' | b',')
+                || input[i - 1].is_ascii_whitespace())
+            && input
+                .get(i + 2)
+                .is_none_or(|b| matches!(b, b']' | b'}' | b',') || b.is_ascii_whitespace())
+        {
+            bytes.to_mut()[i] = b' ';
+        }
+    }
+    bytes
 }
 
 // --- type casts ----------------------------------------------------------
