@@ -33,6 +33,13 @@
   },
   {
    "value": {
+    "milliseconds": 0.001,
+    "seconds": 4.999999999999999e-07
+   },
+   "micros": 1
+  },
+  {
+   "value": {
     "minutes": 1,
     "seconds": -5
    },

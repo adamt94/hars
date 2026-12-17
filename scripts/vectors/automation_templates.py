@@ -1049,6 +1049,7 @@ def main():
     delays = []
     for value in (2.0000005, "1_0:00", {"milliseconds": "1_000"}, "00:01:02.75",
                   {"minutes": 1, "seconds": 0.0000025}, "00:01:00.0000025",
+                  {"milliseconds": 0.001, "seconds": 4.999999999999999e-7},
                   {"minutes": 1, "seconds": -5}, "-00:01", "1.5:00", {}, "1__0"):
         try:
             delta = cv.SCRIPT_SCHEMA({"delay": value})[0]["delay"]

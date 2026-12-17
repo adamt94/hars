@@ -447,8 +447,15 @@ fn duration(v: &Value, what: &str, at: &str) -> R<Duration> {
         }
         _ => add(number(v)?, 1_000_000.0),
     }
-    let parity = whole % 2.0;
-    let micros = whole + ((fraction + parity).round_ties_even() - parity);
+    // Only an exact tie needs the parity of the whole microseconds.
+    // Adding it earlier could round a nearby fraction onto the tie.
+    let rounded = if fraction.fract().abs() == 0.5 {
+        let parity = whole % 2.0;
+        (fraction + parity).round_ties_even() - parity
+    } else {
+        fraction.round()
+    };
+    let micros = whole + rounded;
     if !(0.0..1e16).contains(&micros) {
         return Err(format!("Time period must be positive @ data{at}"));
     }
