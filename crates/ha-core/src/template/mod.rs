@@ -27,6 +27,7 @@
 //! - **JSON input.** `from_json` follows HA's `extensions/serialization.py`.
 //!   Decoding uses serde_json's nesting limit and charges a fuel unit per
 //!   byte before allocating. Invalid JSON uses the optional default.
+//!   JSON encoding (`to_json`) is still unsupported.
 //! - **Compiling once.** A [`Template`] compiles on first use with the
 //!   strictness asked for then, and keeps it, as HA's `_ensure_compiled`
 //!   does; compile errors are not kept, so the next use tries again.
@@ -63,9 +64,9 @@
 //!   the instance it is given ([`Home`]); without one these functions
 //!   aren't there, as in HA.
 //!
-//! Not here yet: **HA's other functions, filters and tests** (areas,
-//! devices, floors, labels, entities, `expand`, `closest`, `distance`,
-//! translations, regex, JSON encoding, crypto, base64, collections, strings,
+//! Not here yet: **HA's remaining functions, filters and tests** (gaps in
+//! areas, devices, floors, labels, entities, `expand`, `closest`, `distance`,
+//! translations, regex, JSON, crypto, base64, collections, strings,
 //! issues, config entries, `iif` and the other functional ones,
 //! `version`: every name in [`names`] that hars doesn't serve), and
 //! Jinja's `namespace`, `attr`, `indent`, `format`, `pprint`, `truncate`,
