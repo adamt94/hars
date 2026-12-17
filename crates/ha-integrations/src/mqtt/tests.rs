@@ -1090,6 +1090,10 @@ struct Running {
 }
 
 async fn start(broker: &Broker, data: Value) -> Running {
+    start_with_dial(broker.dial(), data).await
+}
+
+async fn start_with_dial(inner: client::Dial, data: Value) -> Running {
     let hass = Hass::with_clock(
         ha_core::SimulatedClock::new("2026-06-01T12:00:00Z".parse().unwrap()).clock(),
     );
@@ -1102,7 +1106,7 @@ async fn start(broker: &Broker, data: Value) -> Running {
     let entries = ConfigEntries::in_memory(&hass, vec![entry.clone()]);
     let status = crate::config_entries::Status::new(entries.clone(), "e");
     let dials = Arc::new(Mutex::new(Vec::new()));
-    let (inner, log, t0) = (broker.dial(), dials.clone(), tokio::time::Instant::now());
+    let (log, t0) = (dials.clone(), tokio::time::Instant::now());
     let dial: client::Dial = Arc::new(move |host, port| {
         log.lock().push(t0.elapsed().as_secs_f64());
         inner(host, port)
@@ -1249,11 +1253,61 @@ async fn refused_credentials_are_not_tried_again() {
     assert_eq!(*r.dials.lock(), [0.0]);
 }
 
+/// The migration probe, first connection and reconnect all start with the
+/// same record as HA. Drop each socket before a handshake can complete.
+#[tokio::test(start_paused = true)]
+async fn broker_transport_matches_ha_even_after_a_failed_handshake() {
+    let cases: Vec<Value> = serde_json::from_str(include_str!("vectors/transport.json")).unwrap();
+    for case in cases {
+        let mut data = case["data"].clone();
+        data["broker"] = json!("broker.example");
+        if data["certificate"] == "<test CA>" {
+            data["certificate"] = json!(include_str!("../../../ha-http/src/testdata/cert.pem"));
+        }
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let dial: client::Dial = Arc::new(move |_, _| {
+            let (ours, mut theirs) = tokio::io::duplex(4096);
+            let tx = tx.clone();
+            tokio::spawn(async move {
+                tx.send(theirs.read_u8().await.unwrap()).unwrap();
+            });
+            Box::pin(async move { Ok(Box::new(ours) as Box<dyn client::Stream>) })
+        });
+        let running = start_with_dial(dial, data).await;
+        let connections = if case["data"]["protocol"] == "5" {
+            2
+        } else {
+            3
+        };
+        for _ in 0..connections {
+            let first = tokio::time::timeout(Duration::from_secs(15), rx.recv())
+                .await
+                .unwrap();
+            assert_eq!(json!(first), case["first_byte"], "{case}");
+        }
+        running.task.abort();
+    }
+}
+
+#[test]
+fn options_cannot_disable_an_imported_brokers_tls() {
+    let entry = json!({"data":{"broker":"b","certificate":"auto"},
+                       "options":{"certificate":null}});
+    assert!(matches!(
+        Config::of(entry.as_object().unwrap()),
+        Err(Refused::Invalid(_))
+    ));
+}
+
 /// What `hars` doesn't do yet is said, and the entry isn't set up.
 #[tokio::test(start_paused = true)]
-async fn tls_and_websockets_entries_are_not_set_up() {
+async fn unsupported_or_invalid_transports_never_dial() {
     for data in [
-        json!({"broker": "b", "port": 8883, "protocol": "5", "certificate": "auto"}),
+        json!({"broker": "b", "port": 8883, "certificate": "auto", "tls_insecure": true}),
+        json!({"broker": "b", "certificate": "auto", "client_cert": "unsupported"}),
+        json!({"broker": "b", "client_key": "unsupported"}),
+        json!({"broker": "b", "certificate": "invalid"}),
+        json!({"broker": "b", "certificate": "-----BEGIN CERTIFICATE-----\nYQ==\n-----END CERTIFICATE-----"}),
         json!({"broker": "b", "port": 80, "protocol": "5", "transport": "websockets"}),
     ] {
         let broker = Broker::start(true).await;

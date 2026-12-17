@@ -902,6 +902,10 @@ integration items below for users.
   blueprints
 - Config flows for adding the integrations beyond the MVP's; UI script editor
 - Long-term statistics
+- [x] Connect imported MQTT entries over TLS with `certificate: auto` or
+  an inline PEM CA bundle. Use the same trust settings for the MQTT 5
+  probe and reconnects. Conflicting CA settings in data and options stop
+  setup to prevent a downgrade.
 - MQTT ([#92](https://github.com/adamt94/hars/issues/92)): the client (3.1,
   3.1.1 and 5 over TCP), discovery of `sensor`, `binary_sensor`, `button`, `scene`,
   `select` (string options), `number` (system units), `switch` and `light` with
@@ -912,7 +916,8 @@ integration items below for users.
   `scripts/vectors/mqtt_flow.py` match, its TLS and WebSocket fields left
   off the form); left: the
   other discovered platforms, per-entity number units, non-string select
-  options, `basic`/`template` lights, MQTT triggers, TLS and WebSockets, the
+  options, `basic`/`template` lights, MQTT triggers, client certificates,
+  `tls_insecure`, TLS setup in the UI and WebSockets, the
   options, reconfigure and MQTT device (subentry) flows, `mqtt:` YAML entities, `mqtt.dump`/`reload`, the WebSocket
   commands, restoring `expire_after` sensors. Deliberate differences: no
   subscriptions for other integrations' MQTT config flows, pings only when

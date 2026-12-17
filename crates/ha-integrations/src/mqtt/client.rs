@@ -131,6 +131,18 @@ pub fn tcp() -> Dial {
     })
 }
 
+/// Authenticate the broker inside the existing connection timeout.
+pub(super) fn tls(dial: Dial, tls: ha_http::stream::Tls) -> Dial {
+    Arc::new(move |host, port| {
+        let open = dial(host.clone(), port);
+        let tls = tls.clone();
+        Box::pin(async move {
+            let stream = tls.handshake(host, open.await?).await?;
+            Ok(Box::new(stream) as Box<dyn Stream>)
+        })
+    })
+}
+
 /// A request to the client.
 #[derive(Debug)]
 pub enum Command {
@@ -260,6 +272,7 @@ pub async fn try_connection(dial: &Dial, probe: &Probe<'_>) -> bool {
             password: probe.password,
         });
         stream.write_all(&connect).await?;
+        stream.flush().await?;
         let mut buf = Vec::with_capacity(64);
         loop {
             match packet::frame(&buf) {
@@ -270,6 +283,7 @@ pub async fn try_connection(dial: &Dial, probe: &Probe<'_>) -> bool {
                     );
                     if ok {
                         let _ = stream.write_all(&packet::DISCONNECT).await;
+                        let _ = stream.flush().await;
                     }
                     return Ok::<bool, std::io::Error>(ok);
                 }
@@ -675,7 +689,13 @@ impl Client {
         // Marked while a frame is on its way: one cut off (the task
         // aborted) can't be followed by a `DISCONNECT`.
         self.writing = true;
-        let wrote = timeout(limit, write.write_all(bytes)).await;
+        // tokio-rustls can buffer a complete frame under backpressure.
+        // Flush it inside the same deadline before waiting for a reply.
+        let wrote = timeout(limit, async {
+            write.write_all(bytes).await?;
+            write.flush().await
+        })
+        .await;
         self.writing = false;
         match wrote {
             Ok(Ok(())) => {}

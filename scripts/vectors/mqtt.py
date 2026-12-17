@@ -50,6 +50,7 @@ It writes, in crates/ha-integrations/src/mqtt/vectors/:
 
 - `actions.json`: button presses and scene activations on MQTT 5;
 - `controls.json`: select and number reports, commands and optimistic restore.
+- `transport.json`: the first byte sent over TCP with and without TLS.
 
 and the tables `hars` compiles in, from 2026.6.1's sources:
 
@@ -1349,11 +1350,59 @@ def tables():
     subprocess.run(["rustfmt", "--edition", "2024", str(TABLES)], check=True, cwd=ROOT)
 
 
+async def transport_vectors():
+    """Capture the first byte on the wire before a broker sends any reply."""
+    from homeassistant.components.mqtt.client import MqttClientSetup
+
+    async def capture(config):
+        first = asyncio.get_running_loop().create_future()
+
+        async def accept(reader, writer):
+            first.set_result((await reader.readexactly(1))[0])
+            writer.close()
+
+        def connect(port):
+            # HA writes an uploaded CA to a temp file before setup.
+            settings = config.copy()
+            if settings.get("certificate") == "<test CA>":
+                settings["certificate"] = str(ROOT / "crates/ha-http/src/testdata/cert.pem")
+            setup = MqttClientSetup(settings)
+            setup.setup()
+            try:
+                setup.client.connect("127.0.0.1", port)
+                setup.client.loop_write()
+            except OSError:
+                # The peer closes after the first byte of the ClientHello.
+                pass
+            finally:
+                setup.client.disconnect()
+
+        async with await asyncio.start_server(accept, "127.0.0.1", 0) as server:
+            await asyncio.to_thread(connect, server.sockets[0].getsockname()[1])
+            return await asyncio.wait_for(first, 5)
+
+    cases = [{"protocol": "5"}, {"protocol": "5", "certificate": "auto"},
+             {"protocol": "3.1.1", "certificate": "auto", "tls_insecure": False},
+             {"protocol": "5", "certificate": "<test CA>"}]
+    return [{"data": data, "first_byte": await capture(data)} for data in cases]
+
+
 async def main():
     check_versions()
     OUT.mkdir(parents=True, exist_ok=True)
-    tables()
     only = sys.argv[1:]
+    if not only or "transport" in only:
+        # Isolate HA's lookup of uploaded certificate files in the temp dir.
+        with tempfile.TemporaryDirectory() as folder:
+            previous = tempfile.tempdir
+            try:
+                tempfile.tempdir = folder
+                write("transport.json", await transport_vectors())
+            finally:
+                tempfile.tempdir = previous
+    if only == ["transport"]:
+        return
+    tables()
     if only == ["tables"]:
         return
     for name, make in (("v5", scenario_v5), ("v311", scenario_v311),
