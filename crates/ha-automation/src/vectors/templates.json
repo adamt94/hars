@@ -1369,8 +1369,28 @@
       {
        "action": "notify.mobile_app_phone",
        "data": {
-        "message": "done"
+        "message": "done {{ trigger.to_state.state }}"
        }
+      }
+     ]
+    },
+    {
+     "id": "invalid_group",
+     "alias": "Invalid group",
+     "triggers": [
+      {
+       "trigger": "state",
+       "entity_id": "sensor.lounge_temperature"
+      }
+     ],
+     "actions": [
+      {
+       "sequence": [
+        {
+         "bogus": 1
+        }
+       ],
+       "enabled": false
       }
      ]
     }
@@ -1399,6 +1419,12 @@
     },
     {
      "t": "2026-11-10T16:00:00+00:00",
+     "kind": "automation",
+     "entity_id": "automation.invalid_group",
+     "state": "unavailable"
+    },
+    {
+     "t": "2026-11-10T16:00:00+00:00",
      "kind": "call",
      "domain": "notify",
      "service": "mobile_app_phone",
@@ -1421,8 +1447,15 @@
      "domain": "notify",
      "service": "mobile_app_phone",
      "data": {
-      "message": "done"
+      "message": "done 26"
      }
+    },
+    {
+     "t": "2026-11-10T16:00:00+00:00",
+     "kind": "log",
+     "level": "ERROR",
+     "logger": "homeassistant.components.automation",
+     "msg": "Automation with alias 'Invalid group' could not be validated and has been disabled: Unable to determine action @ data['actions'][0]['sequence'][0]. Got {'bogus': 1}"
     },
     {
      "t": "2026-11-10T16:00:00+00:00",

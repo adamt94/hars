@@ -834,16 +834,25 @@ impl Ctx {
     }
 
     fn actions(&mut self, v: Option<&Value>, at: &str) -> R<Vec<Action>> {
+        // Borrow nested groups. Copying the remaining tree at every level
+        // makes a chain of sequences quadratic in size.
         let list = match v {
-            Some(Value::Array(a)) => a.clone(),
-            Some(o @ Value::Object(_)) => vec![o.clone()],
+            Some(Value::Array(a)) => a.as_slice(),
+            Some(o @ Value::Object(_)) => std::slice::from_ref(o),
             _ => return Err(format!("required key not provided @ data{at}")),
         };
-        // A disabled action is skipped.
-        enabled_items(&list, at)?
-            .iter()
-            .map(|(i, a)| self.action(a, &format!("{at}[{i}]")))
-            .collect()
+        let mut actions = Vec::new();
+        for (i, item) in list.iter().enumerate() {
+            let p = format!("{at}[{i}]");
+            if is_enabled(item, &p)? {
+                actions.push(self.action(item, &p)?);
+            } else if item.get("sequence").is_some() {
+                // Validate disabled groups without making their unused
+                // templates part of the active run.
+                Self::default().action(item, &p)?;
+            }
+        }
+        Ok(actions)
     }
 
     fn action(&mut self, v: &Value, at: &str) -> R<Action> {
