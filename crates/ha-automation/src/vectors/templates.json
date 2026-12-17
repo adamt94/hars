@@ -501,6 +501,10 @@
        "delay": 0
       },
       {
+       "delay": "1_0:00",
+       "enabled": "off"
+      },
+      {
        "note": "Editor note",
        "continue_on_error": false,
        "delay": 2
@@ -516,8 +520,9 @@
       },
       {
        "delay": {
-        "milliseconds": "1000"
-       }
+        "milliseconds": "1_000"
+       },
+       "enabled": 1
       },
       {
        "action": "notify.mobile_app_phone",
@@ -542,6 +547,10 @@
        "delay": 0
       },
       {
+       "delay": "1_0:00",
+       "enabled": "off"
+      },
+      {
        "note": "Editor note",
        "continue_on_error": false,
        "delay": 2
@@ -557,8 +566,9 @@
       },
       {
        "delay": {
-        "milliseconds": "1000"
-       }
+        "milliseconds": "1_000"
+       },
+       "enabled": 1
       },
       {
        "action": "notify.mobile_app_phone",

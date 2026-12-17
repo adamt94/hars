@@ -158,10 +158,11 @@ SCENARIOS = [
             "triggers": [{"trigger": "state", "entity_id": "sensor.lounge_temperature"}],
             "actions": [
                 {"delay": 0},
+                {"delay": "1_0:00", "enabled": "off"},
                 {"note": "Editor note", "continue_on_error": False, "delay": 2},
                 {"action": PHONE, "data": {"message": mode + " {{ trigger.to_state.state }}"}},
                 {"delay": "00:00:01"},
-                {"delay": {"milliseconds": "1000"}},
+                {"delay": {"milliseconds": "1_000"}, "enabled": 1},
                 {"action": PHONE, "data": {"message": mode + " done"}},
             ],
         } for mode in ("single", "restart")],

@@ -395,7 +395,7 @@ fn duration(v: &Value, what: &str, at: &str) -> R<Duration> {
     no_template_here(v, what, at)?;
     let bad = || format!("expected a time period @ data{at}");
     let number = |v: &Value| match v {
-        Value::String(s) => s.trim().parse::<f64>().map_err(|_| bad()),
+        Value::String(s) => crate::py_float(s).ok_or_else(bad),
         Value::Bool(b) => Ok(f64::from(*b)),
         _ => v.as_f64().ok_or_else(bad),
     };
@@ -403,15 +403,19 @@ fn duration(v: &Value, what: &str, at: &str) -> R<Duration> {
         Value::String(s) if s.contains(':') => {
             // HA applies a leading sign to the whole offset, including -00:MM.
             let mut parts = s.strip_prefix(['+', '-']).unwrap_or(s).split(':');
-            let integer = |s: &str| s.trim().parse::<i64>().map_err(|_| bad());
+            let integer = |s: &str| {
+                let s = s.trim();
+                if s.contains('_') {
+                    // Python permits underscores only between digits.
+                    crate::py_float(s).ok_or_else(bad)?;
+                    s.replace('_', "").parse::<i64>().map_err(|_| bad())
+                } else {
+                    s.parse::<i64>().map_err(|_| bad())
+                }
+            };
             let h = integer(parts.next().ok_or_else(bad)?)?;
             let m = integer(parts.next().ok_or_else(bad)?)?;
-            let sec = parts
-                .next()
-                .unwrap_or("0")
-                .trim()
-                .parse::<f64>()
-                .map_err(|_| bad())?;
+            let sec = crate::py_float(parts.next().unwrap_or("0")).ok_or_else(bad)?;
             if parts.next().is_some() {
                 return Err(bad());
             }
@@ -436,7 +440,8 @@ fn duration(v: &Value, what: &str, at: &str) -> R<Duration> {
         _ => number(v)?,
     };
     // Python timedelta has microsecond resolution.
-    let secs = (secs * 1e6).round_ties_even() / 1e6;
+    let micros = secs.trunc() * 1e6 + (secs.fract() * 1e6).round_ties_even();
+    let secs = micros / 1e6;
     if !(0.0..1e10).contains(&secs) {
         return Err(format!("Time period must be positive @ data{at}"));
     }
@@ -455,6 +460,14 @@ fn is_enabled(v: &Value, at: &str) -> R<bool> {
     match v.get("enabled") {
         None => Ok(true),
         Some(Value::Bool(b)) => Ok(*b),
+        Some(Value::Number(n)) => Ok(n.as_f64() != Some(0.0)),
+        Some(Value::String(s)) if !is_template_string(s) => {
+            match s.trim().to_ascii_lowercase().as_str() {
+                "1" | "true" | "yes" | "on" | "enable" => Ok(true),
+                "0" | "false" | "no" | "off" | "disable" => Ok(false),
+                _ => Err(format!("expected boolean @ data{at}['enabled']")),
+            }
+        }
         Some(e) => {
             no_template_here(e, "enabled", &path(at, "enabled"))?;
             Err(format!("expected boolean @ data{at}['enabled']"))
