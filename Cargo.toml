@@ -58,6 +58,10 @@ opt-level = "z"
 [profile.release.package.rustls]
 opt-level = "s"
 
+# Keep device protocol implementations within the release binary budget.
+[profile.release.package.ha-integrations]
+opt-level = "s"
+
 # Fast-to-build, still-optimised profile for profiling/benchmarks.
 [profile.profiling]
 inherits = "release"

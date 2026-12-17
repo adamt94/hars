@@ -31,6 +31,7 @@ const HANDLERS: &[(&str, bool, bool)] = &[
     ("esphome", false, true),
     ("hue", true, true),
     ("lifx", false, true),
+    ("matter", false, true),
     ("met", true, true),
     ("mobile_app", false, true),
     // HA has an options flow; `hars` doesn't yet, so it offers none.

@@ -14,6 +14,7 @@ pub mod humidifier;
 pub mod lifx;
 pub mod light;
 pub mod lock;
+mod matter;
 pub mod media_player;
 pub mod met;
 pub mod mobile_app;
@@ -49,6 +50,7 @@ pub const SUPPORTED: &[&str] = &[
     hue::DOMAIN,
     switchbot_cloud::DOMAIN,
     lifx::DOMAIN,
+    matter::DOMAIN,
     mqtt::DOMAIN,
     #[cfg(feature = "tplink")]
     tplink::DOMAIN,
@@ -445,6 +447,17 @@ pub fn start(
             spawn_lifx(&components, entry, endpoints, status)
         }));
         running.extend(lifx::COMPONENTS);
+    }
+    for entry in enabled(matter::DOMAIN).cloned().collect::<Vec<_>>() {
+        let entry_id = field(&entry, "entry_id").unwrap_or_default();
+        let status = match store {
+            Some(store) => config_entries::Status::new(store.clone(), &entry_id),
+            None => config_entries::Status::none(),
+        };
+        tasks.push(Running::start(&entry_id, status, |status| {
+            matter::spawn(&components, entry, status)
+        }));
+        running.extend(matter::COMPONENTS);
     }
     #[cfg(feature = "tplink")]
     for entry in enabled(tplink::DOMAIN).cloned().collect::<Vec<_>>() {

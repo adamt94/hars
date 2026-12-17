@@ -42,6 +42,15 @@
     "iot_class": "local_polling"
    }
   },
+  "matter": {
+   "brand": null,
+   "description": {
+    "name": "Matter",
+    "integration_type": "hub",
+    "config_flow": true,
+    "iot_class": "local_push"
+   }
+  },
   "met": {
    "brand": null,
    "description": {

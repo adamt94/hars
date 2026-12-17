@@ -768,3 +768,32 @@ The timer stayed pending throughout the quiet window. All budgets passed.
 
 Measured before the final change to fractional input rounding. That change
 affects configuration parsing. The integer delay and runtime timer are unchanged.
+
+### Matter Server, 2026-12-17
+
+On macOS arm64, `cargo build --release --locked` produced 11,989,520 bytes
+on `839f378` and 12,188,032 bytes with Matter on `a3b99f1` (+198,512).
+The integration reuses the WebSocket dependencies already in the server.
+
+Linux arm64 musl release cross-compiled on the same Mac and run in Docker.
+`PERF_GATE=1` and `PERF_CONFIG` enabled sun and one Matter entry. A loopback
+server sent the initial snapshot of a plug and temperature sensor, then
+kept the socket open without sending events.
+
+| binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
+|---|---|---|---|---|---|---|---|
+| 12.54 MiB | 60 ms | 8.9 MiB | 8.9 MiB | 0.000 % | 0.00 | 12 | 15s warm-up, 60s quiet |
+
+Measured before spelling out the command reply's result type for builds
+with the optional TP-Link feature.
+
+The Docker CI build at `2085810` measured 15.21 MiB, above the 15 MiB
+limit. Building `ha-integrations` with `opt-level = "s"` reduced the Linux
+arm64 musl release from 13,149,416 to 12,407,208 bytes (−742,208) and
+the macOS arm64 release from 12,188,032 to 11,413,296 bytes (−774,736).
+This changes code generation for all integrations. The idle test below
+does not measure throughput under load.
+
+| binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
+|---|---|---|---|---|---|---|---|
+| 11.83 MiB | 38 ms | 8.6 MiB | 8.6 MiB | 0.000 % | 0.00 | 12 | 15s warm-up, 60s quiet |

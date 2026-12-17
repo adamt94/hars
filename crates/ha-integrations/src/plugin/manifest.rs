@@ -65,6 +65,7 @@ const BUILTIN_DOMAINS: &[&str] = &[
     "lock",
     "logbook",
     "lovelace",
+    "matter",
     "media_player",
     "met",
     "mobile_app",

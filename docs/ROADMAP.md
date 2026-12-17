@@ -4,6 +4,14 @@ What hars is building towards, in milestones. Contributors pick work from
 the unticked items; a pull request that finishes one ticks its box. Why the
 plan looks like this is in [ADR 0009](adr/0009-mvp-reference-install.md).
 
+## Additional integrations
+
+- [x] [Matter Server](https://github.com/adamt94/hars/issues/95) manual setup,
+  import and push updates for [supported clusters](INTEGRATIONS.md#matter).
+  Uses a single external server. Changing its URL requires removing and
+  adding the entry again. More clusters, device commissioning and automatic
+  discovery remain outside this subset.
+
 ## The MVP
 
 **The MVP is a Home Assistant 2026.6.1 install running on hars with no
