@@ -65,6 +65,7 @@ stable handles, required state, commands and observable proof.
 - [Import from Home Assistant](./import.md): `hars import` of an HA 2026.6–2026.11 config folder, dry run first.
 - [ESPHome](./esphome.md): adding plaintext and Noise-encrypted ESPHome nodes from Settings, live entity states, service calls, disconnect/reconnect, restart persistence, and entry removal.
 - [TP-Link](./tplink.md) for local discovery, P110M authentication and meter readings.
+- [Matter](./matter.md) covers setup, push updates, control and reconnect.
 - [MQTT](./mqtt.md): adding a broker from Settings (connection test, credentials, advanced options, one broker only) and discovered entities from it.
 
 Not mapped yet:

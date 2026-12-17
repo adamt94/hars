@@ -25,6 +25,7 @@ using it.
 | [TP-Link Smart Home](#tp-link-smart-home) | `tplink` | Local, polled every 5 s | The UI with the `tplink` build feature |
 | [LIFX](#lifx) | `lifx` | Local, polled every 10 s | The UI, or import |
 | [SwitchBot Cloud](#switchbot-cloud) | `switchbot_cloud` | Cloud, polled every 600 s | The UI, or import |
+| [Matter](#matter) | `matter` | Local push from Matter Server | The UI, or import |
 | [MQTT](#mqtt) | `mqtt` | Local, pushed by your broker | The UI, or import |
 | [Tuya](#tuya) | `tuya` | Cloud, pushed over MQTT | Import only |
 | [Weather](#weather) | `met` | Cloud, fetched about once an hour | Onboarding |
@@ -42,7 +43,7 @@ An integration reaches hars in one of four ways:
 
 - **The UI.** Open **Settings > Devices & services**, choose **Add
   integration**, and pick the integration. Today the list holds ESPHome,
-  Philips Hue, LIFX, MQTT and SwitchBot Cloud. Builds with the `tplink` feature also offer TP-Link Smart Home. hars checks what you type before it saves
+  Philips Hue, LIFX, Matter, MQTT and SwitchBot Cloud. Builds with the `tplink` feature also offer TP-Link Smart Home. hars checks what you type before it saves
   anything, starts the integration at once, and shows the devices that it
   found. In that last step you can give each device an area, or make a new
   area there, and give it a name. A device that you
@@ -332,6 +333,29 @@ To include the day in a daily forecast notification, use
 `{{ now().day | ordinal }}` in its message. The suffix is English.
 
 Not yet: a change of the forecast's settings from the UI.
+
+### Matter
+
+Run a Matter Server with devices already commissioned. In **Settings >
+Devices & services > Add integration > Matter**, enter the server's
+WebSocket URL. The default is `ws://localhost:5580/ws`. In a container,
+use a hostname reachable from inside the hars container. Use a trusted
+network or `wss://` with a publicly trusted certificate. The server can
+control locks and other devices.
+
+hars checks that the server supports schema 11, loads its nodes and
+listens for changes. If the connection drops, devices become unavailable
+until hars reconnects. To change the URL, remove the entry and add it again.
+An imported Home Assistant entry keeps its URL. The same server and fabric
+must still be available. Import does not move the server's fabric keys.
+
+Supported controls include on/off and dimmable lights, plugs, identify
+buttons, thermostat heating and cooling setpoints, window covering lift,
+locks without a PIN, fan speed, mode selection, the on-level setting and
+basic robot vacuum actions. Sensors report Celsius temperature, relative
+humidity, occupancy and contact state. Support depends on the clusters
+the endpoint exposes. Commissioning, Supervisor add-on management,
+light colour, cover tilt and vendor extensions are outside this subset.
 
 ### MQTT
 

@@ -87,6 +87,7 @@ pub const HANDLERS: &[&Handler] = &[
     &crate::esphome::config_flow::HANDLER,
     &crate::hue::config_flow::HANDLER,
     &crate::lifx::config_flow::HANDLER,
+    &crate::matter::config_flow::HANDLER,
     &crate::mqtt::config_flow::HANDLER,
     &switchbot_cloud::config_flow::HANDLER,
     #[cfg(feature = "tplink")]
@@ -1418,6 +1419,16 @@ impl Manager {
                     crate::tplink::spawn(&self.components, entry.clone(), status)
                 }),
                 crate::tplink::COMPONENTS
+                    .iter()
+                    .copied()
+                    .map(Cow::Borrowed)
+                    .collect(),
+            ),
+            Some(crate::matter::DOMAIN) => (
+                Running::start_told(entry_id, status, attempted, |status| {
+                    crate::matter::spawn(&self.components, entry.clone(), status)
+                }),
+                crate::matter::COMPONENTS
                     .iter()
                     .copied()
                     .map(Cow::Borrowed)

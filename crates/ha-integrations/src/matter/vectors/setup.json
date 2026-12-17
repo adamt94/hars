@@ -1,0 +1,19 @@
+{
+  "manual": {
+    "url": "ws://localhost:5580/ws"
+  },
+  "ids": {
+    "switch": "000000000000002A-0000000000000007-MatterNodeDevice-1-MatterPlug-6-0",
+    "light": "000000000000002A-0000000000000007-MatterNodeDevice-1-MatterLight-6-0",
+    "sensor": "000000000000002A-0000000000000007-MatterNodeDevice-1-TemperatureSensor-1026-0",
+    "binary_sensor": "000000000000002A-0000000000000007-MatterNodeDevice-1-OccupancySensor-1030-0",
+    "button": "000000000000002A-0000000000000007-MatterNodeDevice-1-IdentifyButton-3-1",
+    "climate": "000000000000002A-0000000000000007-MatterNodeDevice-1-MatterThermostat-513-0",
+    "cover": "000000000000002A-0000000000000007-MatterNodeDevice-1-MatterCover-258-10",
+    "fan": "000000000000002A-0000000000000007-MatterNodeDevice-1-MatterFan-514-0",
+    "lock": "000000000000002A-0000000000000007-MatterNodeDevice-1-MatterLock-257-0",
+    "vacuum": "000000000000002A-0000000000000007-MatterNodeDevice-1-MatterVacuumCleaner-84-1",
+    "select": "000000000000002A-0000000000000007-MatterNodeDevice-1-MatterModeSelect-80-3",
+    "number": "000000000000002A-0000000000000007-MatterNodeDevice-1-on_level-8-17"
+  }
+}

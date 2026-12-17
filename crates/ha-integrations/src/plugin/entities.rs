@@ -46,7 +46,7 @@ pub type CallPluginFn = Arc<
 /// domain.
 pub(crate) struct PluginEntityStore {
     domain: String,
-    plugin: Arc<InstalledPlugin>,
+    domains: Vec<String>,
     components: Arc<Components>,
     call_plugin: CallPluginFn,
     /// Active config entries owned by this plugin domain (`entry_id -> EntryEntities`).
@@ -102,10 +102,34 @@ impl PluginEntityStore {
     ) -> Self {
         Self {
             domain: plugin.domain().to_owned(),
-            plugin,
+            domains: plugin.manifest.capabilities.entity_domains.clone(),
             components,
             call_plugin,
             entries: Mutex::new(HashMap::new()),
+        }
+    }
+
+    /// Reuse the same scoped adapters for the built-in Matter client.
+    pub(crate) fn matter(components: Arc<Components>, call_plugin: CallPluginFn) -> Self {
+        Self {
+            domain: crate::matter::DOMAIN.into(),
+            domains: crate::matter::COMPONENTS[1..]
+                .iter()
+                .map(|s| (*s).into())
+                .collect(),
+            components,
+            call_plugin,
+            entries: Mutex::default(),
+        }
+    }
+
+    pub(crate) fn remove_entity(&self, entry_id: &str, unique_id: &str) {
+        let mut entries = self.entries.lock();
+        if let Some(reg) = entries
+            .get_mut(entry_id)
+            .and_then(|e| e.entities.remove(unique_id))
+        {
+            self.deactivate_entity(&reg, self.components.hass());
         }
     }
 
@@ -158,7 +182,7 @@ impl PluginEntityStore {
     /// holds `self.entries` across registry + adapter registration so
     /// deactivation strictly serializes with in-flight notifications.
     pub fn upsert_entity(&self, params: EntityUpsertParams) -> Result<String, String> {
-        if !self.plugin.allows_entity_domain(&params.domain) {
+        if !self.domains.contains(&params.domain) {
             return Err(format!(
                 "plugin {:?} is not permitted to create {:?} entities",
                 self.domain, params.domain
@@ -439,6 +463,22 @@ impl PluginEntityStore {
                     .and_then(|d| d.name_by_user.clone().or_else(|| d.name.clone()))
             })
         });
+        let friendly_name = if self.domain == crate::matter::DOMAIN {
+            let rows = self.components.registries();
+            rows.entities
+                .iter()
+                .find(|row| row.entity_id == entity_id.as_str())
+                .map(|row| {
+                    let device = rows.device_name_of(row).unwrap_or_default();
+                    match row.name.as_deref().or(params.name.as_deref()) {
+                        Some(label) => format!("{device} {label}").trim().to_owned(),
+                        None => device.to_owned(),
+                    }
+                })
+                .or(friendly_name)
+        } else {
+            friendly_name
+        };
         let mut base_attrs = Attributes::new();
         if let Some(name) = &friendly_name {
             base_attrs.insert("friendly_name".into(), json!(name));
@@ -922,17 +962,37 @@ impl PluginEntityStore {
     /// and holds `self.entries` across `Hass::set_state` so deactivation
     /// cannot race with an in-flight update.
     pub fn set_state(&self, params: StateSetParams) -> Result<(), String> {
+        self.publish(
+            &params.entry_id,
+            &params.unique_id,
+            params.state,
+            params.attributes,
+        )
+    }
+
+    pub(crate) fn publish(
+        &self,
+        entry_id: &str,
+        unique_id: &str,
+        state: String,
+        attributes: Map<String, Value>,
+    ) -> Result<(), String> {
+        struct Update {
+            state: String,
+            attributes: Map<String, Value>,
+        }
+        let params = Update { state, attributes };
         let entries = self.entries.lock();
-        let entry = entries.get(&params.entry_id).ok_or_else(|| {
+        let entry = entries.get(entry_id).ok_or_else(|| {
             format!(
                 "entry {:?} is not active for plugin {:?}",
-                params.entry_id, self.domain
+                entry_id, self.domain
             )
         })?;
-        let reg = entry.entities.get(&params.unique_id).ok_or_else(|| {
+        let reg = entry.entities.get(unique_id).ok_or_else(|| {
             format!(
                 "unknown entity unique_id {:?} for entry {:?}",
-                params.unique_id, params.entry_id
+                unique_id, entry_id
             )
         })?;
         let available = params.state != "unavailable";

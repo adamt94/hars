@@ -2356,3 +2356,108 @@ fn selectors_check_as_voluptuous_does() {
         *json!({"broker": "expected str"}).as_object().unwrap()
     );
 }
+
+#[tokio::test]
+async fn matter_manual_setup_matches_ha() {
+    let home = home().await;
+    let expected: Value =
+        serde_json::from_str(include_str!("../matter/vectors/setup.json")).unwrap();
+    let FlowResult::Form {
+        step_id, schema, ..
+    } = home.flows.init("matter", SOURCE_USER).await.unwrap()
+    else {
+        panic!("no manual setup")
+    };
+    assert_eq!(step_id, "manual");
+    assert_eq!(
+        schema_json(schema.as_deref())[0]["default"],
+        expected["manual"]["url"]
+    );
+}
+
+#[tokio::test]
+async fn matter_server_flow_snapshot_command_push_and_loss() {
+    use futures_util::{SinkExt, StreamExt};
+    use tokio_tungstenite::{accept_async, tungstenite::Message};
+    let home = home().await;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}/ws", listener.local_addr().unwrap());
+    let (close, closed) = tokio::sync::oneshot::channel();
+    let server = tokio::spawn(async move {
+        for schema in [10, 11, 11] {
+            let mut ws = accept_async(listener.accept().await.unwrap().0)
+                .await
+                .unwrap();
+            ws.send(Message::text(json!({"schema_version":schema,"min_supported_schema_version":9,"compressed_fabric_id":42}).to_string())).await.unwrap();
+            let Some(Ok(Message::Text(start))) = ws.next().await else {
+                continue;
+            };
+            let start: Value = serde_json::from_str(&start).unwrap();
+            assert_eq!(start["command"], "start_listening");
+            ws.send(Message::text(json!({"message_id":start["message_id"],"result":[
+                {"node_id":7,"available":true,"attributes":{"0/40/5":"Test plug","1/29/0":[{"0":266}],"1/6/0":false,"1/1026/0":2150}}
+            ]}).to_string())).await.unwrap();
+            let msg = ws.next().await.unwrap().unwrap();
+            let call: Value = serde_json::from_str(msg.to_text().unwrap()).unwrap();
+            assert_eq!(call["command"], "device_command");
+            assert_eq!(call["args"]["node_id"], 7);
+            assert_eq!(call["args"]["endpoint_id"], 1);
+            assert_eq!(call["args"]["command_name"], "On");
+            ws.send(Message::text(
+                json!({"event":"attribute_updated","data":[7,"1/6/0",true]}).to_string(),
+            ))
+            .await
+            .unwrap();
+            ws.send(Message::text(
+                json!({"message_id":call["message_id"],"result":null}).to_string(),
+            ))
+            .await
+            .unwrap();
+            closed.await.unwrap();
+            return;
+        }
+    });
+    let FlowResult::Form { flow_id, .. } = home.flows.init("matter", SOURCE_USER).await.unwrap()
+    else {
+        panic!()
+    };
+    let submit = || Some(vec![("url".to_owned(), json!(url))]);
+    let FlowResult::Form { errors, .. } = home.flows.configure(&flow_id, submit()).await.unwrap()
+    else {
+        panic!()
+    };
+    assert_eq!(errors.unwrap()[0].1, "invalid_server_version");
+    let result = home.flows.configure(&flow_id, submit()).await.unwrap();
+    let id = entry_id(&result);
+    assert_eq!(
+        home.entries.get(&id).unwrap()["data"],
+        json!({"url":url,"use_addon":false,"integration_created_addon":false})
+    );
+    assert_eq!(
+        state(&home.hass, "sensor.test_plug_temperature")["state"],
+        "21.5"
+    );
+    assert_eq!(state(&home.hass, "switch.test_plug")["state"], "off");
+    let data = json!({"entity_id":"switch.test_plug"})
+        .as_object()
+        .unwrap()
+        .clone();
+    home.hass
+        .call_service("switch", "turn_on", data, None, false, None)
+        .await
+        .unwrap();
+    assert_eq!(state(&home.hass, "switch.test_plug")["state"], "on");
+    close.send(()).unwrap();
+    server.await.unwrap();
+    tokio::time::timeout(std::time::Duration::from_secs(3), async {
+        while home.entries.runtime(&id).unwrap().state != EntryState::SetupRetry {
+            tokio::task::yield_now().await
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(
+        state(&home.hass, "switch.test_plug")["state"],
+        "unavailable"
+    );
+}

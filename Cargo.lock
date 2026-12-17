@@ -1175,6 +1175,7 @@ dependencies = [
  "base64 0.22.1",
  "criterion",
  "crypto_secretbox",
+ "futures-util",
  "ha-components",
  "ha-core",
  "ha-http",
@@ -1192,6 +1193,7 @@ dependencies = [
  "tapo",
  "thiserror 2.0.21",
  "tokio",
+ "tokio-tungstenite",
  "tracing",
  "tracing-subscriber",
 ]
