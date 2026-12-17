@@ -13,9 +13,10 @@ broker can be added.
 - `mqtt-add-ui` adds a broker through the Add integration dialog; the entry shows on the MQTT page as loaded.
 - `mqtt-credentials` sends the typed user name and password in the test `CONNECT` and keeps them in the entry.
 - `mqtt-cannot-connect` shows `cannot_connect` when nothing listens or the broker refuses the credentials; the form then has no fields (Home Assistant's behaviour) and an empty submit brings them back.
-- `mqtt-advanced` shows the client id and keepalive after **Advanced options** is ticked, and stores them (no TLS or WebSocket fields: hars can't connect that way yet).
+- `mqtt-advanced` shows the client id and keepalive after **Advanced options** is ticked, and stores them (the form only sets up plain TCP).
 - `mqtt-single` refuses a second MQTT flow: the reply is HA's abort (`reason: single_instance_allowed`, `translation_domain: homeassistant`). The pinned frontend only loads `mqtt`'s config translations for that dialog, so it shows the bare key `single_instance_allowed`, as it would on Home Assistant.
 - `mqtt-controls` selects an option, sets a number and restores optimistic values on restart.
+- `mqtt-tls` imports an encrypted broker connection and checks its certificate before sending MQTT packets.
 - `mqtt-discovery` creates an entity from a retained discovery message published to the broker after the entry is added.
 
 ## How to get to it (user POV)
@@ -23,13 +24,14 @@ broker can be added.
 - Settings > Devices & services (`/config/integrations/dashboard`) > `Add integration` > `MQTT`, then fill `Broker` and `Port` (and `Username`/`Password`), or tick `Advanced options` first.
 - Settings > Devices & services > `MQTT` to see or delete the entry.
 - Use the select and number controls on a dashboard or call their services in Developer Tools > Actions.
+- Import a TLS broker with `hars import` from a Home Assistant copy.
 - Config flow HTTP endpoints `/api/config/config_entries/flow` and `/api/config/config_entries/flow/<flow_id>`.
 
 ## Driving it with hars-verify
 
 Preconditions:
 
-- A fresh release run started with `$V up` and `$V doctor` OK. Then `eval "$($V env | grep -E '^(CONFIG|EVIDENCE)=')"`.
+- For TLS use the separate import run below. For the other checks use a fresh release run started with `$V up` and `$V doctor` OK. Then `eval "$($V env | grep -E '^(CONFIG|EVIDENCE)=')"`.
 - A local broker on `127.0.0.1:<port>`: run the `Broker` class from `scripts/vectors/mqtt.py` (or `Refusing` from `scripts/vectors/mqtt_flow.py` to refuse credentials) under a Python with paho-mqtt 2.1.0. Never point a run at a real broker.
 
 - **Add via UI.** Open `/config/integrations/dashboard` in `$V browser`, click `Add integration`, search/select `MQTT`, enter `127.0.0.1` and `<port>`, and submit. Capture screenshots before and after; the success dialog appears and `MQTT` is listed on `/config/integrations/dashboard`. `core.config_entries` holds an `mqtt` entry with `version: 2`, `minor_version: 1`, `data.protocol: "5"`.
@@ -57,9 +59,31 @@ Preconditions:
   Repeat both GETs with `--until fast` and `--until 7.5`, then run `$V stop`
   and `$V start` and repeat the GETs again.
 
+- **Imported TLS broker.** Use the `mqtt.py` virtual environment and OpenSSL 3
+  or later. Follow [Import](import.md) through creating the synthetic
+  `$SRC` with its verifier login. Before importing, run the following in
+  that shell. Wait for `ready` in `broker.txt` before the import.
+
+  ```sh
+  python -I .claude/skills/verify-hars/scripts/mqtt-tls.py "$SRC" custom > "$EVIDENCE/broker.txt" &
+  broker=$!
+  ```
+
+  Run `$V cli -- import "$SRC"`, then `$V start && $V doctor`.
+  Check `$V api GET /api/states/sensor.tls_probe --until ready --save before`.
+  Run `$V api POST /api/services/mqtt/publish '{"topic":"probe/state","payload":"received","qos":1}' --save publish`
+  and `$V api GET /api/states/sensor.tls_probe --until received --save after`.
+  The broker log should show two `TLS CONNECT 5` lines (upgrade test and
+  session) and `probe/state received`. Run `$V down` and `kill "$broker"`.
+  Repeat on fresh runs with `auto` (untrusted issuer) and `mismatch`
+  (wrong host) instead of `custom`. After startup check
+  `$V api GET /api/states/sensor.tls_probe --save missing` returns 404.
+  Neither broker should receive a CONNECT. After cleanup check `hars.log`
+  for the corresponding certificate error.
+
 ## Gotchas
 
 - The test connection uses a random 22-character client id unless one is given, keepalive 60 and no will, exactly as paho's defaults in HA's `try_connection`.
 - The **Advanced options** switch has no accessible name in the ARIA tree; find it by its label text, not by role.
 - After a failed test the form really has no fields; that is Home Assistant 2026.6.1's behaviour, not a hars bug.
-- An `mqtt` entry with TLS or WebSocket settings (imported from HA) is not set up; the log says why.
+- WebSockets, client certificates and insecure TLS stop entry setup. An entry can be loaded while certificate verification prevents the broker connection.

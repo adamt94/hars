@@ -1,6 +1,7 @@
 //! A raw outbound TLS stream, for protocols other than HTTP (MQTT): TCP,
 //! then TLS with the same compiled-in Mozilla roots as the HTTP client.
-//! The TLS settings are built once per process, on first use.
+//! The default settings are built once per process. An entry with its own
+//! trust anchors keeps a separate configuration for its connections.
 
 use crate::Error;
 use std::sync::{Arc, OnceLock};
@@ -10,23 +11,64 @@ use tokio::net::TcpStream;
 /// A TLS stream over TCP.
 pub type TlsStream = tokio_rustls::client::TlsStream<TcpStream>;
 
-fn config() -> Arc<rustls::ClientConfig> {
-    static CONFIG: OnceLock<Arc<rustls::ClientConfig>> = OnceLock::new();
-    CONFIG
-        .get_or_init(|| {
-            let roots = rustls::RootCertStore {
-                roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
-            };
-            let config = rustls::ClientConfig::builder_with_provider(Arc::new(
-                rustls::crypto::ring::default_provider(),
-            ))
-            .with_safe_default_protocol_versions()
-            .expect("ring supports the default versions")
-            .with_root_certificates(roots)
-            .with_no_client_auth();
-            Arc::new(config)
-        })
-        .clone()
+/// Reusable TLS settings for a protocol that supplies its own transport.
+#[derive(Clone, Debug)]
+pub struct Tls(Arc<rustls::ClientConfig>);
+
+impl Tls {
+    fn with_roots(roots: rustls::RootCertStore) -> Self {
+        let config = rustls::ClientConfig::builder_with_provider(Arc::new(
+            rustls::crypto::ring::default_provider(),
+        ))
+        .with_safe_default_protocol_versions()
+        .expect("ring supports the default versions")
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+        Self(Arc::new(config))
+    }
+
+    /// Use the same Mozilla roots as the HTTP client.
+    pub fn mozilla() -> Self {
+        static CONFIG: OnceLock<Tls> = OnceLock::new();
+        CONFIG
+            .get_or_init(|| {
+                Self::with_roots(rustls::RootCertStore {
+                    roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
+                })
+            })
+            .clone()
+    }
+
+    /// Trust only the supplied CA bundle. Parse it once when the entry
+    /// loads, without changing any other client's trust store.
+    pub fn from_pem(pem: &[u8]) -> Result<Self, Error> {
+        use rustls::pki_types::{CertificateDer, pem::PemObject};
+        let invalid = || Error::Request("invalid CA certificate".into());
+        let mut roots = rustls::RootCertStore::empty();
+        for cert in CertificateDer::pem_slice_iter(pem) {
+            roots
+                .add(cert.map_err(|_| invalid())?)
+                .map_err(|_| invalid())?;
+        }
+        if roots.is_empty() {
+            return Err(invalid());
+        }
+        Ok(Self::with_roots(roots))
+    }
+
+    /// Authenticate the peer before returning the stream. The caller sets
+    /// the deadline for the entire connection attempt, including this step.
+    pub async fn handshake<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(
+        &self,
+        host: String,
+        stream: S,
+    ) -> std::io::Result<tokio_rustls::client::TlsStream<S>> {
+        let name = rustls::pki_types::ServerName::try_from(host)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;
+        tokio_rustls::TlsConnector::from(self.0.clone())
+            .connect(name, stream)
+            .await
+    }
 }
 
 /// Connect to `host:port` over TCP, within `timeout`.
@@ -46,7 +88,7 @@ pub async fn connect_tls(host: &str, port: u16, timeout: Duration) -> Result<Tls
         .map_err(|_| Error::Url(host.to_owned()))?;
     let connect = async {
         let tcp = connect_tcp(host, port, timeout).await?;
-        tokio_rustls::TlsConnector::from(config())
+        tokio_rustls::TlsConnector::from(Tls::mozilla().0)
             .connect(name, tcp)
             .await
             .map_err(|e| Error::Request(e.to_string()))
@@ -77,6 +119,6 @@ mod tests {
 
     #[test]
     fn the_settings_are_made_once() {
-        assert!(Arc::ptr_eq(&config(), &config()));
+        assert!(Arc::ptr_eq(&Tls::mozilla().0, &Tls::mozilla().0));
     }
 }

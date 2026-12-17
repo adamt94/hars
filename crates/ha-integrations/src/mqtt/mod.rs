@@ -1,5 +1,5 @@
 //! The `mqtt` integration (`components/mqtt`), as HA 2026.6.1 runs it on
-//! paho-mqtt 2.1.0: one client per entry over plain TCP (MQTT 3.1, 3.1.1
+//! paho-mqtt 2.1.0: one client per entry over TCP or TLS (MQTT 3.1, 3.1.1
 //! and 5), HA's birth and will messages, discovery of `sensor`,
 //! `binary_sensor`, `button`, `scene`, `select`, `number`, `switch` and JSON `light` entities (per component and
 //! per device), the `mqtt.publish` action, and the config flow that adds
@@ -29,7 +29,7 @@
 //!   was sent once the publish is done, and restores its last state
 //!   (`RestoreEntity`, from `core.restore_state`).
 //!
-//! Not yet: TLS, WebSockets, client certificates (an entry that asks for
+//! Not yet: insecure TLS, WebSockets, client certificates (an entry that asks for
 //! one is not set up, and says so); the other discovered platforms, and
 //! lights with the `basic` (default) or `template` schema (their discovery
 //! messages are received and logged, once per platform or schema); codecs beyond
@@ -128,6 +128,7 @@ pub struct Config {
     pub pref_disable_new: bool,
     pub broker: String,
     pub port: u16,
+    tls: Option<ha_http::stream::Tls>,
     pub username: Option<String>,
     pub password: Option<String>,
     /// `None`: a random one, made once per client (`_base62(uuid4)`).
@@ -146,7 +147,7 @@ pub struct Config {
 /// Why an entry isn't set up.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Refused {
-    /// What `hars` doesn't do yet (TLS, WebSockets).
+    /// Unsupported transport or authentication settings.
     Unsupported(&'static str),
     /// A setting that isn't valid.
     Invalid(String),
@@ -193,11 +194,30 @@ impl Config {
         if get("transport").and_then(Value::as_str) == Some("websockets") {
             return Err(Refused::Unsupported("MQTT over WebSockets"));
         }
-        for key in ["certificate", "client_cert", "client_key"] {
+        for key in ["client_cert", "client_key", "tls_insecure"] {
             if get(key).is_some_and(|v| !v.is_null() && v != &Value::Bool(false)) {
-                return Err(Refused::Unsupported("MQTT over TLS"));
+                return Err(Refused::Unsupported(
+                    "MQTT client certificates or insecure TLS",
+                ));
             }
         }
+        // client.py MqttClientSetup uses certifi for "auto" and otherwise
+        // loads just the uploaded PEM. Never let a conflicting option
+        // downgrade an imported entry's probe to an unencrypted connection.
+        if let (Some(a), Some(b)) = (data.get("certificate"), options.get("certificate"))
+            && a != b
+        {
+            return Err(Refused::Invalid("conflicting MQTT CA settings".into()));
+        }
+        let tls = match get("certificate") {
+            None | Some(Value::Null) => None,
+            Some(Value::String(s)) if s == "auto" => Some(ha_http::stream::Tls::mozilla()),
+            Some(Value::String(pem)) => Some(
+                ha_http::stream::Tls::from_pem(pem.as_bytes())
+                    .map_err(|_| Refused::Invalid("invalid MQTT CA certificate".into()))?,
+            ),
+            _ => return Err(Refused::Invalid("invalid MQTT CA certificate".into())),
+        };
         let broker = str_of("broker").ok_or(Refused::Invalid("no broker".into()))?;
         let port = match get("port") {
             None | Some(Value::Null) => 1883,
@@ -238,6 +258,7 @@ impl Config {
                 .to_owned(),
             broker,
             port,
+            tls,
             username: str_of("username"),
             password: str_of("password"),
             client_id: str_of("client_id"),
@@ -340,6 +361,12 @@ pub async fn run(
             ready.done();
             return;
         }
+    };
+    // The MQTT 5 probe also sends the credentials. Wrap the dialer once
+    // so a failed probe or a reconnect can never fall back to plain TCP.
+    let dial = match &config.tls {
+        Some(tls) => client::tls(dial, tls.clone()),
+        None => dial,
     };
     // "Automatically migrate the broker protocol to v5 if possible."
     if config.version != Version::V5 && client::try_v5(&config, &dial).await {

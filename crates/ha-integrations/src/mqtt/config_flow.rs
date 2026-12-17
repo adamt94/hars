@@ -15,7 +15,7 @@
 //! - The advanced options are the client id and the keepalive. HA's TLS
 //!   and WebSocket fields (`set_client_cert`, `set_ca_cert`,
 //!   `tls_insecure`, `transport` and the uploads they lead to) aren't on
-//!   the form, as `hars` can't connect that way yet ([`super::Refused`]).
+//!   the form. TLS is available for imported entries only.
 //! - Only flows a user starts: no Supervisor add-on, discovery,
 //!   reconfigure, reauth, options or subentry (MQTT device) flow, and an
 //!   entry says so (`supports_options` and the rest are false).

@@ -1,0 +1,30 @@
+[
+ {
+  "data": {
+   "protocol": "5"
+  },
+  "first_byte": 16
+ },
+ {
+  "data": {
+   "protocol": "5",
+   "certificate": "auto"
+  },
+  "first_byte": 22
+ },
+ {
+  "data": {
+   "protocol": "3.1.1",
+   "certificate": "auto",
+   "tls_insecure": false
+  },
+  "first_byte": 22
+ },
+ {
+  "data": {
+   "protocol": "5",
+   "certificate": "<test CA>"
+  },
+  "first_byte": 22
+ }
+]

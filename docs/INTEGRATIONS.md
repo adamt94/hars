@@ -406,10 +406,17 @@ the broker is gone.
 - **The `mqtt.publish` action**, with QoS 0, 1 and 2, retain, and a
   message expiry on MQTT 5.
 
-hars speaks MQTT 3.1, 3.1.1 and 5 over plain TCP. Like Home Assistant, it
-moves an entry to MQTT 5 if your broker takes it.
+hars speaks MQTT 3.1, 3.1.1 and 5. Like Home Assistant, it moves an entry
+to MQTT 5 if your broker takes it.
 
-To add your broker, go to **Settings > Devices & services > Add
+**Imported brokers** can use TLS. With `certificate: auto`, hars uses its
+built-in Mozilla roots. With a PEM bundle stored in the entry, it trusts
+only those CAs for that broker. The broker certificate must match the
+configured host. The MQTT 5 test and reconnects use the same TLS settings.
+If verification fails, hars never retries over plain TCP. Entries without
+a certificate setting use plain TCP regardless of port.
+
+To add a plain TCP broker, go to **Settings > Devices & services > Add
 integration > MQTT** and type its address and port, and a user name and
 password if it asks for them. hars tests the connection before it saves
 the broker, as Home Assistant does. **Advanced options** sets the client
@@ -417,8 +424,8 @@ id and keepalive. You can add one broker. If the test fails, the form comes
 back without its fields, as in Home Assistant: press **Submit** once to get
 them back.
 
-Not yet: TLS,
-WebSockets, client certificates, the other discovered entity types
+hars does not yet support TLS setup in the UI, WebSockets, client
+certificates, `tls_insecure: true`, the other discovered entity types
 (covers, climate, fans and the rest, and lights with the default `basic`
 or the `template` schema: hars logs that it skipped them), MQTT triggers
 in automations, entities from `mqtt:` in
@@ -505,7 +512,7 @@ New integrations and features:
 
 | Planned | What it brings |
 |---|---|
-| MQTT, what remains | Covers, climate, fans and the other MQTT discovery types, and `basic`/`template` lights, so all of Zigbee2MQTT's devices; MQTT triggers, TLS, changing the broker's settings from the UI |
+| MQTT, what remains | Covers, climate, fans and the other MQTT discovery types, and `basic`/`template` lights, so all of Zigbee2MQTT's devices; MQTT triggers, TLS setup in the UI, client certificates, changing the broker's settings from the UI |
 | ESPHome, what remains | `climate`, `cover`, `fan`, `lock`, `media_player` and other entity types; user-defined services/events; Bluetooth proxy; Assist; reauth/reconfigure |
 | Helpers (`input_*`, `template`) | Toggles, numbers, and template entities |
 | To-do lists (`todo`) | Shopping and to-do lists |
