@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Vectors for Home Assistant's template functions: states, type casts,
-maths and time.
+maths, JSON decoding (orjson 3.11.9) and time.
 
     .venv/bin/python -I scripts/vectors/template_functions.py
 
@@ -37,7 +37,7 @@ import tempfile
 import time
 import zoneinfo
 
-PINNED = {"homeassistant": "2026.6.1", "jinja2": "3.1.6", "ciso8601": "2.3.3"}
+PINNED = {"homeassistant": "2026.6.1", "jinja2": "3.1.6", "ciso8601": "2.3.3", "orjson": "3.11.9"}
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CORE = ROOT / "crates/ha-core/src/template/vectors"
 API = ROOT / "crates/ha-api/src/ws/vectors"
@@ -146,6 +146,21 @@ TEMPLATES = [
     "{{ 'light.kitchen' is has_value }}",
     "{{ ['light.kitchen', 'switch.unavailable_one', 'sensor.unknown_one'] | select('has_value') | list }}",
     "{{ has_value(x) }}",
+    # JSON messages from sensors and webhook payloads.
+    """{{ ('{"readings":[{"watts":42}],"ok":true}' | from_json).readings[0].watts }}""",
+    """{{ '{"z":1,"a":null,"z":2}' | from_json | list }}""",
+    """{{ '[false, null, "café", 1.5]' | from_json }}""",
+    "{{ 'null' | from_json('fallback') is none }}",
+    "{{ 'true' | from_json }}",
+    "{{ '18446744073709551615' | from_json }}",
+    "{{ states('sensor.nested') | from_json + 1 }}",
+    "{{ 'broken' | from_json }}",
+    "{{ 'broken' | from_json(default={'watts': 0}) }}",
+    "{{ 'NaN' | from_json(42) }}",
+    "{{ '1 2' | from_json(none) }}",
+    "{{ none | from_json('missing') }}",
+    "{{ missing | from_json(0) }}",
+    "{{ '[]' | from_json(bad=true) }}",
     # --- type casts -----------------------------------------------------
     "{{ float('1.5') }}",
     "{{ ' 2 ' | float }}",

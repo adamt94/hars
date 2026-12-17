@@ -221,9 +221,31 @@ fn int_arg(v: Option<&Value>, default: i64) -> Result<i64, Error> {
 
 /// Registers HA's type casts, maths and time functions.
 pub(super) fn add(env: &mut Environment<'static>) {
+    env.add_filter("from_json", from_json);
     add_type_casts(env);
     add_math(env);
     add_time(env);
+}
+
+/// HA's `extensions/serialization.py`. Decode straight into template values
+/// so objects retain insertion order without building a second JSON tree.
+fn from_json(state: &State, args: Rest<ValueOrKwargs>) -> Result<Value, Error> {
+    let [value, default] = bind(
+        "SerializationExtension.from_json",
+        ["value", "default"],
+        1,
+        &values(args),
+    )?;
+    let value = value.expect("required");
+    if let Some(input) = value.as_bytes() {
+        // Even a two-byte array element can allocate a full Value. Charge
+        // before parsing, including malformed input and repeated calls.
+        state.consume_fuel(input.len() as u64)?;
+        if let Ok(decoded) = serde_json::from_slice(input) {
+            return Ok(decoded);
+        }
+    }
+    or_default(state, default, "from_json", &value)
 }
 
 // --- type casts ----------------------------------------------------------

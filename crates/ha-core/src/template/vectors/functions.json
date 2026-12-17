@@ -3181,6 +3181,414 @@
   }
  },
  {
+  "template": "{{ ('{\"readings\":[{\"watts\":42}],\"ok\":true}' | from_json).readings[0].watts }}",
+  "strict": false,
+  "result": {
+   "json": 42
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ ('{\"readings\":[{\"watts\":42}],\"ok\":true}' | from_json).readings[0].watts }}",
+  "strict": true,
+  "result": {
+   "json": 42
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ '{\"z\":1,\"a\":null,\"z\":2}' | from_json | list }}",
+  "strict": false,
+  "result": {
+   "json": [
+    "z",
+    "a"
+   ]
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ '{\"z\":1,\"a\":null,\"z\":2}' | from_json | list }}",
+  "strict": true,
+  "result": {
+   "json": [
+    "z",
+    "a"
+   ]
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ '[false, null, \"café\", 1.5]' | from_json }}",
+  "strict": false,
+  "result": {
+   "json": [
+    false,
+    null,
+    "café",
+    1.5
+   ]
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ '[false, null, \"café\", 1.5]' | from_json }}",
+  "strict": true,
+  "result": {
+   "json": [
+    false,
+    null,
+    "café",
+    1.5
+   ]
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ 'null' | from_json('fallback') is none }}",
+  "strict": false,
+  "result": {
+   "json": true
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ 'null' | from_json('fallback') is none }}",
+  "strict": true,
+  "result": {
+   "json": true
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ 'true' | from_json }}",
+  "strict": false,
+  "result": {
+   "json": true
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ 'true' | from_json }}",
+  "strict": true,
+  "result": {
+   "json": true
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ '18446744073709551615' | from_json }}",
+  "strict": false,
+  "result": {
+   "json": 18446744073709551615
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ '18446744073709551615' | from_json }}",
+  "strict": true,
+  "result": {
+   "json": 18446744073709551615
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ states('sensor.nested') | from_json + 1 }}",
+  "strict": false,
+  "result": {
+   "json": 4
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [
+    "sensor.nested"
+   ],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ states('sensor.nested') | from_json + 1 }}",
+  "strict": true,
+  "result": {
+   "json": 4
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [
+    "sensor.nested"
+   ],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ 'broken' | from_json }}",
+  "strict": false,
+  "error": "ValueError: Template error: from_json got invalid input 'broken' when rendering template '{{ 'broken' | from_json }}' but no default was specified",
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ 'broken' | from_json }}",
+  "strict": true,
+  "error": "ValueError: Template error: from_json got invalid input 'broken' when rendering template '{{ 'broken' | from_json }}' but no default was specified",
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ 'broken' | from_json(default={'watts': 0}) }}",
+  "strict": false,
+  "result": {
+   "json": {
+    "watts": 0
+   }
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ 'broken' | from_json(default={'watts': 0}) }}",
+  "strict": true,
+  "result": {
+   "json": {
+    "watts": 0
+   }
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ 'NaN' | from_json(42) }}",
+  "strict": false,
+  "result": {
+   "json": 42
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ 'NaN' | from_json(42) }}",
+  "strict": true,
+  "result": {
+   "json": 42
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ '1 2' | from_json(none) }}",
+  "strict": false,
+  "result": {
+   "json": null
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ '1 2' | from_json(none) }}",
+  "strict": true,
+  "result": {
+   "json": null
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ none | from_json('missing') }}",
+  "strict": false,
+  "result": {
+   "json": "missing"
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ none | from_json('missing') }}",
+  "strict": true,
+  "result": {
+   "json": "missing"
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ missing | from_json(0) }}",
+  "strict": false,
+  "result": {
+   "json": 0
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ missing | from_json(0) }}",
+  "strict": true,
+  "result": {
+   "json": 0
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ '[]' | from_json(bad=true) }}",
+  "strict": false,
+  "error": "TypeError: SerializationExtension.from_json() got an unexpected keyword argument 'bad'",
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ '[]' | from_json(bad=true) }}",
+  "strict": true,
+  "error": "TypeError: SerializationExtension.from_json() got an unexpected keyword argument 'bad'",
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
   "template": "{{ float('1.5') }}",
   "strict": false,
   "result": {

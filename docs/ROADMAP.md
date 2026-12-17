@@ -364,6 +364,9 @@ ids, addresses, names and coordinates replaced with fake ones
       blocking thread, two at a time. The default
       dashboard's "Welcome {{ user }}" heading now renders. Vectors from
       `scripts/vectors/render_template.py`.
+- [x] Decode sensor messages with `from_json` in templates. Invalid JSON
+      returns the supplied default or raises HA's template error. Decoding
+      uses serde_json's nesting limit and the render's fuel budget.
 - [x] HA's template functions, first slice: states (`states` called, by
       attribute and iterated, `is_state`, `state_attr`, `is_state_attr`,
       `has_value`, `state_with_unit` with the registry's display
@@ -380,7 +383,7 @@ ids, addresses, names and coordinates replaced with fake ones
       from `scripts/vectors/template_functions.py` (Europe/London at the
       2026 spring-forward). Not yet: HA's other functions (areas, devices,
       floors, labels, entities, `expand`, `closest`, `distance`,
-      translations, regex, JSON, crypto, base64, collections, strings,
+      translations, regex, JSON encoding, crypto, base64, collections, strings,
       issues, config entries, functional, `version`), week and ordinal ISO
       dates, and Jinja's `namespace`, `attr`, `indent` and `format`, which
       fail with "not supported yet" instead of rendering; re-rendering on
@@ -875,7 +878,7 @@ integration items below for users.
 - Remote access, SwitchBot webhooks
 - Jinja templates beyond the first slices: HA's other functions, filters
   and tests (areas, devices, floors, labels, entities, `expand`,
-  `closest`, `distance`, translations, regex, JSON, crypto, base64,
+  `closest`, `distance`, translations, regex, JSON encoding, crypto, base64,
   collections, strings, issues, config entries, functional, `version`),
   re-rendering `render_template` subscriptions on state and time changes
   (the template trigger's tracker does this for automations), templates

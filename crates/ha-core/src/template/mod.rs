@@ -24,6 +24,9 @@
 //!   didn't (`jinja.rs`: `'abc' is even` and `none | join` raise, `1 == 1.0`,
 //!   an undefined value warns when printed or iterated). Every one is
 //!   checked against HA over values of every kind (`vectors/kept.json`).
+//! - **JSON input.** `from_json` follows HA's `extensions/serialization.py`.
+//!   Decoding uses serde_json's nesting limit and charges a fuel unit per
+//!   byte before allocating. Invalid JSON uses the optional default.
 //! - **Compiling once.** A [`Template`] compiles on first use with the
 //!   strictness asked for then, and keeps it, as HA's `_ensure_compiled`
 //!   does; compile errors are not kept, so the next use tries again.
@@ -62,7 +65,7 @@
 //!
 //! Not here yet: **HA's other functions, filters and tests** (areas,
 //! devices, floors, labels, entities, `expand`, `closest`, `distance`,
-//! translations, regex, JSON, crypto, base64, collections, strings,
+//! translations, regex, JSON encoding, crypto, base64, collections, strings,
 //! issues, config entries, `iif` and the other functional ones,
 //! `version`: every name in [`names`] that hars doesn't serve), and
 //! Jinja's `namespace`, `attr`, `indent`, `format`, `pprint`, `truncate`,
