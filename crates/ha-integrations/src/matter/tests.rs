@@ -26,9 +26,9 @@ async fn cluster_discovery_matches_ha_and_removal_detaches_adapters() {
         ),
         (
             "light",
-            json!({"1/29/0":[{"0":257}],"1/6/0":true,"1/8/0":150}),
+            json!({"1/29/0":[{"0":257}],"1/6/0":true,"1/8/0":254,"0/40/2":4107,"0/40/4":8475,"0/40/8":"v1.0","0/40/10":"v1.0"}),
             "turn_on",
-            json!({"brightness":180}),
+            json!({"brightness":1,"transition":2}),
             "MoveToLevelWithOnOff",
         ),
         ("sensor", json!({"1/1026/0":2100}), "", json!({}), ""),
@@ -123,10 +123,19 @@ async fn cluster_discovery_matches_ha_and_removal_detaches_adapters() {
                 service: service.into(),
                 data: data.as_object().unwrap().clone(),
             };
+            if domain == "fan" {
+                nodes
+                    .event(json!({"event":"attribute_updated","data":[7,"1/514/3",0]}))
+                    .unwrap();
+                let mut on = call.clone();
+                on.service = "turn_on".into();
+                assert_eq!(nodes.command(on).unwrap()["args"]["value"], 30);
+            }
             let request = nodes.command(call).unwrap();
             let args = &request["args"];
             if domain == "light" {
                 assert_eq!(args["payload"]["level"], expected["level"]);
+                assert_eq!(args["payload"]["transitionTime"], 0);
                 assert_eq!(
                     hass.states().get(&id).unwrap().attributes["brightness"],
                     expected["brightness"]

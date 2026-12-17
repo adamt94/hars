@@ -2,8 +2,8 @@
   "manual": {
     "url": "ws://localhost:5580/ws"
   },
-  "brightness": 150,
-  "level": 180,
+  "brightness": 255,
+  "level": 2,
   "reports": {
     "lock": [
       "unlocked",

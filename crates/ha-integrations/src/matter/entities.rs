@@ -9,6 +9,8 @@ type Path = (u32, u32);
 #[derive(Default)]
 struct Endpoint {
     bridge: Option<u16>,
+    last_speed: Option<u64>,
+    transitions_disabled: bool,
     attrs: HashMap<Path, Value>,
     entities: Vec<Entity>,
 }
@@ -97,6 +99,7 @@ impl<'a> Nodes<'a> {
                     | (8, 0 | 2 | 3 | 17)
                     | (29, 0 | 3)
                     | (40 | 57, 1 | 3 | 5 | 10 | 14 | 17)
+                    | (40, 2 | 4 | 8)
                     | (69, 0)
                     | (80, 2 | 3)
                     | (84, 0 | 1)
@@ -150,6 +153,13 @@ impl<'a> Nodes<'a> {
                     endpoint.attrs.extend(info.clone());
                 }
             }
+            endpoint.transitions_disabled = endpoint.bridge.is_none() && root.blocked_firmware();
+            endpoint.last_speed = self
+                .nodes
+                .get(&id)
+                .and_then(|n| n.endpoints.get(&ep))
+                .and_then(|e| e.last_speed);
+            endpoint.remember_speed();
             let device = self.device(id, endpoint.bridge);
             let (info, cluster) = if endpoint.bridge.is_some() {
                 (&*endpoint, 57)
@@ -265,6 +275,9 @@ impl<'a> Nodes<'a> {
                     return Ok(());
                 };
                 *value = data[2].take();
+                if matches!(p, (514, 3) | (6, 0)) {
+                    endpoint.remember_speed();
+                }
                 for e in &endpoint.entities {
                     if e.primary.0 == p.0
                         || (e.domain == "fan" && p == (6, 0))
@@ -300,6 +313,48 @@ impl<'a> Nodes<'a> {
 
 type Spec = (&'static str, &'static str, Path, &'static str);
 impl Endpoint {
+    fn remember_speed(&mut self) {
+        if self.val(6, 0) != false
+            && let Some(n) = self.val(514, 3).as_u64().filter(|v| *v != 0)
+        {
+            self.last_speed = Some(n);
+        }
+    }
+
+    // components/matter/light.py TRANSITION_BLOCKLIST, checked only for
+    // native devices, never against a bridge's firmware.
+    fn blocked_firmware(&self) -> bool {
+        const BLOCKED: &[(u64, u64, &str, &str)] = &[
+            (4107, 8475, "v1.0", "v1.0"),
+            (4107, 8550, "v1.0", "v1.0"),
+            (4107, 8551, "v1.0", "v1.0"),
+            (4107, 8571, "v1.0", "v1.0"),
+            (4107, 8656, "v1.0", "v1.0"),
+            (4448, 36866, "V1", "V1.0.0.5"),
+            (4456, 1011, "1.0.0", "2.00.00"),
+            (4488, 260, "1.0", "1.0.0"),
+            (4488, 514, "1.0", "1.0.0"),
+            (4921, 42, "1.0", "1.01.060"),
+            (4921, 43, "1.0", "1.01.060"),
+            (4999, 24875, "1.0", "27.0"),
+            (4999, 25057, "1.0", "27.0"),
+            (5009, 514, "1.0", "1.0.0"),
+            (5010, 769, "3.0", "1.0.0"),
+            (5130, 544, "v0.4", "6.7.196e9d4e08-14"),
+            (5127, 4232, "ver_0.1", "v1.00.51"),
+            (5245, 1412, "1.0", "1.0.21"),
+        ];
+        let (Some(vendor), Some(product), Some(hw), Some(sw)) = (
+            self.val(40, 2).as_u64(),
+            self.val(40, 4).as_u64(),
+            self.val(40, 8).as_str(),
+            self.val(40, 10).as_str(),
+        ) else {
+            return false;
+        };
+        BLOCKED.contains(&(vendor, product, hw, sw))
+    }
+
     fn val(&self, c: u32, a: u32) -> &Value {
         self.attrs.get(&(c, a)).unwrap_or(&Value::Null)
     }
@@ -621,11 +676,14 @@ impl Endpoint {
                 let (min, span) = self.levels();
                 let level =
                     (span * d.get("brightness")?.as_f64()? / 255. + min).round_ties_even() as u8;
-                let transition = (d
-                    .get("transition")
-                    .and_then(Value::as_f64)
-                    .unwrap_or_default()
-                    * 10.) as u16;
+                let transition = if self.transitions_disabled {
+                    0
+                } else {
+                    (d.get("transition")
+                        .and_then(Value::as_f64)
+                        .unwrap_or_default()
+                        * 10.) as u16
+                };
                 cmd(
                     8,
                     "MoveToLevelWithOnOff",
@@ -669,7 +727,7 @@ impl Endpoint {
                 json!(
                     d.get("percentage")
                         .and_then(Value::as_u64)
-                        .or_else(|| self.val(514, 3).as_u64().filter(|v| *v != 0))
+                        .or(self.last_speed)
                         .unwrap_or(50)
                 ),
             ),

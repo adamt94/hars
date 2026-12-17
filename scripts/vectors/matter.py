@@ -46,7 +46,7 @@ def reports():
 
 
 print(json.dumps({"manual":get_manual_schema({})({}),
-                  "brightness": round(renormalize(150,(1,254),(0,255))),
-                  "level": round(renormalize(180,(0,255),(1,254))),
+                  "brightness": round(renormalize(254,(1,254),(0,255))),
+                  "level": round(renormalize(1,(0,255),(1,254))),
                   "reports": reports(), "child":vector("sensor",cases["sensor"],True),
                   "ids":{d:vector(d,k) for d,k in cases.items()}},indent=2))
