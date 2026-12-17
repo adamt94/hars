@@ -7469,6 +7469,54 @@
   }
  },
  {
+  "template": "{{ '\u001c1' | ordinal }}",
+  "strict": false,
+  "error": "ValueError: invalid literal for int() with base 10: '\\x1c1'",
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ '\u001c1' | ordinal }}",
+  "strict": true,
+  "error": "ValueError: invalid literal for int() with base 10: '\\x1c1'",
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ '\u001f2' | ordinal }}",
+  "strict": false,
+  "error": "ValueError: invalid literal for int() with base 10: '\\x1f2'",
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ '\u001f2' | ordinal }}",
+  "strict": true,
+  "error": "ValueError: invalid literal for int() with base 10: '\\x1f2'",
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
   "template": "{{ 1.0 | ordinal }}",
   "strict": false,
   "error": "ValueError: invalid literal for int() with base 10: '.0'",

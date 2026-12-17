@@ -309,6 +309,8 @@ TEMPLATES = [
     "{{ [0,1,2,3,4,10,11,12,13,14,21,22,23,31,101,111,112,113] | map('ordinal') | join(', ') }}",
     "{{ '01' | ordinal }} {{ '-2' | ordinal }} {{ '١٣' | ordinal }}",
     "{{ 'round 21' | ordinal }}",
+    "{{ '\x1c1' | ordinal }}",
+    "{{ '\x1f2' | ordinal }}",
     "{{ 1.0 | ordinal }}",
     "{{ 'first' | ordinal }}",
     "{{ '' | ordinal }}",

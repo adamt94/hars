@@ -352,8 +352,9 @@ fn ordinal(state: &State, args: Rest<ValueOrKwargs>) -> Result<Value, Error> {
     }
     let parse = |s: &str| -> Result<i128, Error> {
         match num::py_int(s, 10) {
-            Ok(n) => Ok(n),
-            Err(_) => Err(py_error(format!(
+            // int() rejects ASCII separators that str.strip() accepts.
+            Ok(n) if !s.contains(['\x1c', '\x1d', '\x1e', '\x1f']) => Ok(n),
+            _ => Err(py_error(format!(
                 "ValueError: invalid literal for int() with base 10: {}",
                 repr(state, &Value::from(s))?
             ))),
