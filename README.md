@@ -22,6 +22,7 @@ to choose a message based on a sensor reading.
 - Use MQTT buttons and scenes, choose a device mode with a select, or set a number from a dashboard or automation.
 - Import supported **Tuya** devices from Home Assistant.
 - Get local weather, sunrise and sunset times, and see who’s home.
+- Format dates in reminders with `{{ now().day | ordinal }}` for days like “1st” and “23rd”.
 
 [Check your devices and supported features](docs/INTEGRATIONS.md) before
 switching. hars doesn’t support HACS, remote access, scripts, blueprints

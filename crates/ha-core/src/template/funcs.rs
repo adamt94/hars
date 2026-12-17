@@ -355,6 +355,48 @@ fn is_number(state: &State, args: &[Value]) -> Result<bool, Error> {
     Ok(to_float(state, &value.expect("required"))?.is_some_and(f64::is_finite))
 }
 
+/// HA's `extensions/string.py` uses the last two characters of str(value)
+/// for the teens exception, preserving leading zeroes in the output.
+fn ordinal(state: &State, args: Rest<ValueOrKwargs>) -> Result<Value, Error> {
+    let mut args = values(args);
+    if args.len() != 1 {
+        // Python counts the bound method's self in arity errors.
+        args.insert(0, Value::from(()));
+        bind("StringExtension.ordinal", ["self", "value"], 2, &args)?;
+    }
+    let value = args.last().expect("filter input");
+    let mut shown = text_again(state, value)?;
+    if value.is_undefined() {
+        // HA calls str a second time before attempting the conversion.
+        text(state, value)?;
+    }
+    let parse = |s: &str| -> Result<i128, Error> {
+        match num::py_int(s, 10) {
+            // int() rejects ASCII separators that str.strip() accepts.
+            Ok(n) if !s.contains(['\x1c', '\x1d', '\x1e', '\x1f']) => Ok(n),
+            _ => Err(py_error(format!(
+                "ValueError: invalid literal for int() with base 10: {}",
+                repr(state, &Value::from(s))?
+            ))),
+        }
+    };
+    let mut chars = shown.char_indices().rev();
+    let last = chars.next().map_or(0, |(i, _)| i);
+    let start = chars.next().map_or(0, |(i, _)| i);
+    let suffix = if (11..=13).contains(&parse(&shown[start..])?.rem_euclid(100)) {
+        "th"
+    } else {
+        match parse(&shown[last..])? {
+            1 => "st",
+            2 => "nd",
+            3 => "rd",
+            _ => "th",
+        }
+    };
+    shown.push_str(suffix);
+    Ok(Value::from(shown))
+}
+
 fn add_type_casts(env: &mut Environment<'static>) {
     let float = |state: &State, args: Rest<ValueOrKwargs>| forgiving_float(state, &values(args));
     env.add_function("float", float);
@@ -370,6 +412,7 @@ fn add_type_casts(env: &mut Environment<'static>) {
     env.add_function("is_number", number);
     env.add_filter("is_number", number);
     env.add_test("is_number", number);
+    env.add_filter("ordinal", ordinal);
     env.add_test("string_like", |v: &Value| v.kind() == ValueKind::String);
 }
 

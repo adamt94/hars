@@ -328,6 +328,9 @@ weather entity (`weather.forecast_home` on a new install), the hourly and
 daily forecasts that the weather card
 shows, and the `weather.get_forecasts` service.
 
+To include the day in a daily forecast notification, use
+`{{ now().day | ordinal }}` in its message. The suffix is English.
+
 Not yet: a change of the forecast's settings from the UI.
 
 ### MQTT
