@@ -8,6 +8,7 @@ use std::collections::HashMap;
 type Path = (u32, u32);
 #[derive(Default)]
 struct Endpoint {
+    bridge: Option<u16>,
     attrs: HashMap<Path, Value>,
     entities: Vec<Entity>,
 }
@@ -43,12 +44,41 @@ impl<'a> Nodes<'a> {
             nodes: HashMap::new(),
         }
     }
+    fn device(&self, id: u64, bridge: Option<u16>) -> String {
+        let suffix = bridge
+            .map(|n| n.to_string())
+            .unwrap_or_else(|| "MatterNodeDevice".into());
+        format!("{:016X}-{id:016X}-{suffix}", self.fabric)
+    }
+
+    // A composed device can have several endpoints. Retire its device row
+    // only after the last endpoint has gone.
+    fn retire(&self, id: u64, ep: u16, old: Endpoint) {
+        let current = self.nodes.get(&id);
+        for e in old.entities {
+            if !current
+                .and_then(|node| node.endpoints.get(&ep))
+                .is_some_and(|new| new.entities.iter().any(|n| n.uid == e.uid))
+            {
+                self.entry.store.remove_entity(&self.entry.id, &e.uid);
+            }
+        }
+        if !current.is_some_and(|node| {
+            node.endpoints
+                .values()
+                .any(|e| e.bridge == old.bridge && !e.entities.is_empty())
+        }) {
+            self.entry.store.remove_device(
+                &self.entry.id,
+                &format!("deviceid_{}", self.device(id, old.bridge)),
+            );
+        }
+    }
+
     fn remove(&mut self, id: u64) {
         if let Some(old) = self.nodes.remove(&id) {
-            for ep in old.endpoints.values() {
-                for e in &ep.entities {
-                    self.entry.store.remove_entity(&self.entry.id, &e.uid)
-                }
+            for (ep, endpoint) in old.endpoints {
+                self.retire(id, ep, endpoint)
             }
         }
     }
@@ -61,23 +91,21 @@ impl<'a> Nodes<'a> {
         for (key, value) in data["attributes"].as_object_mut().ok_or(OFFLINE)? {
             let Some((ep, p)) = path(key) else { continue };
             if matches!(
-                p.0,
-                3 | 6
-                    | 8
-                    | 29
-                    | 40
-                    | 57
-                    | 80
-                    | 84
-                    | 97
-                    | 257
-                    | 258
-                    | 513
-                    | 514
-                    | 1026
-                    | 1029
-                    | 1030
-                    | 69
+                p,
+                (3, 1)
+                    | (6, 0)
+                    | (8, 0 | 2 | 3 | 17)
+                    | (29, 0 | 3)
+                    | (40 | 57, 1 | 3 | 5 | 10 | 14 | 17)
+                    | (69, 0)
+                    | (80, 2 | 3)
+                    | (84, 0 | 1)
+                    | (97, 4)
+                    | (257, 0)
+                    | (258, 0 | 10 | 14)
+                    | (513, 0 | 17 | 18 | 28)
+                    | (514, 0 | 2 | 3)
+                    | (1026 | 1029 | 1030, 0)
             ) {
                 node.endpoints
                     .entry(ep)
@@ -87,15 +115,43 @@ impl<'a> Nodes<'a> {
             }
         }
         let root = node.endpoints.remove(&0).unwrap_or_default();
+        // Descriptor.PartsList on an aggregator lists all its bridged
+        // devices, while on a composed device it lists child endpoints.
+        let mut parents = HashMap::new();
+        let mut bridges = HashMap::new();
+        for (&ep, endpoint) in &node.endpoints {
+            if endpoint.has_type(0x13) || endpoint.has(57, 17) {
+                bridges.insert(
+                    ep,
+                    endpoint
+                        .attrs
+                        .iter()
+                        .filter(|((c, _), _)| *c == 57)
+                        .map(|(p, v)| (*p, v.clone()))
+                        .collect::<HashMap<_, _>>(),
+                );
+                if !endpoint.has_type(0x0e)
+                    && let Some(parts) = endpoint.val(29, 3).as_array()
+                {
+                    for part in parts
+                        .iter()
+                        .filter_map(|p| p.as_u64().and_then(|n| u16::try_from(n).ok()))
+                    {
+                        parents.insert(part, ep);
+                    }
+                }
+            }
+        }
         for (&ep, endpoint) in &mut node.endpoints {
-            let bridged = endpoint.has_type(0x13) || endpoint.has(57, 17);
-            let suffix = if bridged {
-                ep.to_string()
-            } else {
-                "MatterNodeDevice".into()
-            };
-            let device = format!("{:016X}-{id:016X}-{suffix}", self.fabric);
-            let (info, cluster) = if bridged {
+            let owner = parents.get(&ep).copied().unwrap_or(ep);
+            if let Some(info) = bridges.get(&owner) {
+                endpoint.bridge = Some(owner);
+                if owner != ep {
+                    endpoint.attrs.extend(info.clone());
+                }
+            }
+            let device = self.device(id, endpoint.bridge);
+            let (info, cluster) = if endpoint.bridge.is_some() {
                 (&*endpoint, 57)
             } else {
                 (&root, 40)
@@ -154,16 +210,8 @@ impl<'a> Nodes<'a> {
             }
         }
         if let Some(old) = self.nodes.insert(id, node) {
-            for (&ep, endpoint) in &old.endpoints {
-                for e in &endpoint.entities {
-                    if !self.nodes[&id]
-                        .endpoints
-                        .get(&ep)
-                        .is_some_and(|new| new.entities.iter().any(|n| n.uid == e.uid))
-                    {
-                        self.entry.store.remove_entity(&self.entry.id, &e.uid)
-                    }
-                }
+            for (ep, endpoint) in old.endpoints {
+                self.retire(id, ep, endpoint)
             }
         }
         Ok(())
@@ -174,6 +222,25 @@ impl<'a> Nodes<'a> {
         match msg["event"].as_str() {
             Some("node_added" | "node_updated") => self.add(data)?,
             Some("node_removed") => self.remove(data.as_u64().ok_or(OFFLINE)?),
+            Some("endpoint_removed") => {
+                let id = data["node_id"].as_u64().ok_or(OFFLINE)?;
+                let ep = u16::try_from(data["endpoint_id"].as_u64().ok_or(OFFLINE)?)
+                    .map_err(|_| OFFLINE)?;
+                if let Some(node) = self.nodes.get_mut(&id) {
+                    let removed: Vec<_> = node
+                        .endpoints
+                        .iter_mut()
+                        .filter(|(key, e)| **key == ep || e.bridge == Some(ep))
+                        .map(|(&key, e)| (key, std::mem::take(e)))
+                        .collect();
+                    for (key, _) in &removed {
+                        node.endpoints.remove(key);
+                    }
+                    for (key, endpoint) in removed {
+                        self.retire(id, key, endpoint)
+                    }
+                }
+            }
             Some("attribute_updated") => {
                 let id = data[0].as_u64().ok_or(OFFLINE)?;
                 let Some((ep, p)) = data[1].as_str().and_then(path) else {
@@ -182,6 +249,15 @@ impl<'a> Nodes<'a> {
                 let Some(node) = self.nodes.get_mut(&id) else {
                     return Ok(());
                 };
+                if p == (57, 17) {
+                    for child in node.endpoints.values_mut().filter(|e| e.bridge == Some(ep)) {
+                        child.attrs.insert(p, data[2].clone());
+                        for e in &child.entities {
+                            child.publish(self.entry, e, node.available)?
+                        }
+                    }
+                    return Ok(());
+                }
                 let Some(endpoint) = node.endpoints.get_mut(&ep) else {
                     return Ok(());
                 };
@@ -191,7 +267,7 @@ impl<'a> Nodes<'a> {
                 *value = data[2].take();
                 for e in &endpoint.entities {
                     if e.primary.0 == p.0
-                        || p == (57, 17)
+                        || (e.domain == "fan" && p == (6, 0))
                         || (e.domain == "light" && p.0 == 8)
                         || (e.domain == "vacuum" && p.0 == 97)
                     {
@@ -199,7 +275,7 @@ impl<'a> Nodes<'a> {
                     }
                 }
             }
-            Some("server_shutdown" | "endpoint_added" | "endpoint_removed") => return Err(OFFLINE),
+            Some("server_shutdown" | "endpoint_added") => return Err(OFFLINE),
             _ => (),
         }
         Ok(())
@@ -383,6 +459,21 @@ impl Endpoint {
         p.device_class = Some(class.into());
     }
 
+    // components/matter/light.py normalizes device levels in both directions.
+    fn levels(&self) -> (f64, f64) {
+        let min = self
+            .val(8, 2)
+            .as_f64()
+            .filter(|n| *n > 0. && *n < 254.)
+            .unwrap_or(1.);
+        let max = self
+            .val(8, 3)
+            .as_f64()
+            .filter(|n| *n > min && *n <= 254.)
+            .unwrap_or(254.);
+        (min, max - min)
+    }
+
     fn publish(&self, entry: &Entry, e: &Entity, available: bool) -> Result<()> {
         let (c, a) = e.primary;
         let v = self.val(c, a);
@@ -411,7 +502,11 @@ impl Endpoint {
                     if e.domain == "light" && v == true {
                         if let Some(level) = self.val(8, 0).as_u64() {
                             attrs.insert("color_mode".into(), json!("brightness"));
-                            attrs.insert("brightness".into(), json!(level.min(254)));
+                            let (min, span) = self.levels();
+                            let brightness = (255. * (level as f64 - min) / span)
+                                .round_ties_even()
+                                .clamp(0., 255.) as u8;
+                            attrs.insert("brightness".into(), json!(brightness));
                         } else {
                             attrs.insert("color_mode".into(), json!("onoff"));
                         }
@@ -420,8 +515,8 @@ impl Endpoint {
                 }
                 "lock" => match v.as_u64() {
                     Some(1) => "locked",
-                    Some(2) => "unlocked",
-                    Some(0) => "jammed",
+                    Some(0 | 2) => "unlocked",
+                    Some(3) => "open",
                     _ => "unknown",
                 }
                 .into(),
@@ -433,8 +528,16 @@ impl Endpoint {
                     .unwrap_or("unknown")
                     .into(),
                 "fan" => {
-                    attrs.insert("percentage".into(), self.val(514, 3).clone());
-                    if v == 0 { "off" } else { "on" }.into()
+                    let off = v == 0 || self.val(6, 0) == false;
+                    attrs.insert(
+                        "percentage".into(),
+                        if off {
+                            json!(0)
+                        } else {
+                            self.val(514, 3).clone()
+                        },
+                    );
+                    if off { "off" } else { "on" }.into()
                 }
                 "cover" => {
                     let pos = self.val(258, 14).as_u64().map(|p| 100 - p.min(10000) / 100);
@@ -514,11 +617,21 @@ impl Endpoint {
         };
         let d = call.data;
         Some(match (call.domain.as_str(), call.service.as_str()) {
-            ("light", "turn_on") if d.contains_key("brightness") => cmd(
-                8,
-                "MoveToLevelWithOnOff",
-                json!({"level":d.get("brightness")?.as_u64()?.min(254),"transitionTime":0,"optionsMask":0,"optionsOverride":0}),
-            ),
+            ("light", "turn_on") if d.contains_key("brightness") => {
+                let (min, span) = self.levels();
+                let level =
+                    (span * d.get("brightness")?.as_f64()? / 255. + min).round_ties_even() as u8;
+                let transition = (d
+                    .get("transition")
+                    .and_then(Value::as_f64)
+                    .unwrap_or_default()
+                    * 10.) as u16;
+                cmd(
+                    8,
+                    "MoveToLevelWithOnOff",
+                    json!({"level":level,"transitionTime":transition,"optionsMask":0,"optionsOverride":0}),
+                )
+            }
             ("light" | "switch", "turn_on") => cmd(6, "On", json!({})),
             ("light" | "switch", "turn_off") => cmd(6, "Off", json!({})),
             ("button", "press") => cmd(3, "Identify", json!({"identifyTime":15})),
@@ -549,11 +662,16 @@ impl Endpoint {
                     .find(|(s, _)| Some(*s) == d.get("option").and_then(Value::as_str))?;
                 cmd(80, "ChangeToMode", json!({"newMode":n}))
             }
-            ("fan", "turn_off") => write(514, 2, json!(0)),
+            ("fan", "turn_off") => write(514, 0, json!(0)),
             ("fan", "turn_on" | "set_percentage") => write(
                 514,
                 2,
-                json!(d.get("percentage").and_then(Value::as_u64).unwrap_or(100)),
+                json!(
+                    d.get("percentage")
+                        .and_then(Value::as_u64)
+                        .or_else(|| self.val(514, 3).as_u64().filter(|v| *v != 0))
+                        .unwrap_or(50)
+                ),
             ),
             ("climate", "set_hvac_mode") => write(
                 513,

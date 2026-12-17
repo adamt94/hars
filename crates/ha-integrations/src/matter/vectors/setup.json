@@ -2,6 +2,21 @@
   "manual": {
     "url": "ws://localhost:5580/ws"
   },
+  "brightness": 150,
+  "level": 180,
+  "reports": {
+    "lock": [
+      "unlocked",
+      "locked",
+      "unlocked",
+      "open"
+    ],
+    "fan": [
+      "off",
+      0
+    ]
+  },
+  "child": "000000000000002A-0000000000000007-2-1-TemperatureSensor-1026-0",
   "ids": {
     "switch": "000000000000002A-0000000000000007-MatterNodeDevice-1-MatterPlug-6-0",
     "light": "000000000000002A-0000000000000007-MatterNodeDevice-1-MatterLight-6-0",

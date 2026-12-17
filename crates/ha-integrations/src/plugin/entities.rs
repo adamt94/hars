@@ -130,6 +130,21 @@ impl PluginEntityStore {
             .and_then(|e| e.entities.remove(unique_id))
         {
             self.deactivate_entity(&reg, self.components.hass());
+            if let Some(registry) = self.components.registry() {
+                registry.remove_entity(reg.entity_id.as_str());
+            }
+        }
+    }
+
+    pub(crate) fn remove_device(&self, entry_id: &str, identifier: &str) {
+        if let Some(device) = self
+            .entries
+            .lock()
+            .get_mut(entry_id)
+            .and_then(|entry| entry.devices.remove(identifier))
+            && let Some(registry) = self.components.registry()
+        {
+            registry.remove_device_entry(&device, entry_id);
         }
     }
 

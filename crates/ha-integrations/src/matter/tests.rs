@@ -50,10 +50,10 @@ async fn cluster_discovery_matches_ha_and_removal_detaches_adapters() {
         ),
         (
             "fan",
-            json!({"1/514/0":1,"1/514/2":30,"1/514/3":30}),
+            json!({"1/6/0":true,"1/514/0":1,"1/514/2":30,"1/514/3":30}),
             "turn_off",
             json!({}),
-            "1/514/2",
+            "1/514/0",
         ),
         (
             "lock",
@@ -94,6 +94,27 @@ async fn cluster_discovery_matches_ha_and_removal_detaches_adapters() {
             .unwrap_or_else(|| panic!("{domain}"));
         let id = ha_core::EntityId::parse(&row.entity_id).unwrap();
         assert!(hass.states().get(&id).is_some(), "{domain}");
+        if domain == "lock" {
+            for raw in 0..4 {
+                nodes
+                    .event(json!({"event":"attribute_updated","data":[7,"1/257/0",raw]}))
+                    .unwrap();
+                assert_eq!(
+                    expected["reports"]["lock"][raw],
+                    hass.states().get(&id).unwrap().state.as_str()
+                );
+            }
+        }
+        if domain == "fan" {
+            nodes
+                .event(json!({"event":"attribute_updated","data":[7,"1/6/0",false]}))
+                .unwrap();
+            let state = hass.states().get(&id).unwrap();
+            assert_eq!(
+                expected["reports"]["fan"],
+                json!([state.state.as_str(), state.attributes["percentage"]])
+            );
+        }
         if !service.is_empty() {
             let call = EntityCallParams {
                 entry_id: "test".into(),
@@ -104,6 +125,13 @@ async fn cluster_discovery_matches_ha_and_removal_detaches_adapters() {
             };
             let request = nodes.command(call).unwrap();
             let args = &request["args"];
+            if domain == "light" {
+                assert_eq!(args["payload"]["level"], expected["level"]);
+                assert_eq!(
+                    hass.states().get(&id).unwrap().attributes["brightness"],
+                    expected["brightness"]
+                );
+            }
             assert_eq!(
                 args.get("command_name").unwrap_or(&args["attribute_path"]),
                 command
@@ -113,5 +141,31 @@ async fn cluster_discovery_matches_ha_and_removal_detaches_adapters() {
             .event(json!({"event":"node_removed","data":7}))
             .unwrap();
         assert!(hass.states().get(&id).is_none());
+        assert!(registry.snapshot().entities.is_empty());
+        assert!(registry.snapshot().devices.is_empty());
     }
+    nodes
+        .add(json!({"node_id":7,"available":true,"attributes":{
+            "3/29/0":[{"0":14}],"3/29/3":[1,2],"2/29/0":[{"0":19}],"2/29/3":[1],
+            "2/57/5":"Bridge child","2/57/17":true,"1/1026/0":2200
+        }}))
+        .unwrap();
+    assert_eq!(
+        registry.snapshot().entities[0].unique_id.as_ref(),
+        Some(&expected["child"])
+    );
+    nodes
+        .event(json!({"event":"attribute_updated","data":[7,"2/57/17",false]}))
+        .unwrap();
+    let id = ha_core::EntityId::parse("sensor.bridge_child_temperature").unwrap();
+    assert_eq!(
+        hass.states().get(&id).unwrap().state.as_str(),
+        "unavailable"
+    );
+    nodes
+        .event(json!({"event":"endpoint_removed","data":{"node_id":7,"endpoint_id":2}}))
+        .unwrap();
+    assert!(hass.states().get(&id).is_none());
+    assert!(registry.snapshot().devices.is_empty());
+    assert!(registry.snapshot().entities.is_empty());
 }
