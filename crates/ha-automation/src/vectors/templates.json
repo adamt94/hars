@@ -1,6 +1,67 @@
 {
  "start": "2026-11-10T16:00:00+00:00",
  "time_zone": "Europe/London",
+ "delays": [
+  {
+   "value": 2.0000005,
+   "micros": 2000001
+  },
+  {
+   "value": "1_0:00",
+   "micros": 36000000000
+  },
+  {
+   "value": {
+    "milliseconds": "1_000"
+   },
+   "micros": 1000000
+  },
+  {
+   "value": "00:01:02.75",
+   "micros": 62750000
+  },
+  {
+   "value": {
+    "minutes": 1,
+    "seconds": 2.5e-06
+   },
+   "micros": 60000002
+  },
+  {
+   "value": "00:01:00.0000025",
+   "micros": 60000002
+  },
+  {
+   "value": {
+    "milliseconds": 0.001,
+    "seconds": 4.999999999999999e-07
+   },
+   "micros": 1
+  },
+  {
+   "value": {
+    "minutes": 1,
+    "seconds": -5
+   },
+   "micros": 55000000
+  },
+  {
+   "value": "-00:01",
+   "micros": null
+  },
+  {
+   "value": "1.5:00",
+   "micros": null
+  },
+  {
+   "value": {},
+   "micros": null
+  },
+  {
+   "value": "1__0",
+   "micros": null
+  }
+ ],
  "scenarios": [
   {
    "name": "alert_numeric_state",
@@ -434,6 +495,260 @@
       "name": "Hot lounge, window closed",
       "entity_id": "automation.hot_lounge_window_closed",
       "source": "state of sensor.lounge_temperature"
+     }
+    }
+   ]
+  },
+  {
+   "name": "fixed_delays",
+   "doc": "A restart cancels a pending delay. A single run ignores a second trigger while waiting.",
+   "states": [
+    {
+     "op": "set",
+     "entity_id": "sensor.lounge_temperature",
+     "state": "22",
+     "attributes": {
+      "friendly_name": "Lounge Temperature",
+      "unit_of_measurement": "°C"
+     }
+    },
+    {
+     "op": "set",
+     "entity_id": "sensor.lounge_humidity",
+     "state": "48",
+     "attributes": {
+      "friendly_name": "Lounge Humidity",
+      "unit_of_measurement": "%"
+     }
+    },
+    {
+     "op": "set",
+     "entity_id": "binary_sensor.lounge_window",
+     "state": "off",
+     "attributes": {
+      "friendly_name": "Lounge Window"
+     }
+    },
+    {
+     "op": "set",
+     "entity_id": "light.lounge",
+     "state": "off",
+     "attributes": {
+      "friendly_name": "Lounge"
+     }
+    },
+    {
+     "op": "set",
+     "entity_id": "light.hall",
+     "state": "off",
+     "attributes": {
+      "friendly_name": "Hall"
+     }
+    }
+   ],
+   "automations": [
+    {
+     "id": "pause_single",
+     "alias": "Pause single",
+     "mode": "single",
+     "triggers": [
+      {
+       "trigger": "state",
+       "entity_id": "sensor.lounge_temperature"
+      }
+     ],
+     "actions": [
+      {
+       "delay": 0
+      },
+      {
+       "delay": "1_0:00",
+       "enabled": "off"
+      },
+      {
+       "note": "Editor note",
+       "continue_on_error": false,
+       "delay": 2
+      },
+      {
+       "action": "notify.mobile_app_phone",
+       "data": {
+        "message": "single {{ trigger.to_state.state }}"
+       }
+      },
+      {
+       "delay": "00:00:01"
+      },
+      {
+       "delay": {
+        "milliseconds": "1_000"
+       },
+       "enabled": 1
+      },
+      {
+       "action": "notify.mobile_app_phone",
+       "data": {
+        "message": "single done"
+       }
+      }
+     ]
+    },
+    {
+     "id": "pause_restart",
+     "alias": "Pause restart",
+     "mode": "restart",
+     "triggers": [
+      {
+       "trigger": "state",
+       "entity_id": "sensor.lounge_temperature"
+      }
+     ],
+     "actions": [
+      {
+       "delay": 0
+      },
+      {
+       "delay": "1_0:00",
+       "enabled": "off"
+      },
+      {
+       "note": "Editor note",
+       "continue_on_error": false,
+       "delay": 2
+      },
+      {
+       "action": "notify.mobile_app_phone",
+       "data": {
+        "message": "restart {{ trigger.to_state.state }}"
+       }
+      },
+      {
+       "delay": "00:00:01"
+      },
+      {
+       "delay": {
+        "milliseconds": "1_000"
+       },
+       "enabled": 1
+      },
+      {
+       "action": "notify.mobile_app_phone",
+       "data": {
+        "message": "restart done"
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "op": "set",
+     "entity_id": "sensor.lounge_temperature",
+     "state": "26",
+     "attributes": {
+      "friendly_name": "Lounge Temperature",
+      "unit_of_measurement": "°C"
+     }
+    },
+    {
+     "op": "wait",
+     "s": 1
+    },
+    {
+     "op": "set",
+     "entity_id": "sensor.lounge_temperature",
+     "state": "27",
+     "attributes": {
+      "friendly_name": "Lounge Temperature",
+      "unit_of_measurement": "°C"
+     }
+    },
+    {
+     "op": "wait",
+     "s": 6
+    }
+   ],
+   "expected": [
+    {
+     "t": "2026-11-10T16:00:00+00:00",
+     "kind": "automation",
+     "entity_id": "automation.pause_restart",
+     "state": "on"
+    },
+    {
+     "t": "2026-11-10T16:00:00+00:00",
+     "kind": "automation",
+     "entity_id": "automation.pause_single",
+     "state": "on"
+    },
+    {
+     "t": "2026-11-10T16:00:00+00:00",
+     "kind": "triggered",
+     "data": {
+      "name": "Pause restart",
+      "entity_id": "automation.pause_restart",
+      "source": "state of sensor.lounge_temperature"
+     }
+    },
+    {
+     "t": "2026-11-10T16:00:00+00:00",
+     "kind": "triggered",
+     "data": {
+      "name": "Pause single",
+      "entity_id": "automation.pause_single",
+      "source": "state of sensor.lounge_temperature"
+     }
+    },
+    {
+     "t": "2026-11-10T16:00:01+00:00",
+     "kind": "log",
+     "level": "WARNING",
+     "logger": "homeassistant.components.automation.pause_single",
+     "msg": "Pause single: Already running"
+    },
+    {
+     "t": "2026-11-10T16:00:01+00:00",
+     "kind": "triggered",
+     "data": {
+      "name": "Pause restart",
+      "entity_id": "automation.pause_restart",
+      "source": "state of sensor.lounge_temperature"
+     }
+    },
+    {
+     "t": "2026-11-10T16:00:02+00:00",
+     "kind": "call",
+     "domain": "notify",
+     "service": "mobile_app_phone",
+     "data": {
+      "message": "single 26"
+     }
+    },
+    {
+     "t": "2026-11-10T16:00:03+00:00",
+     "kind": "call",
+     "domain": "notify",
+     "service": "mobile_app_phone",
+     "data": {
+      "message": "restart 27"
+     }
+    },
+    {
+     "t": "2026-11-10T16:00:04+00:00",
+     "kind": "call",
+     "domain": "notify",
+     "service": "mobile_app_phone",
+     "data": {
+      "message": "single done"
+     }
+    },
+    {
+     "t": "2026-11-10T16:00:05+00:00",
+     "kind": "call",
+     "domain": "notify",
+     "service": "mobile_app_phone",
+     "data": {
+      "message": "restart done"
      }
     }
    ]

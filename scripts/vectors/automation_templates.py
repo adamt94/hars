@@ -149,6 +149,26 @@ SCENARIOS = [
          set_("binary_sensor.lounge_window", "off"), temp("27"), wait(5), temp("31")],
     ),
     (
+        "fixed_delays",
+        "A restart cancels a pending delay. A single run ignores a second trigger while waiting.",
+        [{
+            "id": "pause_" + mode,
+            "alias": "Pause " + mode,
+            "mode": mode,
+            "triggers": [{"trigger": "state", "entity_id": "sensor.lounge_temperature"}],
+            "actions": [
+                {"delay": 0},
+                {"delay": "1_0:00", "enabled": "off"},
+                {"note": "Editor note", "continue_on_error": False, "delay": 2},
+                {"action": PHONE, "data": {"message": mode + " {{ trigger.to_state.state }}"}},
+                {"delay": "00:00:01"},
+                {"delay": {"milliseconds": "1_000"}, "enabled": 1},
+                {"action": PHONE, "data": {"message": mode + " done"}},
+            ],
+        } for mode in ("single", "restart")],
+        [temp("26"), wait(1), temp("27"), wait(6)],
+    ),
+    (
         "trigger_variables_state",
         "Every `trigger` variable of a state trigger with an id, an alias and "
         "`for`, and `this`, as the action's data sees them (native types).",
@@ -1071,9 +1091,27 @@ def main():
     import homeassistant.components.homeassistant.triggers.time  # noqa: F401
     import homeassistant.components.template.trigger  # noqa: F401
 
+    from homeassistant.helpers import config_validation as cv
+    import voluptuous as vol
+
+    # The replay compares whole seconds. Preserve validation and the exact
+    # timedelta separately for fractional and invalid fixed delays.
+    delays = []
+    for value in (2.0000005, "1_0:00", {"milliseconds": "1_000"}, "00:01:02.75",
+                  {"minutes": 1, "seconds": 0.0000025}, "00:01:00.0000025",
+                  {"milliseconds": 0.001, "seconds": 4.999999999999999e-7},
+                  {"minutes": 1, "seconds": -5}, "-00:01", "1.5:00", {}, "1__0"):
+        try:
+            delta = cv.SCRIPT_SCHEMA({"delay": value})[0]["delay"]
+        except vol.Invalid:
+            micros = None
+        else:
+            micros = delta // dt.timedelta(microseconds=1)
+        delays.append({"value": value, "micros": micros})
+
     rebind()
     data = {"start": START.isoformat(), "time_zone": TZ,
-            "scenarios": LOOP.run_until_complete(scenarios(rebind))}
+            "delays": delays, "scenarios": LOOP.run_until_complete(scenarios(rebind))}
     (OUT / "templates.json").write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n")
 
 

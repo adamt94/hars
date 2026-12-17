@@ -753,3 +753,18 @@ reported 16,784 KiB RSS and 0.28 s cumulative CPU. At the end it reported
 12,048 KiB and 0.28 s. CPU changes below 0.01 s are unresolved. These
 are macOS observations only. The Linux Docker gate covers the default
 build and does not measure a physical plug.
+
+### Fixed automation delay, 2026-12-17
+
+Linux arm64 on OrbStack with 4 GiB of VM memory, Rust 1.100.0, release
+build. Ran `PERF_GATE=1 PERF_CONFIG=/perf-config scripts/perf.sh /target/release/hars 15 60`.
+The warm-up writes `20` to `sensor.perf_0`, starting a 300-second delay
+before a log action. The automation reported `current: 1` during warm-up.
+The timer stayed pending throughout the quiet window. All budgets passed.
+
+| binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
+|---|---|---|---|---|---|---|---|
+| 12.84 MiB | 23 ms | 13.4 MiB | 12.4 MiB | 0.000 % | 0.00 | 12 | 15s warm-up, 60s quiet |
+
+Measured before the final change to fractional input rounding. That change
+affects configuration parsing. The integer delay and runtime timer are unchanged.

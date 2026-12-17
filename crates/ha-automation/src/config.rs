@@ -2,7 +2,7 @@
 //! subset the inventory uses: state, numeric_state, time and template
 //! triggers; numeric_state, state, time, trigger and template conditions;
 //! service calls, choose and wait_for_trigger; single and restart modes;
-//! `variables` and `trigger_variables`.
+//! `variables` and `trigger_variables`. Fixed delays are supported too.
 //!
 //! A `sequence` groups actions and can itself contain another group.
 //! Templates are HA's: a string with `{{`, `{%` or `{#` where HA's schema
@@ -174,6 +174,7 @@ pub enum Service {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Action {
+    Delay(Duration),
     Call {
         service: Service,
         /// `data`, then `data_template`, each a dict (or one template).
@@ -401,45 +402,75 @@ fn no_template_here(v: &Value, what: &str, at: &str) -> R<()> {
 
 /// `cv.positive_time_period`: `{hours, minutes, seconds, milliseconds,
 /// days}`, `"HH:MM[:SS]"`, or seconds.
-fn duration(v: &Value, at: &str) -> R<Duration> {
-    no_template_here(v, "for", at)?;
+fn duration(v: &Value, what: &str, at: &str) -> R<Duration> {
+    no_template_here(v, what, at)?;
     let bad = || format!("expected a time period @ data{at}");
-    let secs = match v {
-        Value::Number(n) => n.as_f64().ok_or_else(bad)?,
-        Value::String(s) => {
-            let parts: Vec<f64> = s
-                .split(':')
-                .map(|p| p.trim().parse::<f64>())
-                .collect::<Result<_, _>>()
-                .map_err(|_| bad())?;
-            match parts.as_slice() {
-                [s] => *s,
-                [h, m] => h * 3600.0 + m * 60.0,
-                [h, m, s] => h * 3600.0 + m * 60.0 + s,
-                _ => return Err(bad()),
+    let number = |v: &Value| match v {
+        Value::String(s) => crate::py_float(s).ok_or_else(bad),
+        Value::Bool(b) => Ok(f64::from(*b)),
+        _ => v.as_f64().ok_or_else(bad),
+    };
+    // Like timedelta, split each component before scaling and carry its
+    // fractional microseconds separately until the final ties-to-even round.
+    let (mut whole, mut fraction) = (0.0, 0.0);
+    let mut add = |amount: f64, unit: f64| {
+        let partial = amount.fract() * unit;
+        whole += amount.trunc() * unit + partial.trunc();
+        fraction += partial.fract();
+    };
+    match v {
+        Value::String(s) if s.contains(':') => {
+            // HA applies a leading sign to the whole offset, including -00:MM.
+            let mut parts = s.strip_prefix(['+', '-']).unwrap_or(s).split(':');
+            let integer = |s: &str| {
+                let s = s.trim();
+                if s.contains('_') {
+                    // Python permits underscores only between digits.
+                    crate::py_float(s).ok_or_else(bad)?;
+                    s.replace('_', "").parse::<i64>().map_err(|_| bad())
+                } else {
+                    s.parse::<i64>().map_err(|_| bad())
+                }
+            };
+            let h = integer(parts.next().ok_or_else(bad)?)?;
+            let m = integer(parts.next().ok_or_else(bad)?)?;
+            let sec = crate::py_float(parts.next().unwrap_or("0")).ok_or_else(bad)?;
+            if parts.next().is_some() {
+                return Err(bad());
             }
+            let sign = if s.starts_with('-') { -1.0 } else { 1.0 };
+            add(h as f64 * sign, 3_600_000_000.0);
+            add(m as f64 * sign, 60_000_000.0);
+            add(sec * sign, 1_000_000.0);
         }
-        Value::Object(o) => {
-            let mut t = 0.0;
+        Value::Object(o) if !o.is_empty() => {
             for (k, v) in o {
-                let n = v.as_f64().ok_or_else(bad)?;
-                t += n * match k.as_str() {
-                    "days" => 86400.0,
-                    "hours" => 3600.0,
-                    "minutes" => 60.0,
-                    "seconds" => 1.0,
-                    "milliseconds" => 0.001,
+                let unit = match k.as_str() {
+                    "days" => 86_400_000_000.0,
+                    "hours" => 3_600_000_000.0,
+                    "minutes" => 60_000_000.0,
+                    "seconds" => 1_000_000.0,
+                    "milliseconds" => 1_000.0,
                     _ => return Err(format!("extra keys not allowed @ data{at}['{k}']")),
                 };
+                add(number(v)?, unit);
             }
-            t
         }
-        _ => return Err(bad()),
+        _ => add(number(v)?, 1_000_000.0),
+    }
+    // Only an exact tie needs the parity of the whole microseconds.
+    // Adding it earlier could round a nearby fraction onto the tie.
+    let rounded = if fraction.fract().abs() == 0.5 {
+        let parity = whole % 2.0;
+        (fraction + parity).round_ties_even() - parity
+    } else {
+        fraction.round()
     };
-    if !(0.0..1e10).contains(&secs) {
+    let micros = whole + rounded;
+    if !(0.0..1e16).contains(&micros) {
         return Err(format!("Time period must be positive @ data{at}"));
     }
-    Ok(Duration::from_secs_f64(secs))
+    Ok(Duration::from_micros(micros as u64))
 }
 
 fn only_keys(o: &Map<String, Value>, allowed: &[&str], at: &str) -> R<()> {
@@ -454,6 +485,14 @@ fn is_enabled(v: &Value, at: &str) -> R<bool> {
     match v.get("enabled") {
         None => Ok(true),
         Some(Value::Bool(b)) => Ok(*b),
+        Some(Value::Number(n)) => Ok(n.as_f64() != Some(0.0)),
+        Some(Value::String(s)) if !is_template_string(s) => {
+            match s.trim().to_ascii_lowercase().as_str() {
+                "1" | "true" | "yes" | "on" | "enable" => Ok(true),
+                "0" | "false" | "no" | "off" | "disable" => Ok(false),
+                _ => Err(format!("expected boolean @ data{at}['enabled']")),
+            }
+        }
         Some(e) => {
             no_template_here(e, "enabled", &path(at, "enabled"))?;
             Err(format!("expected boolean @ data{at}['enabled']"))
@@ -617,7 +656,7 @@ impl Ctx {
                     to,
                     for_: o
                         .get("for")
-                        .map(|f| duration(f, &path(at, "for")))
+                        .map(|f| duration(f, "for", &path(at, "for")))
                         .transpose()?,
                 }
             }
@@ -683,7 +722,7 @@ impl Ctx {
                     renders: Renders::default(),
                     for_: o
                         .get("for")
-                        .map(|f| duration(f, &path(at, "for")))
+                        .map(|f| duration(f, "for", &path(at, "for")))
                         .transpose()?,
                 }
             }
@@ -865,6 +904,11 @@ impl Ctx {
         let o = v
             .as_object()
             .ok_or_else(|| format!("expected a dictionary @ data{at}"))?;
+        if let Some(delay) = o.get("delay") {
+            action_keys(o, &["delay"], at)?;
+            let p = path(at, "delay");
+            return Ok(Action::Delay(duration(delay, "delay", &p)?));
+        }
         if o.contains_key("action") && o.contains_key("service") {
             return Err(format!(
                 "Cannot specify both 'service' and 'action'. Please use 'action' only. @ data{at}"
@@ -1044,7 +1088,6 @@ impl Ctx {
         }
         // HA's other actions (`cv.determine_script_action`).
         for (key, name) in [
-            ("delay", "delay"),
             ("wait_template", "wait_template"),
             ("event", "event"),
             ("condition", "condition"),

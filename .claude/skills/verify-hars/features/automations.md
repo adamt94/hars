@@ -35,6 +35,7 @@ Preconditions:
 - **YAML loaded.** Run `$V api GET /api/states/automation.verify_probe --save probe-before`. `HTTP 200`, `"state":"on"`, `"last_triggered":null`.
 - **List.** Run `$V shot /config/automation/dashboard list-before --wait-text "Verify probe"`. Exit 0; the ARIA snapshot has row `Verify probe Never Overflow menu` with a checked `switch`.
 - **Trigger.** A sensor reports `on`. Run `$V api POST /api/states/sensor.verify_probe '{"state":"on"}' --save probe-trigger`. `HTTP 201`.
+- **Fixed delay.** Insert `- delay: 2` before the probe log action. Reload and trigger it. Check `current` is 1 during the wait and the message appears after two seconds.
 - **Effects.** Run `$V api GET /api/states/automation.verify_probe --until '"last_triggered":"2' --save probe-after` and `$V ws --until 'verify probe fired' --save probe-syslog '{"type":"system_log/list"}'`. `last_triggered` is a timestamp from the trigger; the log has a `WARNING` with `"message":["verify probe fired"]`.
 - **Create in editor.** Run `$V browser .claude/skills/verify-hars/scripts/journeys/automation-editor.mjs`. It prints `saved automation id=<id> alias=Verify editor` and captures `editor-1-yaml`, `editor-2-rename-dialog`, `editor-3-saved` (URL `/config/automation/edit/<id>`) and `editor-4-list`.
 - **Grouped steps.** Put two distinct probe log actions under one `sequence` and a third after it. Reload and trigger the probe. Verify all three messages in execution order in the grouped `system_log/list` entry.

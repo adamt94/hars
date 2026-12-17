@@ -455,6 +455,7 @@ ids, addresses, names and coordinates replaced with fake ones
   - [x] `restart` cancels the running instance only after the new run passes
         its conditions; `single` drops overlapping runs with a warning
   - [x] `time` windows across midnight, both London DST transitions, clock jumps
+- [x] Fixed YAML `delay` actions wait in the current run and cancel on restart.
 - [x] Timers via `tokio::time::sleep_until` (no custom wheel until benchmarks
       demand one); nothing polls
 - [x] Acceptance: the automation replay oracle matches HA on all 4 automations

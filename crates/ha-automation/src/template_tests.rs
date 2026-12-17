@@ -407,6 +407,28 @@ async fn templates_match_ha() {
     );
 }
 
+#[test]
+fn fixed_delays_match_ha_to_the_microsecond() {
+    let vectors: Value = serde_json::from_str(include_str!("vectors/templates.json")).unwrap();
+    for case in vectors["delays"].as_array().unwrap() {
+        let parsed = config::parse(&serde_json::json!({
+            "triggers": [{"trigger": "state", "entity_id": "light.a"}],
+            "actions": [{"delay": case["value"]}],
+        }));
+        let actual = parsed.map(|cfg| {
+            let [config::Action::Delay(delay)] = cfg.actions.as_slice() else {
+                panic!("expected a single delay for {case}");
+            };
+            delay.as_micros()
+        });
+        assert_eq!(
+            actual.ok(),
+            case["micros"].as_u64().map(u128::from),
+            "{case}"
+        );
+    }
+}
+
 fn parse_yaml(yaml: &str) -> Result<config::Config, String> {
     config::parse(&ha_core::yaml::parse(yaml).unwrap().to_json())
 }
@@ -448,8 +470,8 @@ fn unsupported_templates_fail_validation() {
             "a trigger's 'variables' are not supported by hars yet",
         ),
         (
-            format!("{state}\nactions: [{{delay: 5}}]"),
-            "the 'delay' action is not supported by hars yet",
+            format!("{state}\nactions: [{{delay: '{{{{ 5 }}}}'}}]"),
+            "templates in 'delay' are not supported by hars yet",
         ),
         (
             format!("{state}\nactions: [{{wait_template: '{{{{ true }}}}'}}]"),
