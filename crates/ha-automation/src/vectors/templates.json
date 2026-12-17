@@ -3933,6 +3933,8 @@
      ],
      "actions": [
       {
+       "note": "Editor note",
+       "continue_on_error": false,
        "if": [
         "{{ trigger.to_state.state | int > 25 }}",
         {
@@ -3993,6 +3995,40 @@
        }
       }
      ]
+    },
+    {
+     "id": "invalid_if_0",
+     "alias": "Invalid if 0",
+     "triggers": [
+      {
+       "trigger": "state",
+       "entity_id": "sensor.lounge_temperature"
+      }
+     ],
+     "actions": [
+      {
+       "alias": null,
+       "if": [],
+       "then": []
+      }
+     ]
+    },
+    {
+     "id": "invalid_if_1",
+     "alias": "Invalid if 1",
+     "triggers": [
+      {
+       "trigger": "state",
+       "entity_id": "sensor.lounge_temperature"
+      }
+     ],
+     "actions": [
+      {
+       "alias": [],
+       "if": [],
+       "then": []
+      }
+     ]
     }
    ],
    "steps": [
@@ -4051,6 +4087,18 @@
     },
     {
      "t": "2026-11-10T16:00:00+00:00",
+     "kind": "automation",
+     "entity_id": "automation.invalid_if_0",
+     "state": "unavailable"
+    },
+    {
+     "t": "2026-11-10T16:00:00+00:00",
+     "kind": "automation",
+     "entity_id": "automation.invalid_if_1",
+     "state": "unavailable"
+    },
+    {
+     "t": "2026-11-10T16:00:00+00:00",
      "kind": "call",
      "domain": "notify",
      "service": "mobile_app_phone",
@@ -4075,6 +4123,20 @@
      "data": {
       "message": "done"
      }
+    },
+    {
+     "t": "2026-11-10T16:00:00+00:00",
+     "kind": "log",
+     "level": "ERROR",
+     "logger": "homeassistant.components.automation",
+     "msg": "Automation with alias 'Invalid if 0' could not be validated and has been disabled: string value is None for dictionary value @ data['actions'][0]['alias']. Got None"
+    },
+    {
+     "t": "2026-11-10T16:00:00+00:00",
+     "kind": "log",
+     "level": "ERROR",
+     "logger": "homeassistant.components.automation",
+     "msg": "Automation with alias 'Invalid if 1' could not be validated and has been disabled: value should be a string for dictionary value @ data['actions'][0]['alias']. Got []"
     },
     {
      "t": "2026-11-10T16:00:00+00:00",

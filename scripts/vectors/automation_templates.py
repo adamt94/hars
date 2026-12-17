@@ -720,7 +720,7 @@ SCENARIOS = [
             "alias": "Branches",
             "triggers": [{"trigger": "state", "entity_id": "sensor.lounge_temperature"}],
             "actions": [
-                {"if": ["{{ trigger.to_state.state | int > 25 }}",
+                {"note": "Editor note", "continue_on_error": False, "if": ["{{ trigger.to_state.state | int > 25 }}",
                         {"condition": "state", "entity_id": "light.hall", "state": "off"}],
                  "then": {"action": PHONE, "data": {"message": "hot {{ trigger.to_state.state }}"}},
                  "else": [{"action": PHONE, "data": {"message": "cool"}}]},
@@ -730,7 +730,12 @@ SCENARIOS = [
                  "then": [], "else": {"action": PHONE, "data": {"message": "fallback"}}},
                 {"action": PHONE, "data": {"message": "done"}},
             ],
-        }],
+        }, *[{
+            "id": "invalid_if_" + str(i),
+            "alias": "Invalid if " + str(i),
+            "triggers": [{"trigger": "state", "entity_id": "sensor.lounge_temperature"}],
+            "actions": [{"alias": invalid, "if": [], "then": []}],
+        } for i, invalid in enumerate((None, []))]],
         [temp("31"), wait(1), temp("20"), wait(1), set_("light.hall", "on"), temp("29"), wait(1)],
     ),
     (
