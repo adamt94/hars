@@ -1273,6 +1273,202 @@
    ]
   },
   {
+   "name": "sequence_groups",
+   "doc": "Nested and disabled groups, legacy service calls and the next action share a trigger.",
+   "states": [
+    {
+     "op": "set",
+     "entity_id": "sensor.lounge_temperature",
+     "state": "22",
+     "attributes": {
+      "friendly_name": "Lounge Temperature",
+      "unit_of_measurement": "°C"
+     }
+    },
+    {
+     "op": "set",
+     "entity_id": "sensor.lounge_humidity",
+     "state": "48",
+     "attributes": {
+      "friendly_name": "Lounge Humidity",
+      "unit_of_measurement": "%"
+     }
+    },
+    {
+     "op": "set",
+     "entity_id": "binary_sensor.lounge_window",
+     "state": "off",
+     "attributes": {
+      "friendly_name": "Lounge Window"
+     }
+    },
+    {
+     "op": "set",
+     "entity_id": "light.lounge",
+     "state": "off",
+     "attributes": {
+      "friendly_name": "Lounge"
+     }
+    },
+    {
+     "op": "set",
+     "entity_id": "light.hall",
+     "state": "off",
+     "attributes": {
+      "friendly_name": "Hall"
+     }
+    }
+   ],
+   "automations": [
+    {
+     "id": "grouped",
+     "alias": "Grouped",
+     "triggers": [
+      {
+       "trigger": "state",
+       "entity_id": "sensor.lounge_temperature"
+      }
+     ],
+     "actions": [
+      {
+       "sequence": [
+        {
+         "data": {
+          "message": "start"
+         },
+         "action": "notify.mobile_app_phone"
+        },
+        {
+         "sequence": {
+          "action": "notify.mobile_app_phone",
+          "data": {
+           "message": "temp {{ trigger.to_state.state }}"
+          }
+         }
+        }
+       ],
+       "metadata": {},
+       "alias": "Report",
+       "note": "Editor note",
+       "continue_on_error": false
+      },
+      {
+       "sequence": [
+        {
+         "action": "notify.mobile_app_phone",
+         "data": {
+          "message": "never"
+         }
+        }
+       ],
+       "enabled": false
+      },
+      {
+       "sequence": []
+      },
+      {
+       "action": "notify.mobile_app_phone",
+       "data": {
+        "message": "done {{ trigger.to_state.state }}"
+       }
+      }
+     ]
+    },
+    {
+     "id": "invalid_group",
+     "alias": "Invalid group",
+     "triggers": [
+      {
+       "trigger": "state",
+       "entity_id": "sensor.lounge_temperature"
+      }
+     ],
+     "actions": [
+      {
+       "sequence": [
+        {
+         "bogus": 1
+        }
+       ],
+       "enabled": false
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "op": "set",
+     "entity_id": "sensor.lounge_temperature",
+     "state": "26",
+     "attributes": {
+      "friendly_name": "Lounge Temperature",
+      "unit_of_measurement": "°C"
+     }
+    },
+    {
+     "op": "wait",
+     "s": 1
+    }
+   ],
+   "expected": [
+    {
+     "t": "2026-11-10T16:00:00+00:00",
+     "kind": "automation",
+     "entity_id": "automation.grouped",
+     "state": "on"
+    },
+    {
+     "t": "2026-11-10T16:00:00+00:00",
+     "kind": "automation",
+     "entity_id": "automation.invalid_group",
+     "state": "unavailable"
+    },
+    {
+     "t": "2026-11-10T16:00:00+00:00",
+     "kind": "call",
+     "domain": "notify",
+     "service": "mobile_app_phone",
+     "data": {
+      "message": "start"
+     }
+    },
+    {
+     "t": "2026-11-10T16:00:00+00:00",
+     "kind": "call",
+     "domain": "notify",
+     "service": "mobile_app_phone",
+     "data": {
+      "message": "temp 26"
+     }
+    },
+    {
+     "t": "2026-11-10T16:00:00+00:00",
+     "kind": "call",
+     "domain": "notify",
+     "service": "mobile_app_phone",
+     "data": {
+      "message": "done 26"
+     }
+    },
+    {
+     "t": "2026-11-10T16:00:00+00:00",
+     "kind": "log",
+     "level": "ERROR",
+     "logger": "homeassistant.components.automation",
+     "msg": "Automation with alias 'Invalid group' could not be validated and has been disabled: Unable to determine action @ data['actions'][0]['sequence'][0]. Got {'bogus': 1}"
+    },
+    {
+     "t": "2026-11-10T16:00:00+00:00",
+     "kind": "triggered",
+     "data": {
+      "name": "Grouped",
+      "entity_id": "automation.grouped",
+      "source": "state of sensor.lounge_temperature"
+     }
+    }
+   ]
+  },
+  {
    "name": "native_types",
    "doc": "Service data rendered with `template_complex` and `_parse_result`: numbers, lists, dicts, booleans, None, strings that stay strings, templated keys and lists, and data that is one template.",
    "states": [

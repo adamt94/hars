@@ -4,6 +4,7 @@
 //! service calls, choose and wait_for_trigger; single and restart modes;
 //! `variables` and `trigger_variables`.
 //!
+//! A `sequence` groups actions and can itself contain another group.
 //! Templates are HA's: a string with `{{`, `{%` or `{#` where HA's schema
 //! takes a template (`cv.template`, `cv.dynamic_template`,
 //! `cv.template_complex`) is compiled here, once, and a template that
@@ -192,6 +193,10 @@ pub enum Action {
     },
     WaitForTrigger {
         triggers: Vec<Trigger>,
+    },
+    Sequence {
+        actions: Vec<Action>,
+        alias: Option<String>,
     },
 }
 
@@ -835,16 +840,25 @@ impl Ctx {
     }
 
     fn actions(&mut self, v: Option<&Value>, at: &str) -> R<Vec<Action>> {
+        // Borrow nested groups. Copying the remaining tree at every level
+        // makes a chain of sequences quadratic in size.
         let list = match v {
-            Some(Value::Array(a)) => a.clone(),
-            Some(o @ Value::Object(_)) => vec![o.clone()],
+            Some(Value::Array(a)) => a.as_slice(),
+            Some(o @ Value::Object(_)) => std::slice::from_ref(o),
             _ => return Err(format!("required key not provided @ data{at}")),
         };
-        // A disabled action is skipped.
-        enabled_items(&list, at)?
-            .iter()
-            .map(|(i, a)| self.action(a, &format!("{at}[{i}]")))
-            .collect()
+        let mut actions = Vec::new();
+        for (i, item) in list.iter().enumerate() {
+            let p = format!("{at}[{i}]");
+            if is_enabled(item, &p)? {
+                actions.push(self.action(item, &p)?);
+            } else if item.get("sequence").is_some() {
+                // Validate disabled groups without making their unused
+                // templates part of the active run.
+                Self::default().action(item, &p)?;
+            }
+        }
+        Ok(actions)
     }
 
     fn action(&mut self, v: &Value, at: &str) -> R<Action> {
@@ -1014,6 +1028,20 @@ impl Ctx {
             }
             return Ok(Action::WaitForTrigger { triggers });
         }
+        if let Some(sequence) = o.get("sequence") {
+            action_keys(o, &["sequence", "metadata"], at)?;
+            if o.get("metadata").is_some_and(|m| !m.is_object()) {
+                return Err(format!("extra keys not allowed @ data{at}['metadata']"));
+            }
+            return Ok(Action::Sequence {
+                actions: if sequence.is_null() {
+                    vec![]
+                } else {
+                    self.actions(Some(sequence), &path(at, "sequence"))?
+                },
+                alias: alias(o),
+            });
+        }
         // HA's other actions (`cv.determine_script_action`).
         for (key, name) in [
             ("delay", "delay"),
@@ -1022,7 +1050,6 @@ impl Ctx {
             ("condition", "condition"),
             ("repeat", "repeat"),
             ("parallel", "parallel"),
-            ("sequence", "sequence"),
             ("variables", "variables"),
             ("stop", "stop"),
             ("scene", "scene"),

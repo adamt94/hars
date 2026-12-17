@@ -1015,3 +1015,24 @@ fn unsupported_wait_triggers_are_refused() {
     .unwrap();
     assert!(config::parse(&y.to_json()).is_err());
 }
+
+#[tokio::test(start_paused = true)]
+async fn an_empty_group_keeps_the_guard_until_dispatch() {
+    let (hass, autos, calls) = engine(
+        r#"
+- id: grouped
+  mode: restart
+  triggers: [{trigger: state, entity_id: binary_sensor.go}]
+  actions:
+    - sequence: []
+    - action: "light.turn_{{ trigger.to_state.state }}"
+"#,
+    )
+    .await;
+    hass.start();
+    autos.started();
+    set(&hass, "binary_sensor.go", "on");
+    set(&hass, "binary_sensor.go", "off");
+    super::template_tests::settle().await;
+    assert_eq!(*calls.lock(), ["turn_on", "turn_off"]);
+}

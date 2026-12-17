@@ -443,6 +443,7 @@ ids, addresses, names and coordinates replaced with fake ones
 - [ ] Traces; the editor's `trigger_platforms/subscribe`,
       `condition_platforms/subscribe` and `validate_config` (the pages work
       without them)
+- [x] Group YAML actions with `sequence`, including nested groups.
 - [x] Inventory triggers/conditions/actions/modes with HA 2026.6.1 semantics,
       matched against HA's own engine on 36 scenario vectors:
   - [x] `numeric_state` fires on crossing only; covers threshold equality,

@@ -975,7 +975,10 @@ impl Automation {
                     return None;
                 }
             }
-            self.start(vars, run_vars, ctx, done_tx, None);
+            // A later action can be the first step to await a render,
+            // even when the trigger and conditions were synchronous.
+            let guard = cfg.templated.then(|| shared.listeners.guard());
+            self.start(vars, run_vars, ctx, done_tx, guard);
             return Some(done_rx);
         }
         // Rendered on a render thread, one trigger at a time; the state
@@ -1260,6 +1263,14 @@ impl Automation {
                             None => {}
                         }
                     }
+                    Action::Sequence { actions, alias } => {
+                        let p = match alias {
+                            Some(name) => format!("{prefix}{name}: "),
+                            None => format!("{prefix}Sequence action at step {}: ", step + 1),
+                        };
+                        self.run_actions(actions, tv, ctx, Some(p), vars, guard)
+                            .await?;
+                    }
                     Action::WaitForTrigger { triggers } => {
                         tracing::info!(
                             logger = log,
@@ -1284,7 +1295,8 @@ impl Automation {
                     }
                 }
             }
-            guard.take();
+            // A nested group may have done nothing. The outer run drops
+            // its guard on completion if no call or wait released it.
             Ok(())
         })
     }
