@@ -13,7 +13,8 @@ or [move an existing setup](docs/MIGRATE.md) before installing.
 
 hars is early software for use on your home network. You can control
 devices, view history, create automations in the browser or YAML, and
-receive notifications on your iPhone.
+receive notifications on your iPhone. Use `iif` in a notification template
+to choose a message based on a sensor reading.
 
 ### Integrations
 

@@ -45,6 +45,21 @@ HOME = json.loads((CORE / "home.json").read_text())
 
 # Each is rendered lenient and strict, with no variables.
 TEMPLATES = [
+    # Immediate conditional: branches are evaluated before the call.
+    "{{ iif(is_state('binary_sensor.door', 'on'), 'Open', 'Closed') }}",
+    "{{ iif(true, states('light.kitchen'), states('light.porch')) }}",
+    "{{ false | iif('On', 'Off') }}",
+    "{{ iif(none, 'on', 'off', 'missing') }}",
+    "{{ none | iif(if_none=none) }}",
+    "{{ iif(value=0, if_false={'watts': 0}) }}",
+    "{{ iif([]) }} {{ iif({}) }} {{ 'off' | iif }} {{ iif(none) }}",
+    "{{ iif(true, [1, 2], []) | count }}",
+    "{{ missing | iif('yes', 'no') }}",
+    "{{ iif(false, 'bad' | int, 'safe') }}",
+    "{{ iif(1, 2, 3, 4, 5, value=0) }}",
+    "{{ iif() }}",
+    "{{ iif(1, value=0) }}",
+    "{{ true | iif(wrong=true) }}",
     # --- states ---------------------------------------------------------
     "{{ states('light.kitchen') }}",
     "{{ states('LIGHT.Kitchen') }}",

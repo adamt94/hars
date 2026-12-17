@@ -63,7 +63,7 @@
 //! Not here yet: **HA's other functions, filters and tests** (areas,
 //! devices, floors, labels, entities, `expand`, `closest`, `distance`,
 //! translations, regex, JSON, crypto, base64, collections, strings,
-//! issues, config entries, `iif` and the other functional ones,
+//! issues, config entries, functional helpers other than `iif`,
 //! `version`: every name in [`names`] that hars doesn't serve), and
 //! Jinja's `namespace`, `attr`, `indent`, `format`, `pprint`, `truncate`,
 //! `wordwrap` and the like. A template that uses one fails with
@@ -531,6 +531,8 @@ fn unsupported(kind: &str, name: &str) -> TemplateError {
 const SERVED_GLOBALS: &[&str] = &[
     "range",
     "dict",
+    // `FunctionalExtension`
+    "iif",
     // `StateExtension`
     "states",
     "is_state",
@@ -726,6 +728,8 @@ fn environment(undefined: UndefinedBehavior) -> Environment<'static> {
     env.add_function("range", jinja::range);
     jinja::add_tests(&mut env);
     jinja::add_filters(&mut env);
+    env.add_function("iif", funcs::iif);
+    env.add_filter("iif", funcs::iif);
     home::add(&mut env);
     funcs::add(&mut env);
     env

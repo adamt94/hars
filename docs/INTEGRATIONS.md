@@ -417,7 +417,9 @@ to hars, encrypted when the app's registration supports encryption.
 - **Notifications:** `notify.mobile_app_<device>`, `notify.notify`, and
   `notify.send_message`. hars sends a notification over the app's local
   push connection while the app holds one open, and through the app's push
-  service otherwise.
+  service otherwise. An automation can choose its message with
+  `{{ iif(is_state('binary_sensor.door', 'on'), 'Door open', 'Door closed') }}`.
+  Both alternatives run, so use a Jinja `if` to skip an unsafe expression.
 
 Not yet: `notify.persistent_notification`, Assist timer notifications, and
 templates that the app asks hars to render.

@@ -1,5 +1,394 @@
 [
  {
+  "template": "{{ iif(is_state('binary_sensor.door', 'on'), 'Open', 'Closed') }}",
+  "strict": false,
+  "result": {
+   "json": "Open"
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [
+    "binary_sensor.door"
+   ],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ iif(is_state('binary_sensor.door', 'on'), 'Open', 'Closed') }}",
+  "strict": true,
+  "result": {
+   "json": "Open"
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [
+    "binary_sensor.door"
+   ],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ iif(true, states('light.kitchen'), states('light.porch')) }}",
+  "strict": false,
+  "result": {
+   "json": "on"
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [
+    "light.kitchen",
+    "light.porch"
+   ],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ iif(true, states('light.kitchen'), states('light.porch')) }}",
+  "strict": true,
+  "result": {
+   "json": "on"
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [
+    "light.kitchen",
+    "light.porch"
+   ],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ false | iif('On', 'Off') }}",
+  "strict": false,
+  "result": {
+   "json": "Off"
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ false | iif('On', 'Off') }}",
+  "strict": true,
+  "result": {
+   "json": "Off"
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ iif(none, 'on', 'off', 'missing') }}",
+  "strict": false,
+  "result": {
+   "json": "missing"
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ iif(none, 'on', 'off', 'missing') }}",
+  "strict": true,
+  "result": {
+   "json": "missing"
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ none | iif(if_none=none) }}",
+  "strict": false,
+  "result": {
+   "json": null
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ none | iif(if_none=none) }}",
+  "strict": true,
+  "result": {
+   "json": null
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ iif(value=0, if_false={'watts': 0}) }}",
+  "strict": false,
+  "result": {
+   "json": {
+    "watts": 0
+   }
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ iif(value=0, if_false={'watts': 0}) }}",
+  "strict": true,
+  "result": {
+   "json": {
+    "watts": 0
+   }
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ iif([]) }} {{ iif({}) }} {{ 'off' | iif }} {{ iif(none) }}",
+  "strict": false,
+  "result": {
+   "json": "False False True False"
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ iif([]) }} {{ iif({}) }} {{ 'off' | iif }} {{ iif(none) }}",
+  "strict": true,
+  "result": {
+   "json": "False False True False"
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ iif(true, [1, 2], []) | count }}",
+  "strict": false,
+  "result": {
+   "json": 2
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ iif(true, [1, 2], []) | count }}",
+  "strict": true,
+  "result": {
+   "json": 2
+  },
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ missing | iif('yes', 'no') }}",
+  "strict": false,
+  "result": {
+   "json": "no"
+  },
+  "log": [
+   [
+    "WARNING",
+    "'missing' is undefined"
+   ]
+  ],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ missing | iif('yes', 'no') }}",
+  "strict": true,
+  "error": "UndefinedError: 'missing' is undefined",
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ iif(false, 'bad' | int, 'safe') }}",
+  "strict": false,
+  "error": "ValueError: Template error: int got invalid input 'bad' when rendering template '{{ iif(false, 'bad' | int, 'safe') }}' but no default was specified",
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ iif(false, 'bad' | int, 'safe') }}",
+  "strict": true,
+  "error": "ValueError: Template error: int got invalid input 'bad' when rendering template '{{ iif(false, 'bad' | int, 'safe') }}' but no default was specified",
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ iif(1, 2, 3, 4, 5, value=0) }}",
+  "strict": false,
+  "error": "TypeError: FunctionalExtension.iif() got multiple values for argument 'value'",
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ iif(1, 2, 3, 4, 5, value=0) }}",
+  "strict": true,
+  "error": "TypeError: FunctionalExtension.iif() got multiple values for argument 'value'",
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ iif() }}",
+  "strict": false,
+  "error": "TypeError: FunctionalExtension.iif() missing 1 required positional argument: 'value'",
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ iif() }}",
+  "strict": true,
+  "error": "TypeError: FunctionalExtension.iif() missing 1 required positional argument: 'value'",
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ iif(1, value=0) }}",
+  "strict": false,
+  "error": "TypeError: FunctionalExtension.iif() got multiple values for argument 'value'",
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ iif(1, value=0) }}",
+  "strict": true,
+  "error": "TypeError: FunctionalExtension.iif() got multiple values for argument 'value'",
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ true | iif(wrong=true) }}",
+  "strict": false,
+  "error": "TypeError: FunctionalExtension.iif() got an unexpected keyword argument 'wrong'",
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ true | iif(wrong=true) }}",
+  "strict": true,
+  "error": "TypeError: FunctionalExtension.iif() got an unexpected keyword argument 'wrong'",
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
   "template": "{{ states('light.kitchen') }}",
   "strict": false,
   "result": {
