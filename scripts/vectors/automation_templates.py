@@ -1041,9 +1041,25 @@ def main():
     import homeassistant.components.homeassistant.triggers.time  # noqa: F401
     import homeassistant.components.template.trigger  # noqa: F401
 
+    from homeassistant.helpers import config_validation as cv
+    import voluptuous as vol
+
+    # The replay compares whole seconds. Preserve validation and the exact
+    # timedelta separately for fractional and invalid fixed delays.
+    delays = []
+    for value in (2.0000005, "1_0:00", {"milliseconds": "1_000"}, "00:01:02.75",
+                  {"minutes": 1, "seconds": -5}, "-00:01", "1.5:00", {}, "1__0"):
+        try:
+            delta = cv.SCRIPT_SCHEMA({"delay": value})[0]["delay"]
+        except vol.Invalid:
+            micros = None
+        else:
+            micros = delta // dt.timedelta(microseconds=1)
+        delays.append({"value": value, "micros": micros})
+
     rebind()
     data = {"start": START.isoformat(), "time_zone": TZ,
-            "scenarios": LOOP.run_until_complete(scenarios(rebind))}
+            "delays": delays, "scenarios": LOOP.run_until_complete(scenarios(rebind))}
     (OUT / "templates.json").write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n")
 
 

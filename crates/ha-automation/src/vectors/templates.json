@@ -1,6 +1,49 @@
 {
  "start": "2026-11-10T16:00:00+00:00",
  "time_zone": "Europe/London",
+ "delays": [
+  {
+   "value": 2.0000005,
+   "micros": 2000001
+  },
+  {
+   "value": "1_0:00",
+   "micros": 36000000000
+  },
+  {
+   "value": {
+    "milliseconds": "1_000"
+   },
+   "micros": 1000000
+  },
+  {
+   "value": "00:01:02.75",
+   "micros": 62750000
+  },
+  {
+   "value": {
+    "minutes": 1,
+    "seconds": -5
+   },
+   "micros": 55000000
+  },
+  {
+   "value": "-00:01",
+   "micros": null
+  },
+  {
+   "value": "1.5:00",
+   "micros": null
+  },
+  {
+   "value": {},
+   "micros": null
+  },
+  {
+   "value": "1__0",
+   "micros": null
+  }
+ ],
  "scenarios": [
   {
    "name": "alert_numeric_state",
