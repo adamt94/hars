@@ -190,22 +190,24 @@ async fn listen(
     let mut seq = 0u64;
     loop {
         tokio::select! {
-            msg=read(ws)=>nodes.event(msg?)?,
-            Some((call,reply))=rx.recv()=>{
-                if reply.is_closed(){continue}
-                let Some(mut request)=nodes.command(call) else {continue};
-                seq+=1;
-                let id=seq.to_string();
-                request["message_id"]=json!(id);
-                let ok=timeout(LIMIT,async {
-                    ws.send(Message::text(request.to_string())).await.map_err(|_|OFFLINE)?;
+            msg = read(ws) => nodes.event(msg?)?,
+            Some((call, reply)) = rx.recv() => {
+                if reply.is_closed() { continue }
+                let Some(mut request) = nodes.command(call) else { continue };
+                seq += 1;
+                let id = seq.to_string();
+                request["message_id"] = json!(id);
+                let ok = timeout(LIMIT, async {
+                    ws.send(Message::text(request.to_string())).await.map_err(|_| OFFLINE)?;
                     loop {
-                        let msg=read(ws).await?;
-                        if msg["message_id"]==id {return Ok(msg.get("result").is_some() && msg.get("error_code").is_none())}
+                        let msg = read(ws).await?;
+                        if msg["message_id"] == id {
+                            return Result::Ok(msg.get("result").is_some() && msg.get("error_code").is_none())
+                        }
                         nodes.event(msg)?;
                     }
-                }).await.map_err(|_|OFFLINE)??;
-                let _=reply.send(ok);
+                }).await.map_err(|_| OFFLINE)??;
+                let _ = reply.send(ok);
             }
         }
     }

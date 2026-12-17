@@ -355,7 +355,8 @@ locks without a PIN, fan speed, mode selection, the on-level setting and
 basic robot vacuum actions. Sensors report Celsius temperature, relative
 humidity, occupancy and contact state. Support depends on the clusters
 the endpoint exposes. Commissioning, Supervisor add-on management,
-light colour, cover tilt and vendor extensions are outside this subset.
+light colour, cover tilt, node diagnostics, ping and vendor extensions are
+outside this subset. The frontend still shows its Ping device button.
 
 ### MQTT
 

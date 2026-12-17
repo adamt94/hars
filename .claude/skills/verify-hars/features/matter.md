@@ -10,7 +10,8 @@ installed. It listens on loopback port 18595. Do not use a real fabric.
 2. Run `$V api GET /api/states/switch.test_plug` and expect off.
    Run `$V api POST /api/services/switch/turn_on '{"entity_id":"switch.test_plug"}'`.
    Check the server printed On and repeat the GET with `--until '"on"'`.
-   Check `sensor.test_plug_temperature` reads 21.5.
+   Check `sensor.test_plug_temperature` reads 21.5. The device page also
+   asks for `matter/node_diagnostics`, which currently returns `unknown_command`.
 3. Stop the stand-in and wait for unavailable. Restart it and wait for
    off. Run `$V stop` and `$V start` and verify the same IDs return.
 4. For import, copy the stopped run's three core stores (config entries,
