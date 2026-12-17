@@ -786,3 +786,14 @@ kept the socket open without sending events.
 
 Measured before spelling out the command reply's result type for builds
 with the optional TP-Link feature.
+
+The Docker CI build at `2085810` measured 15.21 MiB, above the 15 MiB
+limit. Building `ha-integrations` with `opt-level = "s"` reduced the Linux
+arm64 musl release from 13,149,416 to 12,407,208 bytes (−742,208) and
+the macOS arm64 release from 12,188,032 to 11,413,296 bytes (−774,736).
+This changes code generation for all integrations. The idle test below
+does not measure throughput under load.
+
+| binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
+|---|---|---|---|---|---|---|---|
+| 11.83 MiB | 38 ms | 8.6 MiB | 8.6 MiB | 0.000 % | 0.00 | 12 | 15s warm-up, 60s quiet |
