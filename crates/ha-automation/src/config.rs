@@ -4,6 +4,7 @@
 //! service calls, choose and wait_for_trigger; single and restart modes;
 //! `variables` and `trigger_variables`.
 //!
+//! A `sequence` groups actions and can itself contain another group.
 //! Templates are HA's: a string with `{{`, `{%` or `{#` where HA's schema
 //! takes a template (`cv.template`, `cv.dynamic_template`,
 //! `cv.template_complex`) is compiled here, once, and a template that
@@ -12,7 +13,7 @@
 //! `to`). Anything hars can't run yet fails validation, so the automation
 //! is `unavailable`, as HA makes an invalid one: templates in `for`, `at`
 //! and `enabled`, a trigger's own `variables`, and the actions other than
-//! those above (`delay`, `wait_template`, `if`, `repeat`, …).
+//! those above (for example, `wait_template` and `repeat`).
 //!
 //! Compiling recurses as deep as the template nests, so [`parse`] runs on
 //! a render thread ([`ha_core::template::run`]) when an engine loads.
@@ -186,6 +187,10 @@ pub enum Action {
     },
     WaitForTrigger {
         triggers: Vec<Trigger>,
+    },
+    Sequence {
+        actions: Vec<Action>,
+        alias: Option<String>,
     },
 }
 
@@ -486,6 +491,44 @@ pub fn minimal(item: &Value) -> Result<(), String> {
                 ));
             }
             _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// HA's SCRIPT_ACTION_BASE_SCHEMA. The editor's note has no runtime
+/// effect. Reject error suppression until the engine can honour it.
+fn action_keys(o: &Map<String, Value>, keys: &[&str], at: &str) -> R<()> {
+    for (k, v) in o {
+        match k.as_str() {
+            "alias" => {
+                let msg = match v {
+                    Value::Null => "string value is None",
+                    Value::Array(_) | Value::Object(_) => "value should be a string",
+                    _ => continue,
+                };
+                return Err(format!("{msg} for dictionary value @ data{at}['alias']"));
+            }
+            "enabled" => {} // checked by enabled_items
+            "note" if v.is_string() => {}
+            "continue_on_error" => {
+                let off = match v {
+                    Value::Bool(b) => !b,
+                    Value::Number(n) => n.as_f64() == Some(0.0),
+                    Value::String(s) => matches!(
+                        s.trim().to_ascii_lowercase().as_str(),
+                        "false" | "off" | "no" | "disable" | "0"
+                    ),
+                    _ => false,
+                };
+                if !off {
+                    return Err(format!(
+                        "only false is supported @ data{at}['continue_on_error']"
+                    ));
+                }
+            }
+            key if keys.contains(&key) => {}
+            _ => return Err(format!("extra keys not allowed @ data{at}['{k}']")),
         }
     }
     Ok(())
@@ -953,6 +996,20 @@ impl Ctx {
             }
             return Ok(Action::WaitForTrigger { triggers });
         }
+        if let Some(sequence) = o.get("sequence") {
+            action_keys(o, &["sequence", "metadata"], at)?;
+            if o.get("metadata").is_some_and(|m| !m.is_object()) {
+                return Err(format!("extra keys not allowed @ data{at}['metadata']"));
+            }
+            return Ok(Action::Sequence {
+                actions: if sequence.is_null() {
+                    vec![]
+                } else {
+                    self.actions(Some(sequence), &path(at, "sequence"))?
+                },
+                alias: alias(o),
+            });
+        }
         // HA's other actions (`cv.determine_script_action`).
         for (key, name) in [
             ("delay", "delay"),
@@ -962,7 +1019,6 @@ impl Ctx {
             ("if", "if"),
             ("repeat", "repeat"),
             ("parallel", "parallel"),
-            ("sequence", "sequence"),
             ("variables", "variables"),
             ("stop", "stop"),
             ("scene", "scene"),

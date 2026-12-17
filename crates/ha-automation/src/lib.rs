@@ -1242,6 +1242,14 @@ impl Automation {
                             None => {}
                         }
                     }
+                    Action::Sequence { actions, alias } => {
+                        let p = match alias {
+                            Some(name) => format!("{prefix}{name}: "),
+                            None => format!("{prefix}Sequence action at step {}: ", step + 1),
+                        };
+                        self.run_actions(actions, tv, ctx, Some(p), vars, guard)
+                            .await?;
+                    }
                     Action::WaitForTrigger { triggers } => {
                         tracing::info!(
                             logger = log,

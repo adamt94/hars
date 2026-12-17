@@ -316,6 +316,25 @@ SCENARIOS = [
         [temp("26"), wait(1), temp("28.5"), wait(1), set_("light.hall", "on"), wait(1)],
     ),
     (
+        "sequence_groups",
+        "Nested and disabled groups, legacy service calls and the next action share a trigger.",
+        [{
+            "id": "grouped",
+            "alias": "Grouped",
+            "triggers": [{"trigger": "state", "entity_id": "sensor.lounge_temperature"}],
+            "actions": [
+                {"sequence": [
+                    {"service": PHONE, "data": {"message": "start"}},
+                    {"sequence": {"action": PHONE, "data": {"message": "temp {{ trigger.to_state.state }}"}}},
+                ], "metadata": {}, "alias": "Report", "note": "Editor note", "continue_on_error": False},
+                {"sequence": [{"action": PHONE, "data": {"message": "never"}}], "enabled": False},
+                {"sequence": []},
+                {"action": PHONE, "data": {"message": "done"}},
+            ],
+        }],
+        [temp("26"), wait(1)],
+    ),
+    (
         "native_types",
         "Service data rendered with `template_complex` and `_parse_result`: "
         "numbers, lists, dicts, booleans, None, strings that stay strings, "

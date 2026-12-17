@@ -21,6 +21,7 @@ to choose a message based on a sensor reading.
 - Add **ESPHome, Philips Hue, LIFX, MQTT and SwitchBot Cloud** in Settings.
 - Use MQTT buttons and scenes, choose a device mode with a select, or set a number from a dashboard or automation.
 - Read JSON sensor messages in automation templates with `from_json` and set a fallback for invalid messages.
+- Group YAML automation steps with `sequence` to run them in order or disable the whole group.
 - Import supported **Tuya** devices from Home Assistant.
 - Get local weather, sunrise and sunset times, and see who’s home.
 - Format dates in reminders with `{{ now().day | ordinal }}` for days like “1st” and “23rd”.

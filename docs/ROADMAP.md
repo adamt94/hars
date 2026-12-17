@@ -443,6 +443,7 @@ ids, addresses, names and coordinates replaced with fake ones
 - [ ] Traces; the editor's `trigger_platforms/subscribe`,
       `condition_platforms/subscribe` and `validate_config` (the pages work
       without them)
+- [x] Group YAML actions with `sequence`, including nested groups.
 - [x] Inventory triggers/conditions/actions/modes with HA 2026.6.1 semantics,
       matched against HA's own engine on 36 scenario vectors:
   - [x] `numeric_state` fires on crossing only; covers threshold equality,
@@ -476,12 +477,11 @@ ids, addresses, names and coordinates replaced with fake ones
       and all-states rate limits); `choose` and `wait_for_trigger` with
       templates. Templates compile once when the config loads and render on
       the render threads `render_template` uses, never on the async
-      runtime. Matched against HA's own engine on 19 scenarios
-      (`scripts/vectors/automation_templates.py`), including the phone
-      alert. Not yet, and refused when loading (the automation is
-      `unavailable`, saying why): templates in `for`, `at` and `enabled`,
-      a trigger's own `variables`, and the `delay`, `wait_template`,
-      `variables`, `if`, `repeat` and other actions
+      runtime. Tested against HA's engine by
+      `scripts/vectors/automation_templates.py`, including the phone alert.
+      Unsupported syntax makes the automation `unavailable` with a reason.
+      Examples include templates in `for`, `at`, `enabled` and `delay`,
+      a trigger's own `variables`, and `wait_template`, `variables` and `repeat` actions.
 
 ### M4: Integrations (binary and RSS cost recorded in `docs/perf/RESULTS.md` as each lands)
 - [x] Optional `tplink` feature for the Tapo P110M. Local discovery, TPAP
