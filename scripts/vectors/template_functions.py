@@ -304,6 +304,18 @@ TEMPLATES = [
     "{{ remap(5, 0, 0, 0, 1) }}",
     "{{ remap(5, 1, 1, 0, 10, edges='wrap') }}",
     "{{ remap('a', 0, 1, 0, 1) }}",
+    # English ordinals in dates and reminders.
+    "{{ now().day | ordinal }}",
+    "{{ [0,1,2,3,4,10,11,12,13,14,21,22,23,31,101,111,112,113] | map('ordinal') | join(', ') }}",
+    "{{ '01' | ordinal }} {{ '-2' | ordinal }} {{ '١٣' | ordinal }}",
+    "{{ 'round 21' | ordinal }}",
+    "{{ 1.0 | ordinal }}",
+    "{{ 'first' | ordinal }}",
+    "{{ '' | ordinal }}",
+    "{{ none | ordinal }}",
+    "{{ missing | ordinal }}",
+    "{{ 2 | ordinal('x') }}",
+    "{{ 2 | ordinal(bad=true) }}",
     # --- time -----------------------------------------------------------
     "{{ now() }}",
     "{{ utcnow() }}",

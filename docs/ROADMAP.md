@@ -353,6 +353,8 @@ ids, addresses, names and coordinates replaced with fake ones
       `lovelace/config/save` + `/delete` (admin, fire `lovelace_updated`),
       `lovelace/resources`; each dashboard is a panel and its URL loads the app
 - [ ] `lovelace/dashboards/create|update|delete`, resource editing
+- [x] Format day numbers and other values with HA's `ordinal` filter,
+      including 11th, 12th and 13th in every hundred.
 - [x] WS `render_template`, first slice of Jinja templates (`minijinja`, in
       `ha_core::template`): HA's schema and errors, the result then
       `{result, listeners}`, `{error, level}` events with `report_errors`
