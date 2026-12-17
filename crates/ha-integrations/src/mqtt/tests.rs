@@ -1306,6 +1306,7 @@ async fn unsupported_or_invalid_transports_never_dial() {
         json!({"broker": "b", "port": 8883, "certificate": "auto", "tls_insecure": true}),
         json!({"broker": "b", "certificate": "auto", "client_cert": "unsupported"}),
         json!({"broker": "b", "client_key": "unsupported"}),
+        json!({"broker": "127.0.0.1", "certificate": false}),
         json!({"broker": "b", "certificate": "invalid"}),
         json!({"broker": "b", "certificate": "-----BEGIN CERTIFICATE-----\nYQ==\n-----END CERTIFICATE-----"}),
         json!({"broker": "b", "port": 80, "protocol": "5", "transport": "websockets"}),

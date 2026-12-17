@@ -210,7 +210,7 @@ impl Config {
             return Err(Refused::Invalid("conflicting MQTT CA settings".into()));
         }
         let tls = match get("certificate") {
-            None | Some(Value::Null | Value::Bool(false)) => None,
+            None | Some(Value::Null) => None,
             Some(Value::String(s)) if s == "auto" => Some(ha_http::stream::Tls::mozilla()),
             Some(Value::String(pem)) => Some(
                 ha_http::stream::Tls::from_pem(pem.as_bytes())
