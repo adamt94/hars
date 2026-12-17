@@ -378,7 +378,7 @@ release (the existing sets need their generators written first; see below),
 refresh every compatibility table in the
 [vector and table inventory](../scripts/vectors/README.md), review its inline
 HA/Python expectations, run `scripts/check.sh`, then run the browser and
-companion-app checks. Missing vector generators and table extractors must
+companion-app checks. Missing vector generators must
 first reproduce the current pin before being updated to the new one.
 
 | Thing | Pinned version |
@@ -406,7 +406,8 @@ How it is kept:
   onboarding's default area names by `scripts/gen-onboarding.py`. Sensor
   units, statistic units and the Labs feature list are also compiled in;
   the [inventory](../scripts/vectors/README.md#generated-compatibility-tables)
-  records their sources and missing extractors, plus Python's case-fold table.
+  lists their sources. `scripts/gen-compat.py` regenerates all three and
+  Python's case-fold table.
 - **Same files.** hars reads and writes HA's `.storage` files, so
   `hars import` copies them byte for byte after checking them with hars's own
   loaders. A file that 2026.8 to 2026.11 write in a newer format is put back
