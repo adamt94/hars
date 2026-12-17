@@ -1139,6 +1139,13 @@ impl Automation {
             let prefix = choose.unwrap_or_default();
             for (step, action) in actions.iter().enumerate() {
                 match action {
+                    Action::Delay(duration) => {
+                        if !duration.is_zero() {
+                            // Let the next trigger through while this run is asleep.
+                            guard.take();
+                            tokio::time::sleep(*duration).await;
+                        }
+                    }
                     Action::Call {
                         service,
                         data,

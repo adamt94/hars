@@ -448,8 +448,8 @@ fn unsupported_templates_fail_validation() {
             "a trigger's 'variables' are not supported by hars yet",
         ),
         (
-            format!("{state}\nactions: [{{delay: 5}}]"),
-            "the 'delay' action is not supported by hars yet",
+            format!("{state}\nactions: [{{delay: '{{{{ 5 }}}}'}}]"),
+            "templates in 'delay' are not supported by hars yet",
         ),
         (
             format!("{state}\nactions: [{{wait_template: '{{{{ true }}}}'}}]"),

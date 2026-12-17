@@ -285,7 +285,7 @@ fn imports_an_ha_install_and_keeps_its_sessions() {
     assert_eq!(report["automations"][1]["status"], "unavailable");
     assert!(
         stdout.contains(
-            "automation Waiting will be unavailable: the 'delay' action is not supported"
+            "automation Waiting will be unavailable: templates in 'delay' are not supported"
         ),
         "{stdout}"
     );

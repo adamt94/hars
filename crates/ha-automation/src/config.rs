@@ -2,7 +2,7 @@
 //! subset the inventory uses: state, numeric_state, time and template
 //! triggers; numeric_state, state, time, trigger and template conditions;
 //! service calls, choose and wait_for_trigger; single and restart modes;
-//! `variables` and `trigger_variables`.
+//! `variables` and `trigger_variables`. Fixed delays are supported too.
 //!
 //! Templates are HA's: a string with `{{`, `{%` or `{#` where HA's schema
 //! takes a template (`cv.template`, `cv.dynamic_template`,
@@ -12,7 +12,7 @@
 //! `to`). Anything hars can't run yet fails validation, so the automation
 //! is `unavailable`, as HA makes an invalid one: templates in `for`, `at`
 //! and `enabled`, a trigger's own `variables`, and the actions other than
-//! those above (`delay`, `wait_template`, `if`, `repeat`, …).
+//! those above (for example, `wait_template` and `repeat`).
 //!
 //! Compiling recurses as deep as the template nests, so [`parse`] runs on
 //! a render thread ([`ha_core::template::run`]) when an engine loads.
@@ -172,6 +172,7 @@ pub enum Service {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Action {
+    Delay(Duration),
     Call {
         service: Service,
         /// `data`, then `data_template`, each a dict (or one template).
@@ -390,28 +391,37 @@ fn no_template_here(v: &Value, what: &str, at: &str) -> R<()> {
 
 /// `cv.positive_time_period`: `{hours, minutes, seconds, milliseconds,
 /// days}`, `"HH:MM[:SS]"`, or seconds.
-fn duration(v: &Value, at: &str) -> R<Duration> {
-    no_template_here(v, "for", at)?;
+fn duration(v: &Value, what: &str, at: &str) -> R<Duration> {
+    no_template_here(v, what, at)?;
     let bad = || format!("expected a time period @ data{at}");
+    let number = |v: &Value| match v {
+        Value::String(s) => s.trim().parse::<f64>().map_err(|_| bad()),
+        Value::Bool(b) => Ok(f64::from(*b)),
+        _ => v.as_f64().ok_or_else(bad),
+    };
     let secs = match v {
-        Value::Number(n) => n.as_f64().ok_or_else(bad)?,
-        Value::String(s) => {
-            let parts: Vec<f64> = s
-                .split(':')
-                .map(|p| p.trim().parse::<f64>())
-                .collect::<Result<_, _>>()
+        Value::String(s) if s.contains(':') => {
+            // HA applies a leading sign to the whole offset, including -00:MM.
+            let mut parts = s.strip_prefix(['+', '-']).unwrap_or(s).split(':');
+            let integer = |s: &str| s.trim().parse::<i64>().map_err(|_| bad());
+            let h = integer(parts.next().ok_or_else(bad)?)?;
+            let m = integer(parts.next().ok_or_else(bad)?)?;
+            let sec = parts
+                .next()
+                .unwrap_or("0")
+                .trim()
+                .parse::<f64>()
                 .map_err(|_| bad())?;
-            match parts.as_slice() {
-                [s] => *s,
-                [h, m] => h * 3600.0 + m * 60.0,
-                [h, m, s] => h * 3600.0 + m * 60.0 + s,
-                _ => return Err(bad()),
+            if parts.next().is_some() {
+                return Err(bad());
             }
+            let total = h as f64 * 3600.0 + m as f64 * 60.0 + sec;
+            if s.starts_with('-') { -total } else { total }
         }
-        Value::Object(o) => {
+        Value::Object(o) if !o.is_empty() => {
             let mut t = 0.0;
             for (k, v) in o {
-                let n = v.as_f64().ok_or_else(bad)?;
+                let n = number(v)?;
                 t += n * match k.as_str() {
                     "days" => 86400.0,
                     "hours" => 3600.0,
@@ -423,8 +433,10 @@ fn duration(v: &Value, at: &str) -> R<Duration> {
             }
             t
         }
-        _ => return Err(bad()),
+        _ => number(v)?,
     };
+    // Python timedelta has microsecond resolution.
+    let secs = (secs * 1e6).round_ties_even() / 1e6;
     if !(0.0..1e10).contains(&secs) {
         return Err(format!("Time period must be positive @ data{at}"));
     }
@@ -486,6 +498,44 @@ pub fn minimal(item: &Value) -> Result<(), String> {
                 ));
             }
             _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// HA's SCRIPT_ACTION_BASE_SCHEMA. The editor's note has no runtime
+/// effect. Reject error suppression until the engine can honour it.
+fn action_keys(o: &Map<String, Value>, keys: &[&str], at: &str) -> R<()> {
+    for (k, v) in o {
+        match k.as_str() {
+            "alias" => {
+                let msg = match v {
+                    Value::Null => "string value is None",
+                    Value::Array(_) | Value::Object(_) => "value should be a string",
+                    _ => continue,
+                };
+                return Err(format!("{msg} for dictionary value @ data{at}['alias']"));
+            }
+            "enabled" => {} // checked by enabled_items
+            "note" if v.is_string() => {}
+            "continue_on_error" => {
+                let off = match v {
+                    Value::Bool(b) => !b,
+                    Value::Number(n) => n.as_f64() == Some(0.0),
+                    Value::String(s) => matches!(
+                        s.trim().to_ascii_lowercase().as_str(),
+                        "false" | "off" | "no" | "disable" | "0"
+                    ),
+                    _ => false,
+                };
+                if !off {
+                    return Err(format!(
+                        "only false is supported @ data{at}['continue_on_error']"
+                    ));
+                }
+            }
+            key if keys.contains(&key) => {}
+            _ => return Err(format!("extra keys not allowed @ data{at}['{k}']")),
         }
     }
     Ok(())
@@ -568,7 +618,7 @@ impl Ctx {
                     to,
                     for_: o
                         .get("for")
-                        .map(|f| duration(f, &path(at, "for")))
+                        .map(|f| duration(f, "for", &path(at, "for")))
                         .transpose()?,
                 }
             }
@@ -634,7 +684,7 @@ impl Ctx {
                     renders: Renders::default(),
                     for_: o
                         .get("for")
-                        .map(|f| duration(f, &path(at, "for")))
+                        .map(|f| duration(f, "for", &path(at, "for")))
                         .transpose()?,
                 }
             }
@@ -807,6 +857,11 @@ impl Ctx {
         let o = v
             .as_object()
             .ok_or_else(|| format!("expected a dictionary @ data{at}"))?;
+        if let Some(delay) = o.get("delay") {
+            action_keys(o, &["delay"], at)?;
+            let p = path(at, "delay");
+            return Ok(Action::Delay(duration(delay, "delay", &p)?));
+        }
         if o.contains_key("action") && o.contains_key("service") {
             return Err(format!(
                 "Cannot specify both 'service' and 'action'. Please use 'action' only. @ data{at}"
@@ -955,7 +1010,6 @@ impl Ctx {
         }
         // HA's other actions (`cv.determine_script_action`).
         for (key, name) in [
-            ("delay", "delay"),
             ("wait_template", "wait_template"),
             ("event", "event"),
             ("condition", "condition"),

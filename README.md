@@ -27,7 +27,8 @@ to choose a message based on a sensor reading.
 
 [Check your devices and supported features](docs/INTEGRATIONS.md) before
 switching. hars doesn’t support HACS, remote access, scripts, blueprints
-or automation delays yet. The Android app is untested.
+or templated delays yet. Use `delay: 30` to wait 30 seconds.
+The Android app is untested.
 
 ## Get started
 

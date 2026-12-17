@@ -149,6 +149,25 @@ SCENARIOS = [
          set_("binary_sensor.lounge_window", "off"), temp("27"), wait(5), temp("31")],
     ),
     (
+        "fixed_delays",
+        "A restart cancels a pending delay. A single run ignores a second trigger while waiting.",
+        [{
+            "id": "pause_" + mode,
+            "alias": "Pause " + mode,
+            "mode": mode,
+            "triggers": [{"trigger": "state", "entity_id": "sensor.lounge_temperature"}],
+            "actions": [
+                {"delay": 0},
+                {"note": "Editor note", "continue_on_error": False, "delay": 2},
+                {"action": PHONE, "data": {"message": mode + " {{ trigger.to_state.state }}"}},
+                {"delay": "00:00:01"},
+                {"delay": {"milliseconds": "1000"}},
+                {"action": PHONE, "data": {"message": mode + " done"}},
+            ],
+        } for mode in ("single", "restart")],
+        [temp("26"), wait(1), temp("27"), wait(6)],
+    ),
+    (
         "trigger_variables_state",
         "Every `trigger` variable of a state trigger with an id, an alias and "
         "`for`, and `this`, as the action's data sees them (native types).",
