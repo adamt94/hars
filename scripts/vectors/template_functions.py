@@ -56,6 +56,7 @@ TEMPLATES = [
     "{{ iif(true, [1, 2], []) | count }}",
     "{{ missing | iif('yes', 'no') }}",
     "{{ iif(false, 'bad' | int, 'safe') }}",
+    "{{ iif(1, 2, 3, 4, 5, value=0) }}",
     "{{ iif() }}",
     "{{ iif(1, value=0) }}",
     "{{ true | iif(wrong=true) }}",

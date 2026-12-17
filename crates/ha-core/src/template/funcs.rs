@@ -30,18 +30,6 @@ pub(super) fn bind<const N: usize>(
     args: &[Value],
 ) -> Result<[Option<Value>; N], Error> {
     let (kwargs, positional) = pytime::split_kwargs(args);
-    if positional.len() > N {
-        let takes = if required == N {
-            format!("{N}")
-        } else {
-            format!("from {required} to {N}")
-        };
-        let s = if N == 1 { "" } else { "s" };
-        return Err(py_error(format!(
-            "TypeError: {qual}() takes {takes} positional argument{s} but {} were given",
-            positional.len()
-        )));
-    }
     let mut out: [Option<Value>; N] = std::array::from_fn(|_| None);
     for (slot, v) in out.iter_mut().zip(positional) {
         *slot = Some(v.clone());
@@ -58,6 +46,19 @@ pub(super) fn bind<const N: usize>(
             )));
         }
         out[i] = Some(v);
+    }
+    // Python reports duplicate or unknown keywords before excess positional arguments.
+    if positional.len() > N {
+        let takes = if required == N {
+            format!("{N}")
+        } else {
+            format!("from {required} to {N}")
+        };
+        let s = if N == 1 { "" } else { "s" };
+        return Err(py_error(format!(
+            "TypeError: {qual}() takes {takes} positional argument{s} but {} were given",
+            positional.len()
+        )));
     }
     let missing: Vec<&str> = (0..required)
         .filter(|i| out[*i].is_none())

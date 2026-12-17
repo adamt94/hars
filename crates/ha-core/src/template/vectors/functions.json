@@ -293,6 +293,30 @@
   }
  },
  {
+  "template": "{{ iif(1, 2, 3, 4, 5, value=0) }}",
+  "strict": false,
+  "error": "TypeError: FunctionalExtension.iif() got multiple values for argument 'value'",
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
+  "template": "{{ iif(1, 2, 3, 4, 5, value=0) }}",
+  "strict": true,
+  "error": "TypeError: FunctionalExtension.iif() got multiple values for argument 'value'",
+  "log": [],
+  "listeners": {
+   "all": false,
+   "entities": [],
+   "domains": [],
+   "time": false
+  }
+ },
+ {
   "template": "{{ iif() }}",
   "strict": false,
   "error": "TypeError: FunctionalExtension.iif() missing 1 required positional argument: 'value'",
