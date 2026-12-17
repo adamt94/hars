@@ -12,7 +12,7 @@
 //! `to`). Anything hars can't run yet fails validation, so the automation
 //! is `unavailable`, as HA makes an invalid one: templates in `for`, `at`
 //! and `enabled`, a trigger's own `variables`, and the actions other than
-//! those above (`delay`, `wait_template`, `if`, `repeat`, …).
+//! those above and `if` (for example, `wait_template` and `repeat`).
 //!
 //! Compiling recurses as deep as the template nests, so [`parse`] runs on
 //! a render thread ([`ha_core::template::run`]) when an engine loads.
@@ -179,6 +179,11 @@ pub enum Action {
         /// The target (a static one has `entity_id` as a list), or one
         /// template.
         target: Option<Complex>,
+    },
+    If {
+        branch: (Vec<Condition>, Vec<Action>),
+        otherwise: Vec<Action>,
+        alias: Option<String>,
     },
     Choose {
         options: Vec<(Vec<Condition>, Vec<Action>)>,
@@ -910,6 +915,23 @@ impl Ctx {
                 target,
             });
         }
+        if let Some(test) = o.get("if") {
+            only_keys(o, &["if", "then", "else", "alias", "enabled"], at)?;
+            return Ok(Action::If {
+                branch: (
+                    self.conditions(Some(test), &path(at, "if"))?,
+                    match o.get("then") {
+                        Some(Value::Null) => vec![],
+                        then => self.actions(then, &path(at, "then"))?,
+                    },
+                ),
+                otherwise: match o.get("else") {
+                    None | Some(Value::Null) => vec![],
+                    other => self.actions(other, &path(at, "else"))?,
+                },
+                alias: alias(o),
+            });
+        }
         if let Some(options) = o.get("choose") {
             only_keys(o, &["choose", "default", "alias", "enabled"], at)?;
             let list = match options {
@@ -959,7 +981,6 @@ impl Ctx {
             ("wait_template", "wait_template"),
             ("event", "event"),
             ("condition", "condition"),
-            ("if", "if"),
             ("repeat", "repeat"),
             ("parallel", "parallel"),
             ("sequence", "sequence"),

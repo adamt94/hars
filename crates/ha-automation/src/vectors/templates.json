@@ -3875,6 +3875,312 @@
    ]
   },
   {
+   "name": "if_branches",
+   "doc": "Only the matching branch runs. Errors warn and take else. A missing else falls through.",
+   "states": [
+    {
+     "op": "set",
+     "entity_id": "sensor.lounge_temperature",
+     "state": "22",
+     "attributes": {
+      "friendly_name": "Lounge Temperature",
+      "unit_of_measurement": "°C"
+     }
+    },
+    {
+     "op": "set",
+     "entity_id": "sensor.lounge_humidity",
+     "state": "48",
+     "attributes": {
+      "friendly_name": "Lounge Humidity",
+      "unit_of_measurement": "%"
+     }
+    },
+    {
+     "op": "set",
+     "entity_id": "binary_sensor.lounge_window",
+     "state": "off",
+     "attributes": {
+      "friendly_name": "Lounge Window"
+     }
+    },
+    {
+     "op": "set",
+     "entity_id": "light.lounge",
+     "state": "off",
+     "attributes": {
+      "friendly_name": "Lounge"
+     }
+    },
+    {
+     "op": "set",
+     "entity_id": "light.hall",
+     "state": "off",
+     "attributes": {
+      "friendly_name": "Hall"
+     }
+    }
+   ],
+   "automations": [
+    {
+     "id": "branches",
+     "alias": "Branches",
+     "triggers": [
+      {
+       "trigger": "state",
+       "entity_id": "sensor.lounge_temperature"
+      }
+     ],
+     "actions": [
+      {
+       "if": [
+        "{{ trigger.to_state.state | int > 25 }}",
+        {
+         "condition": "state",
+         "entity_id": "light.hall",
+         "state": "off"
+        }
+       ],
+       "then": {
+        "action": "notify.mobile_app_phone",
+        "data": {
+         "message": "hot {{ trigger.to_state.state }}"
+        }
+       },
+       "else": [
+        {
+         "action": "notify.mobile_app_phone",
+         "data": {
+          "message": "cool"
+         }
+        }
+       ]
+      },
+      {
+       "if": [],
+       "then": null,
+       "else": null
+      },
+      {
+       "if": "{{ false }}",
+       "then": [
+        {
+         "action": "notify.mobile_app_phone",
+         "data": {
+          "message": "never"
+         }
+        }
+       ]
+      },
+      {
+       "if": {
+        "condition": "numeric_state",
+        "entity_id": "sensor.missing",
+        "below": 5
+       },
+       "then": [],
+       "else": {
+        "action": "notify.mobile_app_phone",
+        "data": {
+         "message": "fallback"
+        }
+       }
+      },
+      {
+       "action": "notify.mobile_app_phone",
+       "data": {
+        "message": "done"
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "op": "set",
+     "entity_id": "sensor.lounge_temperature",
+     "state": "31",
+     "attributes": {
+      "friendly_name": "Lounge Temperature",
+      "unit_of_measurement": "°C"
+     }
+    },
+    {
+     "op": "wait",
+     "s": 1
+    },
+    {
+     "op": "set",
+     "entity_id": "sensor.lounge_temperature",
+     "state": "20",
+     "attributes": {
+      "friendly_name": "Lounge Temperature",
+      "unit_of_measurement": "°C"
+     }
+    },
+    {
+     "op": "wait",
+     "s": 1
+    },
+    {
+     "op": "set",
+     "entity_id": "light.hall",
+     "state": "on",
+     "attributes": {}
+    },
+    {
+     "op": "set",
+     "entity_id": "sensor.lounge_temperature",
+     "state": "29",
+     "attributes": {
+      "friendly_name": "Lounge Temperature",
+      "unit_of_measurement": "°C"
+     }
+    },
+    {
+     "op": "wait",
+     "s": 1
+    }
+   ],
+   "expected": [
+    {
+     "t": "2026-11-10T16:00:00+00:00",
+     "kind": "automation",
+     "entity_id": "automation.branches",
+     "state": "on"
+    },
+    {
+     "t": "2026-11-10T16:00:00+00:00",
+     "kind": "call",
+     "domain": "notify",
+     "service": "mobile_app_phone",
+     "data": {
+      "message": "hot 31"
+     }
+    },
+    {
+     "t": "2026-11-10T16:00:00+00:00",
+     "kind": "call",
+     "domain": "notify",
+     "service": "mobile_app_phone",
+     "data": {
+      "message": "fallback"
+     }
+    },
+    {
+     "t": "2026-11-10T16:00:00+00:00",
+     "kind": "call",
+     "domain": "notify",
+     "service": "mobile_app_phone",
+     "data": {
+      "message": "done"
+     }
+    },
+    {
+     "t": "2026-11-10T16:00:00+00:00",
+     "kind": "log",
+     "level": "WARNING",
+     "logger": "homeassistant.components.automation.branches",
+     "msg": "Branches: Error in 'if[0]' evaluation: In 'numeric_state':\n  In 'numeric_state' condition: unknown entity sensor.missing"
+    },
+    {
+     "t": "2026-11-10T16:00:00+00:00",
+     "kind": "triggered",
+     "data": {
+      "name": "Branches",
+      "entity_id": "automation.branches",
+      "source": "state of sensor.lounge_temperature"
+     }
+    },
+    {
+     "t": "2026-11-10T16:00:01+00:00",
+     "kind": "call",
+     "domain": "notify",
+     "service": "mobile_app_phone",
+     "data": {
+      "message": "cool"
+     }
+    },
+    {
+     "t": "2026-11-10T16:00:01+00:00",
+     "kind": "call",
+     "domain": "notify",
+     "service": "mobile_app_phone",
+     "data": {
+      "message": "fallback"
+     }
+    },
+    {
+     "t": "2026-11-10T16:00:01+00:00",
+     "kind": "call",
+     "domain": "notify",
+     "service": "mobile_app_phone",
+     "data": {
+      "message": "done"
+     }
+    },
+    {
+     "t": "2026-11-10T16:00:01+00:00",
+     "kind": "log",
+     "level": "WARNING",
+     "logger": "homeassistant.components.automation.branches",
+     "msg": "Branches: Error in 'if[0]' evaluation: In 'numeric_state':\n  In 'numeric_state' condition: unknown entity sensor.missing"
+    },
+    {
+     "t": "2026-11-10T16:00:01+00:00",
+     "kind": "triggered",
+     "data": {
+      "name": "Branches",
+      "entity_id": "automation.branches",
+      "source": "state of sensor.lounge_temperature"
+     }
+    },
+    {
+     "t": "2026-11-10T16:00:02+00:00",
+     "kind": "call",
+     "domain": "notify",
+     "service": "mobile_app_phone",
+     "data": {
+      "message": "cool"
+     }
+    },
+    {
+     "t": "2026-11-10T16:00:02+00:00",
+     "kind": "call",
+     "domain": "notify",
+     "service": "mobile_app_phone",
+     "data": {
+      "message": "fallback"
+     }
+    },
+    {
+     "t": "2026-11-10T16:00:02+00:00",
+     "kind": "call",
+     "domain": "notify",
+     "service": "mobile_app_phone",
+     "data": {
+      "message": "done"
+     }
+    },
+    {
+     "t": "2026-11-10T16:00:02+00:00",
+     "kind": "log",
+     "level": "WARNING",
+     "logger": "homeassistant.components.automation.branches",
+     "msg": "Branches: Error in 'if[0]' evaluation: In 'numeric_state':\n  In 'numeric_state' condition: unknown entity sensor.missing"
+    },
+    {
+     "t": "2026-11-10T16:00:02+00:00",
+     "kind": "triggered",
+     "data": {
+      "name": "Branches",
+      "entity_id": "automation.branches",
+      "source": "state of sensor.lounge_temperature"
+     }
+    }
+   ]
+  },
+  {
    "name": "choose_templates",
    "doc": "choose with template conditions (and the shorthand), picking a choice or the default by the trigger.",
    "states": [

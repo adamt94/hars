@@ -713,6 +713,27 @@ SCENARIOS = [
          wait(1)],
     ),
     (
+        "if_branches",
+        "Only the matching branch runs. Errors warn and take else. A missing else falls through.",
+        [{
+            "id": "branches",
+            "alias": "Branches",
+            "triggers": [{"trigger": "state", "entity_id": "sensor.lounge_temperature"}],
+            "actions": [
+                {"if": ["{{ trigger.to_state.state | int > 25 }}",
+                        {"condition": "state", "entity_id": "light.hall", "state": "off"}],
+                 "then": {"action": PHONE, "data": {"message": "hot {{ trigger.to_state.state }}"}},
+                 "else": [{"action": PHONE, "data": {"message": "cool"}}]},
+                {"if": [], "then": None, "else": None},
+                {"if": "{{ false }}", "then": [{"action": PHONE, "data": {"message": "never"}}]},
+                {"if": {"condition": "numeric_state", "entity_id": "sensor.missing", "below": 5},
+                 "then": [], "else": {"action": PHONE, "data": {"message": "fallback"}}},
+                {"action": PHONE, "data": {"message": "done"}},
+            ],
+        }],
+        [temp("31"), wait(1), temp("20"), wait(1), set_("light.hall", "on"), temp("29"), wait(1)],
+    ),
+    (
         "choose_templates",
         "choose with template conditions (and the shorthand), picking a "
         "choice or the default by the trigger.",

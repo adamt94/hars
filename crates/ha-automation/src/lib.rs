@@ -1226,8 +1226,26 @@ impl Automation {
                             return Err(msg);
                         }
                     }
+                    Action::If {
+                        branch,
+                        otherwise,
+                        alias,
+                    } => {
+                        let pass = self
+                            .choose(&shared, std::slice::from_ref(branch), tv, vars, "if")
+                            .await
+                            .is_some();
+                        let seq = if pass { &branch.1 } else { otherwise };
+                        if !seq.is_empty() {
+                            let p = match alias {
+                                Some(name) => format!("{prefix}{name}: "),
+                                None => format!("{prefix}If at step {}: ", step + 1),
+                            };
+                            self.run_actions(seq, tv, ctx, Some(p), vars, guard).await?;
+                        }
+                    }
                     Action::Choose { options, default } => {
-                        let chosen = self.choose(&shared, options, tv, vars).await;
+                        let chosen = self.choose(&shared, options, tv, vars, "choose").await;
                         match chosen {
                             Some(i) => {
                                 let p = format!("Choose at step {}: choice {}: ", step + 1, i + 1);
@@ -1271,7 +1289,7 @@ impl Automation {
         })
     }
 
-    /// `_async_step_choose`: the first option whose conditions pass
+    /// `_async_step_choose` and `_async_step_if`: the first option whose conditions pass
     /// (`_test_conditions`: an error is logged and the option isn't taken).
     async fn choose(
         &self,
@@ -1279,6 +1297,7 @@ impl Automation {
         options: &[(Vec<Condition>, Vec<Action>)],
         tv: &TriggerVars,
         vars: &Vars,
+        name: &'static str,
     ) -> Option<usize> {
         let log = logger(&self.entity_id);
         let rendered = options
@@ -1297,7 +1316,7 @@ impl Automation {
                 let mut warnings = Vec::new();
                 let chosen = opts.iter().position(|conds| {
                     let (pass, w) =
-                        cond::test(&hass, conds, &id, "choose", Some((&home, &v, &mut out)));
+                        cond::test(&hass, conds, &id, name, Some((&home, &v, &mut out)));
                     warnings.extend(w);
                     pass
                 });
@@ -1307,7 +1326,7 @@ impl Automation {
         } else {
             let mut warnings = Vec::new();
             let chosen = options.iter().position(|(conds, _)| {
-                let (pass, w) = cond::test(&shared.hass, conds, &tv.id, "choose", None);
+                let (pass, w) = cond::test(&shared.hass, conds, &tv.id, name, None);
                 warnings.extend(w);
                 pass
             });

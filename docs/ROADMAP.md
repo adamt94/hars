@@ -460,6 +460,7 @@ ids, addresses, names and coordinates replaced with fake ones
       over 10 days of recorded data (1,345 triggers, 1,627 light calls; the
       vector is the reference install's motion timeline, which is personal
       data, so it's kept out of the repo: `HARS_AUTOMATION_REPLAY` runs it)
+- [x] Branch on conditions with `if`, `then` and optional `else` in YAML actions.
 - [x] Choose between values with `iif` as a function or filter, including
       the optional `if_none` branch. Both alternatives are evaluated.
 - [x] Templates in YAML automations: the `trigger` variable of every
@@ -476,12 +477,12 @@ ids, addresses, names and coordinates replaced with fake ones
       and all-states rate limits); `choose` and `wait_for_trigger` with
       templates. Templates compile once when the config loads and render on
       the render threads `render_template` uses, never on the async
-      runtime. Matched against HA's own engine on 19 scenarios
+      runtime. Matched against HA's own engine in the scenarios
       (`scripts/vectors/automation_templates.py`), including the phone
       alert. Not yet, and refused when loading (the automation is
       `unavailable`, saying why): templates in `for`, `at` and `enabled`,
-      a trigger's own `variables`, and the `delay`, `wait_template`,
-      `variables`, `if`, `repeat` and other actions
+      a trigger's own `variables`, templated delays, and the `wait_template`,
+      `variables`, `repeat` and other actions
 
 ### M4: Integrations (binary and RSS cost recorded in `docs/perf/RESULTS.md` as each lands)
 - [x] Optional `tplink` feature for the Tapo P110M. Local discovery, TPAP
@@ -887,7 +888,7 @@ integration items below for users.
   re-rendering `render_template` subscriptions on state and time changes
   (the template trigger's tracker does this for automations), templates
   in automations beyond the first slice (`delay`, `wait_template`, `for`,
-  `at`, `enabled`, a trigger's `variables`, the `variables`, `if` and
+  `at`, `enabled`, a trigger's `variables`, the `variables` and
   `repeat` actions), `custom_templates` imports; scripts, scenes YAML,
   blueprints
 - Config flows for adding the integrations beyond the MVP's; UI script editor
