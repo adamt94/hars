@@ -39,3 +39,6 @@ from [docs/ROADMAP.md](docs/ROADMAP.md).
 - When a change finishes a roadmap item, tick its box in the same change.
   Update the docs the change affects (CONTRIBUTING.md lists which).
 - Never commit tokens, keys, personal data or real coordinates.
+- When authorised to merge, self-review the latest diff and follow
+  [the merge rules](CONTRIBUTING.md#review). You can squash-merge without
+  waiting for a separate reviewer unless the change needs an `unsafe` exception.
