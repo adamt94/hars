@@ -161,14 +161,16 @@ Where code goes, and when a new crate is justified, is in
 
 ## Review
 
-- A maintainer reviews every pull request; CI must be green to merge.
-- Reviewers check: does it match HA (vectors or a cited HA source), is there
-  a test for each behaviour change, is the performance evidence there and
-  within budget, are the docs updated, is it the smallest change that does
-  the job.
+- Authors, including coding agents, may review their own pull requests
+  and squash-merge them when authorised. Separate maintainer approval
+  is only required for the `unsafe` exception described above.
+- Review the latest diff for HA compatibility (vectors or a cited HA
+  source), tests for each behaviour change, performance evidence within
+  budget, updated docs and the smallest change that does the job.
 - Expect questions about allocations and wakeups. They are the product.
-- Address each comment with a change or a reply. The author resolves
-  threads; the reviewer approves.
+- Address each comment with a change or a reply and resolve the threads.
+  Merge only when CI is green on the latest commit, the branch is up to
+  date and mergeable, and no review still requests changes.
 
 ## Reporting bugs and asking for integrations
 
