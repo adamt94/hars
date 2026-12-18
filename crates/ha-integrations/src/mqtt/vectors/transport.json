@@ -1,13 +1,27 @@
 [
  {
+  "form": {
+   "broker": "broker.example",
+   "port": 1883,
+   "set_ca_cert": "off"
+  },
   "data": {
-   "protocol": "5"
+   "protocol": "5",
+   "broker": "broker.example",
+   "port": 1883
   },
   "first_byte": 16
  },
  {
+  "form": {
+   "broker": "broker.example",
+   "port": 1883,
+   "set_ca_cert": "auto"
+  },
   "data": {
    "protocol": "5",
+   "broker": "broker.example",
+   "port": 1883,
    "certificate": "auto"
   },
   "first_byte": 22

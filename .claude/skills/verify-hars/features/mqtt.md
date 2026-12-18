@@ -13,7 +13,7 @@ broker can be added.
 - `mqtt-add-ui` adds a broker through the Add integration dialog; the entry shows on the MQTT page as loaded.
 - `mqtt-credentials` sends the typed user name and password in the test `CONNECT` and keeps them in the entry.
 - `mqtt-cannot-connect` shows `cannot_connect` when nothing listens or the broker refuses the credentials; the form then has no fields (Home Assistant's behaviour) and an empty submit brings them back.
-- `mqtt-advanced` shows the client id and keepalive after **Advanced options** is ticked, and stores them (the form only sets up plain TCP).
+- `mqtt-advanced` offers client ID, keepalive and broker certificate validation (Off or Auto).
 - `mqtt-single` refuses a second MQTT flow: the reply is HA's abort (`reason: single_instance_allowed`, `translation_domain: homeassistant`). The pinned frontend only loads `mqtt`'s config translations for that dialog, so it shows the bare key `single_instance_allowed`, as it would on Home Assistant.
 - `mqtt-controls` selects an option, sets a number and restores optimistic values on restart.
 - `mqtt-tls` imports an encrypted broker connection and checks its certificate before sending MQTT packets.
@@ -31,13 +31,14 @@ broker can be added.
 
 Preconditions:
 
-- For TLS use the separate import run below. For the other checks use a fresh release run started with `$V up` and `$V doctor` OK. Then `eval "$($V env | grep -E '^(CONFIG|EVIDENCE)=')"`.
+- For a custom CA use the separate import run below. For the other checks use a fresh release run started with `$V up` and `$V doctor` OK. Then `eval "$($V env | grep -E '^(CONFIG|EVIDENCE)=')"`.
 - A local broker on `127.0.0.1:<port>`: run the `Broker` class from `scripts/vectors/mqtt.py` (or `Refusing` from `scripts/vectors/mqtt_flow.py` to refuse credentials) under a Python with paho-mqtt 2.1.0. Never point a run at a real broker.
 
 - **Add via UI.** Open `/config/integrations/dashboard` in `$V browser`, click `Add integration`, search/select `MQTT`, enter `127.0.0.1` and `<port>`, and submit. Capture screenshots before and after; the success dialog appears and `MQTT` is listed on `/config/integrations/dashboard`. `core.config_entries` holds an `mqtt` entry with `version: 2`, `minor_version: 1`, `data.protocol: "5"`.
 - **Credentials.** Repeat on a fresh run with a user name and password; the broker's log shows them in the test `CONNECT` followed by a `DISCONNECT`, then the client's own `CONNECT`.
 - **Cannot connect.** Submit a port nothing listens on: the dialog shows "Failed to connect" and no fields; press Submit once to get the fields back.
-- **Advanced.** Tick `Advanced options` and submit: `Client ID` and `Keep alive (seconds)` appear. Submit with a client id; the entry stores it.
+- **Advanced.** Tick `Advanced options` and submit: `Client ID` and `Keep alive (seconds)` appear. Leave **Broker certificate validation** at **Off** and submit with a client id. The entry stores the id without a certificate setting.
+- **Auto TLS.** On a fresh run select **Auto** in the advanced form against a local test listener that closes after the first byte. Check that the listener receives a TLS handshake (0x16), the form shows "Failed to connect" and no entry is saved. There should be no plaintext retry.
 - **One broker.** With an entry added, start the flow again (`POST /api/config/config_entries/flow {"handler":"mqtt"}`): it aborts with `single_instance_allowed`. The UI dialog shows that key untranslated (see above).
 - **Discovery.** Publish a retained `homeassistant/sensor/test/config` message to the broker and check `$V api GET /api/states/sensor.<name> --until <state>`.
 

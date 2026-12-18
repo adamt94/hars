@@ -62,6 +62,12 @@ def main(wheel):
         manifest = load(f"{domain}/manifest.json")
         assert manifest, f"no integration {domain}"
         strings = load(f"{domain}/translations/en.json") or {}
+        if domain == "mqtt":
+            # The advanced form has no custom CA upload step.
+            strings["config"]["step"]["broker"]["data_description"]["set_ca_cert"] = (
+                "Select **Auto** to use TLS and verify the broker’s certificate. "
+                "**Off** sends data over an unencrypted connection."
+            )
         strings.setdefault("title", manifest["name"])
         for category, resource in strings.items():
             if isinstance(resource, dict):

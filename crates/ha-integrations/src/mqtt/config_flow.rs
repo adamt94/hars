@@ -12,10 +12,8 @@
 //! back; a broker left out gets "expected str" (its default is `None`).
 //!
 //! Where `hars` differs from HA, on purpose:
-//! - The advanced options are the client id and the keepalive. HA's TLS
-//!   and WebSocket fields (`set_client_cert`, `set_ca_cert`,
-//!   `tls_insecure`, `transport` and the uploads they lead to) aren't on
-//!   the form. TLS is available for imported entries only.
+//! - Advanced broker verification offers Off and Auto. Custom CA uploads,
+//!   client certificates, insecure TLS and WebSockets are omitted.
 //! - Only flows a user starts: no Supervisor add-on, discovery,
 //!   reconfigure, reauth, options or subentry (MQTT device) flow, and an
 //!   entry says so (`supports_options` and the rest are false).
@@ -96,12 +94,8 @@ async fn broker(cx: &Cx<'_>, input: Option<Map<String, Value>>) -> Step {
         Some(input) => {
             advanced = input.get("advanced_options") == Some(&Value::Bool(true));
             if !advanced {
-                // `_async_validate_broker_settings`, which has nothing to
-                // check without the TLS and WebSocket fields.
-                let mut data = Map::new();
-                data.insert("protocol".into(), json!(DEFAULT_PROTOCOL));
-                data.extend(input.clone());
-                if test(cx, &data).await {
+                let data = broker_data(input);
+                if test(&cx.endpoints.mqtt, &data).await {
                     let title = data
                         .get("broker")
                         .and_then(Value::as_str)
@@ -145,7 +139,14 @@ async fn broker(cx: &Cx<'_>, input: Option<Map<String, Value>>) -> Step {
     let mut fields = vec![
         Field::required_selector("broker", TEXT, broker),
         Field::required_selector("port", PORT, DefaultVal::Int(port)),
-        Field::optional_selector("protocol", Selector::Select(PROTOCOLS), Some(protocol)),
+        Field::optional_selector(
+            "protocol",
+            Selector::Select {
+                options: PROTOCOLS,
+                translation_key: None,
+            },
+            Some(protocol),
+        ),
         Field::optional_selector("username", TEXT, Some(username.unwrap_or(Value::Null))),
         Field::optional_selector("password", PASSWORD, Some(password.unwrap_or(Value::Null))),
     ];
@@ -160,6 +161,17 @@ async fn broker(cx: &Cx<'_>, input: Option<Map<String, Value>>) -> Step {
             KEEPALIVE,
             Some(keepalive),
         ));
+        fields.push(Field {
+            default: Some(DefaultVal::Str(Cow::Borrowed("off"))),
+            ..Field::optional_selector(
+                "set_ca_cert",
+                Selector::Select {
+                    options: &["off", "auto"],
+                    translation_key: Some("set_ca_cert"),
+                },
+                None,
+            )
+        });
     } else {
         fields.push(Field::optional_selector(
             "advanced_options",
@@ -170,8 +182,22 @@ async fn broker(cx: &Cx<'_>, input: Option<Map<String, Value>>) -> Step {
     Step::form("broker", fields, None)
 }
 
+/// `_async_validate_broker_settings`: only the resulting certificate
+/// setting belongs in the entry. Probe with exactly what setup will read.
+fn broker_data(input: &Map<String, Value>) -> Map<String, Value> {
+    let mut data = Map::new();
+    data.insert("protocol".into(), json!(DEFAULT_PROTOCOL));
+    data.extend(input.clone());
+    if let Some(mode) = data.remove("set_ca_cert")
+        && mode == "auto"
+    {
+        data.insert("certificate".into(), mode);
+    }
+    data
+}
+
 /// `try_connection(validated_user_input)`.
-async fn test(cx: &Cx<'_>, data: &Map<String, Value>) -> bool {
+async fn test(dial: &client::Dial, data: &Map<String, Value>) -> bool {
     let str_of = |k: &str| data.get(k).and_then(Value::as_str);
     let Some(broker) = str_of("broker") else {
         return false;
@@ -197,5 +223,33 @@ async fn test(cx: &Cx<'_>, data: &Map<String, Value>) -> bool {
         username: str_of("username"),
         password: str_of("password"),
     };
-    client::try_connection(&cx.endpoints.mqtt, &probe).await
+    let secured = (str_of("certificate") == Some("auto"))
+        .then(|| client::tls(dial.clone(), ha_http::stream::Tls::mozilla()));
+    client::try_connection(secured.as_ref().unwrap_or(dial), &probe).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn broker_form_and_probe_match_ha() {
+        let cases: Vec<Value> =
+            serde_json::from_str(include_str!("vectors/transport.json")).unwrap();
+        for case in cases {
+            let Some(form) = case["form"].as_object() else {
+                continue;
+            };
+            let data = broker_data(form);
+            assert_eq!(data, *case["data"].as_object().unwrap());
+
+            // Close on the first byte. A failed TLS handshake must never
+            // trigger a second, plaintext attempt.
+            let (dial, mut rx) = crate::mqtt::tests::capture_first_byte();
+            assert!(!test(&dial, &data).await);
+            drop(dial);
+            assert_eq!(json!(rx.recv().await), case["first_byte"]);
+            assert_eq!(rx.recv().await, None);
+        }
+    }
 }

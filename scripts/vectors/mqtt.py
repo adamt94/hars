@@ -50,7 +50,7 @@ It writes, in crates/ha-integrations/src/mqtt/vectors/:
 
 - `actions.json`: button presses and scene activations on MQTT 5;
 - `controls.json`: select and number reports, commands and optimistic restore.
-- `transport.json`: the first byte sent over TCP with and without TLS.
+- `transport.json`: broker form settings and the first byte sent with and without TLS.
 
 and the tables `hars` compiles in, from 2026.6.1's sources:
 
@@ -1381,10 +1381,24 @@ async def transport_vectors():
             await asyncio.to_thread(connect, server.sockets[0].getsockname()[1])
             return await asyncio.wait_for(first, 5)
 
-    cases = [{"protocol": "5"}, {"protocol": "5", "certificate": "auto"},
-             {"protocol": "3.1.1", "certificate": "auto", "tls_insecure": False},
-             {"protocol": "5", "certificate": "<test CA>"}]
-    return [{"data": data, "first_byte": await capture(data)} for data in cases]
+    from homeassistant.components.mqtt.config_flow import FlowHandler, async_get_broker_settings
+    from homeassistant.core import HomeAssistant
+
+    flow = FlowHandler()
+    flow.hass = HomeAssistant(tempfile.gettempdir())
+    rows = []
+    for mode in ("off", "auto"):
+        form = {"broker": "broker.example", "port": 1883, "set_ca_cert": mode}
+        data = {}
+        if not await async_get_broker_settings(flow, {}, None, form, data, {}):
+            raise RuntimeError("broker settings rejected")
+        rows.append({"form": form, "data": data, "first_byte": await capture(data)})
+
+    cases = [
+        {"protocol": "3.1.1", "certificate": "auto", "tls_insecure": False},
+        {"protocol": "5", "certificate": "<test CA>"},
+    ]
+    return rows + [{"data": data, "first_byte": await capture(data)} for data in cases]
 
 
 async def main():
