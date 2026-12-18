@@ -1253,6 +1253,19 @@ async fn refused_credentials_are_not_tried_again() {
     assert_eq!(*r.dials.lock(), [0.0]);
 }
 
+pub(super) fn capture_first_byte() -> (client::Dial, mpsc::UnboundedReceiver<u8>) {
+    let (tx, rx) = mpsc::unbounded_channel();
+    let dial: client::Dial = Arc::new(move |_, _| {
+        let (ours, mut theirs) = tokio::io::duplex(4096);
+        let tx = tx.clone();
+        tokio::spawn(async move {
+            tx.send(theirs.read_u8().await.unwrap()).unwrap();
+        });
+        Box::pin(async move { Ok(Box::new(ours) as Box<dyn client::Stream>) })
+    });
+    (dial, rx)
+}
+
 /// The migration probe, first connection and reconnect all start with the
 /// same record as HA. Drop each socket before a handshake can complete.
 #[tokio::test(start_paused = true)]
@@ -1264,15 +1277,7 @@ async fn broker_transport_matches_ha_even_after_a_failed_handshake() {
         if data["certificate"] == "<test CA>" {
             data["certificate"] = json!(include_str!("../../../ha-http/src/testdata/cert.pem"));
         }
-        let (tx, mut rx) = mpsc::unbounded_channel();
-        let dial: client::Dial = Arc::new(move |_, _| {
-            let (ours, mut theirs) = tokio::io::duplex(4096);
-            let tx = tx.clone();
-            tokio::spawn(async move {
-                tx.send(theirs.read_u8().await.unwrap()).unwrap();
-            });
-            Box::pin(async move { Ok(Box::new(ours) as Box<dyn client::Stream>) })
-        });
+        let (dial, mut rx) = capture_first_byte();
         let running = start_with_dial(dial, data).await;
         let connections = if case["data"]["protocol"] == "5" {
             2

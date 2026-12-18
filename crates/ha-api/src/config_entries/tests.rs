@@ -1150,7 +1150,7 @@ async fn a_lifx_bulb_is_added_as_in_home_assistant() {
 /// MQTT 5) with what followed it.
 ///
 /// Where `hars` differs on purpose, the expected replies are changed
-/// first: the advanced form has no TLS or WebSocket fields, and an entry
+/// first: the advanced form offers only Off and Auto over TCP, and an entry
 /// says it has no options or reconfigure flow, no MQTT devices
 /// (subentries) and doesn't remove devices.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1166,13 +1166,20 @@ async fn an_mqtt_broker_is_added_as_in_home_assistant() {
                     m.insert("supported_subentry_types".into(), json!({}));
                 }
                 if let Some(Value::Array(schema)) = m.get_mut("data_schema") {
-                    const TLS: [&str; 4] = [
-                        "set_client_cert",
-                        "set_ca_cert",
-                        "tls_insecure",
-                        "transport",
-                    ];
-                    schema.retain(|f| !TLS.contains(&f["name"].as_str().unwrap_or_default()));
+                    schema.retain(|f| {
+                        !matches!(
+                            f["name"].as_str(),
+                            Some("set_client_cert" | "tls_insecure" | "transport")
+                        )
+                    });
+                    for field in schema {
+                        if field["name"] == "set_ca_cert" {
+                            field["selector"]["select"]["options"]
+                                .as_array_mut()
+                                .unwrap()
+                                .retain(|option| option != "custom");
+                        }
+                    }
                 }
                 m.values_mut().for_each(differ);
             }

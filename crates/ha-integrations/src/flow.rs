@@ -333,7 +333,10 @@ pub enum Selector {
         int: bool,
     },
     /// `SelectSelector(options=[…], mode=dropdown)` of plain strings.
-    Select(&'static [&'static str]),
+    Select {
+        options: &'static [&'static str],
+        translation_key: Option<&'static str>,
+    },
     /// `BooleanSelector()`.
     Boolean,
 }
@@ -373,9 +376,18 @@ impl Selector {
                 }
                 json!({ "number": c })
             }
-            Self::Select(options) => json!({"select": {
-                "options": options, "mode": "dropdown", "sort": false,
-                "custom_value": false, "multiple": false}}),
+            Self::Select {
+                options,
+                translation_key,
+            } => {
+                let mut select = json!({
+                    "options": options, "mode": "dropdown", "sort": false,
+                    "custom_value": false, "multiple": false});
+                if let Some(key) = translation_key {
+                    select["translation_key"] = json!(key);
+                }
+                json!({"select": select})
+            }
             Self::Boolean => json!({"boolean": {}}),
         };
         field.insert("selector".into(), config);
@@ -390,7 +402,7 @@ impl Selector {
                 _ => Err("expected str".into()),
             },
             Self::Boolean => Ok(Value::Bool(py_bool(value))),
-            Self::Select(options) => {
+            Self::Select { options, .. } => {
                 let Some(v) = value.as_str() else {
                     return Err("expected str".into());
                 };

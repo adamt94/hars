@@ -906,6 +906,9 @@ integration items below for users.
   an inline PEM CA bundle. Use the same trust settings for the MQTT 5
   probe and reconnects. Conflicting CA settings in data and options stop
   setup to prevent a downgrade.
+- [x] Add an MQTT broker with **Broker certificate validation** set to
+  **Auto** in the UI. Verify TLS before sending the setup probe and save
+  `certificate: auto` for subsequent connections.
 - MQTT ([#92](https://github.com/adamt94/hars/issues/92)): the client (3.1,
   3.1.1 and 5 over TCP), discovery of `sensor`, `binary_sensor`, `button`, `scene`,
   `select` (string options), `number` (system units), `switch` and `light` with
@@ -913,11 +916,11 @@ integration items below for users.
   `mqtt.publish` are done (`crates/ha-integrations/src/mqtt/`), and so is
   the config flow's `broker` step (a broker added from the UI, tested as
   HA's `try_connection` tests it; all 7 scenarios of
-  `scripts/vectors/mqtt_flow.py` match, its TLS and WebSocket fields left
-  off the form); left: the
+  `scripts/vectors/mqtt_flow.py` match, with only Off and Auto for broker verification
+  and no client certificate, insecure TLS or WebSocket fields); left: the
   other discovered platforms, per-entity number units, non-string select
   options, `basic`/`template` lights, MQTT triggers, client certificates,
-  `tls_insecure`, TLS setup in the UI and WebSockets, the
+  `tls_insecure`, custom CA uploads in the UI and WebSockets, the
   options, reconfigure and MQTT device (subentry) flows, `mqtt:` YAML entities, `mqtt.dump`/`reload`, the WebSocket
   commands, restoring `expire_after` sensors. Deliberate differences: no
   subscriptions for other integrations' MQTT config flows, pings only when
