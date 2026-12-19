@@ -29,6 +29,7 @@ fn unsupported<'a>() -> BoxFuture<'a> {
 /// A fan entity a platform runs (`FanEntity`).
 pub trait Fan: Send + Sync {
     fn entity_id(&self) -> &EntityId;
+    fn set_context(&self, _clock: &ha_core::Clock, _context: &ha_core::Context) {}
     fn available(&self) -> bool;
     fn supported_features(&self) -> u32;
     fn is_on(&self) -> bool;
@@ -205,12 +206,14 @@ impl Fans {
         for (name, schema, required) in services {
             let fans = self.clone();
             let registries = registries.clone();
+            let clock = hass.clock().clone();
             hass.services().register_with_schema(
                 DOMAIN,
                 name,
                 Some(schema),
                 SupportsResponse::None,
                 move |call| {
+                    let clock = clock.clone();
                     let fans = fans.clone();
                     let registries = registries.clone();
                     async move {
@@ -224,7 +227,10 @@ impl Fans {
                                 .and_then(Value::as_u64)
                                 .map(|n| n.min(100) as u8)
                         };
+                        let clock = &clock;
+                        let context = &call.context;
                         let calls = chosen.iter().map(|f| async move {
+                            f.set_context(clock, context);
                             match name {
                                 "turn_on" => {
                                     let percentage = opt_u8("percentage");

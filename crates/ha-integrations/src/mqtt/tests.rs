@@ -641,6 +641,9 @@ fn changed(
                 | "scene"
                 | "select"
                 | "number"
+                | "lock"
+                | "cover"
+                | "fan"
         ) {
             now.insert(s.entity_id.as_str().to_owned(), s);
         }
@@ -689,6 +692,7 @@ fn vector(name: &str) -> Value {
     let text = match name {
         "v5" => include_str!("vectors/v5.json"),
         "v311" => include_str!("vectors/v311.json"),
+        "actuators" => include_str!("vectors/actuators.json"),
         "controls" => include_str!("vectors/controls.json"),
         "actions" => include_str!("vectors/actions.json"),
         "platforms" => include_str!("vectors/platforms.json"),
@@ -804,7 +808,7 @@ async fn replay(name: &str) -> Replayed {
                         Some(context.clone()),
                     )
                     .await;
-                if name == "controls" {
+                if matches!(name, "controls" | "actuators") {
                     service_contexts
                         .insert(step["data"]["entity_id"].as_str().unwrap(), context.id);
                 }
@@ -1056,6 +1060,13 @@ async fn selects_and_numbers_match_ha() {
 async fn buttons_and_scenes_match_ha() {
     let r = replay("actions").await;
     check_rows("actions", &r);
+}
+
+/// HA's single-topic controls from scripts/vectors/mqtt.py.
+#[tokio::test(start_paused = true)]
+async fn locks_covers_and_fans_match_ha() {
+    let r = replay("actuators").await;
+    check_rows("actuators", &r);
 }
 
 /// Zigbee2MQTT's plug (a `switch` and its power sensor) and colour bulb
@@ -2111,6 +2122,51 @@ async fn lights_without_the_json_schema_are_not_run() {
         .unwrap();
     assert_eq!(a.attributes.get("color_mode"), Some(&json!("onoff")));
     assert_eq!(a.attributes.get("supported_features"), Some(&json!(40)));
+}
+
+/// HA may keep the old callback if the new config has no state topics.
+/// Retire it so neither the optimistic fan nor its replacement gets stale reports.
+#[tokio::test(start_paused = true)]
+async fn dropping_the_last_fan_state_topic_releases_it() {
+    let broker = Broker::start(true).await;
+    let topic = "homeassistant/fan/desk/config";
+    let optimistic = r#"{"name":"Desk","cmd_t":"desk/set"}"#;
+    broker.publish(
+        topic,
+        r#"{"name":"Desk","cmd_t":"desk/set","stat_t":"desk/old"}"#,
+        true,
+        0,
+    );
+    let r = start(
+        &broker,
+        json!({"broker":"127.0.0.1", "port":1883, "protocol":"5"}),
+    )
+    .await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    broker.publish("desk/old", "ON", false, 0);
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    let before = state_of(&r.hass, "fan.desk").unwrap();
+    broker.take();
+    broker.publish(topic, optimistic, true, 0);
+    tokio::time::sleep(Duration::from_millis(600)).await;
+    assert!(
+        broker
+            .take()
+            .iter()
+            .any(|(_, p)| p["type"] == "UNSUBSCRIBE" && p["topics"] == json!(["desk/old"]))
+    );
+    broker.publish("desk/old", "OFF", false, 0);
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    assert_eq!(state_of(&r.hass, "fan.desk"), Some(before));
+    broker.publish(topic, "", true, 0);
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    assert_eq!(state_of(&r.hass, "fan.desk"), None);
+    broker.publish(topic, optimistic, true, 0);
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    let replacement = state_of(&r.hass, "fan.desk").unwrap();
+    broker.publish("desk/old", "ON", false, 0);
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    assert_eq!(state_of(&r.hass, "fan.desk"), Some(replacement));
 }
 
 /// An optimistic switch removed and discovered again takes the state it

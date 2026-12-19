@@ -366,7 +366,7 @@ reconnects 10 s after the broker goes away. Entities are unavailable while
 the broker is gone.
 
 - **Discovery:** `sensor`, `binary_sensor`, `button`, `scene`, `select`,
-  `number`, `switch` and `light` entities
+  `number`, `lock`, `cover`, `fan`, `switch` and `light` entities
   that devices announce on the discovery topic (`homeassistant/...` by
   default), one entity per message or several in one device message.
   Zigbee2MQTT announces its plugs and bulbs this way, and Tasmota (with
@@ -386,6 +386,20 @@ the broker is gone.
   a state topic they wait for the device to report the value. With
   `optimistic: true` or no state topic they update immediately and restore
   the last value after a restart.
+- **Locks** accept `lock.lock` and `lock.unlock`, plus `lock.open` when
+  `payload_open` is configured. A command template can use `value` and
+  `code`. The lock component checks `code_format` before publishing.
+- **Covers** report open, closed, opening and closing. A command topic
+  enables open, close and stop unless the corresponding payload is null.
+  Toggle stops a moving cover when stop is available. Covers with position
+  or tilt topics are skipped.
+- **Fans** support on, off and toggle. Use `state_value_template` for
+  reports and `command_template` for commands. Speed, presets, direction
+  and oscillation controls aren't available yet.
+
+  These three platforms wait for state reports unless `optimistic` is true
+  or there's no state topic. In that case they update after publishing.
+  Use retained state reports to recover their state after a restart.
 - **Switches:** on and off from a state topic (with `state_on`/`state_off`
   and a value template), `switch.turn_on`, `turn_off` and `toggle`
   published to the command topic (with a command template, QoS and
@@ -429,7 +443,7 @@ them back.
 
 hars does not yet support custom CA uploads in the UI, WebSockets, client
 certificates, `tls_insecure: true`, the other discovered entity types
-(covers, climate, fans and the rest, and lights with the default `basic`
+(climate, vacuum and the rest, and lights with the default `basic`
 or the `template` schema: hars logs that it skipped them), MQTT triggers
 in automations, entities from `mqtt:` in
 `configuration.yaml`, the `mqtt.dump` and `mqtt.reload` actions, the MQTT
@@ -515,7 +529,7 @@ New integrations and features:
 
 | Planned | What it brings |
 |---|---|
-| MQTT, what remains | Covers, climate, fans and the other MQTT discovery types, and `basic`/`template` lights, so all of Zigbee2MQTT's devices; MQTT triggers, custom CA uploads in the UI, client certificates, changing the broker's settings from the UI |
+| MQTT, what remains | Cover position and tilt, advanced fan controls, climate, vacuum and other discovery types, and `basic`/`template` lights, so all of Zigbee2MQTT's devices; MQTT triggers, custom CA uploads in the UI, client certificates, changing the broker's settings from the UI |
 | ESPHome, what remains | `climate`, `cover`, `fan`, `lock`, `media_player` and other entity types; user-defined services/events; Bluetooth proxy; Assist; reauth/reconfigure |
 | Helpers (`input_*`, `template`) | Toggles, numbers, and template entities |
 | To-do lists (`todo`) | Shopping and to-do lists |

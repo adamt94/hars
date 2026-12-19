@@ -1,0 +1,3204 @@
+{
+ "entry": {
+  "data": {
+   "broker": "127.0.0.1",
+   "port": "<port>",
+   "protocol": "5"
+  },
+  "options": {},
+  "version": 2,
+  "minor_version": 1,
+  "title": "127.0.0.1"
+ },
+ "retained_before": [],
+ "restore_state": [],
+ "steps": [
+  {
+   "do": "setup",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "CONNECT",
+      "protocol": "MQTT",
+      "level": 5,
+      "clean": true,
+      "keepalive": 60,
+      "properties": {},
+      "client_id": "<random>",
+      "will": {
+       "qos": 0,
+       "retain": false,
+       "properties": {},
+       "topic": "homeassistant/status",
+       "payload": "offline"
+      }
+     }
+    }
+   ],
+   "states": {},
+   "log": [],
+   "entry_state": "loaded"
+  },
+  {
+   "do": "start",
+   "waited": 7,
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 1,
+      "properties": {
+       "SubscriptionIdentifier": [
+        2
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/alarm_control_panel/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 2,
+      "properties": {
+       "SubscriptionIdentifier": [
+        3
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/binary_sensor/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 3,
+      "properties": {
+       "SubscriptionIdentifier": [
+        4
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/button/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 4,
+      "properties": {
+       "SubscriptionIdentifier": [
+        5
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/camera/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 5,
+      "properties": {
+       "SubscriptionIdentifier": [
+        6
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/climate/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 6,
+      "properties": {
+       "SubscriptionIdentifier": [
+        7
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/cover/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 7,
+      "properties": {
+       "SubscriptionIdentifier": [
+        8
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/date/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 8,
+      "properties": {
+       "SubscriptionIdentifier": [
+        9
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/datetime/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 9,
+      "properties": {
+       "SubscriptionIdentifier": [
+        10
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_automation/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 10,
+      "properties": {
+       "SubscriptionIdentifier": [
+        11
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_tracker/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 11,
+      "properties": {
+       "SubscriptionIdentifier": [
+        12
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/event/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 12,
+      "properties": {
+       "SubscriptionIdentifier": [
+        13
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/fan/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 13,
+      "properties": {
+       "SubscriptionIdentifier": [
+        14
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/humidifier/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 14,
+      "properties": {
+       "SubscriptionIdentifier": [
+        15
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/image/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 15,
+      "properties": {
+       "SubscriptionIdentifier": [
+        16
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lawn_mower/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 16,
+      "properties": {
+       "SubscriptionIdentifier": [
+        17
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/light/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 17,
+      "properties": {
+       "SubscriptionIdentifier": [
+        18
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lock/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 18,
+      "properties": {
+       "SubscriptionIdentifier": [
+        19
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/notify/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 19,
+      "properties": {
+       "SubscriptionIdentifier": [
+        20
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/number/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 20,
+      "properties": {
+       "SubscriptionIdentifier": [
+        21
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/scene/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 21,
+      "properties": {
+       "SubscriptionIdentifier": [
+        22
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/siren/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 22,
+      "properties": {
+       "SubscriptionIdentifier": [
+        23
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/select/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 23,
+      "properties": {
+       "SubscriptionIdentifier": [
+        24
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/sensor/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 24,
+      "properties": {
+       "SubscriptionIdentifier": [
+        25
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/switch/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 25,
+      "properties": {
+       "SubscriptionIdentifier": [
+        26
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/tag/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 26,
+      "properties": {
+       "SubscriptionIdentifier": [
+        27
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/text/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 27,
+      "properties": {
+       "SubscriptionIdentifier": [
+        28
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/time/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 28,
+      "properties": {
+       "SubscriptionIdentifier": [
+        29
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/update/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 29,
+      "properties": {
+       "SubscriptionIdentifier": [
+        30
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/vacuum/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 30,
+      "properties": {
+       "SubscriptionIdentifier": [
+        31
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/valve/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 31,
+      "properties": {
+       "SubscriptionIdentifier": [
+        32
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/water_heater/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 32,
+      "properties": {
+       "SubscriptionIdentifier": [
+        33
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/alarm_control_panel/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 33,
+      "properties": {
+       "SubscriptionIdentifier": [
+        34
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/binary_sensor/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 34,
+      "properties": {
+       "SubscriptionIdentifier": [
+        35
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/button/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 35,
+      "properties": {
+       "SubscriptionIdentifier": [
+        36
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/camera/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 36,
+      "properties": {
+       "SubscriptionIdentifier": [
+        37
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/climate/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 37,
+      "properties": {
+       "SubscriptionIdentifier": [
+        38
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/cover/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 38,
+      "properties": {
+       "SubscriptionIdentifier": [
+        39
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/date/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 39,
+      "properties": {
+       "SubscriptionIdentifier": [
+        40
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/datetime/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 40,
+      "properties": {
+       "SubscriptionIdentifier": [
+        41
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_automation/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 41,
+      "properties": {
+       "SubscriptionIdentifier": [
+        42
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_tracker/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 42,
+      "properties": {
+       "SubscriptionIdentifier": [
+        43
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/event/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 43,
+      "properties": {
+       "SubscriptionIdentifier": [
+        44
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/fan/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 44,
+      "properties": {
+       "SubscriptionIdentifier": [
+        45
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/humidifier/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 45,
+      "properties": {
+       "SubscriptionIdentifier": [
+        46
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/image/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 46,
+      "properties": {
+       "SubscriptionIdentifier": [
+        47
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lawn_mower/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 47,
+      "properties": {
+       "SubscriptionIdentifier": [
+        48
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/light/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 48,
+      "properties": {
+       "SubscriptionIdentifier": [
+        49
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lock/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 49,
+      "properties": {
+       "SubscriptionIdentifier": [
+        50
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/notify/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 50,
+      "properties": {
+       "SubscriptionIdentifier": [
+        51
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/number/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 51,
+      "properties": {
+       "SubscriptionIdentifier": [
+        52
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/scene/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 52,
+      "properties": {
+       "SubscriptionIdentifier": [
+        53
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/siren/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 53,
+      "properties": {
+       "SubscriptionIdentifier": [
+        54
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/select/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 54,
+      "properties": {
+       "SubscriptionIdentifier": [
+        55
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/sensor/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 55,
+      "properties": {
+       "SubscriptionIdentifier": [
+        56
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/switch/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 56,
+      "properties": {
+       "SubscriptionIdentifier": [
+        57
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/tag/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 57,
+      "properties": {
+       "SubscriptionIdentifier": [
+        58
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/text/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 58,
+      "properties": {
+       "SubscriptionIdentifier": [
+        59
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/time/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 59,
+      "properties": {
+       "SubscriptionIdentifier": [
+        60
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/update/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 60,
+      "properties": {
+       "SubscriptionIdentifier": [
+        61
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/vacuum/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 61,
+      "properties": {
+       "SubscriptionIdentifier": [
+        62
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/valve/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 62,
+      "properties": {
+       "SubscriptionIdentifier": [
+        63
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/water_heater/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 63,
+      "properties": {
+       "SubscriptionIdentifier": [
+        64
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 64,
+      "properties": {
+       "SubscriptionIdentifier": [
+        65
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 65,
+      "properties": {
+       "SubscriptionIdentifier": [
+        66
+       ]
+      },
+      "topics": [
+       [
+        "drop_connect/discovery/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 66,
+      "properties": {
+       "SubscriptionIdentifier": [
+        67
+       ]
+      },
+      "topics": [
+       [
+        "dsmr/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 67,
+      "properties": {
+       "SubscriptionIdentifier": [
+        68
+       ]
+      },
+      "topics": [
+       [
+        "esphome/discover/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 68,
+      "properties": {
+       "SubscriptionIdentifier": [
+        69
+       ]
+      },
+      "topics": [
+       [
+        "fully/deviceInfo/+",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 69,
+      "properties": {
+       "SubscriptionIdentifier": [
+        70
+       ]
+      },
+      "topics": [
+       [
+        "inels/status/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 70,
+      "properties": {
+       "SubscriptionIdentifier": [
+        71
+       ]
+      },
+      "topics": [
+       [
+        "pglab/discovery/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 71,
+      "properties": {
+       "SubscriptionIdentifier": [
+        72
+       ]
+      },
+      "topics": [
+       [
+        "cloudapp/QBUSMQTTGW/+/state",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 72,
+      "properties": {
+       "SubscriptionIdentifier": [
+        73
+       ]
+      },
+      "topics": [
+       [
+        "tasmota/discovery/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 73,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "cloudapp/QBUSMQTTGW/config",
+        0
+       ],
+       [
+        "cloudapp/QBUSMQTTGW/state",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "homeassistant/status",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "online"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/lock/latch/config",
+   "payload": "{\"uniq_id\":\"latch\",\"name\":\"Latch\",\"cmd_t\":\"door/set\",\"stat_t\":\"door/state\",\"payload_open\":\"RELEASE\",\"qos\":1,\"state_locked\":\"secure\",\"avty_t\":\"door/status\",\"cmd_tpl\":\"{{ value }}:{{ code }}\",\"code_format\":\"^[0-9]{4}$\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/lock/latch/config",
+     "payload": "{\"uniq_id\":\"latch\",\"name\":\"Latch\",\"cmd_t\":\"door/set\",\"stat_t\":\"door/state\",\"payload_open\":\"RELEASE\",\"qos\":1,\"state_locked\":\"secure\",\"avty_t\":\"door/status\",\"cmd_tpl\":\"{{ value }}:{{ code }}\",\"code_format\":\"^[0-9]{4}$\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      18
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 75,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "door/state",
+        1
+       ],
+       [
+        "door/status",
+        1
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "lock.latch": {
+     "state": "unavailable",
+     "attributes": {
+      "friendly_name": "Latch",
+      "supported_features": 1
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "door/status",
+   "payload": "online",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "door/status",
+     "payload": "online",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "lock.latch": {
+     "state": "unknown",
+     "attributes": {
+      "code_format": "^[0-9]{4}$",
+      "friendly_name": "Latch",
+      "supported_features": 1
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "door/state",
+   "payload": "secure",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "door/state",
+     "payload": "secure",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "lock.latch": {
+     "state": "locked",
+     "attributes": {
+      "code_format": "^[0-9]{4}$",
+      "friendly_name": "Latch",
+      "supported_features": 1
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "lock",
+   "service": "unlock",
+   "data": {
+    "entity_id": "lock.latch",
+    "code": "bad"
+   },
+   "result": {
+    "error": "ServiceValidationError",
+    "message": "The code for lock.latch doesn't match pattern ^[0-9]{4}$"
+   },
+   "received": [],
+   "sent": [],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "lock",
+   "service": "unlock",
+   "data": {
+    "entity_id": "lock.latch",
+    "code": "1234"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "door/set",
+      "qos": 1,
+      "retain": false,
+      "dup": false,
+      "packet_id": 76,
+      "properties": {},
+      "payload": "UNLOCK:1234"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "door/state",
+   "payload": "UNLOCKING",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "door/state",
+     "payload": "UNLOCKING",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "lock.latch": {
+     "state": "unlocking",
+     "attributes": {
+      "code_format": "^[0-9]{4}$",
+      "friendly_name": "Latch",
+      "supported_features": 1
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "door/state",
+   "payload": "UNLOCKED",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "door/state",
+     "payload": "UNLOCKED",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "lock.latch": {
+     "state": "unlocked",
+     "attributes": {
+      "code_format": "^[0-9]{4}$",
+      "friendly_name": "Latch",
+      "supported_features": 1
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "door/state",
+   "payload": "OPENING",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "door/state",
+     "payload": "OPENING",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "lock.latch": {
+     "state": "opening",
+     "attributes": {
+      "code_format": "^[0-9]{4}$",
+      "friendly_name": "Latch",
+      "supported_features": 1
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "door/state",
+   "payload": "OPEN",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "door/state",
+     "payload": "OPEN",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "lock.latch": {
+     "state": "open",
+     "attributes": {
+      "code_format": "^[0-9]{4}$",
+      "friendly_name": "Latch",
+      "supported_features": 1
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "door/state",
+   "payload": "LOCKING",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "door/state",
+     "payload": "LOCKING",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "lock.latch": {
+     "state": "locking",
+     "attributes": {
+      "code_format": "^[0-9]{4}$",
+      "friendly_name": "Latch",
+      "supported_features": 1
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "door/state",
+   "payload": "JAMMED",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "door/state",
+     "payload": "JAMMED",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "lock.latch": {
+     "state": "jammed",
+     "attributes": {
+      "code_format": "^[0-9]{4}$",
+      "friendly_name": "Latch",
+      "supported_features": 1
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "door/state",
+   "payload": "bad",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "door/state",
+     "payload": "bad",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "door/state",
+   "payload": "None",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "door/state",
+     "payload": "None",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "lock.latch": {
+     "state": "unknown",
+     "attributes": {
+      "code_format": "^[0-9]{4}$",
+      "friendly_name": "Latch",
+      "supported_features": 1
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "lock",
+   "service": "open",
+   "data": {
+    "entity_id": "lock.latch",
+    "code": "1234"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "door/set",
+      "qos": 1,
+      "retain": false,
+      "dup": false,
+      "packet_id": 77,
+      "properties": {},
+      "payload": "RELEASE:1234"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/lock/latch/config",
+   "payload": "{\"name\":\"Latch\",\"uniq_id\":\"latch\",\"cmd_t\":\"door/set\",\"stat_t\":\"door/state\",\"qos\":1,\"optimistic\":true}",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/lock/latch/config",
+     "payload": "{\"name\":\"Latch\",\"uniq_id\":\"latch\",\"cmd_t\":\"door/set\",\"stat_t\":\"door/state\",\"qos\":1,\"optimistic\":true}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      18
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "UNSUBSCRIBE",
+      "packet_id": 78,
+      "properties": {},
+      "topics": [
+       "door/status"
+      ]
+     }
+    }
+   ],
+   "states": {
+    "lock.latch": {
+     "state": "unlocked",
+     "attributes": {
+      "assumed_state": true,
+      "friendly_name": "Latch",
+      "supported_features": 0
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "lock",
+   "service": "open",
+   "data": {
+    "entity_id": "lock.latch"
+   },
+   "result": {
+    "error": "ServiceNotSupported",
+    "message": "Entity lock.latch does not support action lock.open"
+   },
+   "received": [],
+   "sent": [],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "lock",
+   "service": "lock",
+   "data": {
+    "entity_id": "lock.latch"
+   },
+   "result": "ok",
+   "service_context": true,
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "door/set",
+      "qos": 1,
+      "retain": false,
+      "dup": false,
+      "packet_id": 79,
+      "properties": {},
+      "payload": "LOCK"
+     }
+    }
+   ],
+   "states": {
+    "lock.latch": {
+     "state": "locked",
+     "attributes": {
+      "assumed_state": true,
+      "friendly_name": "Latch",
+      "supported_features": 0
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "lock",
+   "service": "unlock",
+   "data": {
+    "entity_id": "lock.latch"
+   },
+   "result": "ok",
+   "service_context": true,
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "door/set",
+      "qos": 1,
+      "retain": false,
+      "dup": false,
+      "packet_id": 80,
+      "properties": {},
+      "payload": "UNLOCK"
+     }
+    }
+   ],
+   "states": {
+    "lock.latch": {
+     "state": "unlocked",
+     "attributes": {
+      "assumed_state": true,
+      "friendly_name": "Latch",
+      "supported_features": 0
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/cover/shade/config",
+   "payload": "{\"uniq_id\":\"shade\",\"name\":\"Shade\",\"dev_cla\":\"blind\",\"cmd_t\":\"blind/set\",\"stat_t\":\"blind/state\",\"payload_open\":\"UP\",\"val_tpl\":\"{{ value_json.state }}\",\"retain\":true}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/cover/shade/config",
+     "payload": "{\"uniq_id\":\"shade\",\"name\":\"Shade\",\"dev_cla\":\"blind\",\"cmd_t\":\"blind/set\",\"stat_t\":\"blind/state\",\"payload_open\":\"UP\",\"val_tpl\":\"{{ value_json.state }}\",\"retain\":true}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      7
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 81,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "blind/state",
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "cover.shade": {
+     "state": "unknown",
+     "attributes": {
+      "is_closed": null,
+      "device_class": "blind",
+      "friendly_name": "Shade",
+      "supported_features": 11
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "blind/state",
+   "payload": "{\"state\":\"closed\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "blind/state",
+     "payload": "{\"state\":\"closed\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "cover.shade": {
+     "state": "closed",
+     "attributes": {
+      "is_closed": true,
+      "device_class": "blind",
+      "friendly_name": "Shade",
+      "supported_features": 11
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "cover",
+   "service": "toggle",
+   "data": {
+    "entity_id": "cover.shade"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "blind/set",
+      "qos": 0,
+      "retain": true,
+      "dup": false,
+      "properties": {},
+      "payload": "UP"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "blind/state",
+   "payload": "{\"state\":\"opening\"}",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "blind/state",
+     "payload": "{\"state\":\"opening\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "cover.shade": {
+     "state": "opening",
+     "attributes": {
+      "is_closed": false,
+      "device_class": "blind",
+      "friendly_name": "Shade",
+      "supported_features": 11
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "cover",
+   "service": "toggle",
+   "data": {
+    "entity_id": "cover.shade"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "blind/set",
+      "qos": 0,
+      "retain": true,
+      "dup": false,
+      "properties": {},
+      "payload": "STOP"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "blind/state",
+   "payload": "{\"state\":\"stopped\"}",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "blind/state",
+     "payload": "{\"state\":\"stopped\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "cover.shade": {
+     "state": "open",
+     "attributes": {
+      "is_closed": false,
+      "device_class": "blind",
+      "friendly_name": "Shade",
+      "supported_features": 11
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "blind/state",
+   "payload": "{\"state\":\"closing\"}",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "blind/state",
+     "payload": "{\"state\":\"closing\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "cover.shade": {
+     "state": "closing",
+     "attributes": {
+      "is_closed": false,
+      "device_class": "blind",
+      "friendly_name": "Shade",
+      "supported_features": 11
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "blind/state",
+   "payload": "{\"state\":\"stopped\"}",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "blind/state",
+     "payload": "{\"state\":\"stopped\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "cover.shade": {
+     "state": "closed",
+     "attributes": {
+      "is_closed": true,
+      "device_class": "blind",
+      "friendly_name": "Shade",
+      "supported_features": 11
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "blind/state",
+   "payload": "{\"state\":\"invalid\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "blind/state",
+     "payload": "{\"state\":\"invalid\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": [
+    [
+     "WARNING",
+     "homeassistant.components.mqtt.cover",
+     "Payload is not supported (e.g. open, closed, opening, closing, stopped): invalid"
+    ]
+   ]
+  },
+  {
+   "do": "publish",
+   "topic": "blind/state",
+   "payload": "{\"state\":\"None\"}",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "blind/state",
+     "payload": "{\"state\":\"None\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "cover.shade": {
+     "state": "unknown",
+     "attributes": {
+      "is_closed": null,
+      "device_class": "blind",
+      "friendly_name": "Shade",
+      "supported_features": 11
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/cover/shade/config",
+   "payload": "{\"uniq_id\":\"shade\",\"name\":\"Shade\",\"dev_cla\":\"blind\",\"cmd_t\":\"blind/set\",\"stat_t\":\"blind/state\",\"payload_open\":\"UP\",\"val_tpl\":\"{{ value_json.state }}\",\"retain\":true,\"payload_stop\":null,\"optimistic\":true}",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/cover/shade/config",
+     "payload": "{\"uniq_id\":\"shade\",\"name\":\"Shade\",\"dev_cla\":\"blind\",\"cmd_t\":\"blind/set\",\"stat_t\":\"blind/state\",\"payload_open\":\"UP\",\"val_tpl\":\"{{ value_json.state }}\",\"retain\":true,\"payload_stop\":null,\"optimistic\":true}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      7
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "cover.shade": {
+     "state": "unknown",
+     "attributes": {
+      "is_closed": null,
+      "assumed_state": true,
+      "device_class": "blind",
+      "friendly_name": "Shade",
+      "supported_features": 3
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "cover",
+   "service": "stop_cover",
+   "data": {
+    "entity_id": "cover.shade"
+   },
+   "result": {
+    "error": "ServiceNotSupported",
+    "message": "Entity cover.shade does not support action cover.stop_cover"
+   },
+   "received": [],
+   "sent": [],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "cover",
+   "service": "open_cover",
+   "data": {
+    "entity_id": "cover.shade"
+   },
+   "result": "ok",
+   "service_context": true,
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "blind/set",
+      "qos": 0,
+      "retain": true,
+      "dup": false,
+      "properties": {},
+      "payload": "UP"
+     }
+    }
+   ],
+   "states": {
+    "cover.shade": {
+     "state": "open",
+     "attributes": {
+      "is_closed": false,
+      "assumed_state": true,
+      "device_class": "blind",
+      "friendly_name": "Shade",
+      "supported_features": 3
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "cover",
+   "service": "close_cover",
+   "data": {
+    "entity_id": "cover.shade"
+   },
+   "result": "ok",
+   "service_context": true,
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "blind/set",
+      "qos": 0,
+      "retain": true,
+      "dup": false,
+      "properties": {},
+      "payload": "CLOSE"
+     }
+    }
+   ],
+   "states": {
+    "cover.shade": {
+     "state": "closed",
+     "attributes": {
+      "is_closed": true,
+      "assumed_state": true,
+      "device_class": "blind",
+      "friendly_name": "Shade",
+      "supported_features": 3
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/fan/desk/config",
+   "payload": "{\"uniq_id\":\"desk\",\"name\":\"Desk\",\"cmd_t\":\"desk/set\",\"stat_t\":\"desk/state\",\"state_value_template\":\"{{ value_json.power }}\",\"pl_on\":\"yes\",\"pl_off\":\"no\",\"cmd_tpl\":\"power={{ value }}\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/fan/desk/config",
+     "payload": "{\"uniq_id\":\"desk\",\"name\":\"Desk\",\"cmd_t\":\"desk/set\",\"stat_t\":\"desk/state\",\"state_value_template\":\"{{ value_json.power }}\",\"pl_on\":\"yes\",\"pl_off\":\"no\",\"cmd_tpl\":\"power={{ value }}\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      13
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 86,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "desk/state",
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "fan.desk": {
+     "state": "unknown",
+     "attributes": {
+      "friendly_name": "Desk",
+      "supported_features": 48
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "desk/state",
+   "payload": "{\"power\":\"yes\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "desk/state",
+     "payload": "{\"power\":\"yes\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "fan.desk": {
+     "state": "on",
+     "attributes": {
+      "friendly_name": "Desk",
+      "supported_features": 48
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "fan",
+   "service": "toggle",
+   "data": {
+    "entity_id": "fan.desk"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "desk/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "power=no"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "desk/state",
+   "payload": "{\"power\":\"no\"}",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "desk/state",
+     "payload": "{\"power\":\"no\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "fan.desk": {
+     "state": "off",
+     "attributes": {
+      "friendly_name": "Desk",
+      "supported_features": 48
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "desk/state",
+   "payload": "{\"power\":\"unknown\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "desk/state",
+     "payload": "{\"power\":\"unknown\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "desk/state",
+   "payload": "{\"power\":\"None\"}",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "desk/state",
+     "payload": "{\"power\":\"None\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "fan.desk": {
+     "state": "unknown",
+     "attributes": {
+      "friendly_name": "Desk",
+      "supported_features": 48
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/fan/desk/config",
+   "payload": "{\"name\":\"Desk\",\"uniq_id\":\"desk\",\"cmd_t\":\"desk/set\",\"stat_t\":\"desk/state\",\"optimistic\":true}",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/fan/desk/config",
+     "payload": "{\"name\":\"Desk\",\"uniq_id\":\"desk\",\"cmd_t\":\"desk/set\",\"stat_t\":\"desk/state\",\"optimistic\":true}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      13
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "fan.desk": {
+     "state": "unknown",
+     "attributes": {
+      "assumed_state": true,
+      "friendly_name": "Desk",
+      "supported_features": 48
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "fan",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "fan.desk"
+   },
+   "result": "ok",
+   "service_context": true,
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "desk/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "ON"
+     }
+    }
+   ],
+   "states": {
+    "fan.desk": {
+     "state": "on",
+     "attributes": {
+      "assumed_state": true,
+      "friendly_name": "Desk",
+      "supported_features": 48
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "fan",
+   "service": "turn_off",
+   "data": {
+    "entity_id": "fan.desk"
+   },
+   "result": "ok",
+   "service_context": true,
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "desk/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "OFF"
+     }
+    }
+   ],
+   "states": {
+    "fan.desk": {
+     "state": "off",
+     "attributes": {
+      "assumed_state": true,
+      "friendly_name": "Desk",
+      "supported_features": 48
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/lock/gate/config",
+   "payload": "{\"name\":\"Gate\",\"uniq_id\":\"gate\",\"cmd_t\":\"gate/set\",\"payload_open\":\"GO\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/lock/gate/config",
+     "payload": "{\"name\":\"Gate\",\"uniq_id\":\"gate\",\"cmd_t\":\"gate/set\",\"payload_open\":\"GO\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      18
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "lock.gate": {
+     "state": "unlocked",
+     "attributes": {
+      "assumed_state": true,
+      "friendly_name": "Gate",
+      "supported_features": 1
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "lock",
+   "service": "open",
+   "data": {
+    "entity_id": "lock.gate"
+   },
+   "result": "ok",
+   "service_context": true,
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "gate/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "GO"
+     }
+    }
+   ],
+   "states": {
+    "lock.gate": {
+     "state": "open",
+     "attributes": {
+      "assumed_state": true,
+      "friendly_name": "Gate",
+      "supported_features": 1
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "lock",
+   "service": "lock",
+   "data": {
+    "entity_id": "lock.gate"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "gate/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "LOCK"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/cover/view/config",
+   "payload": "{\"name\":\"View\",\"stat_t\":\"view/state\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/cover/view/config",
+     "payload": "{\"name\":\"View\",\"stat_t\":\"view/state\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      7
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 92,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "view/state",
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "cover.view": {
+     "state": "unknown",
+     "attributes": {
+      "is_closed": null,
+      "friendly_name": "View",
+      "supported_features": 0
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "view/state",
+   "payload": "open",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "view/state",
+     "payload": "open",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "cover.view": {
+     "state": "open",
+     "attributes": {
+      "is_closed": false,
+      "friendly_name": "View",
+      "supported_features": 0
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/device/panel/config",
+   "payload": "{\"dev\":{\"ids\":\"test_panel\",\"name\":\"Panel\"},\"o\":{\"name\":\"example\"},\"cmps\":{\"vent\":{\"p\":\"fan\",\"uniq_id\":\"vent\",\"name\":\"Vent\",\"cmd_t\":\"vent/set\"}}}",
+   "retain": true,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/device/panel/config",
+     "payload": "{\"dev\":{\"ids\":\"test_panel\",\"name\":\"Panel\"},\"o\":{\"name\":\"example\"},\"cmps\":{\"vent\":{\"p\":\"fan\",\"uniq_id\":\"vent\",\"name\":\"Vent\",\"cmd_t\":\"vent/set\"}}}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      64
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "fan.panel_vent": {
+     "state": "unknown",
+     "attributes": {
+      "assumed_state": true,
+      "friendly_name": "Panel Vent",
+      "supported_features": 48
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "fan",
+   "service": "toggle",
+   "data": {
+    "entity_id": "fan.panel_vent"
+   },
+   "result": "ok",
+   "service_context": true,
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "vent/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "ON"
+     }
+    }
+   ],
+   "states": {
+    "fan.panel_vent": {
+     "state": "on",
+     "attributes": {
+      "assumed_state": true,
+      "friendly_name": "Panel Vent",
+      "supported_features": 48
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/lock/latch/config",
+   "payload": "",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/lock/latch/config",
+     "payload": "",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      18
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "UNSUBSCRIBE",
+      "packet_id": 94,
+      "properties": {},
+      "topics": [
+       "door/state"
+      ]
+     }
+    }
+   ],
+   "states": {
+    "lock.latch": null
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/cover/shade/config",
+   "payload": "",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/cover/shade/config",
+     "payload": "",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      7
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "UNSUBSCRIBE",
+      "packet_id": 95,
+      "properties": {},
+      "topics": [
+       "blind/state"
+      ]
+     }
+    }
+   ],
+   "states": {
+    "cover.shade": null
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/fan/desk/config",
+   "payload": "",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/fan/desk/config",
+     "payload": "",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      13
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "UNSUBSCRIBE",
+      "packet_id": 96,
+      "properties": {},
+      "topics": [
+       "desk/state"
+      ]
+     }
+    }
+   ],
+   "states": {
+    "fan.desk": null
+   },
+   "log": []
+  }
+ ],
+ "stored_entry": {
+  "data": {
+   "broker": "127.0.0.1",
+   "port": "<port>",
+   "protocol": "5"
+  },
+  "options": {},
+  "version": 2,
+  "minor_version": 1
+ },
+ "devices": [
+  {
+   "id": "<device 1>",
+   "identifiers": [
+    [
+     "mqtt",
+     "test_panel"
+    ]
+   ],
+   "connections": [],
+   "manufacturer": null,
+   "model": null,
+   "model_id": null,
+   "name": "Panel",
+   "name_by_user": null,
+   "sw_version": null,
+   "hw_version": null,
+   "serial_number": null,
+   "configuration_url": null,
+   "via_device_id": null,
+   "entry_type": null,
+   "area_id": null,
+   "primary_config_entry": "<entry>"
+  }
+ ],
+ "entities": [
+  {
+   "entity_id": "fan.panel_vent",
+   "unique_id": "vent",
+   "platform": "mqtt",
+   "config_entry_id": "<entry>",
+   "device_id": "<device 1>",
+   "disabled_by": null,
+   "hidden_by": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "original_name": "Vent",
+   "original_device_class": null,
+   "original_icon": null,
+   "object_id_base": "Vent",
+   "suggested_object_id": null,
+   "capabilities": {},
+   "supported_features": 48,
+   "unit_of_measurement": null,
+   "options": {},
+   "translation_key": null
+  },
+  {
+   "entity_id": "lock.gate",
+   "unique_id": "gate",
+   "platform": "mqtt",
+   "config_entry_id": "<entry>",
+   "device_id": null,
+   "disabled_by": null,
+   "hidden_by": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "original_name": "Gate",
+   "original_device_class": null,
+   "original_icon": null,
+   "object_id_base": "Gate",
+   "suggested_object_id": null,
+   "capabilities": null,
+   "supported_features": 1,
+   "unit_of_measurement": null,
+   "options": {},
+   "translation_key": null
+  }
+ ],
+ "deleted_entities": [
+  [
+   "cover",
+   "mqtt",
+   "shade"
+  ],
+  [
+   "fan",
+   "mqtt",
+   "desk"
+  ],
+  [
+   "lock",
+   "mqtt",
+   "latch"
+  ]
+ ]
+}

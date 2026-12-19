@@ -24,6 +24,7 @@ fn unsupported<'a>() -> BoxFuture<'a> {
 /// A lock entity a platform runs (`LockEntity`).
 pub trait Lock: Send + Sync {
     fn entity_id(&self) -> &EntityId;
+    fn set_context(&self, _clock: &ha_core::Clock, _context: &ha_core::Context) {}
     fn available(&self) -> bool;
     fn supported_features(&self) -> u32 {
         0
@@ -132,12 +133,14 @@ impl Locks {
         for (name, required) in services {
             let locks = self.clone();
             let registries = registries.clone();
+            let clock = hass.clock().clone();
             hass.services().register_with_schema(
                 DOMAIN,
                 name,
                 Some(schema()),
                 SupportsResponse::None,
                 move |call| {
+                    let clock = clock.clone();
                     let locks = locks.clone();
                     let registries = registries.clone();
                     async move {
@@ -146,7 +149,10 @@ impl Locks {
                         let items = locks.items.read().clone();
                         let chosen = chosen(&items, &target, &indirect, required, name)?;
                         let raw_code = call.data.get("code").and_then(Value::as_str);
+                        let clock = &clock;
+                        let context = &call.context;
                         let calls = chosen.iter().map(|l| async move {
+                            l.set_context(clock, context);
                             let code = resolve_code(l.as_ref(), raw_code)?;
                             match name {
                                 "lock" => l.lock(code.as_deref()).await,
@@ -172,6 +178,11 @@ impl Locks {
 // ---------------------------------------------------------------------------
 // Zero-dependency Thompson NFA matcher for `code_format` (Python `re.match`)
 // ---------------------------------------------------------------------------
+
+/// Reject invalid or unsupported MQTT patterns at discovery time.
+pub(crate) fn valid_code_format(pattern: &str) -> bool {
+    pattern.len() <= MAX_PATTERN_BYTES && compile(pattern).is_ok()
+}
 
 /// Match `input` against `pattern` with Python `re.match` semantics (anchored
 /// at index 0; unanchored at the end unless `$` or `\Z` is present).

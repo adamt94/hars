@@ -46,7 +46,9 @@
 //! less, never later than the broker needs; the subscriptions of one
 //! debounce go out without waiting for each `SUBACK` (HA waits for each
 //! wildcard one before the next); only UTF-8 payloads are decoded (an entity's other
-//! `encoding` is read as UTF-8).
+//! `encoding` is read as UTF-8). Dropping the last state topic on
+//! rediscovery unsubscribes it. HA's MqttEntity skips subscription
+//! preparation with an empty topic set and can keep the old callback.
 //!
 //! Known gap: while a write waits on a broker that has stopped reading
 //! (up to the keepalive, then the connection is dropped), the entity
@@ -54,6 +56,7 @@
 //! acknowledgement wait with it, including that of a QoS 0 publish whose
 //! write then fails (HA's starts when paho queues it).
 
+use super::actuators::{Operation, State as ActuatorState};
 use super::controls::Reading;
 use super::discovery::{self, Dropped, Found};
 use super::entity::{self, Domain, Mode, Platform};
@@ -191,6 +194,7 @@ impl Reply {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Change {
     Recorded,
+    Operate(Operation),
     Switch(bool),
     /// `staged`: it was optimistic when the command was sent, and took
     /// the command's attributes then (so it is written either way).
@@ -369,6 +373,7 @@ enum Native {
     Select(Option<SmolStr>),
     Number(Option<Reading>),
     Sensor(Option<String>),
+    Actuator(ActuatorState),
     Binary(Option<bool>),
     Switch(Option<bool>),
     Light(Box<LightNative>),
@@ -402,7 +407,7 @@ struct Ent {
     icon: Option<String>,
     /// The entity's handle in its component.
     handle: Option<Arc<Handle>>,
-    /// A light's `supported_features`: they only grow when its config
+    /// Current `supported_features`: only a light keeps features when its config
     /// changes (HA's `|=`).
     features: u32,
     /// A light's capabilities (its config's, with `features`).
@@ -1336,7 +1341,12 @@ impl Client {
         let Some(ent) = self.ent(e) else { return };
         let cfg = ent.cfg.clone();
         let optimistic = cfg.optimistic();
-        let topic = cfg.command_topic.clone().unwrap_or_default();
+        let Some(topic) = cfg.command_topic.clone() else {
+            let _ = reply.send(Err(ServiceError::Failed(format!(
+                "{entity_id} has no command topic"
+            ))));
+            return;
+        };
         let made: Result<(Option<Vec<u8>>, Change), ServiceError> = match (action, cfg.light()) {
             (Action::Record(record), _) => {
                 // ButtonEntity and Scene write before rendering or publishing,
@@ -1352,7 +1362,7 @@ impl Client {
                 self.write(e);
                 match &cfg.platform {
                     Platform::Button { payload, .. } => self
-                        .command_payload(e, payload, None)
+                        .command_payload(e, payload, None, None)
                         .await
                         .map(|p| (p, Change::Recorded)),
                     Platform::Scene { payload } => payload
@@ -1373,7 +1383,7 @@ impl Client {
                     ))));
                     return;
                 }
-                let result = self.command_payload(e, &option, None).await;
+                let result = self.command_payload(e, &option, None, None).await;
                 if optimistic && result.is_ok() {
                     self.ents[e].as_mut().unwrap().native = Native::Select(Some(option));
                     self.write_with_context(e, context.map(|c| *c));
@@ -1392,12 +1402,28 @@ impl Client {
                     return;
                 }
                 let native = n.command(value);
-                let result = self.command_payload(e, &native.text(), Some(native)).await;
+                let result = self
+                    .command_payload(e, &native.text(), Some(native), None)
+                    .await;
                 if optimistic && result.is_ok() {
                     self.ents[e].as_mut().unwrap().native = Native::Number(Some(native));
                     self.write_with_context(e, context.map(|c| *c));
                 }
                 result.map(|p| (p, Change::Recorded))
+            }
+            (Action::Operate(op, code), _) => {
+                let Platform::Actuator(a) = &cfg.platform else {
+                    return;
+                };
+                let Some(payload) = a.payload(op) else {
+                    let _ = reply.send(Err(ServiceError::Failed(format!(
+                        "Command no longer supported by {entity_id}"
+                    ))));
+                    return;
+                };
+                self.command_payload(e, payload, None, code.as_deref())
+                    .await
+                    .map(|p| (p, Change::Operate(op)))
             }
             (Action::Switch(on), _) => {
                 let Platform::Switch {
@@ -1409,7 +1435,7 @@ impl Client {
                     return;
                 };
                 let value = if on { payload_on } else { payload_off };
-                self.command_payload(e, value, None)
+                self.command_payload(e, value, None, None)
                     .await
                     .map(|p| (p, Change::Switch(on)))
             }
@@ -1478,6 +1504,7 @@ impl Client {
         e: usize,
         value: &str,
         number: Option<Reading>,
+        code: Option<&str>,
     ) -> Result<Option<Vec<u8>>, ServiceError> {
         let ent = self.ent(e).expect("command has a live entity");
         let Some(template) = ent.cfg.command_template.clone() else {
@@ -1488,6 +1515,9 @@ impl Client {
             "value".into(),
             number.map_or_else(|| Var::str(value), Reading::var),
         );
+        if ent.cfg.domain == Domain::Lock {
+            vars.insert("code".into(), code.map_or_else(Var::none, Var::str));
+        }
         vars.insert("entity_id".into(), Var::str(ent.entity_id.as_str()));
         vars.insert(
             "name".into(),
@@ -1551,6 +1581,7 @@ impl Client {
         }
         let optimistic = ent.cfg.optimistic();
         let write = match (&mut ent.native, change) {
+            (Native::Actuator(state), Change::Operate(op)) if optimistic => state.assume(op),
             (Native::Switch(on), Change::Switch(to)) if optimistic => {
                 *on = Some(to);
                 true
@@ -1595,13 +1626,29 @@ impl Client {
             }
             Err(message)
         };
+        // A lock's command template can contain a user-supplied code.
+        let log_payload = || {
+            if matches!(
+                reply
+                    .as_ref()
+                    .and_then(|r| r.then.as_ref())
+                    .map(|t| t.change),
+                Some(Change::Operate(
+                    Operation::Lock | Operation::Unlock | Operation::Release
+                ))
+            ) {
+                std::borrow::Cow::Borrowed("<redacted>")
+            } else {
+                String::from_utf8_lossy(&m.payload)
+            }
+        };
         if m.qos == 0 {
             let mid = self.bump_mid();
             tracing::debug!(
                 "Transmitting{} message on {}: '{}', mid: {mid}, qos: 0",
                 if m.retain { " retained" } else { "" },
                 m.topic,
-                String::from_utf8_lossy(&m.payload),
+                log_payload(),
             );
             if !self.connected {
                 return fail(reply, "The client is not currently connected.");
@@ -1643,7 +1690,7 @@ impl Client {
             "Transmitting{} message on {}: '{}', mid: {mid}, qos: {}",
             if m.retain { " retained" } else { "" },
             m.topic,
-            String::from_utf8_lossy(&m.payload),
+            log_payload(),
             m.qos
         );
         self.outbound_bytes += size;
@@ -2390,6 +2437,12 @@ impl Client {
                 }
                 changed
             }
+            Platform::Actuator(a) => {
+                let Native::Actuator(state) = &mut ent.native else {
+                    return false;
+                };
+                a.report(state, value)
+            }
             Platform::Select(options) => {
                 if value.trim().is_empty() {
                     return false;
@@ -2532,13 +2585,16 @@ impl Client {
         let on = match &ent.native {
             Native::Binary(on) | Native::Switch(on) => *on,
             Native::Light(n) => n.on,
-            Native::Sensor(_) | Native::Select(_) | Native::Number(_) | Native::LastAction(..) => {
-                None
-            }
+            Native::Actuator(_)
+            | Native::Sensor(_)
+            | Native::Select(_)
+            | Native::Number(_)
+            | Native::LastAction(..) => None,
         };
         let state = match (available, &ent.native) {
             (false, _) => Ok("unavailable".to_owned()),
             (true, Native::LastAction(at, _)) => Ok(at.as_deref().unwrap_or("unknown").to_owned()),
+            (true, Native::Actuator(s)) => Ok(s.name().to_owned()),
             (true, Native::Select(current)) => {
                 let Platform::Select(options) = &ent.cfg.platform else {
                     return;
@@ -2609,12 +2665,26 @@ impl Client {
         if let Some(f) = ent.friendly.as_ref().filter(|f| !f.is_empty()) {
             a.insert("friendly_name".into(), json!(f));
         }
-        // A light's `supported_features` (a switch has none).
-        if ent.cfg.domain == Domain::Light {
+        if available
+            && let (Platform::Actuator(config), Native::Actuator(state)) =
+                (&ent.cfg.platform, &ent.native)
+        {
+            config.attributes(*state, &mut a);
+        }
+        if matches!(ent.cfg.platform, Platform::Light(_) | Platform::Actuator(_)) {
             a.insert("supported_features".into(), json!(ent.features));
         }
         if let Some(h) = &ent.handle {
             match (&ent.cfg.platform, &ent.native) {
+                (Platform::Actuator(config), Native::Actuator(state)) => {
+                    context = h.set_actuator(
+                        available,
+                        config.clone(),
+                        *state,
+                        ent.features,
+                        self.hass.clock(),
+                    );
+                }
                 (Platform::Select(o), Native::Select(current)) => {
                     context = h.set_select(available, o.clone(), current.clone(), self.hass.clock())
                 }
@@ -2846,6 +2916,12 @@ impl Client {
                     .map(SmolStr::new),
                 Recent::default(),
             ),
+            (Domain::Lock | Domain::Cover | Domain::Fan, _) => {
+                let Platform::Actuator(a) = &cfg.platform else {
+                    return;
+                };
+                Native::Actuator(a.initial(cfg.optimistic()))
+            }
             (Domain::Number, _) => Native::Number(None),
             (Domain::Select, _) => Native::Select(None),
             (Domain::Switch, _) => Native::Switch(None),
@@ -2903,14 +2979,19 @@ impl Client {
             && ent.cfg.domain.commands()
         {
             // `RestoreEntity`: its state is kept across a restart.
-            let extra = ent
-                .handle
-                .clone()
-                .filter(|_| ent.cfg.domain == Domain::Number)
-                .map(|h| Arc::new(move || h.extra()) as ha_core::restore::ExtraData);
-            self.hass.restore().register(ent.entity_id.as_str(), extra);
+            if !matches!(ent.native, Native::Actuator(_)) {
+                let extra = ent
+                    .handle
+                    .clone()
+                    .filter(|_| ent.cfg.domain == Domain::Number)
+                    .map(|h| Arc::new(move || h.extra()) as ha_core::restore::ExtraData);
+                self.hass.restore().register(ent.entity_id.as_str(), extra);
+            }
             if let Some(h) = ent.handle.clone() {
                 match ent.cfg.domain {
+                    Domain::Lock => self.components.locks().add(h),
+                    Domain::Cover => self.components.covers().add(h),
+                    Domain::Fan => self.components.fans().add(h),
                     Domain::Number => self.components.numbers().add(h),
                     Domain::Select => self.components.selects().add(h),
                     Domain::Button => self.components.buttons().add(h),
@@ -2929,7 +3010,7 @@ impl Client {
     /// start, or what it had when it was last removed).
     fn restore(&mut self, e: usize) {
         let Some(ent) = self.ent(e) else { return };
-        if !ent.cfg.optimistic() {
+        if matches!(ent.native, Native::Actuator(_)) || !ent.cfg.optimistic() {
             return;
         }
         let Some(last) = self.hass.restore().last_state(ent.entity_id.as_str()) else {
@@ -3027,7 +3108,11 @@ impl Client {
         let entity_id = ent.entity_id.clone();
         let registered = ent.registered;
         let old_subs = ent.subs.clone();
-        let features = ent.features | cfg.supported_features();
+        let features = if cfg.domain == Domain::Light {
+            ent.features | cfg.supported_features()
+        } else {
+            cfg.supported_features()
+        };
         // The device (`device_info_discovery_update`) and the row's names
         // and capabilities (what a state write syncs).
         let shown = self.refresh_rows(&cfg, &name, &entity_id, registered, features);
@@ -3055,6 +3140,11 @@ impl Client {
         // `_setup_from_config`: a light's colour mode starts again.
         if let (Native::Light(n), Some(l)) = (&mut ent.native, cfg.light()) {
             n.mode = l.initial_mode;
+        }
+        if let Native::Actuator(ActuatorState::Lock { locked, .. }) = &mut ent.native
+            && cfg.optimistic()
+        {
+            *locked = Some(false);
         }
         // EntitySubscription._should_resubscribe compares encoding as well
         // as topic and QoS, even when the last availability value is kept.
@@ -3144,6 +3234,9 @@ impl Client {
         }
         if ent.handle.is_some() {
             match ent.cfg.domain {
+                Domain::Lock => self.components.locks().remove(&ent.entity_id),
+                Domain::Cover => self.components.covers().remove(&ent.entity_id),
+                Domain::Fan => self.components.fans().remove(&ent.entity_id),
                 Domain::Number => self.components.numbers().remove(&ent.entity_id),
                 Domain::Select => self.components.selects().remove(&ent.entity_id),
                 Domain::Button => self.components.buttons().remove(&ent.entity_id),
@@ -3151,6 +3244,9 @@ impl Client {
                 Domain::Light => self.components.lights().remove(&ent.entity_id),
                 _ => self.components.switches().remove(&ent.entity_id),
             }
+        }
+        if matches!(ent.native, Native::Actuator(_)) {
+            return;
         }
         self.hass
             .restore()
@@ -3974,9 +4070,15 @@ fn encode_action(cfg: &entity::Config, text: &str) -> Option<Vec<u8>> {
         return Some(text.as_bytes().to_vec());
     }
     let topic = cfg.command_topic.as_deref().unwrap_or_default();
+    // A lock command template may have interpolated the caller's code.
+    let shown = if cfg.domain == Domain::Lock {
+        "<redacted>"
+    } else {
+        text
+    };
     if encoding.is_empty() {
         tracing::error!(
-            "Can't pass-through payload for publishing {text} on {topic} with no encoding set, need 'bytes' got <class 'str'>"
+            "Can't pass-through payload for publishing {shown} on {topic} with no encoding set, need 'bytes' got <class 'str'>"
         );
         return None;
     }
@@ -4019,7 +4121,7 @@ fn encode_action(cfg: &entity::Config, text: &str) -> Option<Vec<u8>> {
     };
     if encoded.is_none() {
         tracing::error!(
-            "Can't encode payload for publishing {text} on {topic} with encoding {encoding}"
+            "Can't encode payload for publishing {shown} on {topic} with encoding {encoding}"
         );
     }
     encoded
