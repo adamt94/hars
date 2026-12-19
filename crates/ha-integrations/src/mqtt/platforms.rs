@@ -17,6 +17,7 @@
 //! an integer on a light with `color_temp_kelvin` is refused with HA's
 //! warning (HA keeps it as given).
 
+use super::actuators::{Actuator, Operation, State};
 use super::client::Command;
 use super::controls::{Number, Reading};
 use super::entity::{JsonLight, Platform};
@@ -670,6 +671,7 @@ pub enum Action {
     Record(Box<(Option<String>, ha_core::Context)>),
     Select(SmolStr, Option<Box<ha_core::Context>>),
     SetValue(f64, Option<Box<ha_core::Context>>),
+    Operate(Operation, Option<SmolStr>),
     Switch(bool),
     LightOn(Box<Params>),
     LightOff(TurnOff),
@@ -708,6 +710,7 @@ struct Live {
 enum Details {
     #[default]
     Plain,
+    Actuator(Arc<Actuator>, State, u32),
     Select(Arc<[String]>, Option<SmolStr>),
     Number(Arc<Number>, Option<Reading>),
     Light(Box<(Capabilities, LightState)>),
@@ -806,6 +809,139 @@ impl Handle {
         };
         self.tx.send(cmd).await.map_err(|_| gone())?;
         rx.await.unwrap_or_else(|_| Err(gone()))
+    }
+}
+
+impl Handle {
+    pub fn set_actuator(
+        &self,
+        available: bool,
+        actuator: Arc<Actuator>,
+        state: State,
+        features: u32,
+        clock: &ha_core::Clock,
+    ) -> Option<ha_core::Context> {
+        let mut live = self.live.lock();
+        live.available = available;
+        live.on = state == State::Fan(Some(true));
+        live.details = Details::Actuator(actuator, state, features);
+        live.recent.get(clock)
+    }
+
+    fn operate(&self, op: Operation, code: Option<&str>) -> BoxFuture<'_> {
+        Box::pin(self.send(Action::Operate(op, code.map(SmolStr::new))))
+    }
+
+    fn actuator_features(&self) -> u32 {
+        match self.live.lock().details {
+            Details::Actuator(_, _, features) => features,
+            _ => 0,
+        }
+    }
+
+    fn actuator_state(&self) -> Option<State> {
+        match self.live.lock().details {
+            Details::Actuator(_, state, _) => Some(state),
+            _ => None,
+        }
+    }
+}
+
+impl crate::lock::Lock for Handle {
+    fn entity_id(&self) -> &EntityId {
+        &self.entity_id
+    }
+    fn available(&self) -> bool {
+        self.live.lock().available
+    }
+    fn set_context(&self, clock: &ha_core::Clock, context: &ha_core::Context) {
+        self.live.lock().recent = Recent::new(clock, context.clone());
+    }
+    fn supported_features(&self) -> u32 {
+        self.actuator_features()
+    }
+    fn code_format(&self) -> Option<String> {
+        if let Details::Actuator(a, ..) = &self.live.lock().details
+            && let Actuator::Lock { code_format, .. } = a.as_ref()
+        {
+            return code_format.clone();
+        }
+        None
+    }
+    fn lock(&self, code: Option<&str>) -> BoxFuture<'_> {
+        self.operate(Operation::Lock, code)
+    }
+    fn unlock(&self, code: Option<&str>) -> BoxFuture<'_> {
+        self.operate(Operation::Unlock, code)
+    }
+    fn open(&self, code: Option<&str>) -> BoxFuture<'_> {
+        self.operate(Operation::Release, code)
+    }
+}
+
+impl crate::cover::Cover for Handle {
+    fn entity_id(&self) -> &EntityId {
+        &self.entity_id
+    }
+    fn available(&self) -> bool {
+        self.live.lock().available
+    }
+    fn set_context(&self, clock: &ha_core::Clock, context: &ha_core::Context) {
+        self.live.lock().recent = Recent::new(clock, context.clone());
+    }
+    fn supported_features(&self) -> u32 {
+        self.actuator_features()
+    }
+    fn is_closed(&self) -> Option<bool> {
+        self.actuator_state().and_then(State::closed)
+    }
+    fn is_opening(&self) -> Option<bool> {
+        self.actuator_state().map(|s| s.name() == "opening")
+    }
+    fn is_closing(&self) -> Option<bool> {
+        self.actuator_state().map(|s| s.name() == "closing")
+    }
+    fn last_toggle_direction_open(&self) -> bool {
+        !matches!(
+            self.actuator_state(),
+            Some(State::Cover {
+                last_open: false,
+                ..
+            })
+        )
+    }
+    fn open_cover(&self) -> BoxFuture<'_> {
+        self.operate(Operation::Open, None)
+    }
+    fn close_cover(&self) -> BoxFuture<'_> {
+        self.operate(Operation::Close, None)
+    }
+    fn stop_cover(&self) -> BoxFuture<'_> {
+        self.operate(Operation::Stop, None)
+    }
+}
+
+impl crate::fan::Fan for Handle {
+    fn entity_id(&self) -> &EntityId {
+        &self.entity_id
+    }
+    fn available(&self) -> bool {
+        self.live.lock().available
+    }
+    fn set_context(&self, clock: &ha_core::Clock, context: &ha_core::Context) {
+        self.live.lock().recent = Recent::new(clock, context.clone());
+    }
+    fn supported_features(&self) -> u32 {
+        self.actuator_features()
+    }
+    fn is_on(&self) -> bool {
+        self.live.lock().on
+    }
+    fn turn_on(&self, _percentage: Option<u8>, _preset_mode: Option<&str>) -> BoxFuture<'_> {
+        self.operate(Operation::Power(true), None)
+    }
+    fn turn_off(&self) -> BoxFuture<'_> {
+        self.operate(Operation::Power(false), None)
     }
 }
 

@@ -797,3 +797,30 @@ does not measure throughput under load.
 | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
 |---|---|---|---|---|---|---|---|
 | 11.83 MiB | 38 ms | 8.6 MiB | 8.6 MiB | 0.000 % | 0.00 | 12 | 15s warm-up, 60s quiet |
+
+### MQTT locks, covers and fans, 2026-12-19
+
+On macOS arm64, `cargo build --release --locked` produced 11,429,872 bytes
+on `223813d` and 11,446,480 bytes with the three discovery platforms
+(+16,608 bytes). They use the existing MQTT connection and client task.
+
+`cargo bench --locked -p ha-integrations --bench mqtt` measured 1,000
+unchanged reports and one changed report per batch. The estimates for
+the new platforms were 1.814 ms for lock, 1.426 ms for cover and 1.582 ms
+for fan. The allocation test counted 10, 11 and 10 allocations respectively
+for 10,000 unchanged reports and one changed report on a paused clock.
+
+Existing MQTT benchmarks with `--baseline main`, in ms per batch. The first
+run overlapped a TP-Link build. The second ran the saved main benchmark
+binary and the branch back to back after compilation.
+
+| Platform | First main | First branch | Second main | Second branch |
+|---|---:|---:|---:|---:|
+| Sensor | 1.341 | 1.694 | 2.415 | 1.350 |
+| Select | 1.369 | 1.410 | 1.895 | 1.373 |
+| Number | 1.377 | 1.361 | 1.363 | 1.387 |
+
+Criterion flagged sensor (+15.4%) on the first run and number (+3.2%)
+on the second. Neither regression repeated. The extra dispatch cases
+support three device types on the same client. The number result on the
+second run adds about 24 µs per batch, within the variation between runs.

@@ -5,7 +5,7 @@ integration > MQTT** by typing its address and port (and a user name and
 password if the broker wants them). `hars` tests the connection the way Home
 Assistant's `try_connection` does before it saves the entry, then connects,
 subscribes to the discovery prefix and creates the entities devices announce
-there (`sensor`, `binary_sensor`, `button`, `scene`, `select`, `number`, `switch`, JSON-schema `light`). Only one
+there (`sensor`, `binary_sensor`, `button`, `scene`, `select`, `number`, `lock`, `cover`, `fan`, `switch`, JSON-schema `light`). Only one
 broker can be added.
 
 ## Sub-features
@@ -15,6 +15,7 @@ broker can be added.
 - `mqtt-cannot-connect` shows `cannot_connect` when nothing listens or the broker refuses the credentials; the form then has no fields (Home Assistant's behaviour) and an empty submit brings them back.
 - `mqtt-advanced` offers client ID, keepalive and broker certificate validation (Off or Auto).
 - `mqtt-single` refuses a second MQTT flow: the reply is HA's abort (`reason: single_instance_allowed`, `translation_domain: homeassistant`). The pinned frontend only loads `mqtt`'s config translations for that dialog, so it shows the bare key `single_instance_allowed`, as it would on Home Assistant.
+- `mqtt-actuators` locks a door, moves a cover and switches a fan on or off.
 - `mqtt-controls` selects an option, sets a number and restores optimistic values on restart.
 - `mqtt-tls` imports an encrypted broker connection and checks its certificate before sending MQTT packets.
 - `mqtt-discovery` creates an entity from a retained discovery message published to the broker after the entry is added.
@@ -23,7 +24,7 @@ broker can be added.
 
 - Settings > Devices & services (`/config/integrations/dashboard`) > `Add integration` > `MQTT`, then fill `Broker` and `Port` (and `Username`/`Password`), or tick `Advanced options` first.
 - Settings > Devices & services > `MQTT` to see or delete the entry.
-- Use the select and number controls on a dashboard or call their services in Developer Tools > Actions.
+- Use the lock, cover, fan, select and number controls on a dashboard or call their services in Developer Tools > Actions.
 - Import a TLS broker with `hars import` from a Home Assistant copy.
 - Config flow HTTP endpoints `/api/config/config_entries/flow` and `/api/config/config_entries/flow/<flow_id>`.
 
@@ -49,6 +50,19 @@ Preconditions:
   timestamps and the broker received `PRESS` on `panel/reset` and
   `cinema` on `panel/scene` (QoS 1, retained). Take the button offline
   and online again and check it still shows the same time.
+
+- **Locks, covers and fans.** On the local broker retain a discovery
+  message for each of `lock.gate`, `cover.shade` and `fan.desk`. Use
+  `homeassistant/<domain>/<name>/config` and
+  `{"name":"<name>","cmd_t":"<name>/set"}`. Read each with
+  `$V api GET /api/states/<entity_id>`. Expect unlocked, unknown and
+  unknown respectively. Run
+  `$V api POST /api/services/lock/lock '{"entity_id":"lock.gate"}'`,
+  `$V api POST /api/services/cover/open_cover '{"entity_id":"cover.shade"}'`
+  and `$V api POST /api/services/fan/turn_on '{"entity_id":"fan.desk"}'`.
+  Check for `LOCK`, `OPEN` and `ON` on the three command topics and repeat
+  the GETs for locked, open and on. After `$V stop` and `$V start` the
+  retained discovery messages recreate the three initial states.
 
 - **Select and number.** Retain the `speed` and `target` announcements from
   `scenario_controls` in `scripts/vectors/mqtt.py` on the local broker.

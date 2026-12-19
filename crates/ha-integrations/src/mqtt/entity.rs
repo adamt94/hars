@@ -1,4 +1,4 @@
-//! A discovered `sensor`, `binary_sensor`, `button`, `scene`, `select`, `number`, `switch` or JSON `light`: its
+//! A discovered MQTT entity and its
 //! configuration, checked as HA's discovery schemas check it
 //! (`schemas.py`, `config.py`, the platforms' `DISCOVERY_SCHEMA`), and what
 //! it does with a message (`entity.py`'s availability and JSON attributes
@@ -11,6 +11,7 @@
 //! Zigbee2MQTT's plug and bulb and two optimistic entities
 //! (`vectors/platforms.json`).
 
+use super::actuators::Actuator;
 use super::tables;
 use crate::light::{ColorMode, Modes};
 use ha_core::template::Template;
@@ -26,6 +27,9 @@ pub enum Domain {
     Scene,
     Select,
     Number,
+    Lock,
+    Cover,
+    Fan,
     Switch,
     /// A light with `schema: json` (others are not run).
     Light,
@@ -40,6 +44,9 @@ impl Domain {
             "select" => Some(Domain::Select),
             "number" => Some(Domain::Number),
             "scene" => Some(Domain::Scene),
+            "lock" => Some(Domain::Lock),
+            "cover" => Some(Domain::Cover),
+            "fan" => Some(Domain::Fan),
             "switch" => Some(Domain::Switch),
             "light" => Some(Domain::Light),
             _ => None,
@@ -54,6 +61,9 @@ impl Domain {
             Domain::Select => "select",
             Domain::Number => "number",
             Domain::Scene => "scene",
+            Domain::Lock => "lock",
+            Domain::Cover => "cover",
+            Domain::Fan => "fan",
             Domain::Switch => "switch",
             Domain::Light => "light",
         }
@@ -68,6 +78,9 @@ impl Domain {
             Domain::Select => "MQTT Select",
             Domain::Number => "MQTT Number",
             Domain::Scene => "MQTT Scene",
+            Domain::Lock => "MQTT Lock",
+            Domain::Cover => "MQTT Cover",
+            Domain::Fan => "MQTT Fan",
             Domain::Switch => "MQTT Switch",
             Domain::Light => "MQTT JSON Light",
         }
@@ -151,6 +164,7 @@ pub enum Platform {
         state_on: Option<String>,
         state_off: Option<String>,
     },
+    Actuator(Arc<Actuator>),
     Select(Arc<[String]>),
     Number(Arc<super::controls::Number>),
     Light(Box<JsonLight>),
@@ -198,7 +212,7 @@ pub struct Config {
     /// optimistic.
     pub state_topic: Option<String>,
     pub value_template: Option<Arc<Template>>,
-    /// A switch's or light's.
+    /// Optional even for a cover, which can be read-only.
     pub command_topic: Option<String>,
     pub command_template: Option<Arc<Template>>,
     pub retain: bool,
@@ -487,6 +501,7 @@ impl Config {
         }
         let command_topic = match (rw, get("command_topic")) {
             (false, _) => None,
+            (true, None) if domain == Domain::Cover => None,
             (true, None) => return Err("required key not provided @ data['command_topic']".into()),
             (true, Some(v)) => {
                 let t = cv_string(v).map_err(|e| at("command_topic", e))?;
@@ -608,6 +623,79 @@ impl Config {
                 )
             }
             Domain::Number => number(p)?,
+            Domain::Lock => {
+                let code_format = opt_str("code_format")?;
+                if let Some(fmt) = &code_format
+                    && !crate::lock::valid_code_format(fmt)
+                {
+                    return Err(at("code_format", "invalid or unsupported pattern".into()));
+                }
+                Platform::Actuator(Arc::new(Actuator::Lock {
+                    code_format,
+                    lock: opt_str("payload_lock")?.unwrap_or_else(|| "LOCK".into()),
+                    unlock: opt_str("payload_unlock")?.unwrap_or_else(|| "UNLOCK".into()),
+                    open: opt_str("payload_open")?,
+                    reset: opt_str("payload_reset")?.unwrap_or_else(|| "None".into()),
+                    states: [
+                        opt_str("state_jammed")?.unwrap_or_else(|| "JAMMED".into()),
+                        opt_str("state_opening")?.unwrap_or_else(|| "OPENING".into()),
+                        opt_str("state_locking")?.unwrap_or_else(|| "LOCKING".into()),
+                        opt_str("state_open")?.unwrap_or_else(|| "OPEN".into()),
+                        opt_str("state_unlocking")?.unwrap_or_else(|| "UNLOCKING".into()),
+                        opt_str("state_locked")?.unwrap_or_else(|| "LOCKED".into()),
+                        opt_str("state_unlocked")?.unwrap_or_else(|| "UNLOCKED".into()),
+                    ],
+                }))
+            }
+            Domain::Cover => {
+                // Don't treat a position-controlled cover as optimistic.
+                if [
+                    "position_topic",
+                    "set_position_topic",
+                    "tilt_command_topic",
+                    "tilt_status_topic",
+                    "position_template",
+                    "set_position_template",
+                    "tilt_command_template",
+                    "tilt_status_template",
+                ]
+                .iter()
+                .any(|k| get(k).is_some())
+                {
+                    return Err("MQTT cover position and tilt are not supported yet".into());
+                }
+                if get("value_template").is_some() && state_topic.is_none() {
+                    return Err("'value_template' must be set together with 'state_topic'.".into());
+                }
+                let payload = |key: &str, default: &str| match get(key) {
+                    None => Ok(Some(default.to_owned())),
+                    Some(Value::Null) => Ok(None),
+                    _ => opt_str(key),
+                };
+                Platform::Actuator(Arc::new(Actuator::Cover {
+                    device_class: device_class(
+                        get("device_class"),
+                        &[
+                            "awning", "blind", "curtain", "damper", "door", "garage", "gate",
+                            "shade", "shutter", "window",
+                        ],
+                    )?,
+                    open: payload("payload_open", "OPEN")?,
+                    close: payload("payload_close", "CLOSE")?,
+                    stop: payload("payload_stop", "STOP")?,
+                    states: [
+                        opt_str("state_stopped")?.unwrap_or_else(|| "stopped".into()),
+                        opt_str("state_opening")?.unwrap_or_else(|| "opening".into()),
+                        opt_str("state_closing")?.unwrap_or_else(|| "closing".into()),
+                        opt_str("state_open")?.unwrap_or_else(|| "open".into()),
+                        opt_str("state_closed")?.unwrap_or_else(|| "closed".into()),
+                    ],
+                }))
+            }
+            Domain::Fan => Platform::Actuator(Arc::new(Actuator::Fan {
+                on: opt_str("payload_on")?.unwrap_or_else(|| "ON".into()),
+                off: opt_str("payload_off")?.unwrap_or_else(|| "OFF".into()),
+            })),
             Domain::Switch => Platform::Switch {
                 device_class: device_class(get("device_class"), SWITCH_CLASSES)?,
                 payload_on: opt_str("payload_on")?.unwrap_or_else(|| "ON".into()),
@@ -644,13 +732,17 @@ impl Config {
             state_topic,
             value_template: match domain {
                 Domain::Light | Domain::Button | Domain::Scene => None,
+                Domain::Fan => opt_tpl("state_value_template")?,
                 _ => opt_tpl("value_template")?,
             },
             command_topic,
             command_template: match domain {
-                Domain::Button | Domain::Select | Domain::Number | Domain::Switch => {
-                    opt_tpl("command_template")?
-                }
+                Domain::Button
+                | Domain::Select
+                | Domain::Number
+                | Domain::Switch
+                | Domain::Lock
+                | Domain::Fan => opt_tpl("command_template")?,
                 _ => None,
             },
             retain: rw && bool_or("retain", false)?,
@@ -673,6 +765,10 @@ impl Config {
             | Platform::BinarySensor { device_class, .. }
             | Platform::Button { device_class, .. }
             | Platform::Switch { device_class, .. } => device_class.as_deref(),
+            Platform::Actuator(a) => match a.as_ref() {
+                Actuator::Cover { device_class, .. } => device_class.as_deref(),
+                _ => None,
+            },
             Platform::Number(n) => n.device_class.as_deref(),
             Platform::Select(_) | Platform::Scene { .. } | Platform::Light(_) => None,
         }
@@ -682,7 +778,13 @@ impl Config {
     pub fn optimistic(&self) -> bool {
         matches!(
             self.domain,
-            Domain::Light | Domain::Switch | Domain::Select | Domain::Number
+            Domain::Light
+                | Domain::Switch
+                | Domain::Select
+                | Domain::Number
+                | Domain::Lock
+                | Domain::Cover
+                | Domain::Fan
         ) && (self.optimistic || self.state_topic.is_none())
     }
 
@@ -694,9 +796,13 @@ impl Config {
         }
     }
 
-    /// `supported_features` as this config sets it (a light's).
+    /// `supported_features` as this config sets it.
     pub fn supported_features(&self) -> u32 {
-        self.light().map_or(0, |l| l.features)
+        match &self.platform {
+            Platform::Actuator(a) if self.command_topic.is_some() => a.features(),
+            Platform::Light(l) => l.features,
+            _ => 0,
+        }
     }
 
     /// `Entity.name`: the configured name (`None` for `name: null`), else
@@ -712,7 +818,13 @@ impl Config {
                     // `_default_to_device_class_name` is false.
                     Domain::Button => tables::BUTTON_NAMES,
                     Domain::Number => tables::NUMBER_NAMES,
-                    Domain::Select | Domain::Scene | Domain::Switch | Domain::Light => {
+                    Domain::Select
+                    | Domain::Scene
+                    | Domain::Switch
+                    | Domain::Light
+                    | Domain::Lock
+                    | Domain::Cover
+                    | Domain::Fan => {
                         return Some(self.domain.default_name().to_owned());
                     }
                 };
@@ -754,6 +866,9 @@ impl Config {
                     serde_json::json!(options.as_ref()),
                 )]));
             }
+            // FanEntity.capability_attributes returns an empty mapping
+            // for a power-only fan, which the registry keeps as such.
+            Platform::Actuator(_) if self.domain == Domain::Fan => return Some(Map::new()),
             Platform::Number(n) => return Some(n.capabilities()),
             _ => {}
         }
@@ -996,6 +1111,18 @@ pub fn attribute_blocked(domain: Domain, key: &str) -> bool {
     ];
     BLOCKED.contains(&key)
         || (domain == Domain::Sensor && matches!(key, "last_reset" | "state_class"))
+        || (domain == Domain::Lock && matches!(key, "changed_by" | "code_format"))
+        || (domain == Domain::Cover && matches!(key, "current_position" | "current_tilt_position"))
+        || (domain == Domain::Fan
+            && matches!(
+                key,
+                "direction"
+                    | "oscillating"
+                    | "percentage_step"
+                    | "percentage"
+                    | "preset_mode"
+                    | "preset_modes"
+            ))
         || (domain == Domain::Select && key == "options")
         || (domain == Domain::Number && matches!(key, "min" | "max" | "step"))
         || (domain == Domain::Light && LIGHT_BLOCKED.contains(&key))
@@ -1170,6 +1297,31 @@ mod tests {
 
     fn cfg(domain: Domain, v: Value) -> Result<Config, String> {
         Config::parse(domain, v.as_object().unwrap())
+    }
+
+    #[test]
+    fn unsupported_actuator_configs_do_not_create_controls() {
+        for key in [
+            "position_topic",
+            "tilt_status_topic",
+            "set_position_topic",
+            "tilt_command_topic",
+        ] {
+            assert!(
+                cfg(
+                    Domain::Cover,
+                    json!({"command_topic":"shade/set", key:"shade/extra"})
+                )
+                .is_err()
+            );
+        }
+        assert!(
+            cfg(
+                Domain::Lock,
+                json!({"command_topic":"gate/set", "code_format":"["})
+            )
+            .is_err()
+        );
     }
 
     #[test]

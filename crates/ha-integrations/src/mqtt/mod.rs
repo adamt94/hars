@@ -1,7 +1,8 @@
 //! The `mqtt` integration (`components/mqtt`), as HA 2026.6.1 runs it on
 //! paho-mqtt 2.1.0: one client per entry over TCP or TLS (MQTT 3.1, 3.1.1
 //! and 5), HA's birth and will messages, discovery of `sensor`,
-//! `binary_sensor`, `button`, `scene`, `select`, `number`, `switch` and JSON `light` entities (per component and
+//! `binary_sensor`, `button`, `scene`, `select`, `number`, `lock`, `cover`,
+//! `fan`, `switch` and JSON `light` entities (per component and
 //! per device), the `mqtt.publish` action, and the config flow that adds
 //! a broker from the UI ([`config_flow`]).
 //!
@@ -20,6 +21,9 @@
 //!   templates, state reports, and optimistic writes before publishing.
 //!   Number temperatures follow the system unit. Per-entity unit overrides
 //!   and non-string select options aren't supported.
+//! - **Locks, covers and fans** (`actuators`): a single state and command
+//!   topic, optimistic writes after publishing. Covers with position or
+//!   tilt topics are skipped. Fans only expose power controls.
 //! - **Switches and JSON lights** (`platforms`): `switch.py` and
 //!   `light/schema_json.py` (Zigbee2MQTT's schema for every bulb). State
 //!   from the state topic; `switch.*` and `light.*` calls publish to the
@@ -47,6 +51,7 @@
 //! nothing uses.
 //! Deliberate differences are listed on [`client`].
 
+mod actuators;
 pub mod client;
 pub mod config_flow;
 mod controls;
@@ -78,6 +83,9 @@ pub const COMPONENTS: &[&str] = &[
     "scene",
     "select",
     "number",
+    "lock",
+    "cover",
+    "fan",
 ];
 
 /// The entry versions `async_migrate_entry` takes: 1.x, and 2.1 (what the

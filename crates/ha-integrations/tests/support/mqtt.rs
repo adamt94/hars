@@ -31,6 +31,7 @@ pub struct Feed {
     write: tokio::io::WriteHalf<tokio::io::DuplexStream>,
     batches: [Vec<u8>; 2],
     next: usize,
+    states: [&'static str; 2],
 }
 
 impl Feed {
@@ -80,6 +81,16 @@ impl Feed {
         if domain != "select" {
             config.remove("options");
         }
+        let (keys, states) = match domain {
+            "lock" => (["state_locked", "state_unlocked"], ["locked", "unlocked"]),
+            "cover" => (["state_open", "state_closed"], ["open", "closed"]),
+            "fan" => (["payload_on", "payload_off"], ["on", "off"]),
+            _ => (["", ""], ["1", "2"]),
+        };
+        if !keys[0].is_empty() {
+            config.insert(keys[0].into(), json!("1"));
+            config.insert(keys[1].into(), json!("2"));
+        }
         publish(
             &mut out,
             &format!("homeassistant/{domain}/s/config"),
@@ -101,8 +112,9 @@ impl Feed {
             write,
             batches: [batch(b'1', b'2'), batch(b'2', b'1')],
             next: 0,
+            states,
         };
-        feed.wait("1").await;
+        feed.wait(states[0]).await;
         feed
     }
 
@@ -126,7 +138,7 @@ impl Feed {
             .write_all(&self.batches[self.next])
             .await
             .unwrap();
-        self.wait(if self.next == 0 { "2" } else { "1" }).await;
+        self.wait(self.states[self.next ^ 1]).await;
         self.next ^= 1;
     }
 }

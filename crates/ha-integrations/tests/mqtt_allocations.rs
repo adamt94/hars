@@ -1,5 +1,5 @@
 //! What one ordinary MQTT reading costs in allocations: a QoS 0
-//! message of one byte, for a discovered sensor, select or number with no template,
+//! message of one byte, for a discovered entity with no template,
 //! that changes nothing (the same value again). The routing from the
 //! socket to the entity is the hot path PERF.md's rules are about.
 //!
@@ -41,10 +41,12 @@ unsafe impl GlobalAlloc for Counting {
 #[global_allocator]
 static ALLOCATOR: Counting = Counting;
 
-#[tokio::test(flavor = "current_thread")]
+// Don't charge a batch for discovery subscriptions from an earlier feed
+// firing after the 500 ms debounce on a busy machine.
+#[tokio::test(start_paused = true)]
 async fn a_reading_that_changes_nothing_allocates_nothing() {
     let n = 10_000;
-    for domain in ["sensor", "select", "number"] {
+    for domain in ["sensor", "select", "number", "lock", "cover", "fan"] {
         let mut feed = mqtt::Feed::new(domain, n).await;
         let before = ALLOCATIONS.load(Ordering::Relaxed);
         feed.send().await;

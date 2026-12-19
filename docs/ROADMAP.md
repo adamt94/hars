@@ -909,16 +909,24 @@ integration items below for users.
 - [x] Add an MQTT broker with **Broker certificate validation** set to
   **Auto** in the UI. Verify TLS before sending the setup probe and save
   `certificate: auto` for subsequent connections.
+- [x] Discover MQTT locks with code validation and optional latch release.
+- [x] Discover MQTT covers with open, close, stop and toggle controls.
+- [x] Discover MQTT fans with turn on, turn off and toggle controls.
+  These platforms use the main state and command topics. When rediscovery
+  drops the last state topic, hars unsubscribes it. HA 2026.6.1 can leave
+  it subscribed and keep delivering stale reports.
 - MQTT ([#92](https://github.com/adamt94/hars/issues/92)): the client (3.1,
   3.1.1 and 5 over TCP), discovery of `sensor`, `binary_sensor`, `button`, `scene`,
-  `select` (string options), `number` (system units), `switch` and `light` with
+  `select` (string options), `number` (system units), `lock`, `cover` and `fan`
+  (as above), `switch` and `light` with
   `schema: json` (with optimistic restore), and
   `mqtt.publish` are done (`crates/ha-integrations/src/mqtt/`), and so is
   the config flow's `broker` step (a broker added from the UI, tested as
   HA's `try_connection` tests it; all 7 scenarios of
   `scripts/vectors/mqtt_flow.py` match, with only Off and Auto for broker verification
   and no client certificate, insecure TLS or WebSocket fields); left: the
-  other discovered platforms, per-entity number units, non-string select
+  other discovered platforms, covers with position or tilt topics, fan speed,
+  presets, direction and oscillation, per-entity number units, non-string select
   options, `basic`/`template` lights, MQTT triggers, client certificates,
   `tls_insecure`, custom CA uploads in the UI and WebSockets, the
   options, reconfigure and MQTT device (subentry) flows, `mqtt:` YAML entities, `mqtt.dump`/`reload`, the WebSocket

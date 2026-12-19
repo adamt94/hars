@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Vectors for `mqtt`: the client, discovery of sensors, binary sensors,
-switches, JSON lights, buttons, scenes, selects and numbers, and the `mqtt.publish` action, as Home Assistant
+switches, JSON lights, buttons, scenes, selects, numbers, locks, covers and fans,
+and the `mqtt.publish` action, as Home Assistant
 2026.6.1 runs them.
 
     python3.14 -m venv .venv-mqtt
@@ -8,6 +9,7 @@ switches, JSON lights, buttons, scenes, selects and numbers, and the `mqtt.publi
         aiohasupervisor==0.4.3
     .venv-mqtt/bin/python -I scripts/vectors/mqtt.py          # everything
     .venv-mqtt/bin/python -I scripts/vectors/mqtt.py tables   # tables.rs only
+    .venv-mqtt/bin/python -I scripts/vectors/mqtt.py actuators
     cargo test -p ha-integrations mqtt
 
 (`aiohasupervisor` because `mqtt`'s config flow imports `hassio`.)
@@ -50,6 +52,7 @@ It writes, in crates/ha-integrations/src/mqtt/vectors/:
 
 - `actions.json`: button presses and scene activations on MQTT 5;
 - `controls.json`: select and number reports, commands and optimistic restore.
+- `actuators.json`: lock, cover and fan reports, service calls and rediscovery.
 - `transport.json`: broker form settings and the first byte sent with and without TLS.
 
 and the tables `hars` compiles in, from 2026.6.1's sources:
@@ -65,7 +68,7 @@ Assistant sent them (client ids are random: written as `<random>`); the
 Rust test numbers ids by order of appearance on both sides. A step's
 SUBSCRIBEs of plain topics, what the broker sent and the log lines are
 sorted: HA's order there follows its tasks and Python's set order. Run it
-twice: only times in `at` may change.
+twice: only times in `at` may change. The actuators scenario omits `at`.
 """
 
 import asyncio
@@ -759,6 +762,75 @@ def service(domain, name, data):
     return {"do": "service", "domain": domain, "service": name, "data": data}
 
 
+def scenario_actuators():
+    """Single state and command topics, with and without feedback."""
+    def call(entity, action, **data):
+        return service(entity.split(".")[0], action, {"entity_id": entity, **data})
+
+    latch = "homeassistant/lock/latch/config"
+    shade = "homeassistant/cover/shade/config"
+    desk = "homeassistant/fan/desk/config"
+    lock = {"uniq_id": "latch", "name": "Latch", "cmd_t": "door/set",
+            "stat_t": "door/state", "payload_open": "RELEASE", "qos": 1,
+            "state_locked": "secure", "avty_t": "door/status",
+            "cmd_tpl": "{{ value }}:{{ code }}", "code_format": "^[0-9]{4}$"}
+    cover = {"uniq_id": "shade", "name": "Shade", "dev_cla": "blind",
+             "cmd_t": "blind/set", "stat_t": "blind/state", "payload_open": "UP",
+             "val_tpl": "{{ value_json.state }}", "retain": True}
+    fan = {"uniq_id": "desk", "name": "Desk", "cmd_t": "desk/set",
+           "stat_t": "desk/state", "state_value_template": "{{ value_json.power }}",
+           "pl_on": "yes", "pl_off": "no", "cmd_tpl": "power={{ value }}"}
+    after = [
+        publish(latch, j(lock)),
+        publish("door/status", "online"),
+        publish("door/state", "secure"),
+        call("lock.latch", "unlock", code="bad"),
+        call("lock.latch", "unlock", code="1234"),
+        *[publish("door/state", s) for s in (
+            "UNLOCKING", "UNLOCKED", "OPENING", "OPEN", "LOCKING", "JAMMED", "bad", "None")],
+        call("lock.latch", "open", code="1234"),
+        publish(latch, j({"name": "Latch", "uniq_id": "latch", "cmd_t": "door/set",
+                          "stat_t": "door/state", "qos": 1, "optimistic": True})),
+        call("lock.latch", "open"),
+        call("lock.latch", "lock"),
+        call("lock.latch", "unlock"),
+        publish(shade, j(cover)),
+        publish("blind/state", j({"state": "closed"})),
+        call("cover.shade", "toggle"),
+        publish("blind/state", j({"state": "opening"})),
+        call("cover.shade", "toggle"),
+        *[publish("blind/state", j({"state": s})) for s in (
+            "stopped", "closing", "stopped", "invalid", "None")],
+        publish(shade, j(cover | {"payload_stop": None, "optimistic": True})),
+        call("cover.shade", "stop_cover"),
+        call("cover.shade", "open_cover"),
+        call("cover.shade", "close_cover"),
+        publish(desk, j(fan)),
+        publish("desk/state", j({"power": "yes"})),
+        call("fan.desk", "toggle"),
+        *[publish("desk/state", j({"power": s})) for s in ("no", "unknown", "None")],
+        publish(desk, j({"name": "Desk", "uniq_id": "desk", "cmd_t": "desk/set",
+                         "stat_t": "desk/state", "optimistic": True})),
+        call("fan.desk", "turn_on"),
+        call("fan.desk", "turn_off"),
+        publish("homeassistant/lock/gate/config", j({
+            "name": "Gate", "uniq_id": "gate", "cmd_t": "gate/set", "payload_open": "GO"})),
+        call("lock.gate", "open"),
+        call("lock.gate", "lock"),
+        publish("homeassistant/cover/view/config", j({"name": "View", "stat_t": "view/state"})),
+        publish("view/state", "open"),
+        publish("homeassistant/device/panel/config", j({
+            "dev": {"ids": "test_panel", "name": "Panel"}, "o": {"name": "example"},
+            "cmps": {"vent": {"p": "fan", "uniq_id": "vent", "name": "Vent",
+                              "cmd_t": "vent/set"}}}), retain=True),
+        call("fan.panel_vent", "toggle"),
+        publish(latch, ""), publish(shade, ""), publish(desk, ""),
+    ]
+    entry = {"data": {"broker": "127.0.0.1", "port": "<port>", "protocol": "5"},
+             "options": {}, "version": 2, "minor_version": 1, "title": "127.0.0.1"}
+    return entry, [], {"do": "start"}, after, []
+
+
 def scenario_controls():
     mode = "homeassistant/select/mode/config"
     level = "homeassistant/number/level/config"
@@ -1020,7 +1092,8 @@ def mqtt_states(hass, previous, timestamps):
     now = {}
     for s in hass.states.async_all():
         row = entities.async_get(s.entity_id)
-        if s.domain not in ("sensor", "binary_sensor", "switch", "light", "button", "scene", "number", "select"):
+        if s.domain not in ("sensor", "binary_sensor", "switch", "light", "button", "scene", "number", "select",
+                            "lock", "cover", "fan"):
             continue
         if row is not None and row.platform != "mqtt":
             continue
@@ -1185,7 +1258,7 @@ async def run(name, make):
             elif step["do"] == "service":
                 from homeassistant.core import Context
                 context = Context()
-                if name == "controls":
+                if name in ("controls", "actuators"):
                     service_contexts[step["data"]["entity_id"]] = context.id
                 try:
                     await hass.services.async_call(step.get("domain", "mqtt"),
@@ -1197,7 +1270,7 @@ async def run(name, make):
                 await asyncio.sleep(0.3)
             await settle(hass)
             changed, states = mqtt_states(hass, states, timestamps)
-            if name == "controls":
+            if name in ("controls", "actuators"):
                 from homeassistant.helpers.restore_state import async_get
                 for entity_id, state in changed.items():
                     if state and entity_id in service_contexts:
@@ -1228,6 +1301,10 @@ async def run(name, make):
         logging.getLogger().removeHandler(logs)
         shutil.rmtree(tmp, ignore_errors=True)
     for step in out_steps:
+        if name == "actuators":
+            # Packet order matters here, host-dependent elapsed time doesn't.
+            for packet in step.get("sent", []):
+                del packet["at"]
         for line in step.get("log", []):
             line[2] = line[2].replace(str(broker.port), "<port>")
     extra = {} if restore is None else {"restore_state": restore}
@@ -1421,7 +1498,7 @@ async def main():
         return
     for name, make in (("v5", scenario_v5), ("v311", scenario_v311),
                        ("platforms", scenario_platforms), ("actions", scenario_actions),
-                       ("controls", scenario_controls)):
+                       ("controls", scenario_controls), ("actuators", scenario_actuators)):
         if only and name not in only:
             continue
         print(f"scenario {name}", flush=True)
