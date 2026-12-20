@@ -10,6 +10,7 @@ and the `mqtt.publish` action, as Home Assistant
     .venv-mqtt/bin/python -I scripts/vectors/mqtt.py          # everything
     .venv-mqtt/bin/python -I scripts/vectors/mqtt.py tables   # tables.rs only
     .venv-mqtt/bin/python -I scripts/vectors/mqtt.py actuators
+    .venv-mqtt/bin/python -I scripts/vectors/mqtt.py cover_position
     cargo test -p ha-integrations mqtt
 
 (`aiohasupervisor` because `mqtt`'s config flow imports `hassio`.)
@@ -53,6 +54,7 @@ It writes, in crates/ha-integrations/src/mqtt/vectors/:
 - `actions.json`: button presses and scene activations on MQTT 5;
 - `controls.json`: select and number reports, commands and optimistic restore.
 - `actuators.json`: lock, cover and fan reports, service calls and rediscovery.
+- `cover_position.json`: covers with position and tilt topics, ranges, templates, JSON position/tilt payloads, optimism and rediscovery.
 - `transport.json`: broker form settings and the first byte sent with and without TLS.
 
 and the tables `hars` compiles in, from 2026.6.1's sources:
@@ -68,7 +70,7 @@ Assistant sent them (client ids are random: written as `<random>`); the
 Rust test numbers ids by order of appearance on both sides. A step's
 SUBSCRIBEs of plain topics, what the broker sent and the log lines are
 sorted: HA's order there follows its tasks and Python's set order. Run it
-twice: only times in `at` may change. The actuators scenario omits `at`.
+twice: only times in `at` may change. The actuators and cover_position scenarios omit `at`.
 """
 
 import asyncio
@@ -762,6 +764,103 @@ def service(domain, name, data):
     return {"do": "service", "domain": domain, "service": name, "data": data}
 
 
+def scenario_cover_position():
+    """MQTT covers with position and tilt topics, ranges, templates and optimism."""
+    def call(entity, action, **data):
+        return service("cover", action, {"entity_id": entity, **data})
+
+    blinds_cfg_topic = "homeassistant/cover/blinds/config"
+    curtain_cfg_topic = "homeassistant/cover/curtain/config"
+    combo_cfg_topic = "homeassistant/cover/combo/config"
+    opt_cfg_topic = "homeassistant/cover/opt/config"
+    pos_only_cfg_topic = "homeassistant/cover/pos_only/config"
+
+    blinds = {
+        "uniq_id": "blinds", "name": "Blinds", "dev_cla": "blind",
+        "cmd_t": "blinds/set", "pos_t": "blinds/pos", "set_pos_t": "blinds/set_pos",
+        "pos_open": 0, "pos_clsd": 100,
+        "pos_tpl": "{{ value_json.pos }}",
+        "set_pos_tpl": "{{ value }}:{{ position }}:{{ position_open }}:{{ position_closed }}",
+        "tilt_status_t": "blinds/tilt", "tilt_cmd_t": "blinds/tilt_set",
+        "tilt_min": 0, "tilt_max": 200, "tilt_opnd_val": 180, "tilt_clsd_val": 20,
+        "tilt_status_tpl": "{{ value_json.tilt }}",
+        "tilt_cmd_tpl": "{{ value }}:{{ tilt_position }}:{{ tilt_min }}:{{ tilt_max }}",
+        "payload_stop_tilt": "HALT", "qos": 1,
+    }
+    curtain = {
+        "uniq_id": "curtain", "name": "Curtain", "dev_cla": "curtain",
+        "cmd_t": "curtain/set", "stat_t": "curtain/state",
+        "pos_t": "curtain/pos", "set_pos_t": "curtain/set_pos",
+    }
+    combo = {
+        "uniq_id": "combo", "name": "Combo",
+        "pos_t": "combo/pos", "tilt_cmd_t": "combo/tilt_set",
+    }
+    opt = {
+        "uniq_id": "opt", "name": "Opt",
+        "cmd_t": "opt/set", "pos_t": "opt/pos", "set_pos_t": "opt/set_pos",
+        "tilt_cmd_t": "opt/tilt_set", "optimistic": True,
+    }
+    pos_only = {
+        "uniq_id": "pos_only", "name": "Pos Only",
+        "pos_t": "pos_only/pos", "set_pos_t": "pos_only/set_pos",
+    }
+    after = [
+        publish(blinds_cfg_topic, j(blinds)),
+        publish("blinds/pos", j({"pos": 25})),
+        publish("blinds/pos", j({"pos": 100})),
+        publish("blinds/pos", j({"pos": "bad"})),
+        call("cover.blinds", "set_cover_position", position=40),
+        call("cover.blinds", "toggle"),
+        publish("blinds/pos", j({"pos": 0})),
+        call("cover.blinds", "toggle"),
+        publish("blinds/tilt", j({"tilt": 20})),
+        call("cover.blinds", "toggle_cover_tilt"),
+        publish("blinds/tilt", j({"tilt": 180})),
+        call("cover.blinds", "toggle_cover_tilt"),
+        call("cover.blinds", "set_cover_tilt_position", tilt_position=50),
+        call("cover.blinds", "stop_cover_tilt"),
+        publish("blinds/tilt", j({"tilt": 250})),
+        publish("blinds/tilt", j({"tilt": "oops"})),
+        publish(curtain_cfg_topic, j(curtain)),
+        publish("curtain/state", "opening"),
+        publish("curtain/pos", "40"),
+        publish("curtain/state", "stopped"),
+        publish("curtain/pos", "0"),
+        publish("curtain/state", "stopped"),
+        publish(combo_cfg_topic, j(combo)),
+        call("cover.combo", "set_cover_tilt_position", tilt_position=30),
+        publish("combo/pos", j({"position": 60, "tilt_position": 45})),
+        call("cover.combo", "set_cover_tilt_position", tilt_position=80),
+        publish("combo/pos", j({"other": 1})),
+        publish(opt_cfg_topic, j(opt)),
+        call("cover.opt", "open_cover"),
+        call("cover.opt", "close_cover"),
+        call("cover.opt", "set_cover_position", position=55),
+        call("cover.opt", "set_cover_position", position=0),
+        call("cover.opt", "open_cover_tilt"),
+        call("cover.opt", "close_cover_tilt"),
+        publish(pos_only_cfg_topic, j(pos_only)),
+        call("cover.pos_only", "open_cover"),
+        call("cover.pos_only", "set_cover_position", position=70),
+        publish(blinds_cfg_topic, j({
+            "uniq_id": "blinds", "name": "Blinds", "dev_cla": "blind",
+            "cmd_t": "blinds/set", "pos_t": "blinds/pos2", "set_pos_t": "blinds/set_pos",
+            "tilt_cmd_t": "blinds/tilt_set", "qos": 1,
+        })),
+        publish("blinds/pos2", "80"),
+        call("cover.blinds", "set_cover_tilt_position", tilt_position=25),
+        publish(blinds_cfg_topic, ""),
+        publish(curtain_cfg_topic, ""),
+        publish(combo_cfg_topic, ""),
+        publish(opt_cfg_topic, ""),
+        publish(pos_only_cfg_topic, ""),
+    ]
+    entry = {"data": {"broker": "127.0.0.1", "port": "<port>", "protocol": "5"},
+             "options": {}, "version": 2, "minor_version": 1, "title": "127.0.0.1"}
+    return entry, [], {"do": "start"}, after, []
+
+
 def scenario_actuators():
     """Single state and command topics, with and without feedback."""
     def call(entity, action, **data):
@@ -1258,7 +1357,7 @@ async def run(name, make):
             elif step["do"] == "service":
                 from homeassistant.core import Context
                 context = Context()
-                if name in ("controls", "actuators"):
+                if name in ("controls", "actuators", "cover_position"):
                     service_contexts[step["data"]["entity_id"]] = context.id
                 try:
                     await hass.services.async_call(step.get("domain", "mqtt"),
@@ -1270,7 +1369,7 @@ async def run(name, make):
                 await asyncio.sleep(0.3)
             await settle(hass)
             changed, states = mqtt_states(hass, states, timestamps)
-            if name in ("controls", "actuators"):
+            if name in ("controls", "actuators", "cover_position"):
                 from homeassistant.helpers.restore_state import async_get
                 for entity_id, state in changed.items():
                     if state and entity_id in service_contexts:
@@ -1301,7 +1400,7 @@ async def run(name, make):
         logging.getLogger().removeHandler(logs)
         shutil.rmtree(tmp, ignore_errors=True)
     for step in out_steps:
-        if name == "actuators":
+        if name in ("actuators", "cover_position"):
             # Packet order matters here, host-dependent elapsed time doesn't.
             for packet in step.get("sent", []):
                 del packet["at"]
@@ -1498,7 +1597,8 @@ async def main():
         return
     for name, make in (("v5", scenario_v5), ("v311", scenario_v311),
                        ("platforms", scenario_platforms), ("actions", scenario_actions),
-                       ("controls", scenario_controls), ("actuators", scenario_actuators)):
+                       ("controls", scenario_controls), ("actuators", scenario_actuators),
+                       ("cover_position", scenario_cover_position)):
         if only and name not in only:
             continue
         print(f"scenario {name}", flush=True)

@@ -824,3 +824,22 @@ Criterion flagged sensor (+15.4%) on the first run and number (+3.2%)
 on the second. Neither regression repeated. The extra dispatch cases
 support three device types on the same client. The number result on the
 second run adds about 24 µs per batch, within the variation between runs.
+
+### MQTT cover position and tilt, 2026-12-20
+
+On macOS arm64, `cargo build --release --locked` produced 11,446,480 bytes
+on `b636ab2` and 11,479,600 bytes with cover position and tilt support
+(+33,120 bytes). No new dependency, task, timer, socket or cache is added.
+
+`cargo bench --locked -p ha-integrations --bench mqtt` measured 1,000
+unchanged reports and one changed report per batch:
+
+| Platform | Estimate (ms/batch) | Allocations (10,000 unchanged + 1 changed) |
+|---|---:|---:|
+| Sensor | 1.309 | 10 |
+| Select | 1.355 | 14 |
+| Number | 1.345 | 15 |
+| Lock | 1.349 | 10 |
+| Cover | 1.364 | 11 |
+| Cover position | 1.353 | 12 |
+| Fan | 1.342 | 10 |

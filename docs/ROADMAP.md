@@ -910,7 +910,9 @@ integration items below for users.
   **Auto** in the UI. Verify TLS before sending the setup probe and save
   `certificate: auto` for subsequent connections.
 - [x] Discover MQTT locks with code validation and optional latch release.
-- [x] Discover MQTT covers with open, close, stop and toggle controls.
+- [x] Discover MQTT covers with open, close, stop, toggle, position and tilt
+  controls (`position_topic`, `set_position_topic`, `tilt_status_topic`,
+  `tilt_command_topic`, custom ranges, templates and optimism).
 - [x] Discover MQTT fans with turn on, turn off and toggle controls.
   These platforms use the main state and command topics. When rediscovery
   drops the last state topic, hars unsubscribes it. HA 2026.6.1 can leave
@@ -925,7 +927,7 @@ integration items below for users.
   HA's `try_connection` tests it; all 7 scenarios of
   `scripts/vectors/mqtt_flow.py` match, with only Off and Auto for broker verification
   and no client certificate, insecure TLS or WebSocket fields); left: the
-  other discovered platforms, covers with position or tilt topics, fan speed,
+  other discovered platforms, fan speed,
   presets, direction and oscillation, per-entity number units, non-string select
   options, `basic`/`template` lights, MQTT triggers, client certificates,
   `tls_insecure`, custom CA uploads in the UI and WebSockets, the

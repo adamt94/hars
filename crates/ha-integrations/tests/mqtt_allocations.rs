@@ -46,7 +46,15 @@ static ALLOCATOR: Counting = Counting;
 #[tokio::test(start_paused = true)]
 async fn a_reading_that_changes_nothing_allocates_nothing() {
     let n = 10_000;
-    for domain in ["sensor", "select", "number", "lock", "cover", "fan"] {
+    for domain in [
+        "sensor",
+        "select",
+        "number",
+        "lock",
+        "cover",
+        "cover_position",
+        "fan",
+    ] {
         let mut feed = mqtt::Feed::new(domain, n).await;
         let before = ALLOCATIONS.load(Ordering::Relaxed);
         feed.send().await;

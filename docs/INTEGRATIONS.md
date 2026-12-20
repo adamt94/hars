@@ -389,10 +389,15 @@ the broker is gone.
 - **Locks** accept `lock.lock` and `lock.unlock`, plus `lock.open` when
   `payload_open` is configured. A command template can use `value` and
   `code`. The lock component checks `code_format` before publishing.
-- **Covers** report open, closed, opening and closing. A command topic
-  enables open, close and stop unless the corresponding payload is null.
-  Toggle stops a moving cover when stop is available. Covers with position
-  or tilt topics are skipped.
+- **Covers** report open, closed, opening and closing, plus position and
+  tilt position when `position_topic` or `tilt_status_topic` is configured
+  (including custom `position_open`/`position_closed` and
+  `tilt_min`/`tilt_max` ranges, templates and JSON position/tilt payloads).
+  A command topic enables open, close and stop unless the corresponding
+  payload is null; `set_position_topic` enables `cover.set_cover_position`,
+  and `tilt_command_topic` enables tilt open, close, stop, toggle and
+  `cover.set_cover_tilt_position`. Toggle stops a moving cover when stop is
+  available.
 - **Fans** support on, off and toggle. Use `state_value_template` for
   reports and `command_template` for commands. Speed, presets, direction
   and oscillation controls aren't available yet.

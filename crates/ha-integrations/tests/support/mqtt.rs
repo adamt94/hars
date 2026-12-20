@@ -75,17 +75,39 @@ impl Feed {
         });
         write.write_all(&[0x20, 3, 0, 0, 0]).await.unwrap();
         let mut out = Vec::new();
-        let config = json!({"stat_t":"s/state","uniq_id":"s1","name":"S",
-        "cmd_t":"s/set","options":["1","2"]});
+        let entity_domain = if domain == "cover_position" {
+            "cover"
+        } else {
+            domain
+        };
+        let config = if domain == "cover_position" {
+            json!({"pos_t":"s/state","set_pos_t":"s/set","uniq_id":"s1","name":"S"})
+        } else {
+            json!({"stat_t":"s/state","uniq_id":"s1","name":"S",
+            "cmd_t":"s/set","options":["1","2"]})
+        };
         let mut config = config.as_object().unwrap().clone();
         if domain != "select" {
             config.remove("options");
         }
-        let (keys, states) = match domain {
-            "lock" => (["state_locked", "state_unlocked"], ["locked", "unlocked"]),
-            "cover" => (["state_open", "state_closed"], ["open", "closed"]),
-            "fan" => (["payload_on", "payload_off"], ["on", "off"]),
-            _ => (["", ""], ["1", "2"]),
+        let (keys, states, payloads) = match domain {
+            "lock" => (
+                ["state_locked", "state_unlocked"],
+                ["locked", "unlocked"],
+                [b"1".as_slice(), b"2"],
+            ),
+            "cover" => (
+                ["state_open", "state_closed"],
+                ["open", "closed"],
+                [b"1".as_slice(), b"2"],
+            ),
+            "cover_position" => (["", ""], ["closed", "open"], [b"0".as_slice(), b"100"]),
+            "fan" => (
+                ["payload_on", "payload_off"],
+                ["on", "off"],
+                [b"1".as_slice(), b"2"],
+            ),
+            _ => (["", ""], ["1", "2"], [b"1".as_slice(), b"2"]),
         };
         if !keys[0].is_empty() {
             config.insert(keys[0].into(), json!("1"));
@@ -93,24 +115,27 @@ impl Feed {
         }
         publish(
             &mut out,
-            &format!("homeassistant/{domain}/s/config"),
+            &format!("homeassistant/{entity_domain}/s/config"),
             &serde_json::to_vec(&config).unwrap(),
         );
-        publish(&mut out, "s/state", b"1");
+        publish(&mut out, "s/state", payloads[0]);
         write.write_all(&out).await.unwrap();
-        let batch = |value, end| {
-            let mut bytes = Vec::with_capacity((n + 1) * 13);
+        let batch = |value: &[u8], end: &[u8]| {
+            let mut bytes = Vec::with_capacity((n + 1) * (12 + value.len()));
             for _ in 0..n {
-                publish(&mut bytes, "s/state", &[value]);
+                publish(&mut bytes, "s/state", value);
             }
-            publish(&mut bytes, "s/state", &[end]);
+            publish(&mut bytes, "s/state", end);
             bytes
         };
         let feed = Self {
             hass,
-            id: EntityId::parse(&format!("{domain}.s")).unwrap(),
+            id: EntityId::parse(&format!("{entity_domain}.s")).unwrap(),
             write,
-            batches: [batch(b'1', b'2'), batch(b'2', b'1')],
+            batches: [
+                batch(payloads[0], payloads[1]),
+                batch(payloads[1], payloads[0]),
+            ],
             next: 0,
             states,
         };

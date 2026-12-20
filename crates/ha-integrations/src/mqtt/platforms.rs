@@ -901,6 +901,18 @@ impl crate::cover::Cover for Handle {
     fn is_closing(&self) -> Option<bool> {
         self.actuator_state().map(|s| s.name() == "closing")
     }
+    fn current_position(&self) -> Option<u8> {
+        match self.actuator_state() {
+            Some(State::Cover { position, .. }) => position,
+            _ => None,
+        }
+    }
+    fn current_tilt_position(&self) -> Option<u8> {
+        match self.actuator_state() {
+            Some(State::Cover { tilt, .. }) => tilt,
+            _ => None,
+        }
+    }
     fn last_toggle_direction_open(&self) -> bool {
         !matches!(
             self.actuator_state(),
@@ -918,6 +930,34 @@ impl crate::cover::Cover for Handle {
     }
     fn stop_cover(&self) -> BoxFuture<'_> {
         self.operate(Operation::Stop, None)
+    }
+    fn set_cover_position(&self, position: u8) -> BoxFuture<'_> {
+        self.operate(Operation::SetPosition(position), None)
+    }
+    fn open_cover_tilt(&self) -> BoxFuture<'_> {
+        self.operate(Operation::OpenTilt, None)
+    }
+    fn close_cover_tilt(&self) -> BoxFuture<'_> {
+        self.operate(Operation::CloseTilt, None)
+    }
+    fn stop_cover_tilt(&self) -> BoxFuture<'_> {
+        self.operate(Operation::StopTilt, None)
+    }
+    fn set_cover_tilt_position(&self, tilt_position: u8) -> BoxFuture<'_> {
+        self.operate(Operation::SetTiltPosition(tilt_position), None)
+    }
+    fn toggle_cover_tilt(&self) -> BoxFuture<'_> {
+        let open = match &self.live.lock().details {
+            Details::Actuator(a, State::Cover { tilt: Some(t), .. }, _) => {
+                matches!(a.as_ref(), Actuator::Cover(c) if *t <= c.tilt_closed_percentage)
+            }
+            _ => false,
+        };
+        if open {
+            self.open_cover_tilt()
+        } else {
+            self.close_cover_tilt()
+        }
     }
 }
 

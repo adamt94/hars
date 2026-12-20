@@ -82,6 +82,13 @@ pub trait Cover: Send + Sync {
     fn set_cover_tilt_position(&self, _tilt_position: u8) -> BoxFuture<'_> {
         unsupported()
     }
+    fn toggle_cover_tilt(&self) -> BoxFuture<'_> {
+        if self.current_tilt_position() == Some(0) {
+            self.open_cover_tilt()
+        } else {
+            self.close_cover_tilt()
+        }
+    }
 }
 
 /// The running cover entities, for the services.
@@ -234,13 +241,7 @@ impl Covers {
                                 "set_cover_tilt_position" => {
                                     c.set_cover_tilt_position(u8_of("tilt_position")).await
                                 }
-                                "toggle_cover_tilt" => {
-                                    if c.current_tilt_position() == Some(0) {
-                                        c.open_cover_tilt().await
-                                    } else {
-                                        c.close_cover_tilt().await
-                                    }
-                                }
+                                "toggle_cover_tilt" => c.toggle_cover_tilt().await,
                                 _ => Err(ServiceError::Unknown(format!(
                                     "cover.{name} is not supported"
                                 ))),
