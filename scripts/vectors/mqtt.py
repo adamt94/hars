@@ -11,6 +11,7 @@ and the `mqtt.publish` action, as Home Assistant
     .venv-mqtt/bin/python -I scripts/vectors/mqtt.py tables   # tables.rs only
     .venv-mqtt/bin/python -I scripts/vectors/mqtt.py actuators
     .venv-mqtt/bin/python -I scripts/vectors/mqtt.py cover_position
+    .venv-mqtt/bin/python -I scripts/vectors/mqtt.py fan_controls
     cargo test -p ha-integrations mqtt
 
 (`aiohasupervisor` because `mqtt`'s config flow imports `hassio`.)
@@ -55,6 +56,7 @@ It writes, in crates/ha-integrations/src/mqtt/vectors/:
 - `controls.json`: select and number reports, commands and optimistic restore.
 - `actuators.json`: lock, cover and fan reports, service calls and rediscovery.
 - `cover_position.json`: covers with position and tilt topics, ranges, templates, JSON position/tilt payloads, optimism and rediscovery.
+- `fan_controls.json`: fans with percentage, speed range, preset modes, oscillation, direction, templates, per-feature optimism and rediscovery.
 - `transport.json`: broker form settings and the first byte sent with and without TLS.
 
 and the tables `hars` compiles in, from 2026.6.1's sources:
@@ -70,7 +72,7 @@ Assistant sent them (client ids are random: written as `<random>`); the
 Rust test numbers ids by order of appearance on both sides. A step's
 SUBSCRIBEs of plain topics, what the broker sent and the log lines are
 sorted: HA's order there follows its tasks and Python's set order. Run it
-twice: only times in `at` may change. The actuators and cover_position scenarios omit `at`.
+twice: only times in `at` may change. The actuators, cover_position and fan_controls scenarios omit `at`.
 """
 
 import asyncio
@@ -764,6 +766,97 @@ def service(domain, name, data):
     return {"do": "service", "domain": domain, "service": name, "data": data}
 
 
+def scenario_fan_controls():
+    """MQTT fans with speed percentage, preset modes, oscillation and direction."""
+    def call(entity, action, **data):
+        return service("fan", action, {"entity_id": entity, **data})
+
+    ceiling_cfg_topic = "homeassistant/fan/ceiling/config"
+    tower_cfg_topic = "homeassistant/fan/tower/config"
+    breeze_cfg_topic = "homeassistant/fan/breeze/config"
+
+    ceiling = {
+        "uniq_id": "ceiling", "name": "Ceiling",
+        "cmd_t": "ceiling/set", "stat_t": "ceiling/state",
+        "state_value_template": "{{ value_json.power }}",
+        "pct_cmd_t": "ceiling/speed_set", "pct_stat_t": "ceiling/speed",
+        "spd_rng_min": 1, "spd_rng_max": 3,
+        "pct_val_tpl": "{{ value_json.speed }}", "pct_cmd_tpl": "spd={{ value }}",
+        "pl_rst_pct": "clear",
+        "pr_mode_cmd_t": "ceiling/preset_set", "pr_mode_stat_t": "ceiling/preset",
+        "pr_modes": ["auto", "sleep", "breeze"],
+        "pr_mode_val_tpl": "{{ value_json.mode }}", "pr_mode_cmd_tpl": "mode={{ value }}",
+        "pl_rst_pr_mode": "reset",
+        "osc_cmd_t": "ceiling/osc_set", "osc_stat_t": "ceiling/osc",
+        "osc_val_tpl": "{{ value_json.osc }}", "osc_cmd_tpl": "osc={{ value }}",
+        "pl_osc_on": "SWEEP", "pl_osc_off": "STILL",
+        "dir_cmd_t": "ceiling/dir_set", "dir_stat_t": "ceiling/dir",
+        "dir_val_tpl": "{{ value_json.dir }}", "dir_cmd_tpl": "dir={{ value }}",
+        "qos": 1,
+    }
+    tower = {
+        "uniq_id": "tower", "name": "Tower",
+        "cmd_t": "tower/set", "stat_t": "tower/state",
+        "pct_cmd_t": "tower/speed", "spd_rng_min": 1, "spd_rng_max": 4,
+        "pr_mode_cmd_t": "tower/preset", "pr_modes": ["eco", "max"],
+        "osc_cmd_t": "tower/osc", "dir_cmd_t": "tower/dir",
+    }
+    breeze = {
+        "uniq_id": "breeze", "name": "Breeze",
+        "cmd_t": "breeze/set", "pct_cmd_t": "breeze/speed",
+        "pr_mode_cmd_t": "breeze/preset", "pr_modes": ["natural"],
+        "optimistic": True,
+    }
+    after = [
+        publish(ceiling_cfg_topic, j(ceiling)),
+        publish("ceiling/state", j({"power": "ON"})),
+        publish("ceiling/speed", j({"speed": 1})),
+        call("fan.ceiling", "increase_speed"),
+        publish("ceiling/speed", j({"speed": 2})),
+        call("fan.ceiling", "increase_speed"),
+        publish("ceiling/speed", j({"speed": 3})),
+        call("fan.ceiling", "decrease_speed", percentage_step=40),
+        publish("ceiling/speed", j({"speed": 4})),
+        publish("ceiling/speed", j({"speed": "bad"})),
+        publish("ceiling/speed", j({"speed": "clear"})),
+        publish("ceiling/preset", j({"mode": "breeze"})),
+        publish("ceiling/preset", j({"mode": "turbo"})),
+        publish("ceiling/preset", j({"mode": "reset"})),
+        publish("ceiling/osc", j({"osc": "SWEEP"})),
+        publish("ceiling/osc", j({"osc": "STILL"})),
+        publish("ceiling/dir", j({"dir": "reverse"})),
+        call("fan.ceiling", "turn_on", percentage=66, preset_mode="auto"),
+        call("fan.ceiling", "set_percentage", percentage=0),
+        call("fan.ceiling", "set_preset_mode", preset_mode="sleep"),
+        call("fan.ceiling", "set_preset_mode", preset_mode="turbo"),
+        call("fan.ceiling", "oscillate", oscillating=True),
+        call("fan.ceiling", "oscillate", oscillating=False),
+        call("fan.ceiling", "set_direction", direction="forward"),
+        publish(tower_cfg_topic, j(tower)),
+        call("fan.tower", "turn_on", percentage=50, preset_mode="eco"),
+        call("fan.tower", "oscillate", oscillating=True),
+        call("fan.tower", "set_direction", direction="reverse"),
+        publish("tower/state", "ON"),
+        publish(breeze_cfg_topic, j(breeze)),
+        call("fan.breeze", "turn_on", percentage=75, preset_mode="natural"),
+        call("fan.breeze", "turn_off"),
+        publish(ceiling_cfg_topic, j({
+            "uniq_id": "ceiling", "name": "Ceiling",
+            "cmd_t": "ceiling/set", "stat_t": "ceiling/state",
+            "pct_cmd_t": "ceiling/speed_set", "pct_stat_t": "ceiling/speed",
+            "osc_cmd_t": "ceiling/osc_set", "osc_stat_t": "ceiling/osc2",
+            "qos": 1,
+        })),
+        publish("ceiling/osc2", "oscillate_on"),
+        publish(ceiling_cfg_topic, ""),
+        publish(tower_cfg_topic, ""),
+        publish(breeze_cfg_topic, ""),
+    ]
+    entry = {"data": {"broker": "127.0.0.1", "port": "<port>", "protocol": "5"},
+             "options": {}, "version": 2, "minor_version": 1, "title": "127.0.0.1"}
+    return entry, [], {"do": "start"}, after, []
+
+
 def scenario_cover_position():
     """MQTT covers with position and tilt topics, ranges, templates and optimism."""
     def call(entity, action, **data):
@@ -1283,6 +1376,8 @@ def clean_packets(sent, port, entry):
         # subscribed them, which changes from run to run: sorted.
         if p["type"] == "SUBSCRIBE" and not any("+" in t or "#" in t for t, _ in p["topics"]):
             p["topics"].sort()
+        if p["type"] == "UNSUBSCRIBE":
+            p["topics"].sort()
         out.append({"conn": conn, "at": at, "packet": p})
     return out
 
@@ -1357,7 +1452,7 @@ async def run(name, make):
             elif step["do"] == "service":
                 from homeassistant.core import Context
                 context = Context()
-                if name in ("controls", "actuators", "cover_position"):
+                if name in ("controls", "actuators", "cover_position", "fan_controls"):
                     service_contexts[step["data"]["entity_id"]] = context.id
                 try:
                     await hass.services.async_call(step.get("domain", "mqtt"),
@@ -1369,7 +1464,7 @@ async def run(name, make):
                 await asyncio.sleep(0.3)
             await settle(hass)
             changed, states = mqtt_states(hass, states, timestamps)
-            if name in ("controls", "actuators", "cover_position"):
+            if name in ("controls", "actuators", "cover_position", "fan_controls"):
                 from homeassistant.helpers.restore_state import async_get
                 for entity_id, state in changed.items():
                     if state and entity_id in service_contexts:
@@ -1400,7 +1495,7 @@ async def run(name, make):
         logging.getLogger().removeHandler(logs)
         shutil.rmtree(tmp, ignore_errors=True)
     for step in out_steps:
-        if name in ("actuators", "cover_position"):
+        if name in ("actuators", "cover_position", "fan_controls"):
             # Packet order matters here, host-dependent elapsed time doesn't.
             for packet in step.get("sent", []):
                 del packet["at"]
@@ -1598,7 +1693,8 @@ async def main():
     for name, make in (("v5", scenario_v5), ("v311", scenario_v311),
                        ("platforms", scenario_platforms), ("actions", scenario_actions),
                        ("controls", scenario_controls), ("actuators", scenario_actuators),
-                       ("cover_position", scenario_cover_position)):
+                       ("cover_position", scenario_cover_position),
+                       ("fan_controls", scenario_fan_controls)):
         if only and name not in only:
             continue
         print(f"scenario {name}", flush=True)

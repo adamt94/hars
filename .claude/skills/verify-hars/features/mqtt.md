@@ -15,7 +15,7 @@ broker can be added.
 - `mqtt-cannot-connect` shows `cannot_connect` when nothing listens or the broker refuses the credentials; the form then has no fields (Home Assistant's behaviour) and an empty submit brings them back.
 - `mqtt-advanced` offers client ID, keepalive and broker certificate validation (Off or Auto).
 - `mqtt-single` refuses a second MQTT flow: the reply is HA's abort (`reason: single_instance_allowed`, `translation_domain: homeassistant`). The pinned frontend only loads `mqtt`'s config translations for that dialog, so it shows the bare key `single_instance_allowed`, as it would on Home Assistant.
-- `mqtt-actuators` locks a door, moves and tilts a cover (including position and tilt topics) and switches a fan on or off.
+- `mqtt-actuators` locks a door, moves and tilts a cover (including position and tilt topics) and controls a fan (power, speed percentage, presets, oscillation and direction).
 - `mqtt-controls` selects an option, sets a number and restores optimistic values on restart.
 - `mqtt-tls` imports an encrypted broker connection and checks its certificate before sending MQTT packets.
 - `mqtt-discovery` creates an entity from a retained discovery message published to the broker after the entry is added.

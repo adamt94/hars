@@ -11,7 +11,7 @@
 //! Zigbee2MQTT's plug and bulb and two optimistic entities
 //! (`vectors/platforms.json`).
 
-use super::actuators::{Actuator, Cover, ranged_int_to_percentage};
+use super::actuators::{Actuator, Cover, Fan, ranged_int_to_percentage};
 use super::tables;
 use crate::light::{ColorMode, Modes};
 use ha_core::template::Template;
@@ -772,10 +772,84 @@ impl Config {
                     tilt_closed_percentage: tilt_closed_pct.clamp(0, 100) as u8,
                 }))))
             }
-            Domain::Fan => Platform::Actuator(Arc::new(Actuator::Fan {
-                on: opt_str("payload_on")?.unwrap_or_else(|| "ON".into()),
-                off: opt_str("payload_off")?.unwrap_or_else(|| "OFF".into()),
-            })),
+            Domain::Fan => {
+                let sub_topic = |k: &str| -> Result<Option<String>, String> {
+                    match opt_str(k)? {
+                        None => Ok(None),
+                        Some(t) => {
+                            valid_subscribe_topic(&t).map_err(|e| at(k, e))?;
+                            Ok(Some(t))
+                        }
+                    }
+                };
+                let pub_topic = |k: &str| -> Result<Option<String>, String> {
+                    match opt_str(k)? {
+                        None => Ok(None),
+                        Some(t) => {
+                            valid_publish_topic(&t).map_err(|e| at(k, e))?;
+                            Ok(Some(t))
+                        }
+                    }
+                };
+                let speed_range_min = opt_int("speed_range_min")?.unwrap_or(1);
+                let speed_range_max = opt_int("speed_range_max")?.unwrap_or(100);
+                if speed_range_min == 0 {
+                    return Err("speed_range_min must be > 0".into());
+                }
+                if speed_range_min >= speed_range_max {
+                    return Err("speed_range_max must be > speed_range_min".into());
+                }
+                let preset_mode_command_topic = pub_topic("preset_mode_command_topic")?;
+                let preset_modes_given = get("preset_modes");
+                if preset_mode_command_topic.is_some() != preset_modes_given.is_some() {
+                    return Err(
+                        "some but not all values in the same group of inclusion 'preset_modes'"
+                            .into(),
+                    );
+                }
+                let preset_modes = match preset_modes_given {
+                    None => Vec::new(),
+                    Some(v) => list(v)
+                        .into_iter()
+                        .map(|item| cv_string(item).map_err(|e| at("preset_modes", e)))
+                        .collect::<Result<Vec<_>, _>>()?,
+                };
+                let payload_reset_preset_mode =
+                    opt_str("payload_reset_preset_mode")?.unwrap_or_else(|| "None".into());
+                if preset_modes.iter().any(|m| m == &payload_reset_preset_mode) {
+                    return Err("preset_modes must not contain payload_reset_preset_mode".into());
+                }
+                Platform::Actuator(Arc::new(Actuator::Fan(Box::new(Fan {
+                    on: opt_str("payload_on")?.unwrap_or_else(|| "ON".into()),
+                    off: opt_str("payload_off")?.unwrap_or_else(|| "OFF".into()),
+                    speed_range_min,
+                    speed_range_max,
+                    percentage_state_topic: sub_topic("percentage_state_topic")?,
+                    percentage_command_topic: pub_topic("percentage_command_topic")?,
+                    percentage_value_template: opt_tpl("percentage_value_template")?,
+                    percentage_command_template: opt_tpl("percentage_command_template")?,
+                    payload_reset_percentage: opt_str("payload_reset_percentage")?
+                        .unwrap_or_else(|| "None".into()),
+                    preset_modes,
+                    preset_mode_state_topic: sub_topic("preset_mode_state_topic")?,
+                    preset_mode_command_topic,
+                    preset_mode_value_template: opt_tpl("preset_mode_value_template")?,
+                    preset_mode_command_template: opt_tpl("preset_mode_command_template")?,
+                    payload_reset_preset_mode,
+                    oscillation_state_topic: sub_topic("oscillation_state_topic")?,
+                    oscillation_command_topic: pub_topic("oscillation_command_topic")?,
+                    oscillation_value_template: opt_tpl("oscillation_value_template")?,
+                    oscillation_command_template: opt_tpl("oscillation_command_template")?,
+                    payload_oscillation_on: opt_str("payload_oscillation_on")?
+                        .unwrap_or_else(|| "oscillate_on".into()),
+                    payload_oscillation_off: opt_str("payload_oscillation_off")?
+                        .unwrap_or_else(|| "oscillate_off".into()),
+                    direction_state_topic: sub_topic("direction_state_topic")?,
+                    direction_command_topic: pub_topic("direction_command_topic")?,
+                    direction_value_template: opt_tpl("direction_value_template")?,
+                    direction_command_template: opt_tpl("direction_command_template")?,
+                }))))
+            }
             Domain::Switch => Platform::Switch {
                 device_class: device_class(get("device_class"), SWITCH_CLASSES)?,
                 payload_on: opt_str("payload_on")?.unwrap_or_else(|| "ON".into()),
@@ -952,9 +1026,14 @@ impl Config {
                     serde_json::json!(options.as_ref()),
                 )]));
             }
-            // FanEntity.capability_attributes returns an empty mapping
-            // for a power-only fan, which the registry keeps as such.
-            Platform::Actuator(_) if self.domain == Domain::Fan => return Some(Map::new()),
+            // FanEntity.capability_attributes returns `{"preset_modes": ...}`
+            // when SET_SPEED or PRESET_MODE is supported, else `{}`.
+            Platform::Actuator(a) if self.domain == Domain::Fan => {
+                if let Actuator::Fan(f) = a.as_ref() {
+                    return Some(f.capabilities(self.command_topic.is_some()));
+                }
+                return Some(Map::new());
+            }
             Platform::Number(n) => return Some(n.capabilities()),
             _ => {}
         }
@@ -1396,6 +1475,15 @@ mod tests {
             json!({"tilt_min": 50, "tilt_max": 50}),
         ] {
             assert!(cfg(Domain::Cover, config).is_err());
+        }
+        for config in [
+            json!({"command_topic": "fan/set", "speed_range_min": 0}),
+            json!({"command_topic": "fan/set", "speed_range_min": 5, "speed_range_max": 5}),
+            json!({"command_topic": "fan/set", "preset_mode_command_topic": "fan/preset"}),
+            json!({"command_topic": "fan/set", "preset_modes": ["auto"]}),
+            json!({"command_topic": "fan/set", "preset_mode_command_topic": "fan/preset", "preset_modes": ["None", "auto"]}),
+        ] {
+            assert!(cfg(Domain::Fan, config).is_err());
         }
         assert!(
             cfg(

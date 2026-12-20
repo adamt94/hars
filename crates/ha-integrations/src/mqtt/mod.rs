@@ -21,10 +21,11 @@
 //!   templates, state reports, and optimistic writes before publishing.
 //!   Number temperatures follow the system unit. Per-entity unit overrides
 //!   and non-string select options aren't supported.
-//! - **Locks, covers and fans** (`actuators`): locks and fans use a single
-//!   state and command topic (fans expose power controls only); covers also
-//!   support position and tilt topics, ranges and templates; optimistic writes
-//!   follow publication.
+//! - **Locks, covers and fans** (`actuators`): locks use a single state and
+//!   command topic; covers also support position and tilt topics, ranges and
+//!   templates; fans also support speed percentage (`speed_range_min`/`max`),
+//!   preset modes, oscillation and direction topics and templates; optimistic
+//!   writes follow publication.
 //! - **Switches and JSON lights** (`platforms`): `switch.py` and
 //!   `light/schema_json.py` (Zigbee2MQTT's schema for every bulb). State
 //!   from the state topic; `switch.*` and `light.*` calls publish to the

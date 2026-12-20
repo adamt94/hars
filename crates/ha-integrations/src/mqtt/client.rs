@@ -191,7 +191,7 @@ impl Reply {
 
 /// What an optimistic entity assumes after a command's publish, if it is
 /// optimistic then (HA reads `_optimistic` after the await).
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Change {
     Recorded,
     Operate(Operation),
@@ -1342,6 +1342,18 @@ impl Client {
         let Some(ent) = self.ent(e) else { return };
         let cfg = ent.cfg.clone();
         let optimistic = cfg.optimistic();
+        if matches!(action, Action::Operate(Operation::AssumeFanOn, _)) {
+            if optimistic
+                && let Some(Some(ent)) = self.ents.get_mut(e)
+                && let (Platform::Actuator(a), Native::Actuator(state)) =
+                    (&ent.cfg.platform, &mut ent.native)
+                && a.assume(state, &Operation::AssumeFanOn, true, ent.cfg.optimistic)
+            {
+                self.write(e);
+            }
+            let _ = reply.send(Ok(()));
+            return;
+        }
         let topic = match (&action, &cfg.platform) {
             (Action::Operate(Operation::SetPosition(_), _), Platform::Actuator(a)) => {
                 match a.as_ref() {
@@ -1362,6 +1374,30 @@ impl Client {
                 Actuator::Cover(c) => c.tilt_command_topic.clone(),
                 _ => None,
             },
+            (Action::Operate(Operation::SetPercentage(_), _), Platform::Actuator(a)) => {
+                match a.as_ref() {
+                    Actuator::Fan(f) => f.percentage_command_topic.clone(),
+                    _ => None,
+                }
+            }
+            (Action::Operate(Operation::SetPresetMode(_), _), Platform::Actuator(a)) => {
+                match a.as_ref() {
+                    Actuator::Fan(f) => f.preset_mode_command_topic.clone(),
+                    _ => None,
+                }
+            }
+            (Action::Operate(Operation::Oscillate(_), _), Platform::Actuator(a)) => {
+                match a.as_ref() {
+                    Actuator::Fan(f) => f.oscillation_command_topic.clone(),
+                    _ => None,
+                }
+            }
+            (Action::Operate(Operation::SetDirection(_), _), Platform::Actuator(a)) => {
+                match a.as_ref() {
+                    Actuator::Fan(f) => f.direction_command_topic.clone(),
+                    _ => None,
+                }
+            }
             _ => cfg.command_topic.clone(),
         };
         let Some(topic) = topic else {
@@ -1452,11 +1488,13 @@ impl Client {
                             Some(extra),
                         )
                         .await
-                        .map(|p| (p, Change::Operate(op)))
+                        .map(|p| (p, Change::Operate(Operation::SetPosition(pct))))
                     }
                     (
                         Actuator::Cover(c),
-                        Operation::OpenTilt | Operation::CloseTilt | Operation::SetTiltPosition(_),
+                        op @ (Operation::OpenTilt
+                        | Operation::CloseTilt
+                        | Operation::SetTiltPosition(_)),
                     ) => {
                         let (ranged, tilt_pos) = match op {
                             Operation::OpenTilt => (c.tilt_opened_value, c.tilt_opened_value),
@@ -1479,15 +1517,63 @@ impl Client {
                         .await
                         .map(|p| (p, Change::Operate(op)))
                     }
-                    (Actuator::Cover(c), Operation::StopTilt) => {
+                    (Actuator::Cover(c), op @ Operation::StopTilt) => {
                         let bytes = match c.payload_stop_tilt.as_deref() {
                             Some(p) => encode_action(&cfg, p),
                             None => Some(Vec::new()),
                         };
                         Ok((bytes, Change::Operate(op)))
                     }
-                    _ => {
-                        let Some(payload) = a.payload(op) else {
+                    (Actuator::Fan(f), Operation::SetPercentage(pct)) => {
+                        let ranged = f.percentage_to_ranged(pct);
+                        self.render_command_template(
+                            e,
+                            f.percentage_command_template.clone(),
+                            Var::int(ranged),
+                            &ranged.to_string(),
+                            None,
+                        )
+                        .await
+                        .map(|p| (p, Change::Operate(Operation::SetPercentage(pct))))
+                    }
+                    (Actuator::Fan(f), Operation::SetPresetMode(pm)) => self
+                        .render_command_template(
+                            e,
+                            f.preset_mode_command_template.clone(),
+                            Var::str(pm.as_str()),
+                            pm.as_str(),
+                            None,
+                        )
+                        .await
+                        .map(|p| (p, Change::Operate(Operation::SetPresetMode(pm)))),
+                    (Actuator::Fan(f), Operation::Oscillate(osc)) => {
+                        let payload = if osc {
+                            &f.payload_oscillation_on
+                        } else {
+                            &f.payload_oscillation_off
+                        };
+                        self.render_command_template(
+                            e,
+                            f.oscillation_command_template.clone(),
+                            Var::str(payload),
+                            payload,
+                            None,
+                        )
+                        .await
+                        .map(|p| (p, Change::Operate(Operation::Oscillate(osc))))
+                    }
+                    (Actuator::Fan(f), Operation::SetDirection(dir)) => self
+                        .render_command_template(
+                            e,
+                            f.direction_command_template.clone(),
+                            Var::str(dir.as_str()),
+                            dir.as_str(),
+                            None,
+                        )
+                        .await
+                        .map(|p| (p, Change::Operate(Operation::SetDirection(dir)))),
+                    (_, op) => {
+                        let Some(payload) = a.payload(&op) else {
                             let _ = reply.send(Err(ServiceError::Failed(format!(
                                 "Command no longer supported by {entity_id}"
                             ))));
@@ -1674,9 +1760,10 @@ impl Client {
             return;
         }
         let optimistic = ent.cfg.optimistic();
+        let cfg_optimistic = ent.cfg.optimistic;
         let write = match (&ent.cfg.platform, &mut ent.native, change) {
             (Platform::Actuator(a), Native::Actuator(state), Change::Operate(op)) => {
-                a.assume(state, op, optimistic)
+                a.assume(state, &op, optimistic, cfg_optimistic)
             }
             (_, Native::Switch(on), Change::Switch(to)) if optimistic => {
                 *on = Some(to);
@@ -1728,7 +1815,7 @@ impl Client {
                 reply
                     .as_ref()
                     .and_then(|r| r.then.as_ref())
-                    .map(|t| t.change),
+                    .map(|t| &t.change),
                 Some(Change::Operate(
                     Operation::Lock | Operation::Unlock | Operation::Release
                 ))
@@ -2338,7 +2425,7 @@ impl Client {
         };
         changed |= match (owner, value) {
             (Owner::State(_), Some(value)) => self.on_state(e, topic, raw, &value),
-            (Owner::Topic(_, kind), Some(value)) => self.on_topic(e, kind, &value),
+            (Owner::Topic(_, kind), Some(value)) => self.on_topic(e, kind, topic, text, &value),
             (Owner::Availability(_, a), Some(value)) => self.on_availability(e, a, &value),
             (Owner::Attributes(_), Some(value)) => self.on_attributes(e, &value),
             _ => false,
@@ -2619,7 +2706,14 @@ impl Client {
         }
     }
 
-    fn on_topic(&mut self, e: usize, kind: ActuatorTopic, value: &str) -> bool {
+    fn on_topic(
+        &mut self,
+        e: usize,
+        kind: ActuatorTopic,
+        topic: &str,
+        raw: &str,
+        value: &str,
+    ) -> bool {
         let Some(Some(ent)) = self.ents.get_mut(e) else {
             return false;
         };
@@ -2627,7 +2721,7 @@ impl Client {
         else {
             return false;
         };
-        a.report_topic(state, kind, value)
+        a.report_topic(state, kind, topic, raw, value)
     }
 
     fn on_availability(&mut self, e: usize, a: usize, value: &str) -> bool {
@@ -2798,7 +2892,7 @@ impl Client {
             && let (Platform::Actuator(config), Native::Actuator(state)) =
                 (&ent.cfg.platform, &ent.native)
         {
-            config.attributes(*state, &mut a);
+            config.attributes(state, ent.features, &mut a);
         }
         if matches!(ent.cfg.platform, Platform::Light(_) | Platform::Actuator(_)) {
             a.insert("supported_features".into(), json!(ent.features));
@@ -2809,7 +2903,7 @@ impl Client {
                     context = h.set_actuator(
                         available,
                         config.clone(),
-                        *state,
+                        state.clone(),
                         ent.features,
                         self.hass.clock(),
                     );
@@ -3286,6 +3380,7 @@ impl Client {
         let qos = ent.cfg.qos;
         let mut subs = Vec::new();
         let mut unused: Vec<usize> = kept;
+        let mut osc_resubscribed = false;
         for (topic, owner) in wanted {
             let same = unused.iter().position(|&s| {
                 self.subs[s].as_ref().is_some_and(|x| {
@@ -3303,7 +3398,12 @@ impl Client {
                     }
                     subs.push(s);
                 }
-                None => subs.push(self.subscribe(&topic, qos, owner)),
+                None => {
+                    if matches!(owner, Owner::Topic(_, ActuatorTopic::FanOscillation)) {
+                        osc_resubscribed = true;
+                    }
+                    subs.push(self.subscribe(&topic, qos, owner));
+                }
             }
         }
         for s in unused {
@@ -3311,6 +3411,11 @@ impl Client {
         }
         if let Some(Some(ent)) = self.ents.get_mut(e) {
             ent.subs = subs;
+            if osc_resubscribed
+                && let Native::Actuator(ActuatorState::Fan { oscillating, .. }) = &mut ent.native
+            {
+                *oscillating = Some(false);
+            }
         }
         self.restore(e);
         self.write(e);
@@ -3683,6 +3788,10 @@ fn topic_template(
     match (a.as_ref(), kind) {
         (Actuator::Cover(c), ActuatorTopic::CoverPosition) => c.position_template.clone(),
         (Actuator::Cover(c), ActuatorTopic::CoverTilt) => c.tilt_status_template.clone(),
+        (Actuator::Fan(f), ActuatorTopic::FanPercentage) => f.percentage_value_template.clone(),
+        (Actuator::Fan(f), ActuatorTopic::FanPresetMode) => f.preset_mode_value_template.clone(),
+        (Actuator::Fan(f), ActuatorTopic::FanOscillation) => f.oscillation_value_template.clone(),
+        (Actuator::Fan(f), ActuatorTopic::FanDirection) => f.direction_value_template.clone(),
         _ => None,
     }
 }
@@ -3696,19 +3805,40 @@ fn wanted_topics(e: usize, cfg: &entity::Config) -> Vec<(String, Owner)> {
     if let Some(t) = &cfg.attributes_topic {
         wanted.push((t.clone(), Owner::Attributes(e)));
     }
-    if let Platform::Actuator(a) = &cfg.platform
-        && let Actuator::Cover(c) = a.as_ref()
-    {
-        if let Some(t) = &c.position_topic {
-            wanted.push((t.clone(), Owner::Topic(e, ActuatorTopic::CoverPosition)));
+    if let Platform::Actuator(a) = &cfg.platform {
+        match a.as_ref() {
+            Actuator::Cover(c) => {
+                if let Some(t) = &c.position_topic {
+                    wanted.push((t.clone(), Owner::Topic(e, ActuatorTopic::CoverPosition)));
+                }
+                if let Some(t) = &cfg.state_topic {
+                    wanted.push((t.clone(), Owner::State(e)));
+                }
+                if let Some(t) = &c.tilt_status_topic {
+                    wanted.push((t.clone(), Owner::Topic(e, ActuatorTopic::CoverTilt)));
+                }
+                return wanted;
+            }
+            Actuator::Fan(f) => {
+                if let Some(t) = &cfg.state_topic {
+                    wanted.push((t.clone(), Owner::State(e)));
+                }
+                if let Some(t) = &f.percentage_state_topic {
+                    wanted.push((t.clone(), Owner::Topic(e, ActuatorTopic::FanPercentage)));
+                }
+                if let Some(t) = &f.preset_mode_state_topic {
+                    wanted.push((t.clone(), Owner::Topic(e, ActuatorTopic::FanPresetMode)));
+                }
+                if let Some(t) = &f.oscillation_state_topic {
+                    wanted.push((t.clone(), Owner::Topic(e, ActuatorTopic::FanOscillation)));
+                }
+                if let Some(t) = &f.direction_state_topic {
+                    wanted.push((t.clone(), Owner::Topic(e, ActuatorTopic::FanDirection)));
+                }
+                return wanted;
+            }
+            _ => {}
         }
-        if let Some(t) = &cfg.state_topic {
-            wanted.push((t.clone(), Owner::State(e)));
-        }
-        if let Some(t) = &c.tilt_status_topic {
-            wanted.push((t.clone(), Owner::Topic(e, ActuatorTopic::CoverTilt)));
-        }
-        return wanted;
     }
     if let Some(t) = &cfg.state_topic {
         wanted.push((t.clone(), Owner::State(e)));

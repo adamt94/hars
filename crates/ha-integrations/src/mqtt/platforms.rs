@@ -823,7 +823,7 @@ impl Handle {
     ) -> Option<ha_core::Context> {
         let mut live = self.live.lock();
         live.available = available;
-        live.on = state == State::Fan(Some(true));
+        live.on = matches!(state, State::Fan { on: Some(true), .. });
         live.details = Details::Actuator(actuator, state, features);
         live.recent.get(clock)
     }
@@ -840,8 +840,8 @@ impl Handle {
     }
 
     fn actuator_state(&self) -> Option<State> {
-        match self.live.lock().details {
-            Details::Actuator(_, state, _) => Some(state),
+        match &self.live.lock().details {
+            Details::Actuator(_, state, _) => Some(state.clone()),
             _ => None,
         }
     }
@@ -893,7 +893,7 @@ impl crate::cover::Cover for Handle {
         self.actuator_features()
     }
     fn is_closed(&self) -> Option<bool> {
-        self.actuator_state().and_then(State::closed)
+        self.actuator_state().and_then(|s| s.closed())
     }
     fn is_opening(&self) -> Option<bool> {
         self.actuator_state().map(|s| s.name() == "opening")
@@ -977,11 +977,65 @@ impl crate::fan::Fan for Handle {
     fn is_on(&self) -> bool {
         self.live.lock().on
     }
-    fn turn_on(&self, _percentage: Option<u8>, _preset_mode: Option<&str>) -> BoxFuture<'_> {
-        self.operate(Operation::Power(true), None)
+    fn percentage(&self) -> Option<u8> {
+        match &self.live.lock().details {
+            Details::Actuator(_, State::Fan { percentage, .. }, _) => *percentage,
+            _ => None,
+        }
+    }
+    fn speed_count(&self) -> u32 {
+        match &self.live.lock().details {
+            Details::Actuator(a, ..) => match a.as_ref() {
+                Actuator::Fan(f) => f.speed_count(),
+                _ => 100,
+            },
+            _ => 100,
+        }
+    }
+    fn preset_modes(&self) -> Vec<String> {
+        match &self.live.lock().details {
+            Details::Actuator(a, ..) => match a.as_ref() {
+                Actuator::Fan(f) => f.preset_modes.clone(),
+                _ => Vec::new(),
+            },
+            _ => Vec::new(),
+        }
+    }
+    fn turn_on(&self, percentage: Option<u8>, preset_mode: Option<&str>) -> BoxFuture<'_> {
+        let pct = percentage.filter(|&p| p > 0);
+        let preset = preset_mode.filter(|s| !s.is_empty()).map(SmolStr::new);
+        if pct.is_none() && preset.is_none() {
+            return self.operate(Operation::Power(true), None);
+        }
+        Box::pin(async move {
+            self.send(Action::Operate(Operation::PowerOnRaw, None))
+                .await?;
+            if let Some(p) = pct {
+                self.send(Action::Operate(Operation::SetPercentage(p), None))
+                    .await?;
+            }
+            if let Some(pm) = preset {
+                self.send(Action::Operate(Operation::SetPresetMode(pm), None))
+                    .await?;
+            }
+            self.send(Action::Operate(Operation::AssumeFanOn, None))
+                .await
+        })
     }
     fn turn_off(&self) -> BoxFuture<'_> {
         self.operate(Operation::Power(false), None)
+    }
+    fn set_percentage(&self, percentage: u8) -> BoxFuture<'_> {
+        self.operate(Operation::SetPercentage(percentage), None)
+    }
+    fn set_preset_mode(&self, preset_mode: &str) -> BoxFuture<'_> {
+        self.operate(Operation::SetPresetMode(SmolStr::new(preset_mode)), None)
+    }
+    fn oscillate(&self, oscillating: bool) -> BoxFuture<'_> {
+        self.operate(Operation::Oscillate(oscillating), None)
+    }
+    fn set_direction(&self, direction: &str) -> BoxFuture<'_> {
+        self.operate(Operation::SetDirection(SmolStr::new(direction)), None)
     }
 }
 
