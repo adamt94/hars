@@ -11,7 +11,7 @@
 //! Zigbee2MQTT's plug and bulb and two optimistic entities
 //! (`vectors/platforms.json`).
 
-use super::actuators::Actuator;
+use super::actuators::{Actuator, Cover, ranged_int_to_percentage};
 use super::tables;
 use crate::light::{ColorMode, Modes};
 use ha_core::template::Template;
@@ -636,7 +636,7 @@ impl Config {
                     unlock: opt_str("payload_unlock")?.unwrap_or_else(|| "UNLOCK".into()),
                     open: opt_str("payload_open")?,
                     reset: opt_str("payload_reset")?.unwrap_or_else(|| "None".into()),
-                    states: [
+                    states: Box::new([
                         opt_str("state_jammed")?.unwrap_or_else(|| "JAMMED".into()),
                         opt_str("state_opening")?.unwrap_or_else(|| "OPENING".into()),
                         opt_str("state_locking")?.unwrap_or_else(|| "LOCKING".into()),
@@ -644,35 +644,96 @@ impl Config {
                         opt_str("state_unlocking")?.unwrap_or_else(|| "UNLOCKING".into()),
                         opt_str("state_locked")?.unwrap_or_else(|| "LOCKED".into()),
                         opt_str("state_unlocked")?.unwrap_or_else(|| "UNLOCKED".into()),
-                    ],
+                    ]),
                 }))
             }
             Domain::Cover => {
-                // Don't treat a position-controlled cover as optimistic.
-                if [
-                    "position_topic",
-                    "set_position_topic",
-                    "tilt_command_topic",
-                    "tilt_status_topic",
-                    "position_template",
-                    "set_position_template",
-                    "tilt_command_template",
-                    "tilt_status_template",
-                ]
-                .iter()
-                .any(|k| get(k).is_some())
-                {
-                    return Err("MQTT cover position and tilt are not supported yet".into());
+                let sub_topic = |k: &str| -> Result<Option<String>, String> {
+                    match opt_str(k)? {
+                        None => Ok(None),
+                        Some(t) => {
+                            valid_subscribe_topic(&t).map_err(|e| at(k, e))?;
+                            Ok(Some(t))
+                        }
+                    }
+                };
+                let pub_topic = |k: &str| -> Result<Option<String>, String> {
+                    match opt_str(k)? {
+                        None => Ok(None),
+                        Some(t) => {
+                            valid_publish_topic(&t).map_err(|e| at(k, e))?;
+                            Ok(Some(t))
+                        }
+                    }
+                };
+                let int_or = |k: &str, default: i64| -> Result<i64, String> {
+                    match get(k) {
+                        None => Ok(default),
+                        Some(Value::Number(n)) if n.as_i64().is_some() => {
+                            Ok(n.as_i64().unwrap_or(default))
+                        }
+                        Some(Value::Bool(b)) => Ok(i64::from(*b)),
+                        _ => Err(at(k, "expected int".into())),
+                    }
+                };
+                let position_topic = sub_topic("position_topic")?;
+                let set_position_topic = pub_topic("set_position_topic")?;
+                let position_template = opt_tpl("position_template")?;
+                let set_position_template = opt_tpl("set_position_template")?;
+                let tilt_status_topic = sub_topic("tilt_status_topic")?;
+                let tilt_command_topic = pub_topic("tilt_command_topic")?;
+                let tilt_status_template = opt_tpl("tilt_status_template")?;
+                let tilt_command_template = opt_tpl("tilt_command_template")?;
+                if set_position_topic.is_some() && position_topic.is_none() {
+                    return Err(
+                        "'set_position_topic' must be set together with 'position_topic'.".into(),
+                    );
                 }
                 if get("value_template").is_some() && state_topic.is_none() {
                     return Err("'value_template' must be set together with 'state_topic'.".into());
                 }
+                if position_template.is_some() && position_topic.is_none() {
+                    return Err(
+                        "'position_template' must be set together with 'position_topic'.".into(),
+                    );
+                }
+                if set_position_template.is_some() && set_position_topic.is_none() {
+                    return Err(
+                        "'set_position_template' must be set together with 'set_position_topic'."
+                            .into(),
+                    );
+                }
+                if tilt_command_template.is_some() && tilt_command_topic.is_none() {
+                    return Err(
+                        "'tilt_command_template' must be set together with 'tilt_command_topic'."
+                            .into(),
+                    );
+                }
+                if tilt_status_template.is_some() && tilt_status_topic.is_none() {
+                    return Err(
+                        "'tilt_status_template' must be set together with 'tilt_status_topic'."
+                            .into(),
+                    );
+                }
+                let position_closed = int_or("position_closed", 0)?;
+                let position_open = int_or("position_open", 100)?;
+                let tilt_min = int_or("tilt_min", 0)?;
+                let tilt_max = int_or("tilt_max", 100)?;
+                let tilt_opened_value = int_or("tilt_opened_value", 100)?;
+                let tilt_closed_value = int_or("tilt_closed_value", 0)?;
+                let Some(tilt_open_pct) =
+                    ranged_int_to_percentage(tilt_min, tilt_max, tilt_opened_value)
+                else {
+                    return Err("'tilt_min' and 'tilt_max' must not be equal".into());
+                };
+                let tilt_closed_pct =
+                    ranged_int_to_percentage(tilt_min, tilt_max, tilt_closed_value).unwrap_or(0);
                 let payload = |key: &str, default: &str| match get(key) {
                     None => Ok(Some(default.to_owned())),
                     Some(Value::Null) => Ok(None),
                     _ => opt_str(key),
                 };
-                Platform::Actuator(Arc::new(Actuator::Cover {
+                Platform::Actuator(Arc::new(Actuator::Cover(Box::new(Cover {
                     device_class: device_class(
                         get("device_class"),
                         &[
@@ -690,7 +751,26 @@ impl Config {
                         opt_str("state_open")?.unwrap_or_else(|| "open".into()),
                         opt_str("state_closed")?.unwrap_or_else(|| "closed".into()),
                     ],
-                }))
+                    has_state_topic: state_topic.is_some(),
+                    position_topic,
+                    position_template,
+                    set_position_topic,
+                    set_position_template,
+                    position_open,
+                    position_closed,
+                    tilt_status_topic,
+                    tilt_status_template,
+                    tilt_command_topic,
+                    tilt_command_template,
+                    payload_stop_tilt: payload("payload_stop_tilt", "STOP")?,
+                    tilt_min,
+                    tilt_max,
+                    tilt_opened_value,
+                    tilt_closed_value,
+                    tilt_optimistic_cfg: bool_or("tilt_optimistic", false)?,
+                    tilt_open_percentage: tilt_open_pct.clamp(0, 100) as u8,
+                    tilt_closed_percentage: tilt_closed_pct.clamp(0, 100) as u8,
+                }))))
             }
             Domain::Fan => Platform::Actuator(Arc::new(Actuator::Fan {
                 on: opt_str("payload_on")?.unwrap_or_else(|| "ON".into()),
@@ -766,7 +846,7 @@ impl Config {
             | Platform::Button { device_class, .. }
             | Platform::Switch { device_class, .. } => device_class.as_deref(),
             Platform::Actuator(a) => match a.as_ref() {
-                Actuator::Cover { device_class, .. } => device_class.as_deref(),
+                Actuator::Cover(c) => c.device_class.as_deref(),
                 _ => None,
             },
             Platform::Number(n) => n.device_class.as_deref(),
@@ -776,6 +856,12 @@ impl Config {
 
     /// A writable state is optimistic when configured so or missing a state topic.
     pub fn optimistic(&self) -> bool {
+        if let Platform::Actuator(a) = &self.platform
+            && let Actuator::Cover(c) = a.as_ref()
+        {
+            return self.optimistic
+                || c.auto_optimistic(self.command_topic.is_some(), self.state_topic.is_some());
+        }
         matches!(
             self.domain,
             Domain::Light
@@ -799,7 +885,7 @@ impl Config {
     /// `supported_features` as this config sets it.
     pub fn supported_features(&self) -> u32 {
         match &self.platform {
-            Platform::Actuator(a) if self.command_topic.is_some() => a.features(),
+            Platform::Actuator(a) => a.features(self.command_topic.is_some()),
             Platform::Light(l) => l.features,
             _ => 0,
         }
@@ -1300,20 +1386,16 @@ mod tests {
     }
 
     #[test]
-    fn unsupported_actuator_configs_do_not_create_controls() {
-        for key in [
-            "position_topic",
-            "tilt_status_topic",
-            "set_position_topic",
-            "tilt_command_topic",
+    fn invalid_actuator_configs_are_rejected() {
+        for config in [
+            json!({"set_position_topic": "shade/set_pos"}),
+            json!({"position_template": "{{ value }}"}),
+            json!({"set_position_template": "{{ value }}"}),
+            json!({"tilt_command_template": "{{ value }}"}),
+            json!({"tilt_status_template": "{{ value }}"}),
+            json!({"tilt_min": 50, "tilt_max": 50}),
         ] {
-            assert!(
-                cfg(
-                    Domain::Cover,
-                    json!({"command_topic":"shade/set", key:"shade/extra"})
-                )
-                .is_err()
-            );
+            assert!(cfg(Domain::Cover, config).is_err());
         }
         assert!(
             cfg(

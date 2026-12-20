@@ -56,7 +56,7 @@
 //! acknowledgement wait with it, including that of a QoS 0 publish whose
 //! write then fails (HA's starts when paho queues it).
 
-use super::actuators::{Operation, State as ActuatorState};
+use super::actuators::{Actuator, Operation, State as ActuatorState, Topic as ActuatorTopic};
 use super::controls::Reading;
 use super::discovery::{self, Dropped, Found};
 use super::entity::{self, Domain, Mode, Platform};
@@ -312,6 +312,7 @@ pub async fn try_connection(dial: &Dial, probe: &Probe<'_>) -> bool {
 enum Owner {
     Discovery,
     State(usize),
+    Topic(usize, ActuatorTopic),
     Availability(usize, usize),
     Attributes(usize),
 }
@@ -1341,7 +1342,29 @@ impl Client {
         let Some(ent) = self.ent(e) else { return };
         let cfg = ent.cfg.clone();
         let optimistic = cfg.optimistic();
-        let Some(topic) = cfg.command_topic.clone() else {
+        let topic = match (&action, &cfg.platform) {
+            (Action::Operate(Operation::SetPosition(_), _), Platform::Actuator(a)) => {
+                match a.as_ref() {
+                    Actuator::Cover(c) => c.set_position_topic.clone(),
+                    _ => None,
+                }
+            }
+            (
+                Action::Operate(
+                    Operation::OpenTilt
+                    | Operation::CloseTilt
+                    | Operation::StopTilt
+                    | Operation::SetTiltPosition(_),
+                    _,
+                ),
+                Platform::Actuator(a),
+            ) => match a.as_ref() {
+                Actuator::Cover(c) => c.tilt_command_topic.clone(),
+                _ => None,
+            },
+            _ => cfg.command_topic.clone(),
+        };
+        let Some(topic) = topic else {
             let _ = reply.send(Err(ServiceError::Failed(format!(
                 "{entity_id} has no command topic"
             ))));
@@ -1415,15 +1438,66 @@ impl Client {
                 let Platform::Actuator(a) = &cfg.platform else {
                     return;
                 };
-                let Some(payload) = a.payload(op) else {
-                    let _ = reply.send(Err(ServiceError::Failed(format!(
-                        "Command no longer supported by {entity_id}"
-                    ))));
-                    return;
-                };
-                self.command_payload(e, payload, None, code.as_deref())
-                    .await
-                    .map(|p| (p, Change::Operate(op)))
+                match (a.as_ref(), op) {
+                    (Actuator::Cover(c), Operation::SetPosition(pct)) => {
+                        let ranged = c.position_to_ranged(pct);
+                        let mut extra = Vars::new();
+                        extra.insert("position".into(), Var::int(i64::from(pct)));
+                        c.template_vars(&mut extra);
+                        self.render_command_template(
+                            e,
+                            c.set_position_template.clone(),
+                            Var::int(ranged),
+                            &ranged.to_string(),
+                            Some(extra),
+                        )
+                        .await
+                        .map(|p| (p, Change::Operate(op)))
+                    }
+                    (
+                        Actuator::Cover(c),
+                        Operation::OpenTilt | Operation::CloseTilt | Operation::SetTiltPosition(_),
+                    ) => {
+                        let (ranged, tilt_pos) = match op {
+                            Operation::OpenTilt => (c.tilt_opened_value, c.tilt_opened_value),
+                            Operation::CloseTilt => (c.tilt_closed_value, c.tilt_closed_value),
+                            Operation::SetTiltPosition(pct) => {
+                                (c.tilt_to_ranged(pct), i64::from(pct))
+                            }
+                            _ => unreachable!(),
+                        };
+                        let mut extra = Vars::new();
+                        extra.insert("tilt_position".into(), Var::int(tilt_pos));
+                        c.template_vars(&mut extra);
+                        self.render_command_template(
+                            e,
+                            c.tilt_command_template.clone(),
+                            Var::int(ranged),
+                            &ranged.to_string(),
+                            Some(extra),
+                        )
+                        .await
+                        .map(|p| (p, Change::Operate(op)))
+                    }
+                    (Actuator::Cover(c), Operation::StopTilt) => {
+                        let bytes = match c.payload_stop_tilt.as_deref() {
+                            Some(p) => encode_action(&cfg, p),
+                            None => Some(Vec::new()),
+                        };
+                        Ok((bytes, Change::Operate(op)))
+                    }
+                    _ => {
+                        let Some(payload) = a.payload(op) else {
+                            let _ = reply.send(Err(ServiceError::Failed(format!(
+                                "Command no longer supported by {entity_id}"
+                            ))));
+                            return;
+                        };
+                        self.command_payload(e, payload, None, code.as_deref())
+                            .await
+                            .map(|p| (p, Change::Operate(op)))
+                    }
+                }
             }
             (Action::Switch(on), _) => {
                 let Platform::Switch {
@@ -1507,17 +1581,32 @@ impl Client {
         code: Option<&str>,
     ) -> Result<Option<Vec<u8>>, ServiceError> {
         let ent = self.ent(e).expect("command has a live entity");
-        let Some(template) = ent.cfg.command_template.clone() else {
-            return Ok(encode_action(&ent.cfg, value));
+        let template = ent.cfg.command_template.clone();
+        let mut extra = None;
+        if ent.cfg.domain == Domain::Lock && template.is_some() {
+            let mut vars = Vars::new();
+            vars.insert("code".into(), code.map_or_else(Var::none, Var::str));
+            extra = Some(vars);
+        }
+        let value_var = number.map_or_else(|| Var::str(value), Reading::var);
+        self.render_command_template(e, template, value_var, value, extra)
+            .await
+    }
+
+    async fn render_command_template(
+        &mut self,
+        e: usize,
+        template: Option<Arc<ha_core::template::Template>>,
+        value_var: Var,
+        value_text: &str,
+        extra: Option<Vars>,
+    ) -> Result<Option<Vec<u8>>, ServiceError> {
+        let ent = self.ent(e).expect("command has a live entity");
+        let Some(template) = template else {
+            return Ok(encode_action(&ent.cfg, value_text));
         };
         let mut vars = Vars::new();
-        vars.insert(
-            "value".into(),
-            number.map_or_else(|| Var::str(value), Reading::var),
-        );
-        if ent.cfg.domain == Domain::Lock {
-            vars.insert("code".into(), code.map_or_else(Var::none, Var::str));
-        }
+        vars.insert("value".into(), value_var);
         vars.insert("entity_id".into(), Var::str(ent.entity_id.as_str()));
         vars.insert(
             "name".into(),
@@ -1527,6 +1616,11 @@ impl Client {
             "this".into(),
             Var::opt_state(self.hass.states().get(&ent.entity_id).as_ref()),
         );
+        if let Some(extra) = extra {
+            for (k, v) in extra {
+                vars.insert(k, v);
+            }
+        }
         let home = ha_core::template::Home::new(self.hass.clone());
         let source = template.clone();
         let rendered = ha_core::template::run::run(move || {
@@ -1559,7 +1653,7 @@ impl Client {
                     Some(p),
                     format!(
                         "{} rendering template for entity '{}', template: '{}' and payload: \
-                         {value}",
+                         {value_text}",
                         err.0,
                         ent.entity_id,
                         template.source()
@@ -1580,19 +1674,21 @@ impl Client {
             return;
         }
         let optimistic = ent.cfg.optimistic();
-        let write = match (&mut ent.native, change) {
-            (Native::Actuator(state), Change::Operate(op)) if optimistic => state.assume(op),
-            (Native::Switch(on), Change::Switch(to)) if optimistic => {
+        let write = match (&ent.cfg.platform, &mut ent.native, change) {
+            (Platform::Actuator(a), Native::Actuator(state), Change::Operate(op)) => {
+                a.assume(state, op, optimistic)
+            }
+            (_, Native::Switch(on), Change::Switch(to)) if optimistic => {
                 *on = Some(to);
                 true
             }
-            (Native::Light(n), Change::LightOn { staged }) => {
+            (_, Native::Light(n), Change::LightOn { staged }) => {
                 if optimistic {
                     n.on = Some(true);
                 }
                 optimistic || staged
             }
-            (Native::Light(n), Change::LightOff) if optimistic => {
+            (_, Native::Light(n), Change::LightOff) if optimistic => {
                 n.on = Some(false);
                 true
             }
@@ -2023,6 +2119,9 @@ impl Client {
         // No template: nothing to render, nothing to set up for it.
         let templated = |o: &Owner| match *o {
             Owner::State(e) => self.ent(e).is_some_and(|e| e.cfg.value_template.is_some()),
+            Owner::Topic(e, kind) => self
+                .ent(e)
+                .is_some_and(|e| topic_template(&e.cfg, kind).is_some()),
             Owner::Availability(e, a) => self
                 .ent(e)
                 .and_then(|e| e.cfg.availability.get(a))
@@ -2044,6 +2143,7 @@ impl Client {
         for owner in owners {
             let template = match *owner {
                 Owner::State(e) => self.ent(e).and_then(|e| e.cfg.value_template.clone()),
+                Owner::Topic(e, kind) => self.ent(e).and_then(|e| topic_template(&e.cfg, kind)),
                 Owner::Availability(e, a) => self
                     .ent(e)
                     .and_then(|e| e.cfg.availability.get(a))
@@ -2056,7 +2156,10 @@ impl Client {
                 continue;
             };
             let e = match *owner {
-                Owner::State(e) | Owner::Availability(e, _) | Owner::Attributes(e) => e,
+                Owner::State(e)
+                | Owner::Topic(e, _)
+                | Owner::Availability(e, _)
+                | Owner::Attributes(e) => e,
                 Owner::Discovery => unreachable!("handled above"),
             };
             let json = value_json
@@ -2071,6 +2174,12 @@ impl Client {
                 continue;
             };
             let mut vars = Vars::new();
+            if let Owner::Topic(_, ActuatorTopic::CoverPosition | ActuatorTopic::CoverTilt) = *owner
+                && let Platform::Actuator(a) = &ent.cfg.platform
+                && let Actuator::Cover(c) = a.as_ref()
+            {
+                c.template_vars(&mut vars);
+            }
             vars.insert("entity_id".into(), Var::str(ent.entity_id.as_str()));
             vars.insert(
                 "name".into(),
@@ -2150,7 +2259,10 @@ impl Client {
         render: Option<Render>,
     ) {
         let e = match owner {
-            Owner::State(e) | Owner::Availability(e, _) | Owner::Attributes(e) => e,
+            Owner::State(e)
+            | Owner::Topic(e, _)
+            | Owner::Availability(e, _)
+            | Owner::Attributes(e) => e,
             Owner::Discovery => return,
         };
         let Some(ent) = self.ents.get(e).and_then(Option::as_ref) else {
@@ -2172,8 +2284,13 @@ impl Client {
                 for (_, line) in &r.log {
                     tracing::warn!("{line}");
                 }
+                let topic_tpl = match owner {
+                    Owner::Topic(_, kind) => topic_template(&ent.cfg, kind),
+                    _ => None,
+                };
                 let source = match owner {
                     Owner::State(_) => ent.cfg.value_template.as_ref(),
+                    Owner::Topic(_, _) => topic_tpl.as_ref(),
                     Owner::Availability(_, a) => ent
                         .cfg
                         .availability
@@ -2221,6 +2338,7 @@ impl Client {
         };
         changed |= match (owner, value) {
             (Owner::State(_), Some(value)) => self.on_state(e, topic, raw, &value),
+            (Owner::Topic(_, kind), Some(value)) => self.on_topic(e, kind, &value),
             (Owner::Availability(_, a), Some(value)) => self.on_availability(e, a, &value),
             (Owner::Attributes(_), Some(value)) => self.on_attributes(e, &value),
             _ => false,
@@ -2499,6 +2617,17 @@ impl Client {
                 platforms::light_message(n, l, ent.features, ent.entity_id.as_str(), topic, value)
             }
         }
+    }
+
+    fn on_topic(&mut self, e: usize, kind: ActuatorTopic, value: &str) -> bool {
+        let Some(Some(ent)) = self.ents.get_mut(e) else {
+            return false;
+        };
+        let (Platform::Actuator(a), Native::Actuator(state)) = (&ent.cfg.platform, &mut ent.native)
+        else {
+            return false;
+        };
+        a.report_topic(state, kind, value)
     }
 
     fn on_availability(&mut self, e: usize, a: usize, value: &str) -> bool {
@@ -3043,20 +3172,11 @@ impl Client {
     }
 
     /// An entity's subscriptions, in HA's order: availability, JSON
-    /// attributes, state.
+    /// attributes, then platform topics.
     fn subscribe_entity(&mut self, e: usize) {
         let Some(ent) = self.ent(e) else { return };
         let qos = ent.cfg.qos;
-        let mut wanted: Vec<(String, Owner)> = Vec::new();
-        for (a, av) in ent.cfg.availability.iter().enumerate() {
-            wanted.push((av.topic.clone(), Owner::Availability(e, a)));
-        }
-        if let Some(t) = &ent.cfg.attributes_topic {
-            wanted.push((t.clone(), Owner::Attributes(e)));
-        }
-        if let Some(t) = &ent.cfg.state_topic {
-            wanted.push((t.clone(), Owner::State(e)));
-        }
+        let wanted = wanted_topics(e, &ent.cfg);
         let mut subs = Vec::with_capacity(wanted.len());
         for (topic, owner) in wanted {
             subs.push(self.subscribe(&topic, qos, owner));
@@ -3146,22 +3266,23 @@ impl Client {
         {
             *locked = Some(false);
         }
+        if let (
+            Native::Actuator(ActuatorState::Cover {
+                tilt_optimistic, ..
+            }),
+            Platform::Actuator(a),
+        ) = (&mut ent.native, &cfg.platform)
+            && let Actuator::Cover(c) = a.as_ref()
+        {
+            *tilt_optimistic = c.initial_tilt_optimistic();
+        }
         // EntitySubscription._should_resubscribe compares encoding as well
         // as topic and QoS, even when the last availability value is kept.
         let same_encoding = ent.cfg.encoding == cfg.encoding;
         ent.cfg = cfg;
         let _ = hash;
         let kept: Vec<usize> = old_subs;
-        let mut wanted: Vec<(String, Owner)> = Vec::new();
-        for (a, av) in ent.cfg.availability.iter().enumerate() {
-            wanted.push((av.topic.clone(), Owner::Availability(e, a)));
-        }
-        if let Some(t) = &ent.cfg.attributes_topic {
-            wanted.push((t.clone(), Owner::Attributes(e)));
-        }
-        if let Some(t) = &ent.cfg.state_topic {
-            wanted.push((t.clone(), Owner::State(e)));
-        }
+        let wanted = wanted_topics(e, &ent.cfg);
         let qos = ent.cfg.qos;
         let mut subs = Vec::new();
         let mut unused: Vec<usize> = kept;
@@ -3551,6 +3672,50 @@ fn held(topic: &str, payload: &[u8], ids: &packet::Ids) -> usize {
     INCOMING_ENTRY + topic.len() + payload.len() + ids.heap_bytes()
 }
 
+/// Template attached to an extra actuator topic subscription.
+fn topic_template(
+    cfg: &entity::Config,
+    kind: ActuatorTopic,
+) -> Option<Arc<ha_core::template::Template>> {
+    let Platform::Actuator(a) = &cfg.platform else {
+        return None;
+    };
+    match (a.as_ref(), kind) {
+        (Actuator::Cover(c), ActuatorTopic::CoverPosition) => c.position_template.clone(),
+        (Actuator::Cover(c), ActuatorTopic::CoverTilt) => c.tilt_status_template.clone(),
+        _ => None,
+    }
+}
+
+/// All topics an entity subscribes to, in HA's `_prepare_subscribe_topics` order.
+fn wanted_topics(e: usize, cfg: &entity::Config) -> Vec<(String, Owner)> {
+    let mut wanted = Vec::new();
+    for (a, av) in cfg.availability.iter().enumerate() {
+        wanted.push((av.topic.clone(), Owner::Availability(e, a)));
+    }
+    if let Some(t) = &cfg.attributes_topic {
+        wanted.push((t.clone(), Owner::Attributes(e)));
+    }
+    if let Platform::Actuator(a) = &cfg.platform
+        && let Actuator::Cover(c) = a.as_ref()
+    {
+        if let Some(t) = &c.position_topic {
+            wanted.push((t.clone(), Owner::Topic(e, ActuatorTopic::CoverPosition)));
+        }
+        if let Some(t) = &cfg.state_topic {
+            wanted.push((t.clone(), Owner::State(e)));
+        }
+        if let Some(t) = &c.tilt_status_topic {
+            wanted.push((t.clone(), Owner::Topic(e, ActuatorTopic::CoverTilt)));
+        }
+        return wanted;
+    }
+    if let Some(t) = &cfg.state_topic {
+        wanted.push((t.clone(), Owner::State(e)));
+    }
+    wanted
+}
+
 /// Whether two owners are the same kind of subscription for an entity.
 fn same_role(a: Owner, b: Owner) -> bool {
     matches!(
@@ -3558,7 +3723,7 @@ fn same_role(a: Owner, b: Owner) -> bool {
         (Owner::State(_), Owner::State(_))
             | (Owner::Attributes(_), Owner::Attributes(_))
             | (Owner::Availability(..), Owner::Availability(..))
-    )
+    ) || matches!((a, b), (Owner::Topic(_, ka), Owner::Topic(_, kb)) if ka == kb)
 }
 
 /// `async_generate_entity_id(…, current_ids=None, hass)`: `base`, or with

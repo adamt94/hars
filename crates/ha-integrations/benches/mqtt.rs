@@ -7,7 +7,15 @@ use criterion::{Criterion, Throughput, criterion_group, criterion_main};
 fn reports(c: &mut Criterion) {
     let mut group = c.benchmark_group("mqtt_reports");
     group.throughput(Throughput::Elements(1001));
-    for domain in ["sensor", "select", "number", "lock", "cover", "fan"] {
+    for domain in [
+        "sensor",
+        "select",
+        "number",
+        "lock",
+        "cover",
+        "cover_position",
+        "fan",
+    ] {
         group.bench_function(domain, |b| {
             let rt = tokio::runtime::Builder::new_current_thread()
                 .enable_all()

@@ -1,0 +1,3045 @@
+{
+ "entry": {
+  "data": {
+   "broker": "127.0.0.1",
+   "port": "<port>",
+   "protocol": "5"
+  },
+  "options": {},
+  "version": 2,
+  "minor_version": 1,
+  "title": "127.0.0.1"
+ },
+ "retained_before": [],
+ "restore_state": [],
+ "steps": [
+  {
+   "do": "setup",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "CONNECT",
+      "protocol": "MQTT",
+      "level": 5,
+      "clean": true,
+      "keepalive": 60,
+      "properties": {},
+      "client_id": "<random>",
+      "will": {
+       "qos": 0,
+       "retain": false,
+       "properties": {},
+       "topic": "homeassistant/status",
+       "payload": "offline"
+      }
+     }
+    }
+   ],
+   "states": {},
+   "log": [],
+   "entry_state": "loaded"
+  },
+  {
+   "do": "start",
+   "waited": 7,
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 1,
+      "properties": {
+       "SubscriptionIdentifier": [
+        2
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/alarm_control_panel/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 2,
+      "properties": {
+       "SubscriptionIdentifier": [
+        3
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/binary_sensor/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 3,
+      "properties": {
+       "SubscriptionIdentifier": [
+        4
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/button/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 4,
+      "properties": {
+       "SubscriptionIdentifier": [
+        5
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/camera/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 5,
+      "properties": {
+       "SubscriptionIdentifier": [
+        6
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/climate/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 6,
+      "properties": {
+       "SubscriptionIdentifier": [
+        7
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/cover/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 7,
+      "properties": {
+       "SubscriptionIdentifier": [
+        8
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/date/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 8,
+      "properties": {
+       "SubscriptionIdentifier": [
+        9
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/datetime/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 9,
+      "properties": {
+       "SubscriptionIdentifier": [
+        10
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_automation/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 10,
+      "properties": {
+       "SubscriptionIdentifier": [
+        11
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_tracker/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 11,
+      "properties": {
+       "SubscriptionIdentifier": [
+        12
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/event/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 12,
+      "properties": {
+       "SubscriptionIdentifier": [
+        13
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/fan/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 13,
+      "properties": {
+       "SubscriptionIdentifier": [
+        14
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/humidifier/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 14,
+      "properties": {
+       "SubscriptionIdentifier": [
+        15
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/image/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 15,
+      "properties": {
+       "SubscriptionIdentifier": [
+        16
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lawn_mower/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 16,
+      "properties": {
+       "SubscriptionIdentifier": [
+        17
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/light/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 17,
+      "properties": {
+       "SubscriptionIdentifier": [
+        18
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lock/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 18,
+      "properties": {
+       "SubscriptionIdentifier": [
+        19
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/notify/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 19,
+      "properties": {
+       "SubscriptionIdentifier": [
+        20
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/number/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 20,
+      "properties": {
+       "SubscriptionIdentifier": [
+        21
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/scene/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 21,
+      "properties": {
+       "SubscriptionIdentifier": [
+        22
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/siren/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 22,
+      "properties": {
+       "SubscriptionIdentifier": [
+        23
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/select/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 23,
+      "properties": {
+       "SubscriptionIdentifier": [
+        24
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/sensor/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 24,
+      "properties": {
+       "SubscriptionIdentifier": [
+        25
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/switch/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 25,
+      "properties": {
+       "SubscriptionIdentifier": [
+        26
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/tag/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 26,
+      "properties": {
+       "SubscriptionIdentifier": [
+        27
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/text/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 27,
+      "properties": {
+       "SubscriptionIdentifier": [
+        28
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/time/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 28,
+      "properties": {
+       "SubscriptionIdentifier": [
+        29
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/update/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 29,
+      "properties": {
+       "SubscriptionIdentifier": [
+        30
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/vacuum/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 30,
+      "properties": {
+       "SubscriptionIdentifier": [
+        31
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/valve/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 31,
+      "properties": {
+       "SubscriptionIdentifier": [
+        32
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/water_heater/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 32,
+      "properties": {
+       "SubscriptionIdentifier": [
+        33
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/alarm_control_panel/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 33,
+      "properties": {
+       "SubscriptionIdentifier": [
+        34
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/binary_sensor/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 34,
+      "properties": {
+       "SubscriptionIdentifier": [
+        35
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/button/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 35,
+      "properties": {
+       "SubscriptionIdentifier": [
+        36
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/camera/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 36,
+      "properties": {
+       "SubscriptionIdentifier": [
+        37
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/climate/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 37,
+      "properties": {
+       "SubscriptionIdentifier": [
+        38
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/cover/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 38,
+      "properties": {
+       "SubscriptionIdentifier": [
+        39
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/date/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 39,
+      "properties": {
+       "SubscriptionIdentifier": [
+        40
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/datetime/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 40,
+      "properties": {
+       "SubscriptionIdentifier": [
+        41
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_automation/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 41,
+      "properties": {
+       "SubscriptionIdentifier": [
+        42
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_tracker/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 42,
+      "properties": {
+       "SubscriptionIdentifier": [
+        43
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/event/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 43,
+      "properties": {
+       "SubscriptionIdentifier": [
+        44
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/fan/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 44,
+      "properties": {
+       "SubscriptionIdentifier": [
+        45
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/humidifier/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 45,
+      "properties": {
+       "SubscriptionIdentifier": [
+        46
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/image/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 46,
+      "properties": {
+       "SubscriptionIdentifier": [
+        47
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lawn_mower/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 47,
+      "properties": {
+       "SubscriptionIdentifier": [
+        48
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/light/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 48,
+      "properties": {
+       "SubscriptionIdentifier": [
+        49
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lock/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 49,
+      "properties": {
+       "SubscriptionIdentifier": [
+        50
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/notify/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 50,
+      "properties": {
+       "SubscriptionIdentifier": [
+        51
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/number/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 51,
+      "properties": {
+       "SubscriptionIdentifier": [
+        52
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/scene/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 52,
+      "properties": {
+       "SubscriptionIdentifier": [
+        53
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/siren/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 53,
+      "properties": {
+       "SubscriptionIdentifier": [
+        54
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/select/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 54,
+      "properties": {
+       "SubscriptionIdentifier": [
+        55
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/sensor/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 55,
+      "properties": {
+       "SubscriptionIdentifier": [
+        56
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/switch/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 56,
+      "properties": {
+       "SubscriptionIdentifier": [
+        57
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/tag/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 57,
+      "properties": {
+       "SubscriptionIdentifier": [
+        58
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/text/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 58,
+      "properties": {
+       "SubscriptionIdentifier": [
+        59
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/time/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 59,
+      "properties": {
+       "SubscriptionIdentifier": [
+        60
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/update/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 60,
+      "properties": {
+       "SubscriptionIdentifier": [
+        61
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/vacuum/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 61,
+      "properties": {
+       "SubscriptionIdentifier": [
+        62
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/valve/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 62,
+      "properties": {
+       "SubscriptionIdentifier": [
+        63
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/water_heater/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 63,
+      "properties": {
+       "SubscriptionIdentifier": [
+        64
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 64,
+      "properties": {
+       "SubscriptionIdentifier": [
+        65
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 65,
+      "properties": {
+       "SubscriptionIdentifier": [
+        66
+       ]
+      },
+      "topics": [
+       [
+        "drop_connect/discovery/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 66,
+      "properties": {
+       "SubscriptionIdentifier": [
+        67
+       ]
+      },
+      "topics": [
+       [
+        "dsmr/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 67,
+      "properties": {
+       "SubscriptionIdentifier": [
+        68
+       ]
+      },
+      "topics": [
+       [
+        "esphome/discover/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 68,
+      "properties": {
+       "SubscriptionIdentifier": [
+        69
+       ]
+      },
+      "topics": [
+       [
+        "fully/deviceInfo/+",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 69,
+      "properties": {
+       "SubscriptionIdentifier": [
+        70
+       ]
+      },
+      "topics": [
+       [
+        "inels/status/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 70,
+      "properties": {
+       "SubscriptionIdentifier": [
+        71
+       ]
+      },
+      "topics": [
+       [
+        "pglab/discovery/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 71,
+      "properties": {
+       "SubscriptionIdentifier": [
+        72
+       ]
+      },
+      "topics": [
+       [
+        "cloudapp/QBUSMQTTGW/+/state",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 72,
+      "properties": {
+       "SubscriptionIdentifier": [
+        73
+       ]
+      },
+      "topics": [
+       [
+        "tasmota/discovery/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 73,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "cloudapp/QBUSMQTTGW/config",
+        0
+       ],
+       [
+        "cloudapp/QBUSMQTTGW/state",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "homeassistant/status",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "online"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/cover/blinds/config",
+   "payload": "{\"uniq_id\":\"blinds\",\"name\":\"Blinds\",\"dev_cla\":\"blind\",\"cmd_t\":\"blinds/set\",\"pos_t\":\"blinds/pos\",\"set_pos_t\":\"blinds/set_pos\",\"pos_open\":0,\"pos_clsd\":100,\"pos_tpl\":\"{{ value_json.pos }}\",\"set_pos_tpl\":\"{{ value }}:{{ position }}:{{ position_open }}:{{ position_closed }}\",\"tilt_status_t\":\"blinds/tilt\",\"tilt_cmd_t\":\"blinds/tilt_set\",\"tilt_min\":0,\"tilt_max\":200,\"tilt_opnd_val\":180,\"tilt_clsd_val\":20,\"tilt_status_tpl\":\"{{ value_json.tilt }}\",\"tilt_cmd_tpl\":\"{{ value }}:{{ tilt_position }}:{{ tilt_min }}:{{ tilt_max }}\",\"payload_stop_tilt\":\"HALT\",\"qos\":1}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/cover/blinds/config",
+     "payload": "{\"uniq_id\":\"blinds\",\"name\":\"Blinds\",\"dev_cla\":\"blind\",\"cmd_t\":\"blinds/set\",\"pos_t\":\"blinds/pos\",\"set_pos_t\":\"blinds/set_pos\",\"pos_open\":0,\"pos_clsd\":100,\"pos_tpl\":\"{{ value_json.pos }}\",\"set_pos_tpl\":\"{{ value }}:{{ position }}:{{ position_open }}:{{ position_closed }}\",\"tilt_status_t\":\"blinds/tilt\",\"tilt_cmd_t\":\"blinds/tilt_set\",\"tilt_min\":0,\"tilt_max\":200,\"tilt_opnd_val\":180,\"tilt_clsd_val\":20,\"tilt_status_tpl\":\"{{ value_json.tilt }}\",\"tilt_cmd_tpl\":\"{{ value }}:{{ tilt_position }}:{{ tilt_min }}:{{ tilt_max }}\",\"payload_stop_tilt\":\"HALT\",\"qos\":1}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      7
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 75,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "blinds/pos",
+        1
+       ],
+       [
+        "blinds/tilt",
+        1
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "cover.blinds": {
+     "state": "unknown",
+     "attributes": {
+      "is_closed": null,
+      "device_class": "blind",
+      "friendly_name": "Blinds",
+      "supported_features": 255
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "blinds/pos",
+   "payload": "{\"pos\":25}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "blinds/pos",
+     "payload": "{\"pos\":25}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "cover.blinds": {
+     "state": "open",
+     "attributes": {
+      "is_closed": false,
+      "current_position": 75,
+      "device_class": "blind",
+      "friendly_name": "Blinds",
+      "supported_features": 255
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "blinds/pos",
+   "payload": "{\"pos\":100}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "blinds/pos",
+     "payload": "{\"pos\":100}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "cover.blinds": {
+     "state": "closed",
+     "attributes": {
+      "is_closed": true,
+      "current_position": 0,
+      "device_class": "blind",
+      "friendly_name": "Blinds",
+      "supported_features": 255
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "blinds/pos",
+   "payload": "{\"pos\":\"bad\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "blinds/pos",
+     "payload": "{\"pos\":\"bad\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": [
+    [
+     "WARNING",
+     "homeassistant.components.mqtt.cover",
+     "Payload 'bad' is not numeric"
+    ]
+   ]
+  },
+  {
+   "do": "service",
+   "domain": "cover",
+   "service": "set_cover_position",
+   "data": {
+    "entity_id": "cover.blinds",
+    "position": 40
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "blinds/set_pos",
+      "qos": 1,
+      "retain": false,
+      "dup": false,
+      "packet_id": 76,
+      "properties": {},
+      "payload": "60:40:0:100"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "cover",
+   "service": "toggle",
+   "data": {
+    "entity_id": "cover.blinds"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "blinds/set",
+      "qos": 1,
+      "retain": false,
+      "dup": false,
+      "packet_id": 77,
+      "properties": {},
+      "payload": "OPEN"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "blinds/pos",
+   "payload": "{\"pos\":0}",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "blinds/pos",
+     "payload": "{\"pos\":0}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "cover.blinds": {
+     "state": "open",
+     "attributes": {
+      "is_closed": false,
+      "current_position": 100,
+      "device_class": "blind",
+      "friendly_name": "Blinds",
+      "supported_features": 255
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "cover",
+   "service": "toggle",
+   "data": {
+    "entity_id": "cover.blinds"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "blinds/set",
+      "qos": 1,
+      "retain": false,
+      "dup": false,
+      "packet_id": 78,
+      "properties": {},
+      "payload": "CLOSE"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "blinds/tilt",
+   "payload": "{\"tilt\":20}",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "blinds/tilt",
+     "payload": "{\"tilt\":20}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "cover.blinds": {
+     "state": "open",
+     "attributes": {
+      "is_closed": false,
+      "current_position": 100,
+      "current_tilt_position": 10,
+      "device_class": "blind",
+      "friendly_name": "Blinds",
+      "supported_features": 255
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "cover",
+   "service": "toggle_cover_tilt",
+   "data": {
+    "entity_id": "cover.blinds"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "blinds/tilt_set",
+      "qos": 1,
+      "retain": false,
+      "dup": false,
+      "packet_id": 79,
+      "properties": {},
+      "payload": "180:180:0:200"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "blinds/tilt",
+   "payload": "{\"tilt\":180}",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "blinds/tilt",
+     "payload": "{\"tilt\":180}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "cover.blinds": {
+     "state": "open",
+     "attributes": {
+      "is_closed": false,
+      "current_position": 100,
+      "current_tilt_position": 90,
+      "device_class": "blind",
+      "friendly_name": "Blinds",
+      "supported_features": 255
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "cover",
+   "service": "toggle_cover_tilt",
+   "data": {
+    "entity_id": "cover.blinds"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "blinds/tilt_set",
+      "qos": 1,
+      "retain": false,
+      "dup": false,
+      "packet_id": 80,
+      "properties": {},
+      "payload": "20:20:0:200"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "cover",
+   "service": "set_cover_tilt_position",
+   "data": {
+    "entity_id": "cover.blinds",
+    "tilt_position": 50
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "blinds/tilt_set",
+      "qos": 1,
+      "retain": false,
+      "dup": false,
+      "packet_id": 81,
+      "properties": {},
+      "payload": "100:50:0:200"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "cover",
+   "service": "stop_cover_tilt",
+   "data": {
+    "entity_id": "cover.blinds"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "blinds/tilt_set",
+      "qos": 1,
+      "retain": false,
+      "dup": false,
+      "packet_id": 82,
+      "properties": {},
+      "payload": "HALT"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "blinds/tilt",
+   "payload": "{\"tilt\":250}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "blinds/tilt",
+     "payload": "{\"tilt\":250}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": [
+    [
+     "WARNING",
+     "homeassistant.components.mqtt.cover",
+     "Payload '250' is out of range, must be between '0' and '200' inclusive"
+    ]
+   ]
+  },
+  {
+   "do": "publish",
+   "topic": "blinds/tilt",
+   "payload": "{\"tilt\":\"oops\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "blinds/tilt",
+     "payload": "{\"tilt\":\"oops\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": [
+    [
+     "WARNING",
+     "homeassistant.components.mqtt.cover",
+     "Payload 'oops' is not numeric"
+    ]
+   ]
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/cover/curtain/config",
+   "payload": "{\"uniq_id\":\"curtain\",\"name\":\"Curtain\",\"dev_cla\":\"curtain\",\"cmd_t\":\"curtain/set\",\"stat_t\":\"curtain/state\",\"pos_t\":\"curtain/pos\",\"set_pos_t\":\"curtain/set_pos\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/cover/curtain/config",
+     "payload": "{\"uniq_id\":\"curtain\",\"name\":\"Curtain\",\"dev_cla\":\"curtain\",\"cmd_t\":\"curtain/set\",\"stat_t\":\"curtain/state\",\"pos_t\":\"curtain/pos\",\"set_pos_t\":\"curtain/set_pos\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      7
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 83,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "curtain/pos",
+        0
+       ],
+       [
+        "curtain/state",
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "cover.curtain": {
+     "state": "unknown",
+     "attributes": {
+      "is_closed": null,
+      "device_class": "curtain",
+      "friendly_name": "Curtain",
+      "supported_features": 15
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "curtain/state",
+   "payload": "opening",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "curtain/state",
+     "payload": "opening",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "cover.curtain": {
+     "state": "opening",
+     "attributes": {
+      "is_closed": false,
+      "device_class": "curtain",
+      "friendly_name": "Curtain",
+      "supported_features": 15
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "curtain/pos",
+   "payload": "40",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "curtain/pos",
+     "payload": "40",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "cover.curtain": {
+     "state": "opening",
+     "attributes": {
+      "is_closed": false,
+      "current_position": 40,
+      "device_class": "curtain",
+      "friendly_name": "Curtain",
+      "supported_features": 15
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "curtain/state",
+   "payload": "stopped",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "curtain/state",
+     "payload": "stopped",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "cover.curtain": {
+     "state": "open",
+     "attributes": {
+      "is_closed": false,
+      "current_position": 40,
+      "device_class": "curtain",
+      "friendly_name": "Curtain",
+      "supported_features": 15
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "curtain/pos",
+   "payload": "0",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "curtain/pos",
+     "payload": "0",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "cover.curtain": {
+     "state": "open",
+     "attributes": {
+      "is_closed": false,
+      "current_position": 0,
+      "device_class": "curtain",
+      "friendly_name": "Curtain",
+      "supported_features": 15
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "curtain/state",
+   "payload": "stopped",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "curtain/state",
+     "payload": "stopped",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "cover.curtain": {
+     "state": "closed",
+     "attributes": {
+      "is_closed": true,
+      "current_position": 0,
+      "device_class": "curtain",
+      "friendly_name": "Curtain",
+      "supported_features": 15
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/cover/combo/config",
+   "payload": "{\"uniq_id\":\"combo\",\"name\":\"Combo\",\"pos_t\":\"combo/pos\",\"tilt_cmd_t\":\"combo/tilt_set\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/cover/combo/config",
+     "payload": "{\"uniq_id\":\"combo\",\"name\":\"Combo\",\"pos_t\":\"combo/pos\",\"tilt_cmd_t\":\"combo/tilt_set\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      7
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 84,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "combo/pos",
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "cover.combo": {
+     "state": "unknown",
+     "attributes": {
+      "is_closed": null,
+      "friendly_name": "Combo",
+      "supported_features": 240
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "cover",
+   "service": "set_cover_tilt_position",
+   "data": {
+    "entity_id": "cover.combo",
+    "tilt_position": 30
+   },
+   "result": "ok",
+   "service_context": true,
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "combo/tilt_set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "30"
+     }
+    }
+   ],
+   "states": {
+    "cover.combo": {
+     "state": "unknown",
+     "attributes": {
+      "is_closed": null,
+      "current_tilt_position": 30,
+      "friendly_name": "Combo",
+      "supported_features": 240
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "combo/pos",
+   "payload": "{\"position\":60,\"tilt_position\":45}",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "combo/pos",
+     "payload": "{\"position\":60,\"tilt_position\":45}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "cover.combo": {
+     "state": "open",
+     "attributes": {
+      "is_closed": false,
+      "current_position": 60,
+      "current_tilt_position": 45,
+      "friendly_name": "Combo",
+      "supported_features": 240
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "cover",
+   "service": "set_cover_tilt_position",
+   "data": {
+    "entity_id": "cover.combo",
+    "tilt_position": 80
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "combo/tilt_set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "80"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "combo/pos",
+   "payload": "{\"other\":1}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "combo/pos",
+     "payload": "{\"other\":1}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": [
+    [
+     "WARNING",
+     "homeassistant.components.mqtt.cover",
+     "Template (position_template) returned JSON without position attribute"
+    ]
+   ]
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/cover/opt/config",
+   "payload": "{\"uniq_id\":\"opt\",\"name\":\"Opt\",\"cmd_t\":\"opt/set\",\"pos_t\":\"opt/pos\",\"set_pos_t\":\"opt/set_pos\",\"tilt_cmd_t\":\"opt/tilt_set\",\"optimistic\":true}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/cover/opt/config",
+     "payload": "{\"uniq_id\":\"opt\",\"name\":\"Opt\",\"cmd_t\":\"opt/set\",\"pos_t\":\"opt/pos\",\"set_pos_t\":\"opt/set_pos\",\"tilt_cmd_t\":\"opt/tilt_set\",\"optimistic\":true}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      7
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 87,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "opt/pos",
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "cover.opt": {
+     "state": "unknown",
+     "attributes": {
+      "is_closed": null,
+      "assumed_state": true,
+      "friendly_name": "Opt",
+      "supported_features": 255
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "cover",
+   "service": "open_cover",
+   "data": {
+    "entity_id": "cover.opt"
+   },
+   "result": "ok",
+   "service_context": true,
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "opt/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "OPEN"
+     }
+    }
+   ],
+   "states": {
+    "cover.opt": {
+     "state": "open",
+     "attributes": {
+      "is_closed": false,
+      "current_position": 100,
+      "assumed_state": true,
+      "friendly_name": "Opt",
+      "supported_features": 255
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "cover",
+   "service": "close_cover",
+   "data": {
+    "entity_id": "cover.opt"
+   },
+   "result": "ok",
+   "service_context": true,
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "opt/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "CLOSE"
+     }
+    }
+   ],
+   "states": {
+    "cover.opt": {
+     "state": "closed",
+     "attributes": {
+      "is_closed": true,
+      "current_position": 0,
+      "assumed_state": true,
+      "friendly_name": "Opt",
+      "supported_features": 255
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "cover",
+   "service": "set_cover_position",
+   "data": {
+    "entity_id": "cover.opt",
+    "position": 55
+   },
+   "result": "ok",
+   "service_context": true,
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "opt/set_pos",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "55"
+     }
+    }
+   ],
+   "states": {
+    "cover.opt": {
+     "state": "open",
+     "attributes": {
+      "is_closed": false,
+      "current_position": 55,
+      "assumed_state": true,
+      "friendly_name": "Opt",
+      "supported_features": 255
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "cover",
+   "service": "set_cover_position",
+   "data": {
+    "entity_id": "cover.opt",
+    "position": 0
+   },
+   "result": "ok",
+   "service_context": true,
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "opt/set_pos",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "0"
+     }
+    }
+   ],
+   "states": {
+    "cover.opt": {
+     "state": "closed",
+     "attributes": {
+      "is_closed": true,
+      "current_position": 0,
+      "assumed_state": true,
+      "friendly_name": "Opt",
+      "supported_features": 255
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "cover",
+   "service": "open_cover_tilt",
+   "data": {
+    "entity_id": "cover.opt"
+   },
+   "result": "ok",
+   "service_context": true,
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "opt/tilt_set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "100"
+     }
+    }
+   ],
+   "states": {
+    "cover.opt": {
+     "state": "closed",
+     "attributes": {
+      "is_closed": true,
+      "current_position": 0,
+      "current_tilt_position": 100,
+      "assumed_state": true,
+      "friendly_name": "Opt",
+      "supported_features": 255
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "cover",
+   "service": "close_cover_tilt",
+   "data": {
+    "entity_id": "cover.opt"
+   },
+   "result": "ok",
+   "service_context": true,
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "opt/tilt_set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "0"
+     }
+    }
+   ],
+   "states": {
+    "cover.opt": {
+     "state": "closed",
+     "attributes": {
+      "is_closed": true,
+      "current_position": 0,
+      "current_tilt_position": 0,
+      "assumed_state": true,
+      "friendly_name": "Opt",
+      "supported_features": 255
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/cover/pos_only/config",
+   "payload": "{\"uniq_id\":\"pos_only\",\"name\":\"Pos Only\",\"pos_t\":\"pos_only/pos\",\"set_pos_t\":\"pos_only/set_pos\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/cover/pos_only/config",
+     "payload": "{\"uniq_id\":\"pos_only\",\"name\":\"Pos Only\",\"pos_t\":\"pos_only/pos\",\"set_pos_t\":\"pos_only/set_pos\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      7
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 94,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "pos_only/pos",
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "cover.pos_only": {
+     "state": "unknown",
+     "attributes": {
+      "is_closed": null,
+      "friendly_name": "Pos Only",
+      "supported_features": 4
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "cover",
+   "service": "open_cover",
+   "data": {
+    "entity_id": "cover.pos_only"
+   },
+   "result": {
+    "error": "ServiceNotSupported",
+    "message": "Entity cover.pos_only does not support action cover.open_cover"
+   },
+   "received": [],
+   "sent": [],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "cover",
+   "service": "set_cover_position",
+   "data": {
+    "entity_id": "cover.pos_only",
+    "position": 70
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "pos_only/set_pos",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "70"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/cover/blinds/config",
+   "payload": "{\"uniq_id\":\"blinds\",\"name\":\"Blinds\",\"dev_cla\":\"blind\",\"cmd_t\":\"blinds/set\",\"pos_t\":\"blinds/pos2\",\"set_pos_t\":\"blinds/set_pos\",\"tilt_cmd_t\":\"blinds/tilt_set\",\"qos\":1}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/cover/blinds/config",
+     "payload": "{\"uniq_id\":\"blinds\",\"name\":\"Blinds\",\"dev_cla\":\"blind\",\"cmd_t\":\"blinds/set\",\"pos_t\":\"blinds/pos2\",\"set_pos_t\":\"blinds/set_pos\",\"tilt_cmd_t\":\"blinds/tilt_set\",\"qos\":1}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      7
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "UNSUBSCRIBE",
+      "packet_id": 96,
+      "properties": {},
+      "topics": [
+       "blinds/tilt",
+       "blinds/pos"
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 97,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "blinds/pos2",
+        1
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "blinds/pos2",
+   "payload": "80",
+   "retain": false,
+   "qos": 0,
+   "service_context": false,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "blinds/pos2",
+     "payload": "80",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "cover.blinds": {
+     "state": "open",
+     "attributes": {
+      "is_closed": false,
+      "current_position": 80,
+      "current_tilt_position": 90,
+      "device_class": "blind",
+      "friendly_name": "Blinds",
+      "supported_features": 255
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "cover",
+   "service": "set_cover_tilt_position",
+   "data": {
+    "entity_id": "cover.blinds",
+    "tilt_position": 25
+   },
+   "result": "ok",
+   "service_context": true,
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "blinds/tilt_set",
+      "qos": 1,
+      "retain": false,
+      "dup": false,
+      "packet_id": 98,
+      "properties": {},
+      "payload": "25"
+     }
+    }
+   ],
+   "states": {
+    "cover.blinds": {
+     "state": "open",
+     "attributes": {
+      "is_closed": false,
+      "current_position": 80,
+      "current_tilt_position": 25,
+      "device_class": "blind",
+      "friendly_name": "Blinds",
+      "supported_features": 255
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/cover/blinds/config",
+   "payload": "",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/cover/blinds/config",
+     "payload": "",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      7
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "UNSUBSCRIBE",
+      "packet_id": 99,
+      "properties": {},
+      "topics": [
+       "blinds/pos2"
+      ]
+     }
+    }
+   ],
+   "states": {
+    "cover.blinds": null
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/cover/curtain/config",
+   "payload": "",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/cover/curtain/config",
+     "payload": "",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      7
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "UNSUBSCRIBE",
+      "packet_id": 100,
+      "properties": {},
+      "topics": [
+       "curtain/pos",
+       "curtain/state"
+      ]
+     }
+    }
+   ],
+   "states": {
+    "cover.curtain": null
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/cover/combo/config",
+   "payload": "",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/cover/combo/config",
+     "payload": "",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      7
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "UNSUBSCRIBE",
+      "packet_id": 101,
+      "properties": {},
+      "topics": [
+       "combo/pos"
+      ]
+     }
+    }
+   ],
+   "states": {
+    "cover.combo": null
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/cover/opt/config",
+   "payload": "",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/cover/opt/config",
+     "payload": "",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      7
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "UNSUBSCRIBE",
+      "packet_id": 102,
+      "properties": {},
+      "topics": [
+       "opt/pos"
+      ]
+     }
+    }
+   ],
+   "states": {
+    "cover.opt": null
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/cover/pos_only/config",
+   "payload": "",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/cover/pos_only/config",
+     "payload": "",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      7
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "UNSUBSCRIBE",
+      "packet_id": 103,
+      "properties": {},
+      "topics": [
+       "pos_only/pos"
+      ]
+     }
+    }
+   ],
+   "states": {
+    "cover.pos_only": null
+   },
+   "log": []
+  }
+ ],
+ "stored_entry": {
+  "data": {
+   "broker": "127.0.0.1",
+   "port": "<port>",
+   "protocol": "5"
+  },
+  "options": {},
+  "version": 2,
+  "minor_version": 1
+ },
+ "devices": [],
+ "entities": [],
+ "deleted_entities": [
+  [
+   "cover",
+   "mqtt",
+   "blinds"
+  ],
+  [
+   "cover",
+   "mqtt",
+   "combo"
+  ],
+  [
+   "cover",
+   "mqtt",
+   "curtain"
+  ],
+  [
+   "cover",
+   "mqtt",
+   "opt"
+  ],
+  [
+   "cover",
+   "mqtt",
+   "pos_only"
+  ]
+ ]
+}

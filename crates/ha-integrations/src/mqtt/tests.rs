@@ -693,6 +693,7 @@ fn vector(name: &str) -> Value {
         "v5" => include_str!("vectors/v5.json"),
         "v311" => include_str!("vectors/v311.json"),
         "actuators" => include_str!("vectors/actuators.json"),
+        "cover_position" => include_str!("vectors/cover_position.json"),
         "controls" => include_str!("vectors/controls.json"),
         "actions" => include_str!("vectors/actions.json"),
         "platforms" => include_str!("vectors/platforms.json"),
@@ -808,7 +809,7 @@ async fn replay(name: &str) -> Replayed {
                         Some(context.clone()),
                     )
                     .await;
-                if matches!(name, "controls" | "actuators") {
+                if matches!(name, "controls" | "actuators" | "cover_position") {
                     service_contexts
                         .insert(step["data"]["entity_id"].as_str().unwrap(), context.id);
                 }
@@ -1067,6 +1068,14 @@ async fn buttons_and_scenes_match_ha() {
 async fn locks_covers_and_fans_match_ha() {
     let r = replay("actuators").await;
     check_rows("actuators", &r);
+}
+
+/// MQTT covers with position and tilt topics, ranges, templates and optimism
+/// (`scripts/vectors/mqtt.py cover_position`).
+#[tokio::test(start_paused = true)]
+async fn cover_position_and_tilt_match_ha() {
+    let r = replay("cover_position").await;
+    check_rows("cover_position", &r);
 }
 
 /// Zigbee2MQTT's plug (a `switch` and its power sensor) and colour bulb
