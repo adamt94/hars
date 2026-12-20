@@ -398,9 +398,13 @@ the broker is gone.
   and `tilt_command_topic` enables tilt open, close, stop, toggle and
   `cover.set_cover_tilt_position`. Toggle stops a moving cover when stop is
   available.
-- **Fans** support on, off and toggle. Use `state_value_template` for
-  reports and `command_template` for commands. Speed, presets, direction
-  and oscillation controls aren't available yet.
+- **Fans** support on, off, toggle, speed percentage (with custom
+  `speed_range_min`/`speed_range_max`, `increase_speed`/`decrease_speed` and
+  `payload_reset_percentage`), preset modes (with `preset_modes` and
+  `payload_reset_preset_mode`), oscillation (`payload_oscillation_on`/
+  `payload_oscillation_off`) and direction. Each feature uses its own value
+  and command template and falls back to optimistic updates when its state
+  topic is omitted or `optimistic` is true.
 
   These three platforms wait for state reports unless `optimistic` is true
   or there's no state topic. In that case they update after publishing.

@@ -54,6 +54,7 @@ async fn a_reading_that_changes_nothing_allocates_nothing() {
         "cover",
         "cover_position",
         "fan",
+        "fan_percentage",
     ] {
         let mut feed = mqtt::Feed::new(domain, n).await;
         let before = ALLOCATIONS.load(Ordering::Relaxed);

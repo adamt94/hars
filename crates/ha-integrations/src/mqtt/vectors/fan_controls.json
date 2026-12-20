@@ -1,0 +1,2917 @@
+{
+ "entry": {
+  "data": {
+   "broker": "127.0.0.1",
+   "port": "<port>",
+   "protocol": "5"
+  },
+  "options": {},
+  "version": 2,
+  "minor_version": 1,
+  "title": "127.0.0.1"
+ },
+ "retained_before": [],
+ "restore_state": [],
+ "steps": [
+  {
+   "do": "setup",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "CONNECT",
+      "protocol": "MQTT",
+      "level": 5,
+      "clean": true,
+      "keepalive": 60,
+      "properties": {},
+      "client_id": "<random>",
+      "will": {
+       "qos": 0,
+       "retain": false,
+       "properties": {},
+       "topic": "homeassistant/status",
+       "payload": "offline"
+      }
+     }
+    }
+   ],
+   "states": {},
+   "log": [],
+   "entry_state": "loaded"
+  },
+  {
+   "do": "start",
+   "waited": 7,
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 1,
+      "properties": {
+       "SubscriptionIdentifier": [
+        2
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/alarm_control_panel/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 2,
+      "properties": {
+       "SubscriptionIdentifier": [
+        3
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/binary_sensor/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 3,
+      "properties": {
+       "SubscriptionIdentifier": [
+        4
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/button/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 4,
+      "properties": {
+       "SubscriptionIdentifier": [
+        5
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/camera/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 5,
+      "properties": {
+       "SubscriptionIdentifier": [
+        6
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/climate/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 6,
+      "properties": {
+       "SubscriptionIdentifier": [
+        7
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/cover/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 7,
+      "properties": {
+       "SubscriptionIdentifier": [
+        8
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/date/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 8,
+      "properties": {
+       "SubscriptionIdentifier": [
+        9
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/datetime/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 9,
+      "properties": {
+       "SubscriptionIdentifier": [
+        10
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_automation/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 10,
+      "properties": {
+       "SubscriptionIdentifier": [
+        11
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_tracker/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 11,
+      "properties": {
+       "SubscriptionIdentifier": [
+        12
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/event/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 12,
+      "properties": {
+       "SubscriptionIdentifier": [
+        13
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/fan/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 13,
+      "properties": {
+       "SubscriptionIdentifier": [
+        14
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/humidifier/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 14,
+      "properties": {
+       "SubscriptionIdentifier": [
+        15
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/image/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 15,
+      "properties": {
+       "SubscriptionIdentifier": [
+        16
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lawn_mower/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 16,
+      "properties": {
+       "SubscriptionIdentifier": [
+        17
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/light/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 17,
+      "properties": {
+       "SubscriptionIdentifier": [
+        18
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lock/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 18,
+      "properties": {
+       "SubscriptionIdentifier": [
+        19
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/notify/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 19,
+      "properties": {
+       "SubscriptionIdentifier": [
+        20
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/number/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 20,
+      "properties": {
+       "SubscriptionIdentifier": [
+        21
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/scene/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 21,
+      "properties": {
+       "SubscriptionIdentifier": [
+        22
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/siren/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 22,
+      "properties": {
+       "SubscriptionIdentifier": [
+        23
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/select/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 23,
+      "properties": {
+       "SubscriptionIdentifier": [
+        24
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/sensor/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 24,
+      "properties": {
+       "SubscriptionIdentifier": [
+        25
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/switch/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 25,
+      "properties": {
+       "SubscriptionIdentifier": [
+        26
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/tag/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 26,
+      "properties": {
+       "SubscriptionIdentifier": [
+        27
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/text/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 27,
+      "properties": {
+       "SubscriptionIdentifier": [
+        28
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/time/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 28,
+      "properties": {
+       "SubscriptionIdentifier": [
+        29
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/update/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 29,
+      "properties": {
+       "SubscriptionIdentifier": [
+        30
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/vacuum/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 30,
+      "properties": {
+       "SubscriptionIdentifier": [
+        31
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/valve/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 31,
+      "properties": {
+       "SubscriptionIdentifier": [
+        32
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/water_heater/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 32,
+      "properties": {
+       "SubscriptionIdentifier": [
+        33
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/alarm_control_panel/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 33,
+      "properties": {
+       "SubscriptionIdentifier": [
+        34
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/binary_sensor/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 34,
+      "properties": {
+       "SubscriptionIdentifier": [
+        35
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/button/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 35,
+      "properties": {
+       "SubscriptionIdentifier": [
+        36
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/camera/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 36,
+      "properties": {
+       "SubscriptionIdentifier": [
+        37
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/climate/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 37,
+      "properties": {
+       "SubscriptionIdentifier": [
+        38
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/cover/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 38,
+      "properties": {
+       "SubscriptionIdentifier": [
+        39
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/date/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 39,
+      "properties": {
+       "SubscriptionIdentifier": [
+        40
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/datetime/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 40,
+      "properties": {
+       "SubscriptionIdentifier": [
+        41
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_automation/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 41,
+      "properties": {
+       "SubscriptionIdentifier": [
+        42
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_tracker/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 42,
+      "properties": {
+       "SubscriptionIdentifier": [
+        43
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/event/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 43,
+      "properties": {
+       "SubscriptionIdentifier": [
+        44
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/fan/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 44,
+      "properties": {
+       "SubscriptionIdentifier": [
+        45
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/humidifier/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 45,
+      "properties": {
+       "SubscriptionIdentifier": [
+        46
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/image/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 46,
+      "properties": {
+       "SubscriptionIdentifier": [
+        47
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lawn_mower/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 47,
+      "properties": {
+       "SubscriptionIdentifier": [
+        48
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/light/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 48,
+      "properties": {
+       "SubscriptionIdentifier": [
+        49
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lock/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 49,
+      "properties": {
+       "SubscriptionIdentifier": [
+        50
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/notify/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 50,
+      "properties": {
+       "SubscriptionIdentifier": [
+        51
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/number/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 51,
+      "properties": {
+       "SubscriptionIdentifier": [
+        52
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/scene/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 52,
+      "properties": {
+       "SubscriptionIdentifier": [
+        53
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/siren/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 53,
+      "properties": {
+       "SubscriptionIdentifier": [
+        54
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/select/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 54,
+      "properties": {
+       "SubscriptionIdentifier": [
+        55
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/sensor/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 55,
+      "properties": {
+       "SubscriptionIdentifier": [
+        56
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/switch/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 56,
+      "properties": {
+       "SubscriptionIdentifier": [
+        57
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/tag/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 57,
+      "properties": {
+       "SubscriptionIdentifier": [
+        58
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/text/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 58,
+      "properties": {
+       "SubscriptionIdentifier": [
+        59
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/time/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 59,
+      "properties": {
+       "SubscriptionIdentifier": [
+        60
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/update/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 60,
+      "properties": {
+       "SubscriptionIdentifier": [
+        61
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/vacuum/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 61,
+      "properties": {
+       "SubscriptionIdentifier": [
+        62
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/valve/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 62,
+      "properties": {
+       "SubscriptionIdentifier": [
+        63
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/water_heater/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 63,
+      "properties": {
+       "SubscriptionIdentifier": [
+        64
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 64,
+      "properties": {
+       "SubscriptionIdentifier": [
+        65
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 65,
+      "properties": {
+       "SubscriptionIdentifier": [
+        66
+       ]
+      },
+      "topics": [
+       [
+        "drop_connect/discovery/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 66,
+      "properties": {
+       "SubscriptionIdentifier": [
+        67
+       ]
+      },
+      "topics": [
+       [
+        "dsmr/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 67,
+      "properties": {
+       "SubscriptionIdentifier": [
+        68
+       ]
+      },
+      "topics": [
+       [
+        "esphome/discover/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 68,
+      "properties": {
+       "SubscriptionIdentifier": [
+        69
+       ]
+      },
+      "topics": [
+       [
+        "fully/deviceInfo/+",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 69,
+      "properties": {
+       "SubscriptionIdentifier": [
+        70
+       ]
+      },
+      "topics": [
+       [
+        "inels/status/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 70,
+      "properties": {
+       "SubscriptionIdentifier": [
+        71
+       ]
+      },
+      "topics": [
+       [
+        "pglab/discovery/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 71,
+      "properties": {
+       "SubscriptionIdentifier": [
+        72
+       ]
+      },
+      "topics": [
+       [
+        "cloudapp/QBUSMQTTGW/+/state",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 72,
+      "properties": {
+       "SubscriptionIdentifier": [
+        73
+       ]
+      },
+      "topics": [
+       [
+        "tasmota/discovery/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 73,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "cloudapp/QBUSMQTTGW/config",
+        0
+       ],
+       [
+        "cloudapp/QBUSMQTTGW/state",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "homeassistant/status",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "online"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/fan/ceiling/config",
+   "payload": "{\"uniq_id\":\"ceiling\",\"name\":\"Ceiling\",\"cmd_t\":\"ceiling/set\",\"stat_t\":\"ceiling/state\",\"state_value_template\":\"{{ value_json.power }}\",\"pct_cmd_t\":\"ceiling/speed_set\",\"pct_stat_t\":\"ceiling/speed\",\"spd_rng_min\":1,\"spd_rng_max\":3,\"pct_val_tpl\":\"{{ value_json.speed }}\",\"pct_cmd_tpl\":\"spd={{ value }}\",\"pl_rst_pct\":\"clear\",\"pr_mode_cmd_t\":\"ceiling/preset_set\",\"pr_mode_stat_t\":\"ceiling/preset\",\"pr_modes\":[\"auto\",\"sleep\",\"breeze\"],\"pr_mode_val_tpl\":\"{{ value_json.mode }}\",\"pr_mode_cmd_tpl\":\"mode={{ value }}\",\"pl_rst_pr_mode\":\"reset\",\"osc_cmd_t\":\"ceiling/osc_set\",\"osc_stat_t\":\"ceiling/osc\",\"osc_val_tpl\":\"{{ value_json.osc }}\",\"osc_cmd_tpl\":\"osc={{ value }}\",\"pl_osc_on\":\"SWEEP\",\"pl_osc_off\":\"STILL\",\"dir_cmd_t\":\"ceiling/dir_set\",\"dir_stat_t\":\"ceiling/dir\",\"dir_val_tpl\":\"{{ value_json.dir }}\",\"dir_cmd_tpl\":\"dir={{ value }}\",\"qos\":1}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/fan/ceiling/config",
+     "payload": "{\"uniq_id\":\"ceiling\",\"name\":\"Ceiling\",\"cmd_t\":\"ceiling/set\",\"stat_t\":\"ceiling/state\",\"state_value_template\":\"{{ value_json.power }}\",\"pct_cmd_t\":\"ceiling/speed_set\",\"pct_stat_t\":\"ceiling/speed\",\"spd_rng_min\":1,\"spd_rng_max\":3,\"pct_val_tpl\":\"{{ value_json.speed }}\",\"pct_cmd_tpl\":\"spd={{ value }}\",\"pl_rst_pct\":\"clear\",\"pr_mode_cmd_t\":\"ceiling/preset_set\",\"pr_mode_stat_t\":\"ceiling/preset\",\"pr_modes\":[\"auto\",\"sleep\",\"breeze\"],\"pr_mode_val_tpl\":\"{{ value_json.mode }}\",\"pr_mode_cmd_tpl\":\"mode={{ value }}\",\"pl_rst_pr_mode\":\"reset\",\"osc_cmd_t\":\"ceiling/osc_set\",\"osc_stat_t\":\"ceiling/osc\",\"osc_val_tpl\":\"{{ value_json.osc }}\",\"osc_cmd_tpl\":\"osc={{ value }}\",\"pl_osc_on\":\"SWEEP\",\"pl_osc_off\":\"STILL\",\"dir_cmd_t\":\"ceiling/dir_set\",\"dir_stat_t\":\"ceiling/dir\",\"dir_val_tpl\":\"{{ value_json.dir }}\",\"dir_cmd_tpl\":\"dir={{ value }}\",\"qos\":1}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      13
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 75,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "ceiling/dir",
+        1
+       ],
+       [
+        "ceiling/osc",
+        1
+       ],
+       [
+        "ceiling/preset",
+        1
+       ],
+       [
+        "ceiling/speed",
+        1
+       ],
+       [
+        "ceiling/state",
+        1
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "fan.ceiling": {
+     "state": "unknown",
+     "attributes": {
+      "preset_modes": [
+       "auto",
+       "sleep",
+       "breeze"
+      ],
+      "direction": null,
+      "oscillating": false,
+      "percentage": null,
+      "percentage_step": 33.333333333333336,
+      "preset_mode": null,
+      "friendly_name": "Ceiling",
+      "supported_features": 63
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "ceiling/state",
+   "payload": "{\"power\":\"ON\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "ceiling/state",
+     "payload": "{\"power\":\"ON\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "fan.ceiling": {
+     "state": "on",
+     "attributes": {
+      "preset_modes": [
+       "auto",
+       "sleep",
+       "breeze"
+      ],
+      "direction": null,
+      "oscillating": false,
+      "percentage": null,
+      "percentage_step": 33.333333333333336,
+      "preset_mode": null,
+      "friendly_name": "Ceiling",
+      "supported_features": 63
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "ceiling/speed",
+   "payload": "{\"speed\":1}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "ceiling/speed",
+     "payload": "{\"speed\":1}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "fan.ceiling": {
+     "state": "on",
+     "attributes": {
+      "preset_modes": [
+       "auto",
+       "sleep",
+       "breeze"
+      ],
+      "direction": null,
+      "oscillating": false,
+      "percentage": 33,
+      "percentage_step": 33.333333333333336,
+      "preset_mode": null,
+      "friendly_name": "Ceiling",
+      "supported_features": 63
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "fan",
+   "service": "increase_speed",
+   "data": {
+    "entity_id": "fan.ceiling"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "ceiling/speed_set",
+      "qos": 1,
+      "retain": false,
+      "dup": false,
+      "packet_id": 76,
+      "properties": {},
+      "payload": "spd=2"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "ceiling/speed",
+   "payload": "{\"speed\":2}",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "ceiling/speed",
+     "payload": "{\"speed\":2}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "fan.ceiling": {
+     "state": "on",
+     "attributes": {
+      "preset_modes": [
+       "auto",
+       "sleep",
+       "breeze"
+      ],
+      "direction": null,
+      "oscillating": false,
+      "percentage": 66,
+      "percentage_step": 33.333333333333336,
+      "preset_mode": null,
+      "friendly_name": "Ceiling",
+      "supported_features": 63
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "fan",
+   "service": "increase_speed",
+   "data": {
+    "entity_id": "fan.ceiling"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "ceiling/speed_set",
+      "qos": 1,
+      "retain": false,
+      "dup": false,
+      "packet_id": 77,
+      "properties": {},
+      "payload": "spd=3"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "ceiling/speed",
+   "payload": "{\"speed\":3}",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "ceiling/speed",
+     "payload": "{\"speed\":3}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "fan.ceiling": {
+     "state": "on",
+     "attributes": {
+      "preset_modes": [
+       "auto",
+       "sleep",
+       "breeze"
+      ],
+      "direction": null,
+      "oscillating": false,
+      "percentage": 100,
+      "percentage_step": 33.333333333333336,
+      "preset_mode": null,
+      "friendly_name": "Ceiling",
+      "supported_features": 63
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "fan",
+   "service": "decrease_speed",
+   "data": {
+    "entity_id": "fan.ceiling",
+    "percentage_step": 40
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "ceiling/speed_set",
+      "qos": 1,
+      "retain": false,
+      "dup": false,
+      "packet_id": 78,
+      "properties": {},
+      "payload": "spd=2"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "ceiling/speed",
+   "payload": "{\"speed\":4}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "ceiling/speed",
+     "payload": "{\"speed\":4}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": [
+    [
+     "WARNING",
+     "homeassistant.components.mqtt.fan",
+     "'{\"speed\":4}' received on topic ceiling/speed. '4' is not a valid speed within the speed range"
+    ]
+   ]
+  },
+  {
+   "do": "publish",
+   "topic": "ceiling/speed",
+   "payload": "{\"speed\":\"bad\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "ceiling/speed",
+     "payload": "{\"speed\":\"bad\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": [
+    [
+     "WARNING",
+     "homeassistant.components.mqtt.fan",
+     "'{\"speed\":\"bad\"}' received on topic ceiling/speed. 'bad' is not a valid speed within the speed range"
+    ]
+   ]
+  },
+  {
+   "do": "publish",
+   "topic": "ceiling/speed",
+   "payload": "{\"speed\":\"clear\"}",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "ceiling/speed",
+     "payload": "{\"speed\":\"clear\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "fan.ceiling": {
+     "state": "on",
+     "attributes": {
+      "preset_modes": [
+       "auto",
+       "sleep",
+       "breeze"
+      ],
+      "direction": null,
+      "oscillating": false,
+      "percentage": null,
+      "percentage_step": 33.333333333333336,
+      "preset_mode": null,
+      "friendly_name": "Ceiling",
+      "supported_features": 63
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "ceiling/preset",
+   "payload": "{\"mode\":\"breeze\"}",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "ceiling/preset",
+     "payload": "{\"mode\":\"breeze\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "fan.ceiling": {
+     "state": "on",
+     "attributes": {
+      "preset_modes": [
+       "auto",
+       "sleep",
+       "breeze"
+      ],
+      "direction": null,
+      "oscillating": false,
+      "percentage": null,
+      "percentage_step": 33.333333333333336,
+      "preset_mode": "breeze",
+      "friendly_name": "Ceiling",
+      "supported_features": 63
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "ceiling/preset",
+   "payload": "{\"mode\":\"turbo\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "ceiling/preset",
+     "payload": "{\"mode\":\"turbo\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": [
+    [
+     "WARNING",
+     "homeassistant.components.mqtt.fan",
+     "'{\"mode\":\"turbo\"}' received on topic ceiling/preset. 'turbo' is not a valid preset mode"
+    ]
+   ]
+  },
+  {
+   "do": "publish",
+   "topic": "ceiling/preset",
+   "payload": "{\"mode\":\"reset\"}",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "ceiling/preset",
+     "payload": "{\"mode\":\"reset\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "fan.ceiling": {
+     "state": "on",
+     "attributes": {
+      "preset_modes": [
+       "auto",
+       "sleep",
+       "breeze"
+      ],
+      "direction": null,
+      "oscillating": false,
+      "percentage": null,
+      "percentage_step": 33.333333333333336,
+      "preset_mode": null,
+      "friendly_name": "Ceiling",
+      "supported_features": 63
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "ceiling/osc",
+   "payload": "{\"osc\":\"SWEEP\"}",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "ceiling/osc",
+     "payload": "{\"osc\":\"SWEEP\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "fan.ceiling": {
+     "state": "on",
+     "attributes": {
+      "preset_modes": [
+       "auto",
+       "sleep",
+       "breeze"
+      ],
+      "direction": null,
+      "oscillating": true,
+      "percentage": null,
+      "percentage_step": 33.333333333333336,
+      "preset_mode": null,
+      "friendly_name": "Ceiling",
+      "supported_features": 63
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "ceiling/osc",
+   "payload": "{\"osc\":\"STILL\"}",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "ceiling/osc",
+     "payload": "{\"osc\":\"STILL\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "fan.ceiling": {
+     "state": "on",
+     "attributes": {
+      "preset_modes": [
+       "auto",
+       "sleep",
+       "breeze"
+      ],
+      "direction": null,
+      "oscillating": false,
+      "percentage": null,
+      "percentage_step": 33.333333333333336,
+      "preset_mode": null,
+      "friendly_name": "Ceiling",
+      "supported_features": 63
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "ceiling/dir",
+   "payload": "{\"dir\":\"reverse\"}",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "ceiling/dir",
+     "payload": "{\"dir\":\"reverse\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "fan.ceiling": {
+     "state": "on",
+     "attributes": {
+      "preset_modes": [
+       "auto",
+       "sleep",
+       "breeze"
+      ],
+      "direction": "reverse",
+      "oscillating": false,
+      "percentage": null,
+      "percentage_step": 33.333333333333336,
+      "preset_mode": null,
+      "friendly_name": "Ceiling",
+      "supported_features": 63
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "fan",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "fan.ceiling",
+    "percentage": 66,
+    "preset_mode": "auto"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "ceiling/set",
+      "qos": 1,
+      "retain": false,
+      "dup": false,
+      "packet_id": 79,
+      "properties": {},
+      "payload": "ON"
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "ceiling/speed_set",
+      "qos": 1,
+      "retain": false,
+      "dup": false,
+      "packet_id": 80,
+      "properties": {},
+      "payload": "spd=2"
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "ceiling/preset_set",
+      "qos": 1,
+      "retain": false,
+      "dup": false,
+      "packet_id": 81,
+      "properties": {},
+      "payload": "mode=auto"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "fan",
+   "service": "set_percentage",
+   "data": {
+    "entity_id": "fan.ceiling",
+    "percentage": 0
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "ceiling/speed_set",
+      "qos": 1,
+      "retain": false,
+      "dup": false,
+      "packet_id": 82,
+      "properties": {},
+      "payload": "spd=0"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "fan",
+   "service": "set_preset_mode",
+   "data": {
+    "entity_id": "fan.ceiling",
+    "preset_mode": "sleep"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "ceiling/preset_set",
+      "qos": 1,
+      "retain": false,
+      "dup": false,
+      "packet_id": 83,
+      "properties": {},
+      "payload": "mode=sleep"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "fan",
+   "service": "set_preset_mode",
+   "data": {
+    "entity_id": "fan.ceiling",
+    "preset_mode": "turbo"
+   },
+   "result": {
+    "error": "NotValidPresetModeError",
+    "message": "Preset mode turbo is not valid, valid preset modes are: auto, sleep, breeze"
+   },
+   "received": [],
+   "sent": [],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "fan",
+   "service": "oscillate",
+   "data": {
+    "entity_id": "fan.ceiling",
+    "oscillating": true
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "ceiling/osc_set",
+      "qos": 1,
+      "retain": false,
+      "dup": false,
+      "packet_id": 84,
+      "properties": {},
+      "payload": "osc=SWEEP"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "fan",
+   "service": "oscillate",
+   "data": {
+    "entity_id": "fan.ceiling",
+    "oscillating": false
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "ceiling/osc_set",
+      "qos": 1,
+      "retain": false,
+      "dup": false,
+      "packet_id": 85,
+      "properties": {},
+      "payload": "osc=STILL"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "fan",
+   "service": "set_direction",
+   "data": {
+    "entity_id": "fan.ceiling",
+    "direction": "forward"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "ceiling/dir_set",
+      "qos": 1,
+      "retain": false,
+      "dup": false,
+      "packet_id": 86,
+      "properties": {},
+      "payload": "dir=forward"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/fan/tower/config",
+   "payload": "{\"uniq_id\":\"tower\",\"name\":\"Tower\",\"cmd_t\":\"tower/set\",\"stat_t\":\"tower/state\",\"pct_cmd_t\":\"tower/speed\",\"spd_rng_min\":1,\"spd_rng_max\":4,\"pr_mode_cmd_t\":\"tower/preset\",\"pr_modes\":[\"eco\",\"max\"],\"osc_cmd_t\":\"tower/osc\",\"dir_cmd_t\":\"tower/dir\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/fan/tower/config",
+     "payload": "{\"uniq_id\":\"tower\",\"name\":\"Tower\",\"cmd_t\":\"tower/set\",\"stat_t\":\"tower/state\",\"pct_cmd_t\":\"tower/speed\",\"spd_rng_min\":1,\"spd_rng_max\":4,\"pr_mode_cmd_t\":\"tower/preset\",\"pr_modes\":[\"eco\",\"max\"],\"osc_cmd_t\":\"tower/osc\",\"dir_cmd_t\":\"tower/dir\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      13
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 87,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "tower/state",
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "fan.tower": {
+     "state": "unknown",
+     "attributes": {
+      "preset_modes": [
+       "eco",
+       "max"
+      ],
+      "direction": null,
+      "oscillating": null,
+      "percentage": null,
+      "percentage_step": 25.0,
+      "preset_mode": null,
+      "friendly_name": "Tower",
+      "supported_features": 63
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "fan",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "fan.tower",
+    "percentage": 50,
+    "preset_mode": "eco"
+   },
+   "result": "ok",
+   "service_context": true,
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "tower/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "ON"
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "tower/speed",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "2"
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "tower/preset",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "eco"
+     }
+    }
+   ],
+   "states": {
+    "fan.tower": {
+     "state": "unknown",
+     "attributes": {
+      "preset_modes": [
+       "eco",
+       "max"
+      ],
+      "direction": null,
+      "oscillating": null,
+      "percentage": 50,
+      "percentage_step": 25.0,
+      "preset_mode": "eco",
+      "friendly_name": "Tower",
+      "supported_features": 63
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "fan",
+   "service": "oscillate",
+   "data": {
+    "entity_id": "fan.tower",
+    "oscillating": true
+   },
+   "result": "ok",
+   "service_context": true,
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "tower/osc",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "oscillate_on"
+     }
+    }
+   ],
+   "states": {
+    "fan.tower": {
+     "state": "unknown",
+     "attributes": {
+      "preset_modes": [
+       "eco",
+       "max"
+      ],
+      "direction": null,
+      "oscillating": true,
+      "percentage": 50,
+      "percentage_step": 25.0,
+      "preset_mode": "eco",
+      "friendly_name": "Tower",
+      "supported_features": 63
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "fan",
+   "service": "set_direction",
+   "data": {
+    "entity_id": "fan.tower",
+    "direction": "reverse"
+   },
+   "result": "ok",
+   "service_context": true,
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "tower/dir",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "reverse"
+     }
+    }
+   ],
+   "states": {
+    "fan.tower": {
+     "state": "unknown",
+     "attributes": {
+      "preset_modes": [
+       "eco",
+       "max"
+      ],
+      "direction": "reverse",
+      "oscillating": true,
+      "percentage": 50,
+      "percentage_step": 25.0,
+      "preset_mode": "eco",
+      "friendly_name": "Tower",
+      "supported_features": 63
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "tower/state",
+   "payload": "ON",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "tower/state",
+     "payload": "ON",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "fan.tower": {
+     "state": "on",
+     "attributes": {
+      "preset_modes": [
+       "eco",
+       "max"
+      ],
+      "direction": "reverse",
+      "oscillating": true,
+      "percentage": 50,
+      "percentage_step": 25.0,
+      "preset_mode": "eco",
+      "friendly_name": "Tower",
+      "supported_features": 63
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/fan/breeze/config",
+   "payload": "{\"uniq_id\":\"breeze\",\"name\":\"Breeze\",\"cmd_t\":\"breeze/set\",\"pct_cmd_t\":\"breeze/speed\",\"pr_mode_cmd_t\":\"breeze/preset\",\"pr_modes\":[\"natural\"],\"optimistic\":true}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/fan/breeze/config",
+     "payload": "{\"uniq_id\":\"breeze\",\"name\":\"Breeze\",\"cmd_t\":\"breeze/set\",\"pct_cmd_t\":\"breeze/speed\",\"pr_mode_cmd_t\":\"breeze/preset\",\"pr_modes\":[\"natural\"],\"optimistic\":true}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      13
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "fan.breeze": {
+     "state": "unknown",
+     "attributes": {
+      "preset_modes": [
+       "natural"
+      ],
+      "percentage": null,
+      "percentage_step": 1.0,
+      "preset_mode": null,
+      "assumed_state": true,
+      "friendly_name": "Breeze",
+      "supported_features": 57
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "fan",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "fan.breeze",
+    "percentage": 75,
+    "preset_mode": "natural"
+   },
+   "result": "ok",
+   "service_context": true,
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "breeze/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "ON"
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "breeze/speed",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "75"
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "breeze/preset",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "natural"
+     }
+    }
+   ],
+   "states": {
+    "fan.breeze": {
+     "state": "on",
+     "attributes": {
+      "preset_modes": [
+       "natural"
+      ],
+      "percentage": 75,
+      "percentage_step": 1.0,
+      "preset_mode": "natural",
+      "assumed_state": true,
+      "friendly_name": "Breeze",
+      "supported_features": 57
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "fan",
+   "service": "turn_off",
+   "data": {
+    "entity_id": "fan.breeze"
+   },
+   "result": "ok",
+   "service_context": true,
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "breeze/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "OFF"
+     }
+    }
+   ],
+   "states": {
+    "fan.breeze": {
+     "state": "off",
+     "attributes": {
+      "preset_modes": [
+       "natural"
+      ],
+      "percentage": 75,
+      "percentage_step": 1.0,
+      "preset_mode": "natural",
+      "assumed_state": true,
+      "friendly_name": "Breeze",
+      "supported_features": 57
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/fan/ceiling/config",
+   "payload": "{\"uniq_id\":\"ceiling\",\"name\":\"Ceiling\",\"cmd_t\":\"ceiling/set\",\"stat_t\":\"ceiling/state\",\"pct_cmd_t\":\"ceiling/speed_set\",\"pct_stat_t\":\"ceiling/speed\",\"osc_cmd_t\":\"ceiling/osc_set\",\"osc_stat_t\":\"ceiling/osc2\",\"qos\":1}",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/fan/ceiling/config",
+     "payload": "{\"uniq_id\":\"ceiling\",\"name\":\"Ceiling\",\"cmd_t\":\"ceiling/set\",\"stat_t\":\"ceiling/state\",\"pct_cmd_t\":\"ceiling/speed_set\",\"pct_stat_t\":\"ceiling/speed\",\"osc_cmd_t\":\"ceiling/osc_set\",\"osc_stat_t\":\"ceiling/osc2\",\"qos\":1}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      13
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "UNSUBSCRIBE",
+      "packet_id": 97,
+      "properties": {},
+      "topics": [
+       "ceiling/dir",
+       "ceiling/osc",
+       "ceiling/preset"
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 98,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "ceiling/osc2",
+        1
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "fan.ceiling": {
+     "state": "on",
+     "attributes": {
+      "preset_modes": [],
+      "oscillating": false,
+      "percentage": null,
+      "percentage_step": 1.0,
+      "preset_mode": null,
+      "friendly_name": "Ceiling",
+      "supported_features": 51
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "ceiling/osc2",
+   "payload": "oscillate_on",
+   "retain": false,
+   "qos": 0,
+   "service_context": true,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "ceiling/osc2",
+     "payload": "oscillate_on",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "fan.ceiling": {
+     "state": "on",
+     "attributes": {
+      "preset_modes": [],
+      "oscillating": true,
+      "percentage": null,
+      "percentage_step": 1.0,
+      "preset_mode": null,
+      "friendly_name": "Ceiling",
+      "supported_features": 51
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/fan/ceiling/config",
+   "payload": "",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/fan/ceiling/config",
+     "payload": "",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      13
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "UNSUBSCRIBE",
+      "packet_id": 99,
+      "properties": {},
+      "topics": [
+       "ceiling/osc2",
+       "ceiling/speed",
+       "ceiling/state"
+      ]
+     }
+    }
+   ],
+   "states": {
+    "fan.ceiling": null
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/fan/tower/config",
+   "payload": "",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/fan/tower/config",
+     "payload": "",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      13
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "UNSUBSCRIBE",
+      "packet_id": 100,
+      "properties": {},
+      "topics": [
+       "tower/state"
+      ]
+     }
+    }
+   ],
+   "states": {
+    "fan.tower": null
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/fan/breeze/config",
+   "payload": "",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/fan/breeze/config",
+     "payload": "",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      13
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "fan.breeze": null
+   },
+   "log": []
+  }
+ ],
+ "stored_entry": {
+  "data": {
+   "broker": "127.0.0.1",
+   "port": "<port>",
+   "protocol": "5"
+  },
+  "options": {},
+  "version": 2,
+  "minor_version": 1
+ },
+ "devices": [],
+ "entities": [],
+ "deleted_entities": [
+  [
+   "fan",
+   "mqtt",
+   "breeze"
+  ],
+  [
+   "fan",
+   "mqtt",
+   "ceiling"
+  ],
+  [
+   "fan",
+   "mqtt",
+   "tower"
+  ]
+ ]
+}

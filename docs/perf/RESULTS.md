@@ -843,3 +843,29 @@ unchanged reports and one changed report per batch:
 | Cover | 1.364 | 11 |
 | Cover position | 1.353 | 12 |
 | Fan | 1.342 | 10 |
+
+### MQTT fan speed, preset modes, oscillation and direction, 2026-12-20
+
+On macOS arm64, `cargo build --release --locked` produced 11,479,600 bytes
+on `bb1b45b` and 11,496,176 bytes with the fan controls (+16,576 bytes).
+No new dependency, task, timer, socket or cache is added.
+
+`cargo bench --locked -p ha-integrations --bench mqtt` measured 1,000
+unchanged reports and one changed report per batch (run immediately after
+the release LTO build):
+
+| Platform | Estimate (ms/batch) | Allocations (10,000 unchanged + 1 changed) |
+|---|---:|---:|
+| Sensor | 1.414 | 10 |
+| Select | 1.463 | 14 |
+| Number | 1.395 | 15 |
+| Lock | 1.424 | 10 |
+| Cover | 1.401 | 11 |
+| Cover position | 1.389 | 12 |
+| Fan | 1.359 | 10 |
+| Fan percentage | 1.409 | 17 |
+
+`fan` showed no significant change against `bb1b45b` (`p = 0.08`). The
+other existing benches showed +3.1% to +7.2% (~40–105 µs per 1,001-message
+batch) in this post-build run; the allocation test confirms zero
+allocations per unchanged report across all eight benchmarks.

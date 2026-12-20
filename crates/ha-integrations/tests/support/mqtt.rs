@@ -31,6 +31,7 @@ pub struct Feed {
     write: tokio::io::WriteHalf<tokio::io::DuplexStream>,
     batches: [Vec<u8>; 2],
     next: usize,
+    attr: Option<&'static str>,
     states: [&'static str; 2],
 }
 
@@ -75,39 +76,59 @@ impl Feed {
         });
         write.write_all(&[0x20, 3, 0, 0, 0]).await.unwrap();
         let mut out = Vec::new();
-        let entity_domain = if domain == "cover_position" {
-            "cover"
-        } else {
-            domain
+        let entity_domain = match domain {
+            "cover_position" => "cover",
+            "fan_percentage" => "fan",
+            _ => domain,
         };
-        let config = if domain == "cover_position" {
-            json!({"pos_t":"s/state","set_pos_t":"s/set","uniq_id":"s1","name":"S"})
-        } else {
-            json!({"stat_t":"s/state","uniq_id":"s1","name":"S",
-            "cmd_t":"s/set","options":["1","2"]})
+        let config = match domain {
+            "cover_position" => {
+                json!({"pos_t":"s/state","set_pos_t":"s/set","uniq_id":"s1","name":"S"})
+            }
+            "fan_percentage" => {
+                json!({"cmd_t":"s/set","pct_cmd_t":"s/pct_set","pct_stat_t":"s/state","uniq_id":"s1","name":"S"})
+            }
+            _ => {
+                json!({"stat_t":"s/state","uniq_id":"s1","name":"S",
+                "cmd_t":"s/set","options":["1","2"]})
+            }
         };
         let mut config = config.as_object().unwrap().clone();
         if domain != "select" {
             config.remove("options");
         }
-        let (keys, states, payloads) = match domain {
+        let (keys, states, payloads, attr) = match domain {
             "lock" => (
                 ["state_locked", "state_unlocked"],
                 ["locked", "unlocked"],
                 [b"1".as_slice(), b"2"],
+                None,
             ),
             "cover" => (
                 ["state_open", "state_closed"],
                 ["open", "closed"],
                 [b"1".as_slice(), b"2"],
+                None,
             ),
-            "cover_position" => (["", ""], ["closed", "open"], [b"0".as_slice(), b"100"]),
+            "cover_position" => (
+                ["", ""],
+                ["closed", "open"],
+                [b"0".as_slice(), b"100"],
+                None,
+            ),
             "fan" => (
                 ["payload_on", "payload_off"],
                 ["on", "off"],
                 [b"1".as_slice(), b"2"],
+                None,
             ),
-            _ => (["", ""], ["1", "2"], [b"1".as_slice(), b"2"]),
+            "fan_percentage" => (
+                ["", ""],
+                ["50", "100"],
+                [b"50".as_slice(), b"100"],
+                Some("percentage"),
+            ),
+            _ => (["", ""], ["1", "2"], [b"1".as_slice(), b"2"], None),
         };
         if !keys[0].is_empty() {
             config.insert(keys[0].into(), json!("1"));
@@ -137,6 +158,7 @@ impl Feed {
                 batch(payloads[1], payloads[0]),
             ],
             next: 0,
+            attr,
             states,
         };
         feed.wait(states[0]).await;
@@ -145,12 +167,16 @@ impl Feed {
 
     async fn wait(&self, want: &str) {
         tokio::time::timeout(std::time::Duration::from_secs(10), async {
-            while !self
-                .hass
-                .states()
-                .get(&self.id)
-                .is_some_and(|s| s.state == want)
-            {
+            while !self.hass.states().get(&self.id).is_some_and(|s| {
+                if let Some(attr) = self.attr {
+                    s.attributes
+                        .get(attr)
+                        .and_then(serde_json::Value::as_u64)
+                        .is_some_and(|v| v.to_string() == want)
+                } else {
+                    s.state == want
+                }
+            }) {
                 tokio::task::yield_now().await;
             }
         })

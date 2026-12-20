@@ -694,6 +694,7 @@ fn vector(name: &str) -> Value {
         "v311" => include_str!("vectors/v311.json"),
         "actuators" => include_str!("vectors/actuators.json"),
         "cover_position" => include_str!("vectors/cover_position.json"),
+        "fan_controls" => include_str!("vectors/fan_controls.json"),
         "controls" => include_str!("vectors/controls.json"),
         "actions" => include_str!("vectors/actions.json"),
         "platforms" => include_str!("vectors/platforms.json"),
@@ -809,7 +810,10 @@ async fn replay(name: &str) -> Replayed {
                         Some(context.clone()),
                     )
                     .await;
-                if matches!(name, "controls" | "actuators" | "cover_position") {
+                if matches!(
+                    name,
+                    "controls" | "actuators" | "cover_position" | "fan_controls"
+                ) {
                     service_contexts
                         .insert(step["data"]["entity_id"].as_str().unwrap(), context.id);
                 }
@@ -1076,6 +1080,14 @@ async fn locks_covers_and_fans_match_ha() {
 async fn cover_position_and_tilt_match_ha() {
     let r = replay("cover_position").await;
     check_rows("cover_position", &r);
+}
+
+/// MQTT fans with percentage, speed range, preset modes, oscillation, direction,
+/// templates and per-feature optimism (`scripts/vectors/mqtt.py fan_controls`).
+#[tokio::test(start_paused = true)]
+async fn fan_controls_match_ha() {
+    let r = replay("fan_controls").await;
+    check_rows("fan_controls", &r);
 }
 
 /// Zigbee2MQTT's plug (a `switch` and its power sensor) and colour bulb

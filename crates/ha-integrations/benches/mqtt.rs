@@ -15,6 +15,7 @@ fn reports(c: &mut Criterion) {
         "cover",
         "cover_position",
         "fan",
+        "fan_percentage",
     ] {
         group.bench_function(domain, |b| {
             let rt = tokio::runtime::Builder::new_current_thread()

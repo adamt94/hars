@@ -6,6 +6,7 @@
 use crate::{cover, fan, lock};
 use ha_core::template::{Template, Var, Vars};
 use serde_json::{Map, Value, json};
+use smol_str::SmolStr;
 use std::sync::Arc;
 
 /// Extra topic roles subscribed by an actuator beyond `state_topic`.
@@ -13,6 +14,10 @@ use std::sync::Arc;
 pub enum Topic {
     CoverPosition,
     CoverTilt,
+    FanPercentage,
+    FanPresetMode,
+    FanOscillation,
+    FanDirection,
 }
 
 /// Configuration for an MQTT cover (`components/mqtt/cover.py`).
@@ -53,6 +58,92 @@ impl std::fmt::Debug for Cover {
             .field("tilt_status_topic", &self.tilt_status_topic)
             .field("tilt_command_topic", &self.tilt_command_topic)
             .finish_non_exhaustive()
+    }
+}
+
+/// Configuration for an MQTT fan (`components/mqtt/fan.py`).
+#[derive(Clone)]
+pub struct Fan {
+    pub on: String,
+    pub off: String,
+    pub speed_range_min: u64,
+    pub speed_range_max: u64,
+    pub percentage_state_topic: Option<String>,
+    pub percentage_command_topic: Option<String>,
+    pub percentage_value_template: Option<Arc<Template>>,
+    pub percentage_command_template: Option<Arc<Template>>,
+    pub payload_reset_percentage: String,
+    pub preset_modes: Vec<String>,
+    pub preset_mode_state_topic: Option<String>,
+    pub preset_mode_command_topic: Option<String>,
+    pub preset_mode_value_template: Option<Arc<Template>>,
+    pub preset_mode_command_template: Option<Arc<Template>>,
+    pub payload_reset_preset_mode: String,
+    pub oscillation_state_topic: Option<String>,
+    pub oscillation_command_topic: Option<String>,
+    pub oscillation_value_template: Option<Arc<Template>>,
+    pub oscillation_command_template: Option<Arc<Template>>,
+    pub payload_oscillation_on: String,
+    pub payload_oscillation_off: String,
+    pub direction_state_topic: Option<String>,
+    pub direction_command_topic: Option<String>,
+    pub direction_value_template: Option<Arc<Template>>,
+    pub direction_command_template: Option<Arc<Template>>,
+}
+
+impl std::fmt::Debug for Fan {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Fan")
+            .field("speed_range_min", &self.speed_range_min)
+            .field("speed_range_max", &self.speed_range_max)
+            .field("preset_modes", &self.preset_modes)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Fan {
+    pub fn speed_count(&self) -> u32 {
+        if self.percentage_command_topic.is_some() {
+            (self.speed_range_max - self.speed_range_min + 1).min(100) as u32
+        } else {
+            100
+        }
+    }
+
+    /// `math.ceil(percentage_to_ranged_value(self._speed_range, percentage))`.
+    pub fn percentage_to_ranged(&self, pct: u8) -> i64 {
+        let low = (self.speed_range_min - 1) as f64;
+        let span = (self.speed_range_max - self.speed_range_min + 1) as f64;
+        (f64::from(pct) * span / 100.0 + low).ceil() as i64
+    }
+
+    pub fn features(&self, has_command_topic: bool) -> u32 {
+        if !has_command_topic {
+            return 0;
+        }
+        let mut flags = fan::feature::TURN_ON | fan::feature::TURN_OFF;
+        if self.oscillation_command_topic.is_some() {
+            flags |= fan::feature::OSCILLATE;
+        }
+        if self.direction_command_topic.is_some() {
+            flags |= fan::feature::DIRECTION;
+        }
+        if self.percentage_command_topic.is_some() {
+            flags |= fan::feature::SET_SPEED;
+        }
+        if self.preset_mode_command_topic.is_some() {
+            flags |= fan::feature::PRESET_MODE;
+        }
+        flags
+    }
+
+    pub fn capabilities(&self, has_command_topic: bool) -> Map<String, Value> {
+        let mut m = Map::new();
+        let f = self.features(has_command_topic);
+        if (f & (fan::feature::SET_SPEED | fan::feature::PRESET_MODE)) != 0 {
+            m.insert("preset_modes".into(), json!(self.preset_modes));
+        }
+        m
     }
 }
 
@@ -166,6 +257,15 @@ fn parse_py_float(s: &str) -> Option<f64> {
     crate::num::py_float_str(s).filter(|v| v.is_finite())
 }
 
+/// Allocation-free ASCII int parse with Python fallback (`py_int_str`).
+fn parse_py_int(s: &str) -> Option<i64> {
+    let trimmed = s.trim();
+    if let Ok(v) = trimmed.parse::<i64>() {
+        return Some(v);
+    }
+    crate::num::py_int_str(s).and_then(|v| i64::try_from(v).ok())
+}
+
 fn json_py_float(v: &Value) -> Option<f64> {
     match v {
         Value::Number(n) => n.as_f64().filter(|f| f.is_finite()),
@@ -186,13 +286,10 @@ pub enum Actuator {
         states: Box<[String; 7]>,
     },
     Cover(Box<Cover>),
-    Fan {
-        on: String,
-        off: String,
-    },
+    Fan(Box<Fan>),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Operation {
     Lock,
     Unlock,
@@ -206,11 +303,20 @@ pub enum Operation {
     StopTilt,
     SetTiltPosition(u8),
     Power(bool),
+    /// Publish `payload_on` without yet assuming optimistic `is_on = true`
+    /// (used when `fan.turn_on` also passes percentage or preset_mode).
+    PowerOnRaw,
+    /// Assume optimistic `is_on = true` after `fan.turn_on` sub-commands finish.
+    AssumeFanOn,
+    SetPercentage(u8),
+    SetPresetMode(SmolStr),
+    Oscillate(bool),
+    SetDirection(SmolStr),
 }
 
 /// HA keeps is_locked separately from the higher-priority status flags.
 /// In particular, an optimistic lock command doesn't clear a jam or open latch.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum State {
     Lock {
         status: Option<&'static str>,
@@ -223,11 +329,17 @@ pub enum State {
         tilt: Option<u8>,
         tilt_optimistic: bool,
     },
-    Fan(Option<bool>),
+    Fan {
+        on: Option<bool>,
+        percentage: Option<u8>,
+        preset_mode: Option<SmolStr>,
+        oscillating: Option<bool>,
+        direction: Option<SmolStr>,
+    },
 }
 
 impl State {
-    pub fn name(self) -> &'static str {
+    pub fn name(&self) -> &'static str {
         match self {
             Self::Lock {
                 status: Some(s), ..
@@ -240,13 +352,15 @@ impl State {
                 ..
             } => "unlocked",
             Self::Cover { state, .. } => state,
-            Self::Fan(Some(true)) => "on",
-            Self::Fan(Some(false)) => "off",
+            Self::Fan { on: Some(true), .. } => "on",
+            Self::Fan {
+                on: Some(false), ..
+            } => "off",
             _ => "unknown",
         }
     }
 
-    pub fn closed(self) -> Option<bool> {
+    pub fn closed(&self) -> Option<bool> {
         (self.name() != "unknown").then(|| self.name() == "closed")
     }
 }
@@ -265,7 +379,13 @@ impl Actuator {
                 tilt: None,
                 tilt_optimistic: c.initial_tilt_optimistic(),
             },
-            Self::Fan { .. } => State::Fan(None),
+            Self::Fan(f) => State::Fan {
+                on: None,
+                percentage: None,
+                preset_mode: None,
+                oscillating: f.oscillation_state_topic.as_ref().map(|_| false),
+                direction: None,
+            },
         }
     }
 
@@ -297,19 +417,24 @@ impl Actuator {
                 }
                 flags
             }
-            Self::Fan { .. } if has_command_topic => fan::feature::TURN_ON | fan::feature::TURN_OFF,
-            Self::Fan { .. } => 0,
+            Self::Fan(f) => f.features(has_command_topic),
         }
     }
 
-    pub fn assume(&self, current: &mut State, op: Operation, optimistic: bool) -> bool {
+    pub fn assume(
+        &self,
+        current: &mut State,
+        op: &Operation,
+        optimistic: bool,
+        cfg_optimistic: bool,
+    ) -> bool {
         match (self, current, op) {
             (
                 Self::Lock { .. },
                 State::Lock { locked, .. },
                 Operation::Lock | Operation::Unlock,
             ) if optimistic => {
-                *locked = Some(op == Operation::Lock);
+                *locked = Some(*op == Operation::Lock);
                 true
             }
             (Self::Lock { .. }, State::Lock { status, .. }, Operation::Release) if optimistic => {
@@ -351,12 +476,12 @@ impl Actuator {
                 },
                 Operation::SetPosition(pct),
             ) if optimistic => {
-                *state = if i64::from(pct) <= c.position_closed {
+                *state = if i64::from(*pct) <= c.position_closed {
                     "closed"
                 } else {
                     "open"
                 };
-                *position = Some(pct);
+                *position = Some(*pct);
                 true
             }
             (
@@ -392,18 +517,46 @@ impl Actuator {
                 },
                 Operation::SetTiltPosition(pct),
             ) if *tilt_optimistic => {
-                *tilt = Some(pct);
+                *tilt = Some(*pct);
                 true
             }
-            (Self::Fan { .. }, State::Fan(on), Operation::Power(to)) if optimistic => {
-                *on = Some(to);
+            (Self::Fan(_), State::Fan { on, .. }, Operation::Power(to)) if optimistic => {
+                *on = Some(*to);
+                true
+            }
+            (Self::Fan(_), State::Fan { on, .. }, Operation::AssumeFanOn) if optimistic => {
+                *on = Some(true);
+                true
+            }
+            (Self::Fan(f), State::Fan { percentage, .. }, Operation::SetPercentage(pct))
+                if cfg_optimistic || f.percentage_state_topic.is_none() =>
+            {
+                *percentage = Some(*pct);
+                true
+            }
+            (Self::Fan(f), State::Fan { preset_mode, .. }, Operation::SetPresetMode(pm))
+                if cfg_optimistic || f.preset_mode_state_topic.is_none() =>
+            {
+                *preset_mode = Some(pm.clone());
+                true
+            }
+            (Self::Fan(f), State::Fan { oscillating, .. }, Operation::Oscillate(osc))
+                if cfg_optimistic || f.oscillation_state_topic.is_none() =>
+            {
+                *oscillating = Some(*osc);
+                true
+            }
+            (Self::Fan(f), State::Fan { direction, .. }, Operation::SetDirection(dir))
+                if cfg_optimistic || f.direction_state_topic.is_none() =>
+            {
+                *direction = Some(dir.clone());
                 true
             }
             _ => false,
         }
     }
 
-    pub fn payload(&self, op: Operation) -> Option<&str> {
+    pub fn payload(&self, op: &Operation) -> Option<&str> {
         match (self, op) {
             (Self::Lock { lock, .. }, Operation::Lock) => Some(lock),
             (Self::Lock { unlock, .. }, Operation::Unlock) => Some(unlock),
@@ -411,29 +564,58 @@ impl Actuator {
             (Self::Cover(c), Operation::Open) => c.open.as_deref(),
             (Self::Cover(c), Operation::Close) => c.close.as_deref(),
             (Self::Cover(c), Operation::Stop) => c.stop.as_deref(),
-            (Self::Fan { on, .. }, Operation::Power(true)) => Some(on),
-            (Self::Fan { off, .. }, Operation::Power(false)) => Some(off),
+            (Self::Fan(f), Operation::Power(true) | Operation::PowerOnRaw) => Some(&f.on),
+            (Self::Fan(f), Operation::Power(false)) => Some(&f.off),
             _ => None,
         }
     }
 
-    pub fn attributes(&self, state: State, attrs: &mut Map<String, Value>) {
-        match self {
-            Self::Lock {
-                code_format: Some(code),
-                ..
-            } => {
+    pub fn attributes(&self, state: &State, features: u32, attrs: &mut Map<String, Value>) {
+        match (self, state) {
+            (
+                Self::Lock {
+                    code_format: Some(code),
+                    ..
+                },
+                _,
+            ) => {
                 attrs.insert("code_format".into(), json!(code));
             }
-            Self::Cover(_) => {
+            (Self::Cover(_), State::Cover { position, tilt, .. }) => {
                 attrs.insert("is_closed".into(), json!(state.closed()));
-                if let State::Cover { position, tilt, .. } = state {
-                    if let Some(p) = position {
-                        attrs.insert("current_position".into(), json!(p));
-                    }
-                    if let Some(t) = tilt {
-                        attrs.insert("current_tilt_position".into(), json!(t));
-                    }
+                if let Some(p) = position {
+                    attrs.insert("current_position".into(), json!(p));
+                }
+                if let Some(t) = tilt {
+                    attrs.insert("current_tilt_position".into(), json!(t));
+                }
+            }
+            (
+                Self::Fan(f),
+                State::Fan {
+                    percentage,
+                    preset_mode,
+                    oscillating,
+                    direction,
+                    ..
+                },
+            ) => {
+                if (features & fan::feature::DIRECTION) != 0 {
+                    attrs.insert("direction".into(), json!(direction.as_deref()));
+                }
+                if (features & fan::feature::OSCILLATE) != 0 {
+                    attrs.insert("oscillating".into(), json!(oscillating));
+                }
+                let has_speed = (features & fan::feature::SET_SPEED) != 0;
+                if has_speed {
+                    attrs.insert("percentage".into(), json!(percentage));
+                    attrs.insert(
+                        "percentage_step".into(),
+                        json!(100.0_f64 / f64::from(f.speed_count())),
+                    );
+                }
+                if has_speed || (features & fan::feature::PRESET_MODE) != 0 {
+                    attrs.insert("preset_mode".into(), json!(preset_mode.as_deref()));
                 }
             }
             _ => {}
@@ -444,12 +626,12 @@ impl Actuator {
         if value.is_empty() {
             return false;
         }
-        let old = *current;
-        match (self, &mut *current) {
+        match (self, current) {
             (Self::Lock { reset, states, .. }, State::Lock { status, locked }) => {
                 if value.trim().is_empty() {
                     return false;
                 }
+                let old = (*status, *locked);
                 if value == reset {
                     *status = None;
                     *locked = None;
@@ -460,6 +642,7 @@ impl Actuator {
                         .copied();
                     *locked = Some(i == 5);
                 }
+                (*status, *locked) != old
             }
             (
                 Self::Cover(c),
@@ -472,6 +655,7 @@ impl Actuator {
             ) => {
                 let [stopped, opening, closing, open, closed] = &c.states;
                 let before = *state;
+                let before_last = *last_open;
                 *state = if value == stopped {
                     if c.position_topic.is_some() {
                         if *position == Some(0) {
@@ -502,38 +686,34 @@ impl Actuator {
                     );
                     return false;
                 };
+                *state != before || *last_open != before_last
             }
-            (Self::Fan { on, off }, State::Fan(power)) => {
-                *power = if value == on {
+            (Self::Fan(f), State::Fan { on, .. }) => {
+                let before = *on;
+                *on = if value == f.on {
                     Some(true)
-                } else if value == off {
+                } else if value == f.off {
                     Some(false)
                 } else if value == "None" {
                     None
                 } else {
                     return false;
                 };
+                *on != before
             }
-            _ => return false,
+            _ => false,
         }
-        *current != old
     }
 
-    pub fn report_topic(&self, current: &mut State, topic: Topic, value: &str) -> bool {
-        if value.is_empty() {
-            return false;
-        }
-        let visible = |s: State| match s {
-            State::Cover {
-                state,
-                position,
-                tilt,
-                ..
-            } => Some((state, position, tilt)),
-            _ => None,
-        };
-        let old = visible(*current);
-        match (self, &mut *current, topic) {
+    pub fn report_topic(
+        &self,
+        current: &mut State,
+        kind: Topic,
+        topic: &str,
+        raw: &str,
+        value: &str,
+    ) -> bool {
+        match (self, current, kind) {
             (
                 Self::Cover(c),
                 State::Cover {
@@ -545,6 +725,10 @@ impl Actuator {
                 },
                 Topic::CoverPosition,
             ) => {
+                if value.is_empty() {
+                    return false;
+                }
+                let old = (*state, *position, *tilt);
                 let numeric = if value.trim_start().starts_with('{') {
                     match serde_json::from_str::<Value>(value) {
                         Ok(Value::Object(map)) if !map.is_empty() => {
@@ -558,8 +742,8 @@ impl Actuator {
                                 if !c.tilt_optimistic_cfg {
                                     *tilt_optimistic = false;
                                 }
-                                let raw = ha_core::py::str_json(tilt_val);
-                                c.tilt_payload_received(tilt, &raw, json_py_float(tilt_val));
+                                let raw_tilt = ha_core::py::str_json(tilt_val);
+                                c.tilt_payload_received(tilt, &raw_tilt, json_py_float(tilt_val));
                             }
                             match json_py_float(pos_val) {
                                 Some(v) => v,
@@ -568,7 +752,7 @@ impl Actuator {
                                         "Payload '{}' is not numeric",
                                         ha_core::py::str_json(pos_val)
                                     );
-                                    return visible(*current) != old;
+                                    return (*state, *position, *tilt) != old;
                                 }
                             }
                         }
@@ -592,19 +776,96 @@ impl Actuator {
                 let Some(pct) =
                     ranged_float_to_percentage(c.position_closed, c.position_open, numeric)
                 else {
-                    return visible(*current) != old;
+                    return (*state, *position, *tilt) != old;
                 };
                 let clamped = pct.clamp(0, 100) as u8;
                 *position = Some(clamped);
                 if !c.has_state_topic {
                     *state = if clamped == 0 { "closed" } else { "open" };
                 }
+                (*state, *position, *tilt) != old
             }
             (Self::Cover(c), State::Cover { tilt, .. }, Topic::CoverTilt) => {
+                if value.is_empty() {
+                    return false;
+                }
+                let old = *tilt;
                 c.tilt_payload_received(tilt, value, parse_py_float(value));
+                *tilt != old
             }
-            _ => return false,
+            (Self::Fan(f), State::Fan { percentage, .. }, Topic::FanPercentage) => {
+                if value.is_empty() {
+                    return false;
+                }
+                let old = *percentage;
+                if value == f.payload_reset_percentage {
+                    *percentage = None;
+                    return *percentage != old;
+                }
+                let Some(parsed) = parse_py_int(value) else {
+                    tracing::warn!(
+                        "'{raw}' received on topic {topic}. '{value}' is not a valid speed within the speed range"
+                    );
+                    return false;
+                };
+                let low = (f.speed_range_min - 1) as i64;
+                let high = f.speed_range_max as i64;
+                let Some(pct) = ranged_int_to_percentage(low, high, parsed) else {
+                    return false;
+                };
+                if !(0..=100).contains(&pct) {
+                    tracing::warn!(
+                        "'{raw}' received on topic {topic}. '{value}' is not a valid speed within the speed range"
+                    );
+                    return false;
+                }
+                *percentage = Some(pct as u8);
+                *percentage != old
+            }
+            (Self::Fan(f), State::Fan { preset_mode, .. }, Topic::FanPresetMode) => {
+                if value == f.payload_reset_preset_mode {
+                    let changed = preset_mode.is_some();
+                    *preset_mode = None;
+                    return changed;
+                }
+                if value.is_empty() {
+                    return false;
+                }
+                if !f.preset_modes.iter().any(|m| m == value) {
+                    tracing::warn!(
+                        "'{raw}' received on topic {topic}. '{value}' is not a valid preset mode"
+                    );
+                    return false;
+                }
+                if preset_mode.as_deref() == Some(value) {
+                    return false;
+                }
+                *preset_mode = Some(SmolStr::new(value));
+                true
+            }
+            (Self::Fan(f), State::Fan { oscillating, .. }, Topic::FanOscillation) => {
+                if value.is_empty() {
+                    return false;
+                }
+                let old = *oscillating;
+                if value == f.payload_oscillation_on {
+                    *oscillating = Some(true);
+                } else if value == f.payload_oscillation_off {
+                    *oscillating = Some(false);
+                }
+                *oscillating != old
+            }
+            (Self::Fan(_), State::Fan { direction, .. }, Topic::FanDirection) => {
+                if value.is_empty() {
+                    return false;
+                }
+                if direction.as_deref() == Some(value) {
+                    return false;
+                }
+                *direction = Some(SmolStr::new(value));
+                true
+            }
+            _ => false,
         }
-        visible(*current) != old
     }
 }
