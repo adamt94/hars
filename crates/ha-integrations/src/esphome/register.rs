@@ -30,6 +30,23 @@ pub fn valid_icon(icon: &str) -> Option<String> {
     }
 }
 
+/// Valid HA `CoverDeviceClass` (`try_parse_enum(CoverDeviceClass, ...)`).
+pub fn valid_cover_device_class(dc: &str) -> Option<&'static str> {
+    match dc {
+        "awning" => Some("awning"),
+        "blind" => Some("blind"),
+        "curtain" => Some("curtain"),
+        "damper" => Some("damper"),
+        "door" => Some("door"),
+        "garage" => Some("garage"),
+        "gate" => Some("gate"),
+        "shade" => Some("shade"),
+        "shutter" => Some("shutter"),
+        "window" => Some("window"),
+        _ => None,
+    }
+}
+
 /// Registered devices for one ESPHome config entry: main device and any
 /// sub-devices keyed by their `device_id`.
 pub struct RegisteredDevices {
@@ -249,7 +266,14 @@ pub fn setup_entity(
             (!s.unit_of_measurement.is_empty()).then(|| s.unit_of_measurement.clone()),
             None,
         ),
-        EntityInfo::Select(_) | EntityInfo::Light(_) => (None, None, None),
+        EntityInfo::Cover(s) => (
+            valid_cover_device_class(&s.device_class).map(str::to_owned),
+            None,
+            None,
+        ),
+        EntityInfo::Select(_) | EntityInfo::Light(_) | EntityInfo::Fan(_) | EntityInfo::Lock(_) => {
+            (None, None, None)
+        }
     };
 
     let mut patch = EntityPatch {

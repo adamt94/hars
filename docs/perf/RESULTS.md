@@ -869,3 +869,11 @@ the release LTO build):
 other existing benches showed +3.1% to +7.2% (~40–105 µs per 1,001-message
 batch) in this post-build run; the allocation test confirms zero
 allocations per unchanged report across all eight benchmarks.
+
+### ESPHome `cover`, `fan` and `lock`, 2026-12-20
+
+On macOS arm64, `cargo build --release --locked -p ha-server` produced
+11,496,176 bytes on `aaa5eed` and 11,512,800 bytes with ESPHome `cover`,
+`fan` and `lock` entity platforms (+16,624 bytes). All three platforms share
+the existing per-device ESPHome session, command channel and keepalive loop:
+no new dependency, task, timer, socket or polling loop is added.

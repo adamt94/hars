@@ -361,7 +361,10 @@ impl FakeNode {
                         | msg::BUTTON_COMMAND_REQUEST
                         | msg::NUMBER_COMMAND_REQUEST
                         | msg::SELECT_COMMAND_REQUEST
-                        | msg::LIGHT_COMMAND_REQUEST => {
+                        | msg::LIGHT_COMMAND_REQUEST
+                        | msg::COVER_COMMAND_REQUEST
+                        | msg::FAN_COMMAND_REQUEST
+                        | msg::LOCK_COMMAND_REQUEST => {
                             self.commands.lock().push((mid, payload.clone()));
                             if let Some((rmid, rpb)) = echo_command_state(mid, &payload)
                                 && write_srv_packet(&mut io, &mut ciphers, rmid, &rpb).await.is_err()
@@ -584,6 +587,99 @@ fn echo_command_state(mid: u32, payload: &[u8]) -> Option<(u32, Vec<u8>)> {
             e.f32_field(13, if has_ww { ww } else { 0.0 });
             e.u32_field(14, did);
             Some((msg::LIGHT_STATE_RESPONSE, b))
+        }
+        msg::COVER_COMMAND_REQUEST => {
+            let (mut key, mut did) = (0u32, 0u32);
+            let (mut has_pos, mut pos) = (false, 0.0f32);
+            let (mut has_tilt, mut tilt) = (false, 0.0f32);
+            while let Ok(Some((f, w))) = d.next_tag() {
+                match (f, w) {
+                    (1, 5) => key = d.read_fixed32().unwrap(),
+                    (4, 0) => has_pos = d.read_bool().unwrap(),
+                    (5, 5) => pos = d.read_f32().unwrap(),
+                    (6, 0) => has_tilt = d.read_bool().unwrap(),
+                    (7, 5) => tilt = d.read_f32().unwrap(),
+                    (9, 0) => did = d.read_u32().unwrap(),
+                    _ => {
+                        let _ = d.skip(w);
+                    }
+                }
+            }
+            let mut b = Vec::new();
+            let mut e = Encoder::new(&mut b);
+            e.fixed32_field(1, key);
+            e.f32_field(3, if has_pos { pos } else { 0.5 });
+            e.f32_field(4, if has_tilt { tilt } else { 0.0 });
+            e.u32_field(6, did);
+            Some((msg::COVER_STATE_RESPONSE, b))
+        }
+        msg::FAN_COMMAND_REQUEST => {
+            let (mut key, mut did) = (0u32, 0u32);
+            let (mut has_state, mut state) = (false, false);
+            let (mut has_speed, mut speed) = (false, 0u32);
+            let (mut has_osc, mut osc) = (false, false);
+            let (mut has_dir, mut dir) = (false, 0u32);
+            let (mut has_sl, mut sl) = (false, 0i32);
+            let (mut has_pm, mut pm) = (false, String::new());
+            while let Ok(Some((f, w))) = d.next_tag() {
+                match (f, w) {
+                    (1, 5) => key = d.read_fixed32().unwrap(),
+                    (2, 0) => has_state = d.read_bool().unwrap(),
+                    (3, 0) => state = d.read_bool().unwrap(),
+                    (4, 0) => has_speed = d.read_bool().unwrap(),
+                    (5, 0) => speed = d.read_u32().unwrap(),
+                    (6, 0) => has_osc = d.read_bool().unwrap(),
+                    (7, 0) => osc = d.read_bool().unwrap(),
+                    (8, 0) => has_dir = d.read_bool().unwrap(),
+                    (9, 0) => dir = d.read_u32().unwrap(),
+                    (10, 0) => has_sl = d.read_bool().unwrap(),
+                    (11, 0) => sl = d.read_i32().unwrap(),
+                    (12, 0) => has_pm = d.read_bool().unwrap(),
+                    (13, 2) => pm = d.read_string().unwrap(),
+                    (14, 0) => did = d.read_u32().unwrap(),
+                    _ => {
+                        let _ = d.skip(w);
+                    }
+                }
+            }
+            let mut b = Vec::new();
+            let mut e = Encoder::new(&mut b);
+            e.fixed32_field(1, key);
+            e.bool_field(2, if has_state { state } else { true });
+            e.bool_field(3, if has_osc { osc } else { false });
+            e.u32_field(4, if has_speed { speed } else { 0 });
+            e.u32_field(5, if has_dir { dir } else { 0 });
+            e.i32_field(6, if has_sl { sl } else { 2 });
+            if has_pm {
+                e.str_field(7, &pm);
+            }
+            e.u32_field(8, did);
+            Some((msg::FAN_STATE_RESPONSE, b))
+        }
+        msg::LOCK_COMMAND_REQUEST => {
+            let (mut key, mut cmd, mut did) = (0u32, 0u32, 0u32);
+            while let Ok(Some((f, w))) = d.next_tag() {
+                match (f, w) {
+                    (1, 5) => key = d.read_fixed32().unwrap(),
+                    (2, 0) => cmd = d.read_u32().unwrap(),
+                    (5, 0) => did = d.read_u32().unwrap(),
+                    _ => {
+                        let _ = d.skip(w);
+                    }
+                }
+            }
+            let lock_state = match cmd {
+                0 => 2,
+                1 => 1,
+                2 => 7,
+                _ => 0,
+            };
+            let mut b = Vec::new();
+            let mut e = Encoder::new(&mut b);
+            e.fixed32_field(1, key);
+            e.u32_field(2, lock_state);
+            e.u32_field(3, did);
+            Some((msg::LOCK_STATE_RESPONSE, b))
         }
         _ => None,
     }
@@ -828,6 +924,71 @@ fn plaintext_node() -> FakeNode {
         e.u32_field(12, 1);
         entities.push((msg::LIST_ENTITIES_LIGHT_RESPONSE, b));
     }
+    {
+        let mut b = Vec::new();
+        let mut e = Encoder::new(&mut b);
+        e.str_field(1, "living_blinds");
+        e.fixed32_field(2, 10001);
+        e.str_field(3, "Living Blinds");
+        e.bool_field(6, true);
+        e.bool_field(7, true);
+        e.str_field(8, "blind");
+        e.bool_field(12, true);
+        entities.push((msg::LIST_ENTITIES_COVER_RESPONSE, b));
+    }
+    {
+        let mut b = Vec::new();
+        let mut e = Encoder::new(&mut b);
+        e.str_field(1, "garage_door");
+        e.fixed32_field(2, 10002);
+        e.str_field(3, "Garage Door");
+        e.bool_field(5, true);
+        e.str_field(8, "garage");
+        entities.push((msg::LIST_ENTITIES_COVER_RESPONSE, b));
+    }
+    {
+        let mut b = Vec::new();
+        let mut e = Encoder::new(&mut b);
+        e.str_field(1, "ceiling_fan");
+        e.fixed32_field(2, 11001);
+        e.str_field(3, "Ceiling Fan");
+        e.bool_field(5, true);
+        e.bool_field(6, true);
+        e.bool_field(7, true);
+        e.i32_field(8, 3);
+        e.str_field(12, "Auto");
+        e.str_field(12, "Sleep");
+        e.str_field(12, "Breeze");
+        entities.push((msg::LIST_ENTITIES_FAN_RESPONSE, b));
+    }
+    {
+        let mut b = Vec::new();
+        let mut e = Encoder::new(&mut b);
+        e.str_field(1, "exhaust_fan");
+        e.fixed32_field(2, 11002);
+        e.str_field(3, "Exhaust Fan");
+        entities.push((msg::LIST_ENTITIES_FAN_RESPONSE, b));
+    }
+    {
+        let mut b = Vec::new();
+        let mut e = Encoder::new(&mut b);
+        e.str_field(1, "front_door");
+        e.fixed32_field(2, 12001);
+        e.str_field(3, "Front Door");
+        e.bool_field(9, true);
+        e.bool_field(10, true);
+        e.str_field(11, r"^\d{4}$");
+        entities.push((msg::LIST_ENTITIES_LOCK_RESPONSE, b));
+    }
+    {
+        let mut b = Vec::new();
+        let mut e = Encoder::new(&mut b);
+        e.str_field(1, "side_gate");
+        e.fixed32_field(2, 12002);
+        e.str_field(3, "Side Gate");
+        e.bool_field(8, true);
+        entities.push((msg::LIST_ENTITIES_LOCK_RESPONSE, b));
+    }
 
     let initial_states = vec![
         enc_sensor_state(1001, 21.3, false, 0),
@@ -864,6 +1025,12 @@ fn plaintext_node() -> FakeNode {
             e.u32_field(11, 1);
             (msg::LIGHT_STATE_RESPONSE, b)
         },
+        enc_cover_state(10001, 0.5, 0.25, 0, 0),
+        enc_cover_state(10002, 0.0, 0.0, 0, 0),
+        enc_fan_state(11001, true, false, 0, 2, "", 0),
+        enc_fan_state(11002, false, false, 0, 0, "", 0),
+        enc_lock_state(12001, 1, 0),
+        enc_lock_state(12002, 0, 0),
     ];
 
     FakeNode {
@@ -940,6 +1107,47 @@ fn enc_select_state(key: u32, val: &str, missing: bool, did: u32) -> (u32, Vec<u
     e.bool_field(3, missing);
     e.u32_field(4, did);
     (msg::SELECT_STATE_RESPONSE, b)
+}
+
+fn enc_cover_state(key: u32, pos: f32, tilt: f32, op: u32, did: u32) -> (u32, Vec<u8>) {
+    let mut b = Vec::new();
+    let mut e = Encoder::new(&mut b);
+    e.fixed32_field(1, key);
+    e.f32_field(3, pos);
+    e.f32_field(4, tilt);
+    e.u32_field(5, op);
+    e.u32_field(6, did);
+    (msg::COVER_STATE_RESPONSE, b)
+}
+
+fn enc_fan_state(
+    key: u32,
+    state: bool,
+    osc: bool,
+    dir: u32,
+    speed_level: i32,
+    preset: &str,
+    did: u32,
+) -> (u32, Vec<u8>) {
+    let mut b = Vec::new();
+    let mut e = Encoder::new(&mut b);
+    e.fixed32_field(1, key);
+    e.bool_field(2, state);
+    e.bool_field(3, osc);
+    e.u32_field(5, dir);
+    e.i32_field(6, speed_level);
+    e.str_field(7, preset);
+    e.u32_field(8, did);
+    (msg::FAN_STATE_RESPONSE, b)
+}
+
+fn enc_lock_state(key: u32, state: u32, did: u32) -> (u32, Vec<u8>) {
+    let mut b = Vec::new();
+    let mut e = Encoder::new(&mut b);
+    e.fixed32_field(1, key);
+    e.u32_field(2, state);
+    e.u32_field(3, did);
+    (msg::LOCK_STATE_RESPONSE, b)
 }
 
 fn encrypted_node() -> FakeNode {
@@ -1046,6 +1254,9 @@ async fn plaintext_device_matches_ha_vectors() {
         components.lights(),
         components.numbers(),
         components.selects(),
+        components.covers(),
+        components.fans(),
+        components.locks(),
     );
 
     let node = plaintext_node();
@@ -1185,18 +1396,22 @@ async fn plaintext_device_matches_ha_vectors() {
         e.u32_field(11, 35);
         node.push(msg::LIGHT_STATE_RESPONSE, b);
     }
+    let (m, p) = enc_cover_state(10001, 0.0, 0.0, 2, 0);
+    node.push(m, p);
+    let (m, p) = enc_cover_state(10002, 1.0, 0.0, 1, 0);
+    node.push(m, p);
+    let (m, p) = enc_fan_state(11001, true, true, 1, 3, "Breeze", 0);
+    node.push(m, p);
+    let (m, p) = enc_lock_state(12001, 3, 0);
+    node.push(m, p);
+    let (m, p) = enc_lock_state(12002, 4, 0);
+    node.push(m, p);
 
     let exp_after = v["after_updates"].as_object().unwrap();
-    let exp_lamp_bri =
-        exp_after["light.living_room_living_room_node_ceiling_lamp"]["attributes"]["brightness"]
-            .clone();
     yield_until(|| {
         hass.states()
-            .get(
-                &ha_core::EntityId::parse("light.living_room_living_room_node_ceiling_lamp")
-                    .unwrap(),
-            )
-            .is_some_and(|s| s.attributes.get("brightness") == Some(&exp_lamp_bri))
+            .get(&ha_core::EntityId::parse("lock.living_room_living_room_node_side_gate").unwrap())
+            .is_some_and(|s| s.state == "locking")
     })
     .await;
     assert_states_match(&hass, exp_after, "after_updates");
@@ -1226,6 +1441,12 @@ async fn plaintext_device_matches_ha_vectors() {
             cmds[0].0,
             exp_cmds[0]["msg_id"].as_u64().unwrap() as u32,
             "msg_id for {domain}.{service}"
+        );
+        assert_command_fields_match(
+            cmds[0].0,
+            &cmds[0].1,
+            &exp_cmds[0]["fields"],
+            &format!("{domain}.{service}({eid})"),
         );
 
         let exp_state_str = exp_st["state"].as_str().unwrap();
@@ -3096,4 +3317,453 @@ async fn overlapping_keys_across_subdevices_stay_independent() {
 
     task.abort();
     let _ = task.await;
+}
+
+fn assert_command_fields_match(mid: u32, payload: &[u8], exp: &Value, label: &str) {
+    let mut d = proto::Decoder::new(payload);
+    match mid {
+        msg::COVER_COMMAND_REQUEST => {
+            let (mut key, mut has_pos, mut pos, mut has_tilt, mut tilt, mut stop) =
+                (0u32, false, 0.0f32, false, 0.0f32, false);
+            while let Ok(Some((f, w))) = d.next_tag() {
+                match (f, w) {
+                    (1, 5) => key = d.read_fixed32().unwrap(),
+                    (4, 0) => has_pos = d.read_bool().unwrap(),
+                    (5, 5) => pos = d.read_f32().unwrap(),
+                    (6, 0) => has_tilt = d.read_bool().unwrap(),
+                    (7, 5) => tilt = d.read_f32().unwrap(),
+                    (8, 0) => stop = d.read_bool().unwrap(),
+                    _ => {
+                        let _ = d.skip(w);
+                    }
+                }
+            }
+            assert_eq!(u64::from(key), exp["key"].as_u64().unwrap(), "{label}: key");
+            assert_eq!(
+                has_pos,
+                exp.get("has_position")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+                "{label}: has_position"
+            );
+            if let Some(ep) = exp.get("position").and_then(Value::as_f64) {
+                assert!(
+                    (f64::from(pos) - ep).abs() < 1e-5,
+                    "{label}: position got {pos} exp {ep}"
+                );
+            }
+            assert_eq!(
+                has_tilt,
+                exp.get("has_tilt")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+                "{label}: has_tilt"
+            );
+            if let Some(et) = exp.get("tilt").and_then(Value::as_f64) {
+                assert!(
+                    (f64::from(tilt) - et).abs() < 1e-5,
+                    "{label}: tilt got {tilt} exp {et}"
+                );
+            }
+            assert_eq!(
+                stop,
+                exp.get("stop").and_then(Value::as_bool).unwrap_or(false),
+                "{label}: stop"
+            );
+        }
+        msg::FAN_COMMAND_REQUEST => {
+            let (mut key, mut has_state, mut state) = (0u32, false, false);
+            let (mut has_osc, mut osc, mut has_dir, mut dir) = (false, false, false, 0u32);
+            let (mut has_sl, mut sl, mut has_pm, mut pm) = (false, 0i32, false, String::new());
+            while let Ok(Some((f, w))) = d.next_tag() {
+                match (f, w) {
+                    (1, 5) => key = d.read_fixed32().unwrap(),
+                    (2, 0) => has_state = d.read_bool().unwrap(),
+                    (3, 0) => state = d.read_bool().unwrap(),
+                    (6, 0) => has_osc = d.read_bool().unwrap(),
+                    (7, 0) => osc = d.read_bool().unwrap(),
+                    (8, 0) => has_dir = d.read_bool().unwrap(),
+                    (9, 0) => dir = d.read_u32().unwrap(),
+                    (10, 0) => has_sl = d.read_bool().unwrap(),
+                    (11, 0) => sl = d.read_i32().unwrap(),
+                    (12, 0) => has_pm = d.read_bool().unwrap(),
+                    (13, 2) => pm = d.read_string().unwrap(),
+                    _ => {
+                        let _ = d.skip(w);
+                    }
+                }
+            }
+            assert_eq!(u64::from(key), exp["key"].as_u64().unwrap(), "{label}: key");
+            assert_eq!(
+                has_state,
+                exp.get("has_state")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+                "{label}: has_state"
+            );
+            assert_eq!(
+                state,
+                exp.get("state").and_then(Value::as_bool).unwrap_or(false),
+                "{label}: state"
+            );
+            assert_eq!(
+                has_osc,
+                exp.get("has_oscillating")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+                "{label}: has_oscillating"
+            );
+            assert_eq!(
+                osc,
+                exp.get("oscillating")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+                "{label}: oscillating"
+            );
+            assert_eq!(
+                has_dir,
+                exp.get("has_direction")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+                "{label}: has_direction"
+            );
+            let exp_dir = match exp.get("direction").and_then(Value::as_str) {
+                Some("FAN_DIRECTION_REVERSE") => 1,
+                _ => 0,
+            };
+            assert_eq!(dir, exp_dir, "{label}: direction");
+            assert_eq!(
+                has_sl,
+                exp.get("has_speed_level")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+                "{label}: has_speed_level"
+            );
+            assert_eq!(
+                i64::from(sl),
+                exp.get("speed_level").and_then(Value::as_i64).unwrap_or(0),
+                "{label}: speed_level"
+            );
+            assert_eq!(
+                has_pm,
+                exp.get("has_preset_mode")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+                "{label}: has_preset_mode"
+            );
+            assert_eq!(
+                pm.as_str(),
+                exp.get("preset_mode").and_then(Value::as_str).unwrap_or(""),
+                "{label}: preset_mode"
+            );
+        }
+        msg::LOCK_COMMAND_REQUEST => {
+            let (mut key, mut cmd, mut has_code, mut code) = (0u32, 0u32, false, String::new());
+            while let Ok(Some((f, w))) = d.next_tag() {
+                match (f, w) {
+                    (1, 5) => key = d.read_fixed32().unwrap(),
+                    (2, 0) => cmd = d.read_u32().unwrap(),
+                    (3, 0) => has_code = d.read_bool().unwrap(),
+                    (4, 2) => code = d.read_string().unwrap(),
+                    _ => {
+                        let _ = d.skip(w);
+                    }
+                }
+            }
+            assert_eq!(u64::from(key), exp["key"].as_u64().unwrap(), "{label}: key");
+            let exp_cmd = match exp.get("command").and_then(Value::as_str) {
+                Some("LOCK_LOCK") => 1,
+                Some("LOCK_OPEN") => 2,
+                _ => 0,
+            };
+            assert_eq!(cmd, exp_cmd, "{label}: command");
+            assert!(!has_code, "{label}: aioesphomeapi omits has_code");
+            assert_eq!(
+                code.as_str(),
+                exp.get("code").and_then(Value::as_str).unwrap_or(""),
+                "{label}: code"
+            );
+        }
+        _ => {}
+    }
+}
+
+#[tokio::test]
+async fn cover_fan_lock_legacy_versions_validation_and_stale_cleanup() {
+    use super::client::Command;
+    use super::entity::NodeEntities;
+
+    let hass = Hass::new();
+    let registry = Registry::in_memory(&hass, Registries::default());
+    let components = Components::new(&hass, registry.clone(), Profiles::default());
+    let _ = (components.covers(), components.fans(), components.locks());
+
+    let dev = proto::DeviceInfoResponse {
+        name: "legacy-node".into(),
+        friendly_name: "Legacy Node".into(),
+        mac_address: "AA:BB:CC:DD:EE:29".into(),
+        esphome_version: "2026.5.0".into(),
+        ..Default::default()
+    };
+
+    let mut nodes = NodeEntities::new(
+        components.clone(),
+        "esp-legacy".into(),
+        "Legacy Node".into(),
+        false,
+    );
+    let (tx, mut rx) = mpsc::channel::<Command>(16);
+
+    // Connect with legacy API version 1.0:
+    // - Cover uses legacy_state / legacy_command AND implies STOP (< 1.8)
+    // - Cover with invalid device_class omits device_class
+    // - Fan uses legacy named speeds (LOW/MEDIUM/HIGH, speed_count=3) since version <= 1.3
+    // - Lock with code_format rejects invalid code and supports_open=false rejects lock.open
+    nodes.on_connect(
+        "127.0.0.1",
+        (1, 0),
+        &dev,
+        vec![
+            proto::EntityInfo::Cover(proto::CoverInfo {
+                object_id: "old_shade".into(),
+                key: 1,
+                name: "Old Shade".into(),
+                device_class: "not_a_real_class".into(),
+                supports_stop: false,
+                ..Default::default()
+            }),
+            proto::EntityInfo::Fan(proto::FanInfo {
+                object_id: "old_fan".into(),
+                key: 2,
+                name: "Old Fan".into(),
+                supports_speed: true,
+                supports_direction: true,
+                supported_speed_count: 100,
+                supported_preset_modes: vec!["Eco".into()],
+                ..Default::default()
+            }),
+            proto::EntityInfo::Lock(proto::LockInfo {
+                object_id: "pin_lock".into(),
+                key: 3,
+                name: "Pin Lock".into(),
+                supports_open: false,
+                requires_code: true,
+                code_format: r"^\d{4}$".into(),
+                ..Default::default()
+            }),
+        ],
+        tx,
+    );
+
+    // Cover legacy state (CLOSED=1) + invalid device_class omitted + STOP bit (8) included
+    nodes.on_state(proto::EntityState::Cover(proto::CoverState {
+        key: 1,
+        legacy_state: 1,
+        position: 1.0, // ignored on api_version < 1.1
+        current_operation: 0,
+        ..Default::default()
+    }));
+    let cover_st = hass
+        .states()
+        .get(&ha_core::EntityId::parse("cover.legacy_node_old_shade").unwrap())
+        .unwrap();
+    assert_eq!(cover_st.state.as_str(), "closed");
+    assert_eq!(cover_st.attributes.get("device_class"), None);
+    assert_eq!(
+        cover_st.attributes.get("supported_features"),
+        Some(&json!(11))
+    ); // OPEN|CLOSE|STOP
+
+    // Cover legacy open/close/stop send legacy_command (0=OPEN, 1=CLOSE, 2=STOP)
+    let call_data = |v: Value| v.as_object().unwrap().clone();
+    hass.call_service(
+        "cover",
+        "open_cover",
+        call_data(json!({"entity_id": "cover.legacy_node_old_shade"})),
+        None,
+        false,
+        None,
+    )
+    .await
+    .unwrap();
+    match rx.try_recv().unwrap() {
+        Command::Cover(c) => {
+            assert_eq!(c.legacy_command, Some(0));
+            assert_eq!(c.position, None);
+            assert!(!c.stop);
+        }
+        other => panic!("expected cover cmd, got {other:?}"),
+    }
+    hass.call_service(
+        "cover",
+        "stop_cover",
+        call_data(json!({"entity_id": "cover.legacy_node_old_shade"})),
+        None,
+        false,
+        None,
+    )
+    .await
+    .unwrap();
+    match rx.try_recv().unwrap() {
+        Command::Cover(c) => assert_eq!(c.legacy_command, Some(2)),
+        other => panic!("expected cover cmd, got {other:?}"),
+    }
+
+    // Cover toggle while opening -> sends STOP
+    nodes.on_state(proto::EntityState::Cover(proto::CoverState {
+        key: 1,
+        legacy_state: 0,
+        current_operation: 1, // IS_OPENING
+        ..Default::default()
+    }));
+    hass.call_service(
+        "cover",
+        "toggle",
+        call_data(json!({"entity_id": "cover.legacy_node_old_shade"})),
+        None,
+        false,
+        None,
+    )
+    .await
+    .unwrap();
+    match rx.try_recv().unwrap() {
+        Command::Cover(c) => assert_eq!(c.legacy_command, Some(2)),
+        other => panic!("expected stop cmd, got {other:?}"),
+    }
+
+    // Fan legacy named speed (MEDIUM=1 -> 66%, percentage_step = 100/3)
+    nodes.on_state(proto::EntityState::Fan(proto::FanState {
+        key: 2,
+        state: true,
+        speed: 1, // MEDIUM
+        ..Default::default()
+    }));
+    let fan_st = hass
+        .states()
+        .get(&ha_core::EntityId::parse("fan.legacy_node_old_fan").unwrap())
+        .unwrap();
+    assert_eq!(fan_st.state.as_str(), "on");
+    assert_eq!(fan_st.attributes.get("percentage"), Some(&json!(66)));
+    assert_eq!(
+        fan_st.attributes.get("percentage_step"),
+        Some(&json!(100.0 / 3.0))
+    );
+
+    // Fan legacy set_percentage(90) -> speed = HIGH (2), speed_level = None
+    hass.call_service(
+        "fan",
+        "set_percentage",
+        call_data(json!({"entity_id": "fan.legacy_node_old_fan", "percentage": 90})),
+        None,
+        false,
+        None,
+    )
+    .await
+    .unwrap();
+    match rx.try_recv().unwrap() {
+        Command::Fan(f) => {
+            assert_eq!(f.state, Some(true));
+            assert_eq!(f.speed, Some(2));
+            assert_eq!(f.speed_level, None);
+        }
+        other => panic!("expected fan cmd, got {other:?}"),
+    }
+
+    // Invalid fan direction & invalid preset_mode fail without queueing commands
+    assert!(
+        hass.call_service(
+            "fan",
+            "set_direction",
+            call_data(json!({"entity_id": "fan.legacy_node_old_fan", "direction": "sideways"})),
+            None,
+            false,
+            None,
+        )
+        .await
+        .is_err()
+    );
+    assert!(
+        hass.call_service(
+            "fan",
+            "set_preset_mode",
+            call_data(json!({"entity_id": "fan.legacy_node_old_fan", "preset_mode": "Turbo"})),
+            None,
+            false,
+            None,
+        )
+        .await
+        .is_err()
+    );
+    assert!(rx.try_recv().is_err());
+
+    // Lock states (UNLOCKING=5, OPENING=6 -> unlocked) + code validation + open not supported
+    nodes.on_state(proto::EntityState::Lock(proto::LockState {
+        key: 3,
+        state: 5, // UNLOCKING
+        ..Default::default()
+    }));
+    assert_eq!(
+        hass.states()
+            .get(&ha_core::EntityId::parse("lock.legacy_node_pin_lock").unwrap())
+            .unwrap()
+            .state
+            .as_str(),
+        "unlocking"
+    );
+    nodes.on_state(proto::EntityState::Lock(proto::LockState {
+        key: 3,
+        state: 6, // OPENING -> EsphomeLock exposes unlocked
+        ..Default::default()
+    }));
+    assert_eq!(
+        hass.states()
+            .get(&ha_core::EntityId::parse("lock.legacy_node_pin_lock").unwrap())
+            .unwrap()
+            .state
+            .as_str(),
+        "unlocked"
+    );
+    // Wrong code format rejected before sending command
+    assert!(
+        hass.call_service(
+            "lock",
+            "unlock",
+            call_data(json!({"entity_id": "lock.legacy_node_pin_lock", "code": "abc"})),
+            None,
+            false,
+            None,
+        )
+        .await
+        .is_err()
+    );
+    // lock.open rejected because supports_open = false
+    assert!(
+        hass.call_service(
+            "lock",
+            "open",
+            call_data(json!({"entity_id": "lock.legacy_node_pin_lock", "code": "1234"})),
+            None,
+            false,
+            None,
+        )
+        .await
+        .is_err()
+    );
+    assert!(rx.try_recv().is_err());
+
+    // Reconnect with empty entity list removes stale cover, fan, and lock from registry & state machine
+    let (tx2, _rx2) = mpsc::channel::<Command>(16);
+    nodes.on_connect("127.0.0.1", (1, 10), &dev, vec![], tx2);
+    assert!(registry.snapshot().entities.is_empty());
+    for eid in [
+        "cover.legacy_node_old_shade",
+        "fan.legacy_node_old_fan",
+        "lock.legacy_node_pin_lock",
+    ] {
+        assert!(
+            hass.states()
+                .get(&ha_core::EntityId::parse(eid).unwrap())
+                .is_none()
+        );
+    }
 }

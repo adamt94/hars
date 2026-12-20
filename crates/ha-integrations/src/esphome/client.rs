@@ -134,6 +134,9 @@ pub enum Command {
         device_id: u32,
     },
     Light(proto::LightCommand),
+    Cover(proto::CoverCommand),
+    Fan(proto::FanCommand),
+    Lock(proto::LockCommand),
 }
 
 impl Command {
@@ -170,6 +173,18 @@ impl Command {
             Self::Light(cmd) => {
                 cmd.encode(buf);
                 msg::LIGHT_COMMAND_REQUEST
+            }
+            Self::Cover(cmd) => {
+                cmd.encode(buf);
+                msg::COVER_COMMAND_REQUEST
+            }
+            Self::Fan(cmd) => {
+                cmd.encode(buf);
+                msg::FAN_COMMAND_REQUEST
+            }
+            Self::Lock(cmd) => {
+                cmd.encode(buf);
+                msg::LOCK_COMMAND_REQUEST
             }
         }
     }
