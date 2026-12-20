@@ -3,8 +3,9 @@
 //!
 //! Covers the connection lifecycle (`Hello`, `Authentication`, `Ping`,
 //! `Disconnect`, `GetTime`, `DeviceInfo`, `ListEntities`, `SubscribeStates`)
-//! and the first-slice entity platforms (`sensor`, `text_sensor`,
-//! `binary_sensor`, `switch`, `button`, `number`, `select`, `light`).
+//! and the supported entity platforms (`sensor`, `text_sensor`,
+//! `binary_sensor`, `switch`, `button`, `number`, `select`, `light`, `cover`,
+//! `fan`, `lock`).
 
 use std::fmt;
 
@@ -22,6 +23,8 @@ pub mod msg {
     pub const DEVICE_INFO_RESPONSE: u32 = 10;
     pub const LIST_ENTITIES_REQUEST: u32 = 11;
     pub const LIST_ENTITIES_BINARY_SENSOR_RESPONSE: u32 = 12;
+    pub const LIST_ENTITIES_COVER_RESPONSE: u32 = 13;
+    pub const LIST_ENTITIES_FAN_RESPONSE: u32 = 14;
     pub const LIST_ENTITIES_LIGHT_RESPONSE: u32 = 15;
     pub const LIST_ENTITIES_SENSOR_RESPONSE: u32 = 16;
     pub const LIST_ENTITIES_SWITCH_RESPONSE: u32 = 17;
@@ -29,10 +32,14 @@ pub mod msg {
     pub const LIST_ENTITIES_DONE_RESPONSE: u32 = 19;
     pub const SUBSCRIBE_STATES_REQUEST: u32 = 20;
     pub const BINARY_SENSOR_STATE_RESPONSE: u32 = 21;
+    pub const COVER_STATE_RESPONSE: u32 = 22;
+    pub const FAN_STATE_RESPONSE: u32 = 23;
     pub const LIGHT_STATE_RESPONSE: u32 = 24;
     pub const SENSOR_STATE_RESPONSE: u32 = 25;
     pub const SWITCH_STATE_RESPONSE: u32 = 26;
     pub const TEXT_SENSOR_STATE_RESPONSE: u32 = 27;
+    pub const COVER_COMMAND_REQUEST: u32 = 30;
+    pub const FAN_COMMAND_REQUEST: u32 = 31;
     pub const LIGHT_COMMAND_REQUEST: u32 = 32;
     pub const SWITCH_COMMAND_REQUEST: u32 = 33;
     pub const GET_TIME_REQUEST: u32 = 36;
@@ -43,6 +50,9 @@ pub mod msg {
     pub const LIST_ENTITIES_SELECT_RESPONSE: u32 = 52;
     pub const SELECT_STATE_RESPONSE: u32 = 53;
     pub const SELECT_COMMAND_REQUEST: u32 = 54;
+    pub const LIST_ENTITIES_LOCK_RESPONSE: u32 = 58;
+    pub const LOCK_STATE_RESPONSE: u32 = 59;
+    pub const LOCK_COMMAND_REQUEST: u32 = 60;
     pub const LIST_ENTITIES_BUTTON_RESPONSE: u32 = 61;
     pub const BUTTON_COMMAND_REQUEST: u32 = 62;
 }
@@ -97,6 +107,13 @@ impl<'a> Encoder<'a> {
         if v != 0 {
             self.tag(field, 0);
             self.write_varint(u64::from(v));
+        }
+    }
+
+    pub fn i32_field(&mut self, field: u32, v: i32) {
+        if v != 0 {
+            self.tag(field, 0);
+            self.write_varint(v as i64 as u64);
         }
     }
 
@@ -800,6 +817,127 @@ impl LightInfo {
     }
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CoverInfo {
+    pub object_id: String,
+    pub key: u32,
+    pub name: String,
+    pub assumed_state: bool,
+    pub supports_position: bool,
+    pub supports_tilt: bool,
+    pub device_class: String,
+    pub disabled_by_default: bool,
+    pub icon: String,
+    pub entity_category: u32,
+    pub supports_stop: bool,
+    pub device_id: u32,
+}
+
+impl CoverInfo {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 2) => out.object_id = d.read_string()?,
+                (2, 5) => out.key = d.read_fixed32()?,
+                (3, 2) => out.name = d.read_string()?,
+                (5, 0) => out.assumed_state = d.read_bool()?,
+                (6, 0) => out.supports_position = d.read_bool()?,
+                (7, 0) => out.supports_tilt = d.read_bool()?,
+                (8, 2) => out.device_class = d.read_string()?,
+                (9, 0) => out.disabled_by_default = d.read_bool()?,
+                (10, 2) => out.icon = d.read_string()?,
+                (11, 0) => out.entity_category = d.read_u32()?,
+                (12, 0) => out.supports_stop = d.read_bool()?,
+                (13, 0) => out.device_id = d.read_u32()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FanInfo {
+    pub object_id: String,
+    pub key: u32,
+    pub name: String,
+    pub supports_oscillation: bool,
+    pub supports_speed: bool,
+    pub supports_direction: bool,
+    pub supported_speed_count: i32,
+    pub disabled_by_default: bool,
+    pub icon: String,
+    pub entity_category: u32,
+    pub supported_preset_modes: Vec<String>,
+    pub device_id: u32,
+}
+
+impl FanInfo {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 2) => out.object_id = d.read_string()?,
+                (2, 5) => out.key = d.read_fixed32()?,
+                (3, 2) => out.name = d.read_string()?,
+                (5, 0) => out.supports_oscillation = d.read_bool()?,
+                (6, 0) => out.supports_speed = d.read_bool()?,
+                (7, 0) => out.supports_direction = d.read_bool()?,
+                (8, 0) => out.supported_speed_count = d.read_i32()?,
+                (9, 0) => out.disabled_by_default = d.read_bool()?,
+                (10, 2) => out.icon = d.read_string()?,
+                (11, 0) => out.entity_category = d.read_u32()?,
+                (12, 2) => out.supported_preset_modes.push(d.read_string()?),
+                (13, 0) => out.device_id = d.read_u32()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LockInfo {
+    pub object_id: String,
+    pub key: u32,
+    pub name: String,
+    pub icon: String,
+    pub disabled_by_default: bool,
+    pub entity_category: u32,
+    pub assumed_state: bool,
+    pub supports_open: bool,
+    pub requires_code: bool,
+    pub code_format: String,
+    pub device_id: u32,
+}
+
+impl LockInfo {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 2) => out.object_id = d.read_string()?,
+                (2, 5) => out.key = d.read_fixed32()?,
+                (3, 2) => out.name = d.read_string()?,
+                (5, 2) => out.icon = d.read_string()?,
+                (6, 0) => out.disabled_by_default = d.read_bool()?,
+                (7, 0) => out.entity_category = d.read_u32()?,
+                (8, 0) => out.assumed_state = d.read_bool()?,
+                (9, 0) => out.supports_open = d.read_bool()?,
+                (10, 0) => out.requires_code = d.read_bool()?,
+                (11, 2) => out.code_format = d.read_string()?,
+                (12, 0) => out.device_id = d.read_u32()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum EntityInfo {
     Sensor(SensorInfo),
@@ -810,6 +948,9 @@ pub enum EntityInfo {
     Number(NumberInfo),
     Select(SelectInfo),
     Light(LightInfo),
+    Cover(CoverInfo),
+    Fan(FanInfo),
+    Lock(LockInfo),
 }
 
 impl EntityInfo {
@@ -829,6 +970,9 @@ impl EntityInfo {
             msg::LIST_ENTITIES_NUMBER_RESPONSE => Some(Self::Number(NumberInfo::decode(data)?)),
             msg::LIST_ENTITIES_SELECT_RESPONSE => Some(Self::Select(SelectInfo::decode(data)?)),
             msg::LIST_ENTITIES_LIGHT_RESPONSE => Some(Self::Light(LightInfo::decode(data)?)),
+            msg::LIST_ENTITIES_COVER_RESPONSE => Some(Self::Cover(CoverInfo::decode(data)?)),
+            msg::LIST_ENTITIES_FAN_RESPONSE => Some(Self::Fan(FanInfo::decode(data)?)),
+            msg::LIST_ENTITIES_LOCK_RESPONSE => Some(Self::Lock(LockInfo::decode(data)?)),
             _ => None,
         })
     }
@@ -843,6 +987,9 @@ impl EntityInfo {
             Self::Number(i) => i.device_id,
             Self::Select(i) => i.device_id,
             Self::Light(i) => i.device_id,
+            Self::Cover(i) => i.device_id,
+            Self::Fan(i) => i.device_id,
+            Self::Lock(i) => i.device_id,
         }
     }
 
@@ -856,6 +1003,9 @@ impl EntityInfo {
             Self::Number(i) => i.key,
             Self::Select(i) => i.key,
             Self::Light(i) => i.key,
+            Self::Cover(i) => i.key,
+            Self::Fan(i) => i.key,
+            Self::Lock(i) => i.key,
         }
     }
 
@@ -869,6 +1019,9 @@ impl EntityInfo {
             Self::Number(i) => &i.object_id,
             Self::Select(i) => &i.object_id,
             Self::Light(i) => &i.object_id,
+            Self::Cover(i) => &i.object_id,
+            Self::Fan(i) => &i.object_id,
+            Self::Lock(i) => &i.object_id,
         }
     }
 
@@ -882,6 +1035,9 @@ impl EntityInfo {
             Self::Number(_) => "number",
             Self::Select(_) => "select",
             Self::Light(_) => "light",
+            Self::Cover(_) => "cover",
+            Self::Fan(_) => "fan",
+            Self::Lock(_) => "lock",
         }
     }
 
@@ -896,6 +1052,9 @@ impl EntityInfo {
             Self::Number(_) => "number",
             Self::Select(_) => "select",
             Self::Light(_) => "light",
+            Self::Cover(_) => "cover",
+            Self::Fan(_) => "fan",
+            Self::Lock(_) => "lock",
         }
     }
 
@@ -909,6 +1068,9 @@ impl EntityInfo {
             Self::Number(i) => &i.name,
             Self::Select(i) => &i.name,
             Self::Light(i) => &i.name,
+            Self::Cover(i) => &i.name,
+            Self::Fan(i) => &i.name,
+            Self::Lock(i) => &i.name,
         }
     }
 
@@ -922,6 +1084,9 @@ impl EntityInfo {
             Self::Number(i) => &i.icon,
             Self::Select(i) => &i.icon,
             Self::Light(i) => &i.icon,
+            Self::Cover(i) => &i.icon,
+            Self::Fan(i) => &i.icon,
+            Self::Lock(i) => &i.icon,
         }
     }
 
@@ -935,6 +1100,9 @@ impl EntityInfo {
             Self::Number(i) => i.disabled_by_default,
             Self::Select(i) => i.disabled_by_default,
             Self::Light(i) => i.disabled_by_default,
+            Self::Cover(i) => i.disabled_by_default,
+            Self::Fan(i) => i.disabled_by_default,
+            Self::Lock(i) => i.disabled_by_default,
         }
     }
 
@@ -948,6 +1116,9 @@ impl EntityInfo {
             Self::Number(i) => i.entity_category,
             Self::Select(i) => i.entity_category,
             Self::Light(i) => i.entity_category,
+            Self::Cover(i) => i.entity_category,
+            Self::Fan(i) => i.entity_category,
+            Self::Lock(i) => i.entity_category,
         }
     }
 }
@@ -1147,6 +1318,91 @@ impl LightState {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct CoverState {
+    pub key: u32,
+    pub legacy_state: u32,
+    pub position: f32,
+    pub tilt: f32,
+    pub current_operation: u32,
+    pub device_id: u32,
+}
+
+impl CoverState {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 5) => out.key = d.read_fixed32()?,
+                (2, 0) => out.legacy_state = d.read_u32()?,
+                (3, 5) => out.position = d.read_f32()?,
+                (4, 5) => out.tilt = d.read_f32()?,
+                (5, 0) => out.current_operation = d.read_u32()?,
+                (6, 0) => out.device_id = d.read_u32()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FanState {
+    pub key: u32,
+    pub state: bool,
+    pub oscillating: bool,
+    pub speed: u32,
+    pub direction: u32,
+    pub speed_level: i32,
+    pub preset_mode: String,
+    pub device_id: u32,
+}
+
+impl FanState {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 5) => out.key = d.read_fixed32()?,
+                (2, 0) => out.state = d.read_bool()?,
+                (3, 0) => out.oscillating = d.read_bool()?,
+                (4, 0) => out.speed = d.read_u32()?,
+                (5, 0) => out.direction = d.read_u32()?,
+                (6, 0) => out.speed_level = d.read_i32()?,
+                (7, 2) => out.preset_mode = d.read_string()?,
+                (8, 0) => out.device_id = d.read_u32()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LockState {
+    pub key: u32,
+    pub state: u32,
+    pub device_id: u32,
+}
+
+impl LockState {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 5) => out.key = d.read_fixed32()?,
+                (2, 0) => out.state = d.read_u32()?,
+                (3, 0) => out.device_id = d.read_u32()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum EntityState {
     Sensor(SensorState),
@@ -1156,6 +1412,9 @@ pub enum EntityState {
     Number(NumberState),
     Select(SelectState),
     Light(LightState),
+    Cover(CoverState),
+    Fan(FanState),
+    Lock(LockState),
 }
 
 impl EntityState {
@@ -1172,6 +1431,9 @@ impl EntityState {
             msg::NUMBER_STATE_RESPONSE => Some(Self::Number(NumberState::decode(data)?)),
             msg::SELECT_STATE_RESPONSE => Some(Self::Select(SelectState::decode(data)?)),
             msg::LIGHT_STATE_RESPONSE => Some(Self::Light(LightState::decode(data)?)),
+            msg::COVER_STATE_RESPONSE => Some(Self::Cover(CoverState::decode(data)?)),
+            msg::FAN_STATE_RESPONSE => Some(Self::Fan(FanState::decode(data)?)),
+            msg::LOCK_STATE_RESPONSE => Some(Self::Lock(LockState::decode(data)?)),
             _ => None,
         })
     }
@@ -1284,5 +1546,103 @@ impl LightCommand {
             enc.f32_field(27, ww);
         }
         enc.u32_field(28, self.device_id);
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct CoverCommand {
+    pub key: u32,
+    pub device_id: u32,
+    pub legacy_command: Option<u32>,
+    pub position: Option<f32>,
+    pub tilt: Option<f32>,
+    pub stop: bool,
+}
+
+impl CoverCommand {
+    pub fn encode(&self, buf: &mut Vec<u8>) {
+        buf.clear();
+        let mut enc = Encoder::new(buf);
+        enc.fixed32_field(1, self.key);
+        if let Some(legacy) = self.legacy_command {
+            enc.bool_field(2, true);
+            enc.u32_field(3, legacy);
+        }
+        if let Some(position) = self.position {
+            enc.bool_field(4, true);
+            enc.f32_field(5, position);
+        }
+        if let Some(tilt) = self.tilt {
+            enc.bool_field(6, true);
+            enc.f32_field(7, tilt);
+        }
+        enc.bool_field(8, self.stop);
+        enc.u32_field(9, self.device_id);
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FanCommand {
+    pub key: u32,
+    pub device_id: u32,
+    pub state: Option<bool>,
+    pub speed: Option<u32>,
+    pub oscillating: Option<bool>,
+    pub direction: Option<u32>,
+    pub speed_level: Option<i32>,
+    pub preset_mode: Option<String>,
+}
+
+impl FanCommand {
+    pub fn encode(&self, buf: &mut Vec<u8>) {
+        buf.clear();
+        let mut enc = Encoder::new(buf);
+        enc.fixed32_field(1, self.key);
+        if let Some(state) = self.state {
+            enc.bool_field(2, true);
+            enc.bool_field(3, state);
+        }
+        if let Some(speed) = self.speed {
+            enc.bool_field(4, true);
+            enc.u32_field(5, speed);
+        }
+        if let Some(oscillating) = self.oscillating {
+            enc.bool_field(6, true);
+            enc.bool_field(7, oscillating);
+        }
+        if let Some(direction) = self.direction {
+            enc.bool_field(8, true);
+            enc.u32_field(9, direction);
+        }
+        if let Some(speed_level) = self.speed_level {
+            enc.bool_field(10, true);
+            enc.i32_field(11, speed_level);
+        }
+        if let Some(preset_mode) = &self.preset_mode {
+            enc.bool_field(12, true);
+            enc.str_field(13, preset_mode);
+        }
+        enc.u32_field(14, self.device_id);
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LockCommand {
+    pub key: u32,
+    pub command: u32,
+    pub code: Option<String>,
+    pub device_id: u32,
+}
+
+impl LockCommand {
+    pub fn encode(&self, buf: &mut Vec<u8>) {
+        buf.clear();
+        let mut enc = Encoder::new(buf);
+        enc.fixed32_field(1, self.key);
+        enc.u32_field(2, self.command);
+        if let Some(code) = &self.code {
+            enc.str_field(4, code);
+        }
+        enc.u32_field(5, self.device_id);
     }
 }

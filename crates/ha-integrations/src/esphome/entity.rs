@@ -1,15 +1,18 @@
 //! Runtime ESPHome entities for one device connection, mirroring
-//! `components/esphome/{entity,sensor,binary_sensor,switch,button,number,select,light}.py`.
+//! `components/esphome/{entity,sensor,binary_sensor,switch,button,number,select,light,cover,fan,lock}.py`.
 
 use super::client::Command;
 use super::proto::{self, DeviceInfoResponse, EntityInfo, EntityState};
 use super::register::{self, RegisteredDevices};
 use crate::button::Button;
 use crate::components::Components;
+use crate::cover::{self, Cover};
+use crate::fan::{self, Fan};
 use crate::light::{
     self, BoxFuture, Capabilities, ColorMode, Flash, Light, LightState as HaLightState, Modes,
     Params, TurnOff, White,
 };
+use crate::lock::{self, Lock};
 use crate::number::Number;
 use crate::select::Select;
 use crate::switch::Switch;
@@ -32,6 +35,9 @@ enum PlatformKey {
     Number(u32, u32),
     Select(u32, u32),
     Light(u32, u32),
+    Cover(u32, u32),
+    Fan(u32, u32),
+    Lock(u32, u32),
 }
 
 impl PlatformKey {
@@ -45,15 +51,18 @@ impl PlatformKey {
             | (Button(d1, k1), Button(d2, k2))
             | (Number(d1, k1), Number(d2, k2))
             | (Select(d1, k1), Select(d2, k2))
-            | (Light(d1, k1), Light(d2, k2)) => k1 == k2 && d1 != d2,
+            | (Light(d1, k1), Light(d2, k2))
+            | (Cover(d1, k1), Cover(d2, k2))
+            | (Fan(d1, k1), Fan(d2, k2))
+            | (Lock(d1, k1), Lock(d2, k2)) => k1 == k2 && d1 != d2,
             _ => false,
         }
     }
 }
 
 /// Shared connection state held by command entities (`Switch`, `Button`,
-/// `Number`, `Select`, `Light`) so they can check availability and queue
-/// commands on the active session.
+/// `Number`, `Select`, `Light`, `Cover`, `Fan`, `Lock`) so they can check
+/// availability and queue commands on the active session.
 struct Link {
     device_name: RwLock<String>,
     available: AtomicBool,
@@ -763,6 +772,412 @@ impl Light for LightHandle {
     }
 }
 
+// --------------------------------------------------------------- cover, fan, lock
+
+struct CoverHandle {
+    entity_id: EntityId,
+    friendly_name: String,
+    icon: Option<String>,
+    device_class: Option<&'static str>,
+    info: proto::CoverInfo,
+    api_version: (u32, u32),
+    features: u32,
+    link: Arc<Link>,
+    last: Mutex<Option<proto::CoverState>>,
+    last_toggle_open: AtomicBool,
+}
+
+impl CoverHandle {
+    fn new(
+        entity_id: EntityId,
+        friendly_name: String,
+        icon: Option<String>,
+        info: proto::CoverInfo,
+        api_version: (u32, u32),
+        link: Arc<Link>,
+    ) -> Self {
+        let mut features = cover::feature::OPEN | cover::feature::CLOSE;
+        if api_version < (1, 8) || info.supports_stop {
+            features |= cover::feature::STOP;
+        }
+        if info.supports_position {
+            features |= cover::feature::SET_POSITION;
+        }
+        if info.supports_tilt {
+            features |= cover::feature::OPEN_TILT
+                | cover::feature::CLOSE_TILT
+                | cover::feature::SET_TILT_POSITION;
+        }
+        let device_class = register::valid_cover_device_class(&info.device_class);
+        Self {
+            entity_id,
+            friendly_name,
+            icon,
+            device_class,
+            info,
+            api_version,
+            features,
+            link,
+            last: Mutex::new(None),
+            last_toggle_open: AtomicBool::new(true),
+        }
+    }
+
+    fn send_cmd(&self, position: Option<f32>, tilt: Option<f32>, stop: bool) -> BoxFuture<'_> {
+        let cmd = if self.api_version >= (1, 1) {
+            proto::CoverCommand {
+                key: self.info.key,
+                device_id: self.info.device_id,
+                legacy_command: None,
+                position,
+                tilt,
+                stop,
+            }
+        } else {
+            let legacy_command = if stop {
+                Some(2)
+            } else if position == Some(1.0) {
+                Some(0)
+            } else if position == Some(0.0) {
+                Some(1)
+            } else {
+                None
+            };
+            proto::CoverCommand {
+                key: self.info.key,
+                device_id: self.info.device_id,
+                legacy_command,
+                position: None,
+                tilt: None,
+                stop: false,
+            }
+        };
+        let res = self.link.send(Command::Cover(cmd));
+        Box::pin(async move { res })
+    }
+}
+
+impl Cover for CoverHandle {
+    fn entity_id(&self) -> &EntityId {
+        &self.entity_id
+    }
+    fn available(&self) -> bool {
+        self.link.is_available()
+    }
+    fn supported_features(&self) -> u32 {
+        self.features
+    }
+    fn is_closed(&self) -> Option<bool> {
+        let guard = self.last.lock();
+        let st = guard.as_ref()?;
+        if self.api_version < (1, 1) {
+            Some(st.legacy_state == 1)
+        } else {
+            Some(fix_f32(st.position) == 0.0)
+        }
+    }
+    fn is_opening(&self) -> Option<bool> {
+        self.last.lock().as_ref().map(|s| s.current_operation == 1)
+    }
+    fn is_closing(&self) -> Option<bool> {
+        self.last.lock().as_ref().map(|s| s.current_operation == 2)
+    }
+    fn current_position(&self) -> Option<u8> {
+        if !self.info.supports_position {
+            return None;
+        }
+        let guard = self.last.lock();
+        let st = guard.as_ref()?;
+        Some(crate::num::round_int(fix_f32(st.position) * 100.0).clamp(0, 100) as u8)
+    }
+    fn current_tilt_position(&self) -> Option<u8> {
+        if !self.info.supports_tilt {
+            return None;
+        }
+        let guard = self.last.lock();
+        let st = guard.as_ref()?;
+        Some(crate::num::round_int(fix_f32(st.tilt) * 100.0).clamp(0, 100) as u8)
+    }
+    fn last_toggle_direction_open(&self) -> bool {
+        self.last_toggle_open.load(Ordering::Acquire)
+    }
+    fn open_cover(&self) -> BoxFuture<'_> {
+        self.send_cmd(Some(1.0), None, false)
+    }
+    fn close_cover(&self) -> BoxFuture<'_> {
+        self.send_cmd(Some(0.0), None, false)
+    }
+    fn stop_cover(&self) -> BoxFuture<'_> {
+        self.send_cmd(None, None, true)
+    }
+    fn set_cover_position(&self, position: u8) -> BoxFuture<'_> {
+        self.send_cmd(Some(f32::from(position) / 100.0), None, false)
+    }
+    fn open_cover_tilt(&self) -> BoxFuture<'_> {
+        self.send_cmd(None, Some(1.0), false)
+    }
+    fn close_cover_tilt(&self) -> BoxFuture<'_> {
+        self.send_cmd(None, Some(0.0), false)
+    }
+    fn set_cover_tilt_position(&self, tilt_position: u8) -> BoxFuture<'_> {
+        self.send_cmd(None, Some(f32::from(tilt_position) / 100.0), false)
+    }
+}
+
+struct FanHandle {
+    entity_id: EntityId,
+    friendly_name: String,
+    icon: Option<String>,
+    info: proto::FanInfo,
+    supports_speed_levels: bool,
+    speed_count: u32,
+    features: u32,
+    link: Arc<Link>,
+    last: Mutex<Option<proto::FanState>>,
+}
+
+impl FanHandle {
+    fn new(
+        entity_id: EntityId,
+        friendly_name: String,
+        icon: Option<String>,
+        info: proto::FanInfo,
+        api_version: (u32, u32),
+        link: Arc<Link>,
+    ) -> Self {
+        let supports_speed_levels = api_version.0 == 1 && api_version.1 > 3;
+        let mut features = fan::feature::TURN_OFF | fan::feature::TURN_ON;
+        if info.supports_oscillation {
+            features |= fan::feature::OSCILLATE;
+        }
+        if info.supports_speed {
+            features |= fan::feature::SET_SPEED;
+        }
+        if info.supports_direction {
+            features |= fan::feature::DIRECTION;
+        }
+        if !info.supported_preset_modes.is_empty() {
+            features |= fan::feature::PRESET_MODE;
+        }
+        let speed_count = if supports_speed_levels {
+            info.supported_speed_count.max(0) as u32
+        } else {
+            3
+        };
+        Self {
+            entity_id,
+            friendly_name,
+            icon,
+            info,
+            supports_speed_levels,
+            speed_count,
+            features,
+            link,
+            last: Mutex::new(None),
+        }
+    }
+
+    fn percentage_of(&self, st: &proto::FanState) -> Option<u8> {
+        if !self.supports_speed_levels {
+            match st.speed {
+                0 => Some(33),
+                1 => Some(66),
+                2 => Some(100),
+                _ => None,
+            }
+        } else if self.speed_count > 0 {
+            let p = (i64::from(st.speed_level) * 100).div_euclid(i64::from(self.speed_count));
+            Some(p.clamp(0, 100) as u8)
+        } else {
+            None
+        }
+    }
+
+    fn send_percentage(&self, percentage: Option<u8>) -> BoxFuture<'_> {
+        if percentage == Some(0) {
+            return self.turn_off();
+        }
+        let mut cmd = proto::FanCommand {
+            key: self.info.key,
+            device_id: self.info.device_id,
+            state: Some(true),
+            ..Default::default()
+        };
+        if let Some(pct) = percentage {
+            if self.supports_speed_levels {
+                let sc = f64::from(self.speed_count);
+                let level = (f64::from(pct) * sc / 100.0).ceil() as i32;
+                cmd.speed_level = Some(level);
+            } else {
+                let named = if pct <= 33 {
+                    0
+                } else if pct <= 66 {
+                    1
+                } else {
+                    2
+                };
+                cmd.speed = Some(named);
+            }
+        }
+        let res = self.link.send(Command::Fan(cmd));
+        Box::pin(async move { res })
+    }
+}
+
+impl Fan for FanHandle {
+    fn entity_id(&self) -> &EntityId {
+        &self.entity_id
+    }
+    fn available(&self) -> bool {
+        self.link.is_available()
+    }
+    fn supported_features(&self) -> u32 {
+        self.features
+    }
+    fn is_on(&self) -> bool {
+        self.last.lock().as_ref().is_some_and(|s| s.state)
+    }
+    fn percentage(&self) -> Option<u8> {
+        let guard = self.last.lock();
+        guard.as_ref().and_then(|s| self.percentage_of(s))
+    }
+    fn speed_count(&self) -> u32 {
+        self.speed_count
+    }
+    fn preset_modes(&self) -> Vec<String> {
+        self.info.supported_preset_modes.clone()
+    }
+    fn turn_on(&self, percentage: Option<u8>, _preset_mode: Option<&str>) -> BoxFuture<'_> {
+        self.send_percentage(percentage)
+    }
+    fn turn_off(&self) -> BoxFuture<'_> {
+        let res = self.link.send(Command::Fan(proto::FanCommand {
+            key: self.info.key,
+            device_id: self.info.device_id,
+            state: Some(false),
+            ..Default::default()
+        }));
+        Box::pin(async move { res })
+    }
+    fn set_percentage(&self, percentage: u8) -> BoxFuture<'_> {
+        self.send_percentage(Some(percentage))
+    }
+    fn set_preset_mode(&self, preset_mode: &str) -> BoxFuture<'_> {
+        let res = self.link.send(Command::Fan(proto::FanCommand {
+            key: self.info.key,
+            device_id: self.info.device_id,
+            preset_mode: Some(preset_mode.to_owned()),
+            ..Default::default()
+        }));
+        Box::pin(async move { res })
+    }
+    fn oscillate(&self, oscillating: bool) -> BoxFuture<'_> {
+        let res = self.link.send(Command::Fan(proto::FanCommand {
+            key: self.info.key,
+            device_id: self.info.device_id,
+            oscillating: Some(oscillating),
+            ..Default::default()
+        }));
+        Box::pin(async move { res })
+    }
+    fn set_direction(&self, direction: &str) -> BoxFuture<'_> {
+        let dir = match direction {
+            "forward" => 0,
+            "reverse" => 1,
+            _ => {
+                let msg = format!("invalid fan direction: {direction}");
+                return Box::pin(async move { Err(ServiceError::Unknown(msg)) });
+            }
+        };
+        let res = self.link.send(Command::Fan(proto::FanCommand {
+            key: self.info.key,
+            device_id: self.info.device_id,
+            direction: Some(dir),
+            ..Default::default()
+        }));
+        Box::pin(async move { res })
+    }
+}
+
+struct LockHandle {
+    entity_id: EntityId,
+    friendly_name: String,
+    icon: Option<String>,
+    info: proto::LockInfo,
+    features: u32,
+    link: Arc<Link>,
+    last: Mutex<Option<proto::LockState>>,
+}
+
+impl LockHandle {
+    fn new(
+        entity_id: EntityId,
+        friendly_name: String,
+        icon: Option<String>,
+        info: proto::LockInfo,
+        link: Arc<Link>,
+    ) -> Self {
+        let features = if info.supports_open {
+            lock::feature::OPEN
+        } else {
+            0
+        };
+        Self {
+            entity_id,
+            friendly_name,
+            icon,
+            info,
+            features,
+            link,
+            last: Mutex::new(None),
+        }
+    }
+}
+
+impl Lock for LockHandle {
+    fn entity_id(&self) -> &EntityId {
+        &self.entity_id
+    }
+    fn available(&self) -> bool {
+        self.link.is_available()
+    }
+    fn supported_features(&self) -> u32 {
+        self.features
+    }
+    fn code_format(&self) -> Option<String> {
+        self.info
+            .requires_code
+            .then(|| self.info.code_format.clone())
+    }
+    fn lock(&self, _code: Option<&str>) -> BoxFuture<'_> {
+        let res = self.link.send(Command::Lock(proto::LockCommand {
+            key: self.info.key,
+            command: 1,
+            code: None,
+            device_id: self.info.device_id,
+        }));
+        Box::pin(async move { res })
+    }
+    fn unlock(&self, code: Option<&str>) -> BoxFuture<'_> {
+        let res = self.link.send(Command::Lock(proto::LockCommand {
+            key: self.info.key,
+            command: 0,
+            code: code.map(str::to_owned),
+            device_id: self.info.device_id,
+        }));
+        Box::pin(async move { res })
+    }
+    fn open(&self, _code: Option<&str>) -> BoxFuture<'_> {
+        let res = self.link.send(Command::Lock(proto::LockCommand {
+            key: self.info.key,
+            command: 2,
+            code: None,
+            device_id: self.info.device_id,
+        }));
+        Box::pin(async move { res })
+    }
+}
+
 // --------------------------------------------------------------- store
 
 enum ActiveEntity {
@@ -774,6 +1189,9 @@ enum ActiveEntity {
     Number(Arc<NumberHandle>),
     Select(Arc<SelectHandle>),
     Light(Arc<LightHandle>),
+    Cover(Arc<CoverHandle>),
+    Fan(Arc<FanHandle>),
+    Lock(Arc<LockHandle>),
 }
 
 impl ActiveEntity {
@@ -787,6 +1205,9 @@ impl ActiveEntity {
             Self::Number(e) => &e.entity_id,
             Self::Select(e) => &e.entity_id,
             Self::Light(e) => &e.entity_id,
+            Self::Cover(e) => &e.entity_id,
+            Self::Fan(e) => &e.entity_id,
+            Self::Lock(e) => &e.entity_id,
         }
     }
 }
@@ -996,6 +1417,9 @@ impl NodeEntities {
                 "number",
                 "select",
                 "light",
+                "cover",
+                "fan",
+                "lock",
             ];
             let stale_ids: Vec<String> = reg
                 .snapshot()
@@ -1061,6 +1485,18 @@ impl NodeEntities {
                 ActiveEntity::Light(l) => {
                     *l.last.lock() = None;
                     l.write_state(&self.hass);
+                }
+                ActiveEntity::Cover(c) => {
+                    *c.last.lock() = None;
+                    write_cover(&self.hass, c);
+                }
+                ActiveEntity::Fan(f) => {
+                    *f.last.lock() = None;
+                    write_fan(&self.hass, f);
+                }
+                ActiveEntity::Lock(l) => {
+                    *l.last.lock() = None;
+                    write_lock(&self.hass, l);
                 }
             }
         }
@@ -1130,6 +1566,30 @@ impl NodeEntities {
                 {
                     *l.last.lock() = Some(st);
                     l.write_state(&self.hass);
+                }
+            }
+            EntityState::Cover(st) => {
+                if let Some(ActiveEntity::Cover(c)) =
+                    self.entities.get(&PlatformKey::Cover(st.device_id, st.key))
+                {
+                    *c.last.lock() = Some(st);
+                    write_cover(&self.hass, c);
+                }
+            }
+            EntityState::Fan(st) => {
+                if let Some(ActiveEntity::Fan(f)) =
+                    self.entities.get(&PlatformKey::Fan(st.device_id, st.key))
+                {
+                    *f.last.lock() = Some(st);
+                    write_fan(&self.hass, f);
+                }
+            }
+            EntityState::Lock(st) => {
+                if let Some(ActiveEntity::Lock(l)) =
+                    self.entities.get(&PlatformKey::Lock(st.device_id, st.key))
+                {
+                    *l.last.lock() = Some(st);
+                    write_lock(&self.hass, l);
                 }
             }
         }
@@ -1279,6 +1739,29 @@ impl NodeEntities {
                 api_version,
                 self.link.clone(),
             ))),
+            EntityInfo::Cover(s) => ActiveEntity::Cover(Arc::new(CoverHandle::new(
+                meta.entity_id,
+                meta.friendly_name,
+                meta.icon,
+                s,
+                api_version,
+                self.link.clone(),
+            ))),
+            EntityInfo::Fan(s) => ActiveEntity::Fan(Arc::new(FanHandle::new(
+                meta.entity_id,
+                meta.friendly_name,
+                meta.icon,
+                s,
+                api_version,
+                self.link.clone(),
+            ))),
+            EntityInfo::Lock(s) => ActiveEntity::Lock(Arc::new(LockHandle::new(
+                meta.entity_id,
+                meta.friendly_name,
+                meta.icon,
+                s,
+                self.link.clone(),
+            ))),
         }
     }
 
@@ -1289,6 +1772,9 @@ impl NodeEntities {
             ActiveEntity::Number(n) => self.components.numbers().add(n.clone()),
             ActiveEntity::Select(s) => self.components.selects().add(s.clone()),
             ActiveEntity::Light(l) => self.components.lights().add(l.clone()),
+            ActiveEntity::Cover(c) => self.components.covers().add(c.clone()),
+            ActiveEntity::Fan(f) => self.components.fans().add(f.clone()),
+            ActiveEntity::Lock(l) => self.components.locks().add(l.clone()),
             ActiveEntity::Sensor(_)
             | ActiveEntity::TextSensor(_)
             | ActiveEntity::BinarySensor(_) => {}
@@ -1302,6 +1788,9 @@ impl NodeEntities {
             ActiveEntity::Number(n) => self.components.numbers().remove(&n.entity_id),
             ActiveEntity::Select(s) => self.components.selects().remove(&s.entity_id),
             ActiveEntity::Light(l) => self.components.lights().remove(&l.entity_id),
+            ActiveEntity::Cover(c) => self.components.covers().remove(&c.entity_id),
+            ActiveEntity::Fan(f) => self.components.fans().remove(&f.entity_id),
+            ActiveEntity::Lock(l) => self.components.locks().remove(&l.entity_id),
             ActiveEntity::Sensor(_)
             | ActiveEntity::TextSensor(_)
             | ActiveEntity::BinarySensor(_) => {}
@@ -1339,6 +1828,9 @@ fn platform_key(info: &EntityInfo) -> PlatformKey {
         EntityInfo::Number(_) => PlatformKey::Number(d, k),
         EntityInfo::Select(_) => PlatformKey::Select(d, k),
         EntityInfo::Light(_) => PlatformKey::Light(d, k),
+        EntityInfo::Cover(_) => PlatformKey::Cover(d, k),
+        EntityInfo::Fan(_) => PlatformKey::Fan(d, k),
+        EntityInfo::Lock(_) => PlatformKey::Lock(d, k),
     }
 }
 
@@ -1548,4 +2040,145 @@ fn write_select(hass: &Hass, s: &SelectHandle) {
         "unknown".to_owned()
     };
     hass.set_state(s.entity_id.clone(), state, a);
+}
+
+fn write_cover(hass: &Hass, c: &CoverHandle) {
+    let avail = c.link.is_available();
+    let mut a = Attributes::new();
+    let state = if !avail {
+        "unavailable"
+    } else {
+        let is_opening = c.is_opening();
+        let is_closing = c.is_closing();
+        let is_closed = c.is_closed();
+        if is_opening == Some(true) {
+            c.last_toggle_open.store(true, Ordering::Release);
+        } else if is_closing == Some(true) {
+            c.last_toggle_open.store(false, Ordering::Release);
+        }
+        a.insert(
+            "is_closed".into(),
+            is_closed.map_or(Value::Null, Value::Bool),
+        );
+        if let Some(pos) = c.current_position() {
+            a.insert("current_position".into(), json!(pos));
+        }
+        if let Some(tilt) = c.current_tilt_position() {
+            a.insert("current_tilt_position".into(), json!(tilt));
+        }
+        if is_opening == Some(true) {
+            "opening"
+        } else if is_closing == Some(true) {
+            "closing"
+        } else {
+            match is_closed {
+                Some(true) => "closed",
+                Some(false) => "open",
+                None => "unknown",
+            }
+        }
+    };
+    if c.info.assumed_state {
+        a.insert("assumed_state".into(), Value::Bool(true));
+    }
+    if let Some(dc) = c.device_class {
+        a.insert("device_class".into(), json!(dc));
+    }
+    if let Some(icon) = &c.icon {
+        a.insert("icon".into(), json!(icon));
+    }
+    a.insert("friendly_name".into(), json!(c.friendly_name));
+    a.insert("supported_features".into(), json!(c.features));
+    hass.set_state(c.entity_id.clone(), state, a);
+}
+
+fn write_fan(hass: &Hass, f: &FanHandle) {
+    let avail = f.link.is_available();
+    let mut a = Attributes::new();
+    let has_speed = (f.features & fan::feature::SET_SPEED) != 0;
+    let has_preset = (f.features & fan::feature::PRESET_MODE) != 0;
+    if has_speed || has_preset {
+        a.insert("preset_modes".into(), json!(f.info.supported_preset_modes));
+    }
+    let state = if !avail {
+        "unavailable"
+    } else {
+        let guard = f.last.lock();
+        let st = guard.as_ref();
+        if (f.features & fan::feature::DIRECTION) != 0 {
+            let dir = match st.map(|s| s.direction) {
+                Some(0) => json!("forward"),
+                Some(1) => json!("reverse"),
+                _ => Value::Null,
+            };
+            a.insert("direction".into(), dir);
+        }
+        if (f.features & fan::feature::OSCILLATE) != 0 {
+            a.insert(
+                "oscillating".into(),
+                st.map_or(Value::Null, |s| Value::Bool(s.oscillating)),
+            );
+        }
+        if has_speed {
+            a.insert(
+                "percentage".into(),
+                st.and_then(|s| f.percentage_of(s))
+                    .map_or(Value::Null, |p| json!(p)),
+            );
+            a.insert(
+                "percentage_step".into(),
+                if f.speed_count > 0 {
+                    json!(100.0 / f64::from(f.speed_count))
+                } else {
+                    Value::Null
+                },
+            );
+        }
+        if has_speed || has_preset {
+            a.insert(
+                "preset_mode".into(),
+                st.map_or(Value::Null, |s| json!(s.preset_mode)),
+            );
+        }
+        match st {
+            Some(s) if s.state => "on",
+            Some(_) => "off",
+            None => "unknown",
+        }
+    };
+    if let Some(icon) = &f.icon {
+        a.insert("icon".into(), json!(icon));
+    }
+    a.insert("friendly_name".into(), json!(f.friendly_name));
+    a.insert("supported_features".into(), json!(f.features));
+    hass.set_state(f.entity_id.clone(), state, a);
+}
+
+fn write_lock(hass: &Hass, l: &LockHandle) {
+    let avail = l.link.is_available();
+    let mut a = Attributes::new();
+    let state = if !avail {
+        "unavailable"
+    } else {
+        if l.info.requires_code {
+            a.insert("code_format".into(), json!(l.info.code_format));
+        }
+        match l.last.lock().as_ref().map(|s| s.state) {
+            None | Some(0) => "unknown",
+            Some(1) => "locked",
+            Some(3) => "jammed",
+            Some(4) => "locking",
+            Some(5) => "unlocking",
+            Some(_) => "unlocked",
+        }
+    };
+    if l.info.assumed_state {
+        a.insert("assumed_state".into(), Value::Bool(true));
+    }
+    if let Some(icon) = &l.icon {
+        a.insert("icon".into(), json!(icon));
+    }
+    a.insert("friendly_name".into(), json!(l.friendly_name));
+    a.insert("supported_features".into(), json!(l.features));
+    hass.set_state(l.entity_id.clone(), state, a);
 }

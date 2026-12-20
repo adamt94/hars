@@ -4,7 +4,7 @@ A user adds an ESPHome device from **Settings > Devices & services > Add
 integration** by typing its host and port (and its Noise encryption key or API
 password when required). `hars` connects over TCP, creates the device and its
 entities (`sensor`, `text_sensor`, `binary_sensor`, `switch`, `button`,
-`number`, `select`, `light`), receives pushed state updates, forwards service
+`number`, `select`, `light`, `cover`, `fan`, `lock`), receives pushed state updates, forwards service
 calls back to the device, marks entities `unavailable` (and status binary
 sensors `off`) on disconnect, and keeps the entry working across restarts until
 the user deletes it.
@@ -13,8 +13,8 @@ the user deletes it.
 
 - `esphome-add-ui` adds a plaintext ESPHome node through **Settings > Devices & services > Add integration > ESPHome** and shows its created device.
 - `esphome-add-noise` adds a Noise-encrypted node (`Noise_NNpsk0_25519_ChaChaPoly_SHA256`), rejecting a wrong key with `invalid_psk` and succeeding with the right key.
-- `esphome-entities` populates sensor, text sensor, binary sensor, switch, button, number, select, and light states and registry rows from `ListEntities` and `SubscribeStates`.
-- `esphome-services` sends protobuf commands to the node on `switch.turn_on`, `button.press`, `number.set_value`, `select.select_option`, and `light.turn_on`/`turn_off`, updating entity states from echoed responses.
+- `esphome-entities` populates sensor, text sensor, binary sensor, switch, button, number, select, light, cover, fan, and lock states and registry rows from `ListEntities` and `SubscribeStates`.
+- `esphome-services` sends protobuf commands to the node on `switch.turn_on`, `button.press`, `number.set_value`, `select.select_option`, `light.turn_on`/`turn_off`, `cover.*`, `fan.*`, and `lock.*`, updating entity states from echoed responses.
 - `esphome-disconnect` marks non-status entities `unavailable` and `is_status_binary_sensor` as `off` when the TCP connection drops, then recovers on reconnect.
 - `esphome-persist` reconnects and restores live states after `$V stop && $V start`.
 - `esphome-delete` removes the config entry and cleans up its entities without a restart.

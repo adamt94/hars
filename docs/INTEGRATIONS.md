@@ -119,10 +119,19 @@ the connection and removes its entities without a restart.
   `select.select_option` / `first` / `last` / `next` / `previous`.
 - **Lights:** on/off, brightness, colour temperature (kelvin/mireds), RGB,
   RGBW, RGBWW, white, effects, transitions, and short/long flash.
+- **Covers:** open, close, stop, toggle, position (`0`–`100%`), tilt open,
+  close, toggle and tilt position (`0`–`100%`), `assumed_state`, and cover
+  device classes (including legacy API `< 1.1` / `< 1.8` compatibility).
+- **Fans:** on/off, toggle, speed percentage (`supported_speed_count` or
+  legacy named speeds on API `<= 1.3`), `increase_speed`/`decrease_speed`,
+  oscillation, forward/reverse direction, and preset modes.
+- **Locks:** lock, unlock (with optional `code` and `code_format` validation),
+  open (when `supports_open` is set), `assumed_state`, and `locked`/`unlocked`/
+  `locking`/`unlocking`/`jammed`/`unknown` states.
 
-Not yet: `climate`, `cover`, `fan`, `lock`, `media_player`, `valve`, `event`,
-`update`, `text`, `date`/`time`/`datetime`, `alarm_control_panel`, and `camera`
-entities; ESPHome user-defined actions/services and Home Assistant event calls;
+Not yet: `climate`, `media_player`, `valve`, `event`, `update`, `text`,
+`date`/`time`/`datetime`, `alarm_control_panel`, and `camera` entities;
+ESPHome user-defined actions/services and Home Assistant event calls;
 Bluetooth proxy and Assist voice satellite; zeroconf/DHCP discovery; reauth,
 reconfigure, and options flows.
 

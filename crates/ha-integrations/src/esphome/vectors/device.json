@@ -73,6 +73,54 @@
      "options": {}
     },
     {
+     "entity_id": "cover.living_room_living_room_node_garage_door",
+     "unique_id": "AA:BB:CC:DD:EE:01-cover-garage_door",
+     "original_name": "Garage Door",
+     "original_icon": null,
+     "original_device_class": "garage",
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "options": {}
+    },
+    {
+     "entity_id": "cover.living_room_living_room_node_living_blinds",
+     "unique_id": "AA:BB:CC:DD:EE:01-cover-living_blinds",
+     "original_name": "Living Blinds",
+     "original_icon": null,
+     "original_device_class": "blind",
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "options": {}
+    },
+    {
+     "entity_id": "fan.living_room_living_room_node_ceiling_fan",
+     "unique_id": "AA:BB:CC:DD:EE:01-fan-ceiling_fan",
+     "original_name": "Ceiling Fan",
+     "original_icon": null,
+     "original_device_class": null,
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "options": {}
+    },
+    {
+     "entity_id": "fan.living_room_living_room_node_exhaust_fan",
+     "unique_id": "AA:BB:CC:DD:EE:01-fan-exhaust_fan",
+     "original_name": "Exhaust Fan",
+     "original_icon": null,
+     "original_device_class": null,
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "options": {}
+    },
+    {
      "entity_id": "light.living_room_living_room_node_ceiling_lamp",
      "unique_id": "AA:BB:CC:DD:EE:01-light-ceiling_lamp",
      "original_name": "Ceiling Lamp",
@@ -88,6 +136,30 @@
      "entity_id": "light.living_room_living_room_node_porch_bulb",
      "unique_id": "AA:BB:CC:DD:EE:01-light-porch_bulb",
      "original_name": "Porch Bulb",
+     "original_icon": null,
+     "original_device_class": null,
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "options": {}
+    },
+    {
+     "entity_id": "lock.living_room_living_room_node_front_door",
+     "unique_id": "AA:BB:CC:DD:EE:01-lock-front_door",
+     "original_name": "Front Door",
+     "original_icon": null,
+     "original_device_class": null,
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "options": {}
+    },
+    {
+     "entity_id": "lock.living_room_living_room_node_side_gate",
+     "unique_id": "AA:BB:CC:DD:EE:01-lock-side_gate",
+     "original_name": "Side Gate",
      "original_icon": null,
      "original_device_class": null,
      "entity_category": null,
@@ -264,6 +336,51 @@
      "friendly_name": "Living Room Node Restart"
     }
    },
+   "cover.living_room_living_room_node_garage_door": {
+    "state": "closed",
+    "attributes": {
+     "is_closed": true,
+     "assumed_state": true,
+     "device_class": "garage",
+     "friendly_name": "Living Room Node Garage Door",
+     "supported_features": 3
+    }
+   },
+   "cover.living_room_living_room_node_living_blinds": {
+    "state": "open",
+    "attributes": {
+     "is_closed": false,
+     "current_position": 50,
+     "current_tilt_position": 25,
+     "device_class": "blind",
+     "friendly_name": "Living Room Node Living Blinds",
+     "supported_features": 191
+    }
+   },
+   "fan.living_room_living_room_node_ceiling_fan": {
+    "state": "on",
+    "attributes": {
+     "preset_modes": [
+      "Auto",
+      "Sleep",
+      "Breeze"
+     ],
+     "direction": "forward",
+     "oscillating": false,
+     "percentage": 66,
+     "percentage_step": 33.333333333333336,
+     "preset_mode": "",
+     "friendly_name": "Living Room Node Ceiling Fan",
+     "supported_features": 63
+    }
+   },
+   "fan.living_room_living_room_node_exhaust_fan": {
+    "state": "off",
+    "attributes": {
+     "friendly_name": "Living Room Node Exhaust Fan",
+     "supported_features": 48
+    }
+   },
    "light.living_room_living_room_node_ceiling_lamp": {
     "state": "on",
     "attributes": {
@@ -308,6 +425,22 @@
      "color_mode": null,
      "friendly_name": "Living Room Node Porch Bulb",
      "supported_features": 8
+    }
+   },
+   "lock.living_room_living_room_node_front_door": {
+    "state": "locked",
+    "attributes": {
+     "code_format": "^\\d{4}$",
+     "friendly_name": "Living Room Node Front Door",
+     "supported_features": 1
+    }
+   },
+   "lock.living_room_living_room_node_side_gate": {
+    "state": "unknown",
+    "attributes": {
+     "assumed_state": true,
+     "friendly_name": "Living Room Node Side Gate",
+     "supported_features": 0
     }
    },
    "number.living_room_living_room_node_brightness_limit": {
@@ -420,6 +553,51 @@
      "friendly_name": "Living Room Node Restart"
     }
    },
+   "cover.living_room_living_room_node_garage_door": {
+    "state": "opening",
+    "attributes": {
+     "is_closed": false,
+     "assumed_state": true,
+     "device_class": "garage",
+     "friendly_name": "Living Room Node Garage Door",
+     "supported_features": 3
+    }
+   },
+   "cover.living_room_living_room_node_living_blinds": {
+    "state": "closing",
+    "attributes": {
+     "is_closed": true,
+     "current_position": 0,
+     "current_tilt_position": 0,
+     "device_class": "blind",
+     "friendly_name": "Living Room Node Living Blinds",
+     "supported_features": 191
+    }
+   },
+   "fan.living_room_living_room_node_ceiling_fan": {
+    "state": "on",
+    "attributes": {
+     "preset_modes": [
+      "Auto",
+      "Sleep",
+      "Breeze"
+     ],
+     "direction": "reverse",
+     "oscillating": true,
+     "percentage": 100,
+     "percentage_step": 33.333333333333336,
+     "preset_mode": "Breeze",
+     "friendly_name": "Living Room Node Ceiling Fan",
+     "supported_features": 63
+    }
+   },
+   "fan.living_room_living_room_node_exhaust_fan": {
+    "state": "off",
+    "attributes": {
+     "friendly_name": "Living Room Node Exhaust Fan",
+     "supported_features": 48
+    }
+   },
    "light.living_room_living_room_node_ceiling_lamp": {
     "state": "on",
     "attributes": {
@@ -464,6 +642,22 @@
      "color_mode": null,
      "friendly_name": "Living Room Node Porch Bulb",
      "supported_features": 8
+    }
+   },
+   "lock.living_room_living_room_node_front_door": {
+    "state": "jammed",
+    "attributes": {
+     "code_format": "^\\d{4}$",
+     "friendly_name": "Living Room Node Front Door",
+     "supported_features": 1
+    }
+   },
+   "lock.living_room_living_room_node_side_gate": {
+    "state": "locking",
+    "attributes": {
+     "assumed_state": true,
+     "friendly_name": "Living Room Node Side Gate",
+     "supported_features": 0
     }
    },
    "number.living_room_living_room_node_brightness_limit": {
@@ -941,6 +1135,610 @@
       "supported_features": 8
      }
     }
+   },
+   {
+    "call": {
+     "domain": "cover",
+     "service": "open_cover",
+     "data": {
+      "entity_id": "cover.living_room_living_room_node_living_blinds"
+     }
+    },
+    "commands": [
+     {
+      "type": "CoverCommandRequest",
+      "msg_id": 30,
+      "fields": {
+       "key": 10001,
+       "has_position": true,
+       "position": 1.0
+      }
+     }
+    ],
+    "entity_state": {
+     "state": "open",
+     "attributes": {
+      "is_closed": false,
+      "current_position": 100,
+      "current_tilt_position": 0,
+      "device_class": "blind",
+      "friendly_name": "Living Room Node Living Blinds",
+      "supported_features": 191
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "cover",
+     "service": "set_cover_position",
+     "data": {
+      "entity_id": "cover.living_room_living_room_node_living_blinds",
+      "position": 40
+     }
+    },
+    "commands": [
+     {
+      "type": "CoverCommandRequest",
+      "msg_id": 30,
+      "fields": {
+       "key": 10001,
+       "has_position": true,
+       "position": 0.4
+      }
+     }
+    ],
+    "entity_state": {
+     "state": "open",
+     "attributes": {
+      "is_closed": false,
+      "current_position": 40,
+      "current_tilt_position": 0,
+      "device_class": "blind",
+      "friendly_name": "Living Room Node Living Blinds",
+      "supported_features": 191
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "cover",
+     "service": "set_cover_tilt_position",
+     "data": {
+      "entity_id": "cover.living_room_living_room_node_living_blinds",
+      "tilt_position": 75
+     }
+    },
+    "commands": [
+     {
+      "type": "CoverCommandRequest",
+      "msg_id": 30,
+      "fields": {
+       "key": 10001,
+       "has_tilt": true,
+       "tilt": 0.75
+      }
+     }
+    ],
+    "entity_state": {
+     "state": "open",
+     "attributes": {
+      "is_closed": false,
+      "current_position": 50,
+      "current_tilt_position": 75,
+      "device_class": "blind",
+      "friendly_name": "Living Room Node Living Blinds",
+      "supported_features": 191
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "cover",
+     "service": "open_cover_tilt",
+     "data": {
+      "entity_id": "cover.living_room_living_room_node_living_blinds"
+     }
+    },
+    "commands": [
+     {
+      "type": "CoverCommandRequest",
+      "msg_id": 30,
+      "fields": {
+       "key": 10001,
+       "has_tilt": true,
+       "tilt": 1.0
+      }
+     }
+    ],
+    "entity_state": {
+     "state": "open",
+     "attributes": {
+      "is_closed": false,
+      "current_position": 50,
+      "current_tilt_position": 100,
+      "device_class": "blind",
+      "friendly_name": "Living Room Node Living Blinds",
+      "supported_features": 191
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "cover",
+     "service": "close_cover_tilt",
+     "data": {
+      "entity_id": "cover.living_room_living_room_node_living_blinds"
+     }
+    },
+    "commands": [
+     {
+      "type": "CoverCommandRequest",
+      "msg_id": 30,
+      "fields": {
+       "key": 10001,
+       "has_tilt": true
+      }
+     }
+    ],
+    "entity_state": {
+     "state": "open",
+     "attributes": {
+      "is_closed": false,
+      "current_position": 50,
+      "current_tilt_position": 0,
+      "device_class": "blind",
+      "friendly_name": "Living Room Node Living Blinds",
+      "supported_features": 191
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "cover",
+     "service": "stop_cover",
+     "data": {
+      "entity_id": "cover.living_room_living_room_node_living_blinds"
+     }
+    },
+    "commands": [
+     {
+      "type": "CoverCommandRequest",
+      "msg_id": 30,
+      "fields": {
+       "key": 10001,
+       "stop": true
+      }
+     }
+    ],
+    "entity_state": {
+     "state": "open",
+     "attributes": {
+      "is_closed": false,
+      "current_position": 50,
+      "current_tilt_position": 0,
+      "device_class": "blind",
+      "friendly_name": "Living Room Node Living Blinds",
+      "supported_features": 191
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "cover",
+     "service": "close_cover",
+     "data": {
+      "entity_id": "cover.living_room_living_room_node_living_blinds"
+     }
+    },
+    "commands": [
+     {
+      "type": "CoverCommandRequest",
+      "msg_id": 30,
+      "fields": {
+       "key": 10001,
+       "has_position": true
+      }
+     }
+    ],
+    "entity_state": {
+     "state": "closed",
+     "attributes": {
+      "is_closed": true,
+      "current_position": 0,
+      "current_tilt_position": 0,
+      "device_class": "blind",
+      "friendly_name": "Living Room Node Living Blinds",
+      "supported_features": 191
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "fan",
+     "service": "set_percentage",
+     "data": {
+      "entity_id": "fan.living_room_living_room_node_ceiling_fan",
+      "percentage": 33
+     }
+    },
+    "commands": [
+     {
+      "type": "FanCommandRequest",
+      "msg_id": 31,
+      "fields": {
+       "key": 11001,
+       "has_state": true,
+       "state": true,
+       "has_speed_level": true,
+       "speed_level": 1
+      }
+     }
+    ],
+    "entity_state": {
+     "state": "on",
+     "attributes": {
+      "preset_modes": [
+       "Auto",
+       "Sleep",
+       "Breeze"
+      ],
+      "direction": "forward",
+      "oscillating": false,
+      "percentage": 33,
+      "percentage_step": 33.333333333333336,
+      "preset_mode": "",
+      "friendly_name": "Living Room Node Ceiling Fan",
+      "supported_features": 63
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "fan",
+     "service": "increase_speed",
+     "data": {
+      "entity_id": "fan.living_room_living_room_node_ceiling_fan"
+     }
+    },
+    "commands": [
+     {
+      "type": "FanCommandRequest",
+      "msg_id": 31,
+      "fields": {
+       "key": 11001,
+       "has_state": true,
+       "state": true,
+       "has_speed_level": true,
+       "speed_level": 2
+      }
+     }
+    ],
+    "entity_state": {
+     "state": "on",
+     "attributes": {
+      "preset_modes": [
+       "Auto",
+       "Sleep",
+       "Breeze"
+      ],
+      "direction": "forward",
+      "oscillating": false,
+      "percentage": 66,
+      "percentage_step": 33.333333333333336,
+      "preset_mode": "",
+      "friendly_name": "Living Room Node Ceiling Fan",
+      "supported_features": 63
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "fan",
+     "service": "oscillate",
+     "data": {
+      "entity_id": "fan.living_room_living_room_node_ceiling_fan",
+      "oscillating": false
+     }
+    },
+    "commands": [
+     {
+      "type": "FanCommandRequest",
+      "msg_id": 31,
+      "fields": {
+       "key": 11001,
+       "has_oscillating": true
+      }
+     }
+    ],
+    "entity_state": {
+     "state": "on",
+     "attributes": {
+      "preset_modes": [
+       "Auto",
+       "Sleep",
+       "Breeze"
+      ],
+      "direction": "forward",
+      "oscillating": false,
+      "percentage": 66,
+      "percentage_step": 33.333333333333336,
+      "preset_mode": "",
+      "friendly_name": "Living Room Node Ceiling Fan",
+      "supported_features": 63
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "fan",
+     "service": "set_direction",
+     "data": {
+      "entity_id": "fan.living_room_living_room_node_ceiling_fan",
+      "direction": "forward"
+     }
+    },
+    "commands": [
+     {
+      "type": "FanCommandRequest",
+      "msg_id": 31,
+      "fields": {
+       "key": 11001,
+       "has_direction": true
+      }
+     }
+    ],
+    "entity_state": {
+     "state": "on",
+     "attributes": {
+      "preset_modes": [
+       "Auto",
+       "Sleep",
+       "Breeze"
+      ],
+      "direction": "forward",
+      "oscillating": false,
+      "percentage": 66,
+      "percentage_step": 33.333333333333336,
+      "preset_mode": "",
+      "friendly_name": "Living Room Node Ceiling Fan",
+      "supported_features": 63
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "fan",
+     "service": "set_preset_mode",
+     "data": {
+      "entity_id": "fan.living_room_living_room_node_ceiling_fan",
+      "preset_mode": "Sleep"
+     }
+    },
+    "commands": [
+     {
+      "type": "FanCommandRequest",
+      "msg_id": 31,
+      "fields": {
+       "key": 11001,
+       "has_preset_mode": true,
+       "preset_mode": "Sleep"
+      }
+     }
+    ],
+    "entity_state": {
+     "state": "on",
+     "attributes": {
+      "preset_modes": [
+       "Auto",
+       "Sleep",
+       "Breeze"
+      ],
+      "direction": "forward",
+      "oscillating": false,
+      "percentage": 66,
+      "percentage_step": 33.333333333333336,
+      "preset_mode": "Sleep",
+      "friendly_name": "Living Room Node Ceiling Fan",
+      "supported_features": 63
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "fan",
+     "service": "set_percentage",
+     "data": {
+      "entity_id": "fan.living_room_living_room_node_ceiling_fan",
+      "percentage": 0
+     }
+    },
+    "commands": [
+     {
+      "type": "FanCommandRequest",
+      "msg_id": 31,
+      "fields": {
+       "key": 11001,
+       "has_state": true
+      }
+     }
+    ],
+    "entity_state": {
+     "state": "off",
+     "attributes": {
+      "preset_modes": [
+       "Auto",
+       "Sleep",
+       "Breeze"
+      ],
+      "direction": "forward",
+      "oscillating": false,
+      "percentage": 66,
+      "percentage_step": 33.333333333333336,
+      "preset_mode": "",
+      "friendly_name": "Living Room Node Ceiling Fan",
+      "supported_features": 63
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "fan",
+     "service": "turn_on",
+     "data": {
+      "entity_id": "fan.living_room_living_room_node_ceiling_fan",
+      "percentage": 100
+     }
+    },
+    "commands": [
+     {
+      "type": "FanCommandRequest",
+      "msg_id": 31,
+      "fields": {
+       "key": 11001,
+       "has_state": true,
+       "state": true,
+       "has_speed_level": true,
+       "speed_level": 3
+      }
+     }
+    ],
+    "entity_state": {
+     "state": "on",
+     "attributes": {
+      "preset_modes": [
+       "Auto",
+       "Sleep",
+       "Breeze"
+      ],
+      "direction": "forward",
+      "oscillating": false,
+      "percentage": 100,
+      "percentage_step": 33.333333333333336,
+      "preset_mode": "",
+      "friendly_name": "Living Room Node Ceiling Fan",
+      "supported_features": 63
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "fan",
+     "service": "turn_off",
+     "data": {
+      "entity_id": "fan.living_room_living_room_node_ceiling_fan"
+     }
+    },
+    "commands": [
+     {
+      "type": "FanCommandRequest",
+      "msg_id": 31,
+      "fields": {
+       "key": 11001,
+       "has_state": true
+      }
+     }
+    ],
+    "entity_state": {
+     "state": "off",
+     "attributes": {
+      "preset_modes": [
+       "Auto",
+       "Sleep",
+       "Breeze"
+      ],
+      "direction": "forward",
+      "oscillating": false,
+      "percentage": 66,
+      "percentage_step": 33.333333333333336,
+      "preset_mode": "",
+      "friendly_name": "Living Room Node Ceiling Fan",
+      "supported_features": 63
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "lock",
+     "service": "unlock",
+     "data": {
+      "entity_id": "lock.living_room_living_room_node_front_door",
+      "code": "1234"
+     }
+    },
+    "commands": [
+     {
+      "type": "LockCommandRequest",
+      "msg_id": 60,
+      "fields": {
+       "key": 12001,
+       "code": "1234"
+      }
+     }
+    ],
+    "entity_state": {
+     "state": "unlocked",
+     "attributes": {
+      "code_format": "^\\d{4}$",
+      "friendly_name": "Living Room Node Front Door",
+      "supported_features": 1
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "lock",
+     "service": "open",
+     "data": {
+      "entity_id": "lock.living_room_living_room_node_front_door",
+      "code": "1234"
+     }
+    },
+    "commands": [
+     {
+      "type": "LockCommandRequest",
+      "msg_id": 60,
+      "fields": {
+       "key": 12001,
+       "command": "LOCK_OPEN"
+      }
+     }
+    ],
+    "entity_state": {
+     "state": "unlocked",
+     "attributes": {
+      "code_format": "^\\d{4}$",
+      "friendly_name": "Living Room Node Front Door",
+      "supported_features": 1
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "lock",
+     "service": "lock",
+     "data": {
+      "entity_id": "lock.living_room_living_room_node_front_door",
+      "code": "1234"
+     }
+    },
+    "commands": [
+     {
+      "type": "LockCommandRequest",
+      "msg_id": 60,
+      "fields": {
+       "key": 12001,
+       "command": "LOCK_LOCK"
+      }
+     }
+    ],
+    "entity_state": {
+     "state": "locked",
+     "attributes": {
+      "code_format": "^\\d{4}$",
+      "friendly_name": "Living Room Node Front Door",
+      "supported_features": 1
+     }
+    }
    }
   ],
   "after_disconnect": {
@@ -963,6 +1761,42 @@
     "attributes": {
      "device_class": "restart",
      "friendly_name": "Living Room Node Restart"
+    }
+   },
+   "cover.living_room_living_room_node_garage_door": {
+    "state": "unavailable",
+    "attributes": {
+     "assumed_state": true,
+     "device_class": "garage",
+     "friendly_name": "Living Room Node Garage Door",
+     "supported_features": 3
+    }
+   },
+   "cover.living_room_living_room_node_living_blinds": {
+    "state": "unavailable",
+    "attributes": {
+     "device_class": "blind",
+     "friendly_name": "Living Room Node Living Blinds",
+     "supported_features": 191
+    }
+   },
+   "fan.living_room_living_room_node_ceiling_fan": {
+    "state": "unavailable",
+    "attributes": {
+     "preset_modes": [
+      "Auto",
+      "Sleep",
+      "Breeze"
+     ],
+     "friendly_name": "Living Room Node Ceiling Fan",
+     "supported_features": 63
+    }
+   },
+   "fan.living_room_living_room_node_exhaust_fan": {
+    "state": "unavailable",
+    "attributes": {
+     "friendly_name": "Living Room Node Exhaust Fan",
+     "supported_features": 48
     }
    },
    "light.living_room_living_room_node_ceiling_lamp": {
@@ -991,6 +1825,21 @@
      ],
      "friendly_name": "Living Room Node Porch Bulb",
      "supported_features": 8
+    }
+   },
+   "lock.living_room_living_room_node_front_door": {
+    "state": "unavailable",
+    "attributes": {
+     "friendly_name": "Living Room Node Front Door",
+     "supported_features": 1
+    }
+   },
+   "lock.living_room_living_room_node_side_gate": {
+    "state": "unavailable",
+    "attributes": {
+     "assumed_state": true,
+     "friendly_name": "Living Room Node Side Gate",
+     "supported_features": 0
     }
    },
    "number.living_room_living_room_node_brightness_limit": {
@@ -1103,6 +1952,51 @@
      "friendly_name": "Living Room Node Restart"
     }
    },
+   "cover.living_room_living_room_node_garage_door": {
+    "state": "closed",
+    "attributes": {
+     "is_closed": true,
+     "assumed_state": true,
+     "device_class": "garage",
+     "friendly_name": "Living Room Node Garage Door",
+     "supported_features": 3
+    }
+   },
+   "cover.living_room_living_room_node_living_blinds": {
+    "state": "open",
+    "attributes": {
+     "is_closed": false,
+     "current_position": 50,
+     "current_tilt_position": 25,
+     "device_class": "blind",
+     "friendly_name": "Living Room Node Living Blinds",
+     "supported_features": 191
+    }
+   },
+   "fan.living_room_living_room_node_ceiling_fan": {
+    "state": "on",
+    "attributes": {
+     "preset_modes": [
+      "Auto",
+      "Sleep",
+      "Breeze"
+     ],
+     "direction": "forward",
+     "oscillating": false,
+     "percentage": 66,
+     "percentage_step": 33.333333333333336,
+     "preset_mode": "",
+     "friendly_name": "Living Room Node Ceiling Fan",
+     "supported_features": 63
+    }
+   },
+   "fan.living_room_living_room_node_exhaust_fan": {
+    "state": "off",
+    "attributes": {
+     "friendly_name": "Living Room Node Exhaust Fan",
+     "supported_features": 48
+    }
+   },
    "light.living_room_living_room_node_ceiling_lamp": {
     "state": "on",
     "attributes": {
@@ -1147,6 +2041,22 @@
      "color_mode": null,
      "friendly_name": "Living Room Node Porch Bulb",
      "supported_features": 8
+    }
+   },
+   "lock.living_room_living_room_node_front_door": {
+    "state": "locked",
+    "attributes": {
+     "code_format": "^\\d{4}$",
+     "friendly_name": "Living Room Node Front Door",
+     "supported_features": 1
+    }
+   },
+   "lock.living_room_living_room_node_side_gate": {
+    "state": "unknown",
+    "attributes": {
+     "assumed_state": true,
+     "friendly_name": "Living Room Node Side Gate",
+     "supported_features": 0
     }
    },
    "number.living_room_living_room_node_brightness_limit": {

@@ -339,7 +339,7 @@ class FakeESPHomeDevice:
             for st in self.initial_states:
                 self._write_msg(writer, nc, st)
             self.subscribed_event.set()
-        elif mid in (32, 33, 51, 54, 62):  # Commands
+        elif mid in (30, 31, 32, 33, 51, 54, 60, 62):  # Commands
             self.received_commands.append(
                 {
                     "type": cls.__name__,
@@ -348,7 +348,45 @@ class FakeESPHomeDevice:
                 }
             )
             # Echo back updated state as a real ESPHome device does
-            if mid == 33:  # SwitchCommandRequest
+            if mid == 30:  # CoverCommandRequest
+                self._write_msg(
+                    writer,
+                    nc,
+                    api_pb2.CoverStateResponse(
+                        key=msg.key,
+                        device_id=msg.device_id,
+                        position=msg.position if msg.has_position else 0.5,
+                        tilt=msg.tilt if msg.has_tilt else 0.0,
+                        current_operation=0,
+                    ),
+                )
+            elif mid == 31:  # FanCommandRequest
+                self._write_msg(
+                    writer,
+                    nc,
+                    api_pb2.FanStateResponse(
+                        key=msg.key,
+                        device_id=msg.device_id,
+                        state=msg.state if msg.has_state else True,
+                        oscillating=msg.oscillating if msg.has_oscillating else False,
+                        speed=msg.speed if msg.has_speed else 0,
+                        direction=msg.direction if msg.has_direction else 0,
+                        speed_level=msg.speed_level if msg.has_speed_level else 2,
+                        preset_mode=msg.preset_mode if msg.has_preset_mode else "",
+                    ),
+                )
+            elif mid == 60:  # LockCommandRequest
+                lock_state = {0: 2, 1: 1, 2: 7}.get(msg.command, 0)
+                self._write_msg(
+                    writer,
+                    nc,
+                    api_pb2.LockStateResponse(
+                        key=msg.key,
+                        device_id=msg.device_id,
+                        state=lock_state,
+                    ),
+                )
+            elif mid == 33:  # SwitchCommandRequest
                 self._write_msg(
                     writer,
                     nc,
@@ -538,6 +576,62 @@ def sample_device_fixture():
             name="Porch Bulb",
             supported_color_modes=[1],  # ON_OFF
         ),
+        api_pb2.ListEntitiesCoverResponse(
+            object_id="living_blinds",
+            key=10001,
+            name="Living Blinds",
+            device_class="blind",
+            supports_position=True,
+            supports_tilt=True,
+            supports_stop=True,
+            assumed_state=False,
+        ),
+        api_pb2.ListEntitiesCoverResponse(
+            object_id="garage_door",
+            key=10002,
+            name="Garage Door",
+            device_class="garage",
+            supports_position=False,
+            supports_tilt=False,
+            supports_stop=False,
+            assumed_state=True,
+        ),
+        api_pb2.ListEntitiesFanResponse(
+            object_id="ceiling_fan",
+            key=11001,
+            name="Ceiling Fan",
+            supports_oscillation=True,
+            supports_speed=True,
+            supports_direction=True,
+            supported_speed_count=3,
+            supported_preset_modes=["Auto", "Sleep", "Breeze"],
+        ),
+        api_pb2.ListEntitiesFanResponse(
+            object_id="exhaust_fan",
+            key=11002,
+            name="Exhaust Fan",
+            supports_oscillation=False,
+            supports_speed=False,
+            supports_direction=False,
+            supported_speed_count=0,
+        ),
+        api_pb2.ListEntitiesLockResponse(
+            object_id="front_door",
+            key=12001,
+            name="Front Door",
+            supports_open=True,
+            requires_code=True,
+            code_format=r"^\d{4}$",
+            assumed_state=False,
+        ),
+        api_pb2.ListEntitiesLockResponse(
+            object_id="side_gate",
+            key=12002,
+            name="Side Gate",
+            supports_open=False,
+            requires_code=False,
+            assumed_state=True,
+        ),
     ]
     initial_states = [
         api_pb2.SensorStateResponse(key=1001, state=21.3),
@@ -564,6 +658,19 @@ def sample_device_fixture():
             effect="None",
         ),
         api_pb2.LightStateResponse(key=8002, state=False, color_mode=1),
+        api_pb2.CoverStateResponse(key=10001, position=0.5, tilt=0.25, current_operation=0),
+        api_pb2.CoverStateResponse(key=10002, position=0.0, current_operation=0),
+        api_pb2.FanStateResponse(
+            key=11001,
+            state=True,
+            oscillating=False,
+            direction=0,
+            speed_level=2,
+            preset_mode="",
+        ),
+        api_pb2.FanStateResponse(key=11002, state=False),
+        api_pb2.LockStateResponse(key=12001, state=1),  # LOCKED
+        api_pb2.LockStateResponse(key=12002, state=0),  # NONE -> unknown
     ]
     return device_info, entities, initial_states
 
@@ -754,12 +861,34 @@ async def run_device_scenarios():
                         effect="None",
                     )
                 )
+                fake.push_message(
+                    api_pb2.CoverStateResponse(
+                        key=10001, position=0.0, tilt=0.0, current_operation=2
+                    )
+                )
+                fake.push_message(
+                    api_pb2.CoverStateResponse(
+                        key=10002, position=1.0, current_operation=1
+                    )
+                )
+                fake.push_message(
+                    api_pb2.FanStateResponse(
+                        key=11001,
+                        state=True,
+                        oscillating=True,
+                        direction=1,
+                        speed_level=3,
+                        preset_mode="Breeze",
+                    )
+                )
+                fake.push_message(api_pb2.LockStateResponse(key=12001, state=3))  # JAMMED
+                fake.push_message(api_pb2.LockStateResponse(key=12002, state=4))  # LOCKING
                 await fake.flush()
                 await asyncio.sleep(0.2)
                 await hass.async_block_till_done()
                 after_updates = snapshot_states(hass, entry.entry_id)
 
-                # Step 3: Call services across switch, button, number, select, light
+                # Step 3: Call services across switch, button, number, select, light, cover, fan, lock
                 service_calls = [
                     ("switch", "turn_on", {"entity_id": "switch.living_room_living_room_node_relay"}),
                     ("switch", "toggle", {"entity_id": "switch.living_room_living_room_node_relay"}),
@@ -800,6 +929,129 @@ async def run_device_scenarios():
                         {
                             "entity_id": "light.living_room_living_room_node_porch_bulb",
                             "flash": "short",
+                        },
+                    ),
+                    (
+                        "cover",
+                        "open_cover",
+                        {"entity_id": "cover.living_room_living_room_node_living_blinds"},
+                    ),
+                    (
+                        "cover",
+                        "set_cover_position",
+                        {
+                            "entity_id": "cover.living_room_living_room_node_living_blinds",
+                            "position": 40,
+                        },
+                    ),
+                    (
+                        "cover",
+                        "set_cover_tilt_position",
+                        {
+                            "entity_id": "cover.living_room_living_room_node_living_blinds",
+                            "tilt_position": 75,
+                        },
+                    ),
+                    (
+                        "cover",
+                        "open_cover_tilt",
+                        {"entity_id": "cover.living_room_living_room_node_living_blinds"},
+                    ),
+                    (
+                        "cover",
+                        "close_cover_tilt",
+                        {"entity_id": "cover.living_room_living_room_node_living_blinds"},
+                    ),
+                    (
+                        "cover",
+                        "stop_cover",
+                        {"entity_id": "cover.living_room_living_room_node_living_blinds"},
+                    ),
+                    (
+                        "cover",
+                        "close_cover",
+                        {"entity_id": "cover.living_room_living_room_node_living_blinds"},
+                    ),
+                    (
+                        "fan",
+                        "set_percentage",
+                        {
+                            "entity_id": "fan.living_room_living_room_node_ceiling_fan",
+                            "percentage": 33,
+                        },
+                    ),
+                    (
+                        "fan",
+                        "increase_speed",
+                        {"entity_id": "fan.living_room_living_room_node_ceiling_fan"},
+                    ),
+                    (
+                        "fan",
+                        "oscillate",
+                        {
+                            "entity_id": "fan.living_room_living_room_node_ceiling_fan",
+                            "oscillating": False,
+                        },
+                    ),
+                    (
+                        "fan",
+                        "set_direction",
+                        {
+                            "entity_id": "fan.living_room_living_room_node_ceiling_fan",
+                            "direction": "forward",
+                        },
+                    ),
+                    (
+                        "fan",
+                        "set_preset_mode",
+                        {
+                            "entity_id": "fan.living_room_living_room_node_ceiling_fan",
+                            "preset_mode": "Sleep",
+                        },
+                    ),
+                    (
+                        "fan",
+                        "set_percentage",
+                        {
+                            "entity_id": "fan.living_room_living_room_node_ceiling_fan",
+                            "percentage": 0,
+                        },
+                    ),
+                    (
+                        "fan",
+                        "turn_on",
+                        {
+                            "entity_id": "fan.living_room_living_room_node_ceiling_fan",
+                            "percentage": 100,
+                        },
+                    ),
+                    (
+                        "fan",
+                        "turn_off",
+                        {"entity_id": "fan.living_room_living_room_node_ceiling_fan"},
+                    ),
+                    (
+                        "lock",
+                        "unlock",
+                        {
+                            "entity_id": "lock.living_room_living_room_node_front_door",
+                            "code": "1234",
+                        },
+                    ),
+                    (
+                        "lock",
+                        "open",
+                        {
+                            "entity_id": "lock.living_room_living_room_node_front_door",
+                            "code": "1234",
+                        },
+                    ),
+                    (
+                        "lock",
+                        "lock",
+                        {
+                            "entity_id": "lock.living_room_living_room_node_front_door",
+                            "code": "1234",
                         },
                     ),
                 ]
