@@ -113,6 +113,8 @@ the connection and removes its entities without a restart.
 - **Binary sensors:** contact, motion, connectivity, and status binary sensors
   (`is_status_binary_sensor` stays available and reports `off` while the device
   is disconnected, while other entities go `unavailable`).
+- **Events** show the last occurrence and its type. When a node reconnects,
+  its event entities show the same timestamp until the next event arrives.
 - **Switches and buttons:** `switch.turn_on`/`turn_off`/`toggle` (including
   `assumed_state`) and `button.press` (restoring last press timestamp).
 - **Numbers and selects:** `number.set_value` (min, max, step, mode, unit) and
@@ -129,7 +131,7 @@ the connection and removes its entities without a restart.
   open (when `supports_open` is set), `assumed_state`, and `locked`/`unlocked`/
   `locking`/`unlocking`/`jammed`/`unknown` states.
 
-Not yet: `climate`, `media_player`, `valve`, `event`, `update`, `text`,
+Not yet: `climate`, `media_player`, `valve`, `update`, `text`,
 `date`/`time`/`datetime`, `alarm_control_panel`, and `camera` entities;
 ESPHome user-defined actions/services and Home Assistant event calls;
 Bluetooth proxy and Assist voice satellite; zeroconf/DHCP discovery; reauth,
@@ -374,7 +376,7 @@ settings, the same birth and will messages on `homeassistant/status`, and
 reconnects 10 s after the broker goes away. Entities are unavailable while
 the broker is gone.
 
-- **Discovery:** `sensor`, `binary_sensor`, `button`, `scene`, `select`,
+- **Discovery:** `sensor`, `binary_sensor`, `event`, `button`, `scene`, `select`,
   `number`, `lock`, `cover`, `fan`, `switch` and `light` entities
   that devices announce on the discovery topic (`homeassistant/...` by
   default), one entity per message or several in one device message.
@@ -423,6 +425,11 @@ the broker is gone.
   published to the command topic (with a command template, QoS and
   retain), and optimistic switches (no state topic, or `optimistic`) that
   take the state they were sent and keep it across a restart.
+- **Events** accept a JSON object such as `{"event_type":"hold","key":2}`
+  on the state topic, optionally through a value template. Declare the
+  allowed types in `event_types`. Each live event sets the UTC timestamp
+  and replaces the previous event attributes. Retained messages replayed
+  on subscription are ignored. A restart restores the last occurrence.
 - **Buttons and scenes** record the time of the last `button.press` or
   `scene.turn_on` and publish to the command topic. Buttons send
   `payload_press` (default `PRESS`) through an optional command template.
@@ -528,7 +535,7 @@ shows how.
 | `remote` | `turn_on`, `turn_off`, `toggle`, `send_command`, `learn_command`, `delete_command` |
 | `weather` | `weather.get_forecasts` |
 | `notify` | `notify.send_message` (shared across `mobile_app` and plugins) |
-| `sensor`, `binary_sensor`, `device_tracker` | None. These types are states only |
+| `sensor`, `binary_sensor`, `event`, `device_tracker` | None. These types are states only |
 
 ## Planned
 
@@ -547,8 +554,8 @@ New integrations and features:
 
 | Planned | What it brings |
 |---|---|
-| MQTT, what remains | Cover position and tilt, advanced fan controls, climate, vacuum and other discovery types, and `basic`/`template` lights, so all of Zigbee2MQTT's devices; MQTT triggers, custom CA uploads in the UI, client certificates, changing the broker's settings from the UI |
-| ESPHome, what remains | `climate`, `cover`, `fan`, `lock`, `media_player` and other entity types; user-defined services/events; Bluetooth proxy; Assist; reauth/reconfigure |
+| MQTT, what remains | Climate, vacuum and other discovery types, and `basic`/`template` lights, so all of Zigbee2MQTT's devices; MQTT triggers, custom CA uploads in the UI, client certificates, changing the broker's settings from the UI |
+| ESPHome, what remains | `climate`, `media_player` and other entity types; user-defined services/events; Bluetooth proxy; Assist; reauth/reconfigure |
 | Helpers (`input_*`, `template`) | Toggles, numbers, and template entities |
 | To-do lists (`todo`) | Shopping and to-do lists |
 | Text-to-speech | Spoken announcements |

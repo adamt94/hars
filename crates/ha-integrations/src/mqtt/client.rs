@@ -368,8 +368,8 @@ impl SubscriptionIds {
 }
 
 /// An entity's value.
-#[derive(Debug, Clone, PartialEq)]
 enum Native {
+    Event(crate::event::LastEvent),
     LastAction(Option<SmolStr>, Recent),
     Select(Option<SmolStr>),
     Number(Option<Reading>),
@@ -2172,6 +2172,11 @@ impl Client {
                 owners.push(sub.owner);
             }
         }
+        if retain {
+            // MqttEvent._event_received ignores replay before rendering. Other
+            // callbacks (including availability on this topic) still run.
+            owners.retain(|o| !matches!(o, Owner::State(e) if self.ent(*e).is_some_and(|ent| ent.cfg.domain == Domain::Event)));
+        }
         if owners.is_empty() {
             self.scratch = owners;
             return;
@@ -2356,7 +2361,8 @@ impl Client {
             return;
         };
         let force = ent.cfg.force_update;
-        let default = ent.cfg.domain == Domain::Sensor && matches!(owner, Owner::State(_));
+        let default = matches!(ent.cfg.domain, Domain::Sensor | Domain::Event)
+            && matches!(owner, Owner::State(_));
         // A state message makes an `expire_after` value fresh before its
         // template is rendered.
         let mut changed = matches!(owner, Owner::State(_)) && self.fresh(e);
@@ -2508,6 +2514,32 @@ impl Client {
             true
         }
         match &ent.cfg.platform {
+            Platform::Event { types, .. } => {
+                if matches!(value, "" | "None" | "{}") {
+                    return false;
+                }
+                let Ok(mut attrs) = serde_json::from_str::<Map<String, Value>>(value) else {
+                    tracing::warn!("No valid JSON event payload detected on topic {topic}");
+                    return false;
+                };
+                let Some(kind) = attrs.remove("event_type") else {
+                    tracing::warn!("Missing event_type on topic {topic}");
+                    return false;
+                };
+                let Native::Event(last) = &mut ent.native else {
+                    return false;
+                };
+                if !last.trigger(
+                    &self.hass,
+                    types,
+                    &ha_core::py::str_json(&kind),
+                    Some(attrs),
+                ) {
+                    tracing::warn!("Invalid event type for {} on topic {topic}", ent.entity_id);
+                    return false;
+                }
+                true
+            }
             Platform::Sensor {
                 device_class,
                 state_class,
@@ -2625,7 +2657,7 @@ impl Client {
                     );
                     return false;
                 };
-                let changed = ent.native != Native::Binary(on);
+                let changed = !matches!(ent.native, Native::Binary(old) if old == on);
                 ent.native = Native::Binary(on);
                 let off_delay = *off_delay;
                 let old = ent.off_timer.take();
@@ -2691,7 +2723,7 @@ impl Client {
             // `_state_message_received`: a payload the map doesn't have is ignored.
             Platform::Switch { .. } => match platforms::switch_value(&ent.cfg.platform, value) {
                 Some(on) => {
-                    let changed = ent.native != Native::Switch(on);
+                    let changed = !matches!(ent.native, Native::Switch(old) if old == on);
                     ent.native = Native::Switch(on);
                     changed
                 }
@@ -2809,6 +2841,7 @@ impl Client {
             Native::Binary(on) | Native::Switch(on) => *on,
             Native::Light(n) => n.on,
             Native::Actuator(_)
+            | Native::Event(_)
             | Native::Sensor(_)
             | Native::Select(_)
             | Native::Number(_)
@@ -2816,6 +2849,7 @@ impl Client {
         };
         let state = match (available, &ent.native) {
             (false, _) => Ok("unavailable".to_owned()),
+            (true, Native::Event(last)) => Ok(last.state()),
             (true, Native::LastAction(at, _)) => Ok(at.as_deref().unwrap_or("unknown").to_owned()),
             (true, Native::Actuator(s)) => Ok(s.name().to_owned()),
             (true, Native::Select(current)) => {
@@ -2864,6 +2898,9 @@ impl Client {
             Some((caps, s)) => crate::light::attributes(caps, s, available),
             None => ent.cfg.capabilities().unwrap_or_default(),
         };
+        if available && let Native::Event(last) = &ent.native {
+            last.attributes(&mut a);
+        }
         if available && let Some(attrs) = &ent.attrs {
             for (k, v) in attrs {
                 a.insert(k.clone(), v.clone());
@@ -3127,6 +3164,9 @@ impl Client {
             return;
         }
         let native = match (cfg.domain, cfg.light()) {
+            (Domain::Event, _) => {
+                Native::Event(crate::event::LastEvent::register(&self.hass, &entity_id))
+            }
             (Domain::Sensor, _) => Native::Sensor(None),
             (Domain::BinarySensor, _) => Native::Binary(None),
             (Domain::Button | Domain::Scene, _) => Native::LastAction(
@@ -3455,7 +3495,7 @@ impl Client {
     /// An entity leaves its component, and its state is kept for
     /// restore (`async_restore_entity_removed`): before the state goes.
     fn release(&self, ent: &Ent) {
-        if !ent.cfg.domain.commands() {
+        if !ent.cfg.domain.commands() && ent.cfg.domain != Domain::Event {
             return;
         }
         if ent.handle.is_some() {

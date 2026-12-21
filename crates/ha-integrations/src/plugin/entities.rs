@@ -74,7 +74,13 @@ struct RegisteredEntity {
     base_attrs: Attributes,
 }
 
+struct PluginEvent {
+    types: Vec<String>,
+    last: crate::event::LastEvent,
+}
+
 enum EntityHandle {
+    Event(Box<PluginEvent>),
     Switch(Arc<PluginSwitch>),
     Light(Arc<PluginLight>),
     Button(Arc<PluginButton>),
@@ -197,6 +203,23 @@ impl PluginEntityStore {
     /// holds `self.entries` across registry + adapter registration so
     /// deactivation strictly serializes with in-flight notifications.
     pub fn upsert_entity(&self, params: EntityUpsertParams) -> Result<String, String> {
+        if params.domain == "event" {
+            if params.event_types.as_ref().is_none_or(|types| {
+                types.is_empty()
+                    || types
+                        .iter()
+                        .any(|t| matches!(t.as_str(), "unknown" | "unavailable"))
+            }) {
+                return Err(
+                    "event entities require event_types distinct from availability states".into(),
+                );
+            }
+            if let Some(dc) = params.device_class.as_deref()
+                && !crate::event::DEVICE_CLASSES.contains(&dc)
+            {
+                return Err(format!("invalid event device class {dc}"));
+            }
+        }
         if !self.domains.contains(&params.domain) {
             return Err(format!(
                 "plugin {:?} is not permitted to create {:?} entities",
@@ -396,6 +419,9 @@ impl PluginEntityStore {
                     patch.capabilities = Some(Some(json!({
                         "fan_speed_list": fan_speeds,
                     })));
+                } else if params.domain == "event" {
+                    patch.capabilities = Some(Some(json!({"event_types": params.event_types})));
+                    patch.original_device_class = Some(params.device_class.clone());
                 } else if params.domain == "select" {
                     let options = params.options.clone().unwrap_or_default();
                     patch.capabilities = Some(Some(json!({
@@ -587,6 +613,12 @@ impl PluginEntityStore {
         // so metadata re-upserts do not reset availability/toggle/position
         // before the next `state.set` arrives.
         let prev_handle = entry.entities.remove(&params.unique_id).map(|old| {
+            if matches!(old.handle, EntityHandle::Event(_))
+                && (disabled || old.entity_id != entity_id)
+            {
+                self.deactivate_entity(&old, self.components.hass());
+                return EntityHandle::Disabled;
+            }
             self.unregister_adapter(&old);
             old.handle
         });
@@ -600,6 +632,16 @@ impl PluginEntityStore {
             EntityHandle::Disabled
         } else {
             match params.domain.as_str() {
+                "event" => {
+                    let last = match prev_handle {
+                        Some(EntityHandle::Event(old)) => old.last,
+                        _ => crate::event::LastEvent::register(self.components.hass(), &entity_id),
+                    };
+                    EntityHandle::Event(Box::new(PluginEvent {
+                        types: params.event_types.unwrap_or_default(),
+                        last,
+                    }))
+                }
                 "switch" => {
                     let prev = match &prev_handle {
                         Some(EntityHandle::Switch(old)) => {
@@ -997,14 +1039,14 @@ impl PluginEntityStore {
             attributes: Map<String, Value>,
         }
         let params = Update { state, attributes };
-        let entries = self.entries.lock();
-        let entry = entries.get(entry_id).ok_or_else(|| {
+        let mut entries = self.entries.lock();
+        let entry = entries.get_mut(entry_id).ok_or_else(|| {
             format!(
                 "entry {:?} is not active for plugin {:?}",
                 entry_id, self.domain
             )
         })?;
-        let reg = entry.entities.get(unique_id).ok_or_else(|| {
+        let reg = entry.entities.get_mut(unique_id).ok_or_else(|| {
             format!(
                 "unknown entity unique_id {:?} for entry {:?}",
                 unique_id, entry_id
@@ -1012,6 +1054,34 @@ impl PluginEntityStore {
         })?;
         let available = params.state != "unavailable";
         let mut merged = reg.base_attrs.clone();
+        if let EntityHandle::Event(event) = &mut reg.handle {
+            // A plugin reports an occurrence by type. An availability update
+            // can reveal the previous occurrence but must never generate one.
+            let hass = self.components.hass();
+            let mut payload = params.attributes;
+            payload.retain(|k, _| {
+                !matches!(
+                    k.as_str(),
+                    "event_type" | "event_types" | "device_class" | "friendly_name" | "icon"
+                )
+            });
+            let state = if available {
+                if params.state != "unknown"
+                    && !event
+                        .last
+                        .trigger(hass, &event.types, &params.state, Some(payload))
+                {
+                    return Err(format!("undeclared event type {}", params.state));
+                }
+                event.last.attributes(&mut merged);
+                event.last.state()
+            } else {
+                params.state
+            };
+            merged.insert("event_types".into(), json!(event.types));
+            hass.set_state(reg.entity_id.clone(), state, merged);
+            return Ok(());
+        }
         for (k, v) in &params.attributes {
             merged.insert(k.clone(), v.clone());
         }
@@ -1488,6 +1558,7 @@ impl PluginEntityStore {
                     .set_state(reg.entity_id.clone(), state_str, merged);
                 return Ok(());
             }
+            EntityHandle::Event(_) => unreachable!("handled above"),
             EntityHandle::Passive => {}
             EntityHandle::Disabled => return Ok(()),
         }
@@ -1630,6 +1701,9 @@ impl PluginEntityStore {
                         hass.set_state(reg.entity_id.clone(), "unavailable", attrs);
                         continue;
                     }
+                    EntityHandle::Event(event) => {
+                        attrs.insert("event_types".into(), json!(event.types));
+                    }
                     EntityHandle::Passive | EntityHandle::Disabled => {}
                 }
                 hass.set_state(reg.entity_id.clone(), "unavailable", attrs);
@@ -1654,6 +1728,9 @@ impl PluginEntityStore {
     fn deactivate_entity(&self, reg: &RegisteredEntity, hass: &ha_core::Hass) {
         if let EntityHandle::Notify(n) = &reg.handle {
             n.state.lock().active = false;
+            hass.restore().unregister(hass, reg.entity_id.as_str());
+        }
+        if matches!(reg.handle, EntityHandle::Event(_)) {
             hass.restore().unregister(hass, reg.entity_id.as_str());
         }
         self.unregister_adapter(reg);

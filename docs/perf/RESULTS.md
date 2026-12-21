@@ -877,3 +877,16 @@ On macOS arm64, `cargo build --release --locked -p ha-server` produced
 `fan` and `lock` entity platforms (+16,624 bytes). All three platforms share
 the existing per-device ESPHome session, command channel and keepalive loop:
 no new dependency, task, timer, socket or polling loop is added.
+
+### MQTT, ESPHome and plugin event entities, 2026-12-21
+
+On macOS arm64, `cargo build --release --locked` produced 11,512,800 bytes
+on `7ed3b64` and 11,529,376 bytes with event entities (+16,576 bytes).
+Each source uses its existing connection. The last occurrence uses the
+existing restore writer. No new dependencies, tasks, sockets or timers.
+
+`cargo test --locked -p ha-integrations --test mqtt_allocations -- --nocapture`
+reported 10, 14, 15, 10, 11, 12, 10 and 17 allocations respectively for
+sensor, select, number, lock, cover, cover position, fan and fan percentage
+(10,000 unchanged reports and one changed report each). These are the
+existing stateful platforms. Repeated live events update the timestamp.

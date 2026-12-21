@@ -256,6 +256,13 @@ pub fn setup_entity(
             None,
             None,
         ),
+        EntityInfo::Event(s) => (
+            crate::event::DEVICE_CLASSES
+                .contains(&s.device_class.as_str())
+                .then(|| s.device_class.clone()),
+            None,
+            None,
+        ),
         EntityInfo::Button(s) => (
             (!s.device_class.is_empty()).then(|| s.device_class.clone()),
             None,
@@ -289,6 +296,10 @@ pub fn setup_entity(
         pref_disable_new,
         ..Default::default()
     };
+
+    if let EntityInfo::Event(s) = info {
+        patch.capabilities = Some(Some(json!({"event_types": s.event_types})));
+    }
 
     // Keep temperature unit options on unit-system change (`sensor.private`).
     if let EntityInfo::Sensor(s) = info

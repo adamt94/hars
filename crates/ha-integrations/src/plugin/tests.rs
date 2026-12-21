@@ -186,6 +186,7 @@ fn write_mock_plugin(plugins_dir: &Path, domain: &str) -> PathBuf {
                 "light".into(),
                 "button".into(),
                 "sensor".into(),
+                "event".into(),
             ],
             config_entry_version: 1,
         },
@@ -3940,4 +3941,73 @@ async fn climate_and_notify_round1_regressions() {
     );
 
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test(start_paused = true)]
+async fn plugin_events_preserve_last_occurrence_across_availability_and_upserts() {
+    let dir = temp_dir("plugin-event");
+    let installed = InstalledPlugin::load(&write_mock_plugin(&dir, "keypad")).unwrap();
+    let hass = Hass::with_clock(
+        ha_core::SimulatedClock::new("2026-06-01T11:00:00.012345Z".parse().unwrap()).clock(),
+    );
+    let registry = Registry::in_memory(&hass, Registries::default());
+    let store = entities::PluginEntityStore::new(
+        Arc::new(installed),
+        Components::new(&hass, registry.clone(), Profiles::default()),
+        Arc::new(|_| panic!("passive entity")),
+    );
+    store.activate_entry("entry");
+    let mut params = protocol::EntityUpsertParams {
+        entry_id: "entry".into(),
+        unique_id: "key".into(),
+        domain: "event".into(),
+        name: Some("Keypad".into()),
+        device_class: Some("button".into()),
+        ..Default::default()
+    };
+    assert!(store.upsert_entity(params.clone()).is_err());
+    params.event_types = Some(vec!["press".into(), "hold".into()]);
+    let id = ha_core::EntityId::parse(&store.upsert_entity(params.clone()).unwrap()).unwrap();
+    let report = |kind: &str, attrs: Value| {
+        store.publish(
+            "entry",
+            "key",
+            kind.into(),
+            attrs.as_object().unwrap().clone(),
+        )
+    };
+    report("hold", json!({"key": 2, "event_type": "invalid"})).unwrap();
+    let last = hass.states().get(&id).unwrap();
+    let vector: Value =
+        serde_json::from_str(include_str!("../esphome/vectors/device.json")).unwrap();
+    let expected =
+        &vector["plaintext_device"]["after_updates"]["event.study_desk_sub_keypad"]["attributes"];
+    assert_eq!(last.attributes["event_type"], expected["event_type"]);
+    assert_eq!(last.attributes["event_types"], expected["event_types"]);
+    assert_eq!(
+        registry.snapshot().entities[0]
+            .capabilities
+            .as_ref()
+            .unwrap()
+            .value()["event_types"],
+        expected["event_types"]
+    );
+    assert_eq!(last.attributes["key"], 2);
+    assert!(report("bad", json!({})).is_err());
+    store.mark_all_unavailable();
+    assert_eq!(hass.states().get(&id).unwrap().state, "unavailable");
+    tokio::time::advance(std::time::Duration::from_secs(1)).await;
+    store.upsert_entity(params).unwrap();
+    report("unknown", json!({})).unwrap();
+    let back = hass.states().get(&id).unwrap();
+    assert_eq!(back.state, last.state);
+    assert_eq!(back.attributes, last.attributes);
+    report("press", json!({})).unwrap();
+    let next = hass.states().get(&id).unwrap();
+    assert_ne!(next.state, last.state);
+    assert!(!next.attributes.contains_key("key"));
+    store.deactivate_entry("entry");
+    assert!(hass.states().get(&id).is_none());
+    assert!(hass.restore().extra_data_now(id.as_str()).is_none());
+    std::fs::remove_dir_all(dir).unwrap();
 }

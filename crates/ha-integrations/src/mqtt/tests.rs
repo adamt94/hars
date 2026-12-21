@@ -635,6 +635,7 @@ fn changed(
             s.entity_id.domain(),
             "sensor"
                 | "binary_sensor"
+                | "event"
                 | "switch"
                 | "light"
                 | "button"
@@ -666,11 +667,14 @@ fn changed(
                     continue;
                 }
                 let mut v = json!({"state": new.state.as_str(), "attributes": new.attributes});
-                if matches!(new.entity_id.domain(), "button" | "scene")
+                if matches!(new.entity_id.domain(), "button" | "scene" | "event")
                     && !matches!(new.state.as_str(), "unknown" | "unavailable")
                 {
                     assert!(new.state.ends_with("+00:00"));
                     let at = new.state.parse::<jiff::Timestamp>().unwrap();
+                    if new.entity_id.domain() == "event" {
+                        assert_eq!(new.state.len(), "2026-06-01T11:00:00.012+00:00".len());
+                    }
                     let next = timestamps.len();
                     let index = timestamps.entry(at).or_insert(next);
                     v["state"] = json!(format!("<utc-{index}>"));
@@ -694,6 +698,7 @@ fn vector(name: &str) -> Value {
         "v311" => include_str!("vectors/v311.json"),
         "actuators" => include_str!("vectors/actuators.json"),
         "cover_position" => include_str!("vectors/cover_position.json"),
+        "events" => include_str!("vectors/events.json"),
         "fan_controls" => include_str!("vectors/fan_controls.json"),
         "controls" => include_str!("vectors/controls.json"),
         "actions" => include_str!("vectors/actions.json"),
@@ -922,6 +927,10 @@ async fn replay(name: &str) -> Replayed {
                     expected,
                     "{what}: context"
                 );
+            }
+            if let Some(expected) = step.get("unrecorded") {
+                let unrecorded = hass.unrecorded(&EntityId::parse(id).unwrap());
+                assert_eq!(json!(unrecorded.domain), *expected, "{what}: history");
             }
             if let Some(extra) = step.get("extra") {
                 assert_eq!(
@@ -2703,4 +2712,10 @@ async fn the_connection_test_connects_as_paho() {
     );
     let (_, connect) = probe(&[0x20, 2, 0, 0], packet::Version::V311, Some("")).await;
     assert_eq!(&connect[connect.len() - 2..], b"\x00\x00");
+}
+
+#[tokio::test(start_paused = true)]
+async fn events_match_ha() {
+    let r = replay("events").await;
+    check_rows("events", &r);
 }

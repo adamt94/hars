@@ -1,5 +1,5 @@
 //! Runtime ESPHome entities for one device connection, mirroring
-//! `components/esphome/{entity,sensor,binary_sensor,switch,button,number,select,light,cover,fan,lock}.py`.
+//! `components/esphome/{entity,sensor,binary_sensor,switch,button,number,select,light,cover,fan,lock,event}.py`.
 
 use super::client::Command;
 use super::proto::{self, DeviceInfoResponse, EntityInfo, EntityState};
@@ -32,6 +32,7 @@ enum PlatformKey {
     BinarySensor(u32, u32),
     Switch(u32, u32),
     Button(u32, u32),
+    Event(u32, u32),
     Number(u32, u32),
     Select(u32, u32),
     Light(u32, u32),
@@ -48,6 +49,7 @@ impl PlatformKey {
             | (TextSensor(d1, k1), TextSensor(d2, k2))
             | (BinarySensor(d1, k1), BinarySensor(d2, k2))
             | (Switch(d1, k1), Switch(d2, k2))
+            | (Event(d1, k1), Event(d2, k2))
             | (Button(d1, k1), Button(d2, k2))
             | (Number(d1, k1), Number(d2, k2))
             | (Select(d1, k1), Select(d2, k2))
@@ -110,6 +112,34 @@ struct EntityMeta {
     entity_id: EntityId,
     friendly_name: String,
     icon: Option<String>,
+}
+
+struct EventEntry {
+    meta: EntityMeta,
+    types: Vec<String>,
+    device_class: Option<String>,
+    last: crate::event::LastEvent,
+}
+
+impl EventEntry {
+    fn write(&self, hass: &Hass, available: bool) {
+        let mut a = Attributes::new();
+        a.insert("event_types".into(), json!(self.types));
+        if let Some(class) = &self.device_class {
+            a.insert("device_class".into(), json!(class));
+        }
+        if let Some(icon) = &self.meta.icon {
+            a.insert("icon".into(), json!(icon));
+        }
+        a.insert("friendly_name".into(), json!(self.meta.friendly_name));
+        let state = if available {
+            self.last.attributes(&mut a);
+            self.last.state()
+        } else {
+            "unavailable".into()
+        };
+        hass.set_state(self.meta.entity_id.clone(), state, a);
+    }
 }
 
 struct SensorEntry {
@@ -1186,6 +1216,7 @@ enum ActiveEntity {
     BinarySensor(BinarySensorEntry),
     Switch(Arc<SwitchHandle>),
     Button(Arc<ButtonHandle>),
+    Event(EventEntry),
     Number(Arc<NumberHandle>),
     Select(Arc<SelectHandle>),
     Light(Arc<LightHandle>),
@@ -1201,6 +1232,7 @@ impl ActiveEntity {
             Self::TextSensor(e) => &e.meta.entity_id,
             Self::BinarySensor(e) => &e.meta.entity_id,
             Self::Switch(e) => &e.entity_id,
+            Self::Event(e) => &e.meta.entity_id,
             Self::Button(e) => &e.entity_id,
             Self::Number(e) => &e.entity_id,
             Self::Select(e) => &e.entity_id,
@@ -1354,11 +1386,11 @@ impl NodeEntities {
                 None
             };
 
-            if let Some(old) = moved_old {
+            if let Some(old) = &moved_old {
                 let keep_state = row.as_ref().is_some_and(|r| {
                     r.disabled_by.is_none() && r.entity_id == old.entity_id().as_str()
                 });
-                self.unregister_entity(&old, !keep_state);
+                self.unregister_entity(old, !keep_state);
             }
 
             if row.as_ref().is_some_and(|r| r.disabled_by.is_some()) {
@@ -1380,15 +1412,29 @@ impl NodeEntities {
                 _ => None,
             };
 
-            if let Some(old) = prev_entities.remove(&pkey) {
-                self.unregister_entity(&old, old.entity_id() != &meta.entity_id);
+            let previous = prev_entities.remove(&pkey);
+            if let Some(old) = &previous {
+                self.unregister_entity(old, old.entity_id() != &meta.entity_id);
             }
+            // On reconnect an event goes straight back to its last timestamp
+            // without waiting for (or synthesising) a new occurrence.
+            let previous_event = match previous.or(moved_old) {
+                Some(ActiveEntity::Event(e)) if e.meta.entity_id == meta.entity_id => Some(e.last),
+                _ => None,
+            };
 
-            let active =
-                self.make_entity(info, meta, row.as_deref(), api_version, prev_button_press);
+            let active = self.make_entity(
+                info,
+                meta,
+                row.as_deref(),
+                api_version,
+                prev_button_press,
+                previous_event,
+            );
             self.register_entity(&active);
-            // Status binary sensors and buttons write their available state immediately.
+            // Status binary sensors, events and buttons write their available state immediately.
             match &active {
+                ActiveEntity::Event(e) => e.write(&self.hass, true),
                 ActiveEntity::BinarySensor(bs) if bs.info.is_status_binary_sensor => {
                     self.write_binary_sensor(bs);
                 }
@@ -1414,6 +1460,7 @@ impl NodeEntities {
                 "binary_sensor",
                 "switch",
                 "button",
+                "event",
                 "number",
                 "select",
                 "light",
@@ -1459,6 +1506,7 @@ impl NodeEntities {
                     e.last = None;
                     write_sensor(&self.hass, e, false);
                 }
+                ActiveEntity::Event(e) => e.write(&self.hass, false),
                 ActiveEntity::TextSensor(e) => {
                     e.last = None;
                     write_text_sensor(&self.hass, e, false);
@@ -1505,6 +1553,15 @@ impl NodeEntities {
     /// Apply one incoming entity state update from the device.
     pub fn on_state(&mut self, state: EntityState) {
         match state {
+            EntityState::Event(st) => {
+                if let Some(ActiveEntity::Event(e)) = self
+                    .entities
+                    .get_mut(&PlatformKey::Event(st.device_id, st.key))
+                    && e.last.trigger(&self.hass, &e.types, &st.event_type, None)
+                {
+                    e.write(&self.hass, true);
+                }
+            }
             EntityState::Sensor(st) => {
                 if let Some(ActiveEntity::Sensor(e)) = self
                     .entities
@@ -1660,6 +1717,7 @@ impl NodeEntities {
         row: Option<&ha_registry::Entity>,
         api_version: (u32, u32),
         prev_button_press: Option<String>,
+        previous_event: Option<crate::event::LastEvent>,
     ) -> ActiveEntity {
         match info {
             EntityInfo::Sensor(s) => {
@@ -1702,6 +1760,16 @@ impl NodeEntities {
                 is_on: AtomicBool::new(false),
                 has_state: AtomicBool::new(false),
             })),
+            EntityInfo::Event(s) => ActiveEntity::Event(EventEntry {
+                last: previous_event.unwrap_or_else(|| {
+                    crate::event::LastEvent::register(&self.hass, &meta.entity_id)
+                }),
+                types: s.event_types,
+                device_class: crate::event::DEVICE_CLASSES
+                    .contains(&s.device_class.as_str())
+                    .then_some(s.device_class),
+                meta,
+            }),
             EntityInfo::Button(s) => {
                 let restored = prev_button_press
                     .or_else(|| crate::button::restore(&self.hass, &meta.entity_id));
@@ -1775,7 +1843,8 @@ impl NodeEntities {
             ActiveEntity::Cover(c) => self.components.covers().add(c.clone()),
             ActiveEntity::Fan(f) => self.components.fans().add(f.clone()),
             ActiveEntity::Lock(l) => self.components.locks().add(l.clone()),
-            ActiveEntity::Sensor(_)
+            ActiveEntity::Event(_)
+            | ActiveEntity::Sensor(_)
             | ActiveEntity::TextSensor(_)
             | ActiveEntity::BinarySensor(_) => {}
         }
@@ -1791,11 +1860,17 @@ impl NodeEntities {
             ActiveEntity::Cover(c) => self.components.covers().remove(&c.entity_id),
             ActiveEntity::Fan(f) => self.components.fans().remove(&f.entity_id),
             ActiveEntity::Lock(l) => self.components.locks().remove(&l.entity_id),
-            ActiveEntity::Sensor(_)
+            ActiveEntity::Event(_)
+            | ActiveEntity::Sensor(_)
             | ActiveEntity::TextSensor(_)
             | ActiveEntity::BinarySensor(_) => {}
         }
         if remove_state {
+            if let ActiveEntity::Event(e) = ent {
+                self.hass
+                    .restore()
+                    .unregister(&self.hass, e.meta.entity_id.as_str());
+            }
             self.hass.remove_state(ent.entity_id());
         }
     }
@@ -1824,6 +1899,7 @@ fn platform_key(info: &EntityInfo) -> PlatformKey {
         EntityInfo::TextSensor(_) => PlatformKey::TextSensor(d, k),
         EntityInfo::BinarySensor(_) => PlatformKey::BinarySensor(d, k),
         EntityInfo::Switch(_) => PlatformKey::Switch(d, k),
+        EntityInfo::Event(_) => PlatformKey::Event(d, k),
         EntityInfo::Button(_) => PlatformKey::Button(d, k),
         EntityInfo::Number(_) => PlatformKey::Number(d, k),
         EntityInfo::Select(_) => PlatformKey::Select(d, k),

@@ -909,6 +909,10 @@ integration items below for users.
 - [x] Add an MQTT broker with **Broker certificate validation** set to
   **Auto** in the UI. Verify TLS before sending the setup probe and save
   `certificate: auto` for subsequent connections.
+- [x] Show the last occurrence of an `event` entity from MQTT discovery,
+  ESPHome or a plugin. Restore its timestamp, type and attributes across
+  restarts. Ignore retained MQTT replays and preserve the last occurrence
+  when an ESPHome node reconnects.
 - [x] Discover MQTT locks with code validation and optional latch release.
 - [x] Discover MQTT covers with open, close, stop, toggle, position and tilt
   controls (`position_topic`, `set_position_topic`, `tilt_status_topic`,
@@ -919,7 +923,7 @@ integration items below for users.
   When rediscovery drops the last state topic, hars unsubscribes it.
   HA 2026.6.1 can leave it subscribed and keep delivering stale reports.
 - MQTT ([#92](https://github.com/adamt94/hars/issues/92)): the client (3.1,
-  3.1.1 and 5 over TCP), discovery of `sensor`, `binary_sensor`, `button`, `scene`,
+  3.1.1 and 5 over TCP), discovery of `sensor`, `binary_sensor`, `event`, `button`, `scene`,
   `select` (string options), `number` (system units), `lock`, `cover` and `fan`
   (as above), `switch` and `light` with
   `schema: json` (with optimistic restore), and
@@ -939,9 +943,9 @@ integration items below for users.
   plaintext and `Noise_NNpsk0_25519_ChaChaPoly_SHA256` TCP client, user
   config flow (host/port, Noise PSK, API password), sub-devices and areas,
   and the core entity platforms (`sensor`, `text_sensor`, `binary_sensor`,
-  `switch`, `button`, `number`, `select`, `light`, `cover`, `fan`, `lock`)
+  `switch`, `button`, `number`, `select`, `light`, `cover`, `fan`, `lock`, `event`)
   are done (`crates/ha-integrations/src/esphome/`); left: the remaining
-  entity platforms (`climate`, `media_player`, `valve`, `event`, `update`,
+  entity platforms (`climate`, `media_player`, `valve`, `update`,
   `alarm_control_panel`, `camera`, `date`/`time`/`datetime`, `text`),
   user-defined ESPHome services and events, Bluetooth proxy, Assist voice
   satellite, zeroconf/DHCP discovery, and reauth/reconfigure/options flows

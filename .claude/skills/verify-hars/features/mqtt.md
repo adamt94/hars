@@ -5,7 +5,7 @@ integration > MQTT** by typing its address and port (and a user name and
 password if the broker wants them). `hars` tests the connection the way Home
 Assistant's `try_connection` does before it saves the entry, then connects,
 subscribes to the discovery prefix and creates the entities devices announce
-there (`sensor`, `binary_sensor`, `button`, `scene`, `select`, `number`, `lock`, `cover`, `fan`, `switch`, JSON-schema `light`). Only one
+there (`sensor`, `binary_sensor`, `event`, `button`, `scene`, `select`, `number`, `lock`, `cover`, `fan`, `switch`, JSON-schema `light`). Only one
 broker can be added.
 
 ## Sub-features
@@ -17,6 +17,7 @@ broker can be added.
 - `mqtt-single` refuses a second MQTT flow: the reply is HA's abort (`reason: single_instance_allowed`, `translation_domain: homeassistant`). The pinned frontend only loads `mqtt`'s config translations for that dialog, so it shows the bare key `single_instance_allowed`, as it would on Home Assistant.
 - `mqtt-actuators` locks a door, moves and tilts a cover (including position and tilt topics) and controls a fan (power, speed percentage, presets, oscillation and direction).
 - `mqtt-controls` selects an option, sets a number and restores optimistic values on restart.
+- `mqtt-events` shows live button events and ignores retained replays.
 - `mqtt-tls` imports an encrypted broker connection and checks its certificate before sending MQTT packets.
 - `mqtt-discovery` creates an entity from a retained discovery message published to the broker after the entry is added.
 
@@ -42,6 +43,14 @@ Preconditions:
 - **Auto TLS.** On a fresh run select **Auto** in the advanced form against a local test listener that closes after the first byte. Check that the listener receives a TLS handshake (0x16), the form shows "Failed to connect" and no entry is saved. There should be no plaintext retry.
 - **One broker.** With an entry added, start the flow again (`POST /api/config/config_entries/flow {"handler":"mqtt"}`): it aborts with `single_instance_allowed`. The UI dialog shows that key untranslated (see above).
 - **Discovery.** Publish a retained `homeassistant/sensor/test/config` message to the broker and check `$V api GET /api/states/sensor.<name> --until <state>`.
+
+- **Events.** Retain the discovery message for `event.remote` from
+  `scenario_events` in `scripts/vectors/mqtt.py` and retain a `single`
+  event on `remote/key`. Publish `{"event_type":"double","key":2}`
+  twice on that topic without retain. After each, run
+  `$V api GET /api/states/event.remote --until '"event_type":"double"'` and check
+  that the timestamp advances. Restart with `$V stop && $V start` and
+  verify that replaying the retained payload leaves the last time intact.
 
 - **Buttons and scenes.** Publish the button and scene configs from
   `scenario_actions` in `scripts/vectors/mqtt.py` and send `online` to

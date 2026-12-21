@@ -230,7 +230,7 @@ pub struct EntityUpsertParams {
     pub unique_id: String,
     /// Entity domain (`light`, `switch`, `button`, `scene`, `climate`,
     /// `vacuum`, `select`, `number`, `cover`, `lock`, `fan`, `media_player`,
-    /// `remote`, `notify`, `sensor`, `binary_sensor`). Must be listed in
+    /// `remote`, `notify`, `sensor`, `binary_sensor`, `event`). Must be listed in
     /// `plugin.json` capabilities.
     pub domain: String,
     /// Optional device identifier previously registered via `device.upsert`.
@@ -266,6 +266,9 @@ pub struct EntityUpsertParams {
     /// For `select` entities: selectable options (`options`).
     #[serde(default)]
     pub options: Option<Vec<String>>,
+    /// For `event` entities: the types this source can report.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub event_types: Option<Vec<String>>,
     /// For `number` entities: range and UI mode (`min`, `max`, `step`, `mode`).
     #[serde(default)]
     pub min_value: Option<f64>,

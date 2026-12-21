@@ -23,6 +23,7 @@ use std::sync::Arc;
 pub enum Domain {
     Sensor,
     BinarySensor,
+    Event,
     Button,
     Scene,
     Select,
@@ -38,6 +39,7 @@ pub enum Domain {
 impl Domain {
     pub fn of(component: &str) -> Option<Domain> {
         match component {
+            "event" => Some(Domain::Event),
             "sensor" => Some(Domain::Sensor),
             "binary_sensor" => Some(Domain::BinarySensor),
             "button" => Some(Domain::Button),
@@ -55,6 +57,7 @@ impl Domain {
 
     pub fn as_str(self) -> &'static str {
         match self {
+            Domain::Event => "event",
             Domain::Sensor => "sensor",
             Domain::BinarySensor => "binary_sensor",
             Domain::Button => "button",
@@ -72,6 +75,7 @@ impl Domain {
     /// `DEFAULT_NAME`.
     fn default_name(self) -> &'static str {
         match self {
+            Domain::Event => "MQTT Event",
             Domain::Sensor => "MQTT Sensor",
             Domain::BinarySensor => "MQTT Binary sensor",
             Domain::Button => "MQTT Button",
@@ -88,7 +92,7 @@ impl Domain {
 
     /// A platform that publishes commands.
     pub fn commands(self) -> bool {
-        !matches!(self, Domain::Sensor | Domain::BinarySensor)
+        !matches!(self, Domain::Sensor | Domain::BinarySensor | Domain::Event)
     }
 }
 
@@ -137,6 +141,10 @@ pub enum Name {
 /// What each platform has of its own.
 #[derive(Debug, Clone)]
 pub enum Platform {
+    Event {
+        device_class: Option<String>,
+        types: Vec<String>,
+    },
     Sensor {
         device_class: Option<String>,
         state_class: Option<String>,
@@ -591,6 +599,20 @@ impl Config {
             Some(v) => Name::Some(cv_string(v).map_err(|e| at("name", e))?),
         };
         let platform = match domain {
+            Domain::Event => {
+                let types =
+                    get("event_types").ok_or("required key not provided @ data['event_types']")?;
+                if get("device_class").is_some_and(Value::is_null) {
+                    return Err(at("device_class", "expected a valid event class".into()));
+                }
+                Platform::Event {
+                    device_class: device_class(get("device_class"), crate::event::DEVICE_CLASSES)?,
+                    types: list(types)
+                        .into_iter()
+                        .map(cv_string)
+                        .collect::<Result<_, _>>()?,
+                }
+            }
             Domain::Sensor => sensor(p)?,
             Domain::BinarySensor => Platform::BinarySensor {
                 device_class: device_class(get("device_class"), tables::BINARY_SENSOR_CLASSES)?,
@@ -916,6 +938,7 @@ impl Config {
     pub fn device_class(&self) -> Option<&str> {
         match &self.platform {
             Platform::Sensor { device_class, .. }
+            | Platform::Event { device_class, .. }
             | Platform::BinarySensor { device_class, .. }
             | Platform::Button { device_class, .. }
             | Platform::Switch { device_class, .. } => device_class.as_deref(),
@@ -973,6 +996,7 @@ impl Config {
             Name::Null => None,
             Name::Unset => {
                 let table = match self.domain {
+                    Domain::Event => tables::EVENT_NAMES,
                     Domain::Sensor => tables::SENSOR_NAMES,
                     Domain::BinarySensor => tables::BINARY_SENSOR_NAMES,
                     // `_default_to_device_class_name` is false.
@@ -1020,6 +1044,12 @@ impl Config {
     /// [`Config::capabilities`] with a light's features as they are now.
     pub fn capabilities_with(&self, features: u32) -> Option<Map<String, Value>> {
         match &self.platform {
+            Platform::Event { types, .. } => {
+                return Some(Map::from_iter([(
+                    "event_types".into(),
+                    serde_json::json!(types),
+                )]));
+            }
             Platform::Select(options) => {
                 return Some(Map::from_iter([(
                     "options".into(),
@@ -1275,6 +1305,7 @@ pub fn attribute_blocked(domain: Domain, key: &str) -> bool {
         "unit_of_measurement",
     ];
     BLOCKED.contains(&key)
+        || (domain == Domain::Event && matches!(key, "event_type" | "event_types"))
         || (domain == Domain::Sensor && matches!(key, "last_reset" | "state_class"))
         || (domain == Domain::Lock && matches!(key, "changed_by" | "code_format"))
         || (domain == Domain::Cover && matches!(key, "current_position" | "current_tilt_position"))

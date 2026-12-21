@@ -31,7 +31,7 @@ Place a plugin under `<config>/plugins/<domain>/`:
     "args": []
   },
   "capabilities": {
-    "entity_domains": ["switch", "light", "button", "scene", "climate", "vacuum", "select", "number", "cover", "lock", "fan", "media_player", "remote", "notify", "sensor", "binary_sensor"],
+    "entity_domains": ["switch", "light", "button", "scene", "climate", "vacuum", "select", "number", "cover", "lock", "fan", "media_player", "remote", "notify", "sensor", "binary_sensor", "event"],
     "config_entry_version": 1
   }
 }
@@ -75,6 +75,23 @@ Send without `"id"` for fire-and-forget, or include `"id"` to receive `{"result"
 - **`state.set`**: `{"entry_id", "unique_id", "state", "attributes": {...}}`
 - **`entry.status`**: `{"entry_id", "state": "loaded" | "setup_retry" | "setup_error", "reason": "..."}`
 - **`log`**: `{"level": "info" | "warn" | "error" | "debug", "message": "..."}`
+
+### Reporting button, motion or doorbell events
+
+Include `event` in `entity_domains`. Send `entity.upsert` with `domain` set
+to `event`, a nonempty `event_types` list such as `["press", "hold"]` and
+optionally a `device_class` of `button`, `doorbell` or `motion`. For each
+occurrence, send `state.set` with the type in `state` and any details in
+`attributes`. For example, a keypad can send these parameters.
+
+```json
+{"entry_id":"e1","unique_id":"keypad","state":"hold","attributes":{"key":2}}
+```
+
+hars supplies the UTC timestamp and exposes the type as `event_type`.
+The reserved states `unavailable` and `unknown` take the entity offline and
+bring it back with its last occurrence, respectively. Send `unknown` at
+setup to show a restored event without triggering another one.
 
 ## Installing and testing
 

@@ -990,6 +990,19 @@ fn plaintext_node() -> FakeNode {
         entities.push((msg::LIST_ENTITIES_LOCK_RESPONSE, b));
     }
 
+    {
+        let mut b = Vec::new();
+        let mut e = Encoder::new(&mut b);
+        e.str_field(1, "keypad");
+        e.fixed32_field(2, 13001);
+        e.str_field(3, "Keypad");
+        e.str_field(8, "button");
+        e.str_field(9, "press");
+        e.str_field(9, "hold");
+        e.u32_field(10, 101);
+        entities.push((msg::LIST_ENTITIES_EVENT_RESPONSE, b));
+    }
+
     let initial_states = vec![
         enc_sensor_state(1001, 21.3, false, 0),
         enc_sensor_state(1002, 14.25, false, 0),
@@ -1363,6 +1376,9 @@ async fn plaintext_device_matches_ha_vectors() {
             found.has_entity_name,
             ee["has_entity_name"].as_bool().unwrap()
         );
+        if let Some(caps) = ee.get("capabilities") {
+            assert_eq!(found.capabilities.as_ref().unwrap().value(), *caps);
+        }
         assert_eq!(found.options.object(), *ee["options"].as_object().unwrap());
     }
 
@@ -1402,6 +1418,12 @@ async fn plaintext_device_matches_ha_vectors() {
     node.push(m, p);
     let (m, p) = enc_fan_state(11001, true, true, 1, 3, "Breeze", 0);
     node.push(m, p);
+    let mut b = Vec::new();
+    let mut e = Encoder::new(&mut b);
+    e.fixed32_field(1, 13001);
+    e.str_field(2, "hold");
+    e.u32_field(3, 101);
+    node.push(msg::EVENT_RESPONSE, b);
     let (m, p) = enc_lock_state(12001, 3, 0);
     node.push(m, p);
     let (m, p) = enc_lock_state(12002, 4, 0);
@@ -3766,4 +3788,58 @@ async fn cover_fan_lock_legacy_versions_validation_and_stale_cleanup() {
                 .is_none()
         );
     }
+}
+
+#[tokio::test(start_paused = true)]
+async fn event_reconnect_recovers_the_last_press_without_triggering_another() {
+    let v: Value = serde_json::from_str(DEVICE_VECTORS).unwrap();
+    let v = &v["plaintext_device"];
+    let hass = Hass::with_clock(
+        SimulatedClock::new(v["event"]["occurred"].as_str().unwrap().parse().unwrap()).clock(),
+    );
+    let registry = Registry::in_memory(&hass, Registries::default());
+    let components = Components::new(&hass, registry.clone(), Profiles::default());
+    let mut entities =
+        super::entity::NodeEntities::new(components, "entry".into(), "Node".into(), false);
+    let fixture = plaintext_node();
+    let device = proto::DeviceInfoResponse::decode(&fixture.device_info_pb).unwrap();
+    let (mid, data) = fixture
+        .entities
+        .iter()
+        .find(|(mid, _)| *mid == msg::LIST_ENTITIES_EVENT_RESPONSE)
+        .unwrap();
+    let info = proto::EntityInfo::decode(*mid, data).unwrap().unwrap();
+    let (tx, _rx) = mpsc::channel(1);
+    entities.on_connect(
+        "127.0.0.1",
+        (1, 10),
+        &device,
+        vec![info.clone()],
+        tx.clone(),
+    );
+    let id = ha_core::EntityId::parse("event.study_desk_sub_keypad").unwrap();
+    let report = |kind: &str| {
+        proto::EntityState::Event(proto::EventState {
+            key: 13001,
+            device_id: 101,
+            event_type: kind.into(),
+        })
+    };
+    entities.on_state(report("hold"));
+    let last = hass.states().get(&id).unwrap();
+    assert_eq!(last.state.as_str(), v["event"]["state"]);
+    entities.on_disconnect(false);
+    tokio::time::advance(std::time::Duration::from_secs(5)).await;
+    entities.on_connect("127.0.0.1", (1, 10), &device, vec![info], tx.clone());
+    entities.on_state(report("invalid"));
+    let back = hass.states().get(&id).unwrap();
+    assert_eq!(back.state, last.state);
+    assert_eq!(
+        json!(back.attributes),
+        v["after_reconnect"][id.as_str()]["attributes"]
+    );
+    entities.on_connect("127.0.0.1", (1, 10), &device, vec![], tx);
+    assert!(hass.states().get(&id).is_none());
+    assert!(registry.snapshot().entities.is_empty());
+    assert!(hass.restore().extra_data_now(id.as_str()).is_none());
 }

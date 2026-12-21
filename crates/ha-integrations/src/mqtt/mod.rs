@@ -1,7 +1,7 @@
 //! The `mqtt` integration (`components/mqtt`), as HA 2026.6.1 runs it on
 //! paho-mqtt 2.1.0: one client per entry over TCP or TLS (MQTT 3.1, 3.1.1
 //! and 5), HA's birth and will messages, discovery of `sensor`,
-//! `binary_sensor`, `button`, `scene`, `select`, `number`, `lock`, `cover`,
+//! `binary_sensor`, `event`, `button`, `scene`, `select`, `number`, `lock`, `cover`,
 //! `fan`, `switch` and JSON `light` entities (per component and
 //! per device), the `mqtt.publish` action, and the config flow that adds
 //! a broker from the UI ([`config_flow`]).
@@ -15,6 +15,7 @@
 //!   message dispatch and birth message.
 //! - **Discovery** ([`discovery`]) and the entities ([`entity`]):
 //!   `discovery.py`, `entity.py`, `sensor.py` and `binary_sensor.py`.
+//! - **Events** (`event.py`): only live JSON reports of declared event types.
 //! - **Buttons and scenes** (`button.py`, `scene.py`): record the last
 //!   press or activation before publishing to the command topic.
 //! - **Selects and numbers** (`select.py`, `number.py`): command and value
@@ -79,6 +80,7 @@ pub const COMPONENTS: &[&str] = &[
     "mqtt",
     "sensor",
     "binary_sensor",
+    "event",
     "switch",
     "light",
     "button",
