@@ -1,5 +1,9 @@
 {
  "plaintext_device": {
+  "event": {
+   "occurred": "2026-06-01T11:00:00.012987Z",
+   "state": "2026-06-01T11:00:00.012+00:00"
+  },
   "registries": {
    "devices": [
     {
@@ -95,6 +99,24 @@
      "disabled_by": null,
      "has_entity_name": true,
      "options": {}
+    },
+    {
+     "entity_id": "event.study_desk_sub_keypad",
+     "unique_id": "AA:BB:CC:DD:EE:01-event-keypad@101",
+     "original_name": "Keypad",
+     "original_icon": null,
+     "original_device_class": "button",
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "options": {},
+     "capabilities": {
+      "event_types": [
+       "press",
+       "hold"
+      ]
+     }
     },
     {
      "entity_id": "fan.living_room_living_room_node_ceiling_fan",
@@ -357,6 +379,18 @@
      "supported_features": 191
     }
    },
+   "event.study_desk_sub_keypad": {
+    "state": "unknown",
+    "attributes": {
+     "event_types": [
+      "press",
+      "hold"
+     ],
+     "event_type": null,
+     "device_class": "button",
+     "friendly_name": "Desk Sub Keypad"
+    }
+   },
    "fan.living_room_living_room_node_ceiling_fan": {
     "state": "on",
     "attributes": {
@@ -572,6 +606,18 @@
      "device_class": "blind",
      "friendly_name": "Living Room Node Living Blinds",
      "supported_features": 191
+    }
+   },
+   "event.study_desk_sub_keypad": {
+    "state": "<timestamp>",
+    "attributes": {
+     "event_types": [
+      "press",
+      "hold"
+     ],
+     "event_type": "hold",
+     "device_class": "button",
+     "friendly_name": "Desk Sub Keypad"
     }
    },
    "fan.living_room_living_room_node_ceiling_fan": {
@@ -1780,6 +1826,17 @@
      "supported_features": 191
     }
    },
+   "event.study_desk_sub_keypad": {
+    "state": "unavailable",
+    "attributes": {
+     "event_types": [
+      "press",
+      "hold"
+     ],
+     "device_class": "button",
+     "friendly_name": "Desk Sub Keypad"
+    }
+   },
    "fan.living_room_living_room_node_ceiling_fan": {
     "state": "unavailable",
     "attributes": {
@@ -1971,6 +2028,18 @@
      "device_class": "blind",
      "friendly_name": "Living Room Node Living Blinds",
      "supported_features": 191
+    }
+   },
+   "event.study_desk_sub_keypad": {
+    "state": "<timestamp>",
+    "attributes": {
+     "event_types": [
+      "press",
+      "hold"
+     ],
+     "event_type": "hold",
+     "device_class": "button",
+     "friendly_name": "Desk Sub Keypad"
     }
    },
    "fan.living_room_living_room_node_ceiling_fan": {

@@ -7,6 +7,7 @@ pub mod components;
 pub mod config_entries;
 pub mod cover;
 pub mod esphome;
+mod event;
 pub mod fan;
 pub mod flow;
 pub mod hue;

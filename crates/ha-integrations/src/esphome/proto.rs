@@ -5,7 +5,7 @@
 //! `Disconnect`, `GetTime`, `DeviceInfo`, `ListEntities`, `SubscribeStates`)
 //! and the supported entity platforms (`sensor`, `text_sensor`,
 //! `binary_sensor`, `switch`, `button`, `number`, `select`, `light`, `cover`,
-//! `fan`, `lock`).
+//! `fan`, `lock`, `event`).
 
 use std::fmt;
 
@@ -55,6 +55,8 @@ pub mod msg {
     pub const LOCK_COMMAND_REQUEST: u32 = 60;
     pub const LIST_ENTITIES_BUTTON_RESPONSE: u32 = 61;
     pub const BUTTON_COMMAND_REQUEST: u32 = 62;
+    pub const LIST_ENTITIES_EVENT_RESPONSE: u32 = 107;
+    pub const EVENT_RESPONSE: u32 = 108;
 }
 
 /// Wire decode error.
@@ -671,6 +673,41 @@ impl ButtonInfo {
     }
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct EventInfo {
+    pub object_id: String,
+    pub key: u32,
+    pub name: String,
+    pub icon: String,
+    pub disabled_by_default: bool,
+    pub entity_category: u32,
+    pub device_class: String,
+    pub event_types: Vec<String>,
+    pub device_id: u32,
+}
+
+impl EventInfo {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 2) => out.object_id = d.read_string()?,
+                (2, 5) => out.key = d.read_fixed32()?,
+                (3, 2) => out.name = d.read_string()?,
+                (5, 2) => out.icon = d.read_string()?,
+                (6, 0) => out.disabled_by_default = d.read_bool()?,
+                (7, 0) => out.entity_category = d.read_u32()?,
+                (8, 2) => out.device_class = d.read_string()?,
+                (9, 2) => out.event_types.push(d.read_string()?),
+                (10, 0) => out.device_id = d.read_u32()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct NumberInfo {
     pub object_id: String,
@@ -945,6 +982,7 @@ pub enum EntityInfo {
     BinarySensor(BinarySensorInfo),
     Switch(SwitchInfo),
     Button(ButtonInfo),
+    Event(EventInfo),
     Number(NumberInfo),
     Select(SelectInfo),
     Light(LightInfo),
@@ -967,6 +1005,7 @@ impl EntityInfo {
             }
             msg::LIST_ENTITIES_SWITCH_RESPONSE => Some(Self::Switch(SwitchInfo::decode(data)?)),
             msg::LIST_ENTITIES_BUTTON_RESPONSE => Some(Self::Button(ButtonInfo::decode(data)?)),
+            msg::LIST_ENTITIES_EVENT_RESPONSE => Some(Self::Event(EventInfo::decode(data)?)),
             msg::LIST_ENTITIES_NUMBER_RESPONSE => Some(Self::Number(NumberInfo::decode(data)?)),
             msg::LIST_ENTITIES_SELECT_RESPONSE => Some(Self::Select(SelectInfo::decode(data)?)),
             msg::LIST_ENTITIES_LIGHT_RESPONSE => Some(Self::Light(LightInfo::decode(data)?)),
@@ -984,6 +1023,7 @@ impl EntityInfo {
             Self::BinarySensor(i) => i.device_id,
             Self::Switch(i) => i.device_id,
             Self::Button(i) => i.device_id,
+            Self::Event(i) => i.device_id,
             Self::Number(i) => i.device_id,
             Self::Select(i) => i.device_id,
             Self::Light(i) => i.device_id,
@@ -1000,6 +1040,7 @@ impl EntityInfo {
             Self::BinarySensor(i) => i.key,
             Self::Switch(i) => i.key,
             Self::Button(i) => i.key,
+            Self::Event(i) => i.key,
             Self::Number(i) => i.key,
             Self::Select(i) => i.key,
             Self::Light(i) => i.key,
@@ -1016,6 +1057,7 @@ impl EntityInfo {
             Self::BinarySensor(i) => &i.object_id,
             Self::Switch(i) => &i.object_id,
             Self::Button(i) => &i.object_id,
+            Self::Event(i) => &i.object_id,
             Self::Number(i) => &i.object_id,
             Self::Select(i) => &i.object_id,
             Self::Light(i) => &i.object_id,
@@ -1032,6 +1074,7 @@ impl EntityInfo {
             Self::BinarySensor(_) => "binary_sensor",
             Self::Switch(_) => "switch",
             Self::Button(_) => "button",
+            Self::Event(_) => "event",
             Self::Number(_) => "number",
             Self::Select(_) => "select",
             Self::Light(_) => "light",
@@ -1049,6 +1092,7 @@ impl EntityInfo {
             Self::BinarySensor(_) => "binary_sensor",
             Self::Switch(_) => "switch",
             Self::Button(_) => "button",
+            Self::Event(_) => "event",
             Self::Number(_) => "number",
             Self::Select(_) => "select",
             Self::Light(_) => "light",
@@ -1065,6 +1109,7 @@ impl EntityInfo {
             Self::BinarySensor(i) => &i.name,
             Self::Switch(i) => &i.name,
             Self::Button(i) => &i.name,
+            Self::Event(i) => &i.name,
             Self::Number(i) => &i.name,
             Self::Select(i) => &i.name,
             Self::Light(i) => &i.name,
@@ -1081,6 +1126,7 @@ impl EntityInfo {
             Self::BinarySensor(i) => &i.icon,
             Self::Switch(i) => &i.icon,
             Self::Button(i) => &i.icon,
+            Self::Event(i) => &i.icon,
             Self::Number(i) => &i.icon,
             Self::Select(i) => &i.icon,
             Self::Light(i) => &i.icon,
@@ -1097,6 +1143,7 @@ impl EntityInfo {
             Self::BinarySensor(i) => i.disabled_by_default,
             Self::Switch(i) => i.disabled_by_default,
             Self::Button(i) => i.disabled_by_default,
+            Self::Event(i) => i.disabled_by_default,
             Self::Number(i) => i.disabled_by_default,
             Self::Select(i) => i.disabled_by_default,
             Self::Light(i) => i.disabled_by_default,
@@ -1113,6 +1160,7 @@ impl EntityInfo {
             Self::BinarySensor(i) => i.entity_category,
             Self::Switch(i) => i.entity_category,
             Self::Button(i) => i.entity_category,
+            Self::Event(i) => i.entity_category,
             Self::Number(i) => i.entity_category,
             Self::Select(i) => i.entity_category,
             Self::Light(i) => i.entity_category,
@@ -1403,6 +1451,29 @@ impl LockState {
     }
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct EventState {
+    pub key: u32,
+    pub event_type: String,
+    pub device_id: u32,
+}
+
+impl EventState {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 5) => out.key = d.read_fixed32()?,
+                (2, 2) => out.event_type = d.read_string()?,
+                (3, 0) => out.device_id = d.read_u32()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum EntityState {
     Sensor(SensorState),
@@ -1415,6 +1486,7 @@ pub enum EntityState {
     Cover(CoverState),
     Fan(FanState),
     Lock(LockState),
+    Event(EventState),
 }
 
 impl EntityState {
@@ -1434,6 +1506,7 @@ impl EntityState {
             msg::COVER_STATE_RESPONSE => Some(Self::Cover(CoverState::decode(data)?)),
             msg::FAN_STATE_RESPONSE => Some(Self::Fan(FanState::decode(data)?)),
             msg::LOCK_STATE_RESPONSE => Some(Self::Lock(LockState::decode(data)?)),
+            msg::EVENT_RESPONSE => Some(Self::Event(EventState::decode(data)?)),
             _ => None,
         })
     }

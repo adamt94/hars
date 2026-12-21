@@ -22,6 +22,7 @@ to choose a message based on a sensor reading. Use `if`, `then` and optional
 - Add **ESPHome, Philips Hue, LIFX, Matter, MQTT and SwitchBot Cloud** in Settings.
 - Add MQTT brokers with verified TLS in Settings or import a broker with a custom CA certificate.
 - Lock or unlock a door, move and tilt a cover, or control a fan's power, speed, preset, oscillation and direction through MQTT discovery.
+- Trigger automations from MQTT, ESPHome and plugin event entities, including repeated presses of the same button.
 - Use MQTT buttons and scenes, choose a device mode with a select, or set a number from a dashboard or automation.
 - Read JSON sensor messages in automation templates with `from_json` and set a fallback for invalid messages.
 - Group YAML automation steps with `sequence` to run them in order or disable the whole group.

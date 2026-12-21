@@ -632,6 +632,10 @@ def sample_device_fixture():
             requires_code=False,
             assumed_state=True,
         ),
+        api_pb2.ListEntitiesEventResponse(
+            object_id="keypad", key=13001, name="Keypad", device_id=101,
+            device_class="button", event_types=["press", "hold"],
+        ),
     ]
     initial_states = [
         api_pb2.SensorStateResponse(key=1001, state=21.3),
@@ -684,7 +688,7 @@ def snapshot_states(hass, entry_id: str) -> dict:
     for st in sorted(hass.states.async_all(), key=lambda s: s.entity_id):
         if st.entity_id not in ours:
             continue
-        if st.entity_id.startswith("button.") and st.state not in ("unknown", "unavailable"):
+        if st.entity_id.startswith(("button.", "event.")) and st.state not in ("unknown", "unavailable"):
             state_val = "<timestamp>"
         else:
             state_val = st.state
@@ -735,6 +739,7 @@ def snapshot_registries(hass, entry_id: str) -> dict:
                 "disabled_by": e.disabled_by.value if e.disabled_by else None,
                 "has_entity_name": e.has_entity_name,
                 "options": dict(e.options),
+                **({"capabilities": e.capabilities} if e.domain == "event" else {}),
             }
         )
     return {"devices": devices, "entities": entities}
@@ -799,6 +804,7 @@ async def boot_hass(tmpdir: str):
 
 
 async def run_device_scenarios():
+    from datetime import datetime
     from homeassistant.config_entries import ConfigEntry
 
     scenarios = {}
@@ -881,12 +887,20 @@ async def run_device_scenarios():
                         preset_mode="Breeze",
                     )
                 )
-                fake.push_message(api_pb2.LockStateResponse(key=12001, state=3))  # JAMMED
-                fake.push_message(api_pb2.LockStateResponse(key=12002, state=4))  # LOCKING
-                await fake.flush()
-                await asyncio.sleep(0.2)
-                await hass.async_block_till_done()
+                # Freeze just EventEntity's clock to check millisecond truncation.
+                occurred = "2026-06-01T11:00:00.012987Z"
+                with patch("homeassistant.components.event.dt_util") as event_clock:
+                    event_clock.utcnow.return_value = datetime.fromisoformat(occurred)
+                    fake.push_message(api_pb2.EventResponse(key=13001, device_id=101, event_type="hold"))
+                    fake.push_message(api_pb2.LockStateResponse(key=12001, state=3))  # JAMMED
+                    fake.push_message(api_pb2.LockStateResponse(key=12002, state=4))  # LOCKING
+                    await fake.flush()
+                    await asyncio.sleep(0.2)
+                    await hass.async_block_till_done()
                 after_updates = snapshot_states(hass, entry.entry_id)
+
+                event_id = "event.study_desk_sub_keypad"
+                event_state = hass.states.get(event_id).state
 
                 # Step 3: Call services across switch, button, number, select, light, cover, fan, lock
                 service_calls = [
@@ -1089,7 +1103,9 @@ async def run_device_scenarios():
                 await hass.async_block_till_done()
                 after_reconnect = snapshot_states(hass, entry.entry_id)
 
+                assert hass.states.get(event_id).state == event_state
                 scenarios["plaintext_device"] = {
+                    "event": {"occurred": occurred, "state": event_state},
                     "registries": registries,
                     "initial_states": initial_snap,
                     "after_updates": after_updates,

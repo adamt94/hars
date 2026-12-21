@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Vectors for `mqtt`: the client, discovery of sensors, binary sensors,
-switches, JSON lights, buttons, scenes, selects, numbers, locks, covers and fans,
+switches, JSON lights, events, buttons, scenes, selects, numbers, locks, covers and fans,
 and the `mqtt.publish` action, as Home Assistant
 2026.6.1 runs them.
 
@@ -11,6 +11,7 @@ and the `mqtt.publish` action, as Home Assistant
     .venv-mqtt/bin/python -I scripts/vectors/mqtt.py tables   # tables.rs only
     .venv-mqtt/bin/python -I scripts/vectors/mqtt.py actuators
     .venv-mqtt/bin/python -I scripts/vectors/mqtt.py cover_position
+    .venv-mqtt/bin/python -I scripts/vectors/mqtt.py events
     .venv-mqtt/bin/python -I scripts/vectors/mqtt.py fan_controls
     cargo test -p ha-integrations mqtt
 
@@ -52,6 +53,7 @@ It writes, in crates/ha-integrations/src/mqtt/vectors/:
   run left for the optimistic ones); its steps call `switch.*` and
   `light.*` too;
 
+- `events.json`: event types, attributes, retained replay, templates and restore.
 - `actions.json`: button presses and scene activations on MQTT 5;
 - `controls.json`: select and number reports, commands and optimistic restore.
 - `actuators.json`: lock, cover and fan reports, service calls and rediscovery.
@@ -72,7 +74,7 @@ Assistant sent them (client ids are random: written as `<random>`); the
 Rust test numbers ids by order of appearance on both sides. A step's
 SUBSCRIBEs of plain topics, what the broker sent and the log lines are
 sorted: HA's order there follows its tasks and Python's set order. Run it
-twice: only times in `at` may change. The actuators, cover_position and fan_controls scenarios omit `at`.
+twice: only times in `at` may change. The events, actuators, cover_position and fan_controls scenarios omit `at`.
 """
 
 import asyncio
@@ -766,6 +768,45 @@ def service(domain, name, data):
     return {"do": "service", "domain": domain, "service": name, "data": data}
 
 
+def scenario_events():
+    entry = {"data": {"broker": "127.0.0.1", "port": "<port>", "protocol": "5"},
+             "options": {}, "version": 2, "minor_version": 1, "title": "127.0.0.1"}
+    topic = "homeassistant/event/remote/config"
+    remote = {"uniq_id": "remote", "name": "Remote", "dev_cla": "button",
+              "evt_typ": ["single", "double", 3], "stat_t": "remote/key",
+              "json_attr_t": "remote/attrs"}
+    previous = RESTORE_PLATFORMS[0]
+    restore = [previous | {
+        "state": previous["state"] | {"entity_id": "event.remote", "attributes": {},
+                                      "state": "2026-06-01T11:00:00.012+00:00"},
+        "extra_data": {"last_event_type": "double", "last_event_attributes": {"key": 2}},
+    }]
+    click = j({"event_type": "single", "key": 1, "extra": {"battery": 80}})
+    before = [publish("remote/key", click, True)]
+    after = [
+        publish(topic, j(remote)),
+        publish("remote/key", "bad"),
+        publish("remote/key", j({"key": 1})),
+        publish("remote/key", j({"event_type": "invalid"})),
+        publish("remote/key", click),
+        publish("remote/key", click),
+        publish("remote/attrs", j({"event_type": "bad", "event_types": [], "signal": 10})),
+        publish("remote/key", j({"event_type": 3})),
+        publish(topic, j(remote | {"stat_t": "remote/new", "evt_typ": "hold",
+                                   "val_tpl": """{"event_type":"{{ value }}"}"""})),
+        publish("remote/new", "hold"),
+        publish("homeassistant/event/bell/config", j({
+            "uniq_id": "bell", "stat_t": "door/ring", "dev_cla": "doorbell",
+            "event_types": ["ring"], "avty_t": "door/status"})),
+        publish("door/status", "online"),
+        publish("door/ring", j({"event_type": "ring"})),
+        publish("door/status", "offline"),
+        publish("door/status", "online"),
+        publish(topic, ""),
+    ]
+    return entry, before, {"do": "start"}, after, restore
+
+
 def scenario_fan_controls():
     """MQTT fans with speed percentage, preset modes, oscillation and direction."""
     def call(entity, action, **data):
@@ -1285,7 +1326,7 @@ def mqtt_states(hass, previous, timestamps):
     for s in hass.states.async_all():
         row = entities.async_get(s.entity_id)
         if s.domain not in ("sensor", "binary_sensor", "switch", "light", "button", "scene", "number", "select",
-                            "lock", "cover", "fan"):
+                            "lock", "cover", "fan", "event"):
             continue
         if row is not None and row.platform != "mqtt":
             continue
@@ -1304,10 +1345,12 @@ def mqtt_states(hass, previous, timestamps):
             if old is not None:
                 value["changed"] = old["last_changed"] != now[entity_id]["last_changed"]
                 value["updated"] = old["last_updated"] != now[entity_id]["last_updated"]
-            if entity_id.startswith(("button.", "scene.")) and value["state"] not in (
+            if entity_id.startswith(("button.", "scene.", "event.")) and value["state"] not in (
                     "unknown", "unavailable"):
                 from datetime import datetime
                 assert datetime.fromisoformat(value["state"]).utcoffset().total_seconds() == 0
+                if entity_id.startswith("event."):
+                    assert datetime.fromisoformat(value["state"]).isoformat(timespec="milliseconds") == value["state"]
                 value["state"] = timestamps.setdefault(value["state"], f"<utc-{len(timestamps)}>")
             out[entity_id] = value
     return out, now
@@ -1473,6 +1516,13 @@ async def run(name, make):
                     if state and entity_id.startswith("number."):
                         entity = async_get(hass).entities[entity_id]
                         record["extra"] = entity.extra_restore_state_data.as_dict()
+            if name == "events":
+                from homeassistant.helpers.restore_state import async_get
+                for entity_id, state in changed.items():
+                    if state:
+                        entity = async_get(hass).entities[entity_id]
+                        record["extra"] = entity.extra_restore_state_data.as_dict()
+                        record["unrecorded"] = sorted(entity._entity_component_unrecorded_attributes)
             if name == "actions" and "button.reset" in changed:
                 context = hass.states.get("button.reset").context.id
                 if step["do"] == "service":
@@ -1495,7 +1545,7 @@ async def run(name, make):
         logging.getLogger().removeHandler(logs)
         shutil.rmtree(tmp, ignore_errors=True)
     for step in out_steps:
-        if name in ("actuators", "cover_position", "fan_controls"):
+        if name in ("events", "actuators", "cover_position", "fan_controls"):
             # Packet order matters here, host-dependent elapsed time doesn't.
             for packet in step.get("sent", []):
                 del packet["at"]
@@ -1515,6 +1565,7 @@ def tables():
     from homeassistant.components.mqtt import abbreviations, const
     from homeassistant.components.sensor import SensorDeviceClass
     import homeassistant.components.button as button
+    import homeassistant.components.event as event
     import homeassistant.components.number as number
     import homeassistant.components.binary_sensor as bs
     import homeassistant.components.sensor as se
@@ -1536,7 +1587,7 @@ def tables():
 
     out = ["//! Generated by `scripts/vectors/mqtt.py` from Home Assistant 2026.6.1:",
            "//! `components/mqtt/abbreviations.py` and `const.py`, and the English names",
-           "//! of the `sensor`, `number`, `button` and `binary_sensor` device classes. Don't edit by hand.",
+           "//! of the `sensor`, `number`, `event`, `button` and `binary_sensor` device classes. Don't edit by hand.",
            ""]
     out += table("ABBREVIATIONS", sorted(abbreviations.ABBREVIATIONS.items()),
                  "`ABBREVIATIONS`, sorted by abbreviation.")
@@ -1559,6 +1610,8 @@ def tables():
     out += ["/// `NumberDeviceClass` values, sorted.", "pub const NUMBER_CLASSES: &[&str] = &["]
     out += [f"    {json.dumps(c.value)}," for c in sorted(number.NumberDeviceClass)]
     out += ["];", ""]
+    out += table("EVENT_NAMES", sorted(names(event, event.EventDeviceClass)),
+                 "An `event` device class and its English name, sorted by class.")
     out += table("BUTTON_NAMES", sorted(names(button, button.ButtonDeviceClass)),
                  "A `button` device class and its English name, sorted by class.")
     out += table("BINARY_SENSOR_NAMES", sorted(names(bs, BinarySensorDeviceClass)),
@@ -1694,7 +1747,7 @@ async def main():
                        ("platforms", scenario_platforms), ("actions", scenario_actions),
                        ("controls", scenario_controls), ("actuators", scenario_actuators),
                        ("cover_position", scenario_cover_position),
-                       ("fan_controls", scenario_fan_controls)):
+                       ("fan_controls", scenario_fan_controls), ("events", scenario_events)):
         if only and name not in only:
             continue
         print(f"scenario {name}", flush=True)

@@ -3,7 +3,7 @@
 //! `Noise_NNpsk0_25519_ChaChaPoly_SHA256`), UI config flow (`user`,
 //! `encryption_key`, `authenticate`), device and sub-device registration,
 //! entity platforms (`sensor`, `text_sensor`, `binary_sensor`, `switch`,
-//! `button`, `number`, `select`, `light`, `cover`, `fan`, `lock`), keepalive
+//! `button`, `number`, `select`, `light`, `cover`, `fan`, `lock`, `event`), keepalive
 //! pings, `GetTimeResponse`, and HA's reconnect backoff.
 //!
 //! Not yet: Bluetooth proxy, Assist satellite / voice assistant, Z-Wave /
@@ -11,7 +11,7 @@
 //! provisioning, user-defined ESPHome services, HA-to-ESPHome state/service
 //! forwarding, log streaming, zeroconf/mDNS-triggered fast reconnect, reauth /
 //! reconfigure / options flows, and the remaining entity platforms (`climate`,
-//! `media_player`, `camera`, `event`, `update`, `text`, `date`, `time`,
+//! `media_player`, `camera`, `update`, `text`, `date`, `time`,
 //! `datetime`, `valve`, `siren`, `water_heater`, `alarm_control_panel`).
 
 pub mod client;
@@ -48,6 +48,7 @@ pub const COMPONENTS: &[&str] = &[
     "binary_sensor",
     "switch",
     "button",
+    "event",
     "light",
     "number",
     "select",

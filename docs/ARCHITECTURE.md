@@ -570,7 +570,7 @@ expect from each release is in
 | A config flow for an integration (adding it from the UI) | `crates/ha-integrations/src/<domain>/config_flow.rs`: a `flow::Handler` listed in `flow::HANDLERS`, started by `flow::Manager::setup_entry` | [Guide](guides/add-an-integration.md#4b-a-config-flow) |
 | An entity platform for an existing domain (a new kind of light) | The integration's module, implementing that component's trait (`light::Light`, `switch::Switch`, …) | Add it with `components.lights().add(...)` |
 | A new entity domain with services (`cover`, `fan`) | `crates/ha-integrations/src/<domain>.rs`, plus an accessor on `components::Components` | [Guide](guides/add-an-entity-component.md) |
-| A domain with no services (`sensor`, `binary_sensor`) | Nothing shared: the integration writes states | |
+| A domain with no services (`sensor`, `binary_sensor`, `event`) | The integration writes states. `ha-integrations/src/event.rs` shares timestamp and restore handling across event sources | |
 | A built-in that isn't a config entry (`zone`, `person`, a helper like `input_boolean`) | `ha-components` | |
 | A WebSocket command | `crates/ha-api/src/ws/<domain>.rs`, chained in `ws/commands.rs` | [Guide](guides/add-an-api-command.md) |
 | A REST view | `crates/ha-api/src/<area>.rs`, merged in `ha_api::router` | Add its permission to `auth::required_permission` |
