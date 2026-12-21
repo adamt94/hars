@@ -926,3 +926,14 @@ shared dispatch now checks for a second template. Both templates use the
 same decoded JSON, variables and render job. The additional processing
 allows a meter to report a reset even if its reading stays the same, without
 a second subscription or a second state write.
+
+The Linux Docker check measured 13.8 MiB idle RSS on
+[1451961](https://github.com/adamt94/hars/actions/runs/50878599115/job/157043976419),
+up 2.2 MiB from 11.6 MiB on [the preceding PR](https://github.com/adamt94/hars/actions/runs/50871088450/job/157017804868).
+Both runs had six threads, 0.000% idle CPU and 0.00 wakeups/s after a 15 s
+warm-up and 30 s quiet period. The binary grew from 14.33 to 14.35 MiB.
+The CI configuration has no MQTT entry, so it creates no discovered
+entities. These single runs cannot separate file-backed pages from
+anonymous memory. The reading leaves 6.2 MiB under the 20 MiB budget.
+The measured headroom and unchanged idle CPU and wakeups leave room for
+the new device controls and restart recovery within the current budgets.
