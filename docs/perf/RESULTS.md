@@ -937,3 +937,43 @@ entities. These single runs cannot separate file-backed pages from
 anonymous memory. The reading leaves 6.2 MiB under the 20 MiB budget.
 The measured headroom and unchanged idle CPU and wakeups leave room for
 the new device controls and restart recovery within the current budgets.
+
+### Default-schema MQTT lights, 2026-12-21
+
+On macOS arm64 the release binary grew from 11,545,968 bytes on
+`eaffbaa` to 11,579,104 bytes (+33,136). The existing MQTT client
+subscribes to the configured attribute topics. It shares the light
+configuration with the service handler and uses the existing connection,
+acknowledgement handling and restore writer. There is no new background
+task, timer or polling.
+
+`cargo test --locked -p ha-integrations --test mqtt_allocations -- --nocapture`
+counted 18 allocations for 10,000 unchanged brightness reports and one
+changed report. The eight existing cases counted 9, 14, 15, 10, 11, 12,
+10 and 17 in table order.
+
+Criterion MQTT reports on the same machine, 40 samples, 1 s warm-up and
+3 s measurement, with `--save-baseline main` on `eaffbaa` and
+`--baseline main` on the branch. Each batch contains 1,000 unchanged
+reports and one changed report. Basic lights had no baseline on main.
+
+| Report | Main (ms) | Branch (ms) |
+|---|---:|---:|
+| Sensor | 1.3311 | 1.3439 |
+| Select | 1.3771 | 1.3768 |
+| Number | 1.3898 | 1.3800 |
+| Lock | 1.3708 | 1.3921 |
+| Cover | 1.3237 | 1.3439 |
+| Cover position | 1.3462 | 1.3824 |
+| Fan | 1.3286 | 1.3534 |
+| Fan percentage | 1.3539 | 1.3990 |
+| Light brightness | — | 1.3973 |
+
+Criterion flagged cover (+3.98%) and fan percentage (+3.03%) in its
+change estimates. A repeat of just those two cases measured 1.3438 ms
+for cover (+3.84%) and 1.3646 ms for fan percentage (no significant
+change). The repeatable difference in cover batch times was about 20 µs
+per 1,001 reports. The shared MQTT dispatch now recognises light attribute
+topics. These measurements do not isolate the cost of that check. Reusing
+the dispatch supports separate light channels without another client or
+task, and the existing allocation counts are unchanged.

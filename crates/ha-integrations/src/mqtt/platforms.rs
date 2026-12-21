@@ -20,7 +20,7 @@
 use super::actuators::{Actuator, Operation, State};
 use super::client::Command;
 use super::controls::{Number, Reading};
-use super::entity::{JsonLight, Platform};
+use super::entity::{LightConfig, Platform};
 use super::vacuum::Command as VacuumCommand;
 use crate::light::{
     BoxFuture, Capabilities, ColorMode, Flash, Light, LightState, Params, TurnOff, White,
@@ -51,7 +51,7 @@ pub(crate) struct LightNative {
 }
 
 impl LightNative {
-    pub fn new(l: &JsonLight) -> LightNative {
+    pub fn new(l: &LightConfig) -> LightNative {
         LightNative {
             on: None,
             mode: l.initial_mode,
@@ -67,7 +67,7 @@ impl LightNative {
     }
 
     /// As the `light` component reads it.
-    pub fn state(&self, l: &JsonLight) -> LightState {
+    pub fn state(&self, l: &LightConfig) -> LightState {
         let f = |v: i64| v as f64;
         LightState {
             on: self.on == Some(true),
@@ -174,7 +174,7 @@ enum ColorError {
 /// `_update_color`: a colour all read before any is set.
 fn update_color(
     n: &mut LightNative,
-    l: &JsonLight,
+    l: &LightConfig,
     values: &Map<String, Value>,
     mode: ColorMode,
 ) -> Result<(), ColorError> {
@@ -233,7 +233,7 @@ fn update_color(
 /// written (what it set before raising stays).
 pub(crate) fn light_message(
     n: &mut LightNative,
-    l: &JsonLight,
+    l: &LightConfig,
     features: u32,
     entity_id: &str,
     topic: &str,
@@ -484,7 +484,7 @@ impl LightOn {
 /// `_set_flash_and_transition`.
 fn flash_and_transition(
     m: &mut Message,
-    l: &JsonLight,
+    l: &LightConfig,
     transition: Option<f64>,
     flash: Option<Flash>,
 ) {
@@ -499,7 +499,7 @@ fn flash_and_transition(
 }
 
 /// `async_turn_on`'s payload, and what an optimistic light then assumes.
-pub(crate) fn light_on(l: &JsonLight, p: &Params) -> Result<(String, LightOn), ServiceError> {
+pub(crate) fn light_on(l: &LightConfig, p: &Params) -> Result<(String, LightOn), ServiceError> {
     let mut m = Message::default();
     let mut patch = LightOn::default();
     m.set("state", "\"ON\"".into());
@@ -592,7 +592,7 @@ pub(crate) fn light_on(l: &JsonLight, p: &Params) -> Result<(String, LightOn), S
 }
 
 /// `async_turn_off`'s payload.
-pub(crate) fn light_off(l: &JsonLight, p: &TurnOff) -> String {
+pub(crate) fn light_off(l: &LightConfig, p: &TurnOff) -> String {
     let mut m = Message::default();
     m.set("state", "\"OFF\"".into());
     flash_and_transition(&mut m, l, p.transition, p.flash);
@@ -669,6 +669,8 @@ pub(crate) fn restore_light(n: &mut LightNative, last: &Value) {
 /// What a service call asks of a discovered entity.
 #[derive(Debug)]
 pub enum Action {
+    // None finishes an optimistic turn_on with no publishable attributes.
+    Basic(Arc<LightConfig>, Option<Box<super::basic::Command>>),
     Notify(Box<(SmolStr, ha_core::Context)>),
     Vacuum(VacuumCommand),
     Record(Box<(Option<String>, ha_core::Context)>),
@@ -717,7 +719,7 @@ enum Details {
     Actuator(Arc<Actuator>, State, u32),
     Select(Arc<[String]>, Option<SmolStr>),
     Number(Arc<Number>, Option<Reading>),
-    Light(Box<(Capabilities, LightState)>),
+    Light(Box<(Capabilities, LightState)>, Arc<LightConfig>),
 }
 
 /// A discovered entity as its component holds it.
@@ -739,18 +741,24 @@ impl Handle {
     }
 
     /// The entity was written: what the components read now.
-    pub fn set(&self, available: bool, on: bool, light: Option<(&Capabilities, LightState)>) {
+    pub fn set(
+        &self,
+        available: bool,
+        on: bool,
+        light: Option<(&Capabilities, LightState, &Arc<LightConfig>)>,
+    ) {
         let mut live = self.live.lock();
         live.available = available;
         live.on = on;
-        if let Some((caps, state)) = light {
-            if let Details::Light(pair) = &mut live.details {
+        if let Some((caps, state, config)) = light {
+            if let Details::Light(pair, current) = &mut live.details {
+                *current = config.clone();
                 if pair.0 != *caps {
                     pair.0 = caps.clone();
                 }
                 pair.1 = state;
             } else {
-                live.details = Details::Light(Box::new((caps.clone(), state)));
+                live.details = Details::Light(Box::new((caps.clone(), state)), config.clone());
             }
         }
     }
@@ -758,7 +766,7 @@ impl Handle {
     /// A light's staged attributes, which the next call reads before they
     /// are written (HA's entity has them).
     pub fn stage(&self, state: LightState) {
-        if let Details::Light(pair) = &mut self.live.lock().details {
+        if let Details::Light(pair, _) = &mut self.live.lock().details {
             pair.1 = state;
         }
     }
@@ -1209,13 +1217,13 @@ impl Light for Handle {
     }
     fn capabilities(&self) -> Capabilities {
         match &self.live.lock().details {
-            Details::Light(pair) => pair.0.clone(),
+            Details::Light(pair, _) => pair.0.clone(),
             _ => Capabilities::default(),
         }
     }
     fn state(&self) -> LightState {
         match &self.live.lock().details {
-            Details::Light(pair) => pair.1.clone(),
+            Details::Light(pair, _) => pair.1.clone(),
             _ => LightState::default(),
         }
     }
@@ -1223,6 +1231,24 @@ impl Light for Handle {
         self.live.lock().available
     }
     fn turn_on(&self, params: Params) -> BoxFuture<'_> {
+        let live = self.live.lock();
+        if let Details::Light(pair, config) = &live.details
+            && let Some(basic) = &config.basic
+        {
+            let config = config.clone();
+            let steps = basic.commands(&config, &pair.1, params);
+            drop(live);
+            return Box::pin(async move {
+                if steps.is_empty() {
+                    return self.send(Action::Basic(config, None)).await;
+                }
+                for step in steps {
+                    self.send(Action::Basic(config.clone(), Some(Box::new(step))))
+                        .await?;
+                }
+                Ok(())
+            });
+        }
         Box::pin(self.send(Action::LightOn(Box::new(params))))
     }
     fn turn_off(&self, params: TurnOff) -> BoxFuture<'_> {
@@ -1235,7 +1261,7 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    fn light(v: Value) -> JsonLight {
+    fn light(v: Value) -> Arc<LightConfig> {
         let cfg = super::super::entity::Config::parse(
             super::super::entity::Domain::Light,
             v.as_object().unwrap(),

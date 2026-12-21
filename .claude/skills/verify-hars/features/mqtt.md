@@ -5,7 +5,7 @@ integration > MQTT** by typing its address and port (and a user name and
 password if the broker wants them). `hars` tests the connection the way Home
 Assistant's `try_connection` does before it saves the entry, then connects,
 subscribes to the discovery prefix and creates the entities devices announce
-there (`sensor`, `binary_sensor`, `event`, `button`, `scene`, `select`, `number`, `lock`, `cover`, `fan`, `vacuum`, `notify`, `switch`, JSON-schema `light`). Only one
+there (`sensor`, `binary_sensor`, `event`, `button`, `scene`, `select`, `number`, `lock`, `cover`, `fan`, `vacuum`, `notify`, `switch`, basic or JSON `light`). Only one
 broker can be added.
 
 ## Sub-features
@@ -15,6 +15,7 @@ broker can be added.
 - `mqtt-cannot-connect` shows `cannot_connect` when nothing listens or the broker refuses the credentials; the form then has no fields (Home Assistant's behaviour) and an empty submit brings them back.
 - `mqtt-advanced` offers client ID, keepalive and broker certificate validation (Off or Auto).
 - `mqtt-single` refuses a second MQTT flow: the reply is HA's abort (`reason: single_instance_allowed`, `translation_domain: homeassistant`). The pinned frontend only loads `mqtt`'s config translations for that dialog, so it shows the bare key `single_instance_allowed`, as it would on Home Assistant.
+- `mqtt-basic-lights` controls lights using separate power, brightness, colour and effect topics.
 - `mqtt-actuators` locks a door, moves and tilts a cover (including position and tilt topics) and controls a fan (power, speed percentage, presets, oscillation and direction).
 - `mqtt-controls` selects an option, sets a number and restores optimistic values on restart.
 - `mqtt-vacuum` reports activity and sends cleaning, speed and custom commands.
@@ -48,6 +49,13 @@ Preconditions:
 - **One broker.** With an entry added, start the flow again (`POST /api/config/config_entries/flow {"handler":"mqtt"}`): it aborts with `single_instance_allowed`. The UI dialog shows that key untranslated (see above).
 - **Discovery.** Publish a retained `homeassistant/sensor/test/config` message to the broker and check `$V api GET /api/states/sensor.<name> --until <state>`.
 
+- **Basic lights.** Use `scenario_basic_lights` in `scripts/vectors/mqtt.py`.
+  Retain the discovery configs and wait for the broker to receive each
+  state subscription before sending its first report. Call the listed
+  `light.turn_on` and `light.turn_off` services. Check the order and payloads
+  on the loopback broker against `basic_lights.json`. Check `light.shared`
+  for the three attributes from one message. Restart the server while
+  `light.desk` is on and check that its brightness and kelvin value return.
 - **Vacuums and notifications.** Retain the initial robot and panel configs
   in `scenario_devices` and send `online` to `robot/online`. Send a cleaning
   report to `robot/status`. Check `vacuum.robot` via REST, call

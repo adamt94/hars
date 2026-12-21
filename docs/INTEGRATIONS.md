@@ -449,6 +449,15 @@ the broker is gone.
   Text commands support UTF-8, ASCII and Latin-1. With no encoding
   (`encoding: ""`), only byte payloads from button templates are sent.
   Unsupported encodings log an error and skip the text command.
+- **Lights with the default `basic` schema** can use separate topics for
+  power, brightness, RGB, RGBW, RGBWW, white, HS, XY, colour temperature
+  and effects. A shared state topic can use a different value template
+  for each attribute. Command templates, brightness and white scales,
+  custom power payloads and kelvin or mired temperatures are supported.
+  Set `on_command_type` to `first`, `last` (the default) or `brightness`
+  to control when the power command goes out. A light can report its
+  own colour mode. Attributes without feedback use optimistic updates
+  and can recover their last values after a restart.
 - **Lights with `schema: json`** (what Zigbee2MQTT announces for every
   bulb): brightness and its scale, colour modes (colour temperature, hs,
   xy, rgb, rgbw, rgbww, white), effects, flash and transition, read from the
@@ -480,8 +489,7 @@ them back.
 
 hars does not yet support custom CA uploads in the UI, WebSockets, client
 certificates, `tls_insecure: true`, the other discovered entity types
-(climate and the rest, and lights with the default `basic`
-or the `template` schema: hars logs that it skipped them), MQTT triggers
+(including climate and lights with the `template` schema), MQTT triggers
 in automations, entities from `mqtt:` in
 `configuration.yaml`, the `mqtt.dump` and `mqtt.reload` actions, the MQTT
 pages of the UI, and Tasmota's and other integrations that are set up
@@ -564,7 +572,7 @@ New integrations and features:
 
 | Planned | What it brings |
 |---|---|
-| MQTT, what remains | Climate and other discovery types, vacuum area cleaning, and `basic`/`template` lights, so all of Zigbee2MQTT's devices; MQTT triggers, custom CA uploads in the UI, client certificates, changing the broker's settings from the UI |
+| MQTT, what remains | Climate and other discovery types, vacuum area cleaning, and `template` lights, so all of Zigbee2MQTT's devices; MQTT triggers, custom CA uploads in the UI, client certificates, changing the broker's settings from the UI |
 | ESPHome, what remains | `climate`, `media_player` and other entity types; user-defined services/events; Bluetooth proxy; Assist; reauth/reconfigure |
 | Helpers (`input_*`, `template`) | Toggles, numbers, and template entities |
 | To-do lists (`todo`) | Shopping and to-do lists |

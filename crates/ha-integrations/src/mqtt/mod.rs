@@ -2,7 +2,7 @@
 //! paho-mqtt 2.1.0: one client per entry over TCP or TLS (MQTT 3.1, 3.1.1
 //! and 5), HA's birth and will messages, discovery of `sensor`,
 //! `binary_sensor`, `event`, `button`, `scene`, `select`, `number`, `lock`, `cover`,
-//! `fan`, `vacuum`, `notify`, `switch` and JSON `light` entities (per component and
+//! `fan`, `vacuum`, `notify`, `switch` and basic or JSON `light` entities (per component and
 //! per device), the `mqtt.publish` action, and the config flow that adds
 //! a broker from the UI ([`config_flow`]).
 //!
@@ -31,6 +31,8 @@
 //!   templates; fans also support speed percentage (`speed_range_min`/`max`),
 //!   preset modes, oscillation and direction topics and templates; optimistic
 //!   writes follow publication.
+//! - **Basic lights** (`basic`): commands and reports on separate or shared
+//!   topics, per-attribute templates, optimism and restore.
 //! - **Switches and JSON lights** (`platforms`): `switch.py` and
 //!   `light/schema_json.py` (Zigbee2MQTT's schema for every bulb). State
 //!   from the state topic; `switch.*` and `light.*` calls publish to the
@@ -42,7 +44,7 @@
 //!
 //! Not yet: insecure TLS, WebSockets, client certificates (an entry that asks for
 //! one is not set up, and says so); the other discovered platforms, and
-//! lights with the `basic` (default) or `template` schema (their discovery
+//! lights with the `template` schema (their discovery
 //! messages are received and logged, once per platform or schema); codecs beyond
 //! UTF-8, Latin-1 and ASCII for buttons and scenes (sensors',
 //! binary sensors', switches' and lights' messages are read, and
@@ -57,6 +59,7 @@
 //! Deliberate differences are listed on [`client`].
 
 mod actuators;
+mod basic;
 pub mod client;
 pub mod config_flow;
 mod controls;

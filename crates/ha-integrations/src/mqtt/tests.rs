@@ -702,6 +702,7 @@ fn vector(name: &str) -> Value {
         "v311" => include_str!("vectors/v311.json"),
         "actuators" => include_str!("vectors/actuators.json"),
         "cover_position" => include_str!("vectors/cover_position.json"),
+        "basic_lights" => include_str!("vectors/basic_lights.json"),
         "devices" => include_str!("vectors/devices.json"),
         "recovery" => include_str!("vectors/recovery.json"),
         "events" => include_str!("vectors/events.json"),
@@ -2119,11 +2120,15 @@ async fn entity_call(hass: &Hass, domain: &str, service: &str, id: &str) -> Resu
         .map_err(|e| e.to_string())
 }
 
-/// A light with the `basic` (default) or `template` schema is received and
-/// left alone (said once); a JSON one beside it runs. Removing one that
-/// never ran is nothing.
 #[tokio::test(start_paused = true)]
-async fn lights_without_the_json_schema_are_not_run() {
+async fn basic_lights_match_ha() {
+    let r = replay("basic_lights").await;
+    check_rows("basic_lights", &r);
+}
+
+/// Basic and JSON lights coexist. Template lights remain unsupported.
+#[tokio::test(start_paused = true)]
+async fn basic_and_json_lights_run_alongside_template_discovery() {
     let broker = Broker::start(true).await;
     broker.publish(
         "homeassistant/light/basic/config",
@@ -2151,12 +2156,13 @@ async fn lights_without_the_json_schema_are_not_run() {
     )
     .await;
     tokio::time::sleep(Duration::from_secs(2)).await;
-    assert_eq!(state_of(&r.hass, "light.b"), None);
+    assert_eq!(state_of(&r.hass, "light.b").as_deref(), Some("unknown"));
     assert_eq!(state_of(&r.hass, "light.t"), None);
     assert_eq!(state_of(&r.hass, "light.j").as_deref(), Some("unknown"));
     broker.publish("j/state", r#"{"state": "ON"}"#, false, 0);
     broker.publish("homeassistant/light/basic/config", "", true, 0);
     tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(state_of(&r.hass, "light.b"), None);
     assert_eq!(state_of(&r.hass, "light.j").as_deref(), Some("on"));
     let a = r
         .hass

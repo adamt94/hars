@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Vectors for `mqtt`: the client, discovery of sensors, binary sensors,
-switches, JSON lights, events, buttons, scenes, selects, numbers, locks, covers, fans,
+switches, basic and JSON lights, events, buttons, scenes, selects, numbers, locks, covers, fans,
 vacuums and notifications,
 and the `mqtt.publish` action, as Home Assistant
 2026.6.1 runs them.
@@ -15,6 +15,7 @@ and the `mqtt.publish` action, as Home Assistant
     .venv-mqtt/bin/python -I scripts/vectors/mqtt.py events
     .venv-mqtt/bin/python -I scripts/vectors/mqtt.py fan_controls
     .venv-mqtt/bin/python -I scripts/vectors/mqtt.py devices recovery
+    .venv-mqtt/bin/python -I scripts/vectors/mqtt.py basic_lights
     cargo test -p ha-integrations mqtt
 
 (`aiohasupervisor` because `mqtt`'s config flow imports `hassio`.)
@@ -55,6 +56,7 @@ It writes, in crates/ha-integrations/src/mqtt/vectors/:
   run left for the optimistic ones); its steps call `switch.*` and
   `light.*` too;
 
+- `basic_lights.json` covers the default schema, topic ordering, templates and restore.
 - `devices.json` covers vacuum commands and templated notification delivery.
 - `recovery.json` covers expiring sensors, binary sensors and last reset.
 - `events.json`: event types, attributes, retained replay, templates and restore.
@@ -78,7 +80,7 @@ Assistant sent them (client ids are random: written as `<random>`); the
 Rust test numbers ids by order of appearance on both sides. A step's
 SUBSCRIBEs of plain topics, what the broker sent and the log lines are
 sorted: HA's order there follows its tasks and Python's set order. Run it
-twice: only times in `at` may change. The devices, recovery, events, actuators, cover_position and fan_controls scenarios omit `at`.
+twice: only times in `at` may change. The basic_lights, devices, recovery, events, actuators, cover_position and fan_controls scenarios omit `at`.
 """
 
 import asyncio
@@ -770,6 +772,83 @@ RESTORE_PLATFORMS = [
 
 def service(domain, name, data):
     return {"do": "service", "domain": domain, "service": name, "data": data}
+
+
+def scenario_basic_lights():
+    """schema_basic.py on a loopback broker, including each feedback path."""
+    entry = {"data": {"broker": "127.0.0.1", "port": "<port>", "protocol": "5"},
+             "options": {}, "version": 2, "minor_version": 1, "title": "127.0.0.1"}
+
+    def config(name, **options):
+        payload = {"uniq_id": name, "name": name, "cmd_t": f"{name}/set", **options}
+        return publish(f"homeassistant/light/{name}/config", j(payload))
+
+    def on(name, **data):
+        return service("light", "turn_on", {"entity_id": f"light.{name}", **data})
+
+    def off(name):
+        return service("light", "turn_off", {"entity_id": f"light.{name}"})
+
+    dimmer = {"stat_t": "dim/power", "pl_on": "yes", "pl_off": "no", "qos": 1,
+              "stat_val_tpl": "{{ value_json.p }}", "on_cmd_type": "first",
+              "bri_cmd_t": "dim/set_level", "bri_stat_t": "dim/level", "bri_scl": 100,
+              "bri_val_tpl": "{{ value_json.b }}", "bri_cmd_tpl": "level={{ value + 1 }}"}
+    strip = {"schema": "basic", "rgb_cmd_t": "strip/color", "rgb_stat_t": "strip/rgb",
+             "rgb_cmd_tpl": "{{ red }}:{{ green }}:{{ blue }}", "retain": True,
+             "white_command_topic": "strip/white", "white_scale": 100,
+             "fx_cmd_t": "strip/fx", "fx_list": ["fade", "steady"],
+             "fx_cmd_tpl": "fx={{ value }}"}
+    previous = RESTORE_PLATFORMS[1]
+    restore = [previous | {"state": previous["state"] | {"entity_id": "light.desk"}}]
+    after = [
+        publish("homeassistant/light/plain/config", j({
+            "uniq_id": "plain", "cmd_t": "plain/set", "hs_cmd_t": "plain/hs",
+            "on_cmd_type": "brightness"})),
+        on("mqtt_lightentity"),
+        config("dim", **dimmer), publish("dim/power", j({"p": "yes"})),
+        publish("dim/level", j({"b": 50})), publish("dim/level", j({"b": 0})),
+        publish("dim/level", j({"b": 101})), on("dim", brightness=1),
+        off("dim"), publish("dim/power", j({"p": "no"})),
+        publish("dim/power", j({"p": "None"})),
+        config("dim", **(dimmer | {"bri_stat_t": "dim/new", "bri_scl": 10})),
+        publish("dim/level", j({"b": 3})), publish("dim/new", j({"b": 8})),
+        publish("dim/power", j({"p": "yes"})),
+        config("desk", on_cmd_type="brightness", bri_cmd_t="desk/dim",
+               clr_temp_cmd_t="desk/kelvin", clr_temp_k=True, min_kelvin=2700, max_kelvin=6500),
+        off("desk"), on("desk"), on("desk", brightness=99, color_temp_kelvin=3550),
+        config("strip", **strip), on("strip", rgb_color=[255, 128, 1], brightness=100, effect="fade"),
+        publish("strip/rgb", "128,64,0"), publish("strip/rgb", "0,0,0"),
+        on("strip", brightness=64), on("strip", white=128),
+        on("strip", effect="missing"), off("strip"),
+        config("bulb", stat_t="bulb/power", clr_temp_stat_t="bulb/ct", clr_temp_cmd_t="bulb/set_ct",
+               clr_temp_cmd_tpl="ct={{ value }}", fx_stat_t="bulb/fx", fx_cmd_t="bulb/set_fx",
+               fx_val_tpl="{{ value_json.effect }}", fx_list=["rainbow", "pulse"],
+               hs_cmd_t="bulb/set_hs", hs_stat_t="bulb/hs",
+               hs_cmd_tpl="{{ hue }}:{{ sat }}", xy_cmd_t="bulb/set_xy", xy_stat_t="bulb/xy",
+               color_mode_state_topic="bulb/mode", bri_cmd_t="bulb/dim"),
+        publish("bulb/power", "ON"), publish("bulb/ct", "250"), publish("bulb/mode", "color_temp"),
+        on("bulb", color_temp_kelvin=3000, brightness=70),
+        publish("bulb/hs", "120,50"), publish("bulb/mode", "hs"),
+        on("bulb", hs_color=[35, 65]), publish("bulb/xy", "0.25,0.4"),
+        publish("bulb/mode", "xy"), on("bulb", xy_color=[0.25, 0.35]),
+        publish("bulb/fx", j({"effect": "rainbow"})), publish("bulb/fx", "malformed"),
+        on("bulb", effect="pulse"),
+        config("rgbw", rgbw_cmd_t="rgbw/set_color", rgbw_stat_t="rgbw/color",
+               rgbw_cmd_tpl="{{ red }},{{ green }},{{ blue }},{{ white }}"),
+        on("rgbw", rgbw_color=[255, 100, 50, 25], brightness=128),
+        publish("rgbw/color", "128,64,32,16"), on("rgbw", brightness=200),
+        config("rgbww", rgbww_cmd_t="rgbww/set_color", rgbww_stat_t="rgbww/color",
+               rgbww_cmd_tpl="{{ red }},{{ green }},{{ blue }},{{ cold_white }},{{ warm_white }}"),
+        on("rgbww", rgbww_color=[255, 100, 50, 25, 0]),
+        publish("rgbww/color", "100,50,0,10,20"), on("rgbww", brightness=130),
+        config("shared", stat_t="shared/report", stat_val_tpl="{{ value_json.power }}",
+               rgb_cmd_t="shared/set_rgb", rgb_stat_t="shared/report", rgb_val_tpl="{{ value_json.rgb }}",
+               bri_cmd_t="shared/set_level", bri_stat_t="shared/report", bri_val_tpl="{{ value_json.level }}"),
+        publish("shared/report", j({"power": "ON", "rgb": "10,20,30", "level": 127})),
+        on("shared", rgb_color=[100, 10, 20], brightness=80),
+        publish("homeassistant/light/shared/config", ""),
+    ]
+    return entry, [], {"do": "start"}, after, restore
 
 
 def scenario_devices():
@@ -1647,7 +1726,7 @@ async def run(name, make):
         logging.getLogger().removeHandler(logs)
         shutil.rmtree(tmp, ignore_errors=True)
     for step in out_steps:
-        if name in ("events", "devices", "recovery", "actuators", "cover_position", "fan_controls"):
+        if name in ("events", "devices", "recovery", "basic_lights", "actuators", "cover_position", "fan_controls"):
             # Packet order matters here, host-dependent elapsed time doesn't.
             for packet in step.get("sent", []):
                 del packet["at"]
@@ -1850,6 +1929,7 @@ async def main():
                        ("controls", scenario_controls), ("actuators", scenario_actuators),
                        ("cover_position", scenario_cover_position),
                        ("fan_controls", scenario_fan_controls), ("events", scenario_events),
+                       ("basic_lights", scenario_basic_lights),
                        ("devices", scenario_devices), ("recovery", scenario_recovery)):
         if only and name not in only:
             continue
