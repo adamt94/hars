@@ -636,6 +636,8 @@ fn changed(
             "sensor"
                 | "binary_sensor"
                 | "event"
+                | "vacuum"
+                | "notify"
                 | "switch"
                 | "light"
                 | "button"
@@ -667,8 +669,10 @@ fn changed(
                     continue;
                 }
                 let mut v = json!({"state": new.state.as_str(), "attributes": new.attributes});
-                if matches!(new.entity_id.domain(), "button" | "scene" | "event")
-                    && !matches!(new.state.as_str(), "unknown" | "unavailable")
+                if matches!(
+                    new.entity_id.domain(),
+                    "button" | "scene" | "event" | "notify"
+                ) && !matches!(new.state.as_str(), "unknown" | "unavailable")
                 {
                     assert!(new.state.ends_with("+00:00"));
                     let at = new.state.parse::<jiff::Timestamp>().unwrap();
@@ -698,6 +702,8 @@ fn vector(name: &str) -> Value {
         "v311" => include_str!("vectors/v311.json"),
         "actuators" => include_str!("vectors/actuators.json"),
         "cover_position" => include_str!("vectors/cover_position.json"),
+        "devices" => include_str!("vectors/devices.json"),
+        "recovery" => include_str!("vectors/recovery.json"),
         "events" => include_str!("vectors/events.json"),
         "fan_controls" => include_str!("vectors/fan_controls.json"),
         "controls" => include_str!("vectors/controls.json"),
@@ -920,6 +926,13 @@ async fn replay(name: &str) -> Replayed {
             .collect();
         assert_eq!(got_states, want_states, "{what}: states");
         for id in got_states.keys() {
+            if let Some(expected) = step["native"].get(id) {
+                assert_eq!(
+                    hass.restore().extra_data_now(id).as_ref(),
+                    Some(expected),
+                    "{what}: native data for {id}"
+                );
+            }
             if let Some(expected) = step["service_context"].as_bool() {
                 let current = hass.states().get(&EntityId::parse(id).unwrap()).unwrap();
                 assert_eq!(
@@ -2718,4 +2731,16 @@ async fn the_connection_test_connects_as_paho() {
 async fn events_match_ha() {
     let r = replay("events").await;
     check_rows("events", &r);
+}
+
+#[tokio::test(start_paused = true)]
+async fn devices_match_ha() {
+    let r = replay("devices").await;
+    check_rows("devices", &r);
+}
+
+#[tokio::test(start_paused = true)]
+async fn recovery_matches_ha() {
+    let r = replay("recovery").await;
+    check_rows("recovery", &r);
 }

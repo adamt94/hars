@@ -377,7 +377,7 @@ reconnects 10 s after the broker goes away. Entities are unavailable while
 the broker is gone.
 
 - **Discovery:** `sensor`, `binary_sensor`, `event`, `button`, `scene`, `select`,
-  `number`, `lock`, `cover`, `fan`, `switch` and `light` entities
+  `number`, `lock`, `cover`, `fan`, `notify`, `vacuum`, `switch` and `light` entities
   that devices announce on the discovery topic (`homeassistant/...` by
   default), one entity per message or several in one device message.
   Zigbee2MQTT announces its plugs and bulbs this way, and Tasmota (with
@@ -386,9 +386,21 @@ the broker is gone.
 - **What a sensor does:** value templates, units, device and state classes,
   availability topics, JSON attributes, `expire_after`, `force_update`,
   `off_delay`, icons, entity categories, and entities that start disabled.
+  After a restart, sensors and binary sensors with `expire_after` recover
+  readings that are still fresh, counting from the last state change.
+  A sensor needs the native value saved with the state. Sensors with
+  `state_class: total` can read `last_reset_value_template` from the same
+  message as the value. An empty or invalid timestamp leaves the last reset intact.
   For a JSON payload like `{"watts":42}`, the value template
   `{{ (value | from_json({})).watts | default(0) }}` reads the wattage
   and uses zero if the message is invalid or lacks that field.
+- **Vacuums** report activity and fan speed over JSON. Depending on the
+  features the device advertises, you can start, pause, stop, return to
+  base, clean a spot, locate the robot, set its fan speed or send a custom
+  command. Area cleaning and segment mapping are still unsupported.
+- **Notifications** publish the message from `notify.send_message`, optionally
+  formatted by `command_template`. The entity shows the time of the last
+  successful send and restores it after restart.
 - **Selects and numbers** publish `select.*` and `number.set_value` commands.
   A select offers the device's list of string options. A number shows its
   range, step, mode and unit. Temperature controls display the system unit
@@ -468,15 +480,13 @@ them back.
 
 hars does not yet support custom CA uploads in the UI, WebSockets, client
 certificates, `tls_insecure: true`, the other discovered entity types
-(climate, vacuum and the rest, and lights with the default `basic`
+(climate and the rest, and lights with the default `basic`
 or the `template` schema: hars logs that it skipped them), MQTT triggers
 in automations, entities from `mqtt:` in
 `configuration.yaml`, the `mqtt.dump` and `mqtt.reload` actions, the MQTT
 pages of the UI, and Tasmota's and other integrations that are set up
-through MQTT. Of a sensor's options, `last_reset_value_template` and
-`group` aren't used yet, and payloads are read as UTF-8 whatever its
-`encoding` says. An `expire_after` sensor starts unavailable after a
-restart until a new value comes (Home Assistant restores its last value).
+through MQTT. Sensors ignore `group` and read payloads as UTF-8 regardless
+of the configured `encoding`.
 
 ### Sun
 
@@ -554,7 +564,7 @@ New integrations and features:
 
 | Planned | What it brings |
 |---|---|
-| MQTT, what remains | Climate, vacuum and other discovery types, and `basic`/`template` lights, so all of Zigbee2MQTT's devices; MQTT triggers, custom CA uploads in the UI, client certificates, changing the broker's settings from the UI |
+| MQTT, what remains | Climate and other discovery types, vacuum area cleaning, and `basic`/`template` lights, so all of Zigbee2MQTT's devices; MQTT triggers, custom CA uploads in the UI, client certificates, changing the broker's settings from the UI |
 | ESPHome, what remains | `climate`, `media_player` and other entity types; user-defined services/events; Bluetooth proxy; Assist; reauth/reconfigure |
 | Helpers (`input_*`, `template`) | Toggles, numbers, and template entities |
 | To-do lists (`todo`) | Shopping and to-do lists |

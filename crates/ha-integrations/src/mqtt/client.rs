@@ -193,6 +193,8 @@ impl Reply {
 /// optimistic then (HA reads `_optimistic` after the await).
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Change {
+    Notified(Box<ha_core::Context>),
+    Vacuum,
     Recorded,
     Operate(Operation),
     Switch(bool),
@@ -369,11 +371,12 @@ impl SubscriptionIds {
 
 /// An entity's value.
 enum Native {
+    Vacuum(Box<super::vacuum::State>),
     Event(crate::event::LastEvent),
     LastAction(Option<SmolStr>, Recent),
     Select(Option<SmolStr>),
     Number(Option<Reading>),
-    Sensor(Option<String>),
+    Sensor(super::sensor::Sensor),
     Actuator(ActuatorState),
     Binary(Option<bool>),
     Switch(Option<bool>),
@@ -1354,7 +1357,22 @@ impl Client {
             let _ = reply.send(Ok(()));
             return;
         }
+        let mut vacuum = None;
         let topic = match (&action, &cfg.platform) {
+            (Action::Vacuum(cmd), Platform::Vacuum(v)) => {
+                let Some((topic, payload)) = v.publish(cmd, cfg.command_topic.as_deref()) else {
+                    let _ = reply.send(Ok(()));
+                    return;
+                };
+                let change = match cmd {
+                    super::vacuum::Command::Speed(_) | super::vacuum::Command::Custom(_) => {
+                        Change::Recorded
+                    }
+                    _ => Change::Vacuum,
+                };
+                vacuum = Some((encode_action(&cfg, payload), change));
+                Some(topic.to_owned())
+            }
             (Action::Operate(Operation::SetPosition(_), _), Platform::Actuator(a)) => {
                 match a.as_ref() {
                     Actuator::Cover(c) => c.set_position_topic.clone(),
@@ -1407,6 +1425,13 @@ impl Client {
             return;
         };
         let made: Result<(Option<Vec<u8>>, Change), ServiceError> = match (action, cfg.light()) {
+            (Action::Vacuum(_), _) => Ok(vacuum.expect("vacuum command resolved above")),
+            (Action::Notify(data), _) => {
+                let (message, context) = *data;
+                self.command_payload(e, &message, None, None)
+                    .await
+                    .map(|p| (p, Change::Notified(Box::new(context))))
+            }
             (Action::Record(record), _) => {
                 // ButtonEntity and Scene write before rendering or publishing,
                 // including when the command fails.
@@ -1633,6 +1658,9 @@ impl Client {
         };
         let Some(payload) = payload else {
             // HA logs an encoding error and returns success without sending.
+            if matches!(change, Change::Notified(_)) {
+                self.assume(Then { e, serial, change });
+            }
             let _ = reply.send(Ok(()));
             return;
         };
@@ -1762,6 +1790,15 @@ impl Client {
         let optimistic = ent.cfg.optimistic();
         let cfg_optimistic = ent.cfg.optimistic;
         let write = match (&ent.cfg.platform, &mut ent.native, change) {
+            (Platform::Notify, native, Change::Notified(context)) => {
+                let clock = self.hass.clock();
+                *native = Native::LastAction(
+                    Some(ha_core::isoformat(clock.now()).into()),
+                    Recent::new(clock, *context),
+                );
+                true
+            }
+            (Platform::Vacuum(_), _, Change::Vacuum) => true,
             (Platform::Actuator(a), Native::Actuator(state), Change::Operate(op)) => {
                 a.assume(state, &op, optimistic, cfg_optimistic)
             }
@@ -2210,7 +2247,9 @@ impl Client {
     async fn entity_messages(&mut self, topic: &str, raw: &[u8], text: &str, owners: &[Owner]) {
         // No template: nothing to render, nothing to set up for it.
         let templated = |o: &Owner| match *o {
-            Owner::State(e) => self.ent(e).is_some_and(|e| e.cfg.value_template.is_some()),
+            Owner::State(e) => self
+                .ent(e)
+                .is_some_and(|e| e.cfg.value_template.is_some() || e.cfg.reset_template.is_some()),
             Owner::Topic(e, kind) => self
                 .ent(e)
                 .is_some_and(|e| topic_template(&e.cfg, kind).is_some()),
@@ -2225,11 +2264,11 @@ impl Client {
         };
         if !owners.iter().any(templated) {
             for owner in owners {
-                self.callback(*owner, topic, raw, text, None);
+                self.callback(*owner, topic, raw, text, None, None);
             }
             return;
         }
-        let mut jobs: Vec<(Arc<ha_core::template::Template>, Vars)> = Vec::new();
+        let mut jobs = Vec::new();
         let mut slot: Vec<Option<usize>> = Vec::with_capacity(owners.len());
         let mut value_json: Option<Option<Var>> = None;
         for owner in owners {
@@ -2243,7 +2282,11 @@ impl Client {
                 Owner::Attributes(e) => self.ent(e).and_then(|e| e.cfg.attributes_template.clone()),
                 Owner::Discovery => None,
             };
-            let Some(template) = template else {
+            let reset = match *owner {
+                Owner::State(e) => self.ent(e).and_then(|ent| ent.cfg.reset_template.clone()),
+                _ => None,
+            };
+            if template.is_none() && reset.is_none() {
                 slot.push(None);
                 continue;
             };
@@ -2286,14 +2329,19 @@ impl Client {
                 vars.insert("value_json".into(), json);
             }
             slot.push(Some(jobs.len()));
-            jobs.push((template, vars));
+            jobs.push((template, reset, vars));
         }
-        let mut rendered: Vec<Option<Render>> = Vec::new();
+        let mut rendered = Vec::new();
         if !jobs.is_empty() {
             let home = ha_core::template::Home::new(self.hass.clone());
             let out = ha_core::template::run::run(move || {
                 jobs.into_iter()
-                    .map(|(t, vars)| t.render_vars(Some(&home), &vars, TplMode::Lenient, false))
+                    .map(|(value, reset, vars)| {
+                        let render = |t: Arc<ha_core::template::Template>| {
+                            t.render_vars(Some(&home), &vars, TplMode::Lenient, false)
+                        };
+                        (value.map(render), reset.map(render))
+                    })
                     .collect::<Vec<_>>()
             })
             .await
@@ -2301,10 +2349,10 @@ impl Client {
             rendered = out.into_iter().map(Some).collect();
         }
         for (k, owner) in owners.iter().enumerate() {
-            let render = match slot[k] {
-                None => None,
+            let (render, reset) = match slot[k] {
+                None => (None, None),
                 Some(j) => match rendered.get_mut(j).and_then(Option::take) {
-                    Some(r) => Some(r),
+                    Some(r) => r,
                     // No render thread could be had: the message isn't
                     // taken as it is in the template's place.
                     None => {
@@ -2313,7 +2361,7 @@ impl Client {
                     }
                 },
             };
-            self.callback(*owner, topic, raw, text, render);
+            self.callback(*owner, topic, raw, text, render, reset);
         }
     }
 
@@ -2349,6 +2397,7 @@ impl Client {
         raw: &[u8],
         text: &str,
         render: Option<Render>,
+        reset: Option<Render>,
     ) {
         let e = match owner {
             Owner::State(e)
@@ -2436,6 +2485,20 @@ impl Client {
             (Owner::Attributes(_), Some(value)) => self.on_attributes(e, &value),
             _ => false,
         };
+        if let Some(reset) = reset
+            && let Some(Some(ent)) = self.ents.get_mut(e)
+            && let Native::Sensor(sensor) = &mut ent.native
+        {
+            for (_, line) in &reset.log {
+                tracing::warn!("{line}");
+            }
+            match reset.result {
+                Ok(out) => {
+                    changed |= sensor.update_reset(out.as_text().unwrap_or_default(), topic, text)
+                }
+                Err(err) => tracing::warn!("{} rendering last_reset for {}", err.0, ent.entity_id),
+            }
+        }
         if changed || force {
             self.writes.retain(|&w| w != e);
             self.writes.push(e);
@@ -2505,14 +2568,6 @@ impl Client {
         let Some(Some(ent)) = self.ents.get_mut(e) else {
             return false;
         };
-        // The sensor's value, set without a copy when it is the same.
-        fn put(native: &mut Native, value: Option<&str>) -> bool {
-            if matches!(native, Native::Sensor(old) if old.as_deref() == value) {
-                return false;
-            }
-            *native = Native::Sensor(value.map(str::to_owned));
-            true
-        }
         match &ent.cfg.platform {
             Platform::Event { types, .. } => {
                 if matches!(value, "" | "None" | "{}") {
@@ -2546,9 +2601,13 @@ impl Client {
                 unit,
                 precision,
                 options,
+                ..
             } => {
+                let Native::Sensor(sensor) = &mut ent.native else {
+                    return false;
+                };
                 if value == "None" {
-                    put(&mut ent.native, None)
+                    sensor.put(None)
                 } else if entity::numeric_expected(
                     device_class.as_deref(),
                     state_class.as_deref(),
@@ -2559,7 +2618,7 @@ impl Client {
                         tracing::debug!("Ignore empty state from '{topic}'");
                         false
                     } else {
-                        put(&mut ent.native, Some(value))
+                        sensor.put(Some(value))
                     }
                 } else if let Some(o) = options
                     && !o.iter().any(|x| x == value)
@@ -2582,9 +2641,9 @@ impl Client {
                             value.chars().take(8192).collect::<String>()
                         );
                         tracing::warn!("Invalid state message '{value}' from '{topic}'");
-                        put(&mut ent.native, None)
+                        sensor.put(None)
                     } else {
-                        put(&mut ent.native, Some(value))
+                        sensor.put(Some(value))
                     }
                 } else {
                     // `timestamp` and `date`: `dt_util.parse_datetime`,
@@ -2592,18 +2651,8 @@ impl Client {
                     // in UTC.
                     let date = device_class.as_deref() == Some("date");
                     match parse_datetime(value) {
-                        Some((local, _)) if date => {
-                            put(&mut ent.native, Some(&local.date().to_string()))
-                        }
-                        Some((local, Some(offset))) => {
-                            let utc = offset
-                                .to_timestamp(local)
-                                .map(|t| t.strftime("%Y-%m-%dT%H:%M:%S+00:00").to_string());
-                            match utc {
-                                Ok(utc) => put(&mut ent.native, Some(&utc)),
-                                Err(_) => put(&mut ent.native, None),
-                            }
-                        }
+                        Some((local, _)) if date => sensor.put(Some(&local.date().to_string())),
+                        Some((local, Some(offset))) => sensor.timestamp(local, offset),
                         Some((_, None)) => {
                             tracing::error!(
                                 "Invalid datetime: {} provides state '{value}', which is \
@@ -2614,7 +2663,7 @@ impl Client {
                         }
                         None => {
                             tracing::warn!("Invalid state message '{value}' from '{topic}'");
-                            put(&mut ent.native, None)
+                            sensor.put(None)
                         }
                     }
                 }
@@ -2719,7 +2768,11 @@ impl Client {
                 }
                 changed
             }
-            Platform::Button { .. } | Platform::Scene { .. } => false,
+            Platform::Vacuum(_) => match &mut ent.native {
+                Native::Vacuum(state) => state.update(value),
+                _ => false,
+            },
+            Platform::Notify | Platform::Button { .. } | Platform::Scene { .. } => false,
             // `_state_message_received`: a payload the map doesn't have is ignored.
             Platform::Switch { .. } => match platforms::switch_value(&ent.cfg.platform, value) {
                 Some(on) => {
@@ -2840,7 +2893,8 @@ impl Client {
         let on = match &ent.native {
             Native::Binary(on) | Native::Switch(on) => *on,
             Native::Light(n) => n.on,
-            Native::Actuator(_)
+            Native::Vacuum(_)
+            | Native::Actuator(_)
             | Native::Event(_)
             | Native::Sensor(_)
             | Native::Select(_)
@@ -2849,6 +2903,7 @@ impl Client {
         };
         let state = match (available, &ent.native) {
             (false, _) => Ok("unavailable".to_owned()),
+            (true, Native::Vacuum(s)) => Ok(s.activity.as_deref().unwrap_or("unknown").to_owned()),
             (true, Native::Event(last)) => Ok(last.state()),
             (true, Native::LastAction(at, _)) => Ok(at.as_deref().unwrap_or("unknown").to_owned()),
             (true, Native::Actuator(s)) => Ok(s.name().to_owned()),
@@ -2868,8 +2923,10 @@ impl Client {
                 };
                 Ok(value.map_or_else(|| "unknown".into(), |v| n.state(v)))
             }
-            (true, Native::Sensor(None)) => Ok("unknown".to_owned()),
-            (true, Native::Sensor(Some(v))) => sensor_state(ent, v),
+            (true, Native::Sensor(s)) => match &s.value {
+                None => Ok("unknown".to_owned()),
+                Some(v) => sensor_state(ent, v),
+            },
             (true, _) => Ok(match on {
                 None => "unknown",
                 Some(true) => "on",
@@ -2898,6 +2955,12 @@ impl Client {
             Some((caps, s)) => crate::light::attributes(caps, s, available),
             None => ent.cfg.capabilities().unwrap_or_default(),
         };
+        if available
+            && let Native::Sensor(s) = &ent.native
+            && let Some(reset) = s.reset()
+        {
+            a.insert("last_reset".into(), json!(reset));
+        }
         if available && let Native::Event(last) = &ent.native {
             last.attributes(&mut a);
         }
@@ -2931,7 +2994,16 @@ impl Client {
         {
             config.attributes(state, ent.features, &mut a);
         }
-        if matches!(ent.cfg.platform, Platform::Light(_) | Platform::Actuator(_)) {
+        if available
+            && ent.features & crate::vacuum::feature::FAN_SPEED != 0
+            && let Native::Vacuum(s) = &ent.native
+        {
+            a.insert("fan_speed".into(), s.speed.clone().unwrap_or(Value::Null));
+        }
+        if matches!(
+            ent.cfg.platform,
+            Platform::Notify | Platform::Vacuum(_) | Platform::Light(_) | Platform::Actuator(_)
+        ) {
             a.insert("supported_features".into(), json!(ent.features));
         }
         if let Some(h) = &ent.handle {
@@ -2945,6 +3017,7 @@ impl Client {
                         self.hass.clock(),
                     );
                 }
+                (Platform::Vacuum(_), _) => h.set_vacuum(available, ent.features),
                 (Platform::Select(o), Native::Select(current)) => {
                     context = h.set_select(available, o.clone(), current.clone(), self.hass.clock())
                 }
@@ -3167,9 +3240,10 @@ impl Client {
             (Domain::Event, _) => {
                 Native::Event(crate::event::LastEvent::register(&self.hass, &entity_id))
             }
-            (Domain::Sensor, _) => Native::Sensor(None),
+            (Domain::Sensor, _) => Native::Sensor(Default::default()),
             (Domain::BinarySensor, _) => Native::Binary(None),
-            (Domain::Button | Domain::Scene, _) => Native::LastAction(
+            (Domain::Vacuum, _) => Native::Vacuum(Box::default()),
+            (Domain::Notify | Domain::Button | Domain::Scene, _) => Native::LastAction(
                 self.hass
                     .restore()
                     .last_state(entity_id.as_str())
@@ -3238,11 +3312,12 @@ impl Client {
         };
         self.discovered.insert(hash, e);
         self.subscribe_entity(e);
+        self.configure_expiry(e, true);
         if let Some(ent) = self.ent(e)
             && ent.cfg.domain.commands()
         {
             // `RestoreEntity`: its state is kept across a restart.
-            if !matches!(ent.native, Native::Actuator(_)) {
+            if !matches!(ent.native, Native::Actuator(_) | Native::Vacuum(_)) {
                 let extra = ent
                     .handle
                     .clone()
@@ -3252,6 +3327,8 @@ impl Client {
             }
             if let Some(h) = ent.handle.clone() {
                 match ent.cfg.domain {
+                    Domain::Vacuum => self.components.vacuums().add(h),
+                    Domain::Notify => self.components.notifiers().add(h),
                     Domain::Lock => self.components.locks().add(h),
                     Domain::Cover => self.components.covers().add(h),
                     Domain::Fan => self.components.fans().add(h),
@@ -3268,12 +3345,53 @@ impl Client {
         self.write(e);
     }
 
+    /// Register native data for future dumps. Only initial setup calls
+    /// mqtt_async_added_to_hass, never a discovery config update.
+    fn configure_expiry(&mut self, e: usize, initial: bool) {
+        let Some(Some(ent)) = self.ents.get_mut(e) else {
+            return;
+        };
+        match &mut ent.native {
+            Native::Sensor(s) => s.configure(&self.hass, &ent.entity_id, &ent.cfg),
+            Native::Binary(_) if ent.expired.is_some() => {
+                self.hass.restore().register(ent.entity_id.as_str(), None)
+            }
+            Native::Binary(_) if !initial => self
+                .hass
+                .restore()
+                .unregister(&self.hass, ent.entity_id.as_str()),
+            _ => return,
+        }
+        if !initial || ent.expire_timer.is_some() {
+            return;
+        }
+        let Some(secs) = ent.cfg.expire_after.filter(|s| *s > 0) else {
+            return;
+        };
+        let Some((remaining, on)) = super::sensor::remaining(&self.hass, &ent.entity_id, secs)
+        else {
+            return;
+        };
+        match &mut ent.native {
+            Native::Sensor(s) => {
+                if s.restore(&self.hass, &ent.entity_id).is_none() {
+                    return;
+                }
+            }
+            Native::Binary(value) => *value = Some(on),
+            _ => return,
+        }
+        ent.expired = Some(false);
+        let timer = self.set_timer(remaining, Timer::Expire(e));
+        self.ents[e].as_mut().unwrap().expire_timer = timer;
+    }
+
     /// `_subscribe_topics`' restore: an optimistic entity takes
     /// its state from the last run (what `core.restore_state` had at
     /// start, or what it had when it was last removed).
     fn restore(&mut self, e: usize) {
         let Some(ent) = self.ent(e) else { return };
-        if matches!(ent.native, Native::Actuator(_)) || !ent.cfg.optimistic() {
+        if matches!(ent.native, Native::Actuator(_) | Native::Vacuum(_)) || !ent.cfg.optimistic() {
             return;
         }
         let Some(last) = self.hass.restore().last_state(ent.entity_id.as_str()) else {
@@ -3457,6 +3575,7 @@ impl Client {
                 *oscillating = Some(false);
             }
         }
+        self.configure_expiry(e, false);
         self.restore(e);
         self.write(e);
     }
@@ -3495,11 +3614,13 @@ impl Client {
     /// An entity leaves its component, and its state is kept for
     /// restore (`async_restore_entity_removed`): before the state goes.
     fn release(&self, ent: &Ent) {
-        if !ent.cfg.domain.commands() && ent.cfg.domain != Domain::Event {
+        if !ent.cfg.domain.commands() && ent.cfg.domain != Domain::Event && ent.expired.is_none() {
             return;
         }
         if ent.handle.is_some() {
             match ent.cfg.domain {
+                Domain::Vacuum => self.components.vacuums().remove(&ent.entity_id),
+                Domain::Notify => self.components.notifiers().remove(&ent.entity_id),
                 Domain::Lock => self.components.locks().remove(&ent.entity_id),
                 Domain::Cover => self.components.covers().remove(&ent.entity_id),
                 Domain::Fan => self.components.fans().remove(&ent.entity_id),
@@ -3511,7 +3632,7 @@ impl Client {
                 _ => self.components.switches().remove(&ent.entity_id),
             }
         }
-        if matches!(ent.native, Native::Actuator(_)) {
+        if matches!(ent.native, Native::Actuator(_) | Native::Vacuum(_)) {
             return;
         }
         self.hass
@@ -4010,6 +4131,7 @@ fn sensor_state(ent: &Ent, value: &str) -> Result<String, String> {
         unit,
         precision,
         options,
+        ..
     } = &ent.cfg.platform
     else {
         return Ok(value.to_owned());
@@ -4075,7 +4197,7 @@ fn sensor_state(ent: &Ent, value: &str) -> Result<String, String> {
 
 /// `dt_util.parse_datetime`: the time as written, and its offset if it
 /// has one.
-fn parse_datetime(s: &str) -> Option<(jiff::civil::DateTime, Option<jiff::tz::Offset>)> {
+pub(super) fn parse_datetime(s: &str) -> Option<(jiff::civil::DateTime, Option<jiff::tz::Offset>)> {
     let pieces = jiff::fmt::temporal::Pieces::parse(s.trim()).ok()?;
     let time = pieces.time().unwrap_or(jiff::civil::Time::midnight());
     Some((
