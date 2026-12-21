@@ -34,7 +34,7 @@ pub enum Domain {
     Cover,
     Fan,
     Switch,
-    /// A light with `schema: json` (others are not run).
+    /// A light with the basic or JSON schema.
     Light,
 }
 
@@ -185,13 +185,13 @@ pub enum Platform {
     Actuator(Arc<Actuator>),
     Select(Arc<[String]>),
     Number(Arc<super::controls::Number>),
-    Light(Box<JsonLight>),
+    Light(Arc<LightConfig>),
 }
 
-/// A JSON light's own options (`PLATFORM_SCHEMA_MODERN_JSON`), and what
-/// `_setup_from_config` makes of them.
-#[derive(Debug, Clone, PartialEq)]
-pub struct JsonLight {
+/// Both schemas share capabilities, scales and temperature limits.
+#[derive(Debug)]
+pub struct LightConfig {
+    pub basic: Option<super::basic::Basic>,
     pub brightness: bool,
     pub brightness_scale: i64,
     pub color_temp_kelvin: bool,
@@ -385,7 +385,7 @@ pub fn valid_publish_topic(topic: &str) -> Result<(), String> {
 
 /// `cv.template`: compiled now, so a template that doesn't is a schema
 /// error, as HA's `ensure_valid`.
-fn template(v: &Value) -> Result<Arc<Template>, String> {
+pub(super) fn template(v: &Value) -> Result<Arc<Template>, String> {
     let source = cv_string(v).map_err(|_| "template value should be a string".to_owned())?;
     let t = Template::new(&source);
     if !t.is_static() {
@@ -898,8 +898,15 @@ impl Config {
                 state_off: opt_str("state_off")?,
             },
             Domain::Light => {
-                light_schema(p)?;
-                Platform::Light(Box::new(json_light(p)?))
+                let basic = match light_schema(p)?.as_str() {
+                    "basic" => Some(super::basic::Basic::parse(
+                        p,
+                        bool_or("optimistic", false)?,
+                    )?),
+                    "json" => None,
+                    _ => return Err("unsupported light schema".into()),
+                };
+                Platform::Light(Arc::new(light_config(p, basic)?))
             }
         };
         let sensors = matches!(domain, Domain::Sensor | Domain::BinarySensor);
@@ -929,6 +936,9 @@ impl Config {
                 _ => None,
             },
             value_template: match domain {
+                Domain::Light if matches!(&platform, Platform::Light(l) if l.basic.is_some()) => {
+                    opt_tpl("state_value_template")?
+                }
                 Domain::Light
                 | Domain::Vacuum
                 | Domain::Button
@@ -1002,12 +1012,16 @@ impl Config {
         ) && (self.optimistic || self.state_topic.is_none())
     }
 
-    /// The JSON light's options.
-    pub fn light(&self) -> Option<&JsonLight> {
+    /// Light options shared between the client and service calls.
+    pub fn light(&self) -> Option<&Arc<LightConfig>> {
         match &self.platform {
             Platform::Light(l) => Some(l),
             _ => None,
         }
+    }
+
+    pub(super) fn basic(&self) -> Option<&super::basic::Basic> {
+        self.light()?.basic.as_ref()
     }
 
     /// `supported_features` as this config sets it.
@@ -1027,6 +1041,9 @@ impl Config {
             Name::Some(n) => Some(n.clone()),
             Name::Null => None,
             Name::Unset => {
+                if self.basic().is_some() {
+                    return Some("MQTT LightEntity".into());
+                }
                 let table = match self.domain {
                     Domain::Event => tables::EVENT_NAMES,
                     Domain::Sensor => tables::SENSOR_NAMES,
@@ -1399,8 +1416,11 @@ pub fn light_schema(p: &Map<String, Value>) -> Result<String, String> {
     }
 }
 
-/// `PLATFORM_SCHEMA_MODERN_JSON`'s own options and `_setup_from_config`.
-fn json_light(p: &Map<String, Value>) -> Result<JsonLight, String> {
+/// `_setup_from_config` for JSON and basic lights.
+fn light_config(
+    p: &Map<String, Value>,
+    basic: Option<super::basic::Basic>,
+) -> Result<LightConfig, String> {
     let bool_or = |k: &str, default: bool| -> Result<bool, String> {
         p.get(k)
             .map_or(Ok(default), |v| cv_boolean(v).map_err(|e| at(k, e)))
@@ -1429,9 +1449,10 @@ fn json_light(p: &Map<String, Value>) -> Result<JsonLight, String> {
                 .map_err(|e| at("effect_list", e))?,
         ),
     };
-    let modes = match p.get("supported_color_modes") {
-        None => None,
-        Some(v) => {
+    let modes = match (&basic, p.get("supported_color_modes")) {
+        (Some(b), _) => Some(b.modes()?),
+        (None, None) => None,
+        (None, Some(v)) => {
             let mut found = Vec::new();
             for m in list(v) {
                 let name = m.as_str().unwrap_or_default();
@@ -1476,7 +1497,7 @@ fn json_light(p: &Map<String, Value>) -> Result<JsonLight, String> {
             Some(Modes::new(found))
         }
     };
-    let brightness = bool_or("brightness", false)?;
+    let brightness = basic.is_none() && bool_or("brightness", false)?;
     let mireds = |k: &str| -> Result<Option<i64>, String> {
         Ok(int(k)?.filter(|m| *m > 0).map(|m| (1_000_000 / m) as i64))
     };
@@ -1497,22 +1518,35 @@ fn json_light(p: &Map<String, Value>) -> Result<JsonLight, String> {
         None => (Modes::new([ColorMode::Onoff]), ColorMode::Onoff),
     };
     let mut features = 0;
-    if bool_or("effect", false)? {
+    if let Some(b) = &basic {
+        if b.sends(super::basic::Field::Effect) {
+            features |= crate::light::FEATURE_EFFECT;
+        }
+    } else if bool_or("effect", false)? {
         features |= crate::light::FEATURE_EFFECT;
     }
-    if bool_or("flash", true)? {
+    if basic.is_none() && bool_or("flash", true)? {
         features |= crate::light::FEATURE_FLASH;
     }
-    if bool_or("transition", true)? {
+    if basic.is_none() && bool_or("transition", true)? {
         features |= crate::light::FEATURE_TRANSITION;
     }
-    Ok(JsonLight {
+    Ok(LightConfig {
         brightness,
         brightness_scale: scale("brightness_scale")?,
         color_temp_kelvin: bool_or("color_temp_kelvin", false)?,
         effect_list,
-        flash_time_long: int("flash_time_long")?.unwrap_or(10),
-        flash_time_short: int("flash_time_short")?.unwrap_or(2),
+        flash_time_long: if basic.is_some() {
+            0
+        } else {
+            int("flash_time_long")?.unwrap_or(10)
+        },
+        flash_time_short: if basic.is_some() {
+            0
+        } else {
+            int("flash_time_short")?.unwrap_or(2)
+        },
+        basic,
         white_scale: scale("white_scale")?,
         min_kelvin,
         max_kelvin,

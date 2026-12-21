@@ -193,6 +193,7 @@ impl Reply {
 /// optimistic then (HA reads `_optimistic` after the await).
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Change {
+    Basic(Box<super::basic::Update>),
     Notified(Box<ha_core::Context>),
     Vacuum,
     Recorded,
@@ -1359,6 +1360,30 @@ impl Client {
         }
         let mut vacuum = None;
         let topic = match (&action, &cfg.platform) {
+            (Action::Basic(plan, cmd), Platform::Light(l)) => {
+                if !Arc::ptr_eq(plan, l) {
+                    let _ = reply.send(Err(ServiceError::Failed(format!(
+                        "{entity_id} was reconfigured"
+                    ))));
+                    return;
+                }
+                let Some(cmd) = cmd else {
+                    self.assume(Then {
+                        e,
+                        serial,
+                        change: Change::LightOn { staged: false },
+                    });
+                    let _ = reply.send(Ok(()));
+                    return;
+                };
+                match cmd.field {
+                    super::basic::Field::Power => cfg.command_topic.clone(),
+                    field => cfg
+                        .basic()
+                        .and_then(|b| b.channel(field))
+                        .and_then(|c| c.command.clone()),
+                }
+            }
             (Action::Vacuum(cmd), Platform::Vacuum(v)) => {
                 let Some((topic, payload)) = v.publish(cmd, cfg.command_topic.as_deref()) else {
                     let _ = reply.send(Ok(()));
@@ -1624,6 +1649,17 @@ impl Client {
                     .await
                     .map(|p| (p, Change::Switch(on)))
             }
+            (Action::Basic(_, Some(cmd)), Some(_)) => {
+                let cmd = *cmd;
+                let template = cfg
+                    .basic()
+                    .and_then(|b| b.channel(cmd.field))
+                    .and_then(|c| c.command_template.clone());
+                let value = cmd.number.map_or_else(|| Var::str(&cmd.payload), Var::int);
+                self.render_command_template(e, template, value, &cmd.payload, cmd.extra)
+                    .await
+                    .map(|payload| (payload, Change::Basic(Box::new(cmd.update))))
+            }
             (Action::LightOn(params), Some(l)) => {
                 platforms::light_on(l, &params).map(|(p, patch)| {
                     // An optimistic light takes the command's attributes
@@ -1644,7 +1680,10 @@ impl Client {
                 })
             }
             (Action::LightOff(params), Some(l)) => Ok((
-                Some(platforms::light_off(l, &params).into_bytes()),
+                match &l.basic {
+                    Some(b) => encode_action(&cfg, b.off()),
+                    None => Some(platforms::light_off(l, &params).into_bytes()),
+                },
                 Change::LightOff,
             )),
             _ => return,
@@ -1658,7 +1697,7 @@ impl Client {
         };
         let Some(payload) = payload else {
             // HA logs an encoding error and returns success without sending.
-            if matches!(change, Change::Notified(_)) {
+            if matches!(change, Change::Notified(_) | Change::Basic(_)) {
                 self.assume(Then { e, serial, change });
             }
             let _ = reply.send(Ok(()));
@@ -1806,6 +1845,10 @@ impl Client {
                 *on = Some(to);
                 true
             }
+            (Platform::Light(l), Native::Light(n), Change::Basic(update)) => l
+                .basic
+                .as_ref()
+                .is_some_and(|b| b.apply(n, *update, optimistic)),
             (_, Native::Light(n), Change::LightOn { staged }) => {
                 if optimistic {
                     n.on = Some(true);
@@ -2410,8 +2453,9 @@ impl Client {
             return;
         };
         let force = ent.cfg.force_update;
-        let default = matches!(ent.cfg.domain, Domain::Sensor | Domain::Event)
-            && matches!(owner, Owner::State(_));
+        let default = matches!(owner, Owner::Topic(_, ActuatorTopic::Light(_)))
+            || (matches!(ent.cfg.domain, Domain::Sensor | Domain::Event)
+                && matches!(owner, Owner::State(_)));
         // A state message makes an `expire_after` value fresh before its
         // template is rendered.
         let mut changed = matches!(owner, Owner::State(_)) && self.fresh(e);
@@ -2786,6 +2830,9 @@ impl Client {
                 let Native::Light(n) = &mut ent.native else {
                     return false;
                 };
+                if let Some(b) = &l.basic {
+                    return b.power(n, value);
+                }
                 platforms::light_message(n, l, ent.features, ent.entity_id.as_str(), topic, value)
             }
         }
@@ -2802,6 +2849,14 @@ impl Client {
         let Some(Some(ent)) = self.ents.get_mut(e) else {
             return false;
         };
+        if let (ActuatorTopic::Light(field), Platform::Light(l), Native::Light(n)) =
+            (kind, &ent.cfg.platform, &mut ent.native)
+        {
+            return l
+                .basic
+                .as_ref()
+                .is_some_and(|b| b.report(n, l, field, value));
+        }
         let (Platform::Actuator(a), Native::Actuator(state)) = (&ent.cfg.platform, &mut ent.native)
         else {
             return false;
@@ -3027,7 +3082,9 @@ impl Client {
                 _ => h.set(
                     available,
                     on == Some(true),
-                    light.as_ref().map(|(caps, s)| (*caps, s.clone())),
+                    light
+                        .zip(ent.cfg.light())
+                        .map(|((caps, s), l)| (caps, s, l)),
                 ),
             }
         }
@@ -3132,10 +3189,10 @@ impl Client {
             self.update(e, f, topic);
             return;
         }
-        // Only JSON lights run; a `basic` or `template` one is said once.
+        // Unsupported schemas are logged once.
         if domain == Domain::Light && !f.payload.is_empty() {
             match entity::light_schema(&f.payload) {
-                Ok(schema) if schema == "json" => {}
+                Ok(schema) if schema == "json" || schema == "basic" => {}
                 Ok(schema) => {
                     if self.unsupported.insert(format!("light {schema}")) {
                         tracing::info!(
@@ -3391,7 +3448,9 @@ impl Client {
     /// start, or what it had when it was last removed).
     fn restore(&mut self, e: usize) {
         let Some(ent) = self.ent(e) else { return };
-        if matches!(ent.native, Native::Actuator(_) | Native::Vacuum(_)) || !ent.cfg.optimistic() {
+        if matches!(ent.native, Native::Actuator(_) | Native::Vacuum(_))
+            || (!ent.cfg.optimistic() && ent.cfg.basic().is_none())
+        {
             return;
         }
         let Some(last) = self.hass.restore().last_state(ent.entity_id.as_str()) else {
@@ -3418,7 +3477,10 @@ impl Client {
                     *on = Some(was);
                 }
             }
-            Native::Light(n) => platforms::restore_light(n, &last),
+            Native::Light(n) => match ent.cfg.basic() {
+                Some(b) => b.restore(n, &last, ent.cfg.state_topic.is_none()),
+                None => platforms::restore_light(n, &last),
+            },
             _ => {}
         }
     }
@@ -3480,7 +3542,7 @@ impl Client {
         let entity_id = ent.entity_id.clone();
         let registered = ent.registered;
         let old_subs = ent.subs.clone();
-        let features = if cfg.domain == Domain::Light {
+        let features = if cfg.domain == Domain::Light && cfg.basic().is_none() {
             ent.features | cfg.supported_features()
         } else {
             cfg.supported_features()
@@ -3943,6 +4005,9 @@ fn topic_template(
     cfg: &entity::Config,
     kind: ActuatorTopic,
 ) -> Option<Arc<ha_core::template::Template>> {
+    if let ActuatorTopic::Light(field) = kind {
+        return cfg.basic()?.channel(field)?.value_template.clone();
+    }
     let Platform::Actuator(a) = &cfg.platform else {
         return None;
     };
@@ -4003,6 +4068,13 @@ fn wanted_topics(e: usize, cfg: &entity::Config) -> Vec<(String, Owner)> {
     }
     if let Some(t) = &cfg.state_topic {
         wanted.push((t.clone(), Owner::State(e)));
+    }
+    if let Some(b) = cfg.basic() {
+        for c in &b.channels {
+            if let Some(t) = &c.state {
+                wanted.push((t.clone(), Owner::Topic(e, ActuatorTopic::Light(c.field))));
+            }
+        }
     }
     wanted
 }

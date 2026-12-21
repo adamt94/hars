@@ -79,9 +79,13 @@ impl Feed {
         let entity_domain = match domain {
             "cover_position" => "cover",
             "fan_percentage" => "fan",
+            "light_brightness" => "light",
             _ => domain,
         };
         let config = match domain {
+            "light_brightness" => {
+                json!({"cmd_t":"s/set","stat_t":"s/power","bri_cmd_t":"s/level","bri_stat_t":"s/state","uniq_id":"s1","name":"S"})
+            }
             "cover_position" => {
                 json!({"pos_t":"s/state","set_pos_t":"s/set","uniq_id":"s1","name":"S"})
             }
@@ -122,6 +126,12 @@ impl Feed {
                 [b"1".as_slice(), b"2"],
                 None,
             ),
+            "light_brightness" => (
+                ["", ""],
+                ["50", "100"],
+                [b"50".as_slice(), b"100"],
+                Some("brightness"),
+            ),
             "fan_percentage" => (
                 ["", ""],
                 ["50", "100"],
@@ -139,6 +149,9 @@ impl Feed {
             &format!("homeassistant/{entity_domain}/s/config"),
             &serde_json::to_vec(&config).unwrap(),
         );
+        if domain == "light_brightness" {
+            publish(&mut out, "s/power", b"ON");
+        }
         publish(&mut out, "s/state", payloads[0]);
         write.write_all(&out).await.unwrap();
         let batch = |value: &[u8], end: &[u8]| {

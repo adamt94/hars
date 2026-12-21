@@ -928,18 +928,25 @@ integration items below for users.
   direction controls, templates and per-feature optimism.
   When rediscovery drops the last state topic, hars unsubscribes it.
   HA 2026.6.1 can leave it subscribed and keep delivering stale reports.
+- [x] Discover default-schema MQTT lights and control power with custom payloads.
+- [x] Dim basic MQTT lights using a device scale and the configured power command order.
+- [x] Read and control RGB, RGBW, RGBWW and white channels, including brightness
+  encoded in the colour channels.
+- [x] Read and set HS and XY colours and follow a reported colour mode.
+- [x] Control basic light colour temperature in kelvin or mireds.
+- [x] Select and report effects on the device's effect topic.
 - MQTT ([#92](https://github.com/adamt94/hars/issues/92)): the client (3.1,
   3.1.1 and 5 over TCP), discovery of `sensor`, `binary_sensor`, `event`, `button`, `scene`,
   `select` (string options), `number` (system units), `lock`, `cover`, `fan`,
   `vacuum` (except area cleaning), `notify`, `switch` and `light` with
-  `schema: json` (with optimistic restore), and
+  `schema: basic` or `schema: json` (with optimistic restore), and
   `mqtt.publish` are done (`crates/ha-integrations/src/mqtt/`), and so is
   the config flow's `broker` step (a broker added from the UI, tested as
   HA's `try_connection` tests it; all 7 scenarios of
   `scripts/vectors/mqtt_flow.py` match, with only Off and Auto for broker verification
   and no client certificate, insecure TLS or WebSocket fields); left: the
   other discovered platforms, per-entity number units, non-string select
-  options, `basic`/`template` lights, MQTT triggers, client certificates,
+  options, `template` lights, MQTT triggers, client certificates,
   `tls_insecure`, custom CA uploads in the UI and WebSockets, the
   options, reconfigure and MQTT device (subentry) flows, `mqtt:` YAML entities, `mqtt.dump`/`reload`, the WebSocket
   commands and vacuum area cleaning. Deliberate differences: no
