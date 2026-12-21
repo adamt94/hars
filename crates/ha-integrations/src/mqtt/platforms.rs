@@ -21,6 +21,7 @@ use super::actuators::{Actuator, Operation, State};
 use super::client::Command;
 use super::controls::{Number, Reading};
 use super::entity::{JsonLight, Platform};
+use super::vacuum::Command as VacuumCommand;
 use crate::light::{
     BoxFuture, Capabilities, ColorMode, Flash, Light, LightState, Params, TurnOff, White,
 };
@@ -668,6 +669,8 @@ pub(crate) fn restore_light(n: &mut LightNative, last: &Value) {
 /// What a service call asks of a discovered entity.
 #[derive(Debug)]
 pub enum Action {
+    Notify(Box<(SmolStr, ha_core::Context)>),
+    Vacuum(VacuumCommand),
     Record(Box<(Option<String>, ha_core::Context)>),
     Select(SmolStr, Option<Box<ha_core::Context>>),
     SetValue(f64, Option<Box<ha_core::Context>>),
@@ -710,6 +713,7 @@ struct Live {
 enum Details {
     #[default]
     Plain,
+    Vacuum(u32),
     Actuator(Arc<Actuator>, State, u32),
     Select(Arc<[String]>, Option<SmolStr>),
     Number(Arc<Number>, Option<Reading>),
@@ -832,9 +836,15 @@ impl Handle {
         Box::pin(self.send(Action::Operate(op, code.map(SmolStr::new))))
     }
 
+    pub fn set_vacuum(&self, available: bool, features: u32) {
+        let mut live = self.live.lock();
+        live.available = available;
+        live.details = Details::Vacuum(features);
+    }
+
     fn actuator_features(&self) -> u32 {
         match self.live.lock().details {
-            Details::Actuator(_, _, features) => features,
+            Details::Actuator(_, _, features) | Details::Vacuum(features) => features,
             _ => 0,
         }
     }
@@ -1036,6 +1046,60 @@ impl crate::fan::Fan for Handle {
     }
     fn set_direction(&self, direction: &str) -> BoxFuture<'_> {
         self.operate(Operation::SetDirection(SmolStr::new(direction)), None)
+    }
+}
+
+impl crate::notify::Notify for Handle {
+    fn entity_id(&self) -> Option<EntityId> {
+        Some(self.entity_id.clone())
+    }
+    fn available(&self) -> bool {
+        self.live.lock().available
+    }
+    fn send_message<'a>(
+        &'a self,
+        message: &'a str,
+        _title: Option<&'a str>,
+        context: ha_core::Context,
+    ) -> BoxFuture<'a> {
+        Box::pin(self.send(Action::Notify(Box::new((message.into(), context)))))
+    }
+}
+
+impl crate::vacuum::Vacuum for Handle {
+    fn entity_id(&self) -> &EntityId {
+        &self.entity_id
+    }
+    fn available(&self) -> bool {
+        self.live.lock().available
+    }
+    fn supported_features(&self) -> u32 {
+        self.actuator_features()
+    }
+    fn start(&self) -> BoxFuture<'_> {
+        Box::pin(self.send(Action::Vacuum(VacuumCommand::Start)))
+    }
+    fn pause(&self) -> BoxFuture<'_> {
+        Box::pin(self.send(Action::Vacuum(VacuumCommand::Pause)))
+    }
+    fn stop(&self) -> BoxFuture<'_> {
+        Box::pin(self.send(Action::Vacuum(VacuumCommand::Stop)))
+    }
+    fn return_to_base(&self) -> BoxFuture<'_> {
+        Box::pin(self.send(Action::Vacuum(VacuumCommand::Return)))
+    }
+    fn clean_spot(&self) -> BoxFuture<'_> {
+        Box::pin(self.send(Action::Vacuum(VacuumCommand::Spot)))
+    }
+    fn locate(&self) -> BoxFuture<'_> {
+        Box::pin(self.send(Action::Vacuum(VacuumCommand::Locate)))
+    }
+
+    fn set_fan_speed(&self, speed: &str) -> BoxFuture<'_> {
+        Box::pin(self.send(Action::Vacuum(VacuumCommand::Speed(speed.into()))))
+    }
+    fn send_command(&self, command: &str, params: Option<Value>) -> BoxFuture<'_> {
+        Box::pin(self.send(Action::Vacuum(VacuumCommand::custom(command, params))))
     }
 }
 

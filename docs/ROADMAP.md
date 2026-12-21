@@ -913,6 +913,12 @@ integration items below for users.
   ESPHome or a plugin. Restore its timestamp, type and attributes across
   restarts. Ignore retained MQTT replays and preserve the last occurrence
   when an ESPHome node reconnects.
+- [x] Discover MQTT state vacuums with cleaning, fan speed and custom commands.
+- [x] Discover MQTT notification entities with templated messages and restore
+  the time of the last notification.
+- [x] Restore an MQTT sensor's native reading for the remaining `expire_after` period.
+- [x] Restore an MQTT binary sensor's on/off state for the remaining `expire_after` period.
+- [x] Render `last_reset_value_template` for MQTT sensors with `state_class: total`.
 - [x] Discover MQTT locks with code validation and optional latch release.
 - [x] Discover MQTT covers with open, close, stop, toggle, position and tilt
   controls (`position_topic`, `set_position_topic`, `tilt_status_topic`,
@@ -924,8 +930,8 @@ integration items below for users.
   HA 2026.6.1 can leave it subscribed and keep delivering stale reports.
 - MQTT ([#92](https://github.com/adamt94/hars/issues/92)): the client (3.1,
   3.1.1 and 5 over TCP), discovery of `sensor`, `binary_sensor`, `event`, `button`, `scene`,
-  `select` (string options), `number` (system units), `lock`, `cover` and `fan`
-  (as above), `switch` and `light` with
+  `select` (string options), `number` (system units), `lock`, `cover`, `fan`,
+  `vacuum` (except area cleaning), `notify`, `switch` and `light` with
   `schema: json` (with optimistic restore), and
   `mqtt.publish` are done (`crates/ha-integrations/src/mqtt/`), and so is
   the config flow's `broker` step (a broker added from the UI, tested as
@@ -936,7 +942,7 @@ integration items below for users.
   options, `basic`/`template` lights, MQTT triggers, client certificates,
   `tls_insecure`, custom CA uploads in the UI and WebSockets, the
   options, reconfigure and MQTT device (subentry) flows, `mqtt:` YAML entities, `mqtt.dump`/`reload`, the WebSocket
-  commands, restoring `expire_after` sensors. Deliberate differences: no
+  commands and vacuum area cleaning. Deliberate differences: no
   subscriptions for other integrations' MQTT config flows, pings only when
   the connection is idle ([`client.rs`](../crates/ha-integrations/src/mqtt/client.rs))
 - ESPHome native API ([#94](https://github.com/adamt94/hars/issues/94)):

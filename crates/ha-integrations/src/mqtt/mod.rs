@@ -2,7 +2,7 @@
 //! paho-mqtt 2.1.0: one client per entry over TCP or TLS (MQTT 3.1, 3.1.1
 //! and 5), HA's birth and will messages, discovery of `sensor`,
 //! `binary_sensor`, `event`, `button`, `scene`, `select`, `number`, `lock`, `cover`,
-//! `fan`, `switch` and JSON `light` entities (per component and
+//! `fan`, `vacuum`, `notify`, `switch` and JSON `light` entities (per component and
 //! per device), the `mqtt.publish` action, and the config flow that adds
 //! a broker from the UI ([`config_flow`]).
 //!
@@ -15,6 +15,10 @@
 //!   message dispatch and birth message.
 //! - **Discovery** ([`discovery`]) and the entities ([`entity`]):
 //!   `discovery.py`, `entity.py`, `sensor.py` and `binary_sensor.py`.
+//! - **Sensors**: restore unexpired readings and resume the remaining
+//!   lifetime. Total sensors can render a separate last reset timestamp.
+//! - **Vacuums and notifications**: state vacuum commands (excluding
+//!   segments), JSON activity reports and templated notification messages.
 //! - **Events** (`event.py`): only live JSON reports of declared event types.
 //! - **Buttons and scenes** (`button.py`, `scene.py`): record the last
 //!   press or activation before publishing to the command topic.
@@ -48,10 +52,8 @@
 //! options, reconfigure and MQTT device (subentry) flows; the `subscribe`
 //! side of other integrations (HA subscribes
 //! to the topics other integrations' manifests list, to start their config
-//! flows: `hars` has none of those flows and doesn't); restoring an
-//! `expire_after` sensor's last value across a restart; `last_reset`
-//! (`last_reset_value_template`) and `group`, which the schema takes and
-//! nothing uses.
+//! flows: `hars` has none of those flows and doesn't); `group`,
+//! which the schema takes and nothing uses.
 //! Deliberate differences are listed on [`client`].
 
 mod actuators;
@@ -62,9 +64,11 @@ pub mod discovery;
 pub mod entity;
 pub mod packet;
 mod platforms;
+mod sensor;
 mod tables;
 #[cfg(test)]
 mod tests;
+mod vacuum;
 
 use crate::components::Components;
 use crate::config_entries::{ConfigEntries, EntryState, Status};
@@ -81,6 +85,8 @@ pub const COMPONENTS: &[&str] = &[
     "sensor",
     "binary_sensor",
     "event",
+    "notify",
+    "vacuum",
     "switch",
     "light",
     "button",

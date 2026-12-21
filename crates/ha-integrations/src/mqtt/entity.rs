@@ -23,6 +23,8 @@ use std::sync::Arc;
 pub enum Domain {
     Sensor,
     BinarySensor,
+    Notify,
+    Vacuum,
     Event,
     Button,
     Scene,
@@ -39,6 +41,8 @@ pub enum Domain {
 impl Domain {
     pub fn of(component: &str) -> Option<Domain> {
         match component {
+            "notify" => Some(Domain::Notify),
+            "vacuum" => Some(Domain::Vacuum),
             "event" => Some(Domain::Event),
             "sensor" => Some(Domain::Sensor),
             "binary_sensor" => Some(Domain::BinarySensor),
@@ -57,6 +61,8 @@ impl Domain {
 
     pub fn as_str(self) -> &'static str {
         match self {
+            Domain::Notify => "notify",
+            Domain::Vacuum => "vacuum",
             Domain::Event => "event",
             Domain::Sensor => "sensor",
             Domain::BinarySensor => "binary_sensor",
@@ -75,6 +81,8 @@ impl Domain {
     /// `DEFAULT_NAME`.
     fn default_name(self) -> &'static str {
         match self {
+            Domain::Notify => "MQTT notify",
+            Domain::Vacuum => "MQTT State Vacuum",
             Domain::Event => "MQTT Event",
             Domain::Sensor => "MQTT Sensor",
             Domain::BinarySensor => "MQTT Binary sensor",
@@ -141,6 +149,8 @@ pub enum Name {
 /// What each platform has of its own.
 #[derive(Debug, Clone)]
 pub enum Platform {
+    Vacuum(Arc<super::vacuum::Config>),
+    Notify,
     Event {
         device_class: Option<String>,
         types: Vec<String>,
@@ -219,6 +229,7 @@ pub struct Config {
     /// Required for a sensor; a switch or light without one is
     /// optimistic.
     pub state_topic: Option<String>,
+    pub reset_template: Option<Arc<Template>>,
     pub value_template: Option<Arc<Template>>,
     /// Optional even for a cover, which can be read-only.
     pub command_topic: Option<String>,
@@ -307,7 +318,7 @@ fn positive_int(v: &Value) -> Result<u64, String> {
 }
 
 /// `cv.ensure_list`.
-fn list(v: &Value) -> Vec<&Value> {
+pub(super) fn list(v: &Value) -> Vec<&Value> {
     match v {
         Value::Array(items) => items.iter().collect(),
         Value::Null => Vec::new(),
@@ -497,7 +508,7 @@ impl Config {
             },
         };
         let rw = domain.commands();
-        let action = matches!(domain, Domain::Button | Domain::Scene);
+        let action = matches!(domain, Domain::Button | Domain::Scene | Domain::Notify);
         let state_topic = match get("state_topic") {
             _ if action => None,
             None if rw => None,
@@ -505,11 +516,16 @@ impl Config {
             Some(v) => Some(cv_string(v).map_err(|e| at("state_topic", e))?),
         };
         if let Some(t) = &state_topic {
-            valid_subscribe_topic(t).map_err(|e| at("state_topic", e))?;
+            if domain == Domain::Vacuum {
+                valid_publish_topic(t)
+            } else {
+                valid_subscribe_topic(t)
+            }
+            .map_err(|e| at("state_topic", e))?;
         }
         let command_topic = match (rw, get("command_topic")) {
             (false, _) => None,
-            (true, None) if domain == Domain::Cover => None,
+            (true, None) if matches!(domain, Domain::Cover | Domain::Vacuum) => None,
             (true, None) => return Err("required key not provided @ data['command_topic']".into()),
             (true, Some(v)) => {
                 let t = cv_string(v).map_err(|e| at("command_topic", e))?;
@@ -599,6 +615,8 @@ impl Config {
             Some(v) => Name::Some(cv_string(v).map_err(|e| at("name", e))?),
         };
         let platform = match domain {
+            Domain::Notify => Platform::Notify,
+            Domain::Vacuum => Platform::Vacuum(Arc::new(super::vacuum::Config::parse(p)?)),
             Domain::Event => {
                 let types =
                     get("event_types").ok_or("required key not provided @ data['event_types']")?;
@@ -906,14 +924,23 @@ impl Config {
             qos,
             encoding: opt_str("encoding")?.unwrap_or_else(|| "utf-8".into()),
             state_topic,
+            reset_template: match domain {
+                Domain::Sensor => opt_tpl("last_reset_value_template")?,
+                _ => None,
+            },
             value_template: match domain {
-                Domain::Light | Domain::Button | Domain::Scene => None,
+                Domain::Light
+                | Domain::Vacuum
+                | Domain::Button
+                | Domain::Scene
+                | Domain::Notify => None,
                 Domain::Fan => opt_tpl("state_value_template")?,
                 _ => opt_tpl("value_template")?,
             },
             command_topic,
             command_template: match domain {
                 Domain::Button
+                | Domain::Notify
                 | Domain::Select
                 | Domain::Number
                 | Domain::Switch
@@ -947,7 +974,11 @@ impl Config {
                 _ => None,
             },
             Platform::Number(n) => n.device_class.as_deref(),
-            Platform::Select(_) | Platform::Scene { .. } | Platform::Light(_) => None,
+            Platform::Notify
+            | Platform::Vacuum(_)
+            | Platform::Select(_)
+            | Platform::Scene { .. }
+            | Platform::Light(_) => None,
         }
     }
 
@@ -983,6 +1014,7 @@ impl Config {
     pub fn supported_features(&self) -> u32 {
         match &self.platform {
             Platform::Actuator(a) => a.features(self.command_topic.is_some()),
+            Platform::Vacuum(v) => v.features,
             Platform::Light(l) => l.features,
             _ => 0,
         }
@@ -1002,7 +1034,9 @@ impl Config {
                     // `_default_to_device_class_name` is false.
                     Domain::Button => tables::BUTTON_NAMES,
                     Domain::Number => tables::NUMBER_NAMES,
-                    Domain::Select
+                    Domain::Vacuum
+                    | Domain::Notify
+                    | Domain::Select
                     | Domain::Scene
                     | Domain::Switch
                     | Domain::Light
@@ -1044,6 +1078,7 @@ impl Config {
     /// [`Config::capabilities`] with a light's features as they are now.
     pub fn capabilities_with(&self, features: u32) -> Option<Map<String, Value>> {
         match &self.platform {
+            Platform::Vacuum(v) => return v.capabilities(),
             Platform::Event { types, .. } => {
                 return Some(Map::from_iter([(
                     "event_types".into(),
@@ -1305,6 +1340,7 @@ pub fn attribute_blocked(domain: Domain, key: &str) -> bool {
         "unit_of_measurement",
     ];
     BLOCKED.contains(&key)
+        || (domain == Domain::Vacuum && key == "fan_speed")
         || (domain == Domain::Event && matches!(key, "event_type" | "event_types"))
         || (domain == Domain::Sensor && matches!(key, "last_reset" | "state_class"))
         || (domain == Domain::Lock && matches!(key, "changed_by" | "code_format"))

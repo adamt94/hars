@@ -890,3 +890,50 @@ reported 10, 14, 15, 10, 11, 12, 10 and 17 allocations respectively for
 sensor, select, number, lock, cover, cover position, fan and fan percentage
 (10,000 unchanged reports and one changed report each). These are the
 existing stateful platforms. Repeated live events update the timestamp.
+
+### MQTT vacuums, notifications, sensor recovery and reset times, 2026-12-21
+
+On macOS arm64, `cargo build --release --locked` produced 11,529,376 bytes
+on `dacd07e` and 11,545,968 bytes on this branch (+16,592 bytes). The
+existing MQTT client and restore writer handle all five changes. A fresh
+restored reading uses the existing expiry queue until its original deadline.
+There is no new background task, socket or polling.
+
+`cargo test --locked -p ha-integrations --test mqtt_allocations -- --nocapture`
+counted 9 allocations for 10,000 unchanged sensor reports plus one changed
+report. The other seven cases counted 14, 15, 10, 11, 12, 10 and 17 in the
+order below.
+
+Criterion MQTT reports, 30 samples, 1 s warm-up, 2 s measurement, with
+`--save-baseline main` on `dacd07e` and `--baseline main` on the branch.
+Each batch contains 1,000 unchanged reports and one changed report.
+
+| Report | Main (ms) | Branch (ms) |
+|---|---:|---:|
+| Sensor | 1.3611 | 1.3176 |
+| Select | 1.3294 | 1.3520 |
+| Number | 1.3405 | 1.4010 |
+| Lock | 1.3686 | 1.3669 |
+| Cover | 1.3338 | 1.3537 |
+| Cover position | 1.3861 | 1.3522 |
+| Fan | 1.3570 | 1.2959 |
+| Fan percentage | 1.3551 | 1.3552 |
+
+Criterion flagged select (+2.91%), number (+3.45%) and cover (+3.52%)
+as regressions in its change estimates. Sensor and fan improved. The largest
+difference between slower batch times was 61 µs per 1,001 reports. The
+shared dispatch now checks for a second template. Both templates use the
+same decoded JSON, variables and render job. The additional processing
+allows a meter to report a reset even if its reading stays the same, without
+a second subscription or a second state write.
+
+The Linux Docker check measured 13.8 MiB idle RSS on
+[1451961](https://github.com/adamt94/hars/actions/runs/50878599115/job/157043976419),
+up 2.2 MiB from 11.6 MiB on [the preceding PR](https://github.com/adamt94/hars/actions/runs/50871088450/job/157017804868).
+Both runs had six threads, 0.000% idle CPU and 0.00 wakeups/s after a 15 s
+warm-up and 30 s quiet period. The binary grew from 14.33 to 14.35 MiB.
+The CI configuration has no MQTT entry, so it creates no discovered
+entities. These single runs cannot separate file-backed pages from
+anonymous memory. The reading leaves 6.2 MiB under the 20 MiB budget.
+The measured headroom and unchanged idle CPU and wakeups leave room for
+the new device controls and restart recovery within the current budgets.

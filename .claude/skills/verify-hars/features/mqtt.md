@@ -5,7 +5,7 @@ integration > MQTT** by typing its address and port (and a user name and
 password if the broker wants them). `hars` tests the connection the way Home
 Assistant's `try_connection` does before it saves the entry, then connects,
 subscribes to the discovery prefix and creates the entities devices announce
-there (`sensor`, `binary_sensor`, `event`, `button`, `scene`, `select`, `number`, `lock`, `cover`, `fan`, `switch`, JSON-schema `light`). Only one
+there (`sensor`, `binary_sensor`, `event`, `button`, `scene`, `select`, `number`, `lock`, `cover`, `fan`, `vacuum`, `notify`, `switch`, JSON-schema `light`). Only one
 broker can be added.
 
 ## Sub-features
@@ -17,6 +17,10 @@ broker can be added.
 - `mqtt-single` refuses a second MQTT flow: the reply is HA's abort (`reason: single_instance_allowed`, `translation_domain: homeassistant`). The pinned frontend only loads `mqtt`'s config translations for that dialog, so it shows the bare key `single_instance_allowed`, as it would on Home Assistant.
 - `mqtt-actuators` locks a door, moves and tilts a cover (including position and tilt topics) and controls a fan (power, speed percentage, presets, oscillation and direction).
 - `mqtt-controls` selects an option, sets a number and restores optimistic values on restart.
+- `mqtt-vacuum` reports activity and sends cleaning, speed and custom commands.
+- `mqtt-notify` publishes messages and restores the last send timestamp.
+- `mqtt-recovery` restores unexpired sensor and binary sensor readings.
+- `mqtt-reset` renders the last reset separately from a total sensor's value.
 - `mqtt-events` shows live button events and ignores retained replays.
 - `mqtt-tls` imports an encrypted broker connection and checks its certificate before sending MQTT packets.
 - `mqtt-discovery` creates an entity from a retained discovery message published to the broker after the entry is added.
@@ -44,6 +48,16 @@ Preconditions:
 - **One broker.** With an entry added, start the flow again (`POST /api/config/config_entries/flow {"handler":"mqtt"}`): it aborts with `single_instance_allowed`. The UI dialog shows that key untranslated (see above).
 - **Discovery.** Publish a retained `homeassistant/sensor/test/config` message to the broker and check `$V api GET /api/states/sensor.<name> --until <state>`.
 
+- **Vacuums and notifications.** Retain the initial robot and panel configs
+  in `scenario_devices` and send `online` to `robot/online`. Send a cleaning
+  report to `robot/status`. Check `vacuum.robot` via REST, call
+  `vacuum.start`, `vacuum.set_fan_speed` and `vacuum.send_command` and check
+  the three broker topics. Call `notify.send_message` on `notify.panel`,
+  verify the `show=` prefix and check that the timestamp survives restart.
+- **Recovery and reset.** Retain only discovery for the meter, door and
+  energy sensor in `scenario_recovery`. Send the three readings without
+  retain and check the energy reset offset. Restart hars and verify
+  `sensor.meter` and `binary_sensor.door` recover their previous states.
 - **Events.** Retain the discovery message for `event.remote` from
   `scenario_events` in `scripts/vectors/mqtt.py` and retain a `single`
   event on `remote/key`. Publish `{"event_type":"double","key":2}`

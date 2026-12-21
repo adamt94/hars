@@ -1,0 +1,2415 @@
+{
+ "entry": {
+  "data": {
+   "broker": "127.0.0.1",
+   "port": "<port>",
+   "protocol": "5"
+  },
+  "options": {},
+  "version": 2,
+  "minor_version": 1,
+  "title": "127.0.0.1"
+ },
+ "retained_before": [],
+ "restore_state": [
+  {
+   "state": {
+    "entity_id": "sensor.meter",
+    "state": "12",
+    "attributes": {},
+    "last_changed": "2026-06-01T11:00:00+00:00",
+    "last_reported": "2026-06-01T11:00:00+00:00",
+    "last_updated": "2026-06-01T11:00:00+00:00",
+    "context": {
+     "id": "01JWJ8Q2X0000000000000000A",
+     "parent_id": null,
+     "user_id": null
+    }
+   },
+   "extra_data": {
+    "native_value": "12.5",
+    "native_unit_of_measurement": "W"
+   },
+   "last_seen": "2026-06-01T11:00:00+00:00"
+  },
+  {
+   "state": {
+    "entity_id": "binary_sensor.door",
+    "state": "on",
+    "attributes": {},
+    "last_changed": "2026-06-01T11:00:00+00:00",
+    "last_reported": "2026-06-01T11:00:00+00:00",
+    "last_updated": "2026-06-01T11:00:00+00:00",
+    "context": {
+     "id": "01JWJ8Q2X0000000000000000A",
+     "parent_id": null,
+     "user_id": null
+    }
+   },
+   "extra_data": null,
+   "last_seen": "2026-06-01T11:00:00+00:00"
+  },
+  {
+   "state": {
+    "entity_id": "sensor.old",
+    "state": "1",
+    "attributes": {},
+    "last_changed": "2026-06-01T11:00:00+00:00",
+    "last_reported": "2026-06-01T11:00:00+00:00",
+    "last_updated": "2026-06-01T11:00:00+00:00",
+    "context": {
+     "id": "01JWJ8Q2X0000000000000000A",
+     "parent_id": null,
+     "user_id": null
+    }
+   },
+   "extra_data": {
+    "native_value": "1",
+    "native_unit_of_measurement": null
+   },
+   "last_seen": "2026-06-01T11:00:00+00:00"
+  },
+  {
+   "state": {
+    "entity_id": "binary_sensor.stale",
+    "state": "on",
+    "attributes": {},
+    "last_changed": "2026-06-01T11:00:00+00:00",
+    "last_reported": "2026-06-01T11:00:00+00:00",
+    "last_updated": "2026-06-01T11:00:00+00:00",
+    "context": {
+     "id": "01JWJ8Q2X0000000000000000A",
+     "parent_id": null,
+     "user_id": null
+    }
+   },
+   "extra_data": null,
+   "last_seen": "2026-06-01T11:00:00+00:00"
+  },
+  {
+   "state": {
+    "entity_id": "sensor.missing",
+    "state": "5",
+    "attributes": {},
+    "last_changed": "2026-06-01T11:00:00+00:00",
+    "last_reported": "2026-06-01T11:00:00+00:00",
+    "last_updated": "2026-06-01T11:00:00+00:00",
+    "context": {
+     "id": "01JWJ8Q2X0000000000000000A",
+     "parent_id": null,
+     "user_id": null
+    }
+   },
+   "extra_data": null,
+   "last_seen": "2026-06-01T11:00:00+00:00"
+  },
+  {
+   "state": {
+    "entity_id": "binary_sensor.lost",
+    "state": "unavailable",
+    "attributes": {},
+    "last_changed": "2026-06-01T11:00:00+00:00",
+    "last_reported": "2026-06-01T11:00:00+00:00",
+    "last_updated": "2026-06-01T11:00:00+00:00",
+    "context": {
+     "id": "01JWJ8Q2X0000000000000000A",
+     "parent_id": null,
+     "user_id": null
+    }
+   },
+   "extra_data": null,
+   "last_seen": "2026-06-01T11:00:00+00:00"
+  },
+  {
+   "state": {
+    "entity_id": "sensor.stamp",
+    "state": "2026-01-01T00:00:00+00:00",
+    "attributes": {},
+    "last_changed": "2026-06-01T11:00:00+00:00",
+    "last_reported": "2026-06-01T11:00:00+00:00",
+    "last_updated": "2026-06-01T11:00:00+00:00",
+    "context": {
+     "id": "01JWJ8Q2X0000000000000000A",
+     "parent_id": null,
+     "user_id": null
+    }
+   },
+   "extra_data": {
+    "native_value": {
+     "__type": "<class 'datetime.datetime'>",
+     "isoformat": "2026-01-01T02:00:00.123000+02:00"
+    },
+    "native_unit_of_measurement": null
+   },
+   "last_seen": "2026-06-01T11:00:00+00:00"
+  }
+ ],
+ "steps": [
+  {
+   "do": "setup",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "CONNECT",
+      "protocol": "MQTT",
+      "level": 5,
+      "clean": true,
+      "keepalive": 60,
+      "properties": {},
+      "client_id": "<random>",
+      "will": {
+       "qos": 0,
+       "retain": false,
+       "properties": {},
+       "topic": "homeassistant/status",
+       "payload": "offline"
+      }
+     }
+    }
+   ],
+   "states": {},
+   "log": [],
+   "entry_state": "loaded"
+  },
+  {
+   "do": "start",
+   "waited": 7,
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 1,
+      "properties": {
+       "SubscriptionIdentifier": [
+        2
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/alarm_control_panel/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 2,
+      "properties": {
+       "SubscriptionIdentifier": [
+        3
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/binary_sensor/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 3,
+      "properties": {
+       "SubscriptionIdentifier": [
+        4
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/button/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 4,
+      "properties": {
+       "SubscriptionIdentifier": [
+        5
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/camera/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 5,
+      "properties": {
+       "SubscriptionIdentifier": [
+        6
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/climate/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 6,
+      "properties": {
+       "SubscriptionIdentifier": [
+        7
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/cover/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 7,
+      "properties": {
+       "SubscriptionIdentifier": [
+        8
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/date/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 8,
+      "properties": {
+       "SubscriptionIdentifier": [
+        9
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/datetime/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 9,
+      "properties": {
+       "SubscriptionIdentifier": [
+        10
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_automation/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 10,
+      "properties": {
+       "SubscriptionIdentifier": [
+        11
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_tracker/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 11,
+      "properties": {
+       "SubscriptionIdentifier": [
+        12
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/event/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 12,
+      "properties": {
+       "SubscriptionIdentifier": [
+        13
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/fan/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 13,
+      "properties": {
+       "SubscriptionIdentifier": [
+        14
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/humidifier/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 14,
+      "properties": {
+       "SubscriptionIdentifier": [
+        15
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/image/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 15,
+      "properties": {
+       "SubscriptionIdentifier": [
+        16
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lawn_mower/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 16,
+      "properties": {
+       "SubscriptionIdentifier": [
+        17
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/light/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 17,
+      "properties": {
+       "SubscriptionIdentifier": [
+        18
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lock/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 18,
+      "properties": {
+       "SubscriptionIdentifier": [
+        19
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/notify/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 19,
+      "properties": {
+       "SubscriptionIdentifier": [
+        20
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/number/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 20,
+      "properties": {
+       "SubscriptionIdentifier": [
+        21
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/scene/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 21,
+      "properties": {
+       "SubscriptionIdentifier": [
+        22
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/siren/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 22,
+      "properties": {
+       "SubscriptionIdentifier": [
+        23
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/select/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 23,
+      "properties": {
+       "SubscriptionIdentifier": [
+        24
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/sensor/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 24,
+      "properties": {
+       "SubscriptionIdentifier": [
+        25
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/switch/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 25,
+      "properties": {
+       "SubscriptionIdentifier": [
+        26
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/tag/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 26,
+      "properties": {
+       "SubscriptionIdentifier": [
+        27
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/text/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 27,
+      "properties": {
+       "SubscriptionIdentifier": [
+        28
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/time/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 28,
+      "properties": {
+       "SubscriptionIdentifier": [
+        29
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/update/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 29,
+      "properties": {
+       "SubscriptionIdentifier": [
+        30
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/vacuum/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 30,
+      "properties": {
+       "SubscriptionIdentifier": [
+        31
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/valve/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 31,
+      "properties": {
+       "SubscriptionIdentifier": [
+        32
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/water_heater/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 32,
+      "properties": {
+       "SubscriptionIdentifier": [
+        33
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/alarm_control_panel/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 33,
+      "properties": {
+       "SubscriptionIdentifier": [
+        34
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/binary_sensor/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 34,
+      "properties": {
+       "SubscriptionIdentifier": [
+        35
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/button/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 35,
+      "properties": {
+       "SubscriptionIdentifier": [
+        36
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/camera/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 36,
+      "properties": {
+       "SubscriptionIdentifier": [
+        37
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/climate/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 37,
+      "properties": {
+       "SubscriptionIdentifier": [
+        38
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/cover/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 38,
+      "properties": {
+       "SubscriptionIdentifier": [
+        39
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/date/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 39,
+      "properties": {
+       "SubscriptionIdentifier": [
+        40
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/datetime/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 40,
+      "properties": {
+       "SubscriptionIdentifier": [
+        41
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_automation/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 41,
+      "properties": {
+       "SubscriptionIdentifier": [
+        42
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_tracker/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 42,
+      "properties": {
+       "SubscriptionIdentifier": [
+        43
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/event/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 43,
+      "properties": {
+       "SubscriptionIdentifier": [
+        44
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/fan/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 44,
+      "properties": {
+       "SubscriptionIdentifier": [
+        45
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/humidifier/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 45,
+      "properties": {
+       "SubscriptionIdentifier": [
+        46
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/image/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 46,
+      "properties": {
+       "SubscriptionIdentifier": [
+        47
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lawn_mower/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 47,
+      "properties": {
+       "SubscriptionIdentifier": [
+        48
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/light/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 48,
+      "properties": {
+       "SubscriptionIdentifier": [
+        49
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lock/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 49,
+      "properties": {
+       "SubscriptionIdentifier": [
+        50
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/notify/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 50,
+      "properties": {
+       "SubscriptionIdentifier": [
+        51
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/number/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 51,
+      "properties": {
+       "SubscriptionIdentifier": [
+        52
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/scene/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 52,
+      "properties": {
+       "SubscriptionIdentifier": [
+        53
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/siren/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 53,
+      "properties": {
+       "SubscriptionIdentifier": [
+        54
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/select/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 54,
+      "properties": {
+       "SubscriptionIdentifier": [
+        55
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/sensor/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 55,
+      "properties": {
+       "SubscriptionIdentifier": [
+        56
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/switch/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 56,
+      "properties": {
+       "SubscriptionIdentifier": [
+        57
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/tag/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 57,
+      "properties": {
+       "SubscriptionIdentifier": [
+        58
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/text/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 58,
+      "properties": {
+       "SubscriptionIdentifier": [
+        59
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/time/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 59,
+      "properties": {
+       "SubscriptionIdentifier": [
+        60
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/update/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 60,
+      "properties": {
+       "SubscriptionIdentifier": [
+        61
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/vacuum/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 61,
+      "properties": {
+       "SubscriptionIdentifier": [
+        62
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/valve/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 62,
+      "properties": {
+       "SubscriptionIdentifier": [
+        63
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/water_heater/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 63,
+      "properties": {
+       "SubscriptionIdentifier": [
+        64
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 64,
+      "properties": {
+       "SubscriptionIdentifier": [
+        65
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 65,
+      "properties": {
+       "SubscriptionIdentifier": [
+        66
+       ]
+      },
+      "topics": [
+       [
+        "drop_connect/discovery/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 66,
+      "properties": {
+       "SubscriptionIdentifier": [
+        67
+       ]
+      },
+      "topics": [
+       [
+        "dsmr/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 67,
+      "properties": {
+       "SubscriptionIdentifier": [
+        68
+       ]
+      },
+      "topics": [
+       [
+        "esphome/discover/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 68,
+      "properties": {
+       "SubscriptionIdentifier": [
+        69
+       ]
+      },
+      "topics": [
+       [
+        "fully/deviceInfo/+",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 69,
+      "properties": {
+       "SubscriptionIdentifier": [
+        70
+       ]
+      },
+      "topics": [
+       [
+        "inels/status/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 70,
+      "properties": {
+       "SubscriptionIdentifier": [
+        71
+       ]
+      },
+      "topics": [
+       [
+        "pglab/discovery/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 71,
+      "properties": {
+       "SubscriptionIdentifier": [
+        72
+       ]
+      },
+      "topics": [
+       [
+        "cloudapp/QBUSMQTTGW/+/state",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 72,
+      "properties": {
+       "SubscriptionIdentifier": [
+        73
+       ]
+      },
+      "topics": [
+       [
+        "tasmota/discovery/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 73,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "cloudapp/QBUSMQTTGW/config",
+        0
+       ],
+       [
+        "cloudapp/QBUSMQTTGW/state",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "homeassistant/status",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "online"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/sensor/meter/config",
+   "payload": "{\"uniq_id\":\"meter\",\"name\":\"meter\",\"stat_t\":\"meter\",\"expire_after\":3610,\"unit_of_measurement\":\"W\"}",
+   "retain": false,
+   "qos": 0,
+   "native": {
+    "sensor.meter": {
+     "native_value": "12.5",
+     "native_unit_of_measurement": "W"
+    }
+   },
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/sensor/meter/config",
+     "payload": "{\"uniq_id\":\"meter\",\"name\":\"meter\",\"stat_t\":\"meter\",\"expire_after\":3610,\"unit_of_measurement\":\"W\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      24
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 75,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "meter",
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "sensor.meter": {
+     "state": "12.5",
+     "attributes": {
+      "unit_of_measurement": "W",
+      "friendly_name": "meter"
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/binary_sensor/door/config",
+   "payload": "{\"uniq_id\":\"door\",\"name\":\"door\",\"stat_t\":\"door\",\"expire_after\":3610}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/binary_sensor/door/config",
+     "payload": "{\"uniq_id\":\"door\",\"name\":\"door\",\"stat_t\":\"door\",\"expire_after\":3610}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      3
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 76,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "door",
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "binary_sensor.door": {
+     "state": "on",
+     "attributes": {
+      "friendly_name": "door"
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "wait",
+   "seconds": 3,
+   "native": {
+    "sensor.meter": {
+     "native_value": "12.5",
+     "native_unit_of_measurement": "W"
+    }
+   },
+   "received": [],
+   "sent": [],
+   "states": {
+    "binary_sensor.door": {
+     "state": "unavailable",
+     "attributes": {
+      "friendly_name": "door"
+     },
+     "changed": true,
+     "updated": true
+    },
+    "sensor.meter": {
+     "state": "unavailable",
+     "attributes": {
+      "unit_of_measurement": "W",
+      "friendly_name": "meter"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/sensor/old/config",
+   "payload": "{\"uniq_id\":\"old\",\"name\":\"old\",\"stat_t\":\"old\",\"expire_after\":60}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/sensor/old/config",
+     "payload": "{\"uniq_id\":\"old\",\"name\":\"old\",\"stat_t\":\"old\",\"expire_after\":60}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      24
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 77,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "old",
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "sensor.old": {
+     "state": "unavailable",
+     "attributes": {
+      "friendly_name": "old"
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/binary_sensor/stale/config",
+   "payload": "{\"uniq_id\":\"stale\",\"name\":\"stale\",\"stat_t\":\"stale\",\"expire_after\":60}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/binary_sensor/stale/config",
+     "payload": "{\"uniq_id\":\"stale\",\"name\":\"stale\",\"stat_t\":\"stale\",\"expire_after\":60}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      3
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 78,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "stale",
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "binary_sensor.stale": {
+     "state": "unavailable",
+     "attributes": {
+      "friendly_name": "stale"
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/sensor/missing/config",
+   "payload": "{\"uniq_id\":\"missing\",\"name\":\"missing\",\"stat_t\":\"missing\",\"expire_after\":7200}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/sensor/missing/config",
+     "payload": "{\"uniq_id\":\"missing\",\"name\":\"missing\",\"stat_t\":\"missing\",\"expire_after\":7200}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      24
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 79,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "missing",
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "sensor.missing": {
+     "state": "unavailable",
+     "attributes": {
+      "friendly_name": "missing"
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/binary_sensor/lost/config",
+   "payload": "{\"uniq_id\":\"lost\",\"name\":\"lost\",\"stat_t\":\"lost\",\"expire_after\":7200}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/binary_sensor/lost/config",
+     "payload": "{\"uniq_id\":\"lost\",\"name\":\"lost\",\"stat_t\":\"lost\",\"expire_after\":7200}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      3
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 80,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "lost",
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "binary_sensor.lost": {
+     "state": "unavailable",
+     "attributes": {
+      "friendly_name": "lost"
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/sensor/stamp/config",
+   "payload": "{\"uniq_id\":\"stamp\",\"name\":\"stamp\",\"stat_t\":\"stamp\",\"expire_after\":7200,\"device_class\":\"timestamp\"}",
+   "retain": false,
+   "qos": 0,
+   "native": {
+    "sensor.stamp": {
+     "native_value": {
+      "__type": "<class 'datetime.datetime'>",
+      "isoformat": "2026-01-01T02:00:00.123000+02:00"
+     },
+     "native_unit_of_measurement": null
+    }
+   },
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/sensor/stamp/config",
+     "payload": "{\"uniq_id\":\"stamp\",\"name\":\"stamp\",\"stat_t\":\"stamp\",\"expire_after\":7200,\"device_class\":\"timestamp\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      24
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 81,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "stamp",
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "sensor.stamp": {
+     "state": "2026-01-01T00:00:00+00:00",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "stamp"
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "meter",
+   "payload": "20.5",
+   "retain": false,
+   "qos": 0,
+   "native": {
+    "sensor.meter": {
+     "native_value": "20.5",
+     "native_unit_of_measurement": "W"
+    }
+   },
+   "received": [
+    {
+     "conn": 0,
+     "topic": "meter",
+     "payload": "20.5",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "sensor.meter": {
+     "state": "20.5",
+     "attributes": {
+      "unit_of_measurement": "W",
+      "friendly_name": "meter"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "door",
+   "payload": "OFF",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "door",
+     "payload": "OFF",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "binary_sensor.door": {
+     "state": "off",
+     "attributes": {
+      "friendly_name": "door"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "stamp",
+   "payload": "2026-01-02T03:04:05.123-04:00",
+   "retain": false,
+   "qos": 0,
+   "native": {
+    "sensor.stamp": {
+     "native_value": {
+      "__type": "<class 'datetime.datetime'>",
+      "isoformat": "2026-01-02T03:04:05.123000-04:00"
+     },
+     "native_unit_of_measurement": null
+    }
+   },
+   "received": [
+    {
+     "conn": 0,
+     "topic": "stamp",
+     "payload": "2026-01-02T03:04:05.123-04:00",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "sensor.stamp": {
+     "state": "2026-01-02T07:04:05+00:00",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "stamp"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/sensor/energy/config",
+   "payload": "{\"uniq_id\":\"energy\",\"name\":\"Energy\",\"stat_t\":\"energy\",\"state_class\":\"total\",\"val_tpl\":\"{{ value_json.value }}\",\"last_reset_value_template\":\"{{ value_json.reset }}\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/sensor/energy/config",
+     "payload": "{\"uniq_id\":\"energy\",\"name\":\"Energy\",\"stat_t\":\"energy\",\"state_class\":\"total\",\"val_tpl\":\"{{ value_json.value }}\",\"last_reset_value_template\":\"{{ value_json.reset }}\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      24
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 82,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "energy",
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "sensor.energy": {
+     "state": "unknown",
+     "attributes": {
+      "state_class": "total",
+      "friendly_name": "Energy"
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "energy",
+   "payload": "{\"value\":42,\"reset\":\"2026-01-01T00:00:00Z\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "energy",
+     "payload": "{\"value\":42,\"reset\":\"2026-01-01T00:00:00Z\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "sensor.energy": {
+     "state": "42",
+     "attributes": {
+      "state_class": "total",
+      "last_reset": "2026-01-01T00:00:00+00:00",
+      "friendly_name": "Energy"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "energy",
+   "payload": "{\"value\":42,\"reset\":\"2026-01-02T02:00:00.123+02:00\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "energy",
+     "payload": "{\"value\":42,\"reset\":\"2026-01-02T02:00:00.123+02:00\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "sensor.energy": {
+     "state": "42",
+     "attributes": {
+      "state_class": "total",
+      "last_reset": "2026-01-02T02:00:00.123000+02:00",
+      "friendly_name": "Energy"
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "energy",
+   "payload": "{\"value\":43,\"reset\":\"bad\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "energy",
+     "payload": "{\"value\":43,\"reset\":\"bad\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "sensor.energy": {
+     "state": "43",
+     "attributes": {
+      "state_class": "total",
+      "last_reset": "2026-01-02T02:00:00.123000+02:00",
+      "friendly_name": "Energy"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": [
+    [
+     "WARNING",
+     "homeassistant.components.mqtt.sensor",
+     "Invalid last_reset message '{\"value\":43,\"reset\":\"bad\"}' from 'energy'"
+    ]
+   ]
+  },
+  {
+   "do": "publish",
+   "topic": "energy",
+   "payload": "{\"value\":44,\"reset\":\"\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "energy",
+     "payload": "{\"value\":44,\"reset\":\"\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "sensor.energy": {
+     "state": "44",
+     "attributes": {
+      "state_class": "total",
+      "last_reset": "2026-01-02T02:00:00.123000+02:00",
+      "friendly_name": "Energy"
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "energy",
+   "payload": "{\"value\":44,\"reset\":\"2026-01-03T00:00:00\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "energy",
+     "payload": "{\"value\":44,\"reset\":\"2026-01-03T00:00:00\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "sensor.energy": {
+     "state": "44",
+     "attributes": {
+      "state_class": "total",
+      "last_reset": "2026-01-03T00:00:00",
+      "friendly_name": "Energy"
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  }
+ ],
+ "stored_entry": {
+  "data": {
+   "broker": "127.0.0.1",
+   "port": "<port>",
+   "protocol": "5"
+  },
+  "options": {},
+  "version": 2,
+  "minor_version": 1
+ },
+ "devices": [],
+ "entities": [
+  {
+   "entity_id": "binary_sensor.door",
+   "unique_id": "door",
+   "platform": "mqtt",
+   "config_entry_id": "<entry>",
+   "device_id": null,
+   "disabled_by": null,
+   "hidden_by": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "original_name": "door",
+   "original_device_class": null,
+   "original_icon": null,
+   "object_id_base": "door",
+   "suggested_object_id": null,
+   "capabilities": null,
+   "supported_features": 0,
+   "unit_of_measurement": null,
+   "options": {},
+   "translation_key": null
+  },
+  {
+   "entity_id": "binary_sensor.lost",
+   "unique_id": "lost",
+   "platform": "mqtt",
+   "config_entry_id": "<entry>",
+   "device_id": null,
+   "disabled_by": null,
+   "hidden_by": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "original_name": "lost",
+   "original_device_class": null,
+   "original_icon": null,
+   "object_id_base": "lost",
+   "suggested_object_id": null,
+   "capabilities": null,
+   "supported_features": 0,
+   "unit_of_measurement": null,
+   "options": {},
+   "translation_key": null
+  },
+  {
+   "entity_id": "binary_sensor.stale",
+   "unique_id": "stale",
+   "platform": "mqtt",
+   "config_entry_id": "<entry>",
+   "device_id": null,
+   "disabled_by": null,
+   "hidden_by": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "original_name": "stale",
+   "original_device_class": null,
+   "original_icon": null,
+   "object_id_base": "stale",
+   "suggested_object_id": null,
+   "capabilities": null,
+   "supported_features": 0,
+   "unit_of_measurement": null,
+   "options": {},
+   "translation_key": null
+  },
+  {
+   "entity_id": "sensor.energy",
+   "unique_id": "energy",
+   "platform": "mqtt",
+   "config_entry_id": "<entry>",
+   "device_id": null,
+   "disabled_by": null,
+   "hidden_by": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "original_name": "Energy",
+   "original_device_class": null,
+   "original_icon": null,
+   "object_id_base": "Energy",
+   "suggested_object_id": null,
+   "capabilities": {
+    "state_class": "total"
+   },
+   "supported_features": 0,
+   "unit_of_measurement": null,
+   "options": {},
+   "translation_key": null
+  },
+  {
+   "entity_id": "sensor.meter",
+   "unique_id": "meter",
+   "platform": "mqtt",
+   "config_entry_id": "<entry>",
+   "device_id": null,
+   "disabled_by": null,
+   "hidden_by": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "original_name": "meter",
+   "original_device_class": null,
+   "original_icon": null,
+   "object_id_base": "meter",
+   "suggested_object_id": null,
+   "capabilities": null,
+   "supported_features": 0,
+   "unit_of_measurement": "W",
+   "options": {},
+   "translation_key": null
+  },
+  {
+   "entity_id": "sensor.missing",
+   "unique_id": "missing",
+   "platform": "mqtt",
+   "config_entry_id": "<entry>",
+   "device_id": null,
+   "disabled_by": null,
+   "hidden_by": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "original_name": "missing",
+   "original_device_class": null,
+   "original_icon": null,
+   "object_id_base": "missing",
+   "suggested_object_id": null,
+   "capabilities": null,
+   "supported_features": 0,
+   "unit_of_measurement": null,
+   "options": {},
+   "translation_key": null
+  },
+  {
+   "entity_id": "sensor.old",
+   "unique_id": "old",
+   "platform": "mqtt",
+   "config_entry_id": "<entry>",
+   "device_id": null,
+   "disabled_by": null,
+   "hidden_by": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "original_name": "old",
+   "original_device_class": null,
+   "original_icon": null,
+   "object_id_base": "old",
+   "suggested_object_id": null,
+   "capabilities": null,
+   "supported_features": 0,
+   "unit_of_measurement": null,
+   "options": {},
+   "translation_key": null
+  },
+  {
+   "entity_id": "sensor.stamp",
+   "unique_id": "stamp",
+   "platform": "mqtt",
+   "config_entry_id": "<entry>",
+   "device_id": null,
+   "disabled_by": null,
+   "hidden_by": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "original_name": "stamp",
+   "original_device_class": "timestamp",
+   "original_icon": null,
+   "object_id_base": "stamp",
+   "suggested_object_id": null,
+   "capabilities": null,
+   "supported_features": 0,
+   "unit_of_measurement": null,
+   "options": {},
+   "translation_key": null
+  }
+ ],
+ "deleted_entities": []
+}

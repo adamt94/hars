@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Vectors for `mqtt`: the client, discovery of sensors, binary sensors,
-switches, JSON lights, events, buttons, scenes, selects, numbers, locks, covers and fans,
+switches, JSON lights, events, buttons, scenes, selects, numbers, locks, covers, fans,
+vacuums and notifications,
 and the `mqtt.publish` action, as Home Assistant
 2026.6.1 runs them.
 
@@ -13,6 +14,7 @@ and the `mqtt.publish` action, as Home Assistant
     .venv-mqtt/bin/python -I scripts/vectors/mqtt.py cover_position
     .venv-mqtt/bin/python -I scripts/vectors/mqtt.py events
     .venv-mqtt/bin/python -I scripts/vectors/mqtt.py fan_controls
+    .venv-mqtt/bin/python -I scripts/vectors/mqtt.py devices recovery
     cargo test -p ha-integrations mqtt
 
 (`aiohasupervisor` because `mqtt`'s config flow imports `hassio`.)
@@ -53,6 +55,8 @@ It writes, in crates/ha-integrations/src/mqtt/vectors/:
   run left for the optimistic ones); its steps call `switch.*` and
   `light.*` too;
 
+- `devices.json` covers vacuum commands and templated notification delivery.
+- `recovery.json` covers expiring sensors, binary sensors and last reset.
 - `events.json`: event types, attributes, retained replay, templates and restore.
 - `actions.json`: button presses and scene activations on MQTT 5;
 - `controls.json`: select and number reports, commands and optimistic restore.
@@ -74,7 +78,7 @@ Assistant sent them (client ids are random: written as `<random>`); the
 Rust test numbers ids by order of appearance on both sides. A step's
 SUBSCRIBEs of plain topics, what the broker sent and the log lines are
 sorted: HA's order there follows its tasks and Python's set order. Run it
-twice: only times in `at` may change. The events, actuators, cover_position and fan_controls scenarios omit `at`.
+twice: only times in `at` may change. The devices, recovery, events, actuators, cover_position and fan_controls scenarios omit `at`.
 """
 
 import asyncio
@@ -768,6 +772,98 @@ def service(domain, name, data):
     return {"do": "service", "domain": domain, "service": name, "data": data}
 
 
+def scenario_devices():
+    entry = {"data": {"broker": "127.0.0.1", "port": "<port>", "protocol": "5"},
+             "options": {}, "version": 2, "minor_version": 1, "title": "127.0.0.1"}
+    topic = "homeassistant/vacuum/robot/config"
+    robot = {"uniq_id": "robot", "name": "Robot", "stat_t": "robot/status",
+             "cmd_t": "robot/control", "payload_start": "go", "qos": 1,
+             "set_fan_speed_topic": "robot/fan", "send_command_topic": "robot/custom",
+             "fan_speed_list": ["quiet", "fast"], "avty_t": "robot/online",
+             "supported_features": ["start", "stop", "return_home", "clean_spot",
+                                    "pause", "locate", "fan_speed", "send_command"]}
+    def call(name, **data):
+        return service("vacuum", name, {"entity_id": "vacuum.robot", **data})
+
+    previous = RESTORE_PLATFORMS[0]
+    restore = [previous | {
+        "state": previous["state"] | {"entity_id": "notify.panel", "attributes": {},
+                                      "state": "2026-06-01T11:00:00+00:00"}}]
+    panel = {"uniq_id": "panel", "name": "Panel", "cmd_t": "panel/message",
+             "cmd_tpl": "show={{ value }}", "retain": True, "qos": 1}
+    after = [
+        publish(topic, j(robot)),
+        publish("robot/online", "online"),
+        publish("robot/status", j({"state": "docked", "battery_level": 77})),
+        publish("robot/status", j({"state": "cleaning", "fan_speed": "quiet"})),
+        publish("robot/status", j({"state": "bad"})),
+        publish("robot/status", j({"fan_speed": "fast"})),
+        publish("robot/status", j({"state": None})),
+        *[call(name) for name in ("start", "pause", "stop", "return_to_base", "clean_spot", "locate")],
+        call("set_fan_speed", fan_speed="quiet"),
+        call("set_fan_speed", fan_speed="bad"),
+        call("send_command", command="zone", params={"area": [1, 2]}),
+        call("send_command", command="beep", params=[3]),
+        publish("robot/online", "offline"),
+        publish("robot/online", "online"),
+        publish(topic, j({"uniq_id": "robot", "name": "Robot", "stat_t": "robot/new"})),
+        publish("robot/new", j({"state": "returning"})),
+        call("start"),
+        publish("homeassistant/notify/panel/config", j(panel)),
+        service("notify", "send_message", {"entity_id": "notify.panel", "message": "Hello!",
+                                           "title": "Test"}),
+        publish("homeassistant/notify/panel/config", j({
+            "uniq_id": "panel", "name": "Panel", "cmd_t": "panel/other"})),
+        service("notify", "send_message", {"entity_id": "notify.panel", "message": "Again"}),
+        publish("homeassistant/vacuum/other/config", j({"uniq_id": "other", "cmd_t": "other"})),
+        publish("homeassistant/notify/other/config", j({"uniq_id": "other", "cmd_t": "other"})),
+    ]
+    return entry, [], {"do": "start"}, after, restore
+
+
+def scenario_recovery():
+    entry = {"data": {"broker": "127.0.0.1", "port": "<port>", "protocol": "5"},
+             "options": {}, "version": 2, "minor_version": 1, "title": "127.0.0.1"}
+    previous = RESTORE_PLATFORMS[0]
+    restore = []
+    after = []
+    for domain, name, state, extra, expiry in (
+        ("sensor", "meter", "12", {"native_value": "12.5", "native_unit_of_measurement": "W"}, 3610),
+        ("binary_sensor", "door", "on", None, 3610),
+        ("sensor", "old", "1", {"native_value": "1", "native_unit_of_measurement": None}, 60),
+        ("binary_sensor", "stale", "on", None, 60),
+        ("sensor", "missing", "5", None, 7200),
+        ("binary_sensor", "lost", "unavailable", None, 7200),
+        ("sensor", "stamp", "2026-01-01T00:00:00+00:00", {
+            "native_value": {"__type": "<class 'datetime.datetime'>",
+                             "isoformat": "2026-01-01T02:00:00.123000+02:00"},
+            "native_unit_of_measurement": None}, 7200),
+    ):
+        restore.append(previous | {
+            "state": previous["state"] | {"entity_id": f"{domain}.{name}", "attributes": {},
+                                          "state": state}, "extra_data": extra})
+        config = {"uniq_id": name, "name": name, "stat_t": name, "expire_after": expiry}
+        if name == "meter":
+            config["unit_of_measurement"] = "W"
+        if name == "stamp":
+            config["device_class"] = "timestamp"
+        after.append(publish(f"homeassistant/{domain}/{name}/config", j(config)))
+        if name == "door":
+            after.append({"do": "wait", "seconds": 3})
+    after.extend([
+        publish("meter", "20.5"), publish("door", "OFF"),
+        publish("stamp", "2026-01-02T03:04:05.123-04:00"),
+        publish("homeassistant/sensor/energy/config", j({
+            "uniq_id": "energy", "name": "Energy", "stat_t": "energy", "state_class": "total",
+            "val_tpl": "{{ value_json.value }}",
+            "last_reset_value_template": "{{ value_json.reset }}"})),
+        *[publish("energy", j({"value": value, "reset": reset})) for value, reset in (
+            (42, "2026-01-01T00:00:00Z"), (42, "2026-01-02T02:00:00.123+02:00"),
+            (43, "bad"), (44, ""), (44, "2026-01-03T00:00:00"))],
+    ])
+    return entry, [], {"do": "start"}, after, restore
+
+
 def scenario_events():
     entry = {"data": {"broker": "127.0.0.1", "port": "<port>", "protocol": "5"},
              "options": {}, "version": 2, "minor_version": 1, "title": "127.0.0.1"}
@@ -1326,7 +1422,7 @@ def mqtt_states(hass, previous, timestamps):
     for s in hass.states.async_all():
         row = entities.async_get(s.entity_id)
         if s.domain not in ("sensor", "binary_sensor", "switch", "light", "button", "scene", "number", "select",
-                            "lock", "cover", "fan", "event"):
+                            "lock", "cover", "fan", "event", "vacuum", "notify"):
             continue
         if row is not None and row.platform != "mqtt":
             continue
@@ -1345,7 +1441,7 @@ def mqtt_states(hass, previous, timestamps):
             if old is not None:
                 value["changed"] = old["last_changed"] != now[entity_id]["last_changed"]
                 value["updated"] = old["last_updated"] != now[entity_id]["last_updated"]
-            if entity_id.startswith(("button.", "scene.", "event.")) and value["state"] not in (
+            if entity_id.startswith(("button.", "scene.", "event.", "notify.")) and value["state"] not in (
                     "unknown", "unavailable"):
                 from datetime import datetime
                 assert datetime.fromisoformat(value["state"]).utcoffset().total_seconds() == 0
@@ -1516,6 +1612,12 @@ async def run(name, make):
                     if state and entity_id.startswith("number."):
                         entity = async_get(hass).entities[entity_id]
                         record["extra"] = entity.extra_restore_state_data.as_dict()
+            if name == "recovery":
+                from homeassistant.helpers.restore_state import async_get
+                for entity_id in changed:
+                    if entity_id in ("sensor.meter", "sensor.stamp"):
+                        entity = async_get(hass).entities[entity_id]
+                        record.setdefault("native", {})[entity_id] = entity.extra_restore_state_data.as_dict()
             if name == "events":
                 from homeassistant.helpers.restore_state import async_get
                 for entity_id, state in changed.items():
@@ -1545,7 +1647,7 @@ async def run(name, make):
         logging.getLogger().removeHandler(logs)
         shutil.rmtree(tmp, ignore_errors=True)
     for step in out_steps:
-        if name in ("events", "actuators", "cover_position", "fan_controls"):
+        if name in ("events", "devices", "recovery", "actuators", "cover_position", "fan_controls"):
             # Packet order matters here, host-dependent elapsed time doesn't.
             for packet in step.get("sent", []):
                 del packet["at"]
@@ -1747,11 +1849,24 @@ async def main():
                        ("platforms", scenario_platforms), ("actions", scenario_actions),
                        ("controls", scenario_controls), ("actuators", scenario_actuators),
                        ("cover_position", scenario_cover_position),
-                       ("fan_controls", scenario_fan_controls), ("events", scenario_events)):
+                       ("fan_controls", scenario_fan_controls), ("events", scenario_events),
+                       ("devices", scenario_devices), ("recovery", scenario_recovery)):
         if only and name not in only:
             continue
         print(f"scenario {name}", flush=True)
-        write(f"{name}.json", await run(name, make))
+        if name == "recovery":
+            # Only the two restore callbacks need a fixed wall clock. Leave
+            # HA's actual call_later timers and state timestamps running.
+            from datetime import datetime
+            from unittest.mock import patch
+            from homeassistant.components.mqtt import binary_sensor, sensor
+            with (patch.object(sensor, "dt_util", wraps=sensor.dt_util) as a,
+                  patch.object(binary_sensor, "dt_util", wraps=binary_sensor.dt_util) as b):
+                a.utcnow.return_value = b.utcnow.return_value = datetime.fromisoformat(
+                    "2026-06-01T12:00:08+00:00")
+                write(f"{name}.json", await run(name, make))
+        else:
+            write(f"{name}.json", await run(name, make))
 
 
 if __name__ == "__main__":
