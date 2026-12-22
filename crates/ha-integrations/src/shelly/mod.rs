@@ -78,6 +78,7 @@ pub struct Config {
     pub username: Option<String>,
     pub password: Option<String>,
     pub generation: u64,
+    pub sleep_period: u64,
 }
 
 impl fmt::Debug for Config {
@@ -93,6 +94,7 @@ impl fmt::Debug for Config {
             .field("username", &self.username)
             .field("password", &self.password.as_ref().map(|_| "[REDACTED]"))
             .field("generation", &self.generation)
+            .field("sleep_period", &self.sleep_period)
             .finish()
     }
 }
@@ -117,6 +119,10 @@ impl Config {
                 .ok_or_else(|| format!("invalid port {v}"))?,
         };
         let generation = data.get("gen").and_then(Value::as_u64).unwrap_or(1);
+        let sleep_period = data
+            .get("sleep_period")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
         Ok(Self {
             entry_id: entry
                 .get("entry_id")
@@ -153,21 +159,26 @@ impl Config {
                 .filter(|s| !s.is_empty())
                 .map(str::to_owned),
             generation,
+            sleep_period,
         })
     }
 }
 
 /// Whether hars supports running this `shelly` config entry.
-/// Only Gen2/Gen3/Gen4 local RPC devices are supported yet; Gen1 CoIoT/HTTP
-/// entries (including entries without a `gen` field, which HA treats as Gen1)
-/// are not supported yet.
+/// Only online (non-sleeping, `sleep_period == 0`) Gen2/Gen3/Gen4 local RPC
+/// devices are supported yet; Gen1 CoIoT/HTTP entries and sleeping outbound-WS
+/// battery devices (`sleep_period > 0`) are not supported yet.
 pub fn entry_supported(entry: &Map<String, Value>) -> bool {
-    let generation = entry
-        .get("data")
+    let data = entry.get("data");
+    let generation = data
         .and_then(|d| d.get("gen"))
         .and_then(Value::as_u64)
         .unwrap_or(1);
-    (2..=4).contains(&generation)
+    let sleep_period = data
+        .and_then(|d| d.get("sleep_period"))
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+    (2..=4).contains(&generation) && sleep_period == 0
 }
 
 /// Run one `shelly` config entry until shutdown or task abort (entry removal).
@@ -198,6 +209,20 @@ pub async fn run(
         status.set(
             EntryState::SetupError,
             Some("Only Shelly Gen2/Gen3/Gen4 RPC devices are supported".into()),
+        );
+        ready.done();
+        return;
+    }
+
+    if cfg.sleep_period > 0 {
+        tracing::warn!(
+            "Shelly entry {} is a sleeping device (sleep_period={}); outbound WebSocket sleeping devices are not supported yet",
+            cfg.title,
+            cfg.sleep_period
+        );
+        status.set(
+            EntryState::SetupError,
+            Some("Sleeping Shelly devices are not supported yet".into()),
         );
         ready.done();
         return;
@@ -424,6 +449,20 @@ impl PendingPolls {
             || self.cover_retries.iter().any(|r| r.cover_id == cover_id)
     }
 
+    /// Invalidate any in-flight `Cover.GetStatus` poll or queued retry for
+    /// `cover_id` (e.g., when a cover movement command supersedes earlier polls).
+    fn invalidate_cover(&mut self, cover_id: u32) {
+        self.covers.retain(|p| p.cover_id != cover_id);
+        self.cover_retries.retain(|r| r.cover_id != cover_id);
+    }
+
+    /// Drop in-flight polls for covers that are no longer moving (e.g., stopped
+    /// by a push notification) so delayed poll replies cannot roll back state.
+    fn retain_moving_covers(&mut self, moving: &[u32]) {
+        self.covers.retain(|p| moving.contains(&p.cover_id));
+        self.cover_retries.retain(|r| moving.contains(&r.cover_id));
+    }
+
     fn expire(&mut self, cfg: &Config, status: &Map<String, Value>, entities: &DeviceEntities) {
         let now = Instant::now();
         let mut diagnostic_expired = false;
@@ -599,6 +638,9 @@ impl rpc::InterleavedHandler for SessionHandler<'_> {
         }
         if let Some(idx) = self.pending.covers.iter().position(|p| p.id == frame_id) {
             let poll = self.pending.covers.swap_remove(idx);
+            if !self.entities.moving_cover_ids().contains(&poll.cover_id) {
+                return Ok(());
+            }
             if let Some(retry) =
                 handle_cover_poll_response(auth, self.status, self.entities, poll, frame)?
             {
@@ -632,8 +674,7 @@ async fn run_session(
     let mut poll_enabled = !cfg.pref_disable_polling && entities.has_polling_sensors();
     let mut next_poll = Instant::now() + RPC_SENSORS_POLLING_INTERVAL;
     let mut pending = PendingPolls::default();
-    let mut next_cover_tick = Instant::now() + RPC_COVER_UPDATE_INTERVAL;
-    let mut was_moving_cover = false;
+    let mut cover_next_due: Vec<(u32, Instant)> = Vec::new();
     let mut changed_keys: Vec<String> = Vec::new();
 
     loop {
@@ -703,12 +744,21 @@ async fn run_session(
             }
         }
 
+        // Reconcile per-cover poll schedules: each moving cover waits a full
+        // RPC_COVER_UPDATE_INTERVAL (1 s) AFTER its previous poll completes or
+        // times out, and the timer stays completely unarmed while every moving
+        // cover has an in-flight poll (zero idle wakeups).
         let moving_covers = entities.moving_cover_ids();
-        let has_moving_cover = !moving_covers.is_empty();
-        if has_moving_cover && !was_moving_cover {
-            next_cover_tick = Instant::now() + RPC_COVER_UPDATE_INTERVAL;
+        pending.retain_moving_covers(&moving_covers);
+        cover_next_due.retain(|(cid, _)| moving_covers.contains(cid) && !pending.has_cover(*cid));
+        for &cid in &moving_covers {
+            if !pending.has_cover(cid) && !cover_next_due.iter().any(|(id, _)| *id == cid) {
+                cover_next_due.push((cid, Instant::now() + RPC_COVER_UPDATE_INTERVAL));
+            }
         }
-        was_moving_cover = has_moving_cover;
+        let earliest_cover_due = cover_next_due.iter().map(|(_, due)| *due).min();
+        let has_cover_due = earliest_cover_due.is_some();
+        let cover_due_at = earliest_cover_due.unwrap_or(next_ping);
 
         let awaiting_pong = pong_deadline.is_some();
         let pong_at = pong_deadline.unwrap_or(next_ping);
@@ -769,6 +819,20 @@ async fn run_session(
                 }
             }
             Some(cmd) = cmd_rx.recv() => {
+                // Any Cover.* movement command supersedes earlier in-flight
+                // Cover.GetStatus polls for that cover so a delayed poll reply
+                // cannot roll back the newer state (e.g., after Cover.Stop).
+                if cmd.method.starts_with("Cover.")
+                    && let Some(cid) = cmd
+                        .params
+                        .as_ref()
+                        .and_then(|p| p.get("id"))
+                        .and_then(Value::as_u64)
+                        .and_then(|id| u32::try_from(id).ok())
+                {
+                    pending.invalidate_cover(cid);
+                    cover_next_due.retain(|(id, _)| *id != cid);
+                }
                 let mut handler = SessionHandler {
                     cfg,
                     status,
@@ -837,12 +901,21 @@ async fn run_session(
             () = tokio::time::sleep_until(pending_timeout_at), if has_pending_deadline => {
                 pending.expire(cfg, status, entities);
             }
-            () = tokio::time::sleep_until(next_cover_tick), if has_moving_cover => {
-                next_cover_tick = Instant::now() + RPC_COVER_UPDATE_INTERVAL;
+            () = tokio::time::sleep_until(cover_due_at), if has_cover_due => {
+                let now = Instant::now();
+                let mut due_ids = Vec::new();
+                cover_next_due.retain(|&(cid, due)| {
+                    if due <= now {
+                        due_ids.push(cid);
+                        false
+                    } else {
+                        true
+                    }
+                });
                 // Pipeline Cover.GetStatus requests without blocking the event
                 // loop so Cover.Stop and other commands execute immediately
                 // even while a cover position reply is pending or stalled.
-                for cover_id in moving_covers {
+                for cover_id in due_ids {
                     if pending.has_cover(cover_id) {
                         continue;
                     }
@@ -870,6 +943,7 @@ async fn run_session(
             () = tokio::time::sleep_until(reload_at), if has_reload => {
                 reload_deadline = None;
                 pending.clear();
+                cover_next_due.clear();
                 tracing::info!("shelly {}: reloading device configuration after config_changed", cfg.title);
                 let mut handler = SessionHandler {
                     cfg,

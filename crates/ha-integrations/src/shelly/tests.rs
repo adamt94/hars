@@ -42,7 +42,10 @@ struct FakeState {
     non_object_get_status: bool,
     drop_get_status_reply: bool,
     drop_cover_get_status_reply: bool,
+    drop_switch_set_reply: bool,
+    force_next_switch_set_401: bool,
     last_dropped_poll_id: Option<u64>,
+    last_dropped_cover_poll_id: Option<u64>,
     pre_reply_notify: Option<String>,
     pre_switch_set_frames: Vec<String>,
     delay_switch_set: Option<Duration>,
@@ -87,7 +90,10 @@ impl FakeShelly {
             non_object_get_status: false,
             drop_get_status_reply: false,
             drop_cover_get_status_reply: false,
+            drop_switch_set_reply: false,
+            force_next_switch_set_401: false,
             last_dropped_poll_id: None,
+            last_dropped_cover_poll_id: None,
             pre_reply_notify: None,
             pre_switch_set_frames: Vec::new(),
             delay_switch_set: None,
@@ -345,6 +351,26 @@ async fn handle_conn(
                         st.last_dropped_poll_id = req_id.as_u64();
                         Value::Null
                     } else if method == "Cover.GetStatus" && st.drop_cover_get_status_reply {
+                        st.last_dropped_cover_poll_id = req_id.as_u64();
+                        st.received_rpcs.push(json!({"method": method, "params": params}));
+                        Value::Null
+                    } else if method == "Switch.Set" && st.force_next_switch_set_401 {
+                        st.force_next_switch_set_401 = false;
+                        st.received_rpcs.push(json!({"method": method, "params": params}));
+                        let realm = st.info.get("auth_domain").and_then(Value::as_str)
+                            .filter(|s| !s.is_empty())
+                            .or_else(|| st.info.get("id").and_then(Value::as_str))
+                            .unwrap_or_default()
+                            .to_owned();
+                        let ch = json!({
+                            "auth_type": "digest",
+                            "nonce": 1700000001,
+                            "nc": 1,
+                            "realm": realm,
+                            "algorithm": "SHA-256",
+                        }).to_string();
+                        json!({"id": req_id, "src": dev_id, "dst": src, "error": {"code": 401, "message": ch}})
+                    } else if method == "Switch.Set" && st.drop_switch_set_reply {
                         st.received_rpcs.push(json!({"method": method, "params": params}));
                         Value::Null
                     } else if method == "Shelly.GetStatus" && init_status_sent && st.fail_get_status_rpc {
@@ -2954,10 +2980,21 @@ async fn cover_poll_timeout_keeps_session_and_unrelated_entities_alive() {
         "expected first Cover.GetStatus to be sent, got {first_rpcs:?}"
     );
 
-    // Step 2: Advance past the 10 s DEVICE_IO_TIMEOUT deadline plus the next
-    // 1 s cover tick and observe a SECOND Cover.GetStatus on the SAME socket,
-    // proving the first poll actually timed out without disconnecting.
-    tokio::time::advance(Duration::from_secs(11)).await;
+    // Step 2: Advance 10 s to the Cover.GetStatus timeout deadline and let
+    // run_session expire it; no second poll may fire before the 1 s cooldown.
+    tokio::time::advance(Duration::from_secs(10)).await;
+    for _ in 0..50 {
+        tokio::task::yield_now().await;
+    }
+    assert!(
+        fake.take_rpcs().is_empty(),
+        "next Cover.GetStatus must wait 1 s after timeout (matching HA cover polling)"
+    );
+
+    // Step 3: Advance 1 s more (the post-timeout cooldown) and observe a SECOND
+    // Cover.GetStatus on the SAME socket, proving the first poll timed out and
+    // cover polling resumed cleanly without disconnecting.
+    tokio::time::advance(Duration::from_secs(1)).await;
     for _ in 0..50 {
         if fake
             .state
@@ -2973,7 +3010,7 @@ async fn cover_poll_timeout_keeps_session_and_unrelated_entities_alive() {
     let second_rpcs = fake.take_rpcs();
     assert!(
         second_rpcs.iter().any(|r| r["method"] == "Cover.GetStatus"),
-        "expected a second Cover.GetStatus after first poll timed out, got {second_rpcs:?}"
+        "expected a second Cover.GetStatus after first poll timed out and 1 s cooldown elapsed, got {second_rpcs:?}"
     );
     assert_eq!(
         fake.state.lock().ws_connect_count,
@@ -3069,6 +3106,11 @@ async fn cover_stop_command_runs_while_cover_poll_is_pending() {
         poll_rpcs.iter().any(|r| r["method"] == "Cover.GetStatus"),
         "expected pending Cover.GetStatus"
     );
+    let old_poll_id = fake
+        .state
+        .lock()
+        .last_dropped_cover_poll_id
+        .expect("expected withheld Cover.GetStatus request id");
 
     // Issue cover.stop_cover immediately while Cover.GetStatus is still pending:
     // it must reach the device and succeed right away without waiting 10 s.
@@ -3096,7 +3138,150 @@ async fn cover_stop_command_runs_while_cover_poll_is_pending() {
         stop_rpcs.iter().any(|r| r["method"] == "Cover.Stop"),
         "expected Cover.Stop while Cover.GetStatus was pending, got {stop_rpcs:?}"
     );
+
+    // Device pushes stopped state, and THEN the delayed older Cover.GetStatus
+    // reply ("opening") finally arrives: it must be ignored so the cover stays
+    // stopped and cover polling does not resume.
+    let mut stopped = Map::new();
+    stopped.insert(
+        "cover:0".into(),
+        json!({"state": "stopped", "current_pos": 50}),
+    );
+    fake.push_notify_status(stopped);
+    wait_state_eq(&hass, "cover.blinds", "open").await;
+
+    fake.push_raw_text(
+        json!({
+            "id": old_poll_id,
+            "src": "shellyplus2pm-aa11bb22cc77",
+            "dst": "hars-shelly",
+            "result": {"id": 0, "state": "opening", "pos_control": true, "current_pos": 25},
+        })
+        .to_string(),
+    );
+    tokio::time::advance(Duration::from_secs(2)).await;
+    for _ in 0..50 {
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(
+        hass.states()
+            .get(&ha_core::EntityId::parse("cover.blinds").unwrap())
+            .unwrap()
+            .state,
+        "open",
+        "delayed Cover.GetStatus reply after Cover.Stop must not revert cover back to opening"
+    );
+    assert!(
+        fake.take_rpcs().is_empty(),
+        "cover polling must not resume after delayed Cover.GetStatus reply is ignored"
+    );
     assert_eq!(fake.state.lock().ws_connect_count, 1);
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn foreground_rpc_401_retry_preserves_original_timeout() {
+    let (mut info, config, status) = sample_plus_1pm_maps();
+    info["auth_en"] = json!(true);
+    let fake = FakeShelly::start(info, config, status, Some("secret123".into())).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-fg401-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry, crate::light::Profiles::default());
+    let mut entry = make_test_entry("e-fg401", "Lab Plug", "AA11BB22CC44", fake.port, false);
+    entry["data"]["password"] = json!("secret123");
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-fg401");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+    wait_state_eq(&hass, "switch.lab_plug", "off").await;
+
+    // Delay the first Switch.Set reply by 7 s, answer it with a 401 challenge,
+    // and withhold the retry reply. With a 10 s command timeout, the retry must
+    // still time out at ~10 s (NOT reset to 7 + 10 = 17 s).
+    {
+        let mut s = fake.state.lock();
+        s.delay_switch_set = Some(Duration::from_secs(7));
+        s.force_next_switch_set_401 = true;
+        s.drop_switch_set_reply = true;
+    }
+
+    let start = tokio::time::Instant::now();
+    let hass_cmd = hass.clone();
+    let cmd_task = tokio::spawn(async move {
+        hass_cmd
+            .call_service(
+                "switch",
+                "turn_on",
+                json!({"entity_id": "switch.lab_plug"})
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+                None,
+                false,
+                None,
+            )
+            .await
+    });
+
+    // Wait for the initial Switch.Set request to reach the fake device before
+    // advancing time so the 10 s deadline starts at t=0.
+    for _ in 0..50 {
+        if fake
+            .state
+            .lock()
+            .received_rpcs
+            .iter()
+            .any(|r| r["method"] == "Switch.Set")
+        {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(fake.take_rpcs().len(), 1, "expected initial Switch.Set");
+
+    // Advance 7.5 s so the 401 challenge arrives and triggers the retry.
+    tokio::time::advance(Duration::from_millis(7500)).await;
+    for _ in 0..50 {
+        if fake
+            .state
+            .lock()
+            .received_rpcs
+            .iter()
+            .any(|r| r["method"] == "Switch.Set")
+        {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(
+        fake.take_rpcs().len(),
+        1,
+        "expected retried Switch.Set after 401 challenge"
+    );
+    assert!(
+        !cmd_task.is_finished(),
+        "command should still be waiting for the retried Switch.Set reply at 7.5 s"
+    );
+
+    // Advance 3 s more (total 10.5 s): must time out under the ORIGINAL 10 s budget.
+    tokio::time::advance(Duration::from_secs(3)).await;
+    let res = cmd_task.await.unwrap();
+    assert!(
+        res.is_err(),
+        "retried Switch.Set must time out at the original 10 s deadline"
+    );
+    assert!(
+        start.elapsed() < Duration::from_secs(12),
+        "foreground 401 retry exceeded original timeout budget: {:?}",
+        start.elapsed()
+    );
 
     task.abort();
     let _ = task.await;

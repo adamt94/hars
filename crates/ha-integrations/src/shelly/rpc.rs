@@ -831,10 +831,11 @@ impl WsRpc {
         next_ping: &mut Instant,
         handler: &mut H,
     ) -> Result<Value, RpcError> {
+        let rpc_deadline = Instant::now() + limit;
         self.call_inner(
             method,
             params,
-            limit,
+            rpc_deadline,
             true,
             pong_deadline,
             next_ping,
@@ -848,15 +849,24 @@ impl WsRpc {
         &mut self,
         method: &str,
         params: Option<Value>,
-        limit: Duration,
+        rpc_deadline: Instant,
         allow_auth_retry: bool,
         pong_deadline: &mut Option<Instant>,
         next_ping: &mut Instant,
         handler: &mut H,
     ) -> Result<Value, RpcError> {
-        let rpc_deadline = Instant::now() + limit;
+        let Some(remaining) = rpc_deadline.checked_duration_since(Instant::now()) else {
+            return Err(RpcError::Timeout {
+                method: method.to_owned(),
+            });
+        };
+        if remaining.is_zero() {
+            return Err(RpcError::Timeout {
+                method: method.to_owned(),
+            });
+        }
         let id = self
-            .send_request(method, params.clone(), limit, *pong_deadline)
+            .send_request(method, params.clone(), remaining, *pong_deadline)
             .await?;
 
         let response = loop {
@@ -923,7 +933,7 @@ impl WsRpc {
                 Box::pin(self.call_inner(
                     method,
                     params,
-                    limit,
+                    rpc_deadline,
                     false,
                     pong_deadline,
                     next_ping,
