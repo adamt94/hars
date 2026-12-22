@@ -564,7 +564,8 @@ pub fn decode_response_with_auth(
 
 /// Validate that an initial or reloaded `(config, status)` snapshot is complete
 /// (both carry a `sys` object as required by the Shelly Gen2+ RPC contract) and
-/// respects the retained status-cache bounds before the registry is touched.
+/// that both `config` and `status` respect the bounded key/depth/retained-byte
+/// limits before any device or entity registry rows are created.
 pub fn validate_init_snapshot(
     config: &Map<String, Value>,
     status: &Map<String, Value>,
@@ -576,6 +577,7 @@ pub fn validate_init_snapshot(
             "incomplete Shelly snapshot (missing sys component)".into(),
         ));
     }
+    validate_status_bounds(config)?;
     validate_status_bounds(status)
 }
 

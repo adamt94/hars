@@ -537,6 +537,10 @@ struct PendingCoverPoll {
     expected_state: CoverMotion,
     deadline: Instant,
     retried_auth: bool,
+    /// Set when a newer push updates `pos_control` while this `Cover.GetStatus`
+    /// is in flight so a delayed reply cannot restore a revoked `SET_POSITION`
+    /// capability.
+    pos_control_stale: bool,
 }
 
 struct CoverAuthRetry {
@@ -689,6 +693,22 @@ impl PendingPolls {
                 || (r.cover_id < 64 && (updated_covers_mask & (1u64 << r.cover_id)) != 0);
             !(updated && r.origin_id < poll_id)
         });
+    }
+
+    /// Mark `pos_control` as stale on in-flight `Cover.GetStatus` polls when a
+    /// newer push reports `pos_control`, so a delayed poll reply cannot restore
+    /// a revoked `SET_POSITION` capability.
+    fn mark_cover_pos_control_stale(&mut self, pos_control_mask: u64, pos_control_all: bool) {
+        if !pos_control_all && pos_control_mask == 0 {
+            return;
+        }
+        for cp in &mut self.covers {
+            if pos_control_all
+                || (cp.cover_id < 64 && (pos_control_mask & (1u64 << cp.cover_id)) != 0)
+            {
+                cp.pos_control_stale = true;
+            }
+        }
     }
 
     /// Zero-allocation invalidation of in-flight cover polls ONLY for covers
@@ -919,7 +939,10 @@ fn handle_cover_poll_response(
     frame: Map<String, Value>,
 ) -> CoverPollOutcome {
     match rpc::decode_response_with_auth(auth, frame, "Cover.GetStatus", !poll.retried_auth) {
-        ResponseAction::Ok(Value::Object(cs)) => {
+        ResponseAction::Ok(Value::Object(mut cs)) => {
+            if poll.pos_control_stale {
+                cs.remove("pos_control");
+            }
             let key = poll.key.to_string();
             if let Err(err) = rpc::merge_component(status, &key, cs) {
                 return CoverPollOutcome::Error(err);
@@ -1000,33 +1023,39 @@ fn apply_notification_with_pending(
     let mut diag_cover_all = false;
     let mut state_cover_mask = 0u64;
     let mut state_cover_all = false;
+    let mut pos_control_mask = 0u64;
+    let mut pos_control_all = false;
 
     match &notif {
         Notification::FullStatus(_) => {
             diag_cover_all = true;
             state_cover_all = true;
+            pos_control_all = true;
         }
         Notification::Status(map) => {
             for (k, v) in map {
                 if let Some(id_str) = k.strip_prefix("cover:")
                     && let Some(obj) = v.as_object()
                 {
+                    let cid_opt = id_str.parse::<u32>().ok().filter(|&cid| cid < 64);
+                    let set_bit = |mask: &mut u64, all: &mut bool| match cid_opt {
+                        Some(cid) => *mask |= 1u64 << cid,
+                        None => *all = true,
+                    };
                     let has_state = obj.contains_key("state");
-                    let has_cover_motion_or_pos = has_state
+                    let has_pos_control = obj.contains_key("pos_control");
+                    if has_state
+                        || has_pos_control
                         || obj.contains_key("current_pos")
                         || obj.contains_key("slat_pos")
-                        || obj.contains_key("pos_control");
-                    if has_cover_motion_or_pos {
-                        match id_str.parse::<u32>() {
-                            Ok(cid) if cid < 64 => diag_cover_mask |= 1u64 << cid,
-                            _ => diag_cover_all = true,
-                        }
+                    {
+                        set_bit(&mut diag_cover_mask, &mut diag_cover_all);
                     }
                     if has_state {
-                        match id_str.parse::<u32>() {
-                            Ok(cid) if cid < 64 => state_cover_mask |= 1u64 << cid,
-                            _ => state_cover_all = true,
-                        }
+                        set_bit(&mut state_cover_mask, &mut state_cover_all);
+                    }
+                    if has_pos_control {
+                        set_bit(&mut pos_control_mask, &mut pos_control_all);
                     }
                 }
             }
@@ -1045,6 +1074,9 @@ fn apply_notification_with_pending(
             pending.mark_diagnostic_cover_stale(cid, None);
             m &= m - 1;
         }
+    }
+    if check_covers {
+        pending.mark_cover_pos_control_stale(pos_control_mask, pos_control_all);
     }
     let state_touched = state_cover_all || state_cover_mask != 0;
     if check_covers && state_touched {
@@ -1179,6 +1211,7 @@ async fn run_session(
                         expected_state: retry.expected_state,
                         deadline: retry.deadline,
                         retried_auth: true,
+                        pos_control_stale: false,
                     });
                 }
                 Err(_) => return false,
@@ -1543,6 +1576,7 @@ async fn run_session(
                                 expected_state,
                                 deadline: Instant::now() + DEVICE_IO_TIMEOUT,
                                 retried_auth: false,
+                                pos_control_stale: false,
                             });
                         }
                         Err(_) => return false,

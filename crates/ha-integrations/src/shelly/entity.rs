@@ -2851,8 +2851,11 @@ impl DeviceEntities {
             if !key.starts_with("switch:") {
                 continue;
             }
-            if let Some(st_comp) = status.get(&key)
-                && st_comp.get("output").is_none()
+            // Keep configured relay switches registered even when a partial
+            // status object has only telemetry (e.g. `apower`) without `output`;
+            // `SwitchEntity::write` holds them `unavailable` until `output` arrives.
+            if !config.contains_key(&key)
+                && status.get(&key).and_then(|s| s.get("output")).is_none()
             {
                 continue;
             }
@@ -2918,8 +2921,11 @@ impl DeviceEntities {
                 if !key.starts_with(&format!("{comp_key}:")) {
                     continue;
                 }
-                if let Some(st_comp) = status.get(&key)
-                    && st_comp.get("output").is_none()
+                // Keep configured light controls registered even when a partial
+                // status object has only telemetry (e.g. `apower`) without `output`;
+                // `LightEntity::write` holds them `unavailable` until `output` arrives.
+                if !config.contains_key(&key)
+                    && status.get(&key).and_then(|s| s.get("output")).is_none()
                 {
                     continue;
                 }
@@ -3299,11 +3305,13 @@ impl DeviceEntities {
             ("overvoltage", "overvoltage", "Overvoltage", "overvoltage"),
         ];
         for key in key_instances(status, "switch", false) {
-            let has_apower = status
-                .get(&key)
-                .and_then(|s| s.get("apower"))
-                .is_some_and(|v| !v.is_null());
-            if !has_apower {
+            // Mirror HA 2026.6.1 `entity.py:199-204` + `binary_sensor.py:240-275`:
+            // register relay fault sensors whenever `errors` is present in status
+            // (sub_key), falling back to `apower is not None` (`supported`).
+            let has_errors_or_apower = status.get(&key).is_some_and(|s| {
+                s.get("errors").is_some() || s.get("apower").is_some_and(|v| !v.is_null())
+            });
+            if !has_errors_or_apower {
                 continue;
             }
             let dev = devs.for_key(registry, &self.entry_id, config, status, Some(&key), None);

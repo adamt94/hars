@@ -5817,3 +5817,336 @@ async fn queued_cover_tilt_command_during_reload_rejected_when_slat_disabled() {
     task.abort();
     let _ = task.await;
 }
+
+#[tokio::test(start_paused = true)]
+async fn telemetry_only_reload_snapshot_keeps_switch_and_light_registered() {
+    let info = json!({
+        "name": "Dual Control",
+        "id": "shellyplus2pm-aa11bb22dd10",
+        "mac": "AA11BB22DD10",
+        "model": "SNSW-102P16EU",
+        "gen": 2,
+        "fw_id": "20241011-114455/1.4.4-g6d2a586",
+        "ver": "1.4.4",
+        "auth_en": false,
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let config = json!({
+        "sys": {
+            "device": {"name": "Dual Control", "mac": "AA11BB22DD10"},
+            "ui_data": {"consumption_types": ["", "light"]},
+        },
+        "switch:0": {"id": 0, "name": "Fan Relay", "in_mode": "detached"},
+        "switch:1": {"id": 1, "name": "Hall Lamp", "in_mode": "detached"},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let status = json!({
+        "sys": {"mac": "AA11BB22DD10"},
+        "switch:0": {"id": 0, "output": false, "apower": 0.0},
+        "switch:1": {"id": 1, "output": false, "apower": 0.0},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-telrel-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
+    let entry = make_test_entry("e-telrel", "Dual Control", "AA11BB22DD10", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-telrel");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+
+    let sw_eid = registry
+        .entity_by_unique_id("switch", DOMAIN, "AA11BB22DD10-switch:0")
+        .unwrap()
+        .entity_id
+        .clone();
+    let lt_eid = registry
+        .entity_by_unique_id("light", DOMAIN, "AA11BB22DD10-switch:1")
+        .unwrap()
+        .entity_id
+        .clone();
+    wait_state_eq(&hass, &sw_eid, "off").await;
+    wait_state_eq(&hass, &lt_eid, "off").await;
+
+    // Reload returns telemetry-only status objects (no `output` field) for both configured channels.
+    {
+        let mut s = fake.state.lock();
+        s.status["switch:0"] = json!({"id": 0, "apower": 12.0});
+        s.status["switch:1"] = json!({"id": 1, "apower": 18.0});
+    }
+    fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
+    tokio::time::advance(Duration::from_millis(50)).await;
+    for _ in 0..20 {
+        tokio::task::yield_now().await;
+    }
+    tokio::time::advance(Duration::from_secs(61)).await;
+    wait_state_eq(&hass, &sw_eid, "unavailable").await;
+    wait_state_eq(&hass, &lt_eid, "unavailable").await;
+
+    // Subsequent NotifyStatus with `output: true` restores BOTH live entities and commands.
+    let mut restored = Map::new();
+    restored.insert("switch:0".into(), json!({"output": true}));
+    restored.insert("switch:1".into(), json!({"output": true}));
+    fake.push_notify_status(restored);
+    wait_state_eq(&hass, &sw_eid, "on").await;
+    wait_state_eq(&hass, &lt_eid, "on").await;
+
+    fake.take_rpcs();
+    hass.call_service(
+        "switch",
+        "turn_off",
+        json!({"entity_id": sw_eid}).as_object().unwrap().clone(),
+        None,
+        false,
+        None,
+    )
+    .await
+    .unwrap();
+    hass.call_service(
+        "light",
+        "turn_off",
+        json!({"entity_id": lt_eid}).as_object().unwrap().clone(),
+        None,
+        false,
+        None,
+    )
+    .await
+    .unwrap();
+    let rpcs = fake.take_rpcs();
+    assert!(
+        rpcs.iter().any(
+            |v| v.get("method").and_then(Value::as_str) == Some("Switch.Set")
+                && v.pointer("/params/id") == Some(&json!(0))
+                && v.pointer("/params/on") == Some(&json!(false))
+        ),
+        "recovered switch must dispatch Switch.Set id=0, got {rpcs:?}"
+    );
+    assert!(
+        rpcs.iter().any(
+            |v| v.get("method").and_then(Value::as_str) == Some("Switch.Set")
+                && v.pointer("/params/id") == Some(&json!(1))
+                && v.pointer("/params/on") == Some(&json!(false))
+        ),
+        "recovered light must dispatch Switch.Set id=1, got {rpcs:?}"
+    );
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn delayed_cover_poll_does_not_restore_revoked_pos_control() {
+    let info = json!({
+        "name": "Blinds",
+        "id": "shellyplus2pm-aa11bb22dd11",
+        "mac": "AA11BB22DD11",
+        "model": "SNSW-102P16EU",
+        "gen": 2,
+        "fw_id": "20241011-114455/1.4.4-g6d2a586",
+        "ver": "1.4.4",
+        "auth_en": false,
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let config = json!({
+        "sys": {"device": {"name": "Blinds", "mac": "AA11BB22DD11"}},
+        "cover:0": {"id": 0, "name": null},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let status = json!({
+        "sys": {"mac": "AA11BB22DD11"},
+        "cover:0": {"id": 0, "state": "open", "pos_control": true, "current_pos": 20},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-posrev-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry, crate::light::Profiles::default());
+    let entry = make_test_entry("e-posrev", "Blinds", "AA11BB22DD11", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-posrev");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+    wait_state_eq(&hass, "cover.blinds", "open").await;
+
+    // Start cover opening and hold its immediate Cover.GetStatus reply.
+    fake.state.lock().drop_cover_get_status_reply = true;
+    let mut opening = Map::new();
+    opening.insert(
+        "cover:0".into(),
+        json!({"state": "opening", "current_pos": 25}),
+    );
+    fake.push_notify_status(opening);
+    wait_state_eq(&hass, "cover.blinds", "opening").await;
+    for _ in 0..50 {
+        if fake.state.lock().last_dropped_cover_poll_id.is_some() {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    let old_poll_id = fake.state.lock().last_dropped_cover_poll_id.unwrap();
+
+    // While Cover.GetStatus is pending, a push revokes `pos_control` (without a state change).
+    let mut revoke = Map::new();
+    revoke.insert("cover:0".into(), json!({"pos_control": false}));
+    fake.push_notify_status(revoke);
+    for _ in 0..100 {
+        let features = hass
+            .states()
+            .get(&ha_core::EntityId::parse("cover.blinds").unwrap())
+            .and_then(|s| {
+                s.attributes
+                    .get("supported_features")
+                    .and_then(Value::as_u64)
+            })
+            .unwrap_or(0) as u32;
+        if (features & crate::cover::feature::SET_POSITION) == 0 {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+
+    // Release the older Cover.GetStatus reply carrying `pos_control: true`:
+    // it MUST NOT restore SET_POSITION.
+    fake.push_raw_text(
+        json!({
+            "id": old_poll_id,
+            "src": "shellyplus2pm-aa11bb22dd11",
+            "dst": "hars-shelly",
+            "result": {"id": 0, "state": "opening", "pos_control": true, "current_pos": 40},
+        })
+        .to_string(),
+    );
+    for _ in 0..40 {
+        tokio::task::yield_now().await;
+    }
+    let features = hass
+        .states()
+        .get(&ha_core::EntityId::parse("cover.blinds").unwrap())
+        .and_then(|s| {
+            s.attributes
+                .get("supported_features")
+                .and_then(Value::as_u64)
+        })
+        .unwrap_or(0) as u32;
+    assert_eq!(
+        features & crate::cover::feature::SET_POSITION,
+        0,
+        "delayed Cover.GetStatus reply must not restore revoked SET_POSITION feature"
+    );
+
+    // Calling cover.set_cover_position must NOT send Cover.GoToPosition.
+    fake.take_rpcs();
+    let _ = hass
+        .call_service(
+            "cover",
+            "set_cover_position",
+            json!({"entity_id": "cover.blinds", "position": 60})
+                .as_object()
+                .unwrap()
+                .clone(),
+            None,
+            false,
+            None,
+        )
+        .await;
+    let sent = fake.take_rpcs();
+    assert!(
+        sent.iter()
+            .all(|v| v.get("method").and_then(Value::as_str) != Some("Cover.GoToPosition")),
+        "Cover.GoToPosition must not be dispatched when pos_control was revoked, got {sent:?}"
+    );
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn relay_fault_sensor_registers_from_errors_without_apower() {
+    let (info, config, mut status) = sample_plus_1pm_maps();
+    // Non-PM relay status with explicit `errors` fault and NO `apower` telemetry.
+    status["switch:0"] = json!({"id": 0, "output": true, "errors": ["overtemp"]});
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-noapow-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
+    let entry = make_test_entry("e-noapow", "Lab Plug", "AA11BB22CC44", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-noapow");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+
+    let overtemp_eid = registry
+        .entity_by_unique_id("binary_sensor", DOMAIN, "AA11BB22CC44-switch:0-overtemp")
+        .expect("overtemp fault binary sensor must register when errors is present without apower")
+        .entity_id
+        .clone();
+    wait_state_eq(&hass, &overtemp_eid, "on").await;
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn oversized_config_snapshot_rejected_before_registry_writes() {
+    let (info, mut config, status) = sample_plus_1pm_maps();
+    // Insert > MAX_STATUS_KEYS (256) switch entries into GetConfig.
+    for i in 1..300u32 {
+        config.insert(format!("switch:{i}"), json!({"id": i}));
+    }
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-bigcfg-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
+    let entry = make_test_entry("e-bigcfg", "Lab Plug", "AA11BB22CC44", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-bigcfg");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+
+    assert_eq!(
+        entries.runtime("e-bigcfg").map(|r| r.state),
+        Some(EntryState::SetupRetry),
+        "oversized GetConfig snapshot must be rejected before loading"
+    );
+    let snap = registry.snapshot();
+    assert!(
+        snap.devices.is_empty() && snap.entities.is_empty(),
+        "oversized GetConfig must not write any device or entity registry rows"
+    );
+
+    task.abort();
+    let _ = task.await;
+}
