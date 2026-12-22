@@ -29,8 +29,8 @@ use crate::config_entries::{EntryState, Status};
 use entity::{DeviceEntities, RpcCmdError, RpcCommand};
 use ha_core::SetupGuard;
 use rpc::{
-    DEVICE_INIT_TIMEOUT, DEVICE_IO_TIMEOUT, InitSnapshot, Notification, RpcError, WS_HEARTBEAT,
-    WS_PONG_TIMEOUT, WsEvent, WsRpc,
+    DEVICE_INIT_TIMEOUT, DEVICE_IO_TIMEOUT, DEVICE_POLL_TIMEOUT, InitSnapshot, Notification,
+    RpcError, WS_HEARTBEAT, WS_PONG_TIMEOUT, WsEvent, WsRpc,
 };
 use serde_json::{Map, Value, json};
 use std::fmt;
@@ -459,7 +459,7 @@ async fn run_session(
                     .call_with(
                         "Shelly.GetStatus",
                         None,
-                        DEVICE_IO_TIMEOUT,
+                        DEVICE_POLL_TIMEOUT,
                         &mut pong_deadline,
                         &mut next_ping,
                         |notif| {
@@ -475,10 +475,10 @@ async fn run_session(
                     .await;
                 match res {
                     Ok(Value::Object(fresh)) => {
-                        // Mirror `aioshelly.rpc_device.device.poll`: merge
-                        // polled top-level keys into `status` and refresh only
-                        // polling-coordinator entities.
-                        if rpc::merge_dicts(status, fresh).is_err() {
+                        // Mirror `aioshelly.rpc_device.device.poll`: shallowly
+                        // replace returned top-level keys (`_status.update`) and
+                        // refresh only polling-coordinator entities.
+                        if rpc::replace_top_level(status, fresh).is_err() {
                             return false;
                         }
                         entities.write_polling(status, true);
@@ -497,6 +497,16 @@ async fn run_session(
                         // keeping the healthy push WebSocket session alive.
                         tracing::debug!(
                             "shelly {}: polling {method} failed with RPC error {code}",
+                            cfg.title
+                        );
+                        entities.write_polling(status, false);
+                    }
+                    Err(RpcError::Timeout { method }) => {
+                        // Isolate a slow poll reply timeout to polling-backed sensors
+                        // (distinct from a heartbeat/transport failure) while keeping
+                        // the push session alive, matching HA's polling coordinator.
+                        tracing::debug!(
+                            "shelly {}: polling {method} timed out",
                             cfg.title
                         );
                         entities.write_polling(status, false);

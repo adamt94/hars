@@ -909,8 +909,10 @@ impl SensorEntity {
                         let mut guard = self.last_uptime.lock();
                         let accepted = match (candidate, *guard) {
                             (Some(cand), Some(prev))
-                                if (cand.as_second() - prev.as_second()).abs()
-                                    < UPTIME_DRIFT_TOLERANCE_SECS =>
+                                if cand.duration_since(prev).abs()
+                                    < jiff::SignedDuration::from_secs(
+                                        UPTIME_DRIFT_TOLERANCE_SECS,
+                                    ) =>
                             {
                                 Some(prev)
                             }
@@ -1190,6 +1192,179 @@ const RPC_SENSORS: &[RpcSensorDef] = &[
         polling: false,
         options: None,
         extract: SensorExtract::Number("c_act_power"),
+        emeter_phase: Some("C"),
+    },
+    // Apparent power (`em`, `em1`)
+    RpcSensorDef {
+        id: "a_aprt_power",
+        key: "em",
+        sub_key: "a_aprt_power",
+        name: "Apparent power",
+        channel_translation: None,
+        translation_key: None,
+        device_class: Some("apparent_power"),
+        state_class: Some("measurement"),
+        unit: Some("VA"),
+        suggested_unit: None,
+        precision: Some(0),
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Number("a_aprt_power"),
+        emeter_phase: Some("A"),
+    },
+    RpcSensorDef {
+        id: "b_aprt_power",
+        key: "em",
+        sub_key: "b_aprt_power",
+        name: "Apparent power",
+        channel_translation: None,
+        translation_key: None,
+        device_class: Some("apparent_power"),
+        state_class: Some("measurement"),
+        unit: Some("VA"),
+        suggested_unit: None,
+        precision: Some(0),
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Number("b_aprt_power"),
+        emeter_phase: Some("B"),
+    },
+    RpcSensorDef {
+        id: "c_aprt_power",
+        key: "em",
+        sub_key: "c_aprt_power",
+        name: "Apparent power",
+        channel_translation: None,
+        translation_key: None,
+        device_class: Some("apparent_power"),
+        state_class: Some("measurement"),
+        unit: Some("VA"),
+        suggested_unit: None,
+        precision: Some(0),
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Number("c_aprt_power"),
+        emeter_phase: Some("C"),
+    },
+    RpcSensorDef {
+        id: "aprt_power_em1",
+        key: "em1",
+        sub_key: "aprt_power",
+        name: "Apparent power",
+        channel_translation: Some("apparent_power"),
+        translation_key: None,
+        device_class: Some("apparent_power"),
+        state_class: Some("measurement"),
+        unit: Some("VA"),
+        suggested_unit: None,
+        precision: Some(0),
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Number("aprt_power"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "total_aprt_power",
+        key: "em",
+        sub_key: "total_aprt_power",
+        name: "Apparent power",
+        channel_translation: None,
+        translation_key: None,
+        device_class: Some("apparent_power"),
+        state_class: Some("measurement"),
+        unit: Some("VA"),
+        suggested_unit: None,
+        precision: Some(0),
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Number("total_aprt_power"),
+        emeter_phase: None,
+    },
+    // Power factor (`em`, `em1`)
+    RpcSensorDef {
+        id: "pf_em1",
+        key: "em1",
+        sub_key: "pf",
+        name: "Power factor",
+        channel_translation: Some("power_factor"),
+        translation_key: None,
+        device_class: Some("power_factor"),
+        state_class: Some("measurement"),
+        unit: None,
+        suggested_unit: None,
+        precision: None,
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Number("pf"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "a_pf",
+        key: "em",
+        sub_key: "a_pf",
+        name: "Power factor",
+        channel_translation: None,
+        translation_key: None,
+        device_class: Some("power_factor"),
+        state_class: Some("measurement"),
+        unit: None,
+        suggested_unit: None,
+        precision: None,
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Number("a_pf"),
+        emeter_phase: Some("A"),
+    },
+    RpcSensorDef {
+        id: "b_pf",
+        key: "em",
+        sub_key: "b_pf",
+        name: "Power factor",
+        channel_translation: None,
+        translation_key: None,
+        device_class: Some("power_factor"),
+        state_class: Some("measurement"),
+        unit: None,
+        suggested_unit: None,
+        precision: None,
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Number("b_pf"),
+        emeter_phase: Some("B"),
+    },
+    RpcSensorDef {
+        id: "c_pf",
+        key: "em",
+        sub_key: "c_pf",
+        name: "Power factor",
+        channel_translation: None,
+        translation_key: None,
+        device_class: Some("power_factor"),
+        state_class: Some("measurement"),
+        unit: None,
+        suggested_unit: None,
+        precision: None,
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Number("c_pf"),
         emeter_phase: Some("C"),
     },
     // Energy
@@ -1804,6 +1979,101 @@ const RPC_SENSORS: &[RpcSensorDef] = &[
         extract: SensorExtract::Float("current"),
         emeter_phase: None,
     },
+    RpcSensorDef {
+        id: "a_current",
+        key: "em",
+        sub_key: "a_current",
+        name: "Current",
+        channel_translation: None,
+        translation_key: None,
+        device_class: Some("current"),
+        state_class: Some("measurement"),
+        unit: Some("A"),
+        suggested_unit: None,
+        precision: None,
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Float("a_current"),
+        emeter_phase: Some("A"),
+    },
+    RpcSensorDef {
+        id: "b_current",
+        key: "em",
+        sub_key: "b_current",
+        name: "Current",
+        channel_translation: None,
+        translation_key: None,
+        device_class: Some("current"),
+        state_class: Some("measurement"),
+        unit: Some("A"),
+        suggested_unit: None,
+        precision: None,
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Float("b_current"),
+        emeter_phase: Some("B"),
+    },
+    RpcSensorDef {
+        id: "c_current",
+        key: "em",
+        sub_key: "c_current",
+        name: "Current",
+        channel_translation: None,
+        translation_key: None,
+        device_class: Some("current"),
+        state_class: Some("measurement"),
+        unit: Some("A"),
+        suggested_unit: None,
+        precision: None,
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Float("c_current"),
+        emeter_phase: Some("C"),
+    },
+    RpcSensorDef {
+        id: "n_current",
+        key: "em",
+        sub_key: "n_current",
+        name: "Neutral current",
+        channel_translation: None,
+        translation_key: Some("neutral_current"),
+        device_class: Some("current"),
+        state_class: Some("measurement"),
+        unit: Some("A"),
+        suggested_unit: None,
+        precision: None,
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Float("n_current"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "total_current",
+        key: "em",
+        sub_key: "total_current",
+        name: "Current",
+        channel_translation: None,
+        translation_key: None,
+        device_class: Some("current"),
+        state_class: Some("measurement"),
+        unit: Some("A"),
+        suggested_unit: None,
+        precision: None,
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Float("total_current"),
+        emeter_phase: None,
+    },
     // Frequency (disabled by default in HA)
     RpcSensorDef {
         id: "freq",
@@ -1861,6 +2131,63 @@ const RPC_SENSORS: &[RpcSensorDef] = &[
         options: None,
         extract: SensorExtract::Number("freq"),
         emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "a_freq",
+        key: "em",
+        sub_key: "a_freq",
+        name: "Frequency",
+        channel_translation: None,
+        translation_key: None,
+        device_class: Some("frequency"),
+        state_class: Some("measurement"),
+        unit: Some("Hz"),
+        suggested_unit: None,
+        precision: Some(0),
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Number("a_freq"),
+        emeter_phase: Some("A"),
+    },
+    RpcSensorDef {
+        id: "b_freq",
+        key: "em",
+        sub_key: "b_freq",
+        name: "Frequency",
+        channel_translation: None,
+        translation_key: None,
+        device_class: Some("frequency"),
+        state_class: Some("measurement"),
+        unit: Some("Hz"),
+        suggested_unit: None,
+        precision: Some(0),
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Number("b_freq"),
+        emeter_phase: Some("B"),
+    },
+    RpcSensorDef {
+        id: "c_freq",
+        key: "em",
+        sub_key: "c_freq",
+        name: "Frequency",
+        channel_translation: None,
+        translation_key: None,
+        device_class: Some("frequency"),
+        state_class: Some("measurement"),
+        unit: Some("Hz"),
+        suggested_unit: None,
+        precision: Some(0),
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Number("c_freq"),
+        emeter_phase: Some("C"),
     },
     // Internal device temperatures (disabled by default, polling)
     RpcSensorDef {
@@ -2487,6 +2814,13 @@ impl DeviceEntities {
         // 7. Sensors
         self.register_sensors(&hass, &registry, &mut devs, mac, config, status);
 
+        // Sweep orphaned registry rows whose component keys disappeared (e.g.
+        // profile switch from switch/light -> cover), matching HA's
+        // `async_remove_orphaned_entities` in light.py, binary_sensor.py, sensor.py.
+        for platform in ["light", "binary_sensor", "sensor"] {
+            remove_orphaned_entities(&hass, &registry, &self.entry_id, platform, status);
+        }
+
         // Remove state machine entries for any entities retired on reconnect/reload.
         if !old_ids.is_empty() {
             let new_ids: HashSet<&EntityId> = self.all_ids.iter().collect();
@@ -2854,6 +3188,10 @@ impl DeviceEntities {
                     remove_uid();
                     continue;
                 }
+                if def.id == "n_current" && comp.get("n_current").is_none_or(Value::is_null) {
+                    remove_uid();
+                    continue;
+                }
                 if matches!(def.id, "ret_energy" | "consumed_energy_switch")
                     && comp.get("ret_aenergy").is_none_or(Value::is_null)
                 {
@@ -3145,5 +3483,67 @@ fn remove_shelly_entity(
             hass.remove_state(&eid);
         }
         registry.remove_entity(&row.entity_id);
+    }
+}
+
+/// Extract the Shelly RPC component key (`[a-z0-9]+:[0-9]+`) from a registry
+/// `unique_id`, matching `components/shelly/const.py::COMPONENT_ID_PATTERN`.
+fn extract_component_key(unique_id: &str) -> Option<&str> {
+    let bytes = unique_id.as_bytes();
+    for (colon, &b) in bytes.iter().enumerate() {
+        if b != b':' {
+            continue;
+        }
+        let mut start = colon;
+        while start > 0
+            && (bytes[start - 1].is_ascii_lowercase() || bytes[start - 1].is_ascii_digit())
+        {
+            start -= 1;
+        }
+        let mut end = colon + 1;
+        while end < bytes.len() && bytes[end].is_ascii_digit() {
+            end += 1;
+        }
+        if start < colon && end > colon + 1 {
+            return Some(&unique_id[start..end]);
+        }
+    }
+    None
+}
+
+/// Remove registry rows belonging to `entry_id` on `platform` whose component
+/// key is no longer present in `status`, matching HA's
+/// `components/shelly/utils.py::async_remove_orphaned_entities`.
+fn remove_orphaned_entities(
+    hass: &Hass,
+    registry: &ha_registry::Registry,
+    entry_id: &str,
+    platform: &str,
+    status: &Map<String, Value>,
+) {
+    let prefix = format!("{platform}.");
+    let orphans: Vec<String> = {
+        let snap = registry.snapshot();
+        snap.entities
+            .iter()
+            .filter(|row| {
+                row.config_entry_id.as_deref() == Some(entry_id)
+                    && row.entity_id.starts_with(&prefix)
+                    && row
+                        .unique_id
+                        .as_ref()
+                        .and_then(Value::as_str)
+                        .and_then(extract_component_key)
+                        .is_some_and(|key| !status.contains_key(key))
+            })
+            .map(|row| row.entity_id.clone())
+            .collect()
+    };
+    for entity_id in orphans {
+        hass.restore().unregister(hass, &entity_id);
+        if let Ok(eid) = EntityId::parse(&entity_id) {
+            hass.remove_state(&eid);
+        }
+        registry.remove_entity(&entity_id);
     }
 }

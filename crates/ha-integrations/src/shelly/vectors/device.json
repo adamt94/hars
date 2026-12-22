@@ -3505,13 +3505,28 @@
    },
    "em:0": {
     "id": 0,
-    "total_act_power": 1520.5,
-    "a_act_power": 510.0,
-    "b_act_power": 610.5,
-    "c_act_power": 400.0,
+    "a_current": 2.21,
     "a_voltage": 231.4,
+    "a_act_power": 510.0,
+    "a_aprt_power": 511.4,
+    "a_pf": 0.99,
+    "a_freq": 50.0,
+    "b_current": 2.65,
     "b_voltage": 232.1,
-    "c_voltage": 229.8
+    "b_act_power": 610.5,
+    "b_aprt_power": 615.1,
+    "b_pf": 0.99,
+    "b_freq": 50.0,
+    "c_current": 1.78,
+    "c_voltage": 229.8,
+    "c_act_power": 400.0,
+    "c_aprt_power": 409.0,
+    "c_pf": 0.98,
+    "c_freq": 50.0,
+    "n_current": 0.12,
+    "total_current": 6.64,
+    "total_act_power": 1520.5,
+    "total_aprt_power": 1535.5
    },
    "emdata:0": {
     "id": 0,
@@ -3719,6 +3734,36 @@
      "options": {}
     },
     {
+     "entity_id": "sensor.main_meter_apparent_power",
+     "unique_id": "AA11BB22CC06-em:0-total_aprt_power",
+     "device": "AA11BB22CC06",
+     "original_name": "Apparent power",
+     "original_device_class": "apparent_power",
+     "entity_category": null,
+     "unit_of_measurement": "VA",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor": {
+       "suggested_display_precision": 0
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.main_meter_current",
+     "unique_id": "AA11BB22CC06-em:0-total_current",
+     "device": "AA11BB22CC06",
+     "original_name": "Current",
+     "original_device_class": "current",
+     "entity_category": null,
+     "unit_of_measurement": "A",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
      "entity_id": "sensor.main_meter_energy",
      "unique_id": "AA11BB22CC06-emdata:0-total_act",
      "device": "AA11BB22CC06",
@@ -3833,6 +3878,49 @@
      }
     },
     {
+     "entity_id": "sensor.main_meter_neutral_current",
+     "unique_id": "AA11BB22CC06-em:0-n_current",
+     "device": "AA11BB22CC06",
+     "original_name": "Neutral current",
+     "original_device_class": "current",
+     "entity_category": null,
+     "unit_of_measurement": "A",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": "neutral_current",
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.main_meter_phase_a_apparent_power",
+     "unique_id": "AA11BB22CC06-em:0-a_aprt_power",
+     "device": "AA11BB22CC06-em:0-a",
+     "original_name": "Apparent power",
+     "original_device_class": "apparent_power",
+     "entity_category": null,
+     "unit_of_measurement": "VA",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor": {
+       "suggested_display_precision": 0
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.main_meter_phase_a_current",
+     "unique_id": "AA11BB22CC06-em:0-a_current",
+     "device": "AA11BB22CC06-em:0-a",
+     "original_name": "Current",
+     "original_device_class": "current",
+     "entity_category": null,
+     "unit_of_measurement": "A",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
      "entity_id": "sensor.main_meter_phase_a_energy",
      "unique_id": "AA11BB22CC06-emdata:0-a_total_act_energy",
      "device": "AA11BB22CC06-em:0-a",
@@ -3867,6 +3955,19 @@
      }
     },
     {
+     "entity_id": "sensor.main_meter_phase_a_frequency",
+     "unique_id": "AA11BB22CC06-em:0-a_freq",
+     "device": "AA11BB22CC06-em:0-a",
+     "original_name": "Frequency",
+     "original_device_class": "frequency",
+     "entity_category": null,
+     "unit_of_measurement": "Hz",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
      "entity_id": "sensor.main_meter_phase_a_power",
      "unique_id": "AA11BB22CC06-em:0-a_act_power",
      "device": "AA11BB22CC06-em:0-a",
@@ -3884,6 +3985,19 @@
      }
     },
     {
+     "entity_id": "sensor.main_meter_phase_a_power_factor",
+     "unique_id": "AA11BB22CC06-em:0-a_pf",
+     "device": "AA11BB22CC06-em:0-a",
+     "original_name": "Power factor",
+     "original_device_class": "power_factor",
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
      "entity_id": "sensor.main_meter_phase_a_voltage",
      "unique_id": "AA11BB22CC06-em:0-a_voltage",
      "device": "AA11BB22CC06-em:0-a",
@@ -3891,6 +4005,36 @@
      "original_device_class": "voltage",
      "entity_category": null,
      "unit_of_measurement": "V",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.main_meter_phase_b_apparent_power",
+     "unique_id": "AA11BB22CC06-em:0-b_aprt_power",
+     "device": "AA11BB22CC06-em:0-b",
+     "original_name": "Apparent power",
+     "original_device_class": "apparent_power",
+     "entity_category": null,
+     "unit_of_measurement": "VA",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor": {
+       "suggested_display_precision": 0
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.main_meter_phase_b_current",
+     "unique_id": "AA11BB22CC06-em:0-b_current",
+     "device": "AA11BB22CC06-em:0-b",
+     "original_name": "Current",
+     "original_device_class": "current",
+     "entity_category": null,
+     "unit_of_measurement": "A",
      "disabled_by": "integration",
      "has_entity_name": true,
      "translation_key": null,
@@ -3931,6 +4075,19 @@
      }
     },
     {
+     "entity_id": "sensor.main_meter_phase_b_frequency",
+     "unique_id": "AA11BB22CC06-em:0-b_freq",
+     "device": "AA11BB22CC06-em:0-b",
+     "original_name": "Frequency",
+     "original_device_class": "frequency",
+     "entity_category": null,
+     "unit_of_measurement": "Hz",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
      "entity_id": "sensor.main_meter_phase_b_power",
      "unique_id": "AA11BB22CC06-em:0-b_act_power",
      "device": "AA11BB22CC06-em:0-b",
@@ -3948,6 +4105,19 @@
      }
     },
     {
+     "entity_id": "sensor.main_meter_phase_b_power_factor",
+     "unique_id": "AA11BB22CC06-em:0-b_pf",
+     "device": "AA11BB22CC06-em:0-b",
+     "original_name": "Power factor",
+     "original_device_class": "power_factor",
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
      "entity_id": "sensor.main_meter_phase_b_voltage",
      "unique_id": "AA11BB22CC06-em:0-b_voltage",
      "device": "AA11BB22CC06-em:0-b",
@@ -3955,6 +4125,36 @@
      "original_device_class": "voltage",
      "entity_category": null,
      "unit_of_measurement": "V",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.main_meter_phase_c_apparent_power",
+     "unique_id": "AA11BB22CC06-em:0-c_aprt_power",
+     "device": "AA11BB22CC06-em:0-c",
+     "original_name": "Apparent power",
+     "original_device_class": "apparent_power",
+     "entity_category": null,
+     "unit_of_measurement": "VA",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor": {
+       "suggested_display_precision": 0
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.main_meter_phase_c_current",
+     "unique_id": "AA11BB22CC06-em:0-c_current",
+     "device": "AA11BB22CC06-em:0-c",
+     "original_name": "Current",
+     "original_device_class": "current",
+     "entity_category": null,
+     "unit_of_measurement": "A",
      "disabled_by": "integration",
      "has_entity_name": true,
      "translation_key": null,
@@ -3995,6 +4195,19 @@
      }
     },
     {
+     "entity_id": "sensor.main_meter_phase_c_frequency",
+     "unique_id": "AA11BB22CC06-em:0-c_freq",
+     "device": "AA11BB22CC06-em:0-c",
+     "original_name": "Frequency",
+     "original_device_class": "frequency",
+     "entity_category": null,
+     "unit_of_measurement": "Hz",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
      "entity_id": "sensor.main_meter_phase_c_power",
      "unique_id": "AA11BB22CC06-em:0-c_act_power",
      "device": "AA11BB22CC06-em:0-c",
@@ -4010,6 +4223,19 @@
        "suggested_display_precision": 0
       }
      }
+    },
+    {
+     "entity_id": "sensor.main_meter_phase_c_power_factor",
+     "unique_id": "AA11BB22CC06-em:0-c_pf",
+     "device": "AA11BB22CC06-em:0-c",
+     "original_name": "Power factor",
+     "original_device_class": "power_factor",
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
     },
     {
      "entity_id": "sensor.main_meter_phase_c_voltage",
@@ -4231,6 +4457,15 @@
      "friendly_name": "Main Meter Restart"
     }
    },
+   "sensor.main_meter_apparent_power": {
+    "state": "1535.5",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "VA",
+     "device_class": "apparent_power",
+     "friendly_name": "Main Meter Apparent power"
+    }
+   },
    "sensor.main_meter_energy": {
     "state": "2.5",
     "attributes": {
@@ -4276,6 +4511,15 @@
      "friendly_name": "Main Meter Inverter Relay power"
     }
    },
+   "sensor.main_meter_phase_a_apparent_power": {
+    "state": "511.4",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "VA",
+     "device_class": "apparent_power",
+     "friendly_name": "Main Meter Phase A Apparent power"
+    }
+   },
    "sensor.main_meter_phase_a_power": {
     "state": "510.0",
     "attributes": {
@@ -4283,6 +4527,23 @@
      "unit_of_measurement": "W",
      "device_class": "power",
      "friendly_name": "Main Meter Phase A Power"
+    }
+   },
+   "sensor.main_meter_phase_a_power_factor": {
+    "state": "0.99",
+    "attributes": {
+     "state_class": "measurement",
+     "device_class": "power_factor",
+     "friendly_name": "Main Meter Phase A Power factor"
+    }
+   },
+   "sensor.main_meter_phase_b_apparent_power": {
+    "state": "615.1",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "VA",
+     "device_class": "apparent_power",
+     "friendly_name": "Main Meter Phase B Apparent power"
     }
    },
    "sensor.main_meter_phase_b_power": {
@@ -4294,6 +4555,23 @@
      "friendly_name": "Main Meter Phase B Power"
     }
    },
+   "sensor.main_meter_phase_b_power_factor": {
+    "state": "0.99",
+    "attributes": {
+     "state_class": "measurement",
+     "device_class": "power_factor",
+     "friendly_name": "Main Meter Phase B Power factor"
+    }
+   },
+   "sensor.main_meter_phase_c_apparent_power": {
+    "state": "409.0",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "VA",
+     "device_class": "apparent_power",
+     "friendly_name": "Main Meter Phase C Apparent power"
+    }
+   },
    "sensor.main_meter_phase_c_power": {
     "state": "400.0",
     "attributes": {
@@ -4301,6 +4579,14 @@
      "unit_of_measurement": "W",
      "device_class": "power",
      "friendly_name": "Main Meter Phase C Power"
+    }
+   },
+   "sensor.main_meter_phase_c_power_factor": {
+    "state": "0.98",
+    "attributes": {
+     "state_class": "measurement",
+     "device_class": "power_factor",
+     "friendly_name": "Main Meter Phase C Power factor"
     }
    },
    "sensor.main_meter_power": {

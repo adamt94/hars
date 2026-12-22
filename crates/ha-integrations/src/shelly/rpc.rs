@@ -21,6 +21,8 @@ use tokio_tungstenite::{
 pub const DEVICE_IO_TIMEOUT: Duration = Duration::from_secs(10);
 /// `aioshelly.const.DEVICE_INIT_TIMEOUT`.
 pub const DEVICE_INIT_TIMEOUT: Duration = Duration::from_secs(30);
+/// `aioshelly.const.DEVICE_POLL_TIMEOUT`.
+pub const DEVICE_POLL_TIMEOUT: Duration = Duration::from_secs(45);
 /// `aioshelly.const.WS_HEARTBEAT`.
 pub const WS_HEARTBEAT: Duration = Duration::from_secs(55);
 /// Maximum time to wait for a WebSocket pong after sending a keepalive ping.
@@ -34,8 +36,12 @@ pub const MAX_STATUS_KEYS: usize = 256;
 pub const MAX_OBJECT_KEYS: usize = 128;
 /// Maximum JSON nesting depth accepted in status objects.
 const MAX_STATUS_DEPTH: usize = 16;
-/// Cumulative retained-memory ceiling for the session status cache (256 KiB).
+/// Conservative upper-bound budget on retained heap + inline storage for the
+/// session status cache (256 KiB), accounting for `size_of::<Value>()`,
+/// `String`/`Vec` spare capacity, and map entry overhead.
 pub const MAX_STATUS_BYTES: usize = 256 * 1024;
+const VALUE_SLOT_BYTES: usize = std::mem::size_of::<Value>();
+const MAP_ENTRY_OVERHEAD: usize = 64;
 
 const CLIENT_SRC: &str = "hars-shelly";
 
@@ -46,6 +52,8 @@ pub enum RpcError {
     InvalidHost(String),
     #[error("connection error: {0}")]
     Connect(String),
+    #[error("RPC {method} timed out")]
+    Timeout { method: String },
     #[error("invalid authentication")]
     InvalidAuth,
     #[error("MAC address mismatch: expected {expected}, got {actual}")]
@@ -134,17 +142,20 @@ pub fn info_auth(info: &Map<String, Value>) -> bool {
 }
 
 fn map_retained_bytes(map: &Map<String, Value>, limit: usize) -> Option<usize> {
-    let mut total = 32usize;
+    let mut total = std::mem::size_of::<Map<String, Value>>();
     if total > limit {
         return None;
     }
     for (k, v) in map {
-        total = total.checked_add(k.len())?.checked_add(16)?;
+        let entry_fixed = MAP_ENTRY_OVERHEAD
+            .checked_add(k.capacity())?
+            .checked_add(VALUE_SLOT_BYTES)?;
+        total = total.checked_add(entry_fixed)?;
         if total > limit {
             return None;
         }
-        let sub = value_retained_bytes(v, limit - total)?;
-        total = total.checked_add(sub)?;
+        let heap = value_heap_bytes(v, limit - total)?;
+        total = total.checked_add(heap)?;
         if total > limit {
             return None;
         }
@@ -152,20 +163,22 @@ fn map_retained_bytes(map: &Map<String, Value>, limit: usize) -> Option<usize> {
     Some(total)
 }
 
-fn value_retained_bytes(v: &Value, limit: usize) -> Option<usize> {
+/// Conservative upper bound on heap storage owned by `v` beyond its inline
+/// `size_of::<Value>()` slot (including `String`/`Vec` spare capacity).
+fn value_heap_bytes(v: &Value, limit: usize) -> Option<usize> {
     match v {
-        Value::Null | Value::Bool(_) | Value::Number(_) => (16 <= limit).then_some(16),
+        Value::Null | Value::Bool(_) | Value::Number(_) => Some(0),
         Value::String(s) => {
-            let n = 24usize.checked_add(s.len())?;
+            let n = s.capacity();
             (n <= limit).then_some(n)
         }
         Value::Array(arr) => {
-            let mut total = 24usize;
+            let mut total = arr.capacity().checked_mul(VALUE_SLOT_BYTES)?;
             if total > limit {
                 return None;
             }
             for item in arr {
-                let sub = value_retained_bytes(item, limit - total)?;
+                let sub = value_heap_bytes(item, limit - total)?;
                 total = total.checked_add(sub)?;
                 if total > limit {
                     return None;
@@ -244,6 +257,26 @@ pub fn merge_dicts_tracked(
 ) -> Result<(), RpcError> {
     changed.clear();
     merge_dicts_inner(dest, source, 0, MAX_STATUS_KEYS, Some(changed))?;
+    if map_retained_bytes(dest, MAX_STATUS_BYTES).is_none() {
+        return Err(RpcError::StatusLimit);
+    }
+    Ok(())
+}
+
+/// Shallowly replace top-level keys of `dest` with `source`, matching
+/// `aioshelly.rpc_device.device.RpcDevice.poll` (`self._status.update(status)`),
+/// while enforcing structural and cumulative retained-memory bounds.
+pub fn replace_top_level(
+    dest: &mut Map<String, Value>,
+    source: Map<String, Value>,
+) -> Result<(), RpcError> {
+    for (k, v) in source {
+        validate_value_bounds(&v, 1)?;
+        if !dest.contains_key(&k) && dest.len() >= MAX_STATUS_KEYS {
+            return Err(RpcError::StatusLimit);
+        }
+        dest.insert(k, v);
+    }
     if map_retained_bytes(dest, MAX_STATUS_BYTES).is_none() {
         return Err(RpcError::StatusLimit);
     }
@@ -700,23 +733,39 @@ impl WsRpc {
             .map_err(|e| RpcError::Connect(e.to_string()))?;
 
         let rpc_deadline = Instant::now() + limit;
+        let send_pong_wins = pong_deadline.is_some_and(|pd| pd <= rpc_deadline);
         let send_deadline = pong_deadline.map_or(rpc_deadline, |pd| pd.min(rpc_deadline));
         timeout_at(send_deadline, self.ws.send(Message::text(encoded)))
             .await
-            .map_err(|_| RpcError::Connect(format!("RPC {method} send timed out")))?
+            .map_err(|_| {
+                if send_pong_wins {
+                    RpcError::Connect("keepalive pong timed out".into())
+                } else {
+                    RpcError::Connect(format!("RPC {method} send timed out"))
+                }
+            })?
             .map_err(|e| RpcError::Connect(e.to_string()))?;
 
         let mut response = loop {
+            let pong_wins = pong_deadline.is_some_and(|pd| pd <= rpc_deadline);
             let step_deadline = pong_deadline.map_or(rpc_deadline, |pd| pd.min(rpc_deadline));
             let raw = timeout_at(step_deadline, self.read_raw())
                 .await
-                .map_err(|_| RpcError::Connect(format!("RPC {method} timed out")))??;
-            // Any frame received from the peer proves liveness and clears an
-            // outstanding keepalive pong deadline.
+                .map_err(|_| {
+                    if pong_wins {
+                        RpcError::Connect("keepalive pong timed out".into())
+                    } else {
+                        RpcError::Timeout {
+                            method: method.to_owned(),
+                        }
+                    }
+                })??;
+            // Any frame received from the peer (Pong, Ping, or JSON) proves
+            // liveness and clears an outstanding keepalive pong deadline.
             *pong_deadline = None;
             *next_ping = Instant::now() + WS_HEARTBEAT;
             match raw {
-                RawFrame::Pong => {}
+                RawFrame::Pong | RawFrame::Ping => {}
                 RawFrame::Json(obj) => match self.classify_frame(obj) {
                     Ok(notif) => on_notif(notif)?,
                     Err(frame) => {
@@ -764,11 +813,11 @@ impl WsRpc {
         })
     }
 
-    /// Receive the next push notification or WebSocket pong frame.
+    /// Receive the next push notification or peer liveness control frame.
     pub async fn next_event(&mut self) -> Result<WsEvent, RpcError> {
         loop {
             match self.read_raw().await? {
-                RawFrame::Pong => return Ok(WsEvent::Pong),
+                RawFrame::Pong | RawFrame::Ping => return Ok(WsEvent::Pong),
                 RawFrame::Json(obj) => {
                     if let Ok(notif) = self.classify_frame(obj) {
                         return Ok(WsEvent::Notification(notif));
@@ -841,6 +890,7 @@ impl WsRpc {
                         .await
                         .map_err(|_| RpcError::Connect("pong flush timed out".into()))?
                         .map_err(|e| RpcError::Connect(e.to_string()))?;
+                    return Ok(RawFrame::Ping);
                 }
                 Some(Ok(Message::Pong(_))) => return Ok(RawFrame::Pong),
                 Some(Ok(Message::Close(_))) | None => {
@@ -856,6 +906,7 @@ impl WsRpc {
 enum RawFrame {
     Json(Map<String, Value>),
     Pong,
+    Ping,
 }
 
 #[cfg(test)]
@@ -937,5 +988,22 @@ mod tests {
             }
         }
         assert!(hit, "cumulative retained bytes should trigger StatusLimit");
+
+        // Scalar arrays charge size_of::<Value>() + Vec spare capacity per slot.
+        let mut arr_acc = Map::new();
+        let nums: Vec<Value> = (0..100).map(|n| json!(n)).collect();
+        let mut arr_hit = false;
+        for i in 0..150 {
+            let mut delta = Map::new();
+            delta.insert(format!("arr:{i}"), Value::Array(nums.clone()));
+            if matches!(merge_dicts(&mut arr_acc, delta), Err(RpcError::StatusLimit)) {
+                arr_hit = true;
+                break;
+            }
+        }
+        assert!(
+            arr_hit,
+            "scalar array slots must count against MAX_STATUS_BYTES"
+        );
     }
 }
