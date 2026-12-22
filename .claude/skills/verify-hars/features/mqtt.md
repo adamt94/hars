@@ -5,7 +5,7 @@ integration > MQTT** by typing its address and port (and a user name and
 password if the broker wants them). `hars` tests the connection the way Home
 Assistant's `try_connection` does before it saves the entry, then connects,
 subscribes to the discovery prefix and creates the entities devices announce
-there (`sensor`, `binary_sensor`, `event`, `button`, `scene`, `select`, `number`, `lock`, `cover`, `fan`, `vacuum`, `notify`, `switch`, basic or JSON `light`). Only one
+there (`sensor`, `binary_sensor`, `event`, `button`, `scene`, `select`, `number`, `lock`, `cover`, `fan`, `vacuum`, `notify`, `switch`, basic, JSON or template `light`). Only one
 broker can be added.
 
 ## Sub-features
@@ -15,6 +15,7 @@ broker can be added.
 - `mqtt-cannot-connect` shows `cannot_connect` when nothing listens or the broker refuses the credentials; the form then has no fields (Home Assistant's behaviour) and an empty submit brings them back.
 - `mqtt-advanced` offers client ID, keepalive and broker certificate validation (Off or Auto).
 - `mqtt-single` refuses a second MQTT flow: the reply is HA's abort (`reason: single_instance_allowed`, `translation_domain: homeassistant`). The pinned frontend only loads `mqtt`'s config translations for that dialog, so it shows the bare key `single_instance_allowed`, as it would on Home Assistant.
+- `mqtt-template-lights` renders one command per light service call and reads power, brightness, colour, temperature and effect from one report.
 - `mqtt-basic-lights` controls lights using separate power, brightness, colour and effect topics.
 - `mqtt-actuators` locks a door, moves and tilts a cover (including position and tilt topics) and controls a fan (power, speed percentage, presets, oscillation and direction).
 - `mqtt-controls` selects an option, sets a number and restores optimistic values on restart.
@@ -30,7 +31,7 @@ broker can be added.
 
 - Settings > Devices & services (`/config/integrations/dashboard`) > `Add integration` > `MQTT`, then fill `Broker` and `Port` (and `Username`/`Password`), or tick `Advanced options` first.
 - Settings > Devices & services > `MQTT` to see or delete the entry.
-- Use the lock, cover, fan, select and number controls on a dashboard or call their services in Developer Tools > Actions.
+- Use the light, lock, cover, fan, select and number controls on a dashboard or call their services in Developer Tools > Actions.
 - Import a TLS broker with `hars import` from a Home Assistant copy.
 - Config flow HTTP endpoints `/api/config/config_entries/flow` and `/api/config/config_entries/flow/<flow_id>`.
 
@@ -49,6 +50,17 @@ Preconditions:
 - **One broker.** With an entry added, start the flow again (`POST /api/config/config_entries/flow {"handler":"mqtt"}`): it aborts with `single_instance_allowed`. The UI dialog shows that key untranslated (see above).
 - **Discovery.** Publish a retained `homeassistant/sensor/test/config` message to the broker and check `$V api GET /api/states/sensor.<name> --until <state>`.
 
+- **Template lights.** Retain the initial `panel`, `desk` and `strip` configs
+  and the first `panel/state` report from `scenario_template_lights` in
+  `scripts/vectors/mqtt.py`. Check `$V api GET /api/states/light.panel` for
+  4000 K and the wave effect. Run the panel's on and off calls from
+  `template_lights.json`. Check both broker payloads and verify that the
+  panel still shows its reported state. Run
+  `$V api POST /api/services/light/turn_on '{"entity_id":"light.desk","brightness":100,"color_temp_kelvin":3500,"effect":"pulse"}'`.
+  Expect `100:3500:pulse` on `desk/set`. Set `light.strip` to HS [30, 100]
+  and brightness 128, then check its command for RGB [128, 64, 0].
+  After `$V stop && $V start` check `$V api GET /api/states/light.desk --until pulse`
+  and `$V api GET /api/states/light.strip --until 128` for the restored values.
 - **Basic lights.** Use `scenario_basic_lights` in `scripts/vectors/mqtt.py`.
   Retain the discovery configs and wait for the broker to receive each
   state subscription before sending its first report. Call the listed

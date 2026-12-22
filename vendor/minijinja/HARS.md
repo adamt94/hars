@@ -32,6 +32,9 @@ The changes, each marked `hars patch` in the source:
   repetition stays lazy, but the estimate now refuses it before it is made
   when the fuel can't pay for it, and keeps it out of constant folding,
   which runs at compile time without fuel.
+- `src/value/ops.rs` `impossible_op` preserves Python's operand names for
+  adding a number to `None` in either order. MQTT template lights expose
+  this error when a command tries to add a number to its empty `value`.
 - `src/value/ops.rs` `slice`: a step of `i64::MIN` is read as `-i64::MAX`,
   where negating it overflowed (and panicked).
 - `src/compiler/parser.rs`: expression trees are capped at a depth of

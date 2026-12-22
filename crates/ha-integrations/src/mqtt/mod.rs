@@ -2,8 +2,8 @@
 //! paho-mqtt 2.1.0: one client per entry over TCP or TLS (MQTT 3.1, 3.1.1
 //! and 5), HA's birth and will messages, discovery of `sensor`,
 //! `binary_sensor`, `event`, `button`, `scene`, `select`, `number`, `lock`, `cover`,
-//! `fan`, `vacuum`, `notify`, `switch` and basic or JSON `light` entities (per component and
-//! per device), the `mqtt.publish` action, and the config flow that adds
+//! `fan`, `vacuum`, `notify`, `switch` and basic, template or JSON `light` entities
+//! (per component and per device), the `mqtt.publish` action, and the config flow that adds
 //! a broker from the UI ([`config_flow`]).
 //!
 //! - **The entry** ([`Config`]): `data` and `options` merged, as HA's
@@ -33,6 +33,8 @@
 //!   writes follow publication.
 //! - **Basic lights** (`basic`): commands and reports on separate or shared
 //!   topics, per-attribute templates, optimism and restore.
+//! - **Template lights** (`template_light`) render one command per call
+//!   and read multiple attributes from one report.
 //! - **Switches and JSON lights** (`platforms`): `switch.py` and
 //!   `light/schema_json.py` (Zigbee2MQTT's schema for every bulb). State
 //!   from the state topic; `switch.*` and `light.*` calls publish to the
@@ -43,12 +45,11 @@
 //!   (`RestoreEntity`, from `core.restore_state`).
 //!
 //! Not yet: insecure TLS, WebSockets, client certificates (an entry that asks for
-//! one is not set up, and says so); the other discovered platforms, and
-//! lights with the `template` schema (their discovery
-//! messages are received and logged, once per platform or schema); codecs beyond
+//! one is not set up, and says so); the other discovered platforms
+//! (discovery logged once per platform); codecs beyond
 //! UTF-8, Latin-1 and ASCII for buttons and scenes (sensors',
 //! binary sensors', switches' and lights' messages are read, and
-//! switches' and lights' commands sent, as UTF-8); YAML `mqtt:` entities;
+//! switches' and JSON lights' commands sent, as UTF-8); YAML `mqtt:` entities;
 //! MQTT device triggers and tags; the `mqtt.dump` and `mqtt.reload`
 //! actions; the WebSocket commands (`mqtt/subscribe`, debug info); the
 //! options, reconfigure and MQTT device (subentry) flows; the `subscribe`
@@ -69,6 +70,7 @@ pub mod packet;
 mod platforms;
 mod sensor;
 mod tables;
+mod template_light;
 #[cfg(test)]
 mod tests;
 mod vacuum;

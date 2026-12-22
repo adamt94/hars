@@ -34,7 +34,7 @@ use std::fmt::Write;
 use std::sync::Arc;
 use tokio::sync::{mpsc, oneshot};
 
-/// A JSON light's state (`_attr_*`): what its messages and commands set.
+/// An MQTT light's state (`_attr_*`): what its messages and commands set.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct LightNative {
     pub on: Option<bool>,
@@ -1233,7 +1233,7 @@ impl Light for Handle {
     fn turn_on(&self, params: Params) -> BoxFuture<'_> {
         let live = self.live.lock();
         if let Details::Light(pair, config) = &live.details
-            && let Some(basic) = &config.basic
+            && let Some(basic) = config.basic()
         {
             let config = config.clone();
             let steps = basic.commands(&config, &pair.1, params);

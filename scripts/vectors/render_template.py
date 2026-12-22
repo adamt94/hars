@@ -241,6 +241,9 @@ RENDER = [
     # Runtime errors.
     ("{{ 1 / 0 }}", None, False),
     ("{{ 1 + 'a' }}", None, False),
+    # Missing command values in MQTT template lights.
+    ("{{ value + 1 }}", {"value": None}, False),
+    ("{{ 1.5 + value }}", {"value": None}, False),
     # Output over 256 KiB.
     ("{% for i in range(65537) %}abcd{% endfor %}", None, False),
     ("{% for i in range(65536) %}abcd{% endfor %}", None, False),

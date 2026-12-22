@@ -458,6 +458,17 @@ the broker is gone.
   to control when the power command goes out. A light can report its
   own colour mode. Attributes without feedback use optimistic updates
   and can recover their last values after a restart.
+- **Lights with `schema: template`** use `command_on_template` and
+  `command_off_template` to send one message to `command_topic` per call.
+  The templates receive a boolean `state` and any requested transition.
+  The on template can also use brightness, RGB channels, hue, saturation,
+  colour temperature, flash and effect. Temperatures use mireds unless
+  `color_temp_kelvin` is true. Without a separate `brightness_template`,
+  brightness scales the RGB values. A single `state_topic` can supply
+  all the readings. Use `state_template` for lowercase `on` and `off`.
+  Without that template or the topic, the light assumes commands succeed
+  and restores its last state on restart. The same applies when
+  `optimistic` is true.
 - **Lights with `schema: json`** (what Zigbee2MQTT announces for every
   bulb): brightness and its scale, colour modes (colour temperature, hs,
   xy, rgb, rgbw, rgbww, white), effects, flash and transition, read from the
@@ -489,7 +500,7 @@ them back.
 
 hars does not yet support custom CA uploads in the UI, WebSockets, client
 certificates, `tls_insecure: true`, the other discovered entity types
-(including climate and lights with the `template` schema), MQTT triggers
+(including climate), MQTT triggers
 in automations, entities from `mqtt:` in
 `configuration.yaml`, the `mqtt.dump` and `mqtt.reload` actions, the MQTT
 pages of the UI, and Tasmota's and other integrations that are set up
@@ -572,7 +583,7 @@ New integrations and features:
 
 | Planned | What it brings |
 |---|---|
-| MQTT, what remains | Climate and other discovery types, vacuum area cleaning, and `template` lights, so all of Zigbee2MQTT's devices; MQTT triggers, custom CA uploads in the UI, client certificates, changing the broker's settings from the UI |
+| MQTT, what remains | Climate and other discovery types, vacuum area cleaning, MQTT triggers, custom CA uploads in the UI, client certificates, changing the broker's settings from the UI |
 | ESPHome, what remains | `climate`, `media_player` and other entity types; user-defined services/events; Bluetooth proxy; Assist; reauth/reconfigure |
 | Helpers (`input_*`, `template`) | Toggles, numbers, and template entities |
 | To-do lists (`todo`) | Shopping and to-do lists |

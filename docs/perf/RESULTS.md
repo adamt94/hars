@@ -977,3 +977,63 @@ per 1,001 reports. The shared MQTT dispatch now recognises light attribute
 topics. These measurements do not isolate the cost of that check. Reusing
 the dispatch supports separate light channels without another client or
 task, and the existing allocation counts are unchanged.
+
+### MQTT template lights, 2026-12-22
+
+On macOS arm64, `cargo build --release --locked` produced 11,579,104 bytes
+on `1bc6ec3` and 11,595,680 bytes with template lights (+16,576). The
+existing MQTT connection and template render threads handle the new
+schema. No additional task, connection or timer stays active.
+
+`mqtt_allocations` counted 15 allocations for 10,000 unchanged raw power
+reports and one changed report on a template light. The existing nine
+cases counted 9, 14, 15, 10, 11, 12, 10, 17 and 18 in table order.
+The allocation limit applies to messages that require no rendering.
+
+Criterion `mqtt_reports` on the same Mac, in milliseconds per batch of
+1,000 unchanged reports and one change. Both builds used bench LTO off
+and 16 codegen units, with 30 samples, 1 s warm-up and 2 s requested
+measurement time. The last row renders two templates per report in one
+job. The two new cases have no baseline on main.
+
+| Report | Main (ms) | Branch (ms) |
+|---|---:|---:|
+| Sensor | 1.3813 | 1.4076 |
+| Select | 1.4079 | 1.4031 |
+| Number | 1.4073 | 1.4147 |
+| Lock | 1.3884 | 1.4170 |
+| Cover | 1.4154 | 1.4163 |
+| Cover position | 1.4715 | 1.4471 |
+| Fan | 1.4635 | 1.4036 |
+| Fan percentage | 1.4036 | 1.4899 |
+| Basic brightness | 1.4109 | 1.4652 |
+| Template power, raw | — | 1.4485 |
+| Template power and brightness, rendered | — | 38.669 |
+
+Criterion flagged lock (+3.66%), fan percentage (+5.55%) and basic
+brightness (+5.61%). Repeating those cases against the saved baseline
+gave +5.73%, +7.26% and +6.96%. Running each main and branch pair back
+to back gave −5.12%, −4.89% and no significant change, respectively.
+The direction depends on the timing of the baseline. The shared dispatch
+now checks state topics for light templates, which lets a light render
+all its fields together without an extra subscription or state write.
+The runs do not isolate the cost of that check. Existing allocation
+counts stayed the same.
+
+The Linux arm64 musl release was cross-compiled on macOS (12,579,136
+bytes) and measured in Docker on OrbStack with `PERF_GATE=1` and
+`scripts/perf.sh`. The second configuration adds MQTT to sun. A loopback
+broker retained discovery for the desk, strip and panel lights and a
+panel report. During warm-up, the REST API returned the panel on at
+4,000 K. The longer warm-up lets the extra login's blocking thread exit
+before counting wakeups.
+
+| Configuration | Start to API | RSS | PSS | Idle CPU | Wakeups/s | Threads | Warm-up / quiet |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Fresh | 18 ms | 10.4 MiB | 10.4 MiB | 0.000% | 0.00 | 12 | 15 s / 30 s |
+| Sun and three MQTT lights | 16 ms | 9.3 MiB | 9.2 MiB | 0.000% | 0.07 | 12 | 25 s / 60 s |
+
+Both runs passed the short resource gate. The MQTT connection keeps
+its normal keepalive. The two single RSS readings do not establish a
+memory saving. A first MQTT run with a 15 s warm-up had a thread exit
+during measurement, so its wakeup count was unusable.

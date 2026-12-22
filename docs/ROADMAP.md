@@ -935,18 +935,27 @@ integration items below for users.
 - [x] Read and set HS and XY colours and follow a reported colour mode.
 - [x] Control basic light colour temperature in kelvin or mireds.
 - [x] Select and report effects on the device's effect topic.
+- [x] Discover MQTT template lights and render separate on and off commands
+  with flash and transition values. Read power from the state topic.
+- [x] Dim template lights with a brightness template or scale RGB by brightness.
+- [x] Convert template light RGB reports to HS and expose both formats to commands.
+- [x] Set and report template light temperatures in mireds or kelvin and
+  switch between colour and temperature modes.
+- [x] Control and report template light effects from the configured list.
+- [x] Restore optimistic template lights after restart and preserve feedback
+  received while a command awaits acknowledgement.
 - MQTT ([#92](https://github.com/adamt94/hars/issues/92)): the client (3.1,
   3.1.1 and 5 over TCP), discovery of `sensor`, `binary_sensor`, `event`, `button`, `scene`,
   `select` (string options), `number` (system units), `lock`, `cover`, `fan`,
   `vacuum` (except area cleaning), `notify`, `switch` and `light` with
-  `schema: basic` or `schema: json` (with optimistic restore), and
+  `schema: basic`, `schema: json` or `schema: template` (with optimistic restore), and
   `mqtt.publish` are done (`crates/ha-integrations/src/mqtt/`), and so is
   the config flow's `broker` step (a broker added from the UI, tested as
   HA's `try_connection` tests it; all 7 scenarios of
   `scripts/vectors/mqtt_flow.py` match, with only Off and Auto for broker verification
   and no client certificate, insecure TLS or WebSocket fields); left: the
   other discovered platforms, per-entity number units, non-string select
-  options, `template` lights, MQTT triggers, client certificates,
+  options, MQTT triggers, client certificates,
   `tls_insecure`, custom CA uploads in the UI and WebSockets, the
   options, reconfigure and MQTT device (subentry) flows, `mqtt:` YAML entities, `mqtt.dump`/`reload`, the WebSocket
   commands and vacuum area cleaning. Deliberate differences: no

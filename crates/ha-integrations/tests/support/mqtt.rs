@@ -79,10 +79,18 @@ impl Feed {
         let entity_domain = match domain {
             "cover_position" => "cover",
             "fan_percentage" => "fan",
-            "light_brightness" => "light",
+            "light_brightness" | "light_template" | "light_template_raw" => "light",
             _ => domain,
         };
         let config = match domain {
+            "light_template" => {
+                json!({"schema":"template","cmd_t":"s/set","stat_t":"s/state","cmd_on_tpl":"on",
+                    "cmd_off_tpl":"off","stat_tpl":"on","bri_tpl":"{{ value }}","uniq_id":"s1","name":"S"})
+            }
+            "light_template_raw" => {
+                json!({"schema":"template","cmd_t":"s/set","stat_t":"s/state","cmd_on_tpl":"on",
+                    "cmd_off_tpl":"off","uniq_id":"s1","name":"S"})
+            }
             "light_brightness" => {
                 json!({"cmd_t":"s/set","stat_t":"s/power","bri_cmd_t":"s/level","bri_stat_t":"s/state","uniq_id":"s1","name":"S"})
             }
@@ -126,7 +134,8 @@ impl Feed {
                 [b"1".as_slice(), b"2"],
                 None,
             ),
-            "light_brightness" => (
+            "light_template_raw" => (["", ""], ["on", "off"], [b"on".as_slice(), b"off"], None),
+            "light_brightness" | "light_template" => (
                 ["", ""],
                 ["50", "100"],
                 [b"50".as_slice(), b"100"],

@@ -463,6 +463,27 @@ pub fn object_binop(op: BinOp, lhs: &Value, rhs: &Value) -> Option<Result<Value,
 }
 
 fn impossible_op(op: &str, lhs: &Value, rhs: &Value) -> Error {
+    // hars patch: HA exposes Python's operand types in template errors.
+    // Preserve int vs float here, before kind() reduces both to "number".
+    if op == "+" && ((lhs.is_none() && rhs.is_number()) || (rhs.is_none() && lhs.is_number())) {
+        let name = |v: &Value| {
+            if v.is_none() {
+                "NoneType"
+            } else if v.is_integer() {
+                "int"
+            } else {
+                "float"
+            }
+        };
+        return Error::new(
+            ErrorKind::InvalidOperation,
+            format!(
+                "TypeError: unsupported operand type(s) for +: '{}' and '{}'",
+                name(lhs),
+                name(rhs)
+            ),
+        );
+    }
     Error::new(
         ErrorKind::InvalidOperation,
         format!(

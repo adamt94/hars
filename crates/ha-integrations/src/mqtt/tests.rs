@@ -702,6 +702,7 @@ fn vector(name: &str) -> Value {
         "v311" => include_str!("vectors/v311.json"),
         "actuators" => include_str!("vectors/actuators.json"),
         "cover_position" => include_str!("vectors/cover_position.json"),
+        "template_lights" => include_str!("vectors/template_lights.json"),
         "basic_lights" => include_str!("vectors/basic_lights.json"),
         "devices" => include_str!("vectors/devices.json"),
         "recovery" => include_str!("vectors/recovery.json"),
@@ -2126,7 +2127,58 @@ async fn basic_lights_match_ha() {
     check_rows("basic_lights", &r);
 }
 
-/// Basic and JSON lights coexist. Template lights remain unsupported.
+#[tokio::test(start_paused = true)]
+async fn template_lights_match_ha() {
+    let r = replay("template_lights").await;
+    check_rows("template_lights", &r);
+}
+
+/// schema_template.py stages power before the publish. When a device
+/// contradicts a command, finishing the publish must preserve its report.
+#[tokio::test(start_paused = true)]
+async fn template_light_feedback_wins_while_waiting_for_ack() {
+    let broker = Broker::start(true).await;
+    let v = vector("template_lights");
+    let config = v["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["topic"] == "homeassistant/light/feedback/config")
+        .unwrap();
+    let mut payload: Value = serde_json::from_str(config["payload"].as_str().unwrap()).unwrap();
+    payload["qos"] = json!(1);
+    broker.publish(
+        config["topic"].as_str().unwrap(),
+        &payload.to_string(),
+        true,
+        0,
+    );
+    let r = start(
+        &broker,
+        json!({"broker":"127.0.0.1","port":1883,"protocol":"5"}),
+    )
+    .await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    broker.state.lock().no_ack = true;
+    let call = spawn_call(
+        &r.hass,
+        "light",
+        "turn_on",
+        json!({"entity_id":"light.feedback"}),
+    );
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(!call.is_finished());
+    assert_eq!(published(&broker, "feedback/set").len(), 1);
+    broker.publish("feedback/state", "off", false, 0);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let reported = state_of(&r.hass, "light.feedback");
+    assert_eq!(reported.as_deref(), Some("off"));
+    tokio::time::sleep(Duration::from_secs(11)).await;
+    assert_eq!(call.await.unwrap(), Ok(()));
+    assert_eq!(state_of(&r.hass, "light.feedback"), reported);
+}
+
+/// All three schemas coexist on one broker.
 #[tokio::test(start_paused = true)]
 async fn basic_and_json_lights_run_alongside_template_discovery() {
     let broker = Broker::start(true).await;
@@ -2157,7 +2209,7 @@ async fn basic_and_json_lights_run_alongside_template_discovery() {
     .await;
     tokio::time::sleep(Duration::from_secs(2)).await;
     assert_eq!(state_of(&r.hass, "light.b").as_deref(), Some("unknown"));
-    assert_eq!(state_of(&r.hass, "light.t"), None);
+    assert_eq!(state_of(&r.hass, "light.t").as_deref(), Some("unknown"));
     assert_eq!(state_of(&r.hass, "light.j").as_deref(), Some("unknown"));
     broker.publish("j/state", r#"{"state": "ON"}"#, false, 0);
     broker.publish("homeassistant/light/basic/config", "", true, 0);
