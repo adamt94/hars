@@ -982,6 +982,15 @@ integration items below for users.
   `alarm_control_panel`, `camera`, `date`/`time`/`datetime`, `text`),
   user-defined ESPHome services and events, Bluetooth proxy, Assist voice
   satellite, zeroconf/DHCP discovery, and reauth/reconfigure/options flows
+- Shelly ([#96](https://github.com/adamt94/hars/issues/96)):
+  Gen2/Gen3/Gen4 local HTTP (`/shelly`) + WebSocket JSON-RPC (`/rpc`,
+  optional SHA-256 Digest auth) client, user/credentials config flow,
+  `hars import` compatibility (`version: 1, minor_version: 3`), main and
+  sub-devices, and the core entity platforms (`switch`, `light`, `cover`,
+  `button`, `event`, `binary_sensor`, `sensor`) are done
+  (`crates/ha-integrations/src/shelly/`); left: Gen1 CoIoT/HTTP devices,
+  sleeping outbound-WS devices, `update`/remaining entity platforms, BLU
+  gateways, zeroconf discovery, and reauth/options flows
 - `input_*` / `template` helpers, `todo`, TTS
 - Synthetic-scale HA vs `hars` benchmark harness
 

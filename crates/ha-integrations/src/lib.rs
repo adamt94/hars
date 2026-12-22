@@ -32,6 +32,7 @@ pub mod remote;
 pub mod scene;
 pub mod select;
 pub(crate) mod sensor;
+pub mod shelly;
 pub mod sun;
 pub mod switch;
 pub mod switchbot_cloud;
@@ -60,6 +61,7 @@ pub const SUPPORTED: &[&str] = &[
     tplink::DOMAIN,
     tuya::DOMAIN,
     esphome::DOMAIN,
+    shelly::DOMAIN,
 ];
 
 /// The config flow `VERSION` of every integration `hars` runs (and of
@@ -332,6 +334,26 @@ pub(crate) fn spawn_esphome(
     ))
 }
 
+/// Start a `shelly` entry: at start-up, or when a config flow has made it.
+pub(crate) fn spawn_shelly(
+    components: &Arc<components::Components>,
+    entry: Map<String, Value>,
+    status: config_entries::Status,
+) -> tokio::task::JoinHandle<()> {
+    let _ = (
+        components.switches(),
+        components.lights(),
+        components.covers(),
+        components.buttons(),
+    );
+    tokio::spawn(shelly::run(
+        components.clone(),
+        entry,
+        components.hass().setup_guard(),
+        status,
+    ))
+}
+
 /// A fresh install (no `core.config_entries` file) gets the entries HA's
 /// default configuration imports at its first start: `sun`'s (`sun`'s
 /// `async_setup` runs its import flow when it has no entry). Saved like
@@ -513,6 +535,17 @@ pub fn start(
             spawn_esphome(&components, entry, store.cloned(), endpoints, status)
         }));
         running.extend(esphome::COMPONENTS);
+    }
+    for entry in enabled(shelly::DOMAIN).cloned().collect::<Vec<_>>() {
+        let entry_id = field(&entry, "entry_id").unwrap_or_default();
+        let status = match store {
+            Some(store) => config_entries::Status::new(store.clone(), &entry_id),
+            None => config_entries::Status::none(),
+        };
+        tasks.push(Running::start(&entry_id, status, |status| {
+            spawn_shelly(&components, entry, status)
+        }));
+        running.extend(shelly::COMPONENTS);
     }
     running.sort_unstable();
     running.dedup();

@@ -27,7 +27,7 @@ DOMAINS = sorted(
     device_tracker esphome event fan frontend group history homeassistant http hue
     humidifier image input_boolean lifx light lock logbook lovelace matter media_player met mobile_app mqtt
     notify number onboarding person persistent_notification recorder remote
-    repairs scene script select sensor sun switch switchbot_cloud system_log
+    repairs scene script select sensor shelly sun switch switchbot_cloud system_log
     tplink tuya vacuum weather websocket_api zone""".split()
 )
 

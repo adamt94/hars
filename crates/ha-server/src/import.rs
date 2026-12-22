@@ -995,6 +995,7 @@ fn check_entry_versions(entries: &[Map<String, Value>], ha_version: &str) -> any
             d if d == ha_integrations::hue::DOMAIN => 2,
             #[cfg(feature = "mqtt")]
             d if d == ha_integrations::mqtt::DOMAIN => 2,
+            d if d == ha_integrations::shelly::DOMAIN => 3,
             _ => 1,
         };
         let minor = e.get("minor_version").and_then(Value::as_u64).unwrap_or(1);

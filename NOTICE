@@ -22,7 +22,7 @@ Home Assistant Core 2026.6.1
   api, auth, automation, brands, button, climate, config, esphome, frontend,
   history, hue, humidifier, lifx, light, logbook, lovelace, met, mobile_app,
   mqtt, notify,
-  onboarding, person, recorder, scene, sun, switch, switchbot_cloud,
+  onboarding, person, recorder, scene, shelly, sun, switch, switchbot_cloud,
   system_log, tuya, weather, websocket_api, and zone. The translations, icons, manifests, and
   the country, currency, language, unit, and light-profile tables that hars
   compiles in are generated from Home Assistant's release files. The test
@@ -80,6 +80,14 @@ aioesphomeapi 45.3.1
   MIT License. Copyright (c) 2018 Otto Winter.
   The ESPHome Native API framing, Noise_NNpsk0 handshake, keepalive timers,
   and reconnect backoff in crates/ha-integrations/src/esphome are a port.
+
+aioshelly 13.26.1
+  https://github.com/home-assistant-libs/aioshelly
+  Apache License 2.0. Copyright 2018 Paulus Schoutsen and the aioshelly
+  contributors.
+  The Gen2/Gen3/Gen4 Shelly HTTP `/shelly` probe, WebSocket JSON-RPC client,
+  SHA-256 Digest auth, model table, and firmware version checks in
+  crates/ha-integrations/src/shelly are a port.
 
 Eclipse Paho MQTT Python Client 2.1.0
   https://github.com/eclipse-paho/paho.mqtt.python

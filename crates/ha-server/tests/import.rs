@@ -3902,3 +3902,75 @@ fn esphome_entry_imports_and_refuses_newer_version() {
         );
     }
 }
+
+#[test]
+fn shelly_config_entry_imports_version_1_3_and_refuses_newer() {
+    let make_entry = |version: u64, minor: u64| {
+        json!({
+            "created_at": "2026-06-01T00:00:00.000000+00:00",
+            "data": {
+                "host": "192.0.2.55",
+                "port": 80,
+                "sleep_period": 0,
+                "model": "SNSW-001P16EU",
+                "gen": 2
+            },
+            "disabled_by": null,
+            "discovery_keys": {},
+            "domain": "shelly",
+            "entry_id": "01J00000000000000000SHELLY",
+            "minor_version": minor,
+            "modified_at": "2026-06-01T00:00:00.000000+00:00",
+            "options": {},
+            "pref_disable_new_entities": false,
+            "pref_disable_polling": false,
+            "source": "user",
+            "subentries": [],
+            "title": "Hallway Plug",
+            "unique_id": "AA11BB22CC01",
+            "version": version
+        })
+    };
+
+    // 1.3 (HA 2026.6.1's Shelly config flow version) imports as supported
+    let src = temp("shelly-1.3");
+    let dest = temp("shelly-1.3-dest");
+    release("2026.6.1", &src, &[]);
+    edit_store(&src, "core.config_entries", |s| {
+        s["data"]["entries"]
+            .as_array_mut()
+            .unwrap()
+            .push(make_entry(1, 3));
+    });
+    let out = hars(&dest, &["import", src.to_str().unwrap()]);
+    assert!(out.status.success(), "{out:?}");
+    let report = read_json(&dest.join("import-report.json"));
+    let shelly = report["config_entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["domain"] == "shelly")
+        .unwrap()
+        .clone();
+    assert_eq!(shelly["supported"], true);
+
+    // 2.1 and 1.4 are refused
+    for (v, m) in [(2, 1), (1, 4)] {
+        let src = temp(&format!("shelly-{v}.{m}"));
+        let dest = temp(&format!("shelly-{v}.{m}-dest"));
+        release("2026.6.1", &src, &[]);
+        edit_store(&src, "core.config_entries", |s| {
+            s["data"]["entries"]
+                .as_array_mut()
+                .unwrap()
+                .push(make_entry(v, m));
+        });
+        let out = hars(&dest, &["import", src.to_str().unwrap()]);
+        assert!(!out.status.success(), "expected {v}.{m} to be refused");
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            stderr.contains("the shelly integration's config entry"),
+            "unexpected stderr for {v}.{m}: {stderr}"
+        );
+    }
+}

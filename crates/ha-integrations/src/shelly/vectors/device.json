@@ -1,0 +1,3450 @@
+{
+ "plus_1pm": {
+  "info": {
+   "name": "Hallway Plug",
+   "id": "shellyplus1pm-aa11bb22cc01",
+   "mac": "AA11BB22CC01",
+   "model": "SNSW-001P16EU",
+   "gen": 2,
+   "fw_id": "20241011-114455/1.4.4-g6d2a586",
+   "ver": "1.4.4",
+   "app": "Plus1PM",
+   "auth_en": false,
+   "auth_domain": null
+  },
+  "config": {
+   "sys": {
+    "device": {
+     "name": "Hallway Plug",
+     "mac": "AA11BB22CC01",
+     "fw_id": "20241011-114455/1.4.4-g6d2a586"
+    },
+    "ui_data": {}
+   },
+   "wifi": {
+    "ap": {
+     "enable": false
+    },
+    "sta": {
+     "enable": true,
+     "ssid": "FakeSSID"
+    },
+    "sta1": {
+     "enable": false
+    }
+   },
+   "cloud": {
+    "enable": false
+   },
+   "ws": {
+    "enable": false,
+    "server": null
+   },
+   "input:0": {
+    "id": 0,
+    "name": null,
+    "type": "button",
+    "enable": true
+   },
+   "switch:0": {
+    "id": 0,
+    "name": null
+   }
+  },
+  "status": {
+   "sys": {
+    "mac": "AA11BB22CC01",
+    "restart_required": false,
+    "uptime": 3600,
+    "available_updates": {}
+   },
+   "wifi": {
+    "sta_ip": "192.0.2.10",
+    "status": "got ip",
+    "ssid": "FakeSSID",
+    "rssi": -58
+   },
+   "cloud": {
+    "connected": false
+   },
+   "input:0": {
+    "id": 0,
+    "state": null
+   },
+   "switch:0": {
+    "id": 0,
+    "source": "init",
+    "output": true,
+    "apower": 42.5,
+    "voltage": 231.4,
+    "current": 0.184,
+    "freq": 50.0,
+    "aenergy": {
+     "total": 1250.5,
+     "by_minute": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "minute_ts": 1700000000
+    },
+    "temperature": {
+     "tC": 38.2,
+     "tF": 100.8
+    }
+   }
+  },
+  "registries": {
+   "devices": [
+    {
+     "name": "Hallway Plug",
+     "manufacturer": "Shelly",
+     "model": "Shelly Plus 1PM",
+     "model_id": "SNSW-001P16EU",
+     "sw_version": "20241011-114455/1.4.4-g6d2a586",
+     "hw_version": "gen2",
+     "configuration_url": "http://127.0.0.1:<port>",
+     "connections": [
+      [
+       "mac",
+       "aa:11:bb:22:cc:01"
+      ]
+     ],
+     "identifiers": [
+      [
+       "shelly",
+       "AA11BB22CC01"
+      ]
+     ],
+     "via_device": null
+    }
+   ],
+   "entities": [
+    {
+     "entity_id": "binary_sensor.hallway_plug_cloud",
+     "unique_id": "AA11BB22CC01-cloud-cloud",
+     "device": "AA11BB22CC01",
+     "original_name": "Cloud",
+     "original_device_class": "connectivity",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": "cloud",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.hallway_plug_overcurrent",
+     "unique_id": "AA11BB22CC01-switch:0-overcurrent",
+     "device": "AA11BB22CC01",
+     "original_name": "Overcurrent",
+     "original_device_class": "problem",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "overcurrent",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.hallway_plug_overheating",
+     "unique_id": "AA11BB22CC01-switch:0-overtemp",
+     "device": "AA11BB22CC01",
+     "original_name": "Overheating",
+     "original_device_class": "problem",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "overheating",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.hallway_plug_overpowering",
+     "unique_id": "AA11BB22CC01-switch:0-overpower",
+     "device": "AA11BB22CC01",
+     "original_name": "Overpowering",
+     "original_device_class": "problem",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "overpowering",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.hallway_plug_overvoltage",
+     "unique_id": "AA11BB22CC01-switch:0-overvoltage",
+     "device": "AA11BB22CC01",
+     "original_name": "Overvoltage",
+     "original_device_class": "problem",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "overvoltage",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.hallway_plug_restart_required",
+     "unique_id": "AA11BB22CC01-sys-restart",
+     "device": "AA11BB22CC01",
+     "original_name": "Restart required",
+     "original_device_class": "problem",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": "restart_required",
+     "options": {}
+    },
+    {
+     "entity_id": "button.hallway_plug_restart",
+     "unique_id": "AA11BB22CC01-reboot",
+     "device": "AA11BB22CC01",
+     "original_name": "Restart",
+     "original_device_class": "restart",
+     "entity_category": "config",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "event.hallway_plug_input",
+     "unique_id": "AA11BB22CC01-input:0",
+     "device": "AA11BB22CC01",
+     "original_name": "Input ",
+     "original_device_class": "button",
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "input",
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.hallway_plug_current",
+     "unique_id": "AA11BB22CC01-switch:0-current",
+     "device": "AA11BB22CC01",
+     "original_name": "Current",
+     "original_device_class": "current",
+     "entity_category": null,
+     "unit_of_measurement": "A",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.hallway_plug_energy",
+     "unique_id": "AA11BB22CC01-switch:0-energy",
+     "device": "AA11BB22CC01",
+     "original_name": "Energy",
+     "original_device_class": "energy",
+     "entity_category": null,
+     "unit_of_measurement": "kWh",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor.private": {
+       "suggested_unit_of_measurement": "kWh"
+      },
+      "sensor": {
+       "suggested_display_precision": 2
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.hallway_plug_frequency",
+     "unique_id": "AA11BB22CC01-switch:0-freq",
+     "device": "AA11BB22CC01",
+     "original_name": "Frequency",
+     "original_device_class": "frequency",
+     "entity_category": null,
+     "unit_of_measurement": "Hz",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.hallway_plug_power",
+     "unique_id": "AA11BB22CC01-switch:0-power",
+     "device": "AA11BB22CC01",
+     "original_name": "Power",
+     "original_device_class": "power",
+     "entity_category": null,
+     "unit_of_measurement": "W",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor": {
+       "suggested_display_precision": 0
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.hallway_plug_signal_strength",
+     "unique_id": "AA11BB22CC01-wifi-rssi",
+     "device": "AA11BB22CC01",
+     "original_name": "Signal strength",
+     "original_device_class": "signal_strength",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": "dBm",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.hallway_plug_temperature",
+     "unique_id": "AA11BB22CC01-switch:0-temperature",
+     "device": "AA11BB22CC01",
+     "original_name": "Temperature",
+     "original_device_class": "temperature",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": "°C",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.hallway_plug_uptime",
+     "unique_id": "AA11BB22CC01-sys-uptime",
+     "device": "AA11BB22CC01",
+     "original_name": "Uptime",
+     "original_device_class": "uptime",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.hallway_plug_voltage",
+     "unique_id": "AA11BB22CC01-switch:0-voltage",
+     "device": "AA11BB22CC01",
+     "original_name": "Voltage",
+     "original_device_class": "voltage",
+     "entity_category": null,
+     "unit_of_measurement": "V",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "switch.hallway_plug",
+     "unique_id": "AA11BB22CC01-switch:0",
+     "device": "AA11BB22CC01",
+     "original_name": null,
+     "original_device_class": null,
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    }
+   ]
+  },
+  "initial_states": {
+   "binary_sensor.hallway_plug_overcurrent": {
+    "state": "off",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Hallway Plug Overcurrent"
+    }
+   },
+   "binary_sensor.hallway_plug_overheating": {
+    "state": "off",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Hallway Plug Overheating"
+    }
+   },
+   "binary_sensor.hallway_plug_overpowering": {
+    "state": "off",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Hallway Plug Overpowering"
+    }
+   },
+   "binary_sensor.hallway_plug_overvoltage": {
+    "state": "off",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Hallway Plug Overvoltage"
+    }
+   },
+   "button.hallway_plug_restart": {
+    "state": "unknown",
+    "attributes": {
+     "device_class": "restart",
+     "friendly_name": "Hallway Plug Restart"
+    }
+   },
+   "event.hallway_plug_input": {
+    "state": "unknown",
+    "attributes": {
+     "event_types": [
+      "btn_down",
+      "btn_up",
+      "double_push",
+      "long_push",
+      "single_push",
+      "triple_push"
+     ],
+     "event_type": null,
+     "device_class": "button",
+     "friendly_name": "Hallway Plug Input "
+    }
+   },
+   "sensor.hallway_plug_energy": {
+    "state": "1.2505",
+    "attributes": {
+     "state_class": "total_increasing",
+     "unit_of_measurement": "kWh",
+     "device_class": "energy",
+     "friendly_name": "Hallway Plug Energy"
+    }
+   },
+   "sensor.hallway_plug_power": {
+    "state": "42.5",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "W",
+     "device_class": "power",
+     "friendly_name": "Hallway Plug Power"
+    }
+   },
+   "switch.hallway_plug": {
+    "state": "on",
+    "attributes": {
+     "friendly_name": "Hallway Plug"
+    }
+   }
+  },
+  "services": [
+   {
+    "call": "switch.turn_off",
+    "data": {
+     "entity_id": "switch.hallway_plug"
+    },
+    "rpcs": [
+     {
+      "method": "Switch.Set",
+      "params": {
+       "id": 0,
+       "on": false
+      }
+     }
+    ]
+   },
+   {
+    "call": "switch.turn_on",
+    "data": {
+     "entity_id": "switch.hallway_plug"
+    },
+    "rpcs": [
+     {
+      "method": "Switch.Set",
+      "params": {
+       "id": 0,
+       "on": true
+      }
+     }
+    ]
+   },
+   {
+    "call": "button.press",
+    "data": {
+     "entity_id": "button.hallway_plug_restart"
+    },
+    "rpcs": [
+     {
+      "method": "Shelly.Reboot",
+      "params": {
+       "delay_ms": 1000
+      }
+     }
+    ]
+   }
+  ],
+  "after_push": {
+   "binary_sensor.hallway_plug_overcurrent": {
+    "state": "off",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Hallway Plug Overcurrent"
+    }
+   },
+   "binary_sensor.hallway_plug_overheating": {
+    "state": "off",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Hallway Plug Overheating"
+    }
+   },
+   "binary_sensor.hallway_plug_overpowering": {
+    "state": "on",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Hallway Plug Overpowering"
+    }
+   },
+   "binary_sensor.hallway_plug_overvoltage": {
+    "state": "off",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Hallway Plug Overvoltage"
+    }
+   },
+   "button.hallway_plug_restart": {
+    "state": "<timestamp>",
+    "attributes": {
+     "device_class": "restart",
+     "friendly_name": "Hallway Plug Restart"
+    }
+   },
+   "event.hallway_plug_input": {
+    "state": "unknown",
+    "attributes": {
+     "event_types": [
+      "btn_down",
+      "btn_up",
+      "double_push",
+      "long_push",
+      "single_push",
+      "triple_push"
+     ],
+     "event_type": null,
+     "device_class": "button",
+     "friendly_name": "Hallway Plug Input "
+    }
+   },
+   "sensor.hallway_plug_energy": {
+    "state": "1.3",
+    "attributes": {
+     "state_class": "total_increasing",
+     "unit_of_measurement": "kWh",
+     "device_class": "energy",
+     "friendly_name": "Hallway Plug Energy"
+    }
+   },
+   "sensor.hallway_plug_power": {
+    "state": "0.0",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "W",
+     "device_class": "power",
+     "friendly_name": "Hallway Plug Power"
+    }
+   },
+   "switch.hallway_plug": {
+    "state": "off",
+    "attributes": {
+     "friendly_name": "Hallway Plug"
+    }
+   }
+  },
+  "after_event": {
+   "binary_sensor.hallway_plug_overcurrent": {
+    "state": "off",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Hallway Plug Overcurrent"
+    }
+   },
+   "binary_sensor.hallway_plug_overheating": {
+    "state": "off",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Hallway Plug Overheating"
+    }
+   },
+   "binary_sensor.hallway_plug_overpowering": {
+    "state": "on",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Hallway Plug Overpowering"
+    }
+   },
+   "binary_sensor.hallway_plug_overvoltage": {
+    "state": "off",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Hallway Plug Overvoltage"
+    }
+   },
+   "button.hallway_plug_restart": {
+    "state": "<timestamp>",
+    "attributes": {
+     "device_class": "restart",
+     "friendly_name": "Hallway Plug Restart"
+    }
+   },
+   "event.hallway_plug_input": {
+    "state": "<timestamp>",
+    "attributes": {
+     "event_types": [
+      "btn_down",
+      "btn_up",
+      "double_push",
+      "long_push",
+      "single_push",
+      "triple_push"
+     ],
+     "event_type": "single_push",
+     "device_class": "button",
+     "friendly_name": "Hallway Plug Input "
+    }
+   },
+   "sensor.hallway_plug_energy": {
+    "state": "1.3",
+    "attributes": {
+     "state_class": "total_increasing",
+     "unit_of_measurement": "kWh",
+     "device_class": "energy",
+     "friendly_name": "Hallway Plug Energy"
+    }
+   },
+   "sensor.hallway_plug_power": {
+    "state": "0.0",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "W",
+     "device_class": "power",
+     "friendly_name": "Hallway Plug Power"
+    }
+   },
+   "switch.hallway_plug": {
+    "state": "off",
+    "attributes": {
+     "friendly_name": "Hallway Plug"
+    }
+   }
+  },
+  "click_events": [
+   {
+    "device_id": "<device_id>",
+    "device": "shellyplus1pm-aa11bb22cc01",
+    "channel": 1,
+    "click_type": "single_push",
+    "generation": 2
+   }
+  ],
+  "after_disconnect": {
+   "binary_sensor.hallway_plug_overcurrent": {
+    "state": "unavailable",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Hallway Plug Overcurrent"
+    }
+   },
+   "binary_sensor.hallway_plug_overheating": {
+    "state": "unavailable",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Hallway Plug Overheating"
+    }
+   },
+   "binary_sensor.hallway_plug_overpowering": {
+    "state": "unavailable",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Hallway Plug Overpowering"
+    }
+   },
+   "binary_sensor.hallway_plug_overvoltage": {
+    "state": "unavailable",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Hallway Plug Overvoltage"
+    }
+   },
+   "button.hallway_plug_restart": {
+    "state": "unavailable",
+    "attributes": {
+     "device_class": "restart",
+     "friendly_name": "Hallway Plug Restart"
+    }
+   },
+   "event.hallway_plug_input": {
+    "state": "unavailable",
+    "attributes": {
+     "event_types": [
+      "btn_down",
+      "btn_up",
+      "double_push",
+      "long_push",
+      "single_push",
+      "triple_push"
+     ],
+     "device_class": "button",
+     "friendly_name": "Hallway Plug Input "
+    }
+   },
+   "sensor.hallway_plug_energy": {
+    "state": "unavailable",
+    "attributes": {
+     "state_class": "total_increasing",
+     "unit_of_measurement": "kWh",
+     "device_class": "energy",
+     "friendly_name": "Hallway Plug Energy"
+    }
+   },
+   "sensor.hallway_plug_power": {
+    "state": "unavailable",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "W",
+     "device_class": "power",
+     "friendly_name": "Hallway Plug Power"
+    }
+   },
+   "switch.hallway_plug": {
+    "state": "unavailable",
+    "attributes": {
+     "friendly_name": "Hallway Plug"
+    }
+   }
+  }
+ },
+ "plus_2pm_switch_light": {
+  "info": {
+   "name": "Living Room Relay",
+   "id": "shellyplus2pm-aa11bb22cc02",
+   "mac": "AA11BB22CC02",
+   "model": "SNSW-002P16EU",
+   "gen": 2,
+   "fw_id": "20241011-114455/1.4.4-g6d2a586",
+   "ver": "1.4.4",
+   "app": "Plus2PM",
+   "profile": "switch",
+   "auth_en": false,
+   "auth_domain": null
+  },
+  "config": {
+   "sys": {
+    "device": {
+     "name": "Living Room Relay",
+     "mac": "AA11BB22CC02",
+     "fw_id": "20241011-114455/1.4.4-g6d2a586"
+    },
+    "ui_data": {
+     "consumption_types": [
+      "lights",
+      ""
+     ]
+    }
+   },
+   "wifi": {
+    "ap": {
+     "enable": false
+    },
+    "sta": {
+     "enable": true,
+     "ssid": "FakeSSID"
+    },
+    "sta1": {
+     "enable": false
+    }
+   },
+   "cloud": {
+    "enable": false
+   },
+   "ws": {
+    "enable": false,
+    "server": null
+   },
+   "input:0": {
+    "id": 0,
+    "name": null,
+    "type": "switch",
+    "enable": true
+   },
+   "input:1": {
+    "id": 1,
+    "name": "Wall Switch",
+    "type": "button",
+    "enable": true
+   },
+   "switch:0": {
+    "id": 0,
+    "name": "Ceiling Lamp"
+   },
+   "switch:1": {
+    "id": 1,
+    "name": null
+   }
+  },
+  "status": {
+   "sys": {
+    "mac": "AA11BB22CC02",
+    "restart_required": false,
+    "uptime": 7200,
+    "available_updates": {}
+   },
+   "wifi": {
+    "sta_ip": "192.0.2.11",
+    "status": "got ip",
+    "ssid": "FakeSSID",
+    "rssi": -62
+   },
+   "cloud": {
+    "connected": false
+   },
+   "input:0": {
+    "id": 0,
+    "state": true
+   },
+   "input:1": {
+    "id": 1,
+    "state": null
+   },
+   "switch:0": {
+    "id": 0,
+    "output": false,
+    "apower": 0.0,
+    "voltage": 230.2,
+    "current": 0.0,
+    "aenergy": {
+     "total": 500.0
+    },
+    "temperature": {
+     "tC": 35.0,
+     "tF": 95.0
+    }
+   },
+   "switch:1": {
+    "id": 1,
+    "output": true,
+    "apower": 15.3,
+    "voltage": 230.2,
+    "current": 0.07,
+    "aenergy": {
+     "total": 250.25
+    },
+    "temperature": {
+     "tC": 36.1,
+     "tF": 97.0
+    }
+   }
+  },
+  "registries": {
+   "devices": [
+    {
+     "name": "Living Room Relay",
+     "manufacturer": "Shelly",
+     "model": "Shelly Plus 2PM",
+     "model_id": "SNSW-002P16EU",
+     "sw_version": "20241011-114455/1.4.4-g6d2a586",
+     "hw_version": "gen2",
+     "configuration_url": "http://127.0.0.1:<port>",
+     "connections": [
+      [
+       "mac",
+       "aa:11:bb:22:cc:02"
+      ]
+     ],
+     "identifiers": [
+      [
+       "shelly",
+       "AA11BB22CC02"
+      ]
+     ],
+     "via_device": null
+    },
+    {
+     "name": "Ceiling Lamp",
+     "manufacturer": "Shelly",
+     "model": "Shelly Plus 2PM",
+     "model_id": "SNSW-002P16EU",
+     "sw_version": null,
+     "hw_version": null,
+     "configuration_url": "http://127.0.0.1:<port>",
+     "connections": [],
+     "identifiers": [
+      [
+       "shelly",
+       "AA11BB22CC02-switch:0"
+      ]
+     ],
+     "via_device": "AA11BB22CC02"
+    },
+    {
+     "name": "Living Room Relay Output 1",
+     "manufacturer": "Shelly",
+     "model": "Shelly Plus 2PM",
+     "model_id": "SNSW-002P16EU",
+     "sw_version": null,
+     "hw_version": null,
+     "configuration_url": "http://127.0.0.1:<port>",
+     "connections": [],
+     "identifiers": [
+      [
+       "shelly",
+       "AA11BB22CC02-switch:1"
+      ]
+     ],
+     "via_device": "AA11BB22CC02"
+    }
+   ],
+   "entities": [
+    {
+     "entity_id": "binary_sensor.ceiling_lamp_overcurrent",
+     "unique_id": "AA11BB22CC02-switch:0-overcurrent",
+     "device": "AA11BB22CC02-switch:0",
+     "original_name": "Overcurrent",
+     "original_device_class": "problem",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "overcurrent",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.ceiling_lamp_overheating",
+     "unique_id": "AA11BB22CC02-switch:0-overtemp",
+     "device": "AA11BB22CC02-switch:0",
+     "original_name": "Overheating",
+     "original_device_class": "problem",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "overheating",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.ceiling_lamp_overpowering",
+     "unique_id": "AA11BB22CC02-switch:0-overpower",
+     "device": "AA11BB22CC02-switch:0",
+     "original_name": "Overpowering",
+     "original_device_class": "problem",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "overpowering",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.ceiling_lamp_overvoltage",
+     "unique_id": "AA11BB22CC02-switch:0-overvoltage",
+     "device": "AA11BB22CC02-switch:0",
+     "original_name": "Overvoltage",
+     "original_device_class": "problem",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "overvoltage",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.living_room_relay_cloud",
+     "unique_id": "AA11BB22CC02-cloud-cloud",
+     "device": "AA11BB22CC02",
+     "original_name": "Cloud",
+     "original_device_class": "connectivity",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": "cloud",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.living_room_relay_input_0",
+     "unique_id": "AA11BB22CC02-input:0-input",
+     "device": "AA11BB22CC02",
+     "original_name": "Input 0",
+     "original_device_class": "power",
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "input_with_number",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.living_room_relay_output_1_overcurrent",
+     "unique_id": "AA11BB22CC02-switch:1-overcurrent",
+     "device": "AA11BB22CC02-switch:1",
+     "original_name": "Overcurrent",
+     "original_device_class": "problem",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "overcurrent",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.living_room_relay_output_1_overheating",
+     "unique_id": "AA11BB22CC02-switch:1-overtemp",
+     "device": "AA11BB22CC02-switch:1",
+     "original_name": "Overheating",
+     "original_device_class": "problem",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "overheating",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.living_room_relay_output_1_overpowering",
+     "unique_id": "AA11BB22CC02-switch:1-overpower",
+     "device": "AA11BB22CC02-switch:1",
+     "original_name": "Overpowering",
+     "original_device_class": "problem",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "overpowering",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.living_room_relay_output_1_overvoltage",
+     "unique_id": "AA11BB22CC02-switch:1-overvoltage",
+     "device": "AA11BB22CC02-switch:1",
+     "original_name": "Overvoltage",
+     "original_device_class": "problem",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "overvoltage",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.living_room_relay_restart_required",
+     "unique_id": "AA11BB22CC02-sys-restart",
+     "device": "AA11BB22CC02",
+     "original_name": "Restart required",
+     "original_device_class": "problem",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": "restart_required",
+     "options": {}
+    },
+    {
+     "entity_id": "button.living_room_relay_restart",
+     "unique_id": "AA11BB22CC02-reboot",
+     "device": "AA11BB22CC02",
+     "original_name": "Restart",
+     "original_device_class": "restart",
+     "entity_category": "config",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "event.living_room_relay_wall_switch",
+     "unique_id": "AA11BB22CC02-input:1",
+     "device": "AA11BB22CC02",
+     "original_name": "Wall Switch",
+     "original_device_class": "button",
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "input",
+     "options": {}
+    },
+    {
+     "entity_id": "light.ceiling_lamp",
+     "unique_id": "AA11BB22CC02-switch:0",
+     "device": "AA11BB22CC02-switch:0",
+     "original_name": null,
+     "original_device_class": null,
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.ceiling_lamp_current",
+     "unique_id": "AA11BB22CC02-switch:0-current",
+     "device": "AA11BB22CC02-switch:0",
+     "original_name": "Current",
+     "original_device_class": "current",
+     "entity_category": null,
+     "unit_of_measurement": "A",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.ceiling_lamp_energy",
+     "unique_id": "AA11BB22CC02-switch:0-energy",
+     "device": "AA11BB22CC02-switch:0",
+     "original_name": "Energy",
+     "original_device_class": "energy",
+     "entity_category": null,
+     "unit_of_measurement": "kWh",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor.private": {
+       "suggested_unit_of_measurement": "kWh"
+      },
+      "sensor": {
+       "suggested_display_precision": 2
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.ceiling_lamp_power",
+     "unique_id": "AA11BB22CC02-switch:0-power",
+     "device": "AA11BB22CC02-switch:0",
+     "original_name": "Power",
+     "original_device_class": "power",
+     "entity_category": null,
+     "unit_of_measurement": "W",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor": {
+       "suggested_display_precision": 0
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.ceiling_lamp_temperature",
+     "unique_id": "AA11BB22CC02-switch:0-temperature",
+     "device": "AA11BB22CC02-switch:0",
+     "original_name": "Temperature",
+     "original_device_class": "temperature",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": "°C",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.ceiling_lamp_voltage",
+     "unique_id": "AA11BB22CC02-switch:0-voltage",
+     "device": "AA11BB22CC02-switch:0",
+     "original_name": "Voltage",
+     "original_device_class": "voltage",
+     "entity_category": null,
+     "unit_of_measurement": "V",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.living_room_relay_output_1_current",
+     "unique_id": "AA11BB22CC02-switch:1-current",
+     "device": "AA11BB22CC02-switch:1",
+     "original_name": "Current",
+     "original_device_class": "current",
+     "entity_category": null,
+     "unit_of_measurement": "A",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.living_room_relay_output_1_energy",
+     "unique_id": "AA11BB22CC02-switch:1-energy",
+     "device": "AA11BB22CC02-switch:1",
+     "original_name": "Energy",
+     "original_device_class": "energy",
+     "entity_category": null,
+     "unit_of_measurement": "kWh",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor.private": {
+       "suggested_unit_of_measurement": "kWh"
+      },
+      "sensor": {
+       "suggested_display_precision": 2
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.living_room_relay_output_1_power",
+     "unique_id": "AA11BB22CC02-switch:1-power",
+     "device": "AA11BB22CC02-switch:1",
+     "original_name": "Power",
+     "original_device_class": "power",
+     "entity_category": null,
+     "unit_of_measurement": "W",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor": {
+       "suggested_display_precision": 0
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.living_room_relay_output_1_temperature",
+     "unique_id": "AA11BB22CC02-switch:1-temperature",
+     "device": "AA11BB22CC02-switch:1",
+     "original_name": "Temperature",
+     "original_device_class": "temperature",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": "°C",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.living_room_relay_output_1_voltage",
+     "unique_id": "AA11BB22CC02-switch:1-voltage",
+     "device": "AA11BB22CC02-switch:1",
+     "original_name": "Voltage",
+     "original_device_class": "voltage",
+     "entity_category": null,
+     "unit_of_measurement": "V",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.living_room_relay_signal_strength",
+     "unique_id": "AA11BB22CC02-wifi-rssi",
+     "device": "AA11BB22CC02",
+     "original_name": "Signal strength",
+     "original_device_class": "signal_strength",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": "dBm",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.living_room_relay_uptime",
+     "unique_id": "AA11BB22CC02-sys-uptime",
+     "device": "AA11BB22CC02",
+     "original_name": "Uptime",
+     "original_device_class": "uptime",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "switch.living_room_relay_output_1",
+     "unique_id": "AA11BB22CC02-switch:1",
+     "device": "AA11BB22CC02-switch:1",
+     "original_name": null,
+     "original_device_class": null,
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    }
+   ]
+  },
+  "initial_states": {
+   "binary_sensor.ceiling_lamp_overcurrent": {
+    "state": "off",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Ceiling Lamp Overcurrent"
+    }
+   },
+   "binary_sensor.ceiling_lamp_overheating": {
+    "state": "off",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Ceiling Lamp Overheating"
+    }
+   },
+   "binary_sensor.ceiling_lamp_overpowering": {
+    "state": "off",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Ceiling Lamp Overpowering"
+    }
+   },
+   "binary_sensor.ceiling_lamp_overvoltage": {
+    "state": "off",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Ceiling Lamp Overvoltage"
+    }
+   },
+   "binary_sensor.living_room_relay_input_0": {
+    "state": "on",
+    "attributes": {
+     "device_class": "power",
+     "friendly_name": "Living Room Relay Input 0"
+    }
+   },
+   "binary_sensor.living_room_relay_output_1_overcurrent": {
+    "state": "off",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Living Room Relay Output 1 Overcurrent"
+    }
+   },
+   "binary_sensor.living_room_relay_output_1_overheating": {
+    "state": "off",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Living Room Relay Output 1 Overheating"
+    }
+   },
+   "binary_sensor.living_room_relay_output_1_overpowering": {
+    "state": "off",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Living Room Relay Output 1 Overpowering"
+    }
+   },
+   "binary_sensor.living_room_relay_output_1_overvoltage": {
+    "state": "off",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Living Room Relay Output 1 Overvoltage"
+    }
+   },
+   "button.living_room_relay_restart": {
+    "state": "unknown",
+    "attributes": {
+     "device_class": "restart",
+     "friendly_name": "Living Room Relay Restart"
+    }
+   },
+   "event.living_room_relay_wall_switch": {
+    "state": "unknown",
+    "attributes": {
+     "event_types": [
+      "btn_down",
+      "btn_up",
+      "double_push",
+      "long_push",
+      "single_push",
+      "triple_push"
+     ],
+     "event_type": null,
+     "device_class": "button",
+     "friendly_name": "Living Room Relay Wall Switch"
+    }
+   },
+   "light.ceiling_lamp": {
+    "state": "off",
+    "attributes": {
+     "supported_color_modes": [
+      "onoff"
+     ],
+     "color_mode": null,
+     "friendly_name": "Ceiling Lamp",
+     "supported_features": 0
+    }
+   },
+   "sensor.ceiling_lamp_energy": {
+    "state": "0.5",
+    "attributes": {
+     "state_class": "total_increasing",
+     "unit_of_measurement": "kWh",
+     "device_class": "energy",
+     "friendly_name": "Ceiling Lamp Energy"
+    }
+   },
+   "sensor.ceiling_lamp_power": {
+    "state": "0.0",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "W",
+     "device_class": "power",
+     "friendly_name": "Ceiling Lamp Power"
+    }
+   },
+   "sensor.living_room_relay_output_1_energy": {
+    "state": "0.25025",
+    "attributes": {
+     "state_class": "total_increasing",
+     "unit_of_measurement": "kWh",
+     "device_class": "energy",
+     "friendly_name": "Living Room Relay Output 1 Energy"
+    }
+   },
+   "sensor.living_room_relay_output_1_power": {
+    "state": "15.3",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "W",
+     "device_class": "power",
+     "friendly_name": "Living Room Relay Output 1 Power"
+    }
+   },
+   "switch.living_room_relay_output_1": {
+    "state": "on",
+    "attributes": {
+     "friendly_name": "Living Room Relay Output 1"
+    }
+   }
+  },
+  "services": [
+   {
+    "call": "light.turn_on",
+    "data": {
+     "entity_id": "light.ceiling_lamp"
+    },
+    "rpcs": [
+     {
+      "method": "Switch.Set",
+      "params": {
+       "id": 0,
+       "on": true
+      }
+     }
+    ]
+   },
+   {
+    "call": "switch.turn_off",
+    "data": {
+     "entity_id": "switch.living_room_relay_output_1"
+    },
+    "rpcs": [
+     {
+      "method": "Switch.Set",
+      "params": {
+       "id": 1,
+       "on": false
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "plus_2pm_cover": {
+  "info": {
+   "name": "Bedroom Shutter",
+   "id": "shellyplus2pm-aa11bb22cc03",
+   "mac": "AA11BB22CC03",
+   "model": "SNSW-002P16EU",
+   "gen": 2,
+   "fw_id": "20241011-114455/1.4.4-g6d2a586",
+   "ver": "1.4.4",
+   "app": "Plus2PM",
+   "profile": "cover",
+   "auth_en": false,
+   "auth_domain": null
+  },
+  "config": {
+   "sys": {
+    "device": {
+     "name": "Bedroom Shutter",
+     "mac": "AA11BB22CC03",
+     "fw_id": "20241011-114455/1.4.4-g6d2a586"
+    },
+    "ui_data": {}
+   },
+   "wifi": {
+    "ap": {
+     "enable": false
+    },
+    "sta": {
+     "enable": true,
+     "ssid": "FakeSSID"
+    },
+    "sta1": {
+     "enable": false
+    }
+   },
+   "cloud": {
+    "enable": false
+   },
+   "ws": {
+    "enable": false,
+    "server": null
+   },
+   "cover:0": {
+    "id": 0,
+    "name": null,
+    "slat": {
+     "enable": true
+    }
+   }
+  },
+  "status": {
+   "sys": {
+    "mac": "AA11BB22CC03",
+    "restart_required": false,
+    "uptime": 1200,
+    "available_updates": {}
+   },
+   "wifi": {
+    "sta_ip": "192.0.2.12",
+    "status": "got ip",
+    "ssid": "FakeSSID",
+    "rssi": -60
+   },
+   "cloud": {
+    "connected": false
+   },
+   "cover:0": {
+    "id": 0,
+    "state": "open",
+    "apower": 0.0,
+    "voltage": 230.0,
+    "current": 0.0,
+    "aenergy": {
+     "total": 50.0
+    },
+    "temperature": {
+     "tC": 33.5,
+     "tF": 92.3
+    },
+    "pos_control": true,
+    "current_pos": 75,
+    "slat_pos": 40
+   }
+  },
+  "registries": {
+   "devices": [
+    {
+     "name": "Bedroom Shutter",
+     "manufacturer": "Shelly",
+     "model": "Shelly Plus 2PM",
+     "model_id": "SNSW-002P16EU",
+     "sw_version": "20241011-114455/1.4.4-g6d2a586",
+     "hw_version": "gen2",
+     "configuration_url": "http://127.0.0.1:<port>",
+     "connections": [
+      [
+       "mac",
+       "aa:11:bb:22:cc:03"
+      ]
+     ],
+     "identifiers": [
+      [
+       "shelly",
+       "AA11BB22CC03"
+      ]
+     ],
+     "via_device": null
+    }
+   ],
+   "entities": [
+    {
+     "entity_id": "binary_sensor.bedroom_shutter_cloud",
+     "unique_id": "AA11BB22CC03-cloud-cloud",
+     "device": "AA11BB22CC03",
+     "original_name": "Cloud",
+     "original_device_class": "connectivity",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": "cloud",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.bedroom_shutter_overcurrent",
+     "unique_id": "AA11BB22CC03-cover:0-overcurrent",
+     "device": "AA11BB22CC03",
+     "original_name": "Overcurrent",
+     "original_device_class": "problem",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "overcurrent",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.bedroom_shutter_overheating",
+     "unique_id": "AA11BB22CC03-cover:0-overtemp",
+     "device": "AA11BB22CC03",
+     "original_name": "Overheating",
+     "original_device_class": "problem",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "overheating",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.bedroom_shutter_overpowering",
+     "unique_id": "AA11BB22CC03-cover:0-overpower",
+     "device": "AA11BB22CC03",
+     "original_name": "Overpowering",
+     "original_device_class": "problem",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "overpowering",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.bedroom_shutter_overvoltage",
+     "unique_id": "AA11BB22CC03-cover:0-overvoltage",
+     "device": "AA11BB22CC03",
+     "original_name": "Overvoltage",
+     "original_device_class": "problem",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "overvoltage",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.bedroom_shutter_restart_required",
+     "unique_id": "AA11BB22CC03-sys-restart",
+     "device": "AA11BB22CC03",
+     "original_name": "Restart required",
+     "original_device_class": "problem",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": "restart_required",
+     "options": {}
+    },
+    {
+     "entity_id": "button.bedroom_shutter_restart",
+     "unique_id": "AA11BB22CC03-reboot",
+     "device": "AA11BB22CC03",
+     "original_name": "Restart",
+     "original_device_class": "restart",
+     "entity_category": "config",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "cover.bedroom_shutter",
+     "unique_id": "AA11BB22CC03-cover:0",
+     "device": "AA11BB22CC03",
+     "original_name": null,
+     "original_device_class": "shutter",
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.bedroom_shutter_current",
+     "unique_id": "AA11BB22CC03-cover:0-current",
+     "device": "AA11BB22CC03",
+     "original_name": "Current",
+     "original_device_class": "current",
+     "entity_category": null,
+     "unit_of_measurement": "A",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.bedroom_shutter_energy",
+     "unique_id": "AA11BB22CC03-cover:0-energy",
+     "device": "AA11BB22CC03",
+     "original_name": "Energy",
+     "original_device_class": "energy",
+     "entity_category": null,
+     "unit_of_measurement": "kWh",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor.private": {
+       "suggested_unit_of_measurement": "kWh"
+      },
+      "sensor": {
+       "suggested_display_precision": 2
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.bedroom_shutter_power",
+     "unique_id": "AA11BB22CC03-cover:0-power",
+     "device": "AA11BB22CC03",
+     "original_name": "Power",
+     "original_device_class": "power",
+     "entity_category": null,
+     "unit_of_measurement": "W",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor": {
+       "suggested_display_precision": 0
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.bedroom_shutter_signal_strength",
+     "unique_id": "AA11BB22CC03-wifi-rssi",
+     "device": "AA11BB22CC03",
+     "original_name": "Signal strength",
+     "original_device_class": "signal_strength",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": "dBm",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.bedroom_shutter_temperature",
+     "unique_id": "AA11BB22CC03-cover:0-temperature",
+     "device": "AA11BB22CC03",
+     "original_name": "Temperature",
+     "original_device_class": "temperature",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": "°C",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.bedroom_shutter_uptime",
+     "unique_id": "AA11BB22CC03-sys-uptime",
+     "device": "AA11BB22CC03",
+     "original_name": "Uptime",
+     "original_device_class": "uptime",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.bedroom_shutter_voltage",
+     "unique_id": "AA11BB22CC03-cover:0-voltage",
+     "device": "AA11BB22CC03",
+     "original_name": "Voltage",
+     "original_device_class": "voltage",
+     "entity_category": null,
+     "unit_of_measurement": "V",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    }
+   ]
+  },
+  "initial_states": {
+   "binary_sensor.bedroom_shutter_overcurrent": {
+    "state": "off",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Bedroom Shutter Overcurrent"
+    }
+   },
+   "binary_sensor.bedroom_shutter_overheating": {
+    "state": "off",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Bedroom Shutter Overheating"
+    }
+   },
+   "binary_sensor.bedroom_shutter_overpowering": {
+    "state": "off",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Bedroom Shutter Overpowering"
+    }
+   },
+   "binary_sensor.bedroom_shutter_overvoltage": {
+    "state": "off",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Bedroom Shutter Overvoltage"
+    }
+   },
+   "button.bedroom_shutter_restart": {
+    "state": "unknown",
+    "attributes": {
+     "device_class": "restart",
+     "friendly_name": "Bedroom Shutter Restart"
+    }
+   },
+   "cover.bedroom_shutter": {
+    "state": "open",
+    "attributes": {
+     "is_closed": false,
+     "current_position": 75,
+     "current_tilt_position": 40,
+     "device_class": "shutter",
+     "friendly_name": "Bedroom Shutter",
+     "supported_features": 255
+    }
+   },
+   "sensor.bedroom_shutter_energy": {
+    "state": "0.05",
+    "attributes": {
+     "state_class": "total_increasing",
+     "unit_of_measurement": "kWh",
+     "device_class": "energy",
+     "friendly_name": "Bedroom Shutter Energy"
+    }
+   },
+   "sensor.bedroom_shutter_power": {
+    "state": "0.0",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "W",
+     "device_class": "power",
+     "friendly_name": "Bedroom Shutter Power"
+    }
+   }
+  },
+  "services": [
+   {
+    "call": "cover.close_cover",
+    "data": {
+     "entity_id": "cover.bedroom_shutter"
+    },
+    "rpcs": [
+     {
+      "method": "Cover.Close",
+      "params": {
+       "id": 0
+      }
+     }
+    ]
+   },
+   {
+    "call": "cover.open_cover",
+    "data": {
+     "entity_id": "cover.bedroom_shutter"
+    },
+    "rpcs": [
+     {
+      "method": "Cover.Open",
+      "params": {
+       "id": 0
+      }
+     }
+    ]
+   },
+   {
+    "call": "cover.stop_cover",
+    "data": {
+     "entity_id": "cover.bedroom_shutter"
+    },
+    "rpcs": [
+     {
+      "method": "Cover.Stop",
+      "params": {
+       "id": 0
+      }
+     }
+    ]
+   },
+   {
+    "call": "cover.set_cover_position",
+    "data": {
+     "entity_id": "cover.bedroom_shutter",
+     "position": 50
+    },
+    "rpcs": [
+     {
+      "method": "Cover.GoToPosition",
+      "params": {
+       "id": 0,
+       "pos": 50
+      }
+     }
+    ]
+   },
+   {
+    "call": "cover.set_cover_tilt_position",
+    "data": {
+     "entity_id": "cover.bedroom_shutter",
+     "tilt_position": 80
+    },
+    "rpcs": [
+     {
+      "method": "Cover.GoToPosition",
+      "params": {
+       "id": 0,
+       "slat_pos": 80
+      }
+     }
+    ]
+   },
+   {
+    "call": "cover.open_cover_tilt",
+    "data": {
+     "entity_id": "cover.bedroom_shutter"
+    },
+    "rpcs": [
+     {
+      "method": "Cover.GoToPosition",
+      "params": {
+       "id": 0,
+       "slat_pos": 100
+      }
+     }
+    ]
+   },
+   {
+    "call": "cover.close_cover_tilt",
+    "data": {
+     "entity_id": "cover.bedroom_shutter"
+    },
+    "rpcs": [
+     {
+      "method": "Cover.GoToPosition",
+      "params": {
+       "id": 0,
+       "slat_pos": 0
+      }
+     }
+    ]
+   },
+   {
+    "call": "cover.stop_cover_tilt",
+    "data": {
+     "entity_id": "cover.bedroom_shutter"
+    },
+    "rpcs": [
+     {
+      "method": "Cover.Stop",
+      "params": {
+       "id": 0
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "lights_and_sensors": {
+  "info": {
+   "name": "Studio Light",
+   "id": "shellyprorgbwwpm-aa11bb22cc04",
+   "mac": "AA11BB22CC04",
+   "model": "SPDC-0D5PE16EU",
+   "gen": 2,
+   "fw_id": "20241011-114455/1.4.4-g6d2a586",
+   "ver": "1.4.4",
+   "app": "ProRGBWWPM",
+   "auth_en": false,
+   "auth_domain": null
+  },
+  "config": {
+   "sys": {
+    "device": {
+     "name": "Studio Light",
+     "mac": "AA11BB22CC04",
+     "fw_id": "20241011-114455/1.4.4-g6d2a586"
+    },
+    "ui_data": {}
+   },
+   "wifi": {
+    "ap": {
+     "enable": false
+    },
+    "sta": {
+     "enable": true,
+     "ssid": "FakeSSID"
+    },
+    "sta1": {
+     "enable": false
+    }
+   },
+   "cloud": {
+    "enable": false
+   },
+   "ws": {
+    "enable": false,
+    "server": null
+   },
+   "light:0": {
+    "id": 0,
+    "name": "Desk Dimmer"
+   },
+   "cct:0": {
+    "id": 0,
+    "name": "Overhead CCT",
+    "ct_range": [
+     2700,
+     6500
+    ]
+   },
+   "rgb:0": {
+    "id": 0,
+    "name": "Accent RGB"
+   },
+   "rgbw:0": {
+    "id": 0,
+    "name": "Strip RGBW"
+   },
+   "rgbcct:0": {
+    "id": 0,
+    "name": "Lamp RGBCCT"
+   },
+   "pm1:0": {
+    "id": 0,
+    "name": null
+   },
+   "temperature:100": {
+    "id": 100,
+    "name": "Probe"
+   },
+   "humidity:100": {
+    "id": 100,
+    "name": "Probe"
+   },
+   "illuminance:0": {
+    "id": 0,
+    "name": null
+   },
+   "devicepower:0": {
+    "id": 0
+   },
+   "smoke:0": {
+    "id": 0,
+    "name": null
+   },
+   "flood:0": {
+    "id": 0,
+    "name": null
+   }
+  },
+  "status": {
+   "sys": {
+    "mac": "AA11BB22CC04",
+    "restart_required": false,
+    "uptime": 500,
+    "available_updates": {}
+   },
+   "wifi": {
+    "sta_ip": "192.0.2.13",
+    "status": "got ip",
+    "ssid": "FakeSSID",
+    "rssi": -55
+   },
+   "cloud": {
+    "connected": false
+   },
+   "light:0": {
+    "id": 0,
+    "output": true,
+    "brightness": 50,
+    "apower": 12.0,
+    "voltage": 230.0,
+    "current": 0.05,
+    "aenergy": {
+     "total": 100.0
+    },
+    "temperature": {
+     "tC": 32.0,
+     "tF": 89.6
+    }
+   },
+   "cct:0": {
+    "id": 0,
+    "output": true,
+    "brightness": 80,
+    "ct": 4000
+   },
+   "rgb:0": {
+    "id": 0,
+    "output": true,
+    "brightness": 100,
+    "rgb": [
+     255,
+     128,
+     0
+    ]
+   },
+   "rgbw:0": {
+    "id": 0,
+    "output": true,
+    "brightness": 60,
+    "rgb": [
+     10,
+     20,
+     30
+    ],
+    "white": 200
+   },
+   "rgbcct:0": {
+    "id": 0,
+    "output": true,
+    "brightness": 75,
+    "mode": "rgb",
+    "rgb": [
+     0,
+     255,
+     128
+    ],
+    "ct": 3500
+   },
+   "pm1:0": {
+    "id": 0,
+    "apower": 85.4,
+    "voltage": 232.1,
+    "current": 0.37,
+    "freq": 50.0,
+    "aenergy": {
+     "total": 2400.0
+    }
+   },
+   "temperature:100": {
+    "id": 100,
+    "tC": 22.4,
+    "tF": 72.3
+   },
+   "humidity:100": {
+    "id": 100,
+    "rh": 48.5
+   },
+   "illuminance:0": {
+    "id": 0,
+    "lux": 320,
+    "illumination": "bright"
+   },
+   "devicepower:0": {
+    "id": 0,
+    "battery": {
+     "V": 3.0,
+     "percent": 85
+    },
+    "external": {
+     "present": true
+    }
+   },
+   "smoke:0": {
+    "id": 0,
+    "alarm": false,
+    "mute": false
+   },
+   "flood:0": {
+    "id": 0,
+    "alarm": false,
+    "mute": false
+   }
+  },
+  "registries": {
+   "devices": [
+    {
+     "name": "Studio Light",
+     "manufacturer": "Shelly",
+     "model": "Shelly Pro RGBWW PM",
+     "model_id": "SPDC-0D5PE16EU",
+     "sw_version": "20241011-114455/1.4.4-g6d2a586",
+     "hw_version": "gen2",
+     "configuration_url": "http://127.0.0.1:<port>",
+     "connections": [
+      [
+       "mac",
+       "aa:11:bb:22:cc:04"
+      ]
+     ],
+     "identifiers": [
+      [
+       "shelly",
+       "AA11BB22CC04"
+      ]
+     ],
+     "via_device": null
+    },
+    {
+     "name": "Overhead CCT",
+     "manufacturer": "Shelly",
+     "model": "Shelly Pro RGBWW PM",
+     "model_id": "SPDC-0D5PE16EU",
+     "sw_version": null,
+     "hw_version": null,
+     "configuration_url": "http://127.0.0.1:<port>",
+     "connections": [],
+     "identifiers": [
+      [
+       "shelly",
+       "AA11BB22CC04-cct:0"
+      ]
+     ],
+     "via_device": "AA11BB22CC04"
+    },
+    {
+     "name": "Desk Dimmer",
+     "manufacturer": "Shelly",
+     "model": "Shelly Pro RGBWW PM",
+     "model_id": "SPDC-0D5PE16EU",
+     "sw_version": null,
+     "hw_version": null,
+     "configuration_url": "http://127.0.0.1:<port>",
+     "connections": [],
+     "identifiers": [
+      [
+       "shelly",
+       "AA11BB22CC04-light:0"
+      ]
+     ],
+     "via_device": "AA11BB22CC04"
+    },
+    {
+     "name": "Accent RGB",
+     "manufacturer": "Shelly",
+     "model": "Shelly Pro RGBWW PM",
+     "model_id": "SPDC-0D5PE16EU",
+     "sw_version": null,
+     "hw_version": null,
+     "configuration_url": "http://127.0.0.1:<port>",
+     "connections": [],
+     "identifiers": [
+      [
+       "shelly",
+       "AA11BB22CC04-rgb:0"
+      ]
+     ],
+     "via_device": "AA11BB22CC04"
+    },
+    {
+     "name": "Strip RGBW",
+     "manufacturer": "Shelly",
+     "model": "Shelly Pro RGBWW PM",
+     "model_id": "SPDC-0D5PE16EU",
+     "sw_version": null,
+     "hw_version": null,
+     "configuration_url": "http://127.0.0.1:<port>",
+     "connections": [],
+     "identifiers": [
+      [
+       "shelly",
+       "AA11BB22CC04-rgbw:0"
+      ]
+     ],
+     "via_device": "AA11BB22CC04"
+    }
+   ],
+   "entities": [
+    {
+     "entity_id": "binary_sensor.studio_light_cloud",
+     "unique_id": "AA11BB22CC04-cloud-cloud",
+     "device": "AA11BB22CC04",
+     "original_name": "Cloud",
+     "original_device_class": "connectivity",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": "cloud",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.studio_light_external_power",
+     "unique_id": "AA11BB22CC04-devicepower:0-external_power",
+     "device": "AA11BB22CC04",
+     "original_name": "External power",
+     "original_device_class": "power",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "external_power",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.studio_light_flood",
+     "unique_id": "AA11BB22CC04-flood:0-flood",
+     "device": "AA11BB22CC04",
+     "original_name": "Flood",
+     "original_device_class": "moisture",
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "flood",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.studio_light_mute",
+     "unique_id": "AA11BB22CC04-flood:0-mute",
+     "device": "AA11BB22CC04",
+     "original_name": "Mute",
+     "original_device_class": null,
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "mute",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.studio_light_restart_required",
+     "unique_id": "AA11BB22CC04-sys-restart",
+     "device": "AA11BB22CC04",
+     "original_name": "Restart required",
+     "original_device_class": "problem",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": "restart_required",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.studio_light_smoke",
+     "unique_id": "AA11BB22CC04-smoke:0-smoke",
+     "device": "AA11BB22CC04",
+     "original_name": "Smoke",
+     "original_device_class": "smoke",
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "button.studio_light_restart",
+     "unique_id": "AA11BB22CC04-reboot",
+     "device": "AA11BB22CC04",
+     "original_name": "Restart",
+     "original_device_class": "restart",
+     "entity_category": "config",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "light.accent_rgb",
+     "unique_id": "AA11BB22CC04-rgb:0",
+     "device": "AA11BB22CC04-rgb:0",
+     "original_name": null,
+     "original_device_class": null,
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "light.desk_dimmer",
+     "unique_id": "AA11BB22CC04-light:0",
+     "device": "AA11BB22CC04-light:0",
+     "original_name": null,
+     "original_device_class": null,
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "light.overhead_cct",
+     "unique_id": "AA11BB22CC04-cct:0",
+     "device": "AA11BB22CC04-cct:0",
+     "original_name": null,
+     "original_device_class": null,
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "light.strip_rgbw",
+     "unique_id": "AA11BB22CC04-rgbw:0",
+     "device": "AA11BB22CC04-rgbw:0",
+     "original_name": null,
+     "original_device_class": null,
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "light.studio_light_lamp_rgbcct",
+     "unique_id": "AA11BB22CC04-rgbcct:0",
+     "device": "AA11BB22CC04",
+     "original_name": "Lamp RGBCCT",
+     "original_device_class": null,
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.desk_dimmer_current",
+     "unique_id": "AA11BB22CC04-light:0-current_light",
+     "device": "AA11BB22CC04-light:0",
+     "original_name": "Current",
+     "original_device_class": "current",
+     "entity_category": null,
+     "unit_of_measurement": "A",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.desk_dimmer_energy",
+     "unique_id": "AA11BB22CC04-light:0-energy_light",
+     "device": "AA11BB22CC04-light:0",
+     "original_name": "Energy",
+     "original_device_class": "energy",
+     "entity_category": null,
+     "unit_of_measurement": "kWh",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor.private": {
+       "suggested_unit_of_measurement": "kWh"
+      },
+      "sensor": {
+       "suggested_display_precision": 2
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.desk_dimmer_power",
+     "unique_id": "AA11BB22CC04-light:0-power_light",
+     "device": "AA11BB22CC04-light:0",
+     "original_name": "Power",
+     "original_device_class": "power",
+     "entity_category": null,
+     "unit_of_measurement": "W",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor": {
+       "suggested_display_precision": 0
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.desk_dimmer_temperature",
+     "unique_id": "AA11BB22CC04-light:0-temperature_light",
+     "device": "AA11BB22CC04-light:0",
+     "original_name": "Temperature",
+     "original_device_class": "temperature",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": "°C",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.desk_dimmer_voltage",
+     "unique_id": "AA11BB22CC04-light:0-voltage_light",
+     "device": "AA11BB22CC04-light:0",
+     "original_name": "Voltage",
+     "original_device_class": "voltage",
+     "entity_category": null,
+     "unit_of_measurement": "V",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.studio_light_battery",
+     "unique_id": "AA11BB22CC04-devicepower:0-battery",
+     "device": "AA11BB22CC04",
+     "original_name": "Battery",
+     "original_device_class": "battery",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": "%",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.studio_light_current",
+     "unique_id": "AA11BB22CC04-pm1:0-current_pm1",
+     "device": "AA11BB22CC04",
+     "original_name": "Current",
+     "original_device_class": "current",
+     "entity_category": null,
+     "unit_of_measurement": "A",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.studio_light_energy",
+     "unique_id": "AA11BB22CC04-pm1:0-energy_pm1",
+     "device": "AA11BB22CC04",
+     "original_name": "Energy",
+     "original_device_class": "energy",
+     "entity_category": null,
+     "unit_of_measurement": "kWh",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor.private": {
+       "suggested_unit_of_measurement": "kWh"
+      },
+      "sensor": {
+       "suggested_display_precision": 2
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.studio_light_frequency",
+     "unique_id": "AA11BB22CC04-pm1:0-freq_pm1",
+     "device": "AA11BB22CC04",
+     "original_name": "Frequency",
+     "original_device_class": "frequency",
+     "entity_category": null,
+     "unit_of_measurement": "Hz",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.studio_light_illuminance",
+     "unique_id": "AA11BB22CC04-illuminance:0-illuminance",
+     "device": "AA11BB22CC04",
+     "original_name": "Illuminance",
+     "original_device_class": "illuminance",
+     "entity_category": null,
+     "unit_of_measurement": "lx",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.studio_light_illuminance_level",
+     "unique_id": "AA11BB22CC04-illuminance:0-illuminance_illumination",
+     "device": "AA11BB22CC04",
+     "original_name": "Illuminance level",
+     "original_device_class": "enum",
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "illuminance_level",
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.studio_light_power",
+     "unique_id": "AA11BB22CC04-pm1:0-power_pm1",
+     "device": "AA11BB22CC04",
+     "original_name": "Power",
+     "original_device_class": "power",
+     "entity_category": null,
+     "unit_of_measurement": "W",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor": {
+       "suggested_display_precision": 0
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.studio_light_probe_humidity",
+     "unique_id": "AA11BB22CC04-humidity:100-humidity_rh",
+     "device": "AA11BB22CC04",
+     "original_name": "Probe humidity",
+     "original_device_class": "humidity",
+     "entity_category": null,
+     "unit_of_measurement": "%",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "humidity_with_channel_name",
+     "options": {
+      "sensor": {
+       "suggested_display_precision": 1
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.studio_light_probe_temperature",
+     "unique_id": "AA11BB22CC04-temperature:100-temperature_tc",
+     "device": "AA11BB22CC04",
+     "original_name": "Probe temperature",
+     "original_device_class": "temperature",
+     "entity_category": null,
+     "unit_of_measurement": "°C",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "temperature_with_channel_name",
+     "options": {
+      "sensor": {
+       "suggested_display_precision": 1
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.studio_light_signal_strength",
+     "unique_id": "AA11BB22CC04-wifi-rssi",
+     "device": "AA11BB22CC04",
+     "original_name": "Signal strength",
+     "original_device_class": "signal_strength",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": "dBm",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.studio_light_uptime",
+     "unique_id": "AA11BB22CC04-sys-uptime",
+     "device": "AA11BB22CC04",
+     "original_name": "Uptime",
+     "original_device_class": "uptime",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.studio_light_voltage",
+     "unique_id": "AA11BB22CC04-pm1:0-voltage_pm1",
+     "device": "AA11BB22CC04",
+     "original_name": "Voltage",
+     "original_device_class": "voltage",
+     "entity_category": null,
+     "unit_of_measurement": "V",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    }
+   ]
+  },
+  "initial_states": {
+   "binary_sensor.studio_light_external_power": {
+    "state": "on",
+    "attributes": {
+     "device_class": "power",
+     "friendly_name": "Studio Light External power"
+    }
+   },
+   "binary_sensor.studio_light_flood": {
+    "state": "off",
+    "attributes": {
+     "device_class": "moisture",
+     "friendly_name": "Studio Light Flood"
+    }
+   },
+   "binary_sensor.studio_light_mute": {
+    "state": "off",
+    "attributes": {
+     "friendly_name": "Studio Light Mute"
+    }
+   },
+   "binary_sensor.studio_light_smoke": {
+    "state": "off",
+    "attributes": {
+     "device_class": "smoke",
+     "friendly_name": "Studio Light Smoke"
+    }
+   },
+   "button.studio_light_restart": {
+    "state": "unknown",
+    "attributes": {
+     "device_class": "restart",
+     "friendly_name": "Studio Light Restart"
+    }
+   },
+   "light.accent_rgb": {
+    "state": "on",
+    "attributes": {
+     "supported_color_modes": [
+      "rgb"
+     ],
+     "color_mode": "rgb",
+     "brightness": 255,
+     "hs_color": [
+      30.118,
+      100.0
+     ],
+     "rgb_color": [
+      255,
+      128,
+      0
+     ],
+     "xy_color": [
+      0.611,
+      0.375
+     ],
+     "friendly_name": "Accent RGB",
+     "supported_features": 32
+    }
+   },
+   "light.desk_dimmer": {
+    "state": "on",
+    "attributes": {
+     "supported_color_modes": [
+      "brightness"
+     ],
+     "color_mode": "brightness",
+     "brightness": 128,
+     "friendly_name": "Desk Dimmer",
+     "supported_features": 32
+    }
+   },
+   "light.overhead_cct": {
+    "state": "on",
+    "attributes": {
+     "min_color_temp_kelvin": 2700,
+     "max_color_temp_kelvin": 6500,
+     "supported_color_modes": [
+      "color_temp"
+     ],
+     "color_mode": "color_temp",
+     "brightness": 204,
+     "color_temp_kelvin": 4000,
+     "hs_color": [
+      26.812,
+      34.87
+     ],
+     "rgb_color": [
+      255,
+      206,
+      166
+     ],
+     "xy_color": [
+      0.42,
+      0.365
+     ],
+     "friendly_name": "Overhead CCT",
+     "supported_features": 32
+    }
+   },
+   "light.strip_rgbw": {
+    "state": "on",
+    "attributes": {
+     "supported_color_modes": [
+      "rgbw"
+     ],
+     "color_mode": "rgbw",
+     "brightness": 153,
+     "hs_color": [
+      211.765,
+      8.5
+     ],
+     "rgb_color": [
+      183,
+      191,
+      200
+     ],
+     "xy_color": [
+      0.304,
+      0.318
+     ],
+     "rgbw_color": [
+      10,
+      20,
+      30,
+      200
+     ],
+     "friendly_name": "Strip RGBW",
+     "supported_features": 32
+    }
+   },
+   "light.studio_light_lamp_rgbcct": {
+    "state": "on",
+    "attributes": {
+     "min_color_temp_kelvin": 2700,
+     "max_color_temp_kelvin": 6500,
+     "supported_color_modes": [
+      "color_temp",
+      "rgb"
+     ],
+     "color_mode": "rgb",
+     "brightness": 191,
+     "color_temp_kelvin": null,
+     "hs_color": [
+      150.118,
+      100.0
+     ],
+     "rgb_color": [
+      0,
+      255,
+      128
+     ],
+     "xy_color": [
+      0.164,
+      0.589
+     ],
+     "friendly_name": "Studio Light Lamp RGBCCT",
+     "supported_features": 32
+    }
+   },
+   "sensor.desk_dimmer_energy": {
+    "state": "0.1",
+    "attributes": {
+     "state_class": "total_increasing",
+     "unit_of_measurement": "kWh",
+     "device_class": "energy",
+     "friendly_name": "Desk Dimmer Energy"
+    }
+   },
+   "sensor.desk_dimmer_power": {
+    "state": "12.0",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "W",
+     "device_class": "power",
+     "friendly_name": "Desk Dimmer Power"
+    }
+   },
+   "sensor.studio_light_battery": {
+    "state": "85",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "%",
+     "device_class": "battery",
+     "friendly_name": "Studio Light Battery"
+    }
+   },
+   "sensor.studio_light_energy": {
+    "state": "2.4",
+    "attributes": {
+     "state_class": "total_increasing",
+     "unit_of_measurement": "kWh",
+     "device_class": "energy",
+     "friendly_name": "Studio Light Energy"
+    }
+   },
+   "sensor.studio_light_illuminance": {
+    "state": "320",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "lx",
+     "device_class": "illuminance",
+     "friendly_name": "Studio Light Illuminance"
+    }
+   },
+   "sensor.studio_light_illuminance_level": {
+    "state": "bright",
+    "attributes": {
+     "options": [
+      "dark",
+      "twilight",
+      "bright"
+     ],
+     "device_class": "enum",
+     "friendly_name": "Studio Light Illuminance level"
+    }
+   },
+   "sensor.studio_light_power": {
+    "state": "85.4",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "W",
+     "device_class": "power",
+     "friendly_name": "Studio Light Power"
+    }
+   },
+   "sensor.studio_light_probe_humidity": {
+    "state": "48.5",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "%",
+     "device_class": "humidity",
+     "friendly_name": "Studio Light Probe humidity"
+    }
+   },
+   "sensor.studio_light_probe_temperature": {
+    "state": "22.4",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "°C",
+     "device_class": "temperature",
+     "friendly_name": "Studio Light Probe temperature"
+    }
+   }
+  },
+  "services": [
+   {
+    "call": "light.turn_on",
+    "data": {
+     "entity_id": "light.desk_dimmer",
+     "brightness": 128,
+     "transition": 0.2
+    },
+    "rpcs": [
+     {
+      "method": "Light.Set",
+      "params": {
+       "id": 0,
+       "on": true,
+       "brightness": 50,
+       "transition_duration": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "call": "light.turn_off",
+    "data": {
+     "entity_id": "light.desk_dimmer",
+     "transition": 2.0
+    },
+    "rpcs": [
+     {
+      "method": "Light.Set",
+      "params": {
+       "id": 0,
+       "on": false,
+       "transition_duration": 2.0
+      }
+     }
+    ]
+   },
+   {
+    "call": "light.turn_on",
+    "data": {
+     "entity_id": "light.overhead_cct",
+     "color_temp_kelvin": 3200,
+     "brightness": 200
+    },
+    "rpcs": [
+     {
+      "method": "CCT.Set",
+      "params": {
+       "id": 0,
+       "on": true,
+       "brightness": 78,
+       "ct": 3200
+      }
+     }
+    ]
+   },
+   {
+    "call": "light.turn_on",
+    "data": {
+     "entity_id": "light.accent_rgb",
+     "rgb_color": [
+      12,
+      34,
+      56
+     ],
+     "brightness": 255
+    },
+    "rpcs": [
+     {
+      "method": "RGB.Set",
+      "params": {
+       "id": 0,
+       "on": true,
+       "brightness": 100,
+       "rgb": [
+        12,
+        34,
+        56
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "call": "light.turn_on",
+    "data": {
+     "entity_id": "light.strip_rgbw",
+     "rgbw_color": [
+      10,
+      20,
+      30,
+      180
+     ]
+    },
+    "rpcs": [
+     {
+      "method": "RGBW.Set",
+      "params": {
+       "id": 0,
+       "on": true,
+       "rgb": [
+        10,
+        20,
+        30
+       ],
+       "white": 180
+      }
+     }
+    ]
+   },
+   {
+    "call": "light.turn_on",
+    "data": {
+     "entity_id": "light.studio_light_lamp_rgbcct",
+     "color_temp_kelvin": 4500
+    },
+    "rpcs": [
+     {
+      "method": "RGBCCT.Set",
+      "params": {
+       "id": 0,
+       "on": true,
+       "ct": 4500,
+       "mode": "cct"
+      }
+     }
+    ]
+   },
+   {
+    "call": "light.turn_on",
+    "data": {
+     "entity_id": "light.studio_light_lamp_rgbcct",
+     "rgb_color": [
+      255,
+      0,
+      128
+     ]
+    },
+    "rpcs": [
+     {
+      "method": "RGBCCT.Set",
+      "params": {
+       "id": 0,
+       "on": true,
+       "rgb": [
+        255,
+        0,
+        128
+       ],
+       "mode": "rgb"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "gen3_auth": {
+  "info": {
+   "name": null,
+   "id": "shelly1pmg3-aa11bb22cc05",
+   "mac": "AA11BB22CC05",
+   "model": "S3SW-001P16EU",
+   "gen": 3,
+   "fw_id": "20241011-114455/1.4.4-g6d2a586",
+   "ver": "1.4.4",
+   "app": "S1PMG3",
+   "auth_en": true,
+   "auth_domain": "shelly1pmg3-aa11bb22cc05"
+  },
+  "config": {
+   "sys": {
+    "device": {
+     "name": null,
+     "mac": "AA11BB22CC05",
+     "fw_id": "20241011-114455/1.4.4-g6d2a586"
+    },
+    "ui_data": {}
+   },
+   "wifi": {
+    "ap": {
+     "enable": false
+    },
+    "sta": {
+     "enable": true,
+     "ssid": "FakeSSID"
+    },
+    "sta1": {
+     "enable": false
+    }
+   },
+   "cloud": {
+    "enable": false
+   },
+   "ws": {
+    "enable": false,
+    "server": null
+   },
+   "switch:0": {
+    "id": 0,
+    "name": null
+   }
+  },
+  "status": {
+   "sys": {
+    "mac": "AA11BB22CC05",
+    "restart_required": false,
+    "uptime": 100,
+    "available_updates": {}
+   },
+   "wifi": {
+    "sta_ip": "192.0.2.14",
+    "status": "got ip",
+    "ssid": "FakeSSID",
+    "rssi": -50
+   },
+   "cloud": {
+    "connected": false
+   },
+   "switch:0": {
+    "id": 0,
+    "output": false,
+    "apower": 0.0,
+    "voltage": 230.0,
+    "current": 0.0,
+    "aenergy": {
+     "total": 10.0
+    },
+    "temperature": {
+     "tC": 30.0,
+     "tF": 86.0
+    }
+   }
+  },
+  "password": "secret123",
+  "registries": {
+   "devices": [
+    {
+     "name": "shelly1pmg3-aa11bb22cc05",
+     "manufacturer": "Shelly",
+     "model": "Shelly 1PM Gen3",
+     "model_id": "S3SW-001P16EU",
+     "sw_version": "20241011-114455/1.4.4-g6d2a586",
+     "hw_version": "gen3",
+     "configuration_url": "http://127.0.0.1:<port>",
+     "connections": [
+      [
+       "mac",
+       "aa:11:bb:22:cc:05"
+      ]
+     ],
+     "identifiers": [
+      [
+       "shelly",
+       "AA11BB22CC05"
+      ]
+     ],
+     "via_device": null
+    }
+   ],
+   "entities": [
+    {
+     "entity_id": "binary_sensor.shelly1pmg3_aa11bb22cc05_cloud",
+     "unique_id": "AA11BB22CC05-cloud-cloud",
+     "device": "AA11BB22CC05",
+     "original_name": "Cloud",
+     "original_device_class": "connectivity",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": "cloud",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.shelly1pmg3_aa11bb22cc05_overcurrent",
+     "unique_id": "AA11BB22CC05-switch:0-overcurrent",
+     "device": "AA11BB22CC05",
+     "original_name": "Overcurrent",
+     "original_device_class": "problem",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "overcurrent",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.shelly1pmg3_aa11bb22cc05_overheating",
+     "unique_id": "AA11BB22CC05-switch:0-overtemp",
+     "device": "AA11BB22CC05",
+     "original_name": "Overheating",
+     "original_device_class": "problem",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "overheating",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.shelly1pmg3_aa11bb22cc05_overpowering",
+     "unique_id": "AA11BB22CC05-switch:0-overpower",
+     "device": "AA11BB22CC05",
+     "original_name": "Overpowering",
+     "original_device_class": "problem",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "overpowering",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.shelly1pmg3_aa11bb22cc05_overvoltage",
+     "unique_id": "AA11BB22CC05-switch:0-overvoltage",
+     "device": "AA11BB22CC05",
+     "original_name": "Overvoltage",
+     "original_device_class": "problem",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "overvoltage",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.shelly1pmg3_aa11bb22cc05_restart_required",
+     "unique_id": "AA11BB22CC05-sys-restart",
+     "device": "AA11BB22CC05",
+     "original_name": "Restart required",
+     "original_device_class": "problem",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": "restart_required",
+     "options": {}
+    },
+    {
+     "entity_id": "button.shelly1pmg3_aa11bb22cc05_restart",
+     "unique_id": "AA11BB22CC05-reboot",
+     "device": "AA11BB22CC05",
+     "original_name": "Restart",
+     "original_device_class": "restart",
+     "entity_category": "config",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.shelly1pmg3_aa11bb22cc05_current",
+     "unique_id": "AA11BB22CC05-switch:0-current",
+     "device": "AA11BB22CC05",
+     "original_name": "Current",
+     "original_device_class": "current",
+     "entity_category": null,
+     "unit_of_measurement": "A",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.shelly1pmg3_aa11bb22cc05_energy",
+     "unique_id": "AA11BB22CC05-switch:0-energy",
+     "device": "AA11BB22CC05",
+     "original_name": "Energy",
+     "original_device_class": "energy",
+     "entity_category": null,
+     "unit_of_measurement": "kWh",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor.private": {
+       "suggested_unit_of_measurement": "kWh"
+      },
+      "sensor": {
+       "suggested_display_precision": 2
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.shelly1pmg3_aa11bb22cc05_power",
+     "unique_id": "AA11BB22CC05-switch:0-power",
+     "device": "AA11BB22CC05",
+     "original_name": "Power",
+     "original_device_class": "power",
+     "entity_category": null,
+     "unit_of_measurement": "W",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor": {
+       "suggested_display_precision": 0
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.shelly1pmg3_aa11bb22cc05_signal_strength",
+     "unique_id": "AA11BB22CC05-wifi-rssi",
+     "device": "AA11BB22CC05",
+     "original_name": "Signal strength",
+     "original_device_class": "signal_strength",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": "dBm",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.shelly1pmg3_aa11bb22cc05_temperature",
+     "unique_id": "AA11BB22CC05-switch:0-temperature",
+     "device": "AA11BB22CC05",
+     "original_name": "Temperature",
+     "original_device_class": "temperature",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": "°C",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.shelly1pmg3_aa11bb22cc05_uptime",
+     "unique_id": "AA11BB22CC05-sys-uptime",
+     "device": "AA11BB22CC05",
+     "original_name": "Uptime",
+     "original_device_class": "uptime",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.shelly1pmg3_aa11bb22cc05_voltage",
+     "unique_id": "AA11BB22CC05-switch:0-voltage",
+     "device": "AA11BB22CC05",
+     "original_name": "Voltage",
+     "original_device_class": "voltage",
+     "entity_category": null,
+     "unit_of_measurement": "V",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "switch.shelly1pmg3_aa11bb22cc05",
+     "unique_id": "AA11BB22CC05-switch:0",
+     "device": "AA11BB22CC05",
+     "original_name": null,
+     "original_device_class": null,
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    }
+   ]
+  },
+  "initial_states": {
+   "binary_sensor.shelly1pmg3_aa11bb22cc05_overcurrent": {
+    "state": "off",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "shelly1pmg3-aa11bb22cc05 Overcurrent"
+    }
+   },
+   "binary_sensor.shelly1pmg3_aa11bb22cc05_overheating": {
+    "state": "off",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "shelly1pmg3-aa11bb22cc05 Overheating"
+    }
+   },
+   "binary_sensor.shelly1pmg3_aa11bb22cc05_overpowering": {
+    "state": "off",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "shelly1pmg3-aa11bb22cc05 Overpowering"
+    }
+   },
+   "binary_sensor.shelly1pmg3_aa11bb22cc05_overvoltage": {
+    "state": "off",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "shelly1pmg3-aa11bb22cc05 Overvoltage"
+    }
+   },
+   "button.shelly1pmg3_aa11bb22cc05_restart": {
+    "state": "unknown",
+    "attributes": {
+     "device_class": "restart",
+     "friendly_name": "shelly1pmg3-aa11bb22cc05 Restart"
+    }
+   },
+   "sensor.shelly1pmg3_aa11bb22cc05_energy": {
+    "state": "0.01",
+    "attributes": {
+     "state_class": "total_increasing",
+     "unit_of_measurement": "kWh",
+     "device_class": "energy",
+     "friendly_name": "shelly1pmg3-aa11bb22cc05 Energy"
+    }
+   },
+   "sensor.shelly1pmg3_aa11bb22cc05_power": {
+    "state": "0.0",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "W",
+     "device_class": "power",
+     "friendly_name": "shelly1pmg3-aa11bb22cc05 Power"
+    }
+   },
+   "switch.shelly1pmg3_aa11bb22cc05": {
+    "state": "off",
+    "attributes": {
+     "friendly_name": "shelly1pmg3-aa11bb22cc05"
+    }
+   }
+  },
+  "turn_on_rpcs": [
+   {
+    "method": "Switch.Set",
+    "params": {
+     "id": 0,
+     "on": true
+    }
+   }
+  ]
+ }
+}

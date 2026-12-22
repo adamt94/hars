@@ -1140,3 +1140,38 @@ the bytes. The row measures hars alone, excluding the plugin process.
 
 The window ends before the first five-minute token rotation. Images
 share one rotation timer and each retains its latest decoded frame.
+
+### Shelly Gen2/Gen3/Gen4 local RPC, 2026-12-22
+
+The `shelly` integration (part of #96): short-lived HTTP `GET /shelly`
+probe, persistent WebSocket JSON-RPC (`/rpc`, optional SHA-256 Digest auth),
+user/credentials config flow, `hars import` compatibility (`version: 1,
+minor_version: 3`), main and sub-devices, and seven entity platforms
+(`switch`, `light`, `cover`, `button`, `event`, `binary_sensor`, `sensor`).
+Zero new crates in `Cargo.lock` (reuses `tokio-tungstenite`, `ha-http`, and
+`sha2` already in `ha-integrations`). An install without a `shelly` entry
+runs none of it: no task, socket, or timer.
+
+Release binary (macOS arm64, stripped, `cargo build --release --locked -p
+ha-server`):
+
+| | bytes |
+|---|---|
+| main (`3542a5f`) | 11,711,760 |
+| branch | 11,927,856 (+216,096) |
+
+Well under the 512 KiB of [rule 10](../PERF.md#rules), so it stays a module
+of `ha-integrations`.
+
+While connected and idle, each entry's task sleeps until the next WebSocket
+frame, service command, or 55 s keepalive ping deadline (zero polling while
+idle; 1 s cover position polling runs only while a cover is actively moving).
+Indicative numbers on macOS (this host's Docker VM has 972 MiB and OOMs
+during the Linux release compile; CI's Docker job runs the Linux
+`PERF_GATE=1` check on the PR; 15 s warm-up, then a 60 s quiet window,
+`ps` and `top`; a local fake Shelly Plus 1PM with 16 registered entities):
+
+| | RSS | CPU time over the minute | context switches over the minute | idle wake-ups over the minute |
+|---|---|---|---|---|
+| branch (no `shelly` entry) | 9.47 MiB | 0 (10 ms resolution) | 0 | 0 |
+| branch (connected, 16 entities) | 11.80 MiB | 0 (10 ms resolution) | 5 | 1 |

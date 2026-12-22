@@ -1,0 +1,2539 @@
+//! Runtime entities for one Shelly Gen2/Gen3/Gen4 RPC device, mirroring
+//! `components/shelly/{switch,light,cover,button,event,binary_sensor,sensor}.py`.
+
+use super::DOMAIN;
+use super::register::{
+    EntitySpec, RegisteredDevices, channel_name, custom_name, friendly_name, is_channel_type_light,
+    is_exclude_from_relay, is_momentary_input, is_wifi_stations_disabled, key_instances,
+    num_channels, register_entity, rpc_key_id, split_rpc_key,
+};
+use super::rpc::InitSnapshot;
+use crate::button::{self, Button};
+use crate::components::Components;
+use crate::cover::{self, Cover};
+use crate::event::LastEvent;
+use crate::light::{
+    self, BoxFuture, Capabilities, ColorMode, Light, LightState, Modes, Params, TurnOff,
+};
+use crate::switch::Switch;
+use ha_core::{Attributes, Context, EntityId, Hass, ServiceError};
+use parking_lot::{Mutex, RwLock};
+use serde_json::{Map, Value, json};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use tokio::sync::{mpsc, oneshot};
+
+/// `components/shelly/const.py::RPC_INPUTS_EVENTS_TYPES` (sorted).
+pub const RPC_INPUT_EVENT_TYPES: &[&str] = &[
+    "btn_down",
+    "btn_up",
+    "double_push",
+    "long_push",
+    "single_push",
+    "triple_push",
+];
+
+const KELVIN_MIN: i64 = 2700;
+const KELVIN_MAX: i64 = 6500;
+const MIN_TRANSITION_SEC: f64 = 0.5;
+
+/// Outbound JSON-RPC command sent from a service handler to the connection loop.
+pub struct RpcCommand {
+    pub method: String,
+    pub params: Option<Value>,
+    pub reply: oneshot::Sender<Result<(), RpcCmdError>>,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum RpcCmdError {
+    Communication,
+    Rpc,
+}
+
+/// Shared connection state held by command entities (`Switch`, `Light`,
+/// `Cover`, `Button`).
+pub struct Link {
+    device_name: RwLock<String>,
+    available: AtomicBool,
+    tx: Mutex<Option<mpsc::Sender<RpcCommand>>>,
+}
+
+impl Link {
+    pub fn new(device_name: String) -> Self {
+        Self {
+            device_name: RwLock::new(device_name),
+            available: AtomicBool::new(false),
+            tx: Mutex::new(None),
+        }
+    }
+
+    pub fn set_device_name(&self, name: String) {
+        *self.device_name.write() = name;
+    }
+
+    pub fn set_connected(&self, tx: mpsc::Sender<RpcCommand>) {
+        *self.tx.lock() = Some(tx);
+        self.available.store(true, Ordering::Release);
+    }
+
+    pub fn set_disconnected(&self) {
+        self.available.store(false, Ordering::Release);
+        *self.tx.lock() = None;
+    }
+
+    pub fn is_available(&self) -> bool {
+        self.available.load(Ordering::Acquire)
+    }
+
+    async fn call(
+        self: &Arc<Self>,
+        entity_id: &EntityId,
+        method: &str,
+        params: Option<Value>,
+    ) -> Result<(), ServiceError> {
+        let tx = self.tx.lock().clone();
+        let Some(tx) = tx else {
+            return Err(self.comm_error(entity_id.as_str()));
+        };
+        let (reply_tx, reply_rx) = oneshot::channel();
+        let cmd = RpcCommand {
+            method: method.to_owned(),
+            params,
+            reply: reply_tx,
+        };
+        if tx.try_send(cmd).is_err() {
+            return Err(self.comm_error(entity_id.as_str()));
+        }
+        match reply_rx.await {
+            Ok(Ok(())) => Ok(()),
+            Ok(Err(RpcCmdError::Rpc)) => Err(self.rpc_error(entity_id.as_str())),
+            Ok(Err(RpcCmdError::Communication)) | Err(_) => {
+                Err(self.comm_error(entity_id.as_str()))
+            }
+        }
+    }
+
+    fn comm_error(&self, entity_id: &str) -> ServiceError {
+        let device = self.device_name.read().clone();
+        let mut p = Map::new();
+        p.insert("entity".into(), json!(entity_id));
+        p.insert("device".into(), json!(device));
+        ServiceError::translated(
+            DOMAIN,
+            "device_communication_action_error",
+            Some(p),
+            format!(
+                "Device communication error occurred while calling action for {entity_id} of {device}"
+            ),
+        )
+    }
+
+    fn rpc_error(&self, entity_id: &str) -> ServiceError {
+        let device = self.device_name.read().clone();
+        let mut p = Map::new();
+        p.insert("entity".into(), json!(entity_id));
+        p.insert("device".into(), json!(device));
+        ServiceError::translated(
+            DOMAIN,
+            "rpc_call_action_error",
+            Some(p),
+            format!("RPC call error occurred while calling action for {entity_id} of {device}"),
+        )
+    }
+}
+
+/// `components/shelly/utils.py::brightness_to_percentage`.
+pub fn brightness_to_percentage(brightness: i64) -> i64 {
+    (100 * (brightness + 1)) / 255
+}
+
+/// `components/shelly/utils.py::percentage_to_brightness`.
+pub fn percentage_to_brightness(percentage: f64) -> i64 {
+    (255.0 * percentage / 100.0).round_ties_even() as i64
+}
+
+// ---------------------------------------------------------------------------
+// Switch entity
+// ---------------------------------------------------------------------------
+
+struct SwitchEntity {
+    entity_id: EntityId,
+    key: String,
+    id: u32,
+    friendly_name: String,
+    link: Arc<Link>,
+    is_on: AtomicBool,
+}
+
+impl SwitchEntity {
+    fn write(&self, hass: &Hass, status: &Map<String, Value>, available: bool) {
+        let mut a = Attributes::new();
+        a.insert("friendly_name".into(), json!(self.friendly_name));
+        let state = if available {
+            let on = status
+                .get(&self.key)
+                .and_then(|s| s.get("output"))
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            self.is_on.store(on, Ordering::Release);
+            if on { "on" } else { "off" }
+        } else {
+            "unavailable"
+        };
+        hass.set_state(self.entity_id.clone(), state, a);
+    }
+}
+
+impl Switch for SwitchEntity {
+    fn entity_id(&self) -> &EntityId {
+        &self.entity_id
+    }
+    fn available(&self) -> bool {
+        self.link.is_available()
+    }
+    fn is_on(&self) -> bool {
+        self.is_on.load(Ordering::Acquire)
+    }
+    fn turn(&self, on: bool) -> BoxFuture<'_> {
+        let link = self.link.clone();
+        let eid = self.entity_id.clone();
+        let id = self.id;
+        Box::pin(async move {
+            link.call(&eid, "Switch.Set", Some(json!({"id": id, "on": on})))
+                .await
+        })
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Light entities (switch-as-light, dimmer, cct, rgb, rgbw, rgbcct)
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LightKind {
+    SwitchAsLight,
+    Dimmer,
+    Cct,
+    Rgb,
+    Rgbw,
+    RgbCct,
+}
+
+impl LightKind {
+    fn rpc_component(self) -> &'static str {
+        match self {
+            Self::SwitchAsLight => "Switch",
+            Self::Dimmer => "Light",
+            Self::Cct => "CCT",
+            Self::Rgb => "RGB",
+            Self::Rgbw => "RGBW",
+            Self::RgbCct => "RGBCCT",
+        }
+    }
+
+    fn capabilities(self) -> Capabilities {
+        match self {
+            Self::SwitchAsLight => Capabilities {
+                modes: Modes::new([ColorMode::Onoff]),
+                features: 0,
+                effect_list: None,
+            },
+            Self::Dimmer => Capabilities {
+                modes: Modes::new([ColorMode::Brightness]),
+                features: light::FEATURE_TRANSITION,
+                effect_list: None,
+            },
+            Self::Cct => Capabilities {
+                modes: Modes::new([ColorMode::ColorTemp]),
+                features: light::FEATURE_TRANSITION,
+                effect_list: None,
+            },
+            Self::Rgb => Capabilities {
+                modes: Modes::new([ColorMode::Rgb]),
+                features: light::FEATURE_TRANSITION,
+                effect_list: None,
+            },
+            Self::Rgbw => Capabilities {
+                modes: Modes::new([ColorMode::Rgbw]),
+                features: light::FEATURE_TRANSITION,
+                effect_list: None,
+            },
+            Self::RgbCct => Capabilities {
+                modes: Modes::new([ColorMode::ColorTemp, ColorMode::Rgb]),
+                features: light::FEATURE_TRANSITION,
+                effect_list: None,
+            },
+        }
+    }
+}
+
+struct LightEntity {
+    entity_id: EntityId,
+    key: String,
+    id: u32,
+    kind: LightKind,
+    friendly_name: String,
+    caps: Capabilities,
+    min_kelvin: i64,
+    max_kelvin: i64,
+    link: Arc<Link>,
+    state: RwLock<LightState>,
+}
+
+impl LightEntity {
+    fn compute_state(&self, status: &Map<String, Value>) -> LightState {
+        let comp = status.get(&self.key);
+        let on = comp
+            .and_then(|s| s.get("output"))
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let brightness = comp
+            .and_then(|s| s.get("brightness"))
+            .and_then(Value::as_f64)
+            .map(percentage_to_brightness);
+        let ct = comp.and_then(|s| s.get("ct")).and_then(Value::as_i64);
+        let rgb = comp
+            .and_then(|s| s.get("rgb"))
+            .and_then(Value::as_array)
+            .filter(|a| a.len() >= 3)
+            .and_then(|a| Some([a[0].as_f64()?, a[1].as_f64()?, a[2].as_f64()?]));
+        let white = comp.and_then(|s| s.get("white")).and_then(Value::as_f64);
+        let mode_str = comp.and_then(|s| s.get("mode")).and_then(Value::as_str);
+
+        let color_mode = match self.kind {
+            LightKind::SwitchAsLight => Some(ColorMode::Onoff),
+            LightKind::Dimmer => Some(ColorMode::Brightness),
+            LightKind::Cct => Some(ColorMode::ColorTemp),
+            LightKind::Rgb => Some(ColorMode::Rgb),
+            LightKind::Rgbw => Some(ColorMode::Rgbw),
+            LightKind::RgbCct => Some(if mode_str == Some("cct") {
+                ColorMode::ColorTemp
+            } else {
+                ColorMode::Rgb
+            }),
+        };
+
+        LightState {
+            on,
+            color_mode,
+            brightness: if self.kind == LightKind::SwitchAsLight {
+                None
+            } else {
+                brightness
+            },
+            color_temp_kelvin: match self.kind {
+                LightKind::Cct => ct,
+                LightKind::RgbCct if mode_str == Some("cct") => ct,
+                _ => None,
+            },
+            min_color_temp_kelvin: self.min_kelvin,
+            max_color_temp_kelvin: self.max_kelvin,
+            rgb_color: match self.kind {
+                LightKind::Rgb => rgb,
+                LightKind::RgbCct if mode_str != Some("cct") => rgb,
+                _ => None,
+            },
+            rgbw_color: match (self.kind, rgb, white) {
+                (LightKind::Rgbw, Some([r, g, b]), Some(w)) => Some([r, g, b, w]),
+                _ => None,
+            },
+            ..Default::default()
+        }
+    }
+
+    fn write(&self, hass: &Hass, status: &Map<String, Value>, available: bool) {
+        let st = self.compute_state(status);
+        *self.state.write() = st.clone();
+        let mut a = light::attributes(&self.caps, &st, available);
+        a.insert("friendly_name".into(), json!(self.friendly_name));
+        a.insert("supported_features".into(), json!(self.caps.features));
+        let state = if !available {
+            "unavailable"
+        } else if st.on {
+            "on"
+        } else {
+            "off"
+        };
+        hass.set_state(self.entity_id.clone(), state, a);
+    }
+}
+
+impl Light for LightEntity {
+    fn entity_id(&self) -> &EntityId {
+        &self.entity_id
+    }
+    fn capabilities(&self) -> Capabilities {
+        self.caps.clone()
+    }
+    fn state(&self) -> LightState {
+        self.state.read().clone()
+    }
+    fn available(&self) -> bool {
+        self.link.is_available()
+    }
+    fn turn_on(&self, params: Params) -> BoxFuture<'_> {
+        let mut rpc = Map::new();
+        rpc.insert("id".into(), json!(self.id));
+        rpc.insert("on".into(), json!(true));
+
+        if let Some(b) = params.brightness {
+            rpc.insert("brightness".into(), json!(brightness_to_percentage(b)));
+        }
+        if let Some(ct) = params.color_temp_kelvin {
+            rpc.insert("ct".into(), json!(ct));
+        }
+        if let Some(t) = params.transition {
+            rpc.insert(
+                "transition_duration".into(),
+                json!(t.max(MIN_TRANSITION_SEC)),
+            );
+        }
+        if let Some([r, g, b]) = params.rgb_color {
+            rpc.insert("rgb".into(), json!([r, g, b]));
+        }
+        if let Some([r, g, b, w]) = params.rgbw_color {
+            rpc.insert("rgb".into(), json!([r, g, b]));
+            rpc.insert("white".into(), json!(w));
+        }
+        if self.kind == LightKind::RgbCct {
+            if params.color_temp_kelvin.is_some() {
+                rpc.insert("mode".into(), json!("cct"));
+            } else if params.rgb_color.is_some() {
+                rpc.insert("mode".into(), json!("rgb"));
+            }
+        }
+
+        let method = format!("{}.Set", self.kind.rpc_component());
+        let link = self.link.clone();
+        let eid = self.entity_id.clone();
+        Box::pin(async move { link.call(&eid, &method, Some(Value::Object(rpc))).await })
+    }
+    fn turn_off(&self, params: TurnOff) -> BoxFuture<'_> {
+        let mut rpc = Map::new();
+        rpc.insert("id".into(), json!(self.id));
+        rpc.insert("on".into(), json!(false));
+        if let Some(t) = params.transition {
+            rpc.insert(
+                "transition_duration".into(),
+                json!(t.max(MIN_TRANSITION_SEC)),
+            );
+        }
+        let method = format!("{}.Set", self.kind.rpc_component());
+        let link = self.link.clone();
+        let eid = self.entity_id.clone();
+        Box::pin(async move { link.call(&eid, &method, Some(Value::Object(rpc))).await })
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Cover entity
+// ---------------------------------------------------------------------------
+
+#[derive(Default, Clone)]
+struct CoverSnapshot {
+    state: String,
+    pos_control: bool,
+    current_pos: Option<u8>,
+    slat_pos: Option<u8>,
+    last_toggle_open: bool,
+}
+
+struct CoverEntity {
+    entity_id: EntityId,
+    key: String,
+    id: u32,
+    friendly_name: String,
+    features: u32,
+    link: Arc<Link>,
+    snap: RwLock<CoverSnapshot>,
+}
+
+impl CoverEntity {
+    fn is_moving(&self) -> bool {
+        let s = self.snap.read();
+        s.state == "opening" || s.state == "closing"
+    }
+
+    fn write(&self, hass: &Hass, status: &Map<String, Value>, available: bool) {
+        let comp = status.get(&self.key);
+        let raw_state = comp
+            .and_then(|s| s.get("state"))
+            .and_then(Value::as_str)
+            .unwrap_or("stopped");
+        let pos_control = comp
+            .and_then(|s| s.get("pos_control"))
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let current_pos = pos_control
+            .then(|| {
+                comp.and_then(|s| s.get("current_pos"))
+                    .and_then(Value::as_u64)
+                    .and_then(|p| u8::try_from(p).ok())
+            })
+            .flatten();
+        let slat_pos = comp
+            .and_then(|s| s.get("slat_pos"))
+            .and_then(Value::as_u64)
+            .and_then(|p| u8::try_from(p).ok());
+
+        {
+            let mut snap = self.snap.write();
+            snap.state = raw_state.to_owned();
+            snap.pos_control = pos_control;
+            snap.current_pos = current_pos;
+            snap.slat_pos = slat_pos;
+            if raw_state == "opening" {
+                snap.last_toggle_open = true;
+            } else if raw_state == "closing" {
+                snap.last_toggle_open = false;
+            }
+        }
+
+        let mut a = Attributes::new();
+        if available {
+            let is_closed = raw_state == "closed";
+            a.insert("is_closed".into(), json!(is_closed));
+            if let Some(pos) = current_pos {
+                a.insert("current_position".into(), json!(pos));
+            }
+            if let Some(slat) = slat_pos {
+                a.insert("current_tilt_position".into(), json!(slat));
+            }
+        }
+        a.insert("device_class".into(), json!("shutter"));
+        a.insert("friendly_name".into(), json!(self.friendly_name));
+        a.insert("supported_features".into(), json!(self.features));
+
+        let ha_state = if !available {
+            "unavailable"
+        } else {
+            match raw_state {
+                "opening" => "opening",
+                "closing" => "closing",
+                "closed" => "closed",
+                _ => "open",
+            }
+        };
+        hass.set_state(self.entity_id.clone(), ha_state, a);
+    }
+}
+
+impl Cover for CoverEntity {
+    fn entity_id(&self) -> &EntityId {
+        &self.entity_id
+    }
+    fn available(&self) -> bool {
+        self.link.is_available()
+    }
+    fn supported_features(&self) -> u32 {
+        self.features
+    }
+    fn is_closed(&self) -> Option<bool> {
+        Some(self.snap.read().state == "closed")
+    }
+    fn is_opening(&self) -> Option<bool> {
+        Some(self.snap.read().state == "opening")
+    }
+    fn is_closing(&self) -> Option<bool> {
+        Some(self.snap.read().state == "closing")
+    }
+    fn current_position(&self) -> Option<u8> {
+        self.snap.read().current_pos
+    }
+    fn current_tilt_position(&self) -> Option<u8> {
+        self.snap.read().slat_pos
+    }
+    fn last_toggle_direction_open(&self) -> bool {
+        self.snap.read().last_toggle_open
+    }
+    fn open_cover(&self) -> BoxFuture<'_> {
+        let link = self.link.clone();
+        let eid = self.entity_id.clone();
+        let id = self.id;
+        Box::pin(async move { link.call(&eid, "Cover.Open", Some(json!({"id": id}))).await })
+    }
+    fn close_cover(&self) -> BoxFuture<'_> {
+        let link = self.link.clone();
+        let eid = self.entity_id.clone();
+        let id = self.id;
+        Box::pin(async move {
+            link.call(&eid, "Cover.Close", Some(json!({"id": id})))
+                .await
+        })
+    }
+    fn stop_cover(&self) -> BoxFuture<'_> {
+        let link = self.link.clone();
+        let eid = self.entity_id.clone();
+        let id = self.id;
+        Box::pin(async move { link.call(&eid, "Cover.Stop", Some(json!({"id": id}))).await })
+    }
+    fn set_cover_position(&self, position: u8) -> BoxFuture<'_> {
+        let link = self.link.clone();
+        let eid = self.entity_id.clone();
+        let id = self.id;
+        Box::pin(async move {
+            link.call(
+                &eid,
+                "Cover.GoToPosition",
+                Some(json!({"id": id, "pos": position})),
+            )
+            .await
+        })
+    }
+    fn open_cover_tilt(&self) -> BoxFuture<'_> {
+        self.set_cover_tilt_position(100)
+    }
+    fn close_cover_tilt(&self) -> BoxFuture<'_> {
+        self.set_cover_tilt_position(0)
+    }
+    fn stop_cover_tilt(&self) -> BoxFuture<'_> {
+        self.stop_cover()
+    }
+    fn set_cover_tilt_position(&self, tilt_position: u8) -> BoxFuture<'_> {
+        let link = self.link.clone();
+        let eid = self.entity_id.clone();
+        let id = self.id;
+        Box::pin(async move {
+            link.call(
+                &eid,
+                "Cover.GoToPosition",
+                Some(json!({"id": id, "slat_pos": tilt_position})),
+            )
+            .await
+        })
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Restart Button entity
+// ---------------------------------------------------------------------------
+
+struct RebootButton {
+    entity_id: EntityId,
+    friendly_name: String,
+    hass: Hass,
+    link: Arc<Link>,
+    last_press: Mutex<Option<String>>,
+}
+
+impl RebootButton {
+    fn write(&self, available: bool, context: Option<Context>) {
+        let mut a = Attributes::new();
+        a.insert("device_class".into(), json!("restart"));
+        a.insert("friendly_name".into(), json!(self.friendly_name));
+        let state = if !available {
+            "unavailable".to_owned()
+        } else {
+            self.last_press
+                .lock()
+                .clone()
+                .unwrap_or_else(|| "unknown".to_owned())
+        };
+        self.hass
+            .set_state_with_context(self.entity_id.clone(), state, a, context);
+    }
+}
+
+impl Button for RebootButton {
+    fn entity_id(&self) -> &EntityId {
+        &self.entity_id
+    }
+    fn available(&self) -> bool {
+        self.link.is_available()
+    }
+    fn press(&self, at: String, context: &Context) -> BoxFuture<'_> {
+        *self.last_press.lock() = Some(at);
+        self.write(true, Some(context.clone()));
+        let link = self.link.clone();
+        let eid = self.entity_id.clone();
+        Box::pin(async move {
+            link.call(&eid, "Shelly.Reboot", Some(json!({"delay_ms": 1000})))
+                .await
+        })
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Input Event entity
+// ---------------------------------------------------------------------------
+
+struct InputEventEntity {
+    entity_id: EntityId,
+    input_id: u32,
+    friendly_name: String,
+    types: Vec<String>,
+    last: LastEvent,
+}
+
+impl InputEventEntity {
+    fn write(&self, hass: &Hass, available: bool) {
+        let mut a = Attributes::new();
+        a.insert("event_types".into(), json!(self.types));
+        a.insert("device_class".into(), json!("button"));
+        a.insert("friendly_name".into(), json!(self.friendly_name));
+        let state = if available {
+            self.last.attributes(&mut a);
+            self.last.state()
+        } else {
+            "unavailable".into()
+        };
+        hass.set_state(self.entity_id.clone(), state, a);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Binary sensor entity
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Copy)]
+enum BinSensorValue {
+    BoolSubKey(&'static str),
+    ExternalPower,
+    ErrorFlag(&'static str),
+}
+
+struct BinarySensorEntity {
+    entity_id: EntityId,
+    key: String,
+    friendly_name: String,
+    device_class: Option<&'static str>,
+    kind: BinSensorValue,
+}
+
+impl BinarySensorEntity {
+    fn write(&self, hass: &Hass, status: &Map<String, Value>, available: bool) {
+        let mut a = Attributes::new();
+        if let Some(dc) = self.device_class {
+            a.insert("device_class".into(), json!(dc));
+        }
+        a.insert("friendly_name".into(), json!(self.friendly_name));
+        let state = if !available {
+            "unavailable"
+        } else {
+            let comp = status.get(&self.key);
+            let on = match self.kind {
+                BinSensorValue::BoolSubKey(sk) => comp
+                    .and_then(|c| c.get(sk))
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+                BinSensorValue::ExternalPower => comp
+                    .and_then(|c| c.get("external"))
+                    .and_then(|e| e.get("present"))
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+                BinSensorValue::ErrorFlag(flag) => comp
+                    .and_then(|c| c.get("errors"))
+                    .and_then(Value::as_array)
+                    .is_some_and(|arr| arr.iter().any(|v| v.as_str() == Some(flag))),
+            };
+            if on { "on" } else { "off" }
+        };
+        hass.set_state(self.entity_id.clone(), state, a);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Sensor entity
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Copy)]
+enum SensorExtract {
+    Number(&'static str),
+    Float(&'static str),
+    EnergyTotal(&'static str),
+    NestedNumber(&'static str, &'static str),
+    Temperature(&'static str, Option<&'static str>),
+    Uptime,
+    Enum(&'static str),
+}
+
+struct SensorEntity {
+    entity_id: EntityId,
+    key: String,
+    friendly_name: String,
+    device_class: Option<&'static str>,
+    state_class: Option<&'static str>,
+    unit: Option<String>,
+    options: Option<&'static [&'static str]>,
+    extract: SensorExtract,
+    polling: bool,
+}
+
+fn format_json_number(v: &Value, force_float: bool) -> Option<String> {
+    if force_float {
+        return v.as_f64().map(ha_core::py::repr_float);
+    }
+    if let Some(i) = v.as_i64() {
+        return Some(i.to_string());
+    }
+    if let Some(u) = v.as_u64() {
+        return Some(u.to_string());
+    }
+    v.as_f64().map(ha_core::py::repr_float)
+}
+
+impl SensorEntity {
+    fn write(&self, hass: &Hass, status: &Map<String, Value>, available: bool) {
+        let mut a = Attributes::new();
+        if let Some(sc) = self.state_class {
+            a.insert("state_class".into(), json!(sc));
+        }
+        if let Some(u) = &self.unit {
+            a.insert("unit_of_measurement".into(), json!(u));
+        }
+        if let Some(opts) = self.options {
+            a.insert("options".into(), json!(opts));
+        }
+        if let Some(dc) = self.device_class {
+            a.insert("device_class".into(), json!(dc));
+        }
+        a.insert("friendly_name".into(), json!(self.friendly_name));
+
+        let state = if !available {
+            "unavailable".to_owned()
+        } else {
+            let comp = status.get(&self.key);
+            let val: Option<String> = match self.extract {
+                SensorExtract::Number(sk) => comp
+                    .and_then(|c| c.get(sk))
+                    .and_then(|v| format_json_number(v, false)),
+                SensorExtract::Float(sk) => comp
+                    .and_then(|c| c.get(sk))
+                    .and_then(|v| format_json_number(v, true)),
+                SensorExtract::EnergyTotal(sk) => comp
+                    .and_then(|c| c.get(sk))
+                    .and_then(|o| o.get("total"))
+                    .and_then(Value::as_f64)
+                    .map(|wh| {
+                        let converted = match self.unit.as_deref() {
+                            Some("kWh") => wh / 1000.0,
+                            Some("MWh") => wh / 1_000_000.0,
+                            _ => wh,
+                        };
+                        ha_core::py::repr_float(converted)
+                    }),
+                SensorExtract::NestedNumber(sk, inner) => comp
+                    .and_then(|c| c.get(sk))
+                    .and_then(|o| o.get(inner))
+                    .and_then(|v| format_json_number(v, false)),
+                SensorExtract::Temperature(sk, inner) => {
+                    let raw = match inner {
+                        Some(sub) => comp
+                            .and_then(|c| c.get(sk))
+                            .and_then(|o| o.get(sub))
+                            .and_then(Value::as_f64),
+                        None => comp.and_then(|c| c.get(sk)).and_then(Value::as_f64),
+                    };
+                    raw.map(|c| {
+                        let unit = self.unit.as_deref().unwrap_or("°C");
+                        ha_core::py::repr_float(crate::sensor::from_celsius(c, unit))
+                    })
+                }
+                SensorExtract::Uptime => comp
+                    .and_then(|c| c.get("uptime"))
+                    .and_then(Value::as_i64)
+                    .and_then(|secs| {
+                        hass.clock()
+                            .now()
+                            .checked_sub(jiff::SignedDuration::from_secs(secs))
+                            .ok()
+                    })
+                    .map(ha_core::isoformat),
+                SensorExtract::Enum(sk) => comp
+                    .and_then(|c| c.get(sk))
+                    .and_then(Value::as_str)
+                    .map(str::to_owned),
+            };
+            val.unwrap_or_else(|| "unknown".to_owned())
+        };
+        hass.set_state(self.entity_id.clone(), state, a);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Sensor / binary sensor descriptor tables (HA 2026.6.1)
+// ---------------------------------------------------------------------------
+
+struct RpcSensorDef {
+    id: &'static str,
+    key: &'static str,
+    sub_key: &'static str,
+    name: &'static str,
+    channel_translation: Option<&'static str>,
+    translation_key: Option<&'static str>,
+    device_class: Option<&'static str>,
+    state_class: Option<&'static str>,
+    unit: Option<&'static str>,
+    suggested_unit: Option<&'static str>,
+    precision: Option<i64>,
+    entity_category: Option<&'static str>,
+    disabled_by_default: bool,
+    polling: bool,
+    options: Option<&'static [&'static str]>,
+    extract: SensorExtract,
+    emeter_phase: Option<&'static str>,
+}
+
+const ILLUMINANCE_LEVELS: &[&str] = &["dark", "twilight", "bright"];
+
+const RPC_SENSORS: &[RpcSensorDef] = &[
+    // Power
+    RpcSensorDef {
+        id: "power",
+        key: "switch",
+        sub_key: "apower",
+        name: "Power",
+        channel_translation: Some("power"),
+        translation_key: None,
+        device_class: Some("power"),
+        state_class: Some("measurement"),
+        unit: Some("W"),
+        suggested_unit: None,
+        precision: Some(0),
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Number("apower"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "power_light",
+        key: "light",
+        sub_key: "apower",
+        name: "Power",
+        channel_translation: Some("power"),
+        translation_key: None,
+        device_class: Some("power"),
+        state_class: Some("measurement"),
+        unit: Some("W"),
+        suggested_unit: None,
+        precision: Some(0),
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Number("apower"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "power_pm1",
+        key: "pm1",
+        sub_key: "apower",
+        name: "Power",
+        channel_translation: Some("power"),
+        translation_key: None,
+        device_class: Some("power"),
+        state_class: Some("measurement"),
+        unit: Some("W"),
+        suggested_unit: None,
+        precision: Some(0),
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Number("apower"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "power_em1",
+        key: "em1",
+        sub_key: "act_power",
+        name: "Power",
+        channel_translation: Some("power"),
+        translation_key: None,
+        device_class: Some("power"),
+        state_class: Some("measurement"),
+        unit: Some("W"),
+        suggested_unit: None,
+        precision: Some(0),
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Number("act_power"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "power_cct",
+        key: "cct",
+        sub_key: "apower",
+        name: "Power",
+        channel_translation: Some("power"),
+        translation_key: None,
+        device_class: Some("power"),
+        state_class: Some("measurement"),
+        unit: Some("W"),
+        suggested_unit: None,
+        precision: Some(0),
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Number("apower"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "power_rgb",
+        key: "rgb",
+        sub_key: "apower",
+        name: "Power",
+        channel_translation: Some("power"),
+        translation_key: None,
+        device_class: Some("power"),
+        state_class: Some("measurement"),
+        unit: Some("W"),
+        suggested_unit: None,
+        precision: Some(0),
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Number("apower"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "power_rgbw",
+        key: "rgbw",
+        sub_key: "apower",
+        name: "Power",
+        channel_translation: Some("power"),
+        translation_key: None,
+        device_class: Some("power"),
+        state_class: Some("measurement"),
+        unit: Some("W"),
+        suggested_unit: None,
+        precision: Some(0),
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Number("apower"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "power_rgbcct",
+        key: "rgbcct",
+        sub_key: "apower",
+        name: "Power",
+        channel_translation: Some("power"),
+        translation_key: None,
+        device_class: Some("power"),
+        state_class: Some("measurement"),
+        unit: Some("W"),
+        suggested_unit: None,
+        precision: Some(0),
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Number("apower"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "total_act_power",
+        key: "em",
+        sub_key: "total_act_power",
+        name: "Power",
+        channel_translation: None,
+        translation_key: None,
+        device_class: Some("power"),
+        state_class: Some("measurement"),
+        unit: Some("W"),
+        suggested_unit: None,
+        precision: Some(0),
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Number("total_act_power"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "a_act_power",
+        key: "em",
+        sub_key: "a_act_power",
+        name: "Power",
+        channel_translation: None,
+        translation_key: None,
+        device_class: Some("power"),
+        state_class: Some("measurement"),
+        unit: Some("W"),
+        suggested_unit: None,
+        precision: Some(0),
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Number("a_act_power"),
+        emeter_phase: Some("A"),
+    },
+    RpcSensorDef {
+        id: "b_act_power",
+        key: "em",
+        sub_key: "b_act_power",
+        name: "Power",
+        channel_translation: None,
+        translation_key: None,
+        device_class: Some("power"),
+        state_class: Some("measurement"),
+        unit: Some("W"),
+        suggested_unit: None,
+        precision: Some(0),
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Number("b_act_power"),
+        emeter_phase: Some("B"),
+    },
+    RpcSensorDef {
+        id: "c_act_power",
+        key: "em",
+        sub_key: "c_act_power",
+        name: "Power",
+        channel_translation: None,
+        translation_key: None,
+        device_class: Some("power"),
+        state_class: Some("measurement"),
+        unit: Some("W"),
+        suggested_unit: None,
+        precision: Some(0),
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Number("c_act_power"),
+        emeter_phase: Some("C"),
+    },
+    // Energy
+    RpcSensorDef {
+        id: "energy",
+        key: "switch",
+        sub_key: "aenergy",
+        name: "Energy",
+        channel_translation: Some("energy"),
+        translation_key: None,
+        device_class: Some("energy"),
+        state_class: Some("total_increasing"),
+        unit: Some("Wh"),
+        suggested_unit: Some("kWh"),
+        precision: Some(2),
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::EnergyTotal("aenergy"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "energy_light",
+        key: "light",
+        sub_key: "aenergy",
+        name: "Energy",
+        channel_translation: Some("energy"),
+        translation_key: None,
+        device_class: Some("energy"),
+        state_class: Some("total_increasing"),
+        unit: Some("Wh"),
+        suggested_unit: Some("kWh"),
+        precision: Some(2),
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::EnergyTotal("aenergy"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "energy_pm1",
+        key: "pm1",
+        sub_key: "aenergy",
+        name: "Energy",
+        channel_translation: Some("energy"),
+        translation_key: None,
+        device_class: Some("energy"),
+        state_class: Some("total_increasing"),
+        unit: Some("Wh"),
+        suggested_unit: Some("kWh"),
+        precision: Some(2),
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::EnergyTotal("aenergy"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "energy_cct",
+        key: "cct",
+        sub_key: "aenergy",
+        name: "Energy",
+        channel_translation: Some("energy"),
+        translation_key: None,
+        device_class: Some("energy"),
+        state_class: Some("total_increasing"),
+        unit: Some("Wh"),
+        suggested_unit: Some("kWh"),
+        precision: Some(2),
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::EnergyTotal("aenergy"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "energy_rgb",
+        key: "rgb",
+        sub_key: "aenergy",
+        name: "Energy",
+        channel_translation: Some("energy"),
+        translation_key: None,
+        device_class: Some("energy"),
+        state_class: Some("total_increasing"),
+        unit: Some("Wh"),
+        suggested_unit: Some("kWh"),
+        precision: Some(2),
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::EnergyTotal("aenergy"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "energy_rgbw",
+        key: "rgbw",
+        sub_key: "aenergy",
+        name: "Energy",
+        channel_translation: Some("energy"),
+        translation_key: None,
+        device_class: Some("energy"),
+        state_class: Some("total_increasing"),
+        unit: Some("Wh"),
+        suggested_unit: Some("kWh"),
+        precision: Some(2),
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::EnergyTotal("aenergy"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "energy_rgbcct",
+        key: "rgbcct",
+        sub_key: "aenergy",
+        name: "Energy",
+        channel_translation: Some("energy"),
+        translation_key: None,
+        device_class: Some("energy"),
+        state_class: Some("total_increasing"),
+        unit: Some("Wh"),
+        suggested_unit: Some("kWh"),
+        precision: Some(2),
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::EnergyTotal("aenergy"),
+        emeter_phase: None,
+    },
+    // Voltage (disabled by default in HA)
+    RpcSensorDef {
+        id: "voltage",
+        key: "switch",
+        sub_key: "voltage",
+        name: "Voltage",
+        channel_translation: Some("voltage"),
+        translation_key: None,
+        device_class: Some("voltage"),
+        state_class: Some("measurement"),
+        unit: Some("V"),
+        suggested_unit: None,
+        precision: Some(1),
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Float("voltage"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "voltage_light",
+        key: "light",
+        sub_key: "voltage",
+        name: "Voltage",
+        channel_translation: Some("voltage"),
+        translation_key: None,
+        device_class: Some("voltage"),
+        state_class: Some("measurement"),
+        unit: Some("V"),
+        suggested_unit: None,
+        precision: Some(1),
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Float("voltage"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "voltage_pm1",
+        key: "pm1",
+        sub_key: "voltage",
+        name: "Voltage",
+        channel_translation: Some("voltage"),
+        translation_key: None,
+        device_class: Some("voltage"),
+        state_class: Some("measurement"),
+        unit: Some("V"),
+        suggested_unit: None,
+        precision: Some(1),
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Float("voltage"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "voltage_em1",
+        key: "em1",
+        sub_key: "voltage",
+        name: "Voltage",
+        channel_translation: Some("voltage"),
+        translation_key: None,
+        device_class: Some("voltage"),
+        state_class: Some("measurement"),
+        unit: Some("V"),
+        suggested_unit: None,
+        precision: Some(1),
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Float("voltage"),
+        emeter_phase: None,
+    },
+    // Current (disabled by default in HA)
+    RpcSensorDef {
+        id: "current",
+        key: "switch",
+        sub_key: "current",
+        name: "Current",
+        channel_translation: Some("current"),
+        translation_key: None,
+        device_class: Some("current"),
+        state_class: Some("measurement"),
+        unit: Some("A"),
+        suggested_unit: None,
+        precision: None,
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Float("current"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "current_light",
+        key: "light",
+        sub_key: "current",
+        name: "Current",
+        channel_translation: Some("current"),
+        translation_key: None,
+        device_class: Some("current"),
+        state_class: Some("measurement"),
+        unit: Some("A"),
+        suggested_unit: None,
+        precision: None,
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Float("current"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "current_pm1",
+        key: "pm1",
+        sub_key: "current",
+        name: "Current",
+        channel_translation: Some("current"),
+        translation_key: None,
+        device_class: Some("current"),
+        state_class: Some("measurement"),
+        unit: Some("A"),
+        suggested_unit: None,
+        precision: None,
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Float("current"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "current_em1",
+        key: "em1",
+        sub_key: "current",
+        name: "Current",
+        channel_translation: Some("current"),
+        translation_key: None,
+        device_class: Some("current"),
+        state_class: Some("measurement"),
+        unit: Some("A"),
+        suggested_unit: None,
+        precision: None,
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Float("current"),
+        emeter_phase: None,
+    },
+    // Frequency (disabled by default in HA)
+    RpcSensorDef {
+        id: "freq",
+        key: "switch",
+        sub_key: "freq",
+        name: "Frequency",
+        channel_translation: Some("frequency"),
+        translation_key: None,
+        device_class: Some("frequency"),
+        state_class: Some("measurement"),
+        unit: Some("Hz"),
+        suggested_unit: None,
+        precision: Some(0),
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Number("freq"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "freq_pm1",
+        key: "pm1",
+        sub_key: "freq",
+        name: "Frequency",
+        channel_translation: Some("frequency"),
+        translation_key: None,
+        device_class: Some("frequency"),
+        state_class: Some("measurement"),
+        unit: Some("Hz"),
+        suggested_unit: None,
+        precision: Some(0),
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Number("freq"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "freq_em1",
+        key: "em1",
+        sub_key: "freq",
+        name: "Frequency",
+        channel_translation: Some("frequency"),
+        translation_key: None,
+        device_class: Some("frequency"),
+        state_class: Some("measurement"),
+        unit: Some("Hz"),
+        suggested_unit: None,
+        precision: Some(0),
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Number("freq"),
+        emeter_phase: None,
+    },
+    // Internal device temperatures (disabled by default, polling)
+    RpcSensorDef {
+        id: "temperature",
+        key: "switch",
+        sub_key: "temperature",
+        name: "Temperature",
+        channel_translation: Some("temperature"),
+        translation_key: None,
+        device_class: Some("temperature"),
+        state_class: Some("measurement"),
+        unit: Some("°C"),
+        suggested_unit: None,
+        precision: Some(1),
+        entity_category: Some("diagnostic"),
+        disabled_by_default: true,
+        polling: true,
+        options: None,
+        extract: SensorExtract::Temperature("temperature", Some("tC")),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "temperature_light",
+        key: "light",
+        sub_key: "temperature",
+        name: "Temperature",
+        channel_translation: Some("temperature"),
+        translation_key: None,
+        device_class: Some("temperature"),
+        state_class: Some("measurement"),
+        unit: Some("°C"),
+        suggested_unit: None,
+        precision: Some(1),
+        entity_category: Some("diagnostic"),
+        disabled_by_default: true,
+        polling: true,
+        options: None,
+        extract: SensorExtract::Temperature("temperature", Some("tC")),
+        emeter_phase: None,
+    },
+    // External / standalone sensors
+    RpcSensorDef {
+        id: "temperature_tc",
+        key: "temperature",
+        sub_key: "tC",
+        name: "Temperature",
+        channel_translation: Some("temperature"),
+        translation_key: None,
+        device_class: Some("temperature"),
+        state_class: Some("measurement"),
+        unit: Some("°C"),
+        suggested_unit: None,
+        precision: Some(1),
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Temperature("tC", None),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "humidity_rh",
+        key: "humidity",
+        sub_key: "rh",
+        name: "Humidity",
+        channel_translation: Some("humidity"),
+        translation_key: None,
+        device_class: Some("humidity"),
+        state_class: Some("measurement"),
+        unit: Some("%"),
+        suggested_unit: None,
+        precision: Some(1),
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Number("rh"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "illuminance",
+        key: "illuminance",
+        sub_key: "lux",
+        name: "Illuminance",
+        channel_translation: None,
+        translation_key: None,
+        device_class: Some("illuminance"),
+        state_class: Some("measurement"),
+        unit: Some("lx"),
+        suggested_unit: None,
+        precision: None,
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Number("lux"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "illuminance_illumination",
+        key: "illuminance",
+        sub_key: "illumination",
+        name: "Illuminance level",
+        channel_translation: None,
+        translation_key: Some("illuminance_level"),
+        device_class: Some("enum"),
+        state_class: None,
+        unit: None,
+        suggested_unit: None,
+        precision: None,
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: Some(ILLUMINANCE_LEVELS),
+        extract: SensorExtract::Enum("illumination"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "battery",
+        key: "devicepower",
+        sub_key: "battery",
+        name: "Battery",
+        channel_translation: None,
+        translation_key: None,
+        device_class: Some("battery"),
+        state_class: Some("measurement"),
+        unit: Some("%"),
+        suggested_unit: None,
+        precision: None,
+        entity_category: Some("diagnostic"),
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::NestedNumber("battery", "percent"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "rssi",
+        key: "wifi",
+        sub_key: "rssi",
+        name: "Signal strength",
+        channel_translation: None,
+        translation_key: None,
+        device_class: Some("signal_strength"),
+        state_class: Some("measurement"),
+        unit: Some("dBm"),
+        suggested_unit: None,
+        precision: None,
+        entity_category: Some("diagnostic"),
+        disabled_by_default: true,
+        polling: true,
+        options: None,
+        extract: SensorExtract::Number("rssi"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "uptime",
+        key: "sys",
+        sub_key: "uptime",
+        name: "Uptime",
+        channel_translation: None,
+        translation_key: None,
+        device_class: Some("uptime"),
+        state_class: None,
+        unit: None,
+        suggested_unit: None,
+        precision: None,
+        entity_category: Some("diagnostic"),
+        disabled_by_default: true,
+        polling: true,
+        options: None,
+        extract: SensorExtract::Uptime,
+        emeter_phase: None,
+    },
+];
+
+// ---------------------------------------------------------------------------
+// Container owning all entities for one Shelly config entry
+// ---------------------------------------------------------------------------
+
+pub struct DeviceEntities {
+    components: Arc<Components>,
+    entry_id: String,
+    pref_disable_new: bool,
+    pub link: Arc<Link>,
+    main_device_id: Option<String>,
+    hostname: String,
+    switches: Vec<Arc<SwitchEntity>>,
+    lights: Vec<Arc<LightEntity>>,
+    covers: Vec<Arc<CoverEntity>>,
+    reboot: Option<Arc<RebootButton>>,
+    events: Vec<InputEventEntity>,
+    binary_sensors: Vec<BinarySensorEntity>,
+    sensors: Vec<SensorEntity>,
+    all_ids: Vec<EntityId>,
+}
+
+impl DeviceEntities {
+    pub fn new(
+        components: Arc<Components>,
+        entry_id: String,
+        title: String,
+        pref_disable_new: bool,
+    ) -> Self {
+        Self {
+            components,
+            entry_id,
+            pref_disable_new,
+            link: Arc::new(Link::new(title)),
+            main_device_id: None,
+            hostname: String::new(),
+            switches: Vec::new(),
+            lights: Vec::new(),
+            covers: Vec::new(),
+            reboot: None,
+            events: Vec::new(),
+            binary_sensors: Vec::new(),
+            sensors: Vec::new(),
+            all_ids: Vec::new(),
+        }
+    }
+
+    pub fn has_polling_sensors(&self) -> bool {
+        self.sensors.iter().any(|s| s.polling)
+    }
+
+    pub fn moving_cover_ids(&self) -> Vec<u32> {
+        self.covers
+            .iter()
+            .filter(|c| c.is_moving())
+            .map(|c| c.id)
+            .collect()
+    }
+
+    fn clear_components(&mut self) {
+        let switches = self.components.switches();
+        for s in self.switches.drain(..) {
+            switches.remove(&s.entity_id);
+        }
+        let lights = self.components.lights();
+        for l in self.lights.drain(..) {
+            lights.remove(&l.entity_id);
+        }
+        let covers = self.components.covers();
+        for c in self.covers.drain(..) {
+            covers.remove(&c.entity_id);
+        }
+        let buttons = self.components.buttons();
+        if let Some(b) = self.reboot.take() {
+            buttons.remove(&b.entity_id);
+        }
+        self.events.clear();
+        self.binary_sensors.clear();
+        self.sensors.clear();
+    }
+
+    /// Set up or refresh all devices and entities from an initial RPC snapshot.
+    pub fn on_connect(&mut self, host: &str, port: u16, snap: &InitSnapshot) {
+        self.clear_components();
+        self.all_ids.clear();
+        self.hostname = snap.hostname().to_owned();
+        self.link.set_device_name(snap.device_name());
+
+        let hass = self.components.hass().clone();
+        let Some(registry) = self.components.registry().cloned() else {
+            return;
+        };
+
+        let mut devs = RegisteredDevices::setup(&registry, &self.entry_id, host, port, snap);
+        self.main_device_id = Some(devs.main.id.clone());
+        let mac = snap.mac();
+        let config = &snap.config;
+        let status = &snap.status;
+
+        // 1. Relay switches (`switch:*`, excluded if cover mode, light consumption type, or thermostat relay)
+        for key in key_instances(status, "switch", false) {
+            if !key.starts_with("switch:") {
+                continue;
+            }
+            if status.get(&key).and_then(|s| s.get("output")).is_none() {
+                continue;
+            }
+            if is_exclude_from_relay(config, status, &key) {
+                continue;
+            }
+            let Some(id) = rpc_key_id(&key) else { continue };
+            let dev = devs.for_key(&registry, &self.entry_id, config, status, Some(&key), None);
+            let orig_name = channel_name(config, status, &key);
+            let row = register_entity(
+                &hass,
+                &registry,
+                &self.entry_id,
+                self.pref_disable_new,
+                EntitySpec {
+                    domain: "switch",
+                    unique_id: format!("{mac}-{key}"),
+                    device: dev.clone(),
+                    original_name: orig_name,
+                    device_class: None,
+                    entity_category: None,
+                    unit: None,
+                    suggested_unit: None,
+                    precision: None,
+                    disabled_by_default: false,
+                    translation_key: None,
+                    capabilities: None,
+                },
+            );
+            if row.disabled_by.is_some() {
+                continue;
+            }
+            let Ok(eid) = EntityId::parse(&row.entity_id) else {
+                continue;
+            };
+            let ent = Arc::new(SwitchEntity {
+                entity_id: eid.clone(),
+                key,
+                id,
+                friendly_name: friendly_name(&dev, &row),
+                link: self.link.clone(),
+                is_on: AtomicBool::new(false),
+            });
+            self.components.switches().add(ent.clone());
+            self.switches.push(ent);
+            self.all_ids.push(eid);
+        }
+
+        // 2. Lights (`switch` as light, `light`, `cct`, `rgb`, `rgbw`, `rgbcct`)
+        let light_specs: &[(&str, LightKind)] = &[
+            ("switch", LightKind::SwitchAsLight),
+            ("light", LightKind::Dimmer),
+            ("cct", LightKind::Cct),
+            ("rgb", LightKind::Rgb),
+            ("rgbw", LightKind::Rgbw),
+            ("rgbcct", LightKind::RgbCct),
+        ];
+        for &(comp_key, kind) in light_specs {
+            for key in key_instances(status, comp_key, false) {
+                if !key.starts_with(&format!("{comp_key}:")) {
+                    continue;
+                }
+                if status.get(&key).and_then(|s| s.get("output")).is_none() {
+                    continue;
+                }
+                let Some(id) = rpc_key_id(&key) else { continue };
+                if kind == LightKind::SwitchAsLight && !is_channel_type_light(config, id) {
+                    continue;
+                }
+                let dev = devs.for_key(&registry, &self.entry_id, config, status, Some(&key), None);
+                let orig_name = channel_name(config, status, &key);
+                let row = register_entity(
+                    &hass,
+                    &registry,
+                    &self.entry_id,
+                    self.pref_disable_new,
+                    EntitySpec {
+                        domain: "light",
+                        unique_id: format!("{mac}-{key}"),
+                        device: dev.clone(),
+                        original_name: orig_name,
+                        device_class: None,
+                        entity_category: None,
+                        unit: None,
+                        suggested_unit: None,
+                        precision: None,
+                        disabled_by_default: false,
+                        translation_key: None,
+                        capabilities: None,
+                    },
+                );
+                if row.disabled_by.is_some() {
+                    continue;
+                }
+                let Ok(eid) = EntityId::parse(&row.entity_id) else {
+                    continue;
+                };
+                let (min_kelvin, max_kelvin) = if kind == LightKind::Cct {
+                    config
+                        .get(&key)
+                        .and_then(|c| c.get("ct_range"))
+                        .and_then(Value::as_array)
+                        .filter(|a| a.len() >= 2)
+                        .and_then(|a| Some((a[0].as_i64()?, a[1].as_i64()?)))
+                        .unwrap_or((KELVIN_MIN, KELVIN_MAX))
+                } else {
+                    (KELVIN_MIN, KELVIN_MAX)
+                };
+                let ent = Arc::new(LightEntity {
+                    entity_id: eid.clone(),
+                    key,
+                    id,
+                    kind,
+                    friendly_name: friendly_name(&dev, &row),
+                    caps: kind.capabilities(),
+                    min_kelvin,
+                    max_kelvin,
+                    link: self.link.clone(),
+                    state: RwLock::new(LightState::default()),
+                });
+                self.components.lights().add(ent.clone());
+                self.lights.push(ent);
+                self.all_ids.push(eid);
+            }
+        }
+
+        // 3. Covers (`cover:*`)
+        for key in key_instances(status, "cover", false) {
+            let Some(id) = rpc_key_id(&key) else { continue };
+            let dev = devs.for_key(&registry, &self.entry_id, config, status, Some(&key), None);
+            let orig_name = channel_name(config, status, &key);
+            let row = register_entity(
+                &hass,
+                &registry,
+                &self.entry_id,
+                self.pref_disable_new,
+                EntitySpec {
+                    domain: "cover",
+                    unique_id: format!("{mac}-{key}"),
+                    device: dev.clone(),
+                    original_name: orig_name,
+                    device_class: Some("shutter"),
+                    entity_category: None,
+                    unit: None,
+                    suggested_unit: None,
+                    precision: None,
+                    disabled_by_default: false,
+                    translation_key: None,
+                    capabilities: None,
+                },
+            );
+            if row.disabled_by.is_some() {
+                continue;
+            }
+            let Ok(eid) = EntityId::parse(&row.entity_id) else {
+                continue;
+            };
+            let mut features = cover::feature::OPEN | cover::feature::CLOSE | cover::feature::STOP;
+            if status
+                .get(&key)
+                .and_then(|s| s.get("pos_control"))
+                .and_then(Value::as_bool)
+                == Some(true)
+            {
+                features |= cover::feature::SET_POSITION;
+            }
+            if config
+                .get(&key)
+                .and_then(|c| c.get("slat"))
+                .and_then(|s| s.get("enable"))
+                .and_then(Value::as_bool)
+                == Some(true)
+            {
+                features |= cover::feature::OPEN_TILT
+                    | cover::feature::CLOSE_TILT
+                    | cover::feature::STOP_TILT
+                    | cover::feature::SET_TILT_POSITION;
+            }
+            let ent = Arc::new(CoverEntity {
+                entity_id: eid.clone(),
+                key,
+                id,
+                friendly_name: friendly_name(&dev, &row),
+                features,
+                link: self.link.clone(),
+                snap: RwLock::new(CoverSnapshot::default()),
+            });
+            self.components.covers().add(ent.clone());
+            self.covers.push(ent);
+            self.all_ids.push(eid);
+        }
+
+        // 4. Restart button (non-sleeping devices)
+        if snap.sleep_period() == 0 {
+            let dev = devs.main.clone();
+            let row = register_entity(
+                &hass,
+                &registry,
+                &self.entry_id,
+                self.pref_disable_new,
+                EntitySpec {
+                    domain: "button",
+                    unique_id: format!("{mac}-reboot"),
+                    device: dev.clone(),
+                    original_name: Some("Restart".to_owned()),
+                    device_class: Some("restart"),
+                    entity_category: Some("config"),
+                    unit: None,
+                    suggested_unit: None,
+                    precision: None,
+                    disabled_by_default: false,
+                    translation_key: None,
+                    capabilities: None,
+                },
+            );
+            if row.disabled_by.is_none()
+                && let Ok(eid) = EntityId::parse(&row.entity_id)
+            {
+                let restored = button::restore(&hass, &eid);
+                let btn = Arc::new(RebootButton {
+                    entity_id: eid.clone(),
+                    friendly_name: friendly_name(&dev, &row),
+                    hass: hass.clone(),
+                    link: self.link.clone(),
+                    last_press: Mutex::new(restored),
+                });
+                self.components.buttons().add(btn.clone());
+                self.reboot = Some(btn);
+                self.all_ids.push(eid);
+            }
+        }
+
+        // 5. Input event entities (`input:*` where `type == "button"`)
+        let input_count = num_channels(status, "input");
+        for key in key_instances(status, "input", false) {
+            if !is_momentary_input(config, &key) {
+                continue;
+            }
+            let Some(input_id) = rpc_key_id(&key) else {
+                continue;
+            };
+            let dev = devs.main.clone();
+            let orig_name = if let Some(custom) = custom_name(config, &key) {
+                custom.to_owned()
+            } else if input_count > 1 {
+                format!("Input {input_id}")
+            } else {
+                "Input ".to_owned()
+            };
+            let types: Vec<String> = RPC_INPUT_EVENT_TYPES
+                .iter()
+                .map(|s| (*s).to_owned())
+                .collect();
+            let row = register_entity(
+                &hass,
+                &registry,
+                &self.entry_id,
+                self.pref_disable_new,
+                EntitySpec {
+                    domain: "event",
+                    unique_id: format!("{mac}-{key}"),
+                    device: dev.clone(),
+                    original_name: Some(orig_name),
+                    device_class: Some("button"),
+                    entity_category: None,
+                    unit: None,
+                    suggested_unit: None,
+                    precision: None,
+                    disabled_by_default: false,
+                    translation_key: Some("input".to_owned()),
+                    capabilities: Some(json!({"event_types": types})),
+                },
+            );
+            if row.disabled_by.is_some() {
+                continue;
+            }
+            let Ok(eid) = EntityId::parse(&row.entity_id) else {
+                continue;
+            };
+            let last = LastEvent::register(&hass, &eid);
+            self.events.push(InputEventEntity {
+                entity_id: eid.clone(),
+                input_id,
+                friendly_name: friendly_name(&dev, &row),
+                types,
+                last,
+            });
+            self.all_ids.push(eid);
+        }
+
+        // 6. Binary sensors
+        self.register_binary_sensors(&hass, &registry, &mut devs, mac, config, status);
+
+        // 7. Sensors
+        self.register_sensors(&hass, &registry, &mut devs, mac, config, status);
+
+        self.write_all(status, true);
+    }
+
+    fn register_binary_sensors(
+        &mut self,
+        hass: &Hass,
+        registry: &ha_registry::Registry,
+        devs: &mut RegisteredDevices,
+        mac: &str,
+        config: &Map<String, Value>,
+        status: &Map<String, Value>,
+    ) {
+        // Non-button inputs (`input:*` with `state`)
+        for key in key_instances(status, "input", false) {
+            if is_momentary_input(config, &key) {
+                continue;
+            }
+            if status.get(&key).and_then(|s| s.get("state")).is_none() {
+                continue;
+            }
+            let (_, _, id_str) = split_rpc_key(&key);
+            let dev = devs.main.clone();
+            let (orig_name, trans_key) = if let Some(custom) = custom_name(config, &key) {
+                (custom.to_owned(), Some("input".to_owned()))
+            } else {
+                (
+                    format!("Input {id_str}"),
+                    Some("input_with_number".to_owned()),
+                )
+            };
+            self.add_binary_sensor(
+                hass,
+                registry,
+                EntitySpec {
+                    domain: "binary_sensor",
+                    unique_id: format!("{mac}-{key}-input"),
+                    device: dev,
+                    original_name: Some(orig_name),
+                    device_class: Some("power"),
+                    entity_category: None,
+                    unit: None,
+                    suggested_unit: None,
+                    precision: None,
+                    disabled_by_default: false,
+                    translation_key: trans_key,
+                    capabilities: None,
+                },
+                key,
+                Some("power"),
+                BinSensorValue::BoolSubKey("state"),
+            );
+        }
+
+        // Switch/cover power-monitoring error flags (`overtemp`, `overpower`, `overvoltage`, `overcurrent`)
+        let error_defs: &[(&str, &str, &str, &str)] = &[
+            ("overcurrent", "overcurrent", "Overcurrent", "overcurrent"),
+            ("overtemp", "overheating", "Overheating", "overtemp"),
+            ("overpower", "overpowering", "Overpowering", "overpower"),
+            ("overvoltage", "overvoltage", "Overvoltage", "overvoltage"),
+        ];
+        for key in key_instances(status, "switch", false) {
+            let has_apower = status
+                .get(&key)
+                .and_then(|s| s.get("apower"))
+                .is_some_and(|v| !v.is_null());
+            if !has_apower {
+                continue;
+            }
+            let dev = devs.for_key(registry, &self.entry_id, config, status, Some(&key), None);
+            let ch = channel_name(config, status, &key);
+            for &(attr, tkey, base_name, flag) in error_defs {
+                let (orig_name, translation_key) = match &ch {
+                    Some(c) => (
+                        format!("{c} {}", base_name.to_ascii_lowercase()),
+                        Some(format!("{tkey}_with_channel_name")),
+                    ),
+                    None => (base_name.to_owned(), Some(tkey.to_owned())),
+                };
+                self.add_binary_sensor(
+                    hass,
+                    registry,
+                    EntitySpec {
+                        domain: "binary_sensor",
+                        unique_id: format!("{mac}-{key}-{attr}"),
+                        device: dev.clone(),
+                        original_name: Some(orig_name),
+                        device_class: Some("problem"),
+                        entity_category: Some("diagnostic"),
+                        unit: None,
+                        suggested_unit: None,
+                        precision: None,
+                        disabled_by_default: false,
+                        translation_key,
+                        capabilities: None,
+                    },
+                    key.clone(),
+                    Some("problem"),
+                    BinSensorValue::ErrorFlag(flag),
+                );
+            }
+        }
+
+        // Cloud connected (disabled by default)
+        if status
+            .get("cloud")
+            .and_then(|s| s.get("connected"))
+            .is_some()
+        {
+            self.add_binary_sensor(
+                hass,
+                registry,
+                EntitySpec {
+                    domain: "binary_sensor",
+                    unique_id: format!("{mac}-cloud-cloud"),
+                    device: devs.main.clone(),
+                    original_name: Some("Cloud".to_owned()),
+                    device_class: Some("connectivity"),
+                    entity_category: Some("diagnostic"),
+                    unit: None,
+                    suggested_unit: None,
+                    precision: None,
+                    disabled_by_default: true,
+                    translation_key: Some("cloud".to_owned()),
+                    capabilities: None,
+                },
+                "cloud".to_owned(),
+                Some("connectivity"),
+                BinSensorValue::BoolSubKey("connected"),
+            );
+        }
+
+        // Restart required (disabled by default)
+        if status
+            .get("sys")
+            .and_then(|s| s.get("restart_required"))
+            .is_some()
+        {
+            self.add_binary_sensor(
+                hass,
+                registry,
+                EntitySpec {
+                    domain: "binary_sensor",
+                    unique_id: format!("{mac}-sys-restart"),
+                    device: devs.main.clone(),
+                    original_name: Some("Restart required".to_owned()),
+                    device_class: Some("problem"),
+                    entity_category: Some("diagnostic"),
+                    unit: None,
+                    suggested_unit: None,
+                    precision: None,
+                    disabled_by_default: true,
+                    translation_key: Some("restart_required".to_owned()),
+                    capabilities: None,
+                },
+                "sys".to_owned(),
+                Some("problem"),
+                BinSensorValue::BoolSubKey("restart_required"),
+            );
+        }
+
+        // External power (`devicepower:*`)
+        for key in key_instances(status, "devicepower", false) {
+            if status.get(&key).and_then(|s| s.get("external")).is_some() {
+                self.add_binary_sensor(
+                    hass,
+                    registry,
+                    EntitySpec {
+                        domain: "binary_sensor",
+                        unique_id: format!("{mac}-{key}-external_power"),
+                        device: devs.main.clone(),
+                        original_name: Some("External power".to_owned()),
+                        device_class: Some("power"),
+                        entity_category: Some("diagnostic"),
+                        unit: None,
+                        suggested_unit: None,
+                        precision: None,
+                        disabled_by_default: false,
+                        translation_key: Some("external_power".to_owned()),
+                        capabilities: None,
+                    },
+                    key,
+                    Some("power"),
+                    BinSensorValue::ExternalPower,
+                );
+            }
+        }
+
+        // Smoke (`smoke:*`)
+        for key in key_instances(status, "smoke", false) {
+            if status.get(&key).and_then(|s| s.get("alarm")).is_some() {
+                let ch = channel_name(config, status, &key);
+                let (orig_name, translation_key) = match ch {
+                    Some(c) => (
+                        format!("{c} smoke"),
+                        Some("smoke_with_channel_name".to_owned()),
+                    ),
+                    None => ("Smoke".to_owned(), None),
+                };
+                self.add_binary_sensor(
+                    hass,
+                    registry,
+                    EntitySpec {
+                        domain: "binary_sensor",
+                        unique_id: format!("{mac}-{key}-smoke"),
+                        device: devs.main.clone(),
+                        original_name: Some(orig_name),
+                        device_class: Some("smoke"),
+                        entity_category: None,
+                        unit: None,
+                        suggested_unit: None,
+                        precision: None,
+                        disabled_by_default: false,
+                        translation_key,
+                        capabilities: None,
+                    },
+                    key,
+                    Some("smoke"),
+                    BinSensorValue::BoolSubKey("alarm"),
+                );
+            }
+        }
+
+        // Flood (`flood:*`)
+        for key in key_instances(status, "flood", false) {
+            let ch = channel_name(config, status, &key);
+            if status.get(&key).and_then(|s| s.get("alarm")).is_some() {
+                let (orig_name, translation_key) = match &ch {
+                    Some(c) => (
+                        format!("{c} flood"),
+                        Some("flood_with_channel_name".to_owned()),
+                    ),
+                    None => ("Flood".to_owned(), Some("flood".to_owned())),
+                };
+                self.add_binary_sensor(
+                    hass,
+                    registry,
+                    EntitySpec {
+                        domain: "binary_sensor",
+                        unique_id: format!("{mac}-{key}-flood"),
+                        device: devs.main.clone(),
+                        original_name: Some(orig_name),
+                        device_class: Some("moisture"),
+                        entity_category: None,
+                        unit: None,
+                        suggested_unit: None,
+                        precision: None,
+                        disabled_by_default: false,
+                        translation_key,
+                        capabilities: None,
+                    },
+                    key.clone(),
+                    Some("moisture"),
+                    BinSensorValue::BoolSubKey("alarm"),
+                );
+            }
+            if status.get(&key).and_then(|s| s.get("mute")).is_some() {
+                let (orig_name, translation_key) = match &ch {
+                    Some(c) => (
+                        format!("{c} mute"),
+                        Some("mute_with_channel_name".to_owned()),
+                    ),
+                    None => ("Mute".to_owned(), Some("mute".to_owned())),
+                };
+                self.add_binary_sensor(
+                    hass,
+                    registry,
+                    EntitySpec {
+                        domain: "binary_sensor",
+                        unique_id: format!("{mac}-{key}-mute"),
+                        device: devs.main.clone(),
+                        original_name: Some(orig_name),
+                        device_class: None,
+                        entity_category: Some("diagnostic"),
+                        unit: None,
+                        suggested_unit: None,
+                        precision: None,
+                        disabled_by_default: false,
+                        translation_key,
+                        capabilities: None,
+                    },
+                    key,
+                    None,
+                    BinSensorValue::BoolSubKey("mute"),
+                );
+            }
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn add_binary_sensor(
+        &mut self,
+        hass: &Hass,
+        registry: &ha_registry::Registry,
+        spec: EntitySpec<'_>,
+        key: String,
+        device_class: Option<&'static str>,
+        kind: BinSensorValue,
+    ) {
+        let dev = spec.device.clone();
+        let row = register_entity(hass, registry, &self.entry_id, self.pref_disable_new, spec);
+        if row.disabled_by.is_some() {
+            return;
+        }
+        let Ok(eid) = EntityId::parse(&row.entity_id) else {
+            return;
+        };
+        self.binary_sensors.push(BinarySensorEntity {
+            entity_id: eid.clone(),
+            key,
+            friendly_name: friendly_name(&dev, &row),
+            device_class,
+            kind,
+        });
+        self.all_ids.push(eid);
+    }
+
+    fn register_sensors(
+        &mut self,
+        hass: &Hass,
+        registry: &ha_registry::Registry,
+        devs: &mut RegisteredDevices,
+        mac: &str,
+        config: &Map<String, Value>,
+        status: &Map<String, Value>,
+    ) {
+        for def in RPC_SENSORS {
+            for key in key_instances(status, def.key, false) {
+                let Some(comp) = status.get(&key).and_then(Value::as_object) else {
+                    continue;
+                };
+                if !comp.contains_key(def.sub_key) {
+                    continue;
+                }
+                // Removal conditions matching HA 2026.6.1
+                if def.id == "rssi" && is_wifi_stations_disabled(config, &key) {
+                    continue;
+                }
+                if def.id == "battery" && comp.get("battery").is_none_or(Value::is_null) {
+                    continue;
+                }
+                if matches!(def.id, "temperature_tc" | "humidity_rh")
+                    && comp
+                        .get("errors")
+                        .and_then(Value::as_array)
+                        .is_some_and(|e| {
+                            e.iter()
+                                .any(|v| v.as_str() == Some("Sensor driver missing from firmware"))
+                        })
+                {
+                    continue;
+                }
+
+                let dev = devs.for_key(
+                    registry,
+                    &self.entry_id,
+                    config,
+                    status,
+                    Some(&key),
+                    def.emeter_phase,
+                );
+                let ch = channel_name(config, status, &key);
+                let (orig_name, translation_key) = match (&ch, def.channel_translation) {
+                    (Some(c), Some(ct)) => (
+                        format!("{c} {}", def.name.to_ascii_lowercase()),
+                        Some(format!("{ct}_with_channel_name")),
+                    ),
+                    _ => (def.name.to_owned(), def.translation_key.map(str::to_owned)),
+                };
+
+                let row = register_entity(
+                    hass,
+                    registry,
+                    &self.entry_id,
+                    self.pref_disable_new,
+                    EntitySpec {
+                        domain: "sensor",
+                        unique_id: format!("{mac}-{key}-{}", def.id),
+                        device: dev.clone(),
+                        original_name: Some(orig_name),
+                        device_class: def.device_class,
+                        entity_category: def.entity_category,
+                        unit: def.unit,
+                        suggested_unit: def.suggested_unit,
+                        precision: def.precision,
+                        disabled_by_default: def.disabled_by_default,
+                        translation_key,
+                        capabilities: None,
+                    },
+                );
+                if row.disabled_by.is_some() {
+                    continue;
+                }
+                let Ok(eid) = EntityId::parse(&row.entity_id) else {
+                    continue;
+                };
+                let effective_unit =
+                    if def.device_class == Some("temperature") && def.unit == Some("°C") {
+                        Some(crate::sensor::state_unit(hass, Some(&row)).to_owned())
+                    } else {
+                        row.unit_of_measurement
+                            .clone()
+                            .or_else(|| def.suggested_unit.or(def.unit).map(str::to_owned))
+                    };
+                self.sensors.push(SensorEntity {
+                    entity_id: eid.clone(),
+                    key,
+                    friendly_name: friendly_name(&dev, &row),
+                    device_class: def.device_class,
+                    state_class: def.state_class,
+                    unit: effective_unit,
+                    options: def.options,
+                    extract: def.extract,
+                    polling: def.polling,
+                });
+                self.all_ids.push(eid);
+            }
+        }
+    }
+
+    /// Write current state of every enabled entity from `status`.
+    pub fn write_all(&self, status: &Map<String, Value>, available: bool) {
+        let hass = self.components.hass();
+        for s in &self.switches {
+            s.write(hass, status, available);
+        }
+        for l in &self.lights {
+            l.write(hass, status, available);
+        }
+        for c in &self.covers {
+            c.write(hass, status, available);
+        }
+        if let Some(b) = &self.reboot {
+            b.write(available, None);
+        }
+        for ev in &self.events {
+            ev.write(hass, available);
+        }
+        for bs in &self.binary_sensors {
+            bs.write(hass, status, available);
+        }
+        for s in &self.sensors {
+            s.write(hass, status, available);
+        }
+    }
+
+    /// Mark all entities unavailable (e.g. WebSocket disconnected).
+    pub fn mark_unavailable(&self) {
+        self.link.set_disconnected();
+        let empty = Map::new();
+        self.write_all(&empty, false);
+    }
+
+    /// Handle incoming `NotifyEvent` entries (`input` button presses -> `event.*`
+    /// entities + `shelly.click` HA event bus event).
+    pub fn handle_events(&mut self, events: &[Value]) {
+        let hass = self.components.hass();
+        for ev in events {
+            let component = ev.get("component").and_then(Value::as_str);
+            if component.is_some_and(|c| c.starts_with("button")) {
+                continue;
+            }
+            let Some(event_type) = ev.get("event").and_then(Value::as_str) else {
+                continue;
+            };
+            if !RPC_INPUT_EVENT_TYPES.contains(&event_type) {
+                continue;
+            }
+            let Some(id) = ev
+                .get("id")
+                .and_then(Value::as_u64)
+                .and_then(|v| u32::try_from(v).ok())
+            else {
+                continue;
+            };
+
+            for ent in &mut self.events {
+                if ent.input_id == id && ent.last.trigger(hass, &ent.types, event_type, None) {
+                    ent.write(hass, true);
+                }
+            }
+
+            let mut data = Map::new();
+            if let Some(dev_id) = &self.main_device_id {
+                data.insert("device_id".into(), json!(dev_id));
+            }
+            data.insert("device".into(), json!(self.hostname));
+            data.insert("channel".into(), json!(id + 1));
+            data.insert("click_type".into(), json!(event_type));
+            data.insert("generation".into(), json!(2));
+            hass.bus().fire(ha_core::Event::new(
+                ha_core::EventKind::Custom {
+                    name: "shelly.click".into(),
+                    data: Value::Object(data),
+                },
+                hass.clock().now(),
+                Context::new(),
+            ));
+        }
+    }
+}
+
+impl Drop for DeviceEntities {
+    fn drop(&mut self) {
+        self.link.set_disconnected();
+        self.clear_components();
+        let hass = self.components.hass();
+        for eid in self.all_ids.drain(..) {
+            hass.remove_state(&eid);
+        }
+    }
+}

@@ -37,6 +37,8 @@ const HANDLERS: &[(&str, bool, bool)] = &[
     // HA has an options flow; `hars` doesn't yet, so it offers none.
     #[cfg(feature = "mqtt")]
     ("mqtt", false, true),
+    // HA has an options flow; `hars` doesn't yet, so it offers none.
+    ("shelly", false, true),
     ("sun", false, true),
     ("switchbot_cloud", false, true),
     ("tplink", false, true),

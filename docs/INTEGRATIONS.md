@@ -27,6 +27,7 @@ using it.
 | [SwitchBot Cloud](#switchbot-cloud) | `switchbot_cloud` | Cloud, polled every 600 s | The UI, or import |
 | [Matter](#matter) | `matter` | Local push from Matter Server | The UI, or import |
 | [MQTT](#mqtt) | `mqtt` | Local, pushed by your broker | The UI, or import |
+| [Shelly](#shelly) | `shelly` | Local, pushed over WebSocket JSON-RPC (Gen2/3/4) | The UI, or import |
 | [Tuya](#tuya) | `tuya` | Cloud, pushed over MQTT | Import only |
 | [Weather](#weather) | `met` | Cloud, fetched about once an hour | Onboarding |
 | [Sun](#sun) | `sun` | None, calculated | On by default |
@@ -43,7 +44,7 @@ An integration reaches hars in one of four ways:
 
 - **The UI.** Open **Settings > Devices & services**, choose **Add
   integration**, and pick the integration. Today the list holds ESPHome,
-  Philips Hue, LIFX, Matter, MQTT and SwitchBot Cloud. Builds with the `tplink` feature also offer TP-Link Smart Home. hars checks what you type before it saves
+  Philips Hue, LIFX, Matter, MQTT, Shelly and SwitchBot Cloud. Builds with the `tplink` feature also offer TP-Link Smart Home. hars checks what you type before it saves
   anything, starts the integration at once, and shows the devices that it
   found. In that last step you can give each device an area, or make a new
   area there, and give it a name. A device that you
@@ -302,6 +303,45 @@ Not yet:
 - SwitchBot webhooks. They need a public URL, and hars has no remote access
   yet. Home Assistant stops its polls of a Bot once a webhook is set. hars
   keeps the polls.
+
+### Shelly
+
+hars speaks the Shelly Gen2/Gen3/Gen4 local RPC protocol directly: a short-lived
+HTTP `GET /shelly` probe followed by a persistent WebSocket JSON-RPC connection
+(`ws://<host>:<port>/rpc`) with optional SHA-256 Digest authentication. Devices
+push state changes (`NotifyStatus`, `NotifyFullStatus`, `NotifyEvent`) with zero
+polling while idle, and hars sends a keepalive ping only after 55 s of silence.
+
+**Adding a device.** In **Settings > Devices & services > Add integration**,
+pick **Shelly** and enter the device's host (or IP address) and port (default
+`80`). If the device has authentication enabled, hars asks for its password.
+You can also import existing `shelly` Gen2/3/4 entries (`version: 1, minor_version: 3`)
+from Home Assistant 2026.6–2026.11. To remove a device, open it and delete its
+entry: hars closes the WebSocket connection and removes its entities without a
+restart.
+
+- **Devices and sub-devices:** the main device and multi-channel/phase
+  sub-devices (matching Home Assistant 2026.6.1's `get_rpc_device_info` naming
+  and model table).
+- **Switches and lights:** relay `switch` entities, relays configured as
+  `appliance_type: light`, dimmers (`light:N`), CCT (`cct:N`), RGB (`rgb:N`),
+  RGBW (`rgbw:N`), and RGB+CCT (`rgbcct:N`) lights with brightness, colour,
+  colour temperature, and transitions.
+- **Covers:** open, close, stop, position (`0`–`100%`), and slat tilt position
+  (with 1 s position polling only while the cover is actively moving).
+- **Buttons and events:** the device restart `button` (restoring its last press
+  timestamp) and momentary `input:N` `event` entities (also firing `shelly.click`
+  events on the bus, restoring last occurrence).
+- **Sensors and binary sensors:** power, energy (Wh converted to kWh with 2
+  decimal places), voltage, current, frequency, temperature (following the
+  install's unit system), humidity, illuminance, battery, signal strength
+  (RSSI), uptime, input state, and device safety/problem binary sensors
+  (`overpower`, `overtemp`, `overvoltage`, `overcurrent`, `cloud`, `restart`).
+
+Not yet: Gen1 CoIoT / HTTP devices, battery-powered sleeping Gen2/3/4 devices
+with outbound WebSocket wakeups, `update`/`climate`/`number`/`select`/`text`/
+`valve` platforms, BLU/BTHome gateways, zeroconf discovery, and reauth/options
+flows.
 
 ### Tuya
 
@@ -630,6 +670,7 @@ New integrations and features:
 |---|---|
 | MQTT, what remains | Other discovery types, remaining climate controls, vacuum area cleaning, discovered device triggers, additional trigger encodings, custom CA uploads in the UI, client certificates, changing the broker's settings from the UI |
 | ESPHome, what remains | `climate`, `media_player` and other entity types; user-defined services/events; Bluetooth proxy; Assist; reauth/reconfigure |
+| Shelly, what remains | Gen1 CoIoT/HTTP devices, sleeping outbound-WS devices, `update`/additional platforms, BLU gateways, zeroconf discovery, reauth/options |
 | Helpers (`input_*`, `template`) | Toggles, numbers, and template entities |
 | To-do lists (`todo`) | Shopping and to-do lists |
 | Text-to-speech | Spoken announcements |
