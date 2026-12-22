@@ -61,9 +61,21 @@ pub fn key_instances(status: &Map<String, Value>, key: &str, all_lights: bool) -
     keys
 }
 
-/// `get_rpc_number_of_channels`.
-pub fn num_channels(status: &Map<String, Value>, component: &str) -> usize {
-    key_instances(status, component, true).len()
+/// `get_rpc_number_of_channels` across both `config` and `status` so a partial
+/// status snapshot omitting one channel never collapses a multi-channel
+/// device's sub-device topology or channel naming onto the main device.
+pub fn num_channels(
+    config: &Map<String, Value>,
+    status: &Map<String, Value>,
+    component: &str,
+) -> usize {
+    let mut keys = key_instances(status, component, true);
+    for k in key_instances(config, component, true) {
+        if !keys.contains(&k) {
+            keys.push(k);
+        }
+    }
+    keys.len()
 }
 
 /// `get_rpc_custom_name`.
@@ -95,7 +107,7 @@ pub fn channel_name(
         ) {
             return Some(custom.to_owned());
         }
-        return (num_channels(status, component) == 1).then(|| custom.to_owned());
+        return (num_channels(config, status, component) == 1).then(|| custom.to_owned());
     }
     if matches!(
         component,
@@ -290,7 +302,7 @@ impl RegisteredDevices {
                 component,
                 "cct" | "light" | "rgb" | "rgbw" | "cover" | "em1" | "switch"
             )
-            && num_channels(status, component) >= 2
+            && num_channels(config, status, component) >= 2
         {
             format!("{}-{norm}", self.mac)
         } else {

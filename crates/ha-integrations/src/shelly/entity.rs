@@ -174,6 +174,7 @@ struct SwitchEntity {
     friendly_name: String,
     link: Arc<Link>,
     is_on: AtomicBool,
+    present: AtomicBool,
     last_written: AtomicU8,
 }
 
@@ -184,6 +185,7 @@ impl SwitchEntity {
         } else {
             None
         };
+        self.present.store(comp.is_some(), Ordering::Release);
         let (code, state) = match comp {
             Some(comp) => {
                 let on = comp.get("output").and_then(Value::as_bool).unwrap_or(false);
@@ -210,7 +212,7 @@ impl Switch for SwitchEntity {
         &self.entity_id
     }
     fn available(&self) -> bool {
-        self.link.is_available()
+        self.link.is_available() && self.present.load(Ordering::Acquire)
     }
     fn is_on(&self) -> bool {
         self.is_on.load(Ordering::Acquire)
@@ -298,6 +300,7 @@ struct LightEntity {
     min_kelvin: i64,
     max_kelvin: i64,
     link: Arc<Link>,
+    present: AtomicBool,
     state: RwLock<LightState>,
 }
 
@@ -364,6 +367,7 @@ impl LightEntity {
 
     fn write(&self, hass: &Hass, status: &Map<String, Value>, available: bool) {
         let effective_avail = available && status.get(&self.key).is_some();
+        self.present.store(effective_avail, Ordering::Release);
         let st = self.compute_state(status);
         *self.state.write() = st.clone();
         let mut a = light::attributes(&self.caps, &st, effective_avail);
@@ -391,7 +395,7 @@ impl Light for LightEntity {
         self.state.read().clone()
     }
     fn available(&self) -> bool {
-        self.link.is_available()
+        self.link.is_available() && self.present.load(Ordering::Acquire)
     }
     fn turn_on(&self, params: Params) -> BoxFuture<'_> {
         let mut rpc = Map::new();
@@ -467,6 +471,7 @@ struct CoverEntity {
     friendly_name: String,
     features: u32,
     link: Arc<Link>,
+    present: AtomicBool,
     snap: RwLock<CoverSnapshot>,
 }
 
@@ -512,6 +517,7 @@ impl CoverEntity {
         }
 
         let effective_avail = available && comp.is_some();
+        self.present.store(effective_avail, Ordering::Release);
         let mut a = Attributes::new();
         if effective_avail {
             let is_closed = raw_state == "closed";
@@ -546,7 +552,7 @@ impl Cover for CoverEntity {
         &self.entity_id
     }
     fn available(&self) -> bool {
-        self.link.is_available()
+        self.link.is_available() && self.present.load(Ordering::Acquire)
     }
     fn supported_features(&self) -> u32 {
         self.features
@@ -2786,6 +2792,7 @@ impl DeviceEntities {
                 friendly_name: friendly_name(&dev, &row),
                 link: self.link.clone(),
                 is_on: AtomicBool::new(false),
+                present: AtomicBool::new(false),
                 last_written: AtomicU8::new(WRITTEN_UNSET),
             });
             self.components.switches().add(ent.clone());
@@ -2884,6 +2891,7 @@ impl DeviceEntities {
                     min_kelvin,
                     max_kelvin,
                     link: self.link.clone(),
+                    present: AtomicBool::new(false),
                     state: RwLock::new(LightState::default()),
                 });
                 self.components.lights().add(ent.clone());
@@ -2970,6 +2978,7 @@ impl DeviceEntities {
                 friendly_name: friendly_name(&dev, &row),
                 features,
                 link: self.link.clone(),
+                present: AtomicBool::new(false),
                 snap: RwLock::new(CoverSnapshot::default()),
             });
             self.components.covers().add(ent.clone());
@@ -3048,7 +3057,7 @@ impl DeviceEntities {
         }
 
         // 5. Input event entities (`input:*` where `type == "button"`)
-        let input_count = num_channels(status, "input");
+        let input_count = num_channels(config, status, "input");
         for key in key_instances(status, "input", false) {
             if !is_momentary_input(config, &key) {
                 remove_shelly_entity(&hass, &registry, "event", &format!("{mac}-{key}"));

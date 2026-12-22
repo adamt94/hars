@@ -639,8 +639,12 @@ impl PendingPolls {
 
     /// Mark `cover_id` as having received a newer state/command so an in-flight
     /// diagnostic `Shelly.GetStatus` reply cannot roll back that cover.
-    fn mark_diagnostic_cover_stale(&mut self, cover_id: u32) {
-        if let Some(poll) = self.diagnostic.as_mut() {
+    /// When `newer_rpc_id` is `Some(id)`, the diagnostic poll is marked stale
+    /// only if it was dispatched earlier (`poll.id < id`).
+    fn mark_diagnostic_cover_stale(&mut self, cover_id: u32, newer_rpc_id: Option<u64>) {
+        if let Some(poll) = self.diagnostic.as_mut()
+            && newer_rpc_id.is_none_or(|id| id > poll.id)
+        {
             poll.mark_cover_stale(cover_id);
         }
     }
@@ -657,7 +661,26 @@ impl PendingPolls {
     fn invalidate_cover(&mut self, cover_id: u32) {
         self.covers.retain(|p| p.cover_id != cover_id);
         self.cover_retries.retain(|r| r.cover_id != cover_id);
-        self.mark_diagnostic_cover_stale(cover_id);
+        self.mark_diagnostic_cover_stale(cover_id, None);
+    }
+
+    /// Drop any in-flight `Cover.GetStatus` polls for covers updated by a newer
+    /// diagnostic `Shelly.GetStatus` (`poll_id`), so an older `Cover.GetStatus`
+    /// reply with the same movement direction cannot roll back a newer position.
+    fn invalidate_older_cover_polls(
+        &mut self,
+        poll_id: u64,
+        updated_covers_mask: u64,
+        updated_covers_all: bool,
+    ) {
+        if !updated_covers_all && updated_covers_mask == 0 {
+            return;
+        }
+        self.covers.retain(|p| {
+            let updated = updated_covers_all
+                || (p.cover_id < 64 && (updated_covers_mask & (1u64 << p.cover_id)) != 0);
+            !(updated && p.id < poll_id)
+        });
     }
 
     /// Zero-allocation invalidation of in-flight cover polls whose cover
@@ -754,8 +777,20 @@ impl PendingPolls {
 }
 
 enum PollOutcome {
-    Done { cover_touched: bool },
+    Done {
+        poll_id: u64,
+        cover_touched: bool,
+        updated_covers_mask: u64,
+        updated_covers_all: bool,
+    },
     RetryAuth(Instant),
+    Error(RpcError),
+}
+
+enum CoverPollOutcome {
+    Updated,
+    Ignored,
+    RetryAuth(CoverAuthRetry),
     Error(RpcError),
 }
 
@@ -769,6 +804,7 @@ fn handle_poll_response(
     poll: PendingPoll,
     frame: Map<String, Value>,
 ) -> PollOutcome {
+    let poll_id = poll.id;
     match rpc::decode_response_with_auth(auth, frame, "Shelly.GetStatus", !poll.retried_auth) {
         ResponseAction::Ok(Value::Object(mut fresh)) => {
             // Strip any `cover:<id>` key that received a newer push, cover poll,
@@ -783,7 +819,18 @@ fn handle_poll_response(
                     None => true,
                 });
             }
-            let cover_touched = fresh.keys().any(|k| k.starts_with("cover:"));
+            let mut cover_touched = false;
+            let mut updated_covers_mask = 0u64;
+            let mut updated_covers_all = false;
+            for k in fresh.keys() {
+                if let Some(id_str) = k.strip_prefix("cover:") {
+                    cover_touched = true;
+                    match id_str.parse::<u32>() {
+                        Ok(cid) if cid < 64 => updated_covers_mask |= 1u64 << cid,
+                        _ => updated_covers_all = true,
+                    }
+                }
+            }
             // Mirror `aioshelly.rpc_device.device.poll`: shallowly replace
             // returned top-level keys (`_status.update`) and refresh polling
             // entities (plus non-stale covers if `cover:*` was returned, so
@@ -795,7 +842,12 @@ fn handle_poll_response(
             if cover_touched {
                 entities.write_covers(status);
             }
-            PollOutcome::Done { cover_touched }
+            PollOutcome::Done {
+                poll_id,
+                cover_touched,
+                updated_covers_mask,
+                updated_covers_all,
+            }
         }
         ResponseAction::Ok(_) => {
             tracing::debug!(
@@ -804,7 +856,10 @@ fn handle_poll_response(
             );
             entities.write_polling(status, false);
             PollOutcome::Done {
+                poll_id,
                 cover_touched: false,
+                updated_covers_mask: 0,
+                updated_covers_all: false,
             }
         }
         ResponseAction::RetryAuth => {
@@ -812,7 +867,10 @@ fn handle_poll_response(
                 tracing::debug!("shelly {}: polling Shelly.GetStatus timed out", cfg.title);
                 entities.write_polling(status, false);
                 PollOutcome::Done {
+                    poll_id,
                     cover_touched: false,
+                    updated_covers_mask: 0,
+                    updated_covers_all: false,
                 }
             } else {
                 PollOutcome::RetryAuth(poll.deadline)
@@ -825,7 +883,10 @@ fn handle_poll_response(
             );
             entities.write_polling(status, false);
             PollOutcome::Done {
+                poll_id,
                 cover_touched: false,
+                updated_covers_mask: 0,
+                updated_covers_all: false,
             }
         }
         ResponseAction::Error(err) => PollOutcome::Error(err),
@@ -840,28 +901,32 @@ fn handle_cover_poll_response(
     entities: &mut DeviceEntities,
     poll: PendingCoverPoll,
     frame: Map<String, Value>,
-) -> Result<Option<CoverAuthRetry>, RpcError> {
+) -> CoverPollOutcome {
     match rpc::decode_response_with_auth(auth, frame, "Cover.GetStatus", !poll.retried_auth) {
         ResponseAction::Ok(Value::Object(cs)) => {
             let key = poll.key.to_string();
-            rpc::merge_component(status, &key, cs)?;
+            if let Err(err) = rpc::merge_component(status, &key, cs) {
+                return CoverPollOutcome::Error(err);
+            }
             entities.write_changed_push(status, std::slice::from_ref(&key));
-            Ok(None)
+            CoverPollOutcome::Updated
         }
-        ResponseAction::Ok(_) | ResponseAction::Error(RpcError::Call { .. }) => Ok(None),
+        ResponseAction::Ok(_) | ResponseAction::Error(RpcError::Call { .. }) => {
+            CoverPollOutcome::Ignored
+        }
         ResponseAction::RetryAuth => {
             if Instant::now() < poll.deadline {
-                Ok(Some(CoverAuthRetry {
+                CoverPollOutcome::RetryAuth(CoverAuthRetry {
                     cover_id: poll.cover_id,
                     key: poll.key,
                     expected_state: poll.expected_state,
                     deadline: poll.deadline,
-                }))
+                })
             } else {
-                Ok(None)
+                CoverPollOutcome::Ignored
             }
         }
-        ResponseAction::Error(err) => Err(err),
+        ResponseAction::Error(err) => CoverPollOutcome::Error(err),
     }
 }
 
@@ -927,7 +992,7 @@ fn apply_notification_with_pending(
         } else {
             for k in changed_keys.iter() {
                 if let Some(cid) = k.strip_prefix("cover:").and_then(|s| s.parse::<u32>().ok()) {
-                    pending.mark_diagnostic_cover_stale(cid);
+                    pending.mark_diagnostic_cover_stale(cid, None);
                 }
             }
         }
@@ -1197,11 +1262,21 @@ async fn run_session(
                                 poll,
                                 frame,
                             ) {
-                                PollOutcome::Done { cover_touched } => {
+                                PollOutcome::Done {
+                                    poll_id,
+                                    cover_touched,
+                                    updated_covers_mask,
+                                    updated_covers_all,
+                                } => {
                                     // Schedule the next 60 s refresh AFTER this
                                     // refresh completes/fails, matching HA.
                                     next_poll = Instant::now() + RPC_SENSORS_POLLING_INTERVAL;
                                     if cover_touched {
+                                        pending.invalidate_older_cover_polls(
+                                            poll_id,
+                                            updated_covers_mask,
+                                            updated_covers_all,
+                                        );
                                         pending.reconcile_covers(status);
                                         cover_schedule_dirty = true;
                                     }
@@ -1222,6 +1297,7 @@ async fn run_session(
                             {
                                 continue;
                             }
+                            let cover_rpc_id = poll.id;
                             let cover_id = poll.cover_id;
                             match handle_cover_poll_response(
                                 client.auth_mut(),
@@ -1230,10 +1306,18 @@ async fn run_session(
                                 poll,
                                 frame,
                             ) {
-                                Ok(Some(retry)) => pending.cover_retries.push(retry),
-                                Ok(None) => pending.mark_diagnostic_cover_stale(cover_id),
-                                Err(RpcError::InvalidAuth) => return true,
-                                Err(_) => return false,
+                                CoverPollOutcome::Updated => {
+                                    pending.mark_diagnostic_cover_stale(
+                                        cover_id,
+                                        Some(cover_rpc_id),
+                                    );
+                                }
+                                CoverPollOutcome::Ignored => {}
+                                CoverPollOutcome::RetryAuth(retry) => {
+                                    pending.cover_retries.push(retry);
+                                }
+                                CoverPollOutcome::Error(RpcError::InvalidAuth) => return true,
+                                CoverPollOutcome::Error(_) => return false,
                             }
                         } else if let Some(idx) =
                             pending.commands.iter().position(|c| c.id == frame_id)

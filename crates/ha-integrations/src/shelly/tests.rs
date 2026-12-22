@@ -3778,7 +3778,9 @@ async fn incomplete_status_snapshot_preserves_imported_entities() {
     let st = Status::new(entries.clone(), "e-incomp");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
     hass.setups_done().await;
-    wait_state_eq(&hass, "switch.lab_plug", "off").await;
+    // With both switch:0 and switch:1 present in `config`, switch:0 stays on its
+    // multi-channel sub-device (`switch.lab_plug_output_0`).
+    wait_state_eq(&hass, "switch.lab_plug_output_0", "off").await;
 
     // 1. Component still present in `config` must be preserved even if `status` omitted it.
     assert!(
@@ -4622,6 +4624,40 @@ async fn partial_reload_omitting_relay_marks_active_overtemp_unavailable() {
     wait_state_eq(&hass, &overtemp_eid, "unavailable").await;
     wait_state_eq(&hass, "switch.lab_plug", "unavailable").await;
 
+    // While switch.lab_plug is unavailable, service calls (including toggle and
+    // turn_on) must skip the unavailable entity and send NO Switch.Set RPC.
+    fake.take_rpcs();
+    hass.call_service(
+        "switch",
+        "toggle",
+        json!({"entity_id": "switch.lab_plug"})
+            .as_object()
+            .unwrap()
+            .clone(),
+        None,
+        false,
+        None,
+    )
+    .await
+    .unwrap();
+    hass.call_service(
+        "switch",
+        "turn_on",
+        json!({"entity_id": "switch.lab_plug"})
+            .as_object()
+            .unwrap()
+            .clone(),
+        None,
+        false,
+        None,
+    )
+    .await
+    .unwrap();
+    assert!(
+        fake.take_rpcs().is_empty(),
+        "unavailable switch must not dispatch Switch.Set on toggle/turn_on"
+    );
+
     // Subsequent NotifyStatus restores switch:0 with active overtemp + output=true:
     // both the protection sensor AND the switch recover, and switch.turn_off works.
     let mut restored = Map::new();
@@ -4787,6 +4823,307 @@ async fn delayed_diagnostic_poll_does_not_roll_back_newer_cover_state() {
         fake.take_rpcs().is_empty(),
         "delayed diagnostic Shelly.GetStatus must not restart Cover.GetStatus polling"
     );
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn partial_reload_on_two_channel_device_preserves_sub_device_associations() {
+    let info = json!({
+        "name": "Dual Relay",
+        "id": "shellyplus2pm-aa11bb22dd05",
+        "mac": "AA11BB22DD05",
+        "model": "SNSW-102P16EU",
+        "gen": 2,
+        "fw_id": "20241011-114455/1.4.4-g6d2a586",
+        "ver": "1.4.4",
+        "auth_en": false,
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let config = json!({
+        "sys": {"device": {"name": "Dual Relay", "mac": "AA11BB22DD05"}},
+        "switch:0": {"id": 0, "name": "Left Lamp", "in_mode": "detached"},
+        "switch:1": {"id": 1, "name": "Right Lamp", "in_mode": "detached"},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let status = json!({
+        "sys": {"mac": "AA11BB22DD05", "restart_required": false},
+        "switch:0": {"id": 0, "output": false, "apower": 0.0, "voltage": 230.0, "current": 0.0, "aenergy": {"total": 10.0}},
+        "switch:1": {"id": 1, "output": true, "apower": 15.0, "voltage": 230.0, "current": 0.07, "aenergy": {"total": 20.0}},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-2chrel-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
+    let entry = make_test_entry("e-2chrel", "Dual Relay", "AA11BB22DD05", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-2chrel");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+
+    let sw0_before = registry
+        .entity_by_unique_id("switch", DOMAIN, "AA11BB22DD05-switch:0")
+        .expect("switch:0 registered");
+    let sw1_before = registry
+        .entity_by_unique_id("switch", DOMAIN, "AA11BB22DD05-switch:1")
+        .expect("switch:1 registered");
+    assert_ne!(
+        sw0_before.device_id, sw1_before.device_id,
+        "two-channel Shelly must place switch:0 and switch:1 on distinct sub-devices"
+    );
+    wait_state_eq(&hass, &sw0_before.entity_id, "off").await;
+    wait_state_eq(&hass, &sw1_before.entity_id, "on").await;
+
+    // Partial reload omits `switch:1` from status while retaining both channels in config.
+    fake.state.lock().status.remove("switch:1");
+    fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
+    tokio::time::advance(Duration::from_millis(50)).await;
+    for _ in 0..20 {
+        tokio::task::yield_now().await;
+    }
+    tokio::time::advance(Duration::from_secs(61)).await;
+    wait_state_eq(&hass, &sw1_before.entity_id, "unavailable").await;
+
+    let sw0_after = registry
+        .entity_by_unique_id("switch", DOMAIN, "AA11BB22DD05-switch:0")
+        .expect("switch:0 must remain registered");
+    let sw1_after = registry
+        .entity_by_unique_id("switch", DOMAIN, "AA11BB22DD05-switch:1")
+        .expect("switch:1 must remain registered");
+    assert_eq!(
+        sw0_after.device_id, sw0_before.device_id,
+        "switch:0 must stay on its sub-device when switch:1 is transiently absent from status"
+    );
+    assert_eq!(
+        sw1_after.device_id, sw1_before.device_id,
+        "switch:1 must keep its sub-device association across partial reload"
+    );
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn overlapping_cover_and_diagnostic_polls_respect_request_order_and_error_fallback() {
+    let info = json!({
+        "name": "Blinds",
+        "id": "shellyplus2pm-aa11bb22dd06",
+        "mac": "AA11BB22DD06",
+        "model": "SNSW-102P16EU",
+        "gen": 2,
+        "fw_id": "20241011-114455/1.4.4-g6d2a586",
+        "ver": "1.4.4",
+        "auth_en": false,
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let config = json!({
+        "sys": {"device": {"name": "Blinds", "mac": "AA11BB22DD06"}},
+        "cover:0": {"id": 0, "name": null},
+        "wifi": {"sta": {"enable": true}},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let status = json!({
+        "sys": {"mac": "AA11BB22DD06"},
+        "wifi": {"sta_ip": "127.0.0.1", "status": "got ip", "rssi": -55},
+        "cover:0": {"id": 0, "state": "open", "pos_control": true, "current_pos": 20},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-ovlp-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    registry.get_or_create_entity(
+        "sensor",
+        DOMAIN,
+        "AA11BB22DD06-wifi-rssi",
+        None,
+        ha_registry::EntityPatch {
+            config_entry_id: Some(Some("e-ovlp".into())),
+            original_name: Some(Some("Signal strength".into())),
+            has_entity_name: Some(true),
+            ..Default::default()
+        },
+    );
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
+    let entry = make_test_entry("e-ovlp", "Blinds", "AA11BB22DD06", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-ovlp");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+    wait_state_eq(&hass, "cover.blinds", "open").await;
+    let rssi_eid = registry
+        .entity_by_unique_id("sensor", DOMAIN, "AA11BB22DD06-wifi-rssi")
+        .unwrap()
+        .entity_id
+        .clone();
+    wait_state_eq(&hass, &rssi_eid, "-55").await;
+
+    // Advance past 55 s ping/pong to t=59 s.
+    tokio::time::advance(Duration::from_secs(56)).await;
+    for _ in 0..100 {
+        if fake.state.lock().pong_sent_count >= 1 {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    tokio::time::advance(Duration::from_secs(3)).await;
+
+    // Part A: Start opening at t=59 s with Cover.GetStatus reply withheld (older id).
+    // Then at t=60 s, newer Shelly.GetStatus replies FIRST with `opening` at 40%.
+    // When the older Cover.GetStatus reply (`opening` at 25%) arrives afterward,
+    // position MUST stay at 40% (never roll back to 25%).
+    fake.state.lock().drop_cover_get_status_reply = true;
+    let mut opening = Map::new();
+    opening.insert(
+        "cover:0".into(),
+        json!({"state": "opening", "current_pos": 25}),
+    );
+    fake.push_notify_status(opening);
+    wait_state_eq(&hass, "cover.blinds", "opening").await;
+    for _ in 0..50 {
+        if fake.state.lock().last_dropped_cover_poll_id.is_some() {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    let old_cover_poll_id = fake.state.lock().last_dropped_cover_poll_id.unwrap();
+
+    {
+        let mut s = fake.state.lock();
+        s.status["cover:0"]["state"] = json!("opening");
+        s.status["cover:0"]["current_pos"] = json!(40);
+        s.status["wifi"]["rssi"] = json!(-61);
+    }
+    tokio::time::advance(Duration::from_secs(1)).await;
+    wait_state_eq(&hass, &rssi_eid, "-61").await;
+    assert_eq!(
+        hass.states()
+            .get(&ha_core::EntityId::parse("cover.blinds").unwrap())
+            .unwrap()
+            .attributes
+            .get("current_position"),
+        Some(&json!(40))
+    );
+
+    // Release older Cover.GetStatus reply (`opening` at 25%): must be ignored!
+    fake.push_raw_text(
+        json!({
+            "id": old_cover_poll_id,
+            "src": "shellyplus2pm-aa11bb22dd06",
+            "dst": "hars-shelly",
+            "result": {"id": 0, "state": "opening", "pos_control": true, "current_pos": 25},
+        })
+        .to_string(),
+    );
+    for _ in 0..40 {
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(
+        hass.states()
+            .get(&ha_core::EntityId::parse("cover.blinds").unwrap())
+            .unwrap()
+            .attributes
+            .get("current_position"),
+        Some(&json!(40)),
+        "older Cover.GetStatus reply with same direction must not roll back newer diagnostic position"
+    );
+
+    // Part B: While a newer Shelly.GetStatus poll is held in flight, a Cover.GetStatus
+    // fails with an RPC error (-104). That failed cover poll MUST NOT mark the
+    // diagnostic reply stale; when Shelly.GetStatus arrives with `closed`, cover.blinds
+    // updates to `closed` and polling stops.
+    fake.state.lock().drop_get_status_reply = true;
+    fake.state.lock().last_dropped_poll_id = None;
+    fake.state.lock().last_dropped_cover_poll_id = None;
+    tokio::time::advance(Duration::from_secs(55)).await;
+    for _ in 0..100 {
+        if fake.state.lock().pong_sent_count >= 2 {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    tokio::time::advance(Duration::from_secs(5)).await;
+    for _ in 0..50 {
+        if fake.state.lock().last_dropped_poll_id.is_some() {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    let diag_poll_id = fake.state.lock().last_dropped_poll_id.unwrap();
+
+    // Ensure a Cover.GetStatus fires while diag_poll_id is in flight, then fail it with RPC error -104.
+    // Step past any previously-pending cover poll timeout (10 s) and its 1 s cooldown so a fresh
+    // Cover.GetStatus (with id > diag_poll_id) is sent while diag_poll_id is still open.
+    fake.state.lock().last_dropped_cover_poll_id = None;
+    tokio::time::advance(Duration::from_secs(10)).await;
+    for _ in 0..30 {
+        tokio::task::yield_now().await;
+    }
+    tokio::time::advance(Duration::from_secs(2)).await;
+    for _ in 0..50 {
+        if fake.state.lock().last_dropped_cover_poll_id.is_some() {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    let failed_cover_poll_id = fake.state.lock().last_dropped_cover_poll_id.unwrap();
+    assert!(
+        failed_cover_poll_id > diag_poll_id,
+        "expected failed Cover.GetStatus ({failed_cover_poll_id}) to be newer than diagnostic poll ({diag_poll_id})"
+    );
+    fake.push_raw_text(
+        json!({
+            "id": failed_cover_poll_id,
+            "src": "shellyplus2pm-aa11bb22dd06",
+            "dst": "hars-shelly",
+            "error": {"code": -104, "message": "temporary cover status error"},
+        })
+        .to_string(),
+    );
+    for _ in 0..30 {
+        tokio::task::yield_now().await;
+    }
+
+    // Now deliver the in-flight Shelly.GetStatus reply reporting `closed`: it must NOT
+    // have been suppressed by the failed Cover.GetStatus!
+    fake.push_raw_text(
+        json!({
+            "id": diag_poll_id,
+            "src": "shellyplus2pm-aa11bb22dd06",
+            "dst": "hars-shelly",
+            "result": {
+                "sys": {"mac": "AA11BB22DD06"},
+                "wifi": {"sta_ip": "127.0.0.1", "status": "got ip", "rssi": -65},
+                "cover:0": {"id": 0, "state": "closed", "pos_control": true, "current_pos": 0},
+            }
+        })
+        .to_string(),
+    );
+    wait_state_eq(&hass, &rssi_eid, "-65").await;
+    wait_state_eq(&hass, "cover.blinds", "closed").await;
 
     task.abort();
     let _ = task.await;
