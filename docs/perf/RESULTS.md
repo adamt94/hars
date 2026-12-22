@@ -1165,7 +1165,10 @@ of `ha-integrations`.
 
 While connected and idle, each entry's task sleeps until the next WebSocket
 frame, service command, or 55 s keepalive ping deadline (zero polling while
-idle; 1 s cover position polling runs only while a cover is actively moving).
+idle with default-enabled entities; optional disabled-by-default diagnostic
+sensors poll `Shelly.GetStatus` every 60 s when enabled unless
+`pref_disable_polling` is set, and 1 s cover position polling runs only while
+a cover is actively moving).
 Indicative numbers on macOS (this host's Docker VM has 972 MiB and OOMs
 during the Linux release compile; CI's Docker job runs the Linux
 `PERF_GATE=1` check on the PR; 15 s warm-up, then a 60 s quiet window,

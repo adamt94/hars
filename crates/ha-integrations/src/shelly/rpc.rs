@@ -7,7 +7,7 @@ use futures_util::{SinkExt, StreamExt};
 use rand::RngCore;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
-use std::collections::VecDeque;
+use std::fmt;
 use std::net::IpAddr;
 use std::time::Duration;
 use tokio::net::TcpStream;
@@ -23,6 +23,17 @@ pub const DEVICE_IO_TIMEOUT: Duration = Duration::from_secs(10);
 pub const DEVICE_INIT_TIMEOUT: Duration = Duration::from_secs(30);
 /// `aioshelly.const.WS_HEARTBEAT`.
 pub const WS_HEARTBEAT: Duration = Duration::from_secs(55);
+/// Maximum time to wait for a WebSocket pong after sending a keepalive ping.
+pub const WS_PONG_TIMEOUT: Duration = DEVICE_IO_TIMEOUT;
+
+/// Maximum WebSocket frame/message size accepted from a Shelly device (1 MiB).
+const MAX_WS_MESSAGE_BYTES: usize = 1 << 20;
+/// Maximum top-level component keys retained in the session status map.
+pub const MAX_STATUS_KEYS: usize = 256;
+/// Maximum keys retained in any nested status object.
+const MAX_OBJECT_KEYS: usize = 128;
+/// Maximum JSON nesting depth accepted in status objects.
+const MAX_STATUS_DEPTH: usize = 16;
 
 const CLIENT_SRC: &str = "hars-shelly";
 
@@ -37,8 +48,10 @@ pub enum RpcError {
     InvalidAuth,
     #[error("MAC address mismatch: expected {expected}, got {actual}")]
     MacMismatch { expected: String, actual: String },
-    #[error("RPC error {code}: {message}")]
-    Call { code: i64, message: String },
+    #[error("RPC {method} error {code}")]
+    Call { method: String, code: i64 },
+    #[error("device status exceeded size limit")]
+    StatusLimit,
 }
 
 /// Format a host for use in a URL (`[v6]` for IPv6, verbatim otherwise),
@@ -118,21 +131,85 @@ pub fn info_auth(info: &Map<String, Value>) -> bool {
             .unwrap_or(false)
 }
 
-/// Deep-merge `source` into `dest`, matching `aioshelly.rpc_device.device.mergedicts`.
-pub fn merge_dicts(dest: &mut Map<String, Value>, source: Map<String, Value>) {
+/// Validate that a status map stays within bounded key counts and nesting depth.
+pub fn validate_status_bounds(map: &Map<String, Value>) -> Result<(), RpcError> {
+    validate_map_bounds(map, 0, MAX_STATUS_KEYS)
+}
+
+fn validate_map_bounds(
+    map: &Map<String, Value>,
+    depth: usize,
+    max_keys: usize,
+) -> Result<(), RpcError> {
+    if depth >= MAX_STATUS_DEPTH || map.len() > max_keys {
+        return Err(RpcError::StatusLimit);
+    }
+    for v in map.values() {
+        validate_value_bounds(v, depth + 1)?;
+    }
+    Ok(())
+}
+
+fn validate_value_bounds(v: &Value, depth: usize) -> Result<(), RpcError> {
+    if depth >= MAX_STATUS_DEPTH {
+        return Err(RpcError::StatusLimit);
+    }
+    match v {
+        Value::Object(m) => validate_map_bounds(m, depth, MAX_OBJECT_KEYS),
+        Value::Array(arr) => {
+            if arr.len() > MAX_OBJECT_KEYS {
+                return Err(RpcError::StatusLimit);
+            }
+            for item in arr {
+                validate_value_bounds(item, depth + 1)?;
+            }
+            Ok(())
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Deep-merge `source` into `dest` (`aioshelly.rpc_device.device.mergedicts`),
+/// rejecting unbounded key growth or excessive nesting depth.
+pub fn merge_dicts(
+    dest: &mut Map<String, Value>,
+    source: Map<String, Value>,
+) -> Result<(), RpcError> {
+    merge_dicts_inner(dest, source, 0, MAX_STATUS_KEYS)
+}
+
+fn merge_dicts_inner(
+    dest: &mut Map<String, Value>,
+    source: Map<String, Value>,
+    depth: usize,
+    max_keys: usize,
+) -> Result<(), RpcError> {
+    if depth >= MAX_STATUS_DEPTH {
+        return Err(RpcError::StatusLimit);
+    }
     for (k, v) in source {
+        validate_value_bounds(&v, depth + 1)?;
         match (dest.get_mut(&k), v) {
-            (Some(Value::Object(target)), Value::Object(src)) => merge_dicts(target, src),
+            (Some(Value::Object(target)), Value::Object(src)) => {
+                merge_dicts_inner(target, src, depth + 1, MAX_OBJECT_KEYS)?;
+            }
             (Some(slot @ Value::Null), Value::Object(src)) => {
                 let mut target = Map::new();
-                merge_dicts(&mut target, src);
+                merge_dicts_inner(&mut target, src, depth + 1, MAX_OBJECT_KEYS)?;
                 *slot = Value::Object(target);
             }
-            (_, v) => {
+            (Some(slot), v) => {
+                *slot = v;
+            }
+            (None, v) => {
+                if dest.len() >= max_keys {
+                    return Err(RpcError::StatusLimit);
+                }
                 dest.insert(k, v);
             }
         }
     }
+    Ok(())
 }
 
 fn sha256_hex(s: &str) -> String {
@@ -149,13 +226,25 @@ fn sha256_hex(s: &str) -> String {
 const HA2_HEX: &str = "6370ec69915103833b5222b368555393393f098bfbfbb59f47e0590af135f062";
 
 /// Shelly Gen2/3/4 SHA-256 Digest auth state (`aioshelly.rpc_device.wsrpc.AuthData`).
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct AuthData {
     realm: String,
     username: String,
     ha1: String,
     nonce: Option<Value>,
     nc: u64,
+}
+
+impl fmt::Debug for AuthData {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("AuthData")
+            .field("realm", &self.realm)
+            .field("username", &self.username)
+            .field("ha1", &"[REDACTED]")
+            .field("has_nonce", &self.nonce.is_some())
+            .field("nc", &self.nc)
+            .finish()
+    }
 }
 
 impl AuthData {
@@ -236,7 +325,14 @@ pub enum Notification {
     Event(Vec<Value>),
 }
 
-/// Snapshot obtained during `WsRpc::connect_and_init`.
+/// Incoming event from the WebSocket reader loop.
+#[derive(Debug)]
+pub enum WsEvent {
+    Notification(Notification),
+    Pong,
+}
+
+/// Snapshot obtained during `WsRpc::connect_and_init` or a live config reload.
 #[derive(Debug, Clone)]
 pub struct InitSnapshot {
     pub info: Map<String, Value>,
@@ -314,7 +410,6 @@ pub struct WsRpc {
     auth: Option<AuthData>,
     dst: Option<String>,
     next_id: u64,
-    queued: VecDeque<Notification>,
 }
 
 impl WsRpc {
@@ -339,8 +434,8 @@ impl WsRpc {
             let cfg = WebSocketConfig::default()
                 .read_buffer_size(8192)
                 .write_buffer_size(0)
-                .max_message_size(Some(8 << 20))
-                .max_frame_size(Some(8 << 20));
+                .max_message_size(Some(MAX_WS_MESSAGE_BYTES))
+                .max_frame_size(Some(MAX_WS_MESSAGE_BYTES));
             let url = format!("ws://{}:{port}/rpc", format_host(&host));
             let (ws, _) = tokio_tungstenite::client_async_with_config(&url, stream, Some(cfg))
                 .await
@@ -355,16 +450,16 @@ impl WsRpc {
             auth: None,
             dst: None,
             next_id: 0,
-            queued: VecDeque::new(),
         };
 
         let info_val = client
             .call("Shelly.GetDeviceInfo", None, DEVICE_INIT_TIMEOUT)
             .await?;
-        let info = info_val
-            .as_object()
-            .cloned()
-            .ok_or_else(|| RpcError::Connect("GetDeviceInfo did not return object".into()))?;
+        let Value::Object(info) = info_val else {
+            return Err(RpcError::Connect(
+                "GetDeviceInfo did not return object".into(),
+            ));
+        };
 
         let mac = info
             .get("mac")
@@ -393,18 +488,19 @@ impl WsRpc {
             client.auth = Some(AuthData::new(realm, u, p));
         }
 
-        let config = client
+        let Value::Object(config) = client
             .call("Shelly.GetConfig", None, DEVICE_INIT_TIMEOUT)
             .await?
-            .as_object()
-            .cloned()
-            .ok_or_else(|| RpcError::Connect("GetConfig did not return object".into()))?;
-        let status = client
+        else {
+            return Err(RpcError::Connect("GetConfig did not return object".into()));
+        };
+        let Value::Object(status) = client
             .call("Shelly.GetStatus", None, DEVICE_INIT_TIMEOUT)
             .await?
-            .as_object()
-            .cloned()
-            .ok_or_else(|| RpcError::Connect("GetStatus did not return object".into()))?;
+        else {
+            return Err(RpcError::Connect("GetStatus did not return object".into()));
+        };
+        validate_status_bounds(&status)?;
 
         Ok((
             client,
@@ -416,24 +512,47 @@ impl WsRpc {
         ))
     }
 
-    /// Call an RPC method, retrying once on a `401` digest challenge if
-    /// credentials are configured.
+    /// Call an RPC method, discarding interleaved push notifications (used during
+    /// initial handshake before entities exist).
     pub async fn call(
         &mut self,
         method: &str,
         params: Option<Value>,
         limit: Duration,
     ) -> Result<Value, RpcError> {
-        self.call_inner(method, params, limit, true).await
+        self.call_with(method, params, limit, |_| Ok(())).await
     }
 
-    async fn call_inner(
+    /// Call an RPC method, retrying once on a `401` digest challenge if
+    /// credentials are configured. Any push notifications arriving before the
+    /// RPC reply are delivered immediately to `on_notif` in receive order so
+    /// nothing is queued in memory and newer replies are never rolled back by
+    /// earlier deltas.
+    pub async fn call_with<F>(
+        &mut self,
+        method: &str,
+        params: Option<Value>,
+        limit: Duration,
+        mut on_notif: F,
+    ) -> Result<Value, RpcError>
+    where
+        F: FnMut(Notification) -> Result<(), RpcError>,
+    {
+        self.call_inner(method, params, limit, true, &mut on_notif)
+            .await
+    }
+
+    async fn call_inner<F>(
         &mut self,
         method: &str,
         params: Option<Value>,
         limit: Duration,
         allow_auth_retry: bool,
-    ) -> Result<Value, RpcError> {
+        on_notif: &mut F,
+    ) -> Result<Value, RpcError>
+    where
+        F: FnMut(Notification) -> Result<(), RpcError>,
+    {
         self.next_id += 1;
         let id = self.next_id;
         let mut frame = Map::new();
@@ -453,73 +572,78 @@ impl WsRpc {
         let encoded = serde_json::to_string(&Value::Object(frame))
             .map_err(|e| RpcError::Connect(e.to_string()))?;
 
-        let response = timeout(limit, async {
+        let mut response = timeout(limit, async {
             self.ws
                 .send(Message::text(encoded))
                 .await
                 .map_err(|e| RpcError::Connect(e.to_string()))?;
             loop {
-                let frame = self.read_frame().await?;
-                if let Some(notif) = self.classify_frame(&frame) {
-                    self.queued.push_back(notif);
-                    continue;
-                }
-                if frame.get("id").and_then(Value::as_u64) == Some(id) {
-                    return Ok::<_, RpcError>(frame);
+                match self.read_raw().await? {
+                    RawFrame::Pong => {}
+                    RawFrame::Json(obj) => match self.classify_frame(obj) {
+                        Ok(notif) => on_notif(notif)?,
+                        Err(frame) => {
+                            if frame.get("id").and_then(Value::as_u64) == Some(id) {
+                                return Ok::<_, RpcError>(frame);
+                            }
+                        }
+                    },
                 }
             }
         })
         .await
         .map_err(|_| RpcError::Connect(format!("RPC {method} timed out")))??;
 
-        if let Some(result) = response.get("result") {
-            return Ok(result.clone());
+        if let Some(result) = response.remove("result") {
+            return Ok(result);
         }
-        let Some(err) = response.get("error").and_then(Value::as_object) else {
+        let Some(Value::Object(err)) = response.remove("error") else {
             return Err(RpcError::Call {
+                method: method.to_owned(),
                 code: 0,
-                message: "bad response".into(),
             });
         };
         let code = err.get("code").and_then(Value::as_i64).unwrap_or(0);
-        let msg = err
-            .get("message")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_owned();
         if code == 401 {
             if allow_auth_retry
                 && let Some(auth) = &mut self.auth
-                && let Ok(Value::Object(challenge)) = serde_json::from_str::<Value>(&msg)
+                && let Some(msg) = err.get("message").and_then(Value::as_str)
+                && let Ok(Value::Object(challenge)) = serde_json::from_str::<Value>(msg)
             {
                 auth.update_challenge(&challenge)?;
-                return Box::pin(self.call_inner(method, params, limit, false)).await;
+                return Box::pin(self.call_inner(method, params, limit, false, on_notif)).await;
             }
             return Err(RpcError::InvalidAuth);
         }
-        Err(RpcError::Call { code, message: msg })
+        Err(RpcError::Call {
+            method: method.to_owned(),
+            code,
+        })
     }
 
-    /// Receive the next push notification (draining any that arrived while
-    /// awaiting an RPC reply first).
-    pub async fn next_notification(&mut self) -> Result<Notification, RpcError> {
-        if let Some(n) = self.queued.pop_front() {
-            return Ok(n);
-        }
+    /// Receive the next push notification or WebSocket pong frame.
+    pub async fn next_event(&mut self) -> Result<WsEvent, RpcError> {
         loop {
-            let frame = self.read_frame().await?;
-            if let Some(notif) = self.classify_frame(&frame) {
-                return Ok(notif);
+            match self.read_raw().await? {
+                RawFrame::Pong => return Ok(WsEvent::Pong),
+                RawFrame::Json(obj) => {
+                    if let Ok(notif) = self.classify_frame(obj) {
+                        return Ok(WsEvent::Notification(notif));
+                    }
+                }
             }
         }
     }
 
-    /// Send a WebSocket ping frame (keepalive).
+    /// Send a WebSocket ping frame (keepalive), bounded by `DEVICE_IO_TIMEOUT`.
     pub async fn send_ping(&mut self) -> Result<(), RpcError> {
-        self.ws
-            .send(Message::Ping(Vec::new().into()))
-            .await
-            .map_err(|e| RpcError::Connect(e.to_string()))
+        timeout(
+            DEVICE_IO_TIMEOUT,
+            self.ws.send(Message::Ping(Vec::new().into())),
+        )
+        .await
+        .map_err(|_| RpcError::Connect("keepalive ping timed out".into()))?
+        .map_err(|e| RpcError::Connect(e.to_string()))
     }
 
     /// Gracefully close the WebSocket connection.
@@ -527,43 +651,55 @@ impl WsRpc {
         let _ = timeout(Duration::from_secs(2), self.ws.close(None)).await;
     }
 
-    fn classify_frame(&mut self, frame: &Map<String, Value>) -> Option<Notification> {
-        if let Some(src) = frame.get("src").and_then(Value::as_str) {
+    fn classify_frame(
+        &mut self,
+        mut frame: Map<String, Value>,
+    ) -> Result<Notification, Map<String, Value>> {
+        if let Some(src) = frame.get("src").and_then(Value::as_str)
+            && self.dst.as_deref() != Some(src)
+        {
             self.dst = Some(src.to_owned());
         }
-        let method = frame.get("method").and_then(Value::as_str)?;
         // Peer-initiated RPC call with an `id` is not a notification.
         if frame.get("id").is_some_and(|v| !v.is_null()) {
-            return None;
+            return Err(frame);
         }
-        let params = frame.get("params").and_then(Value::as_object)?;
-        match method {
-            "NotifyFullStatus" => Some(Notification::FullStatus(params.clone())),
-            "NotifyStatus" => Some(Notification::Status(params.clone())),
-            "NotifyEvent" => params
-                .get("events")
-                .and_then(Value::as_array)
-                .map(|ev| Notification::Event(ev.clone())),
-            _ => None,
+        let kind = match frame.get("method").and_then(Value::as_str) {
+            Some("NotifyFullStatus") => 0u8,
+            Some("NotifyStatus") => 1u8,
+            Some("NotifyEvent") => 2u8,
+            _ => return Err(frame),
+        };
+        let Some(Value::Object(mut params)) = frame.remove("params") else {
+            return Err(frame);
+        };
+        match kind {
+            0 => Ok(Notification::FullStatus(params)),
+            1 => Ok(Notification::Status(params)),
+            2 => match params.remove("events") {
+                Some(Value::Array(ev)) => Ok(Notification::Event(ev)),
+                _ => Err(frame),
+            },
+            _ => Err(frame),
         }
     }
 
-    async fn read_frame(&mut self) -> Result<Map<String, Value>, RpcError> {
+    async fn read_raw(&mut self) -> Result<RawFrame, RpcError> {
         loop {
             match self.ws.next().await {
                 Some(Ok(Message::Text(text))) => {
                     if let Ok(Value::Object(obj)) = serde_json::from_str::<Value>(&text) {
-                        return Ok(obj);
+                        return Ok(RawFrame::Json(obj));
                     }
                     tracing::debug!("shelly: ignoring non-object WS JSON frame");
                 }
                 Some(Ok(Message::Ping(_))) => {
-                    self.ws
-                        .flush()
+                    timeout(DEVICE_IO_TIMEOUT, self.ws.flush())
                         .await
+                        .map_err(|_| RpcError::Connect("pong flush timed out".into()))?
                         .map_err(|e| RpcError::Connect(e.to_string()))?;
                 }
-                Some(Ok(Message::Pong(_))) => {}
+                Some(Ok(Message::Pong(_))) => return Ok(RawFrame::Pong),
                 Some(Ok(Message::Close(_))) | None => {
                     return Err(RpcError::Connect("websocket closed".into()));
                 }
@@ -574,14 +710,24 @@ impl WsRpc {
     }
 }
 
+enum RawFrame {
+    Json(Map<String, Value>),
+    Pong,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn digest_auth_matches_aioshelly() {
+    fn digest_auth_matches_aioshelly_and_redacts_debug() {
         assert_eq!(sha256_hex("dummy_method:dummy_uri"), HA2_HEX);
         let mut auth = AuthData::new("shelly1pmg3-aa11bb22cc05", "admin", "secret123");
+        let dbg = format!("{auth:?}");
+        assert!(!dbg.contains("secret123"));
+        assert!(!dbg.contains(&auth.ha1));
+        assert!(dbg.contains("[REDACTED]"));
+
         let ch: Map<String, Value> = serde_json::from_value(json!({
             "auth_type": "digest",
             "nonce": 1700000001,
@@ -598,10 +744,16 @@ mod tests {
         let f2 = auth.build_frame_with_cnonce(&json!(1700000001), "ZmFrZWNub25jZQ==");
         assert_eq!(f2["nc"], 2);
         assert_ne!(f1["response"], f2["response"]);
+
+        let err = RpcError::Call {
+            method: "Switch.Set".into(),
+            code: 500,
+        };
+        assert_eq!(err.to_string(), "RPC Switch.Set error 500");
     }
 
     #[test]
-    fn merge_dicts_deep_merges_and_replaces_null() {
+    fn merge_dicts_deep_merges_replaces_null_and_enforces_limits() {
         let mut dst: Map<String, Value> = serde_json::from_value(json!({
             "switch:0": {"output": true, "apower": 10.0, "aenergy": {"total": 100.0, "minute_ts": 1}},
             "extra": null
@@ -612,11 +764,20 @@ mod tests {
             "extra": {"a": 1}
         }))
         .unwrap();
-        merge_dicts(&mut dst, src);
+        merge_dicts(&mut dst, src).unwrap();
         assert_eq!(dst["switch:0"]["output"], false);
         assert_eq!(dst["switch:0"]["apower"], 10.0);
         assert_eq!(dst["switch:0"]["aenergy"]["total"], 105.0);
         assert_eq!(dst["switch:0"]["aenergy"]["minute_ts"], 1);
         assert_eq!(dst["extra"]["a"], 1);
+
+        let mut flood = Map::new();
+        for i in 0..=MAX_STATUS_KEYS {
+            flood.insert(format!("k{i}"), json!(i));
+        }
+        assert!(matches!(
+            merge_dicts(&mut dst, flood),
+            Err(RpcError::StatusLimit)
+        ));
     }
 }

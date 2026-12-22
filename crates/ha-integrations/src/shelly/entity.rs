@@ -19,8 +19,9 @@ use crate::switch::Switch;
 use ha_core::{Attributes, Context, EntityId, Hass, ServiceError};
 use parking_lot::{Mutex, RwLock};
 use serde_json::{Map, Value, json};
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use tokio::sync::{mpsc, oneshot};
 
 /// `components/shelly/const.py::RPC_INPUTS_EVENTS_TYPES` (sorted).
@@ -156,6 +157,11 @@ pub fn percentage_to_brightness(percentage: f64) -> i64 {
 // Switch entity
 // ---------------------------------------------------------------------------
 
+const WRITTEN_UNSET: u8 = 0;
+const WRITTEN_OFF: u8 = 1;
+const WRITTEN_ON: u8 = 2;
+const WRITTEN_UNAVAILABLE: u8 = 3;
+
 struct SwitchEntity {
     entity_id: EntityId,
     key: String,
@@ -163,23 +169,31 @@ struct SwitchEntity {
     friendly_name: String,
     link: Arc<Link>,
     is_on: AtomicBool,
+    last_written: AtomicU8,
 }
 
 impl SwitchEntity {
     fn write(&self, hass: &Hass, status: &Map<String, Value>, available: bool) {
-        let mut a = Attributes::new();
-        a.insert("friendly_name".into(), json!(self.friendly_name));
-        let state = if available {
+        let (code, state) = if available {
             let on = status
                 .get(&self.key)
                 .and_then(|s| s.get("output"))
                 .and_then(Value::as_bool)
                 .unwrap_or(false);
             self.is_on.store(on, Ordering::Release);
-            if on { "on" } else { "off" }
+            if on {
+                (WRITTEN_ON, "on")
+            } else {
+                (WRITTEN_OFF, "off")
+            }
         } else {
-            "unavailable"
+            (WRITTEN_UNAVAILABLE, "unavailable")
         };
+        if self.last_written.swap(code, Ordering::AcqRel) == code {
+            return;
+        }
+        let mut a = Attributes::new();
+        a.insert("friendly_name".into(), json!(self.friendly_name));
         hass.set_state(self.entity_id.clone(), state, a);
     }
 }
@@ -698,17 +712,13 @@ struct BinarySensorEntity {
     friendly_name: String,
     device_class: Option<&'static str>,
     kind: BinSensorValue,
+    last_written: AtomicU8,
 }
 
 impl BinarySensorEntity {
     fn write(&self, hass: &Hass, status: &Map<String, Value>, available: bool) {
-        let mut a = Attributes::new();
-        if let Some(dc) = self.device_class {
-            a.insert("device_class".into(), json!(dc));
-        }
-        a.insert("friendly_name".into(), json!(self.friendly_name));
-        let state = if !available {
-            "unavailable"
+        let (code, state) = if !available {
+            (WRITTEN_UNAVAILABLE, "unavailable")
         } else {
             let comp = status.get(&self.key);
             let on = match self.kind {
@@ -726,8 +736,20 @@ impl BinarySensorEntity {
                     .and_then(Value::as_array)
                     .is_some_and(|arr| arr.iter().any(|v| v.as_str() == Some(flag))),
             };
-            if on { "on" } else { "off" }
+            if on {
+                (WRITTEN_ON, "on")
+            } else {
+                (WRITTEN_OFF, "off")
+            }
         };
+        if self.last_written.swap(code, Ordering::AcqRel) == code {
+            return;
+        }
+        let mut a = Attributes::new();
+        if let Some(dc) = self.device_class {
+            a.insert("device_class".into(), json!(dc));
+        }
+        a.insert("friendly_name".into(), json!(self.friendly_name));
         hass.set_state(self.entity_id.clone(), state, a);
     }
 }
@@ -741,6 +763,7 @@ enum SensorExtract {
     Number(&'static str),
     Float(&'static str),
     EnergyTotal(&'static str),
+    EnergyDirect(&'static str),
     NestedNumber(&'static str, &'static str),
     Temperature(&'static str, Option<&'static str>),
     Uptime,
@@ -757,6 +780,32 @@ struct SensorEntity {
     options: Option<&'static [&'static str]>,
     extract: SensorExtract,
     polling: bool,
+    last_uptime: Mutex<Option<String>>,
+}
+
+/// Convert a native Shelly energy reading in Wh into any HA `EnergyConverter`
+/// unit (`homeassistant/util/unit_conversion.py::EnergyConverter`).
+fn convert_energy_from_wh(wh: f64, unit: &str) -> f64 {
+    // Ratios relative to kWh (`EnergyConverter._UNIT_CONVERSION`), applied as
+    // `(wh / 1000.0) * ratio` so `Wh -> kWh` matches `wh / 1000.0` exactly.
+    let kwh = wh / 1000.0;
+    match unit {
+        "Wh" => wh,
+        "kWh" => kwh,
+        "mWh" => kwh * 1_000_000.0,
+        "MWh" => kwh * 0.001,
+        "GWh" => kwh * 1e-6,
+        "TWh" => kwh * 1e-9,
+        "J" => kwh * 3_600_000.0,
+        "kJ" => kwh * 3600.0,
+        "MJ" => kwh * 3.6,
+        "GJ" => kwh * 0.0036,
+        "cal" => kwh * 860_420.650_095_602_3,
+        "kcal" => kwh * 860.420_650_095_602_2,
+        "Mcal" => kwh * 0.860_420_650_095_602_2,
+        "Gcal" => kwh * 0.000_860_420_650_095_602_2,
+        _ => wh,
+    }
 }
 
 fn format_json_number(v: &Value, force_float: bool) -> Option<String> {
@@ -773,7 +822,7 @@ fn format_json_number(v: &Value, force_float: bool) -> Option<String> {
 }
 
 impl SensorEntity {
-    fn write(&self, hass: &Hass, status: &Map<String, Value>, available: bool) {
+    fn write(&self, hass: &Hass, status: &Map<String, Value>, available: bool, fresh_uptime: bool) {
         let mut a = Attributes::new();
         if let Some(sc) = self.state_class {
             a.insert("state_class".into(), json!(sc));
@@ -805,12 +854,15 @@ impl SensorEntity {
                     .and_then(|o| o.get("total"))
                     .and_then(Value::as_f64)
                     .map(|wh| {
-                        let converted = match self.unit.as_deref() {
-                            Some("kWh") => wh / 1000.0,
-                            Some("MWh") => wh / 1_000_000.0,
-                            _ => wh,
-                        };
-                        ha_core::py::repr_float(converted)
+                        let unit = self.unit.as_deref().unwrap_or("Wh");
+                        ha_core::py::repr_float(convert_energy_from_wh(wh, unit))
+                    }),
+                SensorExtract::EnergyDirect(sk) => comp
+                    .and_then(|c| c.get(sk))
+                    .and_then(Value::as_f64)
+                    .map(|wh| {
+                        let unit = self.unit.as_deref().unwrap_or("Wh");
+                        ha_core::py::repr_float(convert_energy_from_wh(wh, unit))
                     }),
                 SensorExtract::NestedNumber(sk, inner) => comp
                     .and_then(|c| c.get(sk))
@@ -829,16 +881,24 @@ impl SensorEntity {
                         ha_core::py::repr_float(crate::sensor::from_celsius(c, unit))
                     })
                 }
-                SensorExtract::Uptime => comp
-                    .and_then(|c| c.get("uptime"))
-                    .and_then(Value::as_i64)
-                    .and_then(|secs| {
-                        hass.clock()
-                            .now()
-                            .checked_sub(jiff::SignedDuration::from_secs(secs))
-                            .ok()
-                    })
-                    .map(ha_core::isoformat),
+                SensorExtract::Uptime => {
+                    if fresh_uptime {
+                        let computed = comp
+                            .and_then(|c| c.get("uptime"))
+                            .and_then(Value::as_i64)
+                            .and_then(|secs| {
+                                hass.clock()
+                                    .now()
+                                    .checked_sub(jiff::SignedDuration::from_secs(secs))
+                                    .ok()
+                            })
+                            .map(ha_core::isoformat);
+                        *self.last_uptime.lock() = computed.clone();
+                        computed
+                    } else {
+                        self.last_uptime.lock().clone()
+                    }
+                }
                 SensorExtract::Enum(sk) => comp
                     .and_then(|c| c.get(sk))
                     .and_then(Value::as_str)
@@ -1240,6 +1300,197 @@ const RPC_SENSORS: &[RpcSensorDef] = &[
         extract: SensorExtract::EnergyTotal("aenergy"),
         emeter_phase: None,
     },
+    // Pro 3EM / Pro EM50 energy meters (`emdata` / `em1data`)
+    RpcSensorDef {
+        id: "total_act",
+        key: "emdata",
+        sub_key: "total_act",
+        name: "Energy",
+        channel_translation: None,
+        translation_key: None,
+        device_class: Some("energy"),
+        state_class: Some("total_increasing"),
+        unit: Some("Wh"),
+        suggested_unit: Some("kWh"),
+        precision: Some(2),
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::EnergyDirect("total_act"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "total_act_energy",
+        key: "em1data",
+        sub_key: "total_act_energy",
+        name: "Energy",
+        channel_translation: None,
+        translation_key: None,
+        device_class: Some("energy"),
+        state_class: Some("total_increasing"),
+        unit: Some("Wh"),
+        suggested_unit: Some("kWh"),
+        precision: Some(2),
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::EnergyDirect("total_act_energy"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "a_total_act_energy",
+        key: "emdata",
+        sub_key: "a_total_act_energy",
+        name: "Energy",
+        channel_translation: None,
+        translation_key: None,
+        device_class: Some("energy"),
+        state_class: Some("total_increasing"),
+        unit: Some("Wh"),
+        suggested_unit: Some("kWh"),
+        precision: Some(2),
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::EnergyDirect("a_total_act_energy"),
+        emeter_phase: Some("A"),
+    },
+    RpcSensorDef {
+        id: "b_total_act_energy",
+        key: "emdata",
+        sub_key: "b_total_act_energy",
+        name: "Energy",
+        channel_translation: None,
+        translation_key: None,
+        device_class: Some("energy"),
+        state_class: Some("total_increasing"),
+        unit: Some("Wh"),
+        suggested_unit: Some("kWh"),
+        precision: Some(2),
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::EnergyDirect("b_total_act_energy"),
+        emeter_phase: Some("B"),
+    },
+    RpcSensorDef {
+        id: "c_total_act_energy",
+        key: "emdata",
+        sub_key: "c_total_act_energy",
+        name: "Energy",
+        channel_translation: None,
+        translation_key: None,
+        device_class: Some("energy"),
+        state_class: Some("total_increasing"),
+        unit: Some("Wh"),
+        suggested_unit: Some("kWh"),
+        precision: Some(2),
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::EnergyDirect("c_total_act_energy"),
+        emeter_phase: Some("C"),
+    },
+    RpcSensorDef {
+        id: "total_act_ret",
+        key: "emdata",
+        sub_key: "total_act_ret",
+        name: "Energy returned",
+        channel_translation: None,
+        translation_key: Some("energy_returned"),
+        device_class: Some("energy"),
+        state_class: Some("total_increasing"),
+        unit: Some("Wh"),
+        suggested_unit: Some("kWh"),
+        precision: Some(2),
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::EnergyDirect("total_act_ret"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "total_act_ret_energy",
+        key: "em1data",
+        sub_key: "total_act_ret_energy",
+        name: "Energy returned",
+        channel_translation: None,
+        translation_key: Some("energy_returned"),
+        device_class: Some("energy"),
+        state_class: Some("total_increasing"),
+        unit: Some("Wh"),
+        suggested_unit: Some("kWh"),
+        precision: Some(2),
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::EnergyDirect("total_act_ret_energy"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "a_total_act_ret_energy",
+        key: "emdata",
+        sub_key: "a_total_act_ret_energy",
+        name: "Energy returned",
+        channel_translation: None,
+        translation_key: Some("energy_returned"),
+        device_class: Some("energy"),
+        state_class: Some("total_increasing"),
+        unit: Some("Wh"),
+        suggested_unit: Some("kWh"),
+        precision: Some(2),
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::EnergyDirect("a_total_act_ret_energy"),
+        emeter_phase: Some("A"),
+    },
+    RpcSensorDef {
+        id: "b_total_act_ret_energy",
+        key: "emdata",
+        sub_key: "b_total_act_ret_energy",
+        name: "Energy returned",
+        channel_translation: None,
+        translation_key: Some("energy_returned"),
+        device_class: Some("energy"),
+        state_class: Some("total_increasing"),
+        unit: Some("Wh"),
+        suggested_unit: Some("kWh"),
+        precision: Some(2),
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::EnergyDirect("b_total_act_ret_energy"),
+        emeter_phase: Some("B"),
+    },
+    RpcSensorDef {
+        id: "c_total_act_ret_energy",
+        key: "emdata",
+        sub_key: "c_total_act_ret_energy",
+        name: "Energy returned",
+        channel_translation: None,
+        translation_key: Some("energy_returned"),
+        device_class: Some("energy"),
+        state_class: Some("total_increasing"),
+        unit: Some("Wh"),
+        suggested_unit: Some("kWh"),
+        precision: Some(2),
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::EnergyDirect("c_total_act_ret_energy"),
+        emeter_phase: Some("C"),
+    },
     // Voltage (disabled by default in HA)
     RpcSensorDef {
         id: "voltage",
@@ -1638,6 +1889,7 @@ pub struct DeviceEntities {
     pub link: Arc<Link>,
     main_device_id: Option<String>,
     hostname: String,
+    known_input_ids: HashSet<u32>,
     switches: Vec<Arc<SwitchEntity>>,
     lights: Vec<Arc<LightEntity>>,
     covers: Vec<Arc<CoverEntity>>,
@@ -1662,6 +1914,7 @@ impl DeviceEntities {
             link: Arc::new(Link::new(title)),
             main_device_id: None,
             hostname: String::new(),
+            known_input_ids: HashSet::new(),
             switches: Vec::new(),
             lights: Vec::new(),
             covers: Vec::new(),
@@ -1707,15 +1960,37 @@ impl DeviceEntities {
         self.sensors.clear();
     }
 
-    /// Set up or refresh all devices and entities from an initial RPC snapshot.
+    /// Set up or refresh all devices and entities from an initial RPC snapshot
+    /// or live `config_changed` reload. Preserves live button/event state for
+    /// surviving entities and removes/unregisters retired entities.
     pub fn on_connect(&mut self, host: &str, port: u16, snap: &InitSnapshot) {
+        let mut prev_reboot = self.reboot.take();
+        if let Some(b) = &prev_reboot {
+            self.components.buttons().remove(&b.entity_id);
+        }
+        let mut prev_events: HashMap<EntityId, LastEvent> = self
+            .events
+            .drain(..)
+            .map(|e| (e.entity_id, e.last))
+            .collect();
+        let old_ids: HashSet<EntityId> = self.all_ids.drain(..).collect();
+
         self.clear_components();
-        self.all_ids.clear();
+        self.known_input_ids.clear();
         self.hostname = snap.hostname().to_owned();
         self.link.set_device_name(snap.device_name());
 
         let hass = self.components.hass().clone();
         let Some(registry) = self.components.registry().cloned() else {
+            if let Some(b) = prev_reboot {
+                hass.restore().unregister(&hass, b.entity_id.as_str());
+            }
+            for eid in prev_events.into_keys() {
+                hass.restore().unregister(&hass, eid.as_str());
+            }
+            for eid in old_ids {
+                hass.remove_state(&eid);
+            }
             return;
         };
 
@@ -1724,6 +1999,12 @@ impl DeviceEntities {
         let mac = snap.mac();
         let config = &snap.config;
         let status = &snap.status;
+
+        for key in key_instances(status, "input", false) {
+            if let Some(id) = rpc_key_id(&key) {
+                self.known_input_ids.insert(id);
+            }
+        }
 
         // 1. Relay switches (`switch:*`, excluded if cover mode, light consumption type, or thermostat relay)
         for key in key_instances(status, "switch", false) {
@@ -1772,6 +2053,7 @@ impl DeviceEntities {
                 friendly_name: friendly_name(&dev, &row),
                 link: self.link.clone(),
                 is_on: AtomicBool::new(false),
+                last_written: AtomicU8::new(WRITTEN_UNSET),
             });
             self.components.switches().add(ent.clone());
             self.switches.push(ent);
@@ -1948,18 +2230,30 @@ impl DeviceEntities {
             if row.disabled_by.is_none()
                 && let Ok(eid) = EntityId::parse(&row.entity_id)
             {
-                let restored = button::restore(&hass, &eid);
+                let live_press = prev_reboot
+                    .take_if(|b| b.entity_id == eid)
+                    .map(|b| b.last_press.lock().clone());
+                let last_press = match live_press {
+                    Some(lp) => {
+                        hass.restore().register(eid.as_str(), None);
+                        lp
+                    }
+                    None => button::restore(&hass, &eid),
+                };
                 let btn = Arc::new(RebootButton {
                     entity_id: eid.clone(),
                     friendly_name: friendly_name(&dev, &row),
                     hass: hass.clone(),
                     link: self.link.clone(),
-                    last_press: Mutex::new(restored),
+                    last_press: Mutex::new(last_press),
                 });
                 self.components.buttons().add(btn.clone());
                 self.reboot = Some(btn);
                 self.all_ids.push(eid);
             }
+        }
+        if let Some(old_btn) = prev_reboot {
+            hass.restore().unregister(&hass, old_btn.entity_id.as_str());
         }
 
         // 5. Input event entities (`input:*` where `type == "button"`)
@@ -2009,7 +2303,9 @@ impl DeviceEntities {
             let Ok(eid) = EntityId::parse(&row.entity_id) else {
                 continue;
             };
-            let last = LastEvent::register(&hass, &eid);
+            let last = prev_events
+                .remove(&eid)
+                .unwrap_or_else(|| LastEvent::register(&hass, &eid));
             self.events.push(InputEventEntity {
                 entity_id: eid.clone(),
                 input_id,
@@ -2019,12 +2315,25 @@ impl DeviceEntities {
             });
             self.all_ids.push(eid);
         }
+        for retired_eid in prev_events.into_keys() {
+            hass.restore().unregister(&hass, retired_eid.as_str());
+        }
 
         // 6. Binary sensors
         self.register_binary_sensors(&hass, &registry, &mut devs, mac, config, status);
 
         // 7. Sensors
         self.register_sensors(&hass, &registry, &mut devs, mac, config, status);
+
+        // Remove state machine entries for any entities retired on reconnect/reload.
+        if !old_ids.is_empty() {
+            let new_ids: HashSet<&EntityId> = self.all_ids.iter().collect();
+            for retired in old_ids {
+                if !new_ids.contains(&retired) {
+                    hass.remove_state(&retired);
+                }
+            }
+        }
 
         self.write_all(status, true);
     }
@@ -2338,6 +2647,7 @@ impl DeviceEntities {
             friendly_name: friendly_name(&dev, &row),
             device_class,
             kind,
+            last_written: AtomicU8::new(WRITTEN_UNSET),
         });
         self.all_ids.push(eid);
     }
@@ -2439,6 +2749,7 @@ impl DeviceEntities {
                     options: def.options,
                     extract: def.extract,
                     polling: def.polling,
+                    last_uptime: Mutex::new(None),
                 });
                 self.all_ids.push(eid);
             }
@@ -2467,7 +2778,65 @@ impl DeviceEntities {
             bs.write(hass, status, available);
         }
         for s in &self.sensors {
-            s.write(hass, status, available);
+            s.write(hass, status, available, available);
+        }
+    }
+
+    /// Write only entities backed by component keys present in a `NotifyStatus`
+    /// delta. Avoids rebuilding attributes for unchanged entities and avoids
+    /// recalculating `uptime` boot timestamps from stale uptime values.
+    pub fn write_changed(
+        &self,
+        status: &Map<String, Value>,
+        changed_keys: &[String],
+        uptime_changed: bool,
+    ) {
+        if changed_keys.is_empty() {
+            return;
+        }
+        let hass = self.components.hass();
+        let has_key = |k: &str| changed_keys.iter().any(|c| c == k);
+        for s in &self.switches {
+            if has_key(&s.key) {
+                s.write(hass, status, true);
+            }
+        }
+        for l in &self.lights {
+            if has_key(&l.key) {
+                l.write(hass, status, true);
+            }
+        }
+        for c in &self.covers {
+            if has_key(&c.key) {
+                c.write(hass, status, true);
+            }
+        }
+        for bs in &self.binary_sensors {
+            if has_key(&bs.key) {
+                bs.write(hass, status, true);
+            }
+        }
+        for s in &self.sensors {
+            if !has_key(&s.key) {
+                continue;
+            }
+            if matches!(s.extract, SensorExtract::Uptime) && !uptime_changed {
+                continue;
+            }
+            s.write(hass, status, true, uptime_changed);
+        }
+    }
+
+    /// Mark only polling-backed sensors unavailable (used when a periodic
+    /// `Shelly.GetStatus` poll returns an RPC error while the push session is
+    /// still healthy).
+    pub fn mark_polling_unavailable(&self) {
+        let hass = self.components.hass();
+        let empty = Map::new();
+        for s in &self.sensors {
+            if s.polling {
+                s.write(hass, &empty, false, false);
+            }
         }
     }
 
@@ -2479,9 +2848,12 @@ impl DeviceEntities {
     }
 
     /// Handle incoming `NotifyEvent` entries (`input` button presses -> `event.*`
-    /// entities + `shelly.click` HA event bus event).
-    pub fn handle_events(&mut self, events: &[Value]) {
+    /// entities + `shelly.click` HA event bus event; `config_changed` /
+    /// `component_added` / `component_removed` -> returns `true` so the session
+    /// schedules a debounced configuration reload).
+    pub fn handle_events(&mut self, events: &[Value]) -> bool {
         let hass = self.components.hass();
+        let mut needs_reload = false;
         for ev in events {
             let component = ev.get("component").and_then(Value::as_str);
             if component.is_some_and(|c| c.starts_with("button")) {
@@ -2490,6 +2862,13 @@ impl DeviceEntities {
             let Some(event_type) = ev.get("event").and_then(Value::as_str) else {
                 continue;
             };
+            if matches!(
+                event_type,
+                "component_added" | "component_removed" | "config_changed"
+            ) {
+                needs_reload = true;
+                continue;
+            }
             if !RPC_INPUT_EVENT_TYPES.contains(&event_type) {
                 continue;
             }
@@ -2498,6 +2877,12 @@ impl DeviceEntities {
                 .and_then(Value::as_u64)
                 .and_then(|v| u32::try_from(v).ok())
             else {
+                continue;
+            };
+            if !self.known_input_ids.contains(&id) {
+                continue;
+            }
+            let Some(channel) = id.checked_add(1) else {
                 continue;
             };
 
@@ -2512,7 +2897,7 @@ impl DeviceEntities {
                 data.insert("device_id".into(), json!(dev_id));
             }
             data.insert("device".into(), json!(self.hostname));
-            data.insert("channel".into(), json!(id + 1));
+            data.insert("channel".into(), json!(channel));
             data.insert("click_type".into(), json!(event_type));
             data.insert("generation".into(), json!(2));
             hass.bus().fire(ha_core::Event::new(
@@ -2524,14 +2909,21 @@ impl DeviceEntities {
                 Context::new(),
             ));
         }
+        needs_reload
     }
 }
 
 impl Drop for DeviceEntities {
     fn drop(&mut self) {
         self.link.set_disconnected();
+        let hass = self.components.hass().clone();
+        if let Some(b) = &self.reboot {
+            hass.restore().unregister(&hass, b.entity_id.as_str());
+        }
+        for ev in &self.events {
+            hass.restore().unregister(&hass, ev.entity_id.as_str());
+        }
         self.clear_components();
-        let hass = self.components.hass();
         for eid in self.all_ids.drain(..) {
             hass.remove_state(&eid);
         }
