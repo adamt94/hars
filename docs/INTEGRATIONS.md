@@ -456,7 +456,8 @@ the broker is gone.
   Modes, fan and target update immediately when their state topic is absent
   or `optimistic` is enabled. A separate power topic sends the configured
   on and off payloads. Without one, power uses the HVAC modes.
-  Temperatures follow the home's display unit and the device's command unit.
+  Changing the home's units affects the next state update and service call.
+  The device keeps its configured unit or the home's unit at discovery.
 - **Lights with the default `basic` schema** can use separate topics for
   power, brightness, RGB, RGBW, RGBWW, white, HS, XY, colour temperature
   and effects. A shared state topic can use a different value template

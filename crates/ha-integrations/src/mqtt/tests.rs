@@ -805,6 +805,11 @@ async fn replay(name: &str) -> Replayed {
                 );
                 tokio::time::sleep(Duration::from_millis(300)).await;
             }
+            "units" => {
+                let mut config = (*hass.config()).clone();
+                config.unit_system_v2 = step["system"].as_str().unwrap().into();
+                hass.set_config(config);
+            }
             "wait" => {
                 tokio::time::sleep(Duration::from_secs(step["seconds"].as_u64().unwrap())).await;
             }
@@ -930,6 +935,19 @@ async fn replay(name: &str) -> Replayed {
             .collect();
         assert_eq!(got_states, want_states, "{what}: states");
         for id in got_states.keys() {
+            // The registry limits follow the display unit on the same
+            // write as the temperature, including after a live unit change.
+            if name == "climate" && step["topic"] == "office/current" {
+                let rows = registry.snapshot();
+                let row = rows.entities.iter().find(|e| e.entity_id == *id).unwrap();
+                let caps = row.capabilities.as_ref().unwrap().value();
+                for key in ["min_temp", "max_temp"] {
+                    assert_eq!(
+                        caps[key], want_states[id]["attributes"][key],
+                        "{what}: {key}"
+                    );
+                }
+            }
             if let Some(expected) = step["native"].get(id) {
                 assert_eq!(
                     hass.restore().extra_data_now(id).as_ref(),

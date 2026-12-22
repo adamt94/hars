@@ -421,7 +421,12 @@ async fn set_temperature(c: &dyn Climate, data: &Map<String, Value>) -> Result<(
             "Set temperature action was used with the 'Lower/Upper target temperature' parameter but the entity does not support it",
         );
     }
-    if let (Some(low), Some(high)) = (get("target_temp_low"), get("target_temp_high"))
+    // Validate and publish the same converted value even if the home
+    // changes unit systems during a service call.
+    let temperature = get("temperature");
+    let target_temp_low = get("target_temp_low");
+    let target_temp_high = get("target_temp_high");
+    if let (Some(low), Some(high)) = (target_temp_low, target_temp_high)
         && low != 0.0
         && high != 0.0
         && low > high
@@ -435,8 +440,10 @@ async fn set_temperature(c: &dyn Climate, data: &Map<String, Value>) -> Result<(
     // HA checks in the caller's key order; the data here is in key order
     // (serde_json's map), so with two out of range the one named can
     // differ.
-    for key in ["target_temp_high", "target_temp_low", "temperature"] {
-        let Some(t) = get(key) else { continue };
+    for t in [target_temp_high, target_temp_low, temperature]
+        .into_iter()
+        .flatten()
+    {
         if t < min.get() || t > max.get() {
             let mut p = Map::new();
             p.insert("check_temp".into(), json!(crate::sun::py_float(t)));
@@ -456,9 +463,9 @@ async fn set_temperature(c: &dyn Climate, data: &Map<String, Value>) -> Result<(
         }
     }
     c.set_temperature(SetTemperature {
-        temperature: get("temperature"),
-        target_temp_low: get("target_temp_low"),
-        target_temp_high: get("target_temp_high"),
+        temperature,
+        target_temp_low,
+        target_temp_high,
         hvac_mode: data
             .get("hvac_mode")
             .and_then(Value::as_str)

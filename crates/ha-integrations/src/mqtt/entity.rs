@@ -1133,7 +1133,7 @@ impl Config {
     /// [`Config::capabilities`] with a light's features as they are now.
     pub fn capabilities_with(&self, features: u32) -> Option<Map<String, Value>> {
         match &self.platform {
-            Platform::Climate(c) => return Some(c.capabilities()),
+            Platform::Climate(c) => return Some(c.capabilities(c.system_unit())),
             Platform::Vacuum(v) => return v.capabilities(),
             Platform::Event { types, .. } => {
                 return Some(Map::from_iter([(

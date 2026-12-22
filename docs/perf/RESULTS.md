@@ -1044,7 +1044,7 @@ during measurement, so its wakeup count was unusable.
 ### MQTT climate, 2026-12-22
 
 On macOS arm64 the release binary grew from 11,595,728 bytes on
-`3e7f8ac` to 11,612,384 bytes (+16,656). The thermostat uses the existing
+`3e7f8ac` to 11,612,400 bytes (+16,672). The thermostat uses the existing
 MQTT connection, task and subscriptions. It adds no timer or poll.
 
 The `mqtt_allocations` test counted 22 allocations for 10,000 unchanged
@@ -1058,21 +1058,21 @@ warm-up and a 2 s measurement target. Main had no climate entity.
 
 | Report | Main (ms) | Branch (ms) |
 |---|---:|---:|
-| sensor | 1.3212 | 2.5720 |
-| select | 2.7993 | 2.7766 |
-| number | 5.3319 | 6.4608 |
-| lock | 8.3354 | 3.5530 |
-| cover | 2.8985 | 2.6394 |
-| cover_position | 2.1228 | 1.8937 |
-| fan | 2.1740 | 2.2265 |
-| fan_percentage | 2.1294 | 1.9758 |
-| light_brightness | 1.9763 | 1.8068 |
-| light_template_raw | 1.9872 | 1.4200 |
-| light_template | 39.465 | 36.841 |
-| climate | — | 1.3536 |
+| sensor | 1.3362 | 1.3245 |
+| select | 1.3604 | 1.3504 |
+| number | 1.3443 | 1.3428 |
+| lock | 1.3329 | 1.3631 |
+| cover | 1.3880 | 1.3563 |
+| cover_position | 1.3707 | 1.3741 |
+| fan | 1.3118 | 1.3285 |
+| fan_percentage | 1.4379 | 1.3294 |
+| light_brightness | 1.4905 | 1.3355 |
+| light_template_raw | 1.3428 | 1.3279 |
+| light_template | 41.127 | 39.466 |
+| climate | — | 1.3508 |
 
-Other processes were busy during these pairs. Criterion flagged a sensor
-regression (+68.11%). Repeating that pair and the two with the largest
-absolute variation gave sensor 1.3213 → 1.3030 ms, number 1.3175 → 1.3420 ms
-and lock 1.4270 → 1.3509 ms. None regressed on repeat. The shared dispatcher
-now checks for climate topic roles. The timings do not isolate that cost.
+Criterion found no regressions in the final pairs. A first, busy run
+before review flagged a sensor regression (+68.11%). That did not
+reproduce on an immediate repeat (1.3213 → 1.3030 ms) or in this table.
+The shared dispatcher now checks for climate topic roles. These timings
+do not isolate that cost.

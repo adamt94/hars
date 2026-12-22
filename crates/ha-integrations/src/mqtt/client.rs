@@ -3039,6 +3039,23 @@ impl Client {
         let Some(Some(ent)) = self.ents.get_mut(e) else {
             return;
         };
+        // Entity._async_write_ha_state syncs capabilities when units change.
+        // Snapshot the display unit once for limits, setpoint and reading.
+        if let (Platform::Climate(c), Native::Climate(s)) = (&ent.cfg.platform, &mut ent.native) {
+            let unit = c.system_unit();
+            if std::mem::replace(&mut s.display_unit, unit) != unit
+                && ent.registered
+                && let Some(registry) = self.components.registry()
+            {
+                registry.update_entity(
+                    ent.entity_id.as_str(),
+                    ha_registry::EntityPatch {
+                        capabilities: Some(Some(Value::Object(c.capabilities(unit)))),
+                        ..Default::default()
+                    },
+                );
+            }
+        }
         let mut context = match &mut ent.native {
             Native::LastAction(_, recent) => recent.get(self.hass.clock()),
             _ => None,
@@ -3110,6 +3127,11 @@ impl Client {
         };
         let mut a = match &light {
             Some((caps, s)) => crate::light::attributes(caps, s, available),
+            None if let (Platform::Climate(c), Native::Climate(s)) =
+                (&ent.cfg.platform, &ent.native) =>
+            {
+                c.capabilities(s.display_unit)
+            }
             None => ent.cfg.capabilities().unwrap_or_default(),
         };
         if available
@@ -4315,7 +4337,7 @@ fn with_system_unit(
 ) -> entity::Config {
     if let Platform::Climate(c) = &mut cfg.platform {
         let c = Arc::get_mut(c).expect("fresh discovery config");
-        c.system = crate::sensor::system_unit(hass);
+        c.setup_units(hass);
         if let Some(Platform::Climate(old)) = previous {
             c.keep_overrides(old);
         }

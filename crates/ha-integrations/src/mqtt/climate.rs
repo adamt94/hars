@@ -46,11 +46,12 @@ pub struct Config {
     step: f64,
     precision: Option<Precision>,
     unit: Option<&'static str>,
-    pub system: &'static str,
+    home: Option<tokio::sync::watch::Receiver<Arc<ha_core::config::CoreConfig>>>,
 }
 
 #[derive(Default)]
 pub struct State {
+    pub display_unit: &'static str,
     pub mode: Option<SmolStr>,
     fan: Option<SmolStr>,
     action: Option<SmolStr>,
@@ -134,7 +135,7 @@ impl Config {
                     }
                 },
             },
-            system: "°C",
+            home: None,
         })
     }
 
@@ -164,8 +165,21 @@ impl Config {
         }
         features
     }
+    // _setup_from_config fixes the device unit once, even when it
+    // defaults to the home's unit. Service inputs follow live settings.
+    pub fn setup_units(&mut self, hass: &ha_core::Hass) {
+        self.home = Some(hass.watch_config());
+        self.unit = Some(self.unit.unwrap_or_else(|| self.system_unit()));
+    }
+
+    pub fn system_unit(&self) -> &'static str {
+        self.home.as_ref().map_or("°C", |home| {
+            crate::sensor::temperature_unit(&home.borrow())
+        })
+    }
+
     fn unit(&self) -> &str {
-        self.unit.unwrap_or(self.system)
+        self.unit.unwrap_or("°C")
     }
     fn default_temp(&self, celsius: i64) -> Temp {
         if self.unit() == "°F" {
@@ -185,33 +199,33 @@ impl Config {
         )
     }
     pub fn native(&self, t: f64) -> f64 {
-        if self.unit() == self.system {
+        if self.unit() == self.system_unit() {
             t
         } else {
             super::controls::convert(t, self.unit())
         }
     }
-    fn display(&self, t: Option<Temp>) -> Value {
-        let precision = self.precision.unwrap_or(if self.system == "°F" {
+    fn display(&self, t: Option<Temp>, system: &str) -> Value {
+        let precision = self.precision.unwrap_or(if system == "°F" {
             Precision::Whole
         } else {
             Precision::Tenths
         });
         let t = t.map(|t| {
-            if self.unit() == self.system {
+            if self.unit() == system {
                 t
             } else {
-                Temp::Float(super::controls::convert(t.get(), self.system))
+                Temp::Float(super::controls::convert(t.get(), system))
             }
         });
         climate::display_temp(t, precision)
     }
-    pub fn capabilities(&self) -> Map<String, Value> {
+    pub fn capabilities(&self, system: &str) -> Map<String, Value> {
         let (min, max) = self.bounds();
         let mut a = Map::from_iter([
             ("hvac_modes".into(), json!(self.modes)),
-            ("min_temp".into(), self.display(Some(min))),
-            ("max_temp".into(), self.display(Some(max))),
+            ("min_temp".into(), self.display(Some(min), system)),
+            ("max_temp".into(), self.display(Some(max), system)),
         ]);
         if self.step != 0.0 {
             a.insert("target_temp_step".into(), json!(self.step));
@@ -224,13 +238,13 @@ impl Config {
     pub fn attributes(&self, s: &State, a: &mut Map<String, Value>) {
         a.insert(
             "current_temperature".into(),
-            self.display(s.current.map(Temp::Float)),
+            self.display(s.current.map(Temp::Float), s.display_unit),
         );
         let features = self.features();
         if features & f::TARGET_TEMPERATURE != 0 {
             a.insert(
                 "temperature".into(),
-                self.display(s.target.map(Temp::Float)),
+                self.display(s.target.map(Temp::Float), s.display_unit),
             );
         }
         if features & f::FAN_MODE != 0 {
@@ -259,6 +273,7 @@ impl Config {
 
 impl State {
     pub fn configure(&mut self, c: &Config, optimistic: bool) {
+        self.display_unit = c.system_unit();
         if optimistic || c.report(Field::Mode).topic.is_none() {
             self.mode = Some("off".into());
         }
@@ -332,6 +347,11 @@ impl State {
                 };
                 if !clear && !modes.iter().any(|m| m == value) {
                     tracing::warn!("Invalid {key} mode: {value}");
+                    return false;
+                }
+                // ClimateEntity.state also validates configured strings as HVACMode.
+                if !clear && field == Field::Mode && !climate::HVAC_MODES.contains(&value) {
+                    tracing::error!("'{value}' is not a valid HVACMode");
                     return false;
                 }
                 slot

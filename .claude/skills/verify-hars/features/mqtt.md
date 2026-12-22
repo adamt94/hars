@@ -58,6 +58,10 @@ Preconditions:
   payloads. The state should stay at heat until the broker sends feedback.
   Publish the new target, activity, fan mode and HVAC mode. Verify all four
   via REST and inspect the registry row with `config/entity_registry/get`.
+  Switch to `us_customary` with `config/core/update`, then publish 20 on
+  `hall/current`. Check for 68°F and limits of 50–86°F in state and the
+  same limits in the registry. A request for 77°F should publish `250.0`
+  (25°C in tenths) on `hall/target/set`.
 - **Template lights.** Retain the initial `panel`, `desk` and `strip` configs
   and the first `panel/state` report from `scenario_template_lights` in
   `scripts/vectors/mqtt.py`. Check `$V api GET /api/states/light.panel` for

@@ -837,9 +837,16 @@ def scenario_climate():
         call("mixed", "set_fan_mode", fan_mode="high"),
         config("mixed", mode_state_topic="mixed/mode", temperature_command_topic="mixed/target"),
         call("mixed", "set_temperature", temperature=22.5),
+        # The native unit defaults at discovery. Display and service units stay live.
+        {"do": "units", "system": "us_customary"},
+        publish("office/current", "20"), call("office", "set_temperature", temperature=77),
+        {"do": "units", "system": "metric"},
+        publish("office/current", "21"),
         config("invalid", precision=0.25), config("badtopic", mode_command_topic="mixed/#"),
         config("office", mode_state_topic="office/new", value_template="{{ value | lower }}"),
         publish("office/new", "HEAT"), publish("homeassistant/climate/office/config", ""),
+        config("odd", modes=["off", "heat", "turbo"], mode_state_topic="odd/mode"),
+        publish("odd/mode", "heat"), publish("odd/mode", "turbo"),
     ]
     return entry, [], {"do": "start"}, after, None
 
@@ -1810,6 +1817,8 @@ async def run(name, make):
                 payload = step["payload"].encode()
                 broker.route(step["topic"], payload, step["qos"], step["retain"])
                 await asyncio.sleep(0.3)
+            elif step["do"] == "units":
+                await hass.config.async_update(unit_system=step["system"])
             elif step["do"] == "wait":
                 await asyncio.sleep(step["seconds"])
             elif step["do"] == "drop":

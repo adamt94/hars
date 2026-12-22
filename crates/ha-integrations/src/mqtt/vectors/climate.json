@@ -3338,6 +3338,171 @@
    "log": []
   },
   {
+   "do": "units",
+   "system": "us_customary",
+   "received": [],
+   "sent": [],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "office/current",
+   "payload": "20",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "office/current",
+     "payload": "20",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "climate.office": {
+     "state": "off",
+     "attributes": {
+      "hvac_modes": [
+       "off",
+       "fan_only"
+      ],
+      "min_temp": 45,
+      "max_temp": 95,
+      "target_temp_step": 1.0,
+      "fan_modes": [
+       "auto",
+       "low",
+       "medium",
+       "high"
+      ],
+      "current_temperature": 68,
+      "temperature": 68,
+      "fan_mode": "high",
+      "friendly_name": "office",
+      "supported_features": 393
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "climate",
+   "service": "set_temperature",
+   "data": {
+    "entity_id": "climate.office",
+    "temperature": 77
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "office/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "25.0"
+     }
+    }
+   ],
+   "states": {
+    "climate.office": {
+     "state": "off",
+     "attributes": {
+      "hvac_modes": [
+       "off",
+       "fan_only"
+      ],
+      "min_temp": 45,
+      "max_temp": 95,
+      "target_temp_step": 1.0,
+      "fan_modes": [
+       "auto",
+       "low",
+       "medium",
+       "high"
+      ],
+      "current_temperature": 68,
+      "temperature": 77,
+      "fan_mode": "high",
+      "friendly_name": "office",
+      "supported_features": 393
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "units",
+   "system": "metric",
+   "received": [],
+   "sent": [],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "office/current",
+   "payload": "21",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "office/current",
+     "payload": "21",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "climate.office": {
+     "state": "off",
+     "attributes": {
+      "hvac_modes": [
+       "off",
+       "fan_only"
+      ],
+      "min_temp": 7,
+      "max_temp": 35,
+      "target_temp_step": 1.0,
+      "fan_modes": [
+       "auto",
+       "low",
+       "medium",
+       "high"
+      ],
+      "current_temperature": 21.0,
+      "temperature": 25.0,
+      "fan_mode": "high",
+      "friendly_name": "office",
+      "supported_features": 393
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
    "do": "publish",
    "topic": "homeassistant/climate/invalid/config",
    "payload": "{\"name\":\"invalid\",\"uniq_id\":\"invalid\",\"precision\":0.25}",
@@ -3416,7 +3581,7 @@
      "conn": 0,
      "packet": {
       "type": "UNSUBSCRIBE",
-      "packet_id": 96,
+      "packet_id": 97,
       "properties": {},
       "topics": [
        "office/current"
@@ -3427,7 +3592,7 @@
      "conn": 0,
      "packet": {
       "type": "SUBSCRIBE",
-      "packet_id": 97,
+      "packet_id": 98,
       "properties": {
        "SubscriptionIdentifier": [
         1
@@ -3457,7 +3622,7 @@
       "min_temp": 7,
       "max_temp": 35,
       "target_temp_step": 1.0,
-      "current_temperature": null,
+      "current_temperature": 21.0,
       "friendly_name": "office",
       "supported_features": 384
      },
@@ -3501,7 +3666,7 @@
       "min_temp": 7,
       "max_temp": 35,
       "target_temp_step": 1.0,
-      "current_temperature": null,
+      "current_temperature": 21.0,
       "friendly_name": "office",
       "supported_features": 384
      },
@@ -3534,7 +3699,7 @@
      "conn": 0,
      "packet": {
       "type": "UNSUBSCRIBE",
-      "packet_id": 98,
+      "packet_id": 99,
       "properties": {},
       "topics": [
        "office/new"
@@ -3546,6 +3711,133 @@
     "climate.office": null
    },
    "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/climate/odd/config",
+   "payload": "{\"name\":\"odd\",\"uniq_id\":\"odd\",\"modes\":[\"off\",\"heat\",\"turbo\"],\"mode_state_topic\":\"odd/mode\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/climate/odd/config",
+     "payload": "{\"name\":\"odd\",\"uniq_id\":\"odd\",\"modes\":[\"off\",\"heat\",\"turbo\"],\"mode_state_topic\":\"odd/mode\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      6
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 100,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "odd/mode",
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "climate.odd": {
+     "state": "unknown",
+     "attributes": {
+      "hvac_modes": [
+       "off",
+       "heat",
+       "turbo"
+      ],
+      "min_temp": 7,
+      "max_temp": 35,
+      "target_temp_step": 1.0,
+      "current_temperature": null,
+      "friendly_name": "odd",
+      "supported_features": 384
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "odd/mode",
+   "payload": "heat",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "odd/mode",
+     "payload": "heat",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "climate.odd": {
+     "state": "heat",
+     "attributes": {
+      "hvac_modes": [
+       "off",
+       "heat",
+       "turbo"
+      ],
+      "min_temp": 7,
+      "max_temp": 35,
+      "target_temp_step": 1.0,
+      "current_temperature": null,
+      "friendly_name": "odd",
+      "supported_features": 384
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "odd/mode",
+   "payload": "turbo",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "odd/mode",
+     "payload": "turbo",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": [
+    [
+     "ERROR",
+     "homeassistant.components.mqtt.models",
+     "Value error while updating state of climate.odd, topic: 'odd/mode' with payload: b'turbo': 'turbo' is not a valid HVACMode"
+    ]
+   ]
   }
  ],
  "stored_entry": {
@@ -3623,6 +3915,36 @@
     "target_temp_step": 1.0
    },
    "supported_features": 385,
+   "unit_of_measurement": null,
+   "options": {},
+   "translation_key": null
+  },
+  {
+   "entity_id": "climate.odd",
+   "unique_id": "odd",
+   "platform": "mqtt",
+   "config_entry_id": "<entry>",
+   "device_id": null,
+   "disabled_by": null,
+   "hidden_by": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "original_name": "odd",
+   "original_device_class": null,
+   "original_icon": null,
+   "object_id_base": "odd",
+   "suggested_object_id": null,
+   "capabilities": {
+    "hvac_modes": [
+     "off",
+     "heat",
+     "turbo"
+    ],
+    "min_temp": 7,
+    "max_temp": 35,
+    "target_temp_step": 1.0
+   },
+   "supported_features": 384,
    "unit_of_measurement": null,
    "options": {},
    "translation_key": null
