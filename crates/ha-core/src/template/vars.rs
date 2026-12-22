@@ -45,6 +45,10 @@ impl Var {
         Var(Value::from(s))
     }
 
+    pub fn bytes(bytes: &[u8]) -> Var {
+        Var(Value::from_bytes(bytes.to_vec()))
+    }
+
     pub fn bool(b: bool) -> Var {
         Var(Value::from(b))
     }

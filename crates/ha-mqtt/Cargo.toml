@@ -1,0 +1,15 @@
+[package]
+name = "ha-mqtt"
+description = "Home Assistant MQTT packets, topics and automation subscriptions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ha-core.workspace = true
+tokio = { version = "1.54.1", features = ["sync"] }

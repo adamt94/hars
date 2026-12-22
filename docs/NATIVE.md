@@ -21,6 +21,13 @@ cd hars-native
 sh scripts/build-native.sh
 ```
 
+The standard build includes MQTT. To leave it out, rebuild the binary
+after the script has installed the dashboard.
+
+```sh
+cargo build --release --locked -p ha-server --no-default-features
+```
+
 ## 3. Start hars
 
 Already use Home Assistant? [Import your setup](#moving-from-home-assistant) before the first start.

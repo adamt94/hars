@@ -425,6 +425,12 @@ pub(super) fn add_filters(env: &mut Environment<'static>) {
     // Filters that iterate their input.
     env.add_filter("list", |state: &State, v: Value| {
         iterate(state, &v)?;
+        // Python iterates a raw MQTT payload as unsigned octets.
+        if v.kind() == ValueKind::Bytes {
+            let bytes = v.as_bytes().unwrap_or_default();
+            state.consume_fuel(bytes.len() as u64)?;
+            return Ok(Value::from_iter(bytes.iter().copied().map(Value::from)));
+        }
         f::list(state, v)
     });
     env.add_filter("sort", |state: &State, v: Value, kwargs: Kwargs| {

@@ -1008,7 +1008,15 @@ fn imports_every_release() {
             .filter(|e| e["supported"] == false)
             .map(|e| e["domain"].as_str().unwrap())
             .collect();
-        assert_eq!(unsupported, ["radio_browser", "homekit_controller"]);
+        assert_eq!(
+            unsupported,
+            [
+                "radio_browser",
+                "homekit_controller",
+                #[cfg(not(feature = "mqtt"))]
+                "mqtt",
+            ]
+        );
         // 2026.10 removes the `lifx` entry from before one entry per bulb.
         let entries = if month >= 10 { 10 } else { 11 };
         assert_eq!(report["config_entries"].as_array().unwrap().len(), entries);
@@ -1296,6 +1304,7 @@ fn what_hars_cannot_convert_is_refused() {
             "the lifx integration's config entry \"Desk\" is version 2.2".into(),
         ),
         // `mqtt`'s migration reads 1.x and 2.1 (`async_migrate_entry`).
+        #[cfg(feature = "mqtt")]
         (
             "mqtt-2.2",
             |src| {
@@ -3812,7 +3821,11 @@ fn mqtt_entries_of_every_version_2026_6_1_writes_import() {
             .find(|e| e["domain"] == "mqtt")
             .unwrap()
             .clone();
-        assert_eq!(mqtt["supported"], true, "{version}.{minor}");
+        assert_eq!(
+            mqtt["supported"],
+            cfg!(feature = "mqtt"),
+            "{version}.{minor}"
+        );
     }
 }
 

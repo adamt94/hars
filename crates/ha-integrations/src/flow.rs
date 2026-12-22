@@ -88,6 +88,7 @@ pub const HANDLERS: &[&Handler] = &[
     &crate::hue::config_flow::HANDLER,
     &crate::lifx::config_flow::HANDLER,
     &crate::matter::config_flow::HANDLER,
+    #[cfg(feature = "mqtt")]
     &crate::mqtt::config_flow::HANDLER,
     &switchbot_cloud::config_flow::HANDLER,
     #[cfg(feature = "tplink")]
@@ -1446,6 +1447,7 @@ impl Manager {
                     .map(Cow::Borrowed)
                     .collect(),
             ),
+            #[cfg(feature = "mqtt")]
             Some(crate::mqtt::DOMAIN) => (
                 Running::start_told(entry_id, status, attempted, |status| {
                     crate::spawn_mqtt(

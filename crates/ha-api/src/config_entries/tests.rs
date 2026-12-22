@@ -26,6 +26,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tower::ServiceExt;
 
 mod lifx_fake;
+#[cfg(feature = "mqtt")]
 mod mqtt_fake;
 
 fn expected_handlers() -> &'static [&'static str] {
@@ -35,6 +36,7 @@ fn expected_handlers() -> &'static [&'static str] {
             "hue",
             "lifx",
             "matter",
+            #[cfg(feature = "mqtt")]
             "mqtt",
             "switchbot_cloud",
             "tplink",
@@ -45,6 +47,7 @@ fn expected_handlers() -> &'static [&'static str] {
             "hue",
             "lifx",
             "matter",
+            #[cfg(feature = "mqtt")]
             "mqtt",
             "switchbot_cloud",
         ]
@@ -68,6 +71,7 @@ struct FakeApi {
     /// The LIFX bulbs.
     lifx: Arc<lifx_fake::LifxFake>,
     /// The MQTT broker.
+    #[cfg(feature = "mqtt")]
     mqtt: Arc<mqtt_fake::MqttFake>,
 }
 
@@ -97,6 +101,7 @@ impl FakeApi {
     /// An `api` step: how SwitchBot's API, the bridge or the discovery
     /// answers from here on.
     fn set(&self, mode: &str) {
+        #[cfg(feature = "mqtt")]
         if self.mqtt.set(mode) {
             return;
         }
@@ -294,6 +299,7 @@ impl FakeApi {
             requests: parking_lot::Mutex::default(),
             events: tokio::sync::broadcast::channel(16).0,
             lifx: lifx_fake::LifxFake::start().await,
+            #[cfg(feature = "mqtt")]
             mqtt: mqtt_fake::MqttFake::new(),
         });
         let served = api.clone();
@@ -418,6 +424,7 @@ async fn home_on(hass: Hass, registry: Arc<ha_registry::Registry>) -> Home {
             hue_bridge: Some(base),
             lifx: api.lifx.at.clone(),
             tuya: None,
+            #[cfg(feature = "mqtt")]
             mqtt: api.mqtt.dial(),
             ..Default::default()
         },
@@ -853,18 +860,22 @@ async fn replay_slowly(scenario: &Value, pause: std::time::Duration) {
         // (its event stream's reconnect rule), at a moment of its own:
         // those requests are only counted on.
         // What the bulbs and the broadcast got, datagram by datagram.
-        if let Some(want) = step.get("requests").filter(|_| name_is_mqtt(scenario)) {
-            // The connections the step opened that have ended: the flow's
-            // test, and the protocol test of an entry's setup. The entry's
-            // client stays connected and is `mqtt`'s own vectors' subject.
-            let want: Vec<&Value> = want
-                .as_array()
-                .unwrap()
-                .iter()
-                .filter(|r| r.get("then").is_some())
-                .collect();
-            let got = home.api.mqtt.take_closed(want.len()).await;
-            assert_eq!(json!(got), json!(want), "{at}: connections");
+        if name_is_mqtt(scenario) && step.get("requests").is_some() {
+            #[cfg(feature = "mqtt")]
+            {
+                let want = &step["requests"];
+                // The connections the step opened that have ended: the flow's
+                // test, and the protocol test of an entry's setup. The entry's
+                // client stays connected and is `mqtt`'s own vectors' subject.
+                let want: Vec<&Value> = want
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter(|r| r.get("then").is_some())
+                    .collect();
+                let got = home.api.mqtt.take_closed(want.len()).await;
+                assert_eq!(json!(got), json!(want), "{at}: connections");
+            }
         } else if let Some(want) = step.get("requests").filter(|_| name_is_lifx(scenario)) {
             // As many as HA sent: what an entry's reload sends comes after
             // the reply.
@@ -1154,6 +1165,7 @@ async fn a_lifx_bulb_is_added_as_in_home_assistant() {
 /// says it has no options or reconfigure flow, no MQTT devices
 /// (subentries) and doesn't remove devices.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[cfg(feature = "mqtt")]
 async fn an_mqtt_broker_is_added_as_in_home_assistant() {
     fn differ(v: &mut Value) {
         match v {
@@ -1200,6 +1212,7 @@ async fn an_mqtt_broker_is_added_as_in_home_assistant() {
 /// entry is ended by it (HA aborts the handler's other flows), so its
 /// answer finds no flow; one started afterwards is refused at once.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[cfg(feature = "mqtt")]
 async fn one_mqtt_entry_ends_the_other_flows() {
     use ha_integrations::flow::{Error, FlowResult, SOURCE_USER};
     let home = home().await;
@@ -1593,6 +1606,12 @@ async fn the_dialog_lists_what_can_be_added() {
                         "category": "title", "config_flow": true});
     let reply = admin.call(&titles).await;
     let mut names = json!({"component.esphome.title":"ESPHome","component.hue.title":"Philips Hue","component.lifx.title":"LIFX","component.matter.title":"Matter","component.mqtt.title":"MQTT","component.switchbot_cloud.title":"SwitchBot Cloud"});
+    if !expected_handlers().contains(&"mqtt") {
+        names
+            .as_object_mut()
+            .unwrap()
+            .remove("component.mqtt.title");
+    }
     if expected_handlers().contains(&"tplink") {
         names["component.tplink.title"] = ha["known"]["tplink"]["description"]["name"].clone();
     }

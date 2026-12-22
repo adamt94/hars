@@ -48,6 +48,7 @@ async fn a_reading_that_changes_nothing_allocates_nothing() {
     let n = 10_000;
     for domain in [
         "sensor",
+        "trigger_filter",
         "select",
         "number",
         "lock",

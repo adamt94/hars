@@ -5,7 +5,7 @@
 //! expiry) or reads (whether the broker has subscription identifiers).
 //!
 //! Checked against the packets HA 2026.6.1 sent a broker
-//! (`vectors/v5.json`, `vectors/v311.json`).
+//! (`ha-integrations/src/mqtt/vectors/{v5,v311}.json`).
 
 use std::fmt;
 

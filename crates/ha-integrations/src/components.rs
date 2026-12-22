@@ -50,6 +50,8 @@ pub struct Components {
     /// The live registry in `hars`; a fixed set in tests.
     registries: Lookup,
     profiles: Mutex<Option<Profiles>>,
+    #[cfg(feature = "mqtt")]
+    pub mqtt: Arc<ha_mqtt::Topics>,
     lights: OnceLock<Arc<Lights>>,
     switches: OnceLock<Arc<Switches>>,
     scenes: OnceLock<Arc<Scenes>>,
@@ -111,6 +113,8 @@ impl Components {
             hass: hass.clone(),
             registries: registries.into(),
             profiles: Mutex::new(Some(profiles)),
+            #[cfg(feature = "mqtt")]
+            mqtt: Arc::default(),
             lights: OnceLock::new(),
             switches: OnceLock::new(),
             scenes: OnceLock::new(),

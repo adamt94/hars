@@ -1076,3 +1076,51 @@ before review flagged a sensor regression (+68.11%). That did not
 reproduce on an immediate repeat (1.3213 → 1.3030 ms) or in this table.
 The shared dispatcher now checks for climate topic roles. These timings
 do not isolate that cost.
+
+### MQTT topic triggers and optional build, 2026-12-22
+
+The macOS arm64 release binary grew from 11,612,400 bytes on `d2e3b8a`
+to 11,678,640 (+66,240). The server built with
+`-p ha-server --no-default-features` was 10,948,656 bytes (729,984 fewer
+than the default build). Topic triggers share the broker task, connection
+and subscription table. A watch channel carries subscription changes.
+No extra persistent task, timer, socket or polling loop is needed.
+
+The `mqtt_allocations` test counted 9 allocations for a batch of 10,000
+unchanged sensor readings and one change with an automation rejecting
+every payload. All cases stayed under 100. In the first run the other
+cases counted 14–28 per batch, up from 9–22 in the previous results.
+
+Criterion `mqtt_reports`, main then branch per row, 20 samples, 1 s
+warm-up and a 2 s measurement target. Each batch contains 1,000 unchanged
+reports and one change. Only the new trigger case has a topic trigger.
+
+| Report | Main (ms) | Branch (ms) |
+|---|---:|---:|
+| climate | 1.3664 | 1.2847 |
+| sensor | 1.3480 | 1.4254 |
+| select | 1.5095 | 1.3730 |
+| number | 1.3346 | 1.3150 |
+| lock | 1.3714 | 1.3178 |
+| cover | 1.7486 | 1.3687 |
+| cover_position | 1.3778 | 1.3063 |
+| fan | 1.5351 | 1.4875 |
+| fan_percentage | 1.7896 | 1.3659 |
+| light_brightness | 1.4730 | 1.4609 |
+| light_template_raw | 1.4104 | 1.3121 |
+| light_template | 69.150 | 144.72 |
+| trigger_filter | — | 3.6696 |
+
+The template light comparison was sensitive to other work on the host.
+Criterion flagged +109.29% in the table above. Subsequent pairs measured
+178.00 → 250.42 ms, 279.08 → 160.20 ms and 38.732 → 77.123 ms.
+Even the same main binary drifted from 44.531 to 187.39 ms in one run.
+Running the two binaries simultaneously gave 64.293 → 74.864 ms and
+59.879 → 63.850 ms. A separate sensor and filter run measured 1.3364
+and 1.4705 ms respectively.
+
+For the final template light check, run main, branch, branch, main
+in order with 30 samples, 2 s warm-up and 5 s measurement target.
+The results were 47.138, 42.414, 44.818 and 41.494 ms. Both branch
+runs fell within the spread of the two main runs. No consistent
+doubling reproduced. The measurements do not rule out a smaller cost.

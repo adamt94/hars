@@ -1159,6 +1159,7 @@ async fn mqtt_3_1_1_matches_ha() {
 /// An entry with `data`, started against `broker`; the times it dialled
 /// are recorded (seconds since start).
 struct Running {
+    topics: Arc<Topics>,
     hass: Hass,
     entries: Arc<ConfigEntries>,
     dials: Arc<Mutex<Vec<f64>>>,
@@ -1187,6 +1188,7 @@ async fn start_with_dial(inner: client::Dial, data: Value) -> Running {
         log.lock().push(t0.elapsed().as_secs_f64());
         inner(host, port)
     });
+    let topics = components.mqtt.clone();
     let task = tokio::spawn(run(
         components,
         entry,
@@ -1197,6 +1199,7 @@ async fn start_with_dial(inner: client::Dial, data: Value) -> Running {
     ));
     hass.setups_done().await;
     Running {
+        topics,
         hass,
         entries,
         dials,
@@ -1793,6 +1796,58 @@ async fn discovery_subscribes_at_the_entrys_qos() {
         .collect();
     assert_eq!(qos.len(), 64);
     assert!(qos.iter().all(|q| *q == 1), "{qos:?}");
+}
+
+/// Sharing a wildcard must not replay retained messages to an existing
+/// trigger, or unsubscribe it when the other automation is turned off.
+#[tokio::test(start_paused = true)]
+async fn trigger_subscriptions_survive_other_listeners_and_reconnect() {
+    let broker = Broker::start(true).await;
+    broker.publish("hall/door", "open", true, 1);
+    let r = start(
+        &broker,
+        json!({"broker":"127.0.0.1","port":1883,"protocol":"5"}),
+    )
+    .await;
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let listen = |name| {
+        let tx = tx.clone();
+        r.topics
+            .listen(
+                "hall/+".into(),
+                1,
+                ha_mqtt::Encoding::Utf8,
+                None,
+                None,
+                Arc::new(move |_, _, _, qos| {
+                    tx.send((name, qos)).unwrap();
+                }),
+            )
+            .unwrap()
+    };
+    let first = listen("first");
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert_eq!(rx.try_recv().unwrap(), ("first", 1));
+    let second = listen("second");
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert_eq!(rx.try_recv().unwrap(), ("second", 1));
+    assert!(rx.try_recv().is_err());
+    drop(first);
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    broker.publish("hall/lamp", "on", false, 0);
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(rx.try_recv().unwrap(), ("second", 0));
+    broker.drop_all();
+    tokio::time::sleep(Duration::from_secs(12)).await;
+    assert_eq!(rx.try_recv().unwrap(), ("second", 1));
+    drop(second);
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert!(
+        broker
+            .take()
+            .iter()
+            .any(|(_, p)| p["type"] == "UNSUBSCRIBE" && p["topics"] == json!(["hall/+"]))
+    );
 }
 
 /// A subscription takes a retained message once per topic, a wildcard one

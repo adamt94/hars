@@ -1106,6 +1106,7 @@ version = "0.1.0"
 dependencies = [
  "ha-components",
  "ha-core",
+ "ha-mqtt",
  "ha-registry",
  "jiff 0.2.43",
  "parking_lot",
@@ -1179,6 +1180,7 @@ dependencies = [
  "ha-components",
  "ha-core",
  "ha-http",
+ "ha-mqtt",
  "ha-registry",
  "hmac 0.12.1",
  "jiff 0.2.43",
@@ -1196,6 +1198,14 @@ dependencies = [
  "tokio-tungstenite",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "ha-mqtt"
+version = "0.1.0"
+dependencies = [
+ "ha-core",
+ "tokio",
 ]
 
 [[package]]

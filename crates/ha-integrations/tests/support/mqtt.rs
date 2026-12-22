@@ -26,6 +26,7 @@ fn publish(out: &mut Vec<u8>, topic: &str, payload: &[u8]) {
 }
 
 pub struct Feed {
+    _trigger: Option<ha_mqtt::Subscription>,
     hass: Hass,
     id: EntityId,
     write: tokio::io::WriteHalf<tokio::io::DuplexStream>,
@@ -45,6 +46,21 @@ impl Feed {
             registry,
             ha_integrations::light::Profiles::default(),
         );
+        // An automation listening to this sensor's topic wants a different
+        // payload. Rejecting a report must not allocate or parse JSON.
+        let trigger = (domain == "trigger_filter").then(|| {
+            components
+                .mqtt
+                .listen(
+                    "s/state".into(),
+                    0,
+                    ha_mqtt::Encoding::Utf8,
+                    Some("alarm".into()),
+                    None,
+                    Arc::new(|_, _, _, _| panic!("unexpected match")),
+                )
+                .unwrap()
+        });
         let (ours, theirs) = tokio::io::duplex(1 << 20);
         let slot = Arc::new(parking_lot::Mutex::new(Some(theirs)));
         let dial: mqtt::client::Dial = Arc::new(move |_, _| {
@@ -77,6 +93,7 @@ impl Feed {
         write.write_all(&[0x20, 3, 0, 0, 0]).await.unwrap();
         let mut out = Vec::new();
         let entity_domain = match domain {
+            "trigger_filter" => "sensor",
             "cover_position" => "cover",
             "fan_percentage" => "fan",
             "light_brightness" | "light_template" | "light_template_raw" => "light",
@@ -179,6 +196,7 @@ impl Feed {
             bytes
         };
         let feed = Self {
+            _trigger: trigger,
             hass,
             id: EntityId::parse(&format!("{entity_domain}.s")).unwrap(),
             write,

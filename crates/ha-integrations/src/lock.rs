@@ -180,6 +180,7 @@ impl Locks {
 // ---------------------------------------------------------------------------
 
 /// Reject invalid or unsupported MQTT patterns at discovery time.
+#[cfg(feature = "mqtt")]
 pub(crate) fn valid_code_format(pattern: &str) -> bool {
     pattern.len() <= MAX_PATTERN_BYTES && compile(pattern).is_ok()
 }

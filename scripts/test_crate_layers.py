@@ -16,7 +16,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 # Lowest first. A crate may depend on crates in lower layers only.
 LAYERS = [
     {"ha-core"},
-    {"ha-auth", "ha-registry", "ha-http", "ha-recorder"},
+    {"ha-auth", "ha-registry", "ha-http", "ha-mqtt", "ha-recorder"},
     {"ha-components"},
     {"ha-integrations", "ha-automation"},
     {"ha-api"},

@@ -22,13 +22,14 @@ and budgets are in [PERF.md](PERF.md); decisions and their reasons are in
 
 ## Crates
 
-Ten crates in `crates/`. `ha-server` builds the only binary, `hars`.
+Eleven crates in `crates/`. `ha-server` builds the only binary, `hars`.
 
 | Crate | Job | Home Assistant equivalent |
 |---|---|---|
 | `ha-core` | `Hass`, the state machine, the event bus and lossless feeds, services and schemas, lifecycle stages, `.storage` files, restore state, the clock, YAML loading and writing, `slugify`, shadow mode's gate, Jinja templates (on `minijinja`) | `core.py`, `helpers/storage.py`, `helpers/restore_state.py`, `util/yaml`, `helpers/template` |
 | `ha-auth` | Users, credentials, login flows, refresh and access tokens, permissions | `auth/` |
 | `ha-registry` | Entity, device, area, floor and label registries; target expansion (device/area/floor/label to entities) | `helpers/*_registry.py` |
+| `ha-mqtt` | Optional packet codec, topic filters and trigger subscriptions shared by the client and automation engine | `components/mqtt` |
 | `ha-http` | The one outbound HTTP(S) client: HTTP/1.1, rustls with compiled-in roots, timeouts, redirects as aiohttp follows them (no `Authorization`, `Cookie` or `Proxy-Authorization` to another origin), server-sent events; raw TLS streams for MQTT, Tuya and Matter (`stream`) | `aiohttp` client session |
 | `ha-recorder` | History: an append-only segment log, its intake, retention, and the history and logbook queries | `components/recorder`, `history`, `logbook` |
 | `ha-components` | Built-in `zone` and `person`; new entity ids for them (with `ha_core::slugify`, re-exported here) | `components/zone`, `components/person` |
@@ -44,13 +45,13 @@ A crate depends only on crates in lower layers.
 
 ```
 layer 5   ha-server
-              │ (everything below except ha-http)
+              │ (everything below except ha-http and ha-mqtt)
 layer 4   ha-api
-              │ (everything below)
+              │ (everything below except ha-mqtt)
 layer 3   ha-integrations ─────────────────── ha-automation
-            (core, registry, components, http)   (core, registry, components)
+            (core, registry, components, http, mqtt)  (core, registry, components, mqtt)
 layer 2   ha-components (core, registry)
-layer 1   ha-auth   ha-registry   ha-http   ha-recorder
+layer 1   ha-auth   ha-registry   ha-http   ha-mqtt   ha-recorder
 layer 0   ha-core   (no workspace dependencies)
 ```
 
@@ -290,6 +291,12 @@ says why. Triggers attach at `homeassistant_started`
 and listen on the lossless state feed, by entity, by domain or to every
 change. Time triggers sleep until their wall time, and check the wall clock
 again when they wake.
+
+MQTT triggers register topic filters in `ha_mqtt::Topics`. The broker
+client watches for subscription changes and shares its existing connection
+with discovery and entity listeners. Each automation or wait owns its
+subscription. Dropping it removes the filter and invalidates the callback,
+even when a message is waiting for a template render.
 
 Templates in automations compile once, when the config loads (on a render
 thread: compiling recurses as deep as a template nests). They render on the
@@ -587,7 +594,10 @@ and to the diagram above in the same pull request.
 
 ## Open design questions
 
-- **Feature-gating integrations.** The optional `tplink` feature of
+- **Feature-gating integrations.** The default `mqtt` feature of `ha-server`
+  enables the shared `ha-mqtt` crate, integration, triggers and API setup
+  flow. Build `-p ha-server --no-default-features` to omit them.
+  The optional `tplink` feature of
   `ha-server` enables the native P110M client in `ha-integrations`. Its
   protocol dependencies and polling task are absent from default builds.
   See [PERF.md](PERF.md#rules). Third-party integrations run out-of-process over NDJSON JSON-RPC

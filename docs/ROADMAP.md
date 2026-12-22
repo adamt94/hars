@@ -69,14 +69,14 @@ as they are, and the importer carries them over.
 
 - Triggers: `state` (`to`, `for`), `numeric_state` (`below`, `above`,
   `value_template`), `time` (`at`), `template` (`value_template`, `for`),
-  `sun.sun` state, trigger `id`
+  `mqtt` (topic and optional payload filter), `sun.sun` state, trigger `id`
 - Conditions: `state`, `numeric_state` (`value_template`), `time` (`after`
   inclusive / `before` exclusive, windows crossing midnight), `trigger`,
   `template` and its `"{{ … }}"` shorthand
 - Actions: service call (`target.entity_id` single/list, `data`,
   `data_template`, templates in the action name, target and data),
-  `choose`/`default`, `wait_for_trigger` (state and template triggers, with
-  `for`; `wait` afterwards)
+  `choose`/`default`, `wait_for_trigger` (state and template triggers with
+  `for`, MQTT topic triggers and `wait` afterwards)
 - Variables: `trigger`, `this`, `variables`, `trigger_variables`
   (limited), and `automation.trigger`'s `variables`
 - Modes: `single`, `restart`
@@ -950,26 +950,26 @@ integration items below for users.
 - [x] Control one target temperature with limits, step, templates and feedback.
 - [x] Show HVAC activity separately from the selected mode.
 - [x] Report and select fan modes with independent feedback or optimism.
-- MQTT ([#92](https://github.com/adamt94/hars/issues/92)): the client (3.1,
-  3.1.1 and 5 over TCP), discovery of `sensor`, `binary_sensor`, `event`, `button`, `scene`,
+- [x] Trigger automations and `wait_for_trigger` directly from MQTT topics.
+- [x] Ship the [MQTT integration](https://github.com/adamt94/hars/issues/92)
+  with Zigbee2MQTT and Tasmota discovery fixtures and a default-on `mqtt`
+  feature. The client supports MQTT 3.1, 3.1.1 and 5 over TCP or TLS.
+  Discovery covers `sensor`, `binary_sensor`, `event`, `button`, `scene`,
   `select` (string options), `number` (system units), `lock`, `cover`, `fan`,
   `climate` (one setpoint), `vacuum` (except area cleaning), `notify`, `switch` and `light` with
-  `schema: basic`, `schema: json` or `schema: template` (with optimistic restore), and
-  `mqtt.publish` are done (`crates/ha-integrations/src/mqtt/`), and so is
-  the config flow's `broker` step (a broker added from the UI, tested as
-  HA's `try_connection` tests it; all 7 scenarios of
-  `scripts/vectors/mqtt_flow.py` match, with only Off and Auto for broker verification
-  and no client certificate, insecure TLS or WebSocket fields); left: the
-  other discovered platforms, per-entity number units, non-string select
-  options, MQTT triggers, client certificates,
+  `schema: basic`, `schema: json` or `schema: template` (with optimistic restore).
+  Add a broker from Settings or import it and publish with `mqtt.publish`.
+  All 7 broker setup scenarios in `scripts/vectors/mqtt_flow.py` match.
+- Further MQTT compatibility beyond #92 includes other discovery platforms,
+  per-entity number units, non-string select options, device automation
+  discovery, additional trigger encodings, client certificates,
   `tls_insecure`, custom CA uploads in the UI and WebSockets, the
   options, reconfigure and MQTT device (subentry) flows, `mqtt:` YAML entities, `mqtt.dump`/`reload`, the WebSocket
   commands, climate ranges, humidity, presets and swing, and vacuum area cleaning.
   On thermostat rediscovery hars cancels any remaining part of an in-flight
   command to avoid sending it to a different topic or in the wrong unit.
-  Other deliberate differences: no
-  subscriptions for other integrations' MQTT config flows, pings only when
-  the connection is idle ([`client.rs`](../crates/ha-integrations/src/mqtt/client.rs))
+  The [client](../crates/ha-integrations/src/mqtt/client.rs) only pings
+  when idle and skips other integrations' config flow subscriptions.
 - ESPHome native API ([#94](https://github.com/adamt94/hars/issues/94)):
   plaintext and `Noise_NNpsk0_25519_ChaChaPoly_SHA256` TCP client, user
   config flow (host/port, Noise PSK, API password), sub-devices and areas,
