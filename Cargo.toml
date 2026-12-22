@@ -10,13 +10,14 @@ repository = "https://github.com/adamt94/hars"
 rust-version = "1.85"
 
 [workspace.dependencies]
-ha-api = { path = "crates/ha-api" }
+ha-api = { path = "crates/ha-api", default-features = false }
 ha-auth = { path = "crates/ha-auth" }
-ha-automation = { path = "crates/ha-automation" }
+ha-automation = { path = "crates/ha-automation", default-features = false }
 ha-components = { path = "crates/ha-components" }
 ha-core = { path = "crates/ha-core" }
 ha-http = { path = "crates/ha-http" }
-ha-integrations = { path = "crates/ha-integrations" }
+ha-integrations = { path = "crates/ha-integrations", default-features = false }
+ha-mqtt = { path = "crates/ha-mqtt" }
 ha-recorder = { path = "crates/ha-recorder" }
 ha-registry = { path = "crates/ha-registry" }
 

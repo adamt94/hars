@@ -17,6 +17,7 @@ base64 = "0.22.1"
 crypto_secretbox = { version = "0.1.1", default-features = false, features = ["alloc", "salsa20"] }
 ha-components.workspace = true
 ha-core.workspace = true
+ha-mqtt = { workspace = true, optional = true }
 ha-http.workspace = true
 ha-registry.workspace = true
 hmac = "0.12"
@@ -48,7 +49,12 @@ harness = false
 
 [[bench]]
 name = "mqtt"
+required-features = ["mqtt"]
 harness = false
+
+[[test]]
+name = "mqtt_allocations"
+required-features = ["mqtt"]
 
 [dependencies.tapo]
 version = "0.13.0"
@@ -56,4 +62,6 @@ optional = true
 default-features = false
 
 [features]
+default = ["mqtt"]
+mqtt = ["dep:ha-mqtt"]
 tplink = ["dep:tapo"]

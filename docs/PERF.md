@@ -172,7 +172,12 @@ sensor, select, number, lock, cover, fan, thermostat or light. It fails at 100 a
 for 10,000 unchanged reports and one changed report. The Criterion bench
 `cargo bench -p ha-integrations --bench mqtt` uses the same in-memory
 broker with 1,000 unchanged reports and one changed report per batch.
-Both include a template light receiving raw power reports. Criterion also
+Both include a template light receiving raw power reports and a sensor
+with a nonmatching MQTT automation filter (`trigger_filter`). The broker
+uses its existing task to watch subscriptions. The watch channel is created
+only when a broker or trigger needs it. The default `mqtt` feature can be
+omitted with `cargo build --release --locked -p ha-server --no-default-features`.
+ Criterion also
 measures a light rendering power and brightness templates for each report.
 
 ### Binary size

@@ -218,7 +218,7 @@ async fn run(thp_disabled: std::io::Result<bool>) -> anyhow::Result<()> {
     match ha_integrations::flow::Manager::new(
         &hass,
         config_entries.clone(),
-        started.components,
+        started.components.clone(),
         endpoints,
         started.tasks,
         api_config.mobile_app.clone(),
@@ -236,6 +236,8 @@ async fn run(thp_disabled: std::io::Result<bool>) -> anyhow::Result<()> {
             let items = ha_automation::from_config_yaml(config);
             let automations =
                 ha_automation::Automations::setup_live(&hass, registry.clone(), &items).await;
+            #[cfg(feature = "mqtt")]
+            automations.set_mqtt(started.components.mqtt.clone());
             // `automation.reload` reads the file again, off the runtime.
             let dir = config_dir.clone();
             automations.set_loader(std::sync::Arc::new(move || {

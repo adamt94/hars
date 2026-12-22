@@ -58,6 +58,8 @@
 mod cond;
 pub mod config;
 mod listen;
+#[cfg(feature = "mqtt")]
+mod mqtt;
 mod time;
 mod tpl;
 mod track;
@@ -265,6 +267,8 @@ struct Live {
 }
 
 enum Attached {
+    #[cfg(feature = "mqtt")]
+    Mqtt(#[allow(dead_code)] Arc<std::sync::OnceLock<ha_mqtt::Subscription>>),
     Listening(#[allow(dead_code)] Listening),
     Task(JoinHandle<()>),
     /// A state trigger's pending `for` timer.
@@ -280,6 +284,8 @@ impl Drop for Attached {
                     h.abort();
                 }
             }
+            #[cfg(feature = "mqtt")]
+            Attached::Mqtt(_) => {}
             Attached::Listening(_) => {}
         }
     }
@@ -319,6 +325,8 @@ pub struct Automation {
 }
 
 struct Shared {
+    #[cfg(feature = "mqtt")]
+    mqtt: std::sync::OnceLock<Arc<ha_mqtt::Topics>>,
     hass: Hass,
     listeners: Arc<Listeners>,
     automations: Mutex<Vec<Arc<Automation>>>,
@@ -528,6 +536,8 @@ fn attach_trigger(
         extra: None,
     };
     match &t.kind {
+        #[cfg(feature = "mqtt")]
+        TriggerKind::Mqtt { .. } => mqtt::attach(shared, t, vars, sink, out),
         TriggerKind::State {
             entity_ids,
             to,
@@ -1367,9 +1377,11 @@ impl Automation {
         triggers: &[Trigger],
         vars: &Vars,
     ) -> Option<TriggerVars> {
-        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<TriggerVars>();
+        // Only the first match wins, even if the broker delivers a burst
+        // before this run resumes.
+        let (tx, mut rx) = tokio::sync::mpsc::channel::<TriggerVars>(1);
         let sink: Sink = Arc::new(move |v, _| {
-            let _ = tx.send(v);
+            let _ = tx.try_send(v);
         });
         let since = shared.hass.states().seq();
         let vars = Arc::new(vars.clone());
@@ -1600,6 +1612,12 @@ async fn stopped(runs: Vec<JoinHandle<()>>) {
 }
 
 impl Automations {
+    /// Connect the automation engine to the broker before `started`.
+    #[cfg(feature = "mqtt")]
+    pub fn set_mqtt(&self, topics: Arc<ha_mqtt::Topics>) {
+        let _ = self.shared.mqtt.set(topics);
+    }
+
     /// Make the automations (the items of HA's `automation:` config) and
     /// write their states, restored as HA restores them. Triggers attach at
     /// [`Automations::started`]. Variables render in sorted order: use
@@ -1671,6 +1689,8 @@ impl Automations {
             home.display_precision = Some(r.display_precision());
         }
         let shared = Arc::new(Shared {
+            #[cfg(feature = "mqtt")]
+            mqtt: std::sync::OnceLock::new(),
             hass: hass.clone(),
             listeners: Arc::default(),
             automations: Mutex::default(),

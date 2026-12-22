@@ -24,11 +24,23 @@ broker can be added.
 - `mqtt-notify` publishes messages and restores the last send timestamp.
 - `mqtt-recovery` restores unexpired sensor and binary sensor readings.
 - `mqtt-reset` renders the last reset separately from a total sensor's value.
+- `mqtt-trigger` listens on a wildcard topic and filters JSON before calling an action.
 - `mqtt-events` shows live button events and ignores retained replays.
 - `mqtt-tls` imports an encrypted broker connection and checks its certificate before sending MQTT packets.
 - `mqtt-discovery` creates an entity from a retained discovery message published to the broker after the entry is added.
 
 ## How to get to it (user POV)
+
+For `mqtt-trigger`, seed a loopback broker entry and the hall door automation
+from `docs/INTEGRATIONS.md` in `automations.yaml` (include it from
+`configuration.yaml`). Check the broker subscribes to `hall/+/state`.
+Publish `{"door":"shut"}` then `{"door":"open"}` at QoS 1 on `hall/a/state`.
+Only the second should update `last_triggered` and publish to `alerts/open`.
+Save the automation state and broker packets. Turn the automation off and
+back on through the REST services and verify unsubscribe, silence while off,
+then resubscribe and one new publication. A server built without default
+features should leave the automation unavailable and never connect.
+
 
 - Settings > Devices & services (`/config/integrations/dashboard`) > `Add integration` > `MQTT`, then fill `Broker` and `Port` (and `Username`/`Password`), or tick `Advanced options` first.
 - Settings > Devices & services > `MQTT` to see or delete the entry.

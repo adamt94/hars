@@ -4,7 +4,7 @@
 //! One task per entry owns everything: the connection, HA's
 //! subscriptions, the discovered entities and their timers. It sleeps on
 //! the socket, its command channel (`mqtt.publish` and entity service
-//! calls) and its next deadline. Nothing
+//! calls), automation subscription changes and its next deadline. Nothing
 //! wakes it otherwise.
 //!
 //! What matches HA:
@@ -45,7 +45,7 @@
 //! else was sent: its send time moves only on a ping), so `hars` pings
 //! less, never later than the broker needs; the subscriptions of one
 //! debounce go out without waiting for each `SUBACK` (HA waits for each
-//! wildcard one before the next); only UTF-8 payloads are decoded (an entity's other
+//! wildcard one before the next); only UTF-8 entity payloads are decoded (an entity's other
 //! `encoding` is read as UTF-8). Dropping the last state topic on
 //! rediscovery unsubscribes it. HA's MqttEntity skips subscription
 //! preparation with an empty topic set and can keep the old callback.
@@ -67,6 +67,8 @@ use crate::components::Components;
 use crate::config_entries::{EntryState, Status};
 use ha_core::template::{Mode as TplMode, Render, Var, Vars};
 use ha_core::{CoreState, EntityId, Hass, ServiceError, SetupGuard};
+use ha_mqtt::bytes_literal;
+pub use ha_mqtt::matches;
 use serde_json::{Map, Value, json};
 use smol_str::SmolStr;
 use std::borrow::Cow;
@@ -315,6 +317,7 @@ pub async fn try_connection(dial: &Dial, probe: &Probe<'_>) -> bool {
 /// Who a subscription is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Owner {
+    Trigger(u64),
     Discovery,
     State(usize),
     Topic(usize, ActuatorTopic),
@@ -528,6 +531,7 @@ pub(crate) struct Client {
     wildcards: Vec<usize>,
     ids: SubscriptionIds,
     max_qos: HashMap<SmolStr, u8>,
+    triggers: BTreeMap<u64, (usize, Arc<ha_mqtt::Filter>)>,
     pending: Vec<(SmolStr, u8)>,
     unsubscribing: Vec<SmolStr>,
     subscribe_at: Option<Instant>,
@@ -626,6 +630,7 @@ impl Client {
             wildcards: Vec::new(),
             ids: SubscriptionIds::default(),
             max_qos: HashMap::new(),
+            triggers: BTreeMap::new(),
             pending: Vec::new(),
             unsubscribing: Vec::new(),
             subscribe_at: None,
@@ -839,6 +844,8 @@ impl Client {
     /// Sleep on the socket, the commands and the next deadline.
     async fn serve(&mut self, mut rx: mpsc::Receiver<Command>) {
         let hass = self.hass.clone();
+        let mut triggers = self.components.mqtt.watch();
+        self.sync_triggers(&triggers.borrow_and_update());
         loop {
             let deadline = self.deadline();
             let wait_start = self.birth == Birth::WaitStart;
@@ -850,6 +857,7 @@ impl Client {
                 }
             };
             tokio::select! {
+                _ = triggers.changed() => self.sync_triggers(&triggers.borrow_and_update()),
                 cmd = rx.recv() => match cmd {
                     Some(cmd) => self.command(cmd).await,
                     None => return,
@@ -955,11 +963,11 @@ impl Client {
                 let topic = p.topic;
                 match p.qos {
                     0 => {
-                        self.message(topic, p.payload, p.retain, &p.identifiers)
+                        self.message(topic, p.payload, p.qos, p.retain, &p.identifiers)
                             .await
                     }
                     1 => {
-                        self.message(topic, p.payload, p.retain, &p.identifiers)
+                        self.message(topic, p.payload, p.qos, p.retain, &p.identifiers)
                             .await;
                         if let Some(id) = p.packet_id {
                             self.send(&packet::ack(packet::PUBACK, id)).await;
@@ -994,7 +1002,8 @@ impl Client {
             Incoming::PubRel(id) => {
                 if let Some((topic, payload, retain, ids)) = self.incoming.remove(&id) {
                     self.incoming_bytes -= held(&topic, &payload, &ids);
-                    self.message(topic.as_bytes(), &payload, retain, &ids).await;
+                    self.message(topic.as_bytes(), &payload, 2, retain, &ids)
+                        .await;
                 }
                 self.send(&packet::ack(packet::PUBCOMP, id)).await;
             }
@@ -2046,6 +2055,28 @@ impl Client {
 
     // ------------------------------------------------------------ subscriptions
 
+    // Keep unchanged subscriptions (and their retained-message history)
+    // across automation reloads. The same table survives a broker reconnect.
+    fn sync_triggers(&mut self, wanted: &ha_mqtt::Filters) {
+        let removed: Vec<_> = self
+            .triggers
+            .keys()
+            .filter(|id| !wanted.contains_key(id))
+            .copied()
+            .collect();
+        for id in removed {
+            if let Some((i, _)) = self.triggers.remove(&id) {
+                self.unsubscribe(i);
+            }
+        }
+        for (&id, filter) in wanted {
+            if !self.triggers.contains_key(&id) {
+                let i = self.subscribe(&filter.topic, filter.qos, Owner::Trigger(id));
+                self.triggers.insert(id, (i, filter.clone()));
+            }
+        }
+    }
+
     /// `async_subscribe`: track it, and ask the broker if connected.
     fn subscribe(&mut self, topic: &str, qos: u8, owner: Owner) -> usize {
         let topic = SmolStr::new(topic);
@@ -2270,7 +2301,14 @@ impl Client {
 
     /// `_async_mqtt_on_message`: every matching subscription's callback,
     /// then the entities' state writes.
-    async fn message(&mut self, topic: &[u8], payload: &[u8], retain: bool, ids: &packet::Ids) {
+    async fn message(
+        &mut self,
+        topic: &[u8],
+        payload: &[u8],
+        qos: u8,
+        retain: bool,
+        ids: &packet::Ids,
+    ) {
         let Ok(topic) = std::str::from_utf8(topic) else {
             tracing::warn!(
                 "Skipping received{} message on invalid topic {:?}",
@@ -2320,6 +2358,17 @@ impl Client {
             // callbacks (including availability on this topic) still run.
             owners.retain(|o| !matches!(o, Owner::State(e) if self.ent(*e).is_some_and(|ent| ent.cfg.domain == Domain::Event)));
         }
+        // Trigger encodings are independent of the entities on this topic.
+        if !self.triggers.is_empty() {
+            for owner in &owners {
+                if let Owner::Trigger(id) = owner
+                    && let Some((_, filter)) = self.triggers.get(id)
+                {
+                    trigger_message(&self.hass, filter, topic, payload, qos).await;
+                }
+            }
+            owners.retain(|o| !matches!(o, Owner::Trigger(_)));
+        }
         if owners.is_empty() {
             self.scratch = owners;
             return;
@@ -2368,7 +2417,7 @@ impl Client {
             Owner::Attributes(e) => self
                 .ent(e)
                 .is_some_and(|e| e.cfg.attributes_template.is_some()),
-            Owner::Discovery => false,
+            Owner::Discovery | Owner::Trigger(_) => false,
         };
         if !owners.iter().any(templated) {
             for owner in owners {
@@ -2388,7 +2437,7 @@ impl Client {
                     .and_then(|e| e.cfg.availability.get(a))
                     .and_then(|a| a.template.clone()),
                 Owner::Attributes(e) => self.ent(e).and_then(|e| e.cfg.attributes_template.clone()),
-                Owner::Discovery => None,
+                Owner::Discovery | Owner::Trigger(_) => None,
             };
             let reset = match *owner {
                 Owner::State(e) => self.ent(e).and_then(|ent| ent.cfg.reset_template.clone()),
@@ -2410,7 +2459,7 @@ impl Client {
                 | Owner::Topic(e, _)
                 | Owner::Availability(e, _)
                 | Owner::Attributes(e) => e,
-                Owner::Discovery => unreachable!("handled above"),
+                Owner::Discovery | Owner::Trigger(_) => unreachable!("handled above"),
             };
             let json = value_json
                 .get_or_insert_with(|| {
@@ -2533,7 +2582,7 @@ impl Client {
             | Owner::Topic(e, _)
             | Owner::Availability(e, _)
             | Owner::Attributes(e) => e,
-            Owner::Discovery => return,
+            Owner::Discovery | Owner::Trigger(_) => return,
         };
         let Some(ent) = self.ents.get(e).and_then(Option::as_ref) else {
             return;
@@ -2569,7 +2618,7 @@ impl Client {
                         .get(a)
                         .and_then(|a| a.template.as_ref()),
                     Owner::Attributes(_) => ent.cfg.attributes_template.as_ref(),
-                    Owner::Discovery => None,
+                    Owner::Discovery | Owner::Trigger(_) => None,
                 }
                 .map_or("", |t| t.source());
                 match r.result {
@@ -4163,6 +4212,73 @@ fn held(topic: &str, payload: &[u8], ids: &packet::Ids) -> usize {
     INCOMING_ENTRY + topic.len() + payload.len() + ids.heap_bytes()
 }
 
+/// `mqtt/trigger.py`: the value template filters the message, but the
+/// automation always gets the original payload and the packet's own QoS.
+async fn trigger_message(hass: &Hass, filter: &ha_mqtt::Filter, topic: &str, raw: &[u8], qos: u8) {
+    use ha_mqtt::{Encoding, Payload};
+    let text = match filter.encoding {
+        Encoding::Raw => None,
+        Encoding::Latin1 if !raw.is_ascii() => Some(Cow::Owned(
+            raw.iter().copied().map(char::from).collect::<String>(),
+        )),
+        Encoding::Ascii if !raw.is_ascii() => return,
+        _ => {
+            let Ok(s) = std::str::from_utf8(raw) else {
+                return;
+            };
+            Some(Cow::Borrowed(s))
+        }
+    };
+    let wanted = filter.payload.as_ref();
+    if let Some(wanted) = wanted
+        && filter.value_template.is_none()
+    {
+        let matches = match (wanted, text.as_deref()) {
+            (Payload::Bytes(bytes), None) => !raw.is_empty() && bytes == raw,
+            (Payload::Text(wanted), Some(s)) => !s.is_empty() && s == wanted,
+            _ => false,
+        };
+        if !matches {
+            return;
+        }
+    }
+    let payload = text.as_deref().map_or_else(|| Var::bytes(raw), Var::str);
+    let json = serde_json::from_slice::<Value>(text.as_deref().map_or(raw, str::as_bytes))
+        .ok()
+        .map(|v| Var::json(&v));
+    if let (Some(wanted), Some(template)) = (wanted, &filter.value_template) {
+        let Payload::Text(wanted) = wanted else {
+            return;
+        };
+        if wanted.is_empty() {
+            return;
+        }
+        let mut vars = Vars::new();
+        vars.insert("value".into(), payload.clone());
+        if let Some(v) = &json {
+            vars.insert("value_json".into(), v.clone());
+        }
+        let home = ha_core::template::Home::new(hass.clone());
+        let template = template.clone();
+        let Some(render) = ha_core::template::run::run(move || {
+            template.render_vars(Some(&home), &vars, TplMode::Lenient, false)
+        })
+        .await
+        else {
+            return;
+        };
+        for (_, line) in render.log {
+            tracing::warn!("{line}");
+        }
+        if render.result.as_ref().ok().and_then(|v| v.as_text()) != Some(wanted) {
+            return;
+        }
+    }
+    if let Some(callback) = filter.callback.upgrade() {
+        callback(topic, payload, json, qos);
+    }
+}
+
 /// Template attached to an extra actuator topic subscription.
 fn topic_template(
     cfg: &entity::Config,
@@ -4517,27 +4633,6 @@ fn refusal(code: u8, v5: bool) -> (&'static str, bool) {
     }
 }
 
-/// `MQTTMatcher`: whether `topic` matches the filter.
-pub fn matches(filter: &str, topic: &str) -> bool {
-    let mut f = filter.split('/');
-    let mut t = topic.split('/');
-    let mut first = true;
-    loop {
-        match (f.next(), t.next()) {
-            (Some("#"), _) => return !(first && topic.starts_with('$')),
-            (Some("+"), Some(_)) => {
-                if first && topic.starts_with('$') {
-                    return false;
-                }
-            }
-            (Some(a), Some(b)) if a == b => {}
-            (None, None) => return true,
-            _ => return false,
-        }
-        first = false;
-    }
-}
-
 /// `mqtt.publish`, registered once: HA's schema
 /// (`MQTT_PUBLISH_SCHEMA`), handed to the client.
 pub fn register_publish(hass: &Hass, tx: mpsc::Sender<Command>) {
@@ -4721,61 +4816,6 @@ pub(crate) fn period(v: &Value) -> Option<u32> {
     }
     let total = (us as f64 / 1e6).trunc();
     (total <= f64::from(u32::MAX)).then_some(total as u32)
-}
-
-/// `convert_outgoing_mqtt_payload`: a Python bytes literal (`b'\x01'`)
-/// as its bytes.
-fn bytes_literal(s: &str) -> Option<Vec<u8>> {
-    let body = s
-        .strip_prefix("b'")
-        .and_then(|r| r.strip_suffix('\''))
-        .or_else(|| s.strip_prefix("b\"").and_then(|r| r.strip_suffix('"')))?;
-    if body.as_bytes().contains(&0) {
-        return None;
-    }
-    let mut out = Vec::with_capacity(body.len());
-    let b = body.as_bytes();
-    let mut i = 0;
-    while i < b.len() {
-        if b[i] != b'\\' {
-            if !b[i].is_ascii() || b[i] == s.as_bytes()[1] || matches!(b[i], b'\n' | b'\r') {
-                return None;
-            }
-            out.push(b[i]);
-            i += 1;
-            continue;
-        }
-        let c = *b.get(i + 1)?;
-        i += 2;
-        match c {
-            b'\\' => out.push(b'\\'),
-            b'\'' => out.push(b'\''),
-            b'"' => out.push(b'"'),
-            b'n' => out.push(b'\n'),
-            b'r' => out.push(b'\r'),
-            b't' => out.push(b'\t'),
-            b'0'..=b'7' => {
-                let mut v = u32::from(c - b'0');
-                let mut n = 1;
-                while n < 3 && i < b.len() && (b'0'..=b'7').contains(&b[i]) {
-                    v = v * 8 + u32::from(b[i] - b'0');
-                    i += 1;
-                    n += 1;
-                }
-                out.push((v & 0xFF) as u8);
-            }
-            b'x' => {
-                let hex = std::str::from_utf8(b.get(i..i + 2)?).ok()?;
-                out.push(u8::from_str_radix(hex, 16).ok()?);
-                i += 2;
-            }
-            other => {
-                out.push(b'\\');
-                out.push(other);
-            }
-        }
-    }
-    Some(out)
 }
 
 /// client.async_publish encodes text only. A bytes literal from a command

@@ -35,6 +35,7 @@ const HANDLERS: &[(&str, bool, bool)] = &[
     ("met", true, true),
     ("mobile_app", false, true),
     // HA has an options flow; `hars` doesn't yet, so it offers none.
+    #[cfg(feature = "mqtt")]
     ("mqtt", false, true),
     ("sun", false, true),
     ("switchbot_cloud", false, true),

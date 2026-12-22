@@ -19,6 +19,7 @@ mod matter;
 pub mod media_player;
 pub mod met;
 pub mod mobile_app;
+#[cfg(feature = "mqtt")]
 pub mod mqtt;
 pub mod naming;
 pub mod notify;
@@ -52,6 +53,7 @@ pub const SUPPORTED: &[&str] = &[
     switchbot_cloud::DOMAIN,
     lifx::DOMAIN,
     matter::DOMAIN,
+    #[cfg(feature = "mqtt")]
     mqtt::DOMAIN,
     #[cfg(feature = "tplink")]
     tplink::DOMAIN,
@@ -71,6 +73,7 @@ pub const ENTRY_VERSION: u64 = 1;
 /// is compatible by Home Assistant's rule, and runs.
 pub fn entry_too_new(entry: &Map<String, Value>) -> bool {
     // `mqtt`'s flow writes version 2.1, and its migration takes 1.x.
+    #[cfg(feature = "mqtt")]
     if entry.get("domain").and_then(Value::as_str) == Some(mqtt::DOMAIN) {
         return mqtt::entry_too_new(entry);
     }
@@ -111,6 +114,7 @@ pub struct Endpoints {
     pub esphome: esphome::client::Dial,
     /// How MQTT brokers are dialed (`mqtt::client::tcp()` in production):
     /// by the config flow's test and by the entry's client.
+    #[cfg(feature = "mqtt")]
     pub mqtt: mqtt::client::Dial,
 }
 
@@ -137,6 +141,7 @@ impl Default for Endpoints {
             lifx: lifx::Where::default(),
             tuya: None,
             esphome: esphome::client::tcp(),
+            #[cfg(feature = "mqtt")]
             mqtt: mqtt::client::tcp(),
         }
     }
@@ -283,6 +288,7 @@ pub(crate) fn spawn_tuya(
 
 /// Start an `mqtt` entry. `store` is where it is stored, for its
 /// migrations.
+#[cfg(feature = "mqtt")]
 pub(crate) fn spawn_mqtt(
     components: &Arc<components::Components>,
     entry: Map<String, Value>,
@@ -484,6 +490,7 @@ pub fn start(
         running.extend(tuya::COMPONENTS);
     }
     // `single_config_entry`: one client.
+    #[cfg(feature = "mqtt")]
     if let Some(entry) = enabled(mqtt::DOMAIN).next().cloned() {
         let entry_id = field(&entry, "entry_id").unwrap_or_default();
         let status = match store {

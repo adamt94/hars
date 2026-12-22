@@ -1,0 +1,405 @@
+{
+  "cases": [
+    {
+      "config": {
+        "topic": "{{ room }}/+/state",
+        "id": "door",
+        "alias": "Entry",
+        "qos": "2",
+        "value_template": "{{ value_json.door | upper }}",
+        "payload": "{{ wanted }}"
+      },
+      "variables": {
+        "room": "hall",
+        "wanted": "OPEN"
+      },
+      "messages": [
+        {
+          "topic": "hall/a/state",
+          "raw": [
+            123,
+            34,
+            100,
+            111,
+            111,
+            114,
+            34,
+            58,
+            34,
+            115,
+            104,
+            117,
+            116,
+            34,
+            125
+          ],
+          "qos": 0,
+          "fired": []
+        },
+        {
+          "topic": "hall/a/state",
+          "raw": [
+            98,
+            97,
+            100
+          ],
+          "qos": 1,
+          "fired": []
+        },
+        {
+          "topic": "hall/b/state",
+          "raw": [
+            123,
+            34,
+            100,
+            111,
+            111,
+            114,
+            34,
+            58,
+            34,
+            111,
+            112,
+            101,
+            110,
+            34,
+            125
+          ],
+          "qos": 1,
+          "fired": [
+            {
+              "id": "door",
+              "idx": "0",
+              "alias": "Entry",
+              "platform": "mqtt",
+              "topic": "hall/b/state",
+              "payload": "{\"door\":\"open\"}",
+              "qos": 1,
+              "description": "mqtt topic hall/b/state",
+              "payload_json": {
+                "door": "open"
+              }
+            }
+          ]
+        },
+        {
+          "topic": "hall/c/state",
+          "raw": [
+            123,
+            34,
+            100,
+            111,
+            111,
+            114,
+            34,
+            58,
+            34,
+            79,
+            80,
+            69,
+            78,
+            34,
+            125
+          ],
+          "qos": 2,
+          "fired": [
+            {
+              "id": "door",
+              "idx": "0",
+              "alias": "Entry",
+              "platform": "mqtt",
+              "topic": "hall/c/state",
+              "payload": "{\"door\":\"OPEN\"}",
+              "qos": 2,
+              "description": "mqtt topic hall/c/state",
+              "payload_json": {
+                "door": "OPEN"
+              }
+            }
+          ]
+        }
+      ],
+      "topic": "hall/+/state",
+      "qos": 2
+    },
+    {
+      "config": {
+        "topic": "plain/#",
+        "value_template": "{{ 1 / 0 }}"
+      },
+      "variables": {
+        "room": "hall",
+        "wanted": "OPEN"
+      },
+      "messages": [
+        {
+          "topic": "plain/a",
+          "raw": [],
+          "qos": 0,
+          "fired": [
+            {
+              "id": "0",
+              "idx": "0",
+              "alias": null,
+              "platform": "mqtt",
+              "topic": "plain/a",
+              "payload": "",
+              "qos": 0,
+              "description": "mqtt topic plain/a"
+            }
+          ]
+        },
+        {
+          "topic": "plain/b",
+          "raw": [
+            104,
+            101,
+            108,
+            108,
+            111
+          ],
+          "qos": 0,
+          "fired": [
+            {
+              "id": "0",
+              "idx": "0",
+              "alias": null,
+              "platform": "mqtt",
+              "topic": "plain/b",
+              "payload": "hello",
+              "qos": 0,
+              "description": "mqtt topic plain/b"
+            }
+          ]
+        },
+        {
+          "topic": "plain/c",
+          "raw": [
+            110,
+            117,
+            108,
+            108
+          ],
+          "qos": 0,
+          "fired": [
+            {
+              "id": "0",
+              "idx": "0",
+              "alias": null,
+              "platform": "mqtt",
+              "topic": "plain/c",
+              "payload": "null",
+              "qos": 0,
+              "description": "mqtt topic plain/c",
+              "payload_json": null
+            }
+          ]
+        },
+        {
+          "topic": "plain/d",
+          "raw": [
+            91,
+            49,
+            44,
+            50,
+            93
+          ],
+          "qos": 0,
+          "fired": [
+            {
+              "id": "0",
+              "idx": "0",
+              "alias": null,
+              "platform": "mqtt",
+              "topic": "plain/d",
+              "payload": "[1,2]",
+              "qos": 0,
+              "description": "mqtt topic plain/d",
+              "payload_json": [
+                1,
+                2
+              ]
+            }
+          ]
+        }
+      ],
+      "topic": "plain/#",
+      "qos": 0
+    },
+    {
+      "config": {
+        "topic": "test/power",
+        "payload": "ON"
+      },
+      "variables": {
+        "room": "hall",
+        "wanted": "OPEN"
+      },
+      "messages": [
+        {
+          "topic": "test/power",
+          "raw": [
+            111,
+            102,
+            102
+          ],
+          "qos": 0,
+          "fired": []
+        },
+        {
+          "topic": "test/power",
+          "raw": [
+            79,
+            78
+          ],
+          "qos": 0,
+          "fired": [
+            {
+              "id": "0",
+              "idx": "0",
+              "alias": null,
+              "platform": "mqtt",
+              "topic": "test/power",
+              "payload": "ON",
+              "qos": 0,
+              "description": "mqtt topic test/power"
+            }
+          ]
+        }
+      ],
+      "topic": "test/power",
+      "qos": 0
+    },
+    {
+      "config": {
+        "topic": "test/power",
+        "payload": ""
+      },
+      "variables": {
+        "room": "hall",
+        "wanted": "OPEN"
+      },
+      "messages": [
+        {
+          "topic": "test/power",
+          "raw": [],
+          "qos": 0,
+          "fired": []
+        }
+      ],
+      "topic": "test/power",
+      "qos": 0
+    },
+    {
+      "config": {
+        "topic": "test/temp",
+        "encoding": "latin-1"
+      },
+      "variables": {
+        "room": "hall",
+        "wanted": "OPEN"
+      },
+      "messages": [
+        {
+          "topic": "test/temp",
+          "raw": [
+            50,
+            48,
+            176
+          ],
+          "qos": 0,
+          "fired": [
+            {
+              "id": "0",
+              "idx": "0",
+              "alias": null,
+              "platform": "mqtt",
+              "topic": "test/temp",
+              "payload": "20\u00b0",
+              "qos": 0,
+              "description": "mqtt topic test/temp"
+            }
+          ]
+        }
+      ],
+      "topic": "test/temp",
+      "qos": 0
+    },
+    {
+      "config": {
+        "topic": "test/raw",
+        "encoding": "",
+        "payload": "b'\\xff'"
+      },
+      "variables": {
+        "room": "hall",
+        "wanted": "OPEN"
+      },
+      "messages": [
+        {
+          "topic": "test/raw",
+          "raw": [
+            65
+          ],
+          "qos": 0,
+          "fired": []
+        },
+        {
+          "topic": "test/raw",
+          "raw": [
+            255
+          ],
+          "qos": 0,
+          "fired": [
+            {
+              "id": "0",
+              "idx": "0",
+              "alias": null,
+              "platform": "mqtt",
+              "topic": "test/raw",
+              "payload": [
+                255
+              ],
+              "qos": 0,
+              "description": "mqtt topic test/raw"
+            }
+          ]
+        }
+      ],
+      "topic": "test/raw",
+      "qos": 0
+    }
+  ],
+  "errors": [
+    {
+      "config": {},
+      "error": "required key not provided @ data['topic']"
+    },
+    {
+      "config": {
+        "topic": "x+"
+      },
+      "error": "Single-level wildcard must occupy an entire level of the filter for dictionary value @ data['topic']"
+    },
+    {
+      "config": {
+        "topic": "#/a"
+      },
+      "error": "Multi-level wildcard must be the last character in the topic filter. for dictionary value @ data['topic']"
+    },
+    {
+      "config": {
+        "topic": "a",
+        "qos": 3
+      },
+      "error": "value must be one of [0, 1, 2] for dictionary value @ data['qos']"
+    },
+    {
+      "config": {
+        "topic": "a",
+        "qos": "oops"
+      },
+      "error": "expected int for dictionary value @ data['qos']"
+    }
+  ]
+}

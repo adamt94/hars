@@ -9,6 +9,7 @@ fn reports(c: &mut Criterion) {
     group.throughput(Throughput::Elements(1001));
     for domain in [
         "sensor",
+        "trigger_filter",
         "select",
         "number",
         "lock",

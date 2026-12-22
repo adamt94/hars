@@ -371,6 +371,9 @@ outside this subset. The frontend still shows its Ping device button.
 
 ### MQTT
 
+The standard build includes MQTT. To omit the broker, its setup flow and
+topic triggers, [build the server without default features](NATIVE.md#2-build-hars).
+
 hars connects to your MQTT broker as Home Assistant does: the same client
 settings, the same birth and will messages on `homeassistant/status`, and
 reconnects 10 s after the broker goes away. Entities are unavailable while
@@ -485,6 +488,35 @@ the broker is gone.
   sends; optimistic lights as for switches.
 - **The `mqtt.publish` action**, with QoS 0, 1 and 2, retain, and a
   message expiry on MQTT 5.
+- **Topic triggers** in automations and `wait_for_trigger`. The trigger
+  subscribes at QoS 0, 1 or 2. A topic can use `+` and `#` wildcards.
+  Topic and payload templates render when the trigger attaches. A
+  `value_template` can extract the text to compare with `payload` from
+  each message. Actions still receive the original `trigger.payload`,
+  the actual `trigger.topic`, the delivered `trigger.qos` and, for JSON,
+  `trigger.payload_json`. The encoding defaults to UTF-8. ASCII, Latin-1
+  and raw bytes (`encoding: ""`, read with `trigger.payload | list`) also work.
+
+For example, this automation in `automations.yaml` republishes the topic
+of any hall door that opens. A message of `{"door":"open"}` on
+`hall/a/state` publishes `hall/a/state` on `alerts/open`.
+
+```yaml
+- alias: Hall door opened
+  trigger_variables:
+    room: hall
+  triggers:
+    - trigger: mqtt
+      topic: "{{ room }}/+/state"
+      qos: 1
+      payload: "OPEN"
+      value_template: "{{ value_json.door | upper }}"
+  actions:
+    - action: mqtt.publish
+      data:
+        topic: alerts/open
+        payload: "{{ trigger.topic }}"
+```
 
 hars speaks MQTT 3.1, 3.1.1 and 5. Like Home Assistant, it moves an entry
 to MQTT 5 if your broker takes it.
@@ -509,8 +541,8 @@ them back.
 
 hars does not yet support custom CA uploads in the UI, WebSockets, client
 certificates, `tls_insecure: true`, other discovered entity types,
-climate ranges, humidity, presets or swing, MQTT triggers
-in automations, entities from `mqtt:` in
+climate ranges, humidity, presets or swing, discovered device triggers,
+entities from `mqtt:` in
 `configuration.yaml`, the `mqtt.dump` and `mqtt.reload` actions, the MQTT
 pages of the UI, and Tasmota's and other integrations that are set up
 through MQTT. Sensors ignore `group` and read payloads as UTF-8 regardless
@@ -592,7 +624,7 @@ New integrations and features:
 
 | Planned | What it brings |
 |---|---|
-| MQTT, what remains | Other discovery types, remaining climate controls, vacuum area cleaning, MQTT triggers, custom CA uploads in the UI, client certificates, changing the broker's settings from the UI |
+| MQTT, what remains | Other discovery types, remaining climate controls, vacuum area cleaning, discovered device triggers, additional trigger encodings, custom CA uploads in the UI, client certificates, changing the broker's settings from the UI |
 | ESPHome, what remains | `climate`, `media_player` and other entity types; user-defined services/events; Bluetooth proxy; Assist; reauth/reconfigure |
 | Helpers (`input_*`, `template`) | Toggles, numbers, and template entities |
 | To-do lists (`todo`) | Shopping and to-do lists |

@@ -354,53 +354,7 @@ pub(super) fn list(v: &Value) -> Vec<&Value> {
     }
 }
 
-/// `valid_subscribe_topic`.
-pub fn valid_subscribe_topic(topic: &str) -> Result<(), String> {
-    valid_topic(topic)?;
-    let bytes = topic.as_bytes();
-    for (i, &c) in bytes.iter().enumerate() {
-        if c == b'+'
-            && ((i > 0 && bytes[i - 1] != b'/') || (i + 1 < bytes.len() && bytes[i + 1] != b'/'))
-        {
-            return Err("Single-level wildcard must occupy an entire level of the filter".into());
-        }
-    }
-    if let Some(i) = topic.find('#') {
-        if i != topic.len() - 1 {
-            return Err(
-                "Multi-level wildcard must be the last character in the topic filter.".into(),
-            );
-        }
-        if topic.len() > 1 && bytes[i - 1] != b'/' {
-            return Err("Multi-level wildcard must be after a topic level separator.".into());
-        }
-    }
-    Ok(())
-}
-
-/// `valid_topic`.
-pub fn valid_topic(topic: &str) -> Result<(), String> {
-    if topic.is_empty() {
-        return Err("MQTT topic name/filter must not be empty.".into());
-    }
-    if topic.len() > 65535 {
-        return Err("MQTT topic name/filter must not be longer than 65535 encoded bytes.".into());
-    }
-    for c in topic.chars() {
-        if c == '\0' {
-            return Err("MQTT topic name/filter must not contain null character.".into());
-        }
-        if c <= '\u{1f}' || ('\u{7f}'..='\u{9f}').contains(&c) {
-            return Err("MQTT topic name/filter must not contain control characters.".into());
-        }
-        if ('\u{fdd0}'..='\u{fdef}').contains(&c)
-            || matches!(u32::from(c) & 0xFFFF, 0xFFFE | 0xFFFF)
-        {
-            return Err("MQTT topic name/filter must not contain non-characters.".into());
-        }
-    }
-    Ok(())
-}
+pub use ha_mqtt::{valid_subscribe_topic, valid_topic};
 
 /// `valid_publish_topic`.
 pub fn valid_publish_topic(topic: &str) -> Result<(), String> {

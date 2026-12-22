@@ -49,6 +49,13 @@ def raw(s):
     return f'r###"{s}"###'
 
 
+def rows(entries):
+    for category, domain, data in sorted(entries):
+        if domain == "mqtt":
+            yield '    #[cfg(feature = "mqtt")]'
+        yield f'    ("{category}", "{domain}", {raw(data)}),'
+
+
 def main(wheel):
     z = zipfile.ZipFile(wheel)
     names = set(z.namelist())
@@ -92,9 +99,9 @@ def main(wheel):
         "/// Flattened English translations: an object's body, no braces.",
         "pub(crate) static TRANSLATIONS: &[(&str, &str, &str)] = &[",
     ]
-    out += [f'    ("{c}", "{d}", {raw(j)}),' for c, d, j in sorted(translations)]
+    out.extend(rows(translations))
     out += ["];", "", "/// `icons.json` subtrees.", "pub(crate) static ICONS: &[(&str, &str, &str)] = &["]
-    out += [f'    ("{c}", "{d}", {raw(j)}),' for c, d, j in sorted(icons)]
+    out.extend(rows(icons))
     out += ["];", ""]
     sys.stdout.write("\n".join(out))
 

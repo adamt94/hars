@@ -1,5 +1,5 @@
 //! An automation's config, validated into what the engine runs. The
-//! subset the inventory uses: state, numeric_state, time and template
+//! subset the inventory uses: state, numeric_state, time, MQTT and template
 //! triggers; numeric_state, state, time, trigger and template conditions;
 //! service calls, choose and wait_for_trigger; single and restart modes;
 //! `variables` and `trigger_variables`. Fixed delays are supported too.
@@ -84,6 +84,14 @@ impl Complex {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum TriggerKind {
+    #[cfg(feature = "mqtt")]
+    Mqtt {
+        topic: Tpl,
+        payload: Option<Tpl>,
+        value_template: Option<Tpl>,
+        qos: u8,
+        encoding: ha_mqtt::Encoding,
+    },
     State {
         entity_ids: Vec<String>,
         to: Option<Vec<String>>,
@@ -631,6 +639,76 @@ impl Ctx {
         let at = "";
         let common = ["trigger", "platform", "id", "enabled", "alias"];
         let kind = match platform {
+            #[cfg(feature = "mqtt")]
+            "mqtt" => {
+                use ha_mqtt::{Encoding, valid_subscribe_topic};
+                only_keys(
+                    o,
+                    &[
+                        &common[..],
+                        &["topic", "payload", "value_template", "qos", "encoding"],
+                    ]
+                    .concat(),
+                    at,
+                )?;
+                let topic = o
+                    .get("topic")
+                    .ok_or("required key not provided @ data['topic']")?;
+                let topic = self.template(topic, Env::Limited, "['topic']")?;
+                if topic.is_static() {
+                    valid_subscribe_topic(topic.source())
+                        .map_err(|e| format!("{e} for dictionary value @ data['topic']"))?;
+                }
+                let qos = match o.get("qos") {
+                    None => 0,
+                    Some(Value::String(s)) => s
+                        .trim()
+                        .parse::<i64>()
+                        .map_err(|_| "expected int for dictionary value @ data['qos']")?,
+                    Some(Value::Bool(b)) => i64::from(*b),
+                    Some(v) => v
+                        .as_f64()
+                        .ok_or("expected int for dictionary value @ data['qos']")?
+                        as i64,
+                };
+                if !(0..=2).contains(&qos) {
+                    return Err(
+                        "value must be one of [0, 1, 2] for dictionary value @ data['qos']".into(),
+                    );
+                }
+                let encoding = match o.get("encoding") {
+                    None => Encoding::Utf8,
+                    Some(v) => match v
+                        .as_str()
+                        .ok_or("expected str @ data['encoding']")?
+                        .to_ascii_lowercase()
+                        .as_str()
+                    {
+                        "utf-8" | "utf8" | "utf_8" => Encoding::Utf8,
+                        "ascii" | "us-ascii" => Encoding::Ascii,
+                        "latin-1" | "latin1" | "iso-8859-1" | "latin_1" => Encoding::Latin1,
+                        "" => Encoding::Raw,
+                        _ => {
+                            return Err(
+                                "unsupported MQTT trigger encoding @ data['encoding']".into()
+                            );
+                        }
+                    },
+                };
+                TriggerKind::Mqtt {
+                    topic,
+                    qos: qos as u8,
+                    encoding,
+                    payload: o
+                        .get("payload")
+                        .map(|v| self.template(v, Env::Lenient, "['payload']"))
+                        .transpose()?,
+                    value_template: o
+                        .get("value_template")
+                        .map(|v| self.template(v, Env::Lenient, "['value_template']"))
+                        .transpose()?,
+                }
+            }
             "state" => {
                 only_keys(o, &[&common[..], &["entity_id", "to", "for"]].concat(), at)?;
                 let to = match o.get("to") {
@@ -1061,13 +1139,13 @@ impl Ctx {
             only_keys(o, &["wait_for_trigger", "alias", "enabled"], at)?;
             let triggers = self.triggers(Some(t), &path(at, "wait_for_trigger"))?;
             if triggers.iter().any(|t| {
-                !matches!(
+                matches!(
                     t.kind,
-                    TriggerKind::State { .. } | TriggerKind::Template { .. }
+                    TriggerKind::Time { .. } | TriggerKind::NumericState { .. }
                 )
             }) {
                 return Err(format!(
-                    "wait_for_trigger supports state and template triggers only in hars @ data{at}"
+                    "wait_for_trigger does not support time or numeric_state triggers in hars @ data{at}"
                 ));
             }
             return Ok(Action::WaitForTrigger { triggers });

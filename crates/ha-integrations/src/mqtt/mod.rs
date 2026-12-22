@@ -3,7 +3,7 @@
 //! and 5), HA's birth and will messages, discovery of `sensor`,
 //! `binary_sensor`, `event`, `button`, `scene`, `select`, `number`, `lock`, `cover`,
 //! `fan`, `climate`, `vacuum`, `notify`, `switch` and basic, template or JSON `light` entities
-//! (per component and per device), the `mqtt.publish` action, and the config flow that adds
+//! (per component and per device), topic triggers, the `mqtt.publish` action and the config flow that adds
 //! a broker from the UI ([`config_flow`]).
 //!
 //! - **The entry** ([`Config`]): `data` and `options` merged, as HA's
@@ -69,7 +69,7 @@ pub mod config_flow;
 mod controls;
 pub mod discovery;
 pub mod entity;
-pub mod packet;
+pub use ha_mqtt::{Topics, packet};
 mod platforms;
 mod sensor;
 mod tables;
