@@ -3511,9 +3511,57 @@ fn extract_component_key(unique_id: &str) -> Option<&str> {
     None
 }
 
-/// Remove registry rows belonging to `entry_id` on `platform` whose component
-/// key is no longer present in `status`, matching HA's
-/// `components/shelly/utils.py::async_remove_orphaned_entities`.
+/// Static component types that hars enumerates authoritatively from
+/// `Shelly.GetStatus` for each orphan-swept platform. Dynamic/virtual
+/// components (e.g. `number:200`, `boolean:200`, `enum:200`, `text:200`,
+/// `bthomesensor:200`, `blutrv:200`) are enumerated via `Shelly.GetComponents`,
+/// which hars does not call yet, so imported rows for those types must be
+/// preserved rather than deleted.
+fn authoritative_orphan_types(platform: &str) -> &'static [&'static str] {
+    match platform {
+        "light" => &["switch", "light", "cct", "rgb", "rgbw", "rgbcct"],
+        "binary_sensor" => &[
+            "input",
+            "switch",
+            "cover",
+            "light",
+            "cct",
+            "rgb",
+            "rgbw",
+            "rgbcct",
+            "pm1",
+            "em",
+            "em1",
+            "devicepower",
+            "smoke",
+            "flood",
+        ],
+        "sensor" => &[
+            "switch",
+            "cover",
+            "light",
+            "cct",
+            "rgb",
+            "rgbw",
+            "rgbcct",
+            "pm1",
+            "em",
+            "em1",
+            "emdata",
+            "em1data",
+            "temperature",
+            "humidity",
+            "illuminance",
+            "devicepower",
+        ],
+        _ => &[],
+    }
+}
+
+/// Remove registry rows belonging to `entry_id` on `platform` whose
+/// authoritatively enumerated static component key is no longer present in
+/// `status`, matching HA's `components/shelly/utils.py::async_remove_orphaned_entities`
+/// while preserving imported dynamic/virtual components.
 fn remove_orphaned_entities(
     hass: &Hass,
     registry: &ha_registry::Registry,
@@ -3521,6 +3569,7 @@ fn remove_orphaned_entities(
     platform: &str,
     status: &Map<String, Value>,
 ) {
+    let allowed = authoritative_orphan_types(platform);
     let prefix = format!("{platform}.");
     let orphans: Vec<String> = {
         let snap = registry.snapshot();
@@ -3534,7 +3583,10 @@ fn remove_orphaned_entities(
                         .as_ref()
                         .and_then(Value::as_str)
                         .and_then(extract_component_key)
-                        .is_some_and(|key| !status.contains_key(key))
+                        .is_some_and(|key| {
+                            let comp_type = key.split(':').next().unwrap_or("");
+                            allowed.contains(&comp_type) && !status.contains_key(key)
+                        })
             })
             .map(|row| row.entity_id.clone())
             .collect()

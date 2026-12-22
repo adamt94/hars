@@ -593,13 +593,69 @@ struct SessionHandler<'a> {
     pending: &'a mut PendingPolls,
 }
 
+/// Read a cover's current motion state (`"opening"`, `"closing"`, `"stopped"`, etc.).
+fn cover_state_str(status: &Map<String, Value>, cover_id: u32) -> Option<String> {
+    let key = format!("cover:{cover_id}");
+    status
+        .get(&key)
+        .and_then(|c| c.get("state"))
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+}
+
+/// Apply one push notification immediately in receive order, and invalidate any
+/// in-flight `Cover.GetStatus` polls whose cover stopped moving or changed
+/// direction (e.g. `opening` -> `stopped` or `opening` -> `closing`) so a
+/// delayed poll reply arriving later cannot overwrite newer motion.
+fn apply_notification_with_pending(
+    status: &mut Map<String, Value>,
+    entities: &mut DeviceEntities,
+    reload_deadline: &mut Option<Instant>,
+    changed_keys: &mut Vec<String>,
+    pending: &mut PendingPolls,
+    notif: Notification,
+) -> Result<(), RpcError> {
+    // Snapshot pre-notification states only when a cover poll is in flight
+    // (empty vec -> zero allocation on the common idle/non-moving path).
+    let prev_cover_states: Vec<(u32, Option<String>)> =
+        if pending.covers.is_empty() && pending.cover_retries.is_empty() {
+            Vec::new()
+        } else {
+            let mut ids: Vec<u32> = pending
+                .covers
+                .iter()
+                .map(|p| p.cover_id)
+                .chain(pending.cover_retries.iter().map(|r| r.cover_id))
+                .collect();
+            ids.sort_unstable();
+            ids.dedup();
+            ids.into_iter()
+                .map(|cid| (cid, cover_state_str(status, cid)))
+                .collect()
+        };
+
+    apply_notification(status, entities, reload_deadline, changed_keys, notif)?;
+
+    if !prev_cover_states.is_empty() {
+        let moving = entities.moving_cover_ids();
+        pending.retain_moving_covers(&moving);
+        for (cid, prev_state) in prev_cover_states {
+            if cover_state_str(status, cid) != prev_state {
+                pending.invalidate_cover(cid);
+            }
+        }
+    }
+    Ok(())
+}
+
 impl rpc::InterleavedHandler for SessionHandler<'_> {
     fn on_notification(&mut self, notif: Notification) -> Result<(), RpcError> {
-        apply_notification(
+        apply_notification_with_pending(
             self.status,
             self.entities,
             self.reload_deadline,
             self.changed_keys,
+            self.pending,
             notif,
         )
     }
@@ -675,6 +731,11 @@ async fn run_session(
     let mut next_poll = Instant::now() + RPC_SENSORS_POLLING_INTERVAL;
     let mut pending = PendingPolls::default();
     let mut cover_next_due: Vec<(u32, Instant)> = Vec::new();
+    // Covers already moving in the initial snapshot just received fresh status
+    // from `Shelly.GetStatus`, so they wait one interval; covers that start
+    // moving during the live session poll `Cover.GetStatus` immediately,
+    // matching HA's `ShellyRpcCover._update_callback` -> `update_position`.
+    let mut known_moving_covers: Vec<u32> = entities.moving_cover_ids();
     let mut changed_keys: Vec<String> = Vec::new();
 
     loop {
@@ -744,16 +805,24 @@ async fn run_session(
             }
         }
 
-        // Reconcile per-cover poll schedules: each moving cover waits a full
-        // RPC_COVER_UPDATE_INTERVAL (1 s) AFTER its previous poll completes or
-        // times out, and the timer stays completely unarmed while every moving
-        // cover has an in-flight poll (zero idle wakeups).
+        // Reconcile per-cover poll schedules: newly-moving covers poll
+        // immediately (matching HA `cover.py::update_position`), covers whose
+        // previous poll completed or timed out wait a full
+        // RPC_COVER_UPDATE_INTERVAL (1 s), and the timer stays completely
+        // unarmed while every moving cover has an in-flight poll.
         let moving_covers = entities.moving_cover_ids();
         pending.retain_moving_covers(&moving_covers);
+        known_moving_covers.retain(|cid| moving_covers.contains(cid));
         cover_next_due.retain(|(cid, _)| moving_covers.contains(cid) && !pending.has_cover(*cid));
         for &cid in &moving_covers {
             if !pending.has_cover(cid) && !cover_next_due.iter().any(|(id, _)| *id == cid) {
-                cover_next_due.push((cid, Instant::now() + RPC_COVER_UPDATE_INTERVAL));
+                let due = if known_moving_covers.contains(&cid) {
+                    Instant::now() + RPC_COVER_UPDATE_INTERVAL
+                } else {
+                    known_moving_covers.push(cid);
+                    Instant::now()
+                };
+                cover_next_due.push((cid, due));
             }
         }
         let earliest_cover_due = cover_next_due.iter().map(|(_, due)| *due).min();
@@ -778,11 +847,12 @@ async fn run_session(
                     Ok(WsEvent::Notification(notif)) => {
                         pong_deadline = None;
                         next_ping = Instant::now() + WS_HEARTBEAT;
-                        if apply_notification(
+                        if apply_notification_with_pending(
                             status,
                             entities,
                             &mut reload_deadline,
                             &mut changed_keys,
+                            &mut pending,
                             notif,
                         )
                         .is_err()
@@ -958,6 +1028,7 @@ async fn run_session(
                     Ok(snap) => {
                         entities.on_connect(&cfg.host, cfg.port, &snap);
                         *status = snap.status;
+                        known_moving_covers = entities.moving_cover_ids();
                         poll_enabled = !cfg.pref_disable_polling && entities.has_polling_sensors();
                         next_poll = Instant::now() + RPC_SENSORS_POLLING_INTERVAL;
                     }

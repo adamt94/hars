@@ -326,7 +326,7 @@ async fn handle_conn(
                     {
                         pre_frames.push(notif);
                     }
-                    let delay = if method == "Switch.Set" {
+                    let delay = if matches!(method, "Switch.Set" | "Shelly.Reboot") {
                         pre_frames.extend(std::mem::take(&mut st.pre_switch_set_frames));
                         st.delay_switch_set.take()
                     } else {
@@ -3382,4 +3382,271 @@ async fn poll_401_retry_preserves_original_45s_deadline() {
 
     task.abort();
     let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn startup_preserves_imported_virtual_sensor_while_removing_retired_static_entity() {
+    let (info, config, status) = sample_plus_1pm_maps();
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-virt-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+
+    // Pre-populate imported entity registry rows:
+    // 1. A dynamic/virtual component (`number:200`) exposed as a sensor with a
+    //    custom original name and a restore registration — NOT returned by
+    //    Shelly.GetStatus (only GetComponents).
+    // 2. A retired static entity (`switch:1` as a light) that IS authoritatively
+    //    enumerated via Shelly.GetStatus and no longer exists on the device.
+    let virtual_created = registry.get_or_create_entity(
+        "sensor",
+        DOMAIN,
+        "AA11BB22CC44-number:200-number",
+        None,
+        ha_registry::EntityPatch {
+            config_entry_id: Some(Some("e-virt".into())),
+            original_name: Some(Some("Target Flow".into())),
+            has_entity_name: Some(true),
+            ..Default::default()
+        },
+    );
+    registry.get_or_create_entity(
+        "light",
+        DOMAIN,
+        "AA11BB22CC44-switch:1",
+        None,
+        ha_registry::EntityPatch {
+            config_entry_id: Some(Some("e-virt".into())),
+            original_name: Some(Some("Retired Relay".into())),
+            has_entity_name: Some(true),
+            ..Default::default()
+        },
+    );
+
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
+    let entry = make_test_entry("e-virt", "Lab Plug", "AA11BB22CC44", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-virt");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+    wait_state_eq(&hass, "switch.lab_plug", "off").await;
+
+    let virtual_row = registry
+        .entity_by_unique_id("sensor", DOMAIN, "AA11BB22CC44-number:200-number")
+        .expect("imported virtual number:200 sensor must be preserved on startup");
+    assert_eq!(virtual_row.entity_id, virtual_created.entity_id);
+    assert_eq!(virtual_row.original_name.as_deref(), Some("Target Flow"));
+    assert!(
+        registry
+            .entity_by_unique_id("light", DOMAIN, "AA11BB22CC44-switch:1")
+            .is_none(),
+        "retired static light entity for missing switch:1 must still be removed"
+    );
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn delayed_cover_poll_during_foreground_rpc_does_not_overwrite_stop_and_reverse() {
+    let info = json!({
+        "name": "Blinds",
+        "id": "shellyplus2pm-aa11bb22cc88",
+        "mac": "AA11BB22CC88",
+        "model": "SNSW-102P16EU",
+        "gen": 2,
+        "fw_id": "20241011-114455/1.4.4-g6d2a586",
+        "ver": "1.4.4",
+        "auth_en": false,
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let config = json!({
+        "sys": {"device": {"name": "Blinds", "mac": "AA11BB22CC88"}},
+        "cover:0": {"id": 0, "name": null},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let status = json!({
+        "sys": {"mac": "AA11BB22CC88"},
+        "cover:0": {"id": 0, "state": "open", "pos_control": true, "current_pos": 50},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let fake = FakeShelly::start(info, config, status, None).await;
+    fake.state.lock().drop_cover_get_status_reply = true;
+
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-covrev-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
+    let entry = make_test_entry("e-covrev", "Blinds", "AA11BB22CC88", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-covrev");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+    wait_state_eq(&hass, "cover.blinds", "open").await;
+    let restart_btn_id = registry
+        .entity_by_unique_id("button", DOMAIN, "AA11BB22CC88-reboot")
+        .unwrap()
+        .entity_id
+        .clone();
+
+    // Cover transitions from open -> opening: Cover.GetStatus must fire
+    // IMMEDIATELY (no 1 s delay, matching HA's cover update_position loop).
+    let before_open = tokio::time::Instant::now();
+    let mut opening = Map::new();
+    opening.insert(
+        "cover:0".into(),
+        json!({"state": "opening", "current_pos": 25}),
+    );
+    fake.push_notify_status(opening);
+    wait_state_eq(&hass, "cover.blinds", "opening").await;
+    for _ in 0..50 {
+        if fake.state.lock().last_dropped_cover_poll_id.is_some() {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    let old_poll_id = fake
+        .state
+        .lock()
+        .last_dropped_cover_poll_id
+        .expect("Cover.GetStatus must fire immediately when cover starts moving");
+    assert!(
+        before_open.elapsed() < Duration::from_millis(500),
+        "first Cover.GetStatus should fire immediately, waited {:?}",
+        before_open.elapsed()
+    );
+
+    // While a foreground Shelly.Reboot RPC is awaiting its reply, deliver all
+    // three frames in exact wire order before the foreground RPC reply:
+    //   1. NotifyStatus stopping cover:0 at pos 50
+    //   2. NotifyStatus reversing cover:0 to closing at pos 48
+    //   3. Delayed old Cover.GetStatus reply reporting stale opening at pos 25
+    {
+        let mut s = fake.state.lock();
+        let dev_id = s.info["id"].as_str().unwrap().to_owned();
+        let f_stopped = json!({
+            "src": dev_id,
+            "dst": "hars-shelly",
+            "method": "NotifyStatus",
+            "params": {"ts": 1700000101.0, "cover:0": {"state": "stopped", "current_pos": 50}},
+        })
+        .to_string();
+        let f_closing = json!({
+            "src": dev_id,
+            "dst": "hars-shelly",
+            "method": "NotifyStatus",
+            "params": {"ts": 1700000102.0, "cover:0": {"state": "closing", "current_pos": 48}},
+        })
+        .to_string();
+        let f_stale_poll = json!({
+            "id": old_poll_id,
+            "src": dev_id,
+            "dst": "hars-shelly",
+            "result": {"id": 0, "state": "opening", "pos_control": true, "current_pos": 25},
+        })
+        .to_string();
+        s.pre_switch_set_frames = vec![f_stopped, f_closing, f_stale_poll];
+    }
+
+    hass.call_service(
+        "button",
+        "press",
+        json!({"entity_id": restart_btn_id})
+            .as_object()
+            .unwrap()
+            .clone(),
+        None,
+        false,
+        None,
+    )
+    .await
+    .unwrap();
+
+    let cover_state = hass
+        .states()
+        .get(&ha_core::EntityId::parse("cover.blinds").unwrap())
+        .unwrap();
+    assert_eq!(
+        cover_state.state, "closing",
+        "delayed opening poll reply during foreground RPC must not overwrite stop+reverse to closing"
+    );
+    assert_eq!(
+        cover_state.attributes.get("current_position"),
+        Some(&json!(48)),
+        "cover position must stay at 48 (closing), not roll back to 25 (opening)"
+    );
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test]
+async fn sleeping_device_is_rejected_in_config_flow_without_creating_entry() {
+    let (info, config, mut status) = sample_plus_1pm_maps();
+    status["sys"]["wakeup_period"] = json!(7200);
+    let fake = FakeShelly::start(info, config, status, None).await;
+
+    let dir = std::env::temp_dir().join(format!("hars-shelly-cfsleep-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let hass = Hass::new();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry, crate::light::Profiles::default());
+    let mgr = FlowManager::new(
+        &hass,
+        entries.clone(),
+        components,
+        crate::Endpoints::default(),
+        Vec::new(),
+        None,
+    )
+    .unwrap();
+
+    let FlowResult::Form { flow_id, .. } = mgr.init(DOMAIN, SOURCE_USER).await.unwrap() else {
+        panic!("expected user_manual form");
+    };
+    let res = mgr
+        .configure(
+            &flow_id,
+            Some(vec![
+                ("host".into(), json!("127.0.0.1")),
+                ("port".into(), json!(fake.port)),
+            ]),
+        )
+        .await
+        .unwrap();
+    let FlowResult::Form {
+        step_id, errors, ..
+    } = res
+    else {
+        panic!("sleeping device must be rejected with form error, got {res:?}");
+    };
+    assert_eq!(step_id.as_ref(), "user_manual");
+    assert_eq!(
+        errors.as_deref(),
+        Some(
+            &[(
+                std::borrow::Cow::Borrowed("base"),
+                std::borrow::Cow::Borrowed("cannot_connect")
+            )][..]
+        )
+    );
+    assert!(
+        entries.list().unwrap_or_default().is_empty(),
+        "sleeping device must not create a config entry"
+    );
 }

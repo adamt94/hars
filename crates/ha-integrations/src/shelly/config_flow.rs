@@ -74,6 +74,30 @@ impl ShellyFlow {
             return Ok(Step::abort("firmware_not_fully_provisioned"));
         }
 
+        let generation = snap.generation();
+        if !(2..=4).contains(&generation) {
+            tracing::warn!(
+                "Shelly device at {}:{} reports generation {generation}; only Gen2/Gen3/Gen4 RPC devices are supported yet",
+                self.host,
+                self.port
+            );
+            return Err(RpcError::Connect(
+                "only Shelly Gen2/Gen3/Gen4 RPC devices are supported".into(),
+            ));
+        }
+
+        let sleep_period = snap.sleep_period();
+        if sleep_period > 0 {
+            tracing::warn!(
+                "Shelly device at {}:{} reports wakeup_period={sleep_period}; sleeping outbound-WS devices are not supported yet",
+                self.host,
+                self.port
+            );
+            return Err(RpcError::Connect(
+                "sleeping Shelly devices are not supported yet".into(),
+            ));
+        }
+
         let mut data = Map::new();
         if let Some(u) = username {
             data.insert("username".into(), json!(u));
@@ -83,9 +107,9 @@ impl ShellyFlow {
         }
         data.insert("host".into(), json!(self.host));
         data.insert("port".into(), json!(self.port));
-        data.insert("sleep_period".into(), json!(snap.sleep_period()));
+        data.insert("sleep_period".into(), json!(sleep_period));
         data.insert("model".into(), json!(model));
-        data.insert("gen".into(), json!(snap.generation()));
+        data.insert("gen".into(), json!(generation));
 
         Ok(Step::CreateEntry {
             title: snap.device_name(),
