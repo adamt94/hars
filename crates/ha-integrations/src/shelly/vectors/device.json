@@ -2021,6 +2021,14 @@
     "id": 0,
     "name": null
    },
+   "voltmeter:100": {
+    "id": 100,
+    "name": null
+   },
+   "voltmeter:101": {
+    "id": 101,
+    "name": "Battery Sense"
+   },
    "temperature:100": {
     "id": 100,
     "name": "Probe"
@@ -2154,6 +2162,14 @@
     "aenergy": {
      "total": 2400.0
     }
+   },
+   "voltmeter:100": {
+    "id": 100,
+    "voltage": 12.34
+   },
+   "voltmeter:101": {
+    "id": 101,
+    "voltage": null
    },
    "temperature:100": {
     "id": 100,
@@ -2918,6 +2934,40 @@
      "has_entity_name": true,
      "translation_key": null,
      "options": {}
+    },
+    {
+     "entity_id": "sensor.studio_light_voltmeter",
+     "unique_id": "AA11BB22CC04-voltmeter:100-voltmeter",
+     "device": "AA11BB22CC04",
+     "original_name": "Voltmeter",
+     "original_device_class": "voltage",
+     "entity_category": null,
+     "unit_of_measurement": "V",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "voltmeter",
+     "options": {
+      "sensor": {
+       "suggested_display_precision": 2
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.studio_light_voltmeter_2",
+     "unique_id": "AA11BB22CC04-voltmeter:101-voltmeter",
+     "device": "AA11BB22CC04",
+     "original_name": "Voltmeter",
+     "original_device_class": "voltage",
+     "entity_category": null,
+     "unit_of_measurement": "V",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "voltmeter",
+     "options": {
+      "sensor": {
+       "suggested_display_precision": 2
+      }
+     }
     }
    ]
   },
@@ -3217,6 +3267,24 @@
      "unit_of_measurement": "°C",
      "device_class": "temperature",
      "friendly_name": "Studio Light Probe temperature"
+    }
+   },
+   "sensor.studio_light_voltmeter": {
+    "state": "12.34",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "V",
+     "device_class": "voltage",
+     "friendly_name": "Studio Light Voltmeter"
+    }
+   },
+   "sensor.studio_light_voltmeter_2": {
+    "state": "unavailable",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "V",
+     "device_class": "voltage",
+     "friendly_name": "Studio Light Voltmeter"
     }
    }
   },

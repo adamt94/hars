@@ -179,20 +179,22 @@ struct SwitchEntity {
 
 impl SwitchEntity {
     fn write(&self, hass: &Hass, status: &Map<String, Value>, available: bool) {
-        let (code, state) = if available {
-            let on = status
-                .get(&self.key)
-                .and_then(|s| s.get("output"))
-                .and_then(Value::as_bool)
-                .unwrap_or(false);
-            self.is_on.store(on, Ordering::Release);
-            if on {
-                (WRITTEN_ON, "on")
-            } else {
-                (WRITTEN_OFF, "off")
-            }
+        let comp = if available {
+            status.get(&self.key)
         } else {
-            (WRITTEN_UNAVAILABLE, "unavailable")
+            None
+        };
+        let (code, state) = match comp {
+            Some(comp) => {
+                let on = comp.get("output").and_then(Value::as_bool).unwrap_or(false);
+                self.is_on.store(on, Ordering::Release);
+                if on {
+                    (WRITTEN_ON, "on")
+                } else {
+                    (WRITTEN_OFF, "off")
+                }
+            }
+            None => (WRITTEN_UNAVAILABLE, "unavailable"),
         };
         if self.last_written.swap(code, Ordering::AcqRel) == code {
             return;
@@ -361,12 +363,13 @@ impl LightEntity {
     }
 
     fn write(&self, hass: &Hass, status: &Map<String, Value>, available: bool) {
+        let effective_avail = available && status.get(&self.key).is_some();
         let st = self.compute_state(status);
         *self.state.write() = st.clone();
-        let mut a = light::attributes(&self.caps, &st, available);
+        let mut a = light::attributes(&self.caps, &st, effective_avail);
         a.insert("friendly_name".into(), json!(self.friendly_name));
         a.insert("supported_features".into(), json!(self.caps.features));
-        let state = if !available {
+        let state = if !effective_avail {
             "unavailable"
         } else if st.on {
             "on"
@@ -508,8 +511,9 @@ impl CoverEntity {
             }
         }
 
+        let effective_avail = available && comp.is_some();
         let mut a = Attributes::new();
-        if available {
+        if effective_avail {
             let is_closed = raw_state == "closed";
             a.insert("is_closed".into(), json!(is_closed));
             if let Some(pos) = current_pos {
@@ -523,7 +527,7 @@ impl CoverEntity {
         a.insert("friendly_name".into(), json!(self.friendly_name));
         a.insert("supported_features".into(), json!(self.features));
 
-        let ha_state = if !available {
+        let ha_state = if !effective_avail {
             "unavailable"
         } else {
             match raw_state {
@@ -774,6 +778,10 @@ const UPTIME_DRIFT_TOLERANCE_SECS: i64 = 60;
 enum SensorExtract {
     Number(&'static str),
     Float(&'static str),
+    /// Float reading that reports `unavailable` when the JSON field is `null`
+    /// or missing (matching HA's `available=lambda status: status is not None`,
+    /// used by Shelly Plus Uni `voltmeter`).
+    FloatAvailable(&'static str),
     EnergyTotal(&'static str),
     EnergyConsumed,
     EnergyDirect(&'static str),
@@ -862,6 +870,15 @@ impl SensorEntity {
                 SensorExtract::Float(sk) => comp
                     .and_then(|c| c.get(sk))
                     .and_then(|v| format_json_number(v, true)),
+                SensorExtract::FloatAvailable(sk) => {
+                    match comp
+                        .and_then(|c| c.get(sk))
+                        .and_then(|v| format_json_number(v, true))
+                    {
+                        Some(v) => Some(v),
+                        None => Some("unavailable".to_owned()),
+                    }
+                }
                 SensorExtract::EnergyTotal(sk) => comp
                     .and_then(|c| c.get(sk))
                     .and_then(|o| o.get("total"))
@@ -2408,6 +2425,26 @@ const RPC_SENSORS: &[RpcSensorDef] = &[
         extract: SensorExtract::Temperature("temperature", Some("tC")),
         emeter_phase: None,
     },
+    // Voltmeter (Shelly Plus Uni / Add-On, enabled by default in HA)
+    RpcSensorDef {
+        id: "voltmeter",
+        key: "voltmeter",
+        sub_key: "voltage",
+        name: "Voltmeter",
+        channel_translation: None,
+        translation_key: Some("voltmeter"),
+        device_class: Some("voltage"),
+        state_class: Some("measurement"),
+        unit: Some("V"),
+        suggested_unit: None,
+        precision: Some(2),
+        entity_category: None,
+        disabled_by_default: false,
+        polling: false,
+        options: None,
+        extract: SensorExtract::FloatAvailable("voltage"),
+        emeter_phase: None,
+    },
     // External / standalone sensors
     RpcSensorDef {
         id: "temperature_tc",
@@ -2653,6 +2690,18 @@ impl DeviceEntities {
             .drain(..)
             .map(|e| (e.entity_id, e.last))
             .collect();
+        let prev_switches = std::mem::take(&mut self.switches);
+        for s in &prev_switches {
+            self.components.switches().remove(&s.entity_id);
+        }
+        let prev_lights = std::mem::take(&mut self.lights);
+        for l in &prev_lights {
+            self.components.lights().remove(&l.entity_id);
+        }
+        let prev_covers = std::mem::take(&mut self.covers);
+        for c in &prev_covers {
+            self.components.covers().remove(&c.entity_id);
+        }
         let prev_binary_sensors = std::mem::take(&mut self.binary_sensors);
         let prev_sensors = std::mem::take(&mut self.sensors);
         let old_ids: HashSet<EntityId> = self.all_ids.drain(..).collect();
@@ -2743,6 +2792,26 @@ impl DeviceEntities {
             self.switches.push(ent);
             self.all_ids.push(eid);
         }
+        // Preserve live relay switches and their service handlers when a
+        // partial reload omits `switch:<id>` from status while config retains it.
+        let reg_snap = registry.snapshot();
+        for sw in prev_switches {
+            if !self.all_ids.contains(&sw.entity_id)
+                && !status.contains_key(&sw.key)
+                && config.contains_key(&sw.key)
+                && !is_exclude_from_relay(config, status, &sw.key)
+                && reg_snap
+                    .entities
+                    .iter()
+                    .any(|r| r.entity_id == sw.entity_id.as_str() && r.disabled_by.is_none())
+            {
+                sw.last_written.store(WRITTEN_UNSET, Ordering::Release);
+                self.components.switches().add(sw.clone());
+                self.all_ids.push(sw.entity_id.clone());
+                self.switches.push(sw);
+            }
+        }
+        drop(reg_snap);
 
         // 2. Lights (`switch` as light, `light`, `cct`, `rgb`, `rgbw`, `rgbcct`)
         let light_specs: &[(&str, LightKind)] = &[
@@ -2822,6 +2891,25 @@ impl DeviceEntities {
                 self.all_ids.push(eid);
             }
         }
+        // Preserve live lights and their service handlers when a partial reload
+        // omits the light component from status while config retains it.
+        let reg_snap = registry.snapshot();
+        for lt in prev_lights {
+            if !self.all_ids.contains(&lt.entity_id)
+                && !status.contains_key(&lt.key)
+                && config.contains_key(&lt.key)
+                && (lt.kind != LightKind::SwitchAsLight || is_channel_type_light(config, lt.id))
+                && reg_snap
+                    .entities
+                    .iter()
+                    .any(|r| r.entity_id == lt.entity_id.as_str() && r.disabled_by.is_none())
+            {
+                self.components.lights().add(lt.clone());
+                self.all_ids.push(lt.entity_id.clone());
+                self.lights.push(lt);
+            }
+        }
+        drop(reg_snap);
 
         // 3. Covers (`cover:*`)
         for key in key_instances(status, "cover", false) {
@@ -2888,6 +2976,24 @@ impl DeviceEntities {
             self.covers.push(ent);
             self.all_ids.push(eid);
         }
+        // Preserve live covers and their service handlers when a partial reload
+        // omits `cover:<id>` from status while config retains it.
+        let reg_snap = registry.snapshot();
+        for cv in prev_covers {
+            if !self.all_ids.contains(&cv.entity_id)
+                && !status.contains_key(&cv.key)
+                && config.contains_key(&cv.key)
+                && reg_snap
+                    .entities
+                    .iter()
+                    .any(|r| r.entity_id == cv.entity_id.as_str() && r.disabled_by.is_none())
+            {
+                self.components.covers().add(cv.clone());
+                self.all_ids.push(cv.entity_id.clone());
+                self.covers.push(cv);
+            }
+        }
+        drop(reg_snap);
 
         // 4. Restart button (non-sleeping devices)
         if snap.sleep_period() == 0 {
@@ -3770,6 +3876,7 @@ fn authoritative_orphan_types(platform: &str) -> &'static [&'static str] {
             "em1",
             "emdata",
             "em1data",
+            "voltmeter",
             "temperature",
             "humidity",
             "illuminance",

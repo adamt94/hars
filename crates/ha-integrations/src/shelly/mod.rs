@@ -493,6 +493,41 @@ struct PendingPoll {
     id: u64,
     deadline: Instant,
     retried_auth: bool,
+    /// Covers that received a newer push, `Cover.GetStatus`, or `Cover.*`
+    /// command while this `Shelly.GetStatus` poll was in flight. Their keys
+    /// are stripped from the diagnostic reply so a delayed snapshot cannot roll
+    /// back newer cover state or restart polling.
+    stale_covers_mask: u64,
+    stale_covers_all: bool,
+}
+
+impl PendingPoll {
+    fn new(id: u64, deadline: Instant, retried_auth: bool) -> Self {
+        Self {
+            id,
+            deadline,
+            retried_auth,
+            stale_covers_mask: 0,
+            stale_covers_all: false,
+        }
+    }
+
+    fn mark_cover_stale(&mut self, cover_id: u32) {
+        if cover_id < 64 {
+            self.stale_covers_mask |= 1u64 << cover_id;
+        } else {
+            self.stale_covers_all = true;
+        }
+    }
+
+    fn mark_all_covers_stale(&mut self) {
+        self.stale_covers_all = true;
+    }
+
+    fn is_cover_stale(&self, cover_id: u32) -> bool {
+        self.stale_covers_all
+            || (cover_id < 64 && (self.stale_covers_mask & (1u64 << cover_id)) != 0)
+    }
 }
 
 struct PendingCoverPoll {
@@ -602,11 +637,27 @@ impl PendingPolls {
             || self.cover_retries.iter().any(|r| r.cover_id == cover_id)
     }
 
+    /// Mark `cover_id` as having received a newer state/command so an in-flight
+    /// diagnostic `Shelly.GetStatus` reply cannot roll back that cover.
+    fn mark_diagnostic_cover_stale(&mut self, cover_id: u32) {
+        if let Some(poll) = self.diagnostic.as_mut() {
+            poll.mark_cover_stale(cover_id);
+        }
+    }
+
+    /// Mark all covers as stale against an in-flight diagnostic `Shelly.GetStatus`.
+    fn mark_diagnostic_all_covers_stale(&mut self) {
+        if let Some(poll) = self.diagnostic.as_mut() {
+            poll.mark_all_covers_stale();
+        }
+    }
+
     /// Invalidate any in-flight `Cover.GetStatus` poll or queued retry for
     /// `cover_id` (e.g., when a cover movement command supersedes earlier polls).
     fn invalidate_cover(&mut self, cover_id: u32) {
         self.covers.retain(|p| p.cover_id != cover_id);
         self.cover_retries.retain(|r| r.cover_id != cover_id);
+        self.mark_diagnostic_cover_stale(cover_id);
     }
 
     /// Zero-allocation invalidation of in-flight cover polls whose cover
@@ -719,12 +770,24 @@ fn handle_poll_response(
     frame: Map<String, Value>,
 ) -> PollOutcome {
     match rpc::decode_response_with_auth(auth, frame, "Shelly.GetStatus", !poll.retried_auth) {
-        ResponseAction::Ok(Value::Object(fresh)) => {
+        ResponseAction::Ok(Value::Object(mut fresh)) => {
+            // Strip any `cover:<id>` key that received a newer push, cover poll,
+            // or cover command while this diagnostic poll was in flight so a
+            // delayed snapshot never rolls back newer cover state.
+            if poll.stale_covers_all || poll.stale_covers_mask != 0 {
+                fresh.retain(|k, _| match k.strip_prefix("cover:") {
+                    Some(id_str) => match id_str.parse::<u32>() {
+                        Ok(cid) => !poll.is_cover_stale(cid),
+                        Err(_) => true,
+                    },
+                    None => true,
+                });
+            }
             let cover_touched = fresh.keys().any(|k| k.starts_with("cover:"));
             // Mirror `aioshelly.rpc_device.device.poll`: shallowly replace
             // returned top-level keys (`_status.update`) and refresh polling
-            // entities (plus covers if `cover:*` was returned, so displayed
-            // cover state and cover-poll scheduling stay in sync).
+            // entities (plus non-stale covers if `cover:*` was returned, so
+            // displayed cover state and cover-poll scheduling stay in sync).
             if let Err(err) = rpc::replace_top_level(status, fresh) {
                 return PollOutcome::Error(err);
             }
@@ -858,8 +921,19 @@ fn apply_notification_with_pending(
 
     let cover_touched =
         !is_event && (is_full || changed_keys.iter().any(|k| k.starts_with("cover:")));
-    if check_covers && cover_touched {
-        pending.reconcile_covers(status);
+    if cover_touched {
+        if is_full {
+            pending.mark_diagnostic_all_covers_stale();
+        } else {
+            for k in changed_keys.iter() {
+                if let Some(cid) = k.strip_prefix("cover:").and_then(|s| s.parse::<u32>().ok()) {
+                    pending.mark_diagnostic_cover_stale(cid);
+                }
+            }
+        }
+        if check_covers {
+            pending.reconcile_covers(status);
+        }
     }
     Ok(cover_touched)
 }
@@ -956,11 +1030,7 @@ async fn run_session(
                 .await
             {
                 Ok(id) => {
-                    pending.diagnostic = Some(PendingPoll {
-                        id,
-                        deadline,
-                        retried_auth: true,
-                    });
+                    pending.diagnostic = Some(PendingPoll::new(id, deadline, true));
                 }
                 Err(_) => return false,
             }
@@ -1152,6 +1222,7 @@ async fn run_session(
                             {
                                 continue;
                             }
+                            let cover_id = poll.cover_id;
                             match handle_cover_poll_response(
                                 client.auth_mut(),
                                 status,
@@ -1160,7 +1231,7 @@ async fn run_session(
                                 frame,
                             ) {
                                 Ok(Some(retry)) => pending.cover_retries.push(retry),
-                                Ok(None) => {}
+                                Ok(None) => pending.mark_diagnostic_cover_stale(cover_id),
                                 Err(RpcError::InvalidAuth) => return true,
                                 Err(_) => return false,
                             }
@@ -1259,11 +1330,11 @@ async fn run_session(
                     .await
                 {
                     Ok(id) => {
-                        pending.diagnostic = Some(PendingPoll {
+                        pending.diagnostic = Some(PendingPoll::new(
                             id,
-                            deadline: Instant::now() + DEVICE_POLL_TIMEOUT,
-                            retried_auth: false,
-                        });
+                            Instant::now() + DEVICE_POLL_TIMEOUT,
+                            false,
+                        ));
                     }
                     Err(_) => return false,
                 }

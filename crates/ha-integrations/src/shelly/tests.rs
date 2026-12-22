@@ -1647,9 +1647,13 @@ async fn reconnect_preserves_live_button_and_event_removes_retired_and_drop_unre
     let event_at = hass.states().get(&ev_eid).unwrap().state.clone();
     assert_ne!(event_at, "unknown");
 
-    // On reconnect, remove switch:0 from device status so it becomes a retired entity.
+    // On reconnect, remove switch:0 from device config & status so it becomes a retired entity.
     let before = fake.state.lock().ws_connect_count;
-    fake.state.lock().status.remove("switch:0");
+    {
+        let mut s = fake.state.lock();
+        s.config.remove("switch:0");
+        s.status.remove("switch:0");
+    }
     fake.drop_current();
     for _ in 0..200 {
         if fake.state.lock().ws_connect_count > before {
@@ -4602,10 +4606,12 @@ async fn partial_reload_omitting_relay_marks_active_overtemp_unavailable() {
         .entity_id
         .clone();
     wait_state_eq(&hass, &overtemp_eid, "on").await;
+    wait_state_eq(&hass, "switch.lab_plug", "off").await;
 
     // Partial reload omits `switch:0` from `status` while keeping `switch:0` in `config`
-    // and `sys` in `status`. The active overtemp sensor MUST become `unavailable`
-    // (never falsely cleared to `off`) and remain subscribed for subsequent pushes.
+    // and `sys` in `status`. Both the active overtemp sensor AND the relay switch MUST
+    // become `unavailable` (never falsely cleared to `off`) while remaining subscribed
+    // with live service handlers for subsequent pushes.
     fake.state.lock().status.remove("switch:0");
     fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
     tokio::time::advance(Duration::from_millis(50)).await;
@@ -4614,12 +4620,173 @@ async fn partial_reload_omitting_relay_marks_active_overtemp_unavailable() {
     }
     tokio::time::advance(Duration::from_secs(61)).await;
     wait_state_eq(&hass, &overtemp_eid, "unavailable").await;
+    wait_state_eq(&hass, "switch.lab_plug", "unavailable").await;
 
-    // Subsequent NotifyStatus restores switch:0 with active overtemp -> returns to `on`.
+    // Subsequent NotifyStatus restores switch:0 with active overtemp + output=true:
+    // both the protection sensor AND the switch recover, and switch.turn_off works.
     let mut restored = Map::new();
-    restored.insert("switch:0".into(), json!({"id": 0, "errors": ["overtemp"]}));
+    restored.insert(
+        "switch:0".into(),
+        json!({"id": 0, "output": true, "errors": ["overtemp"]}),
+    );
     fake.push_notify_status(restored);
     wait_state_eq(&hass, &overtemp_eid, "on").await;
+    wait_state_eq(&hass, "switch.lab_plug", "on").await;
+
+    fake.take_rpcs();
+    hass.call_service(
+        "switch",
+        "turn_off",
+        json!({"entity_id": "switch.lab_plug"})
+            .as_object()
+            .unwrap()
+            .clone(),
+        None,
+        false,
+        None,
+    )
+    .await
+    .expect("preserved switch service handler must work after partial reload recovery");
+    assert!(
+        fake.take_rpcs().iter().any(|r| r["method"] == "Switch.Set"),
+        "expected Switch.Set after switch recovered from partial reload"
+    );
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn delayed_diagnostic_poll_does_not_roll_back_newer_cover_state() {
+    let info = json!({
+        "name": "Blinds",
+        "id": "shellyplus2pm-aa11bb22dd04",
+        "mac": "AA11BB22DD04",
+        "model": "SNSW-102P16EU",
+        "gen": 2,
+        "fw_id": "20241011-114455/1.4.4-g6d2a586",
+        "ver": "1.4.4",
+        "auth_en": false,
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let config = json!({
+        "sys": {"device": {"name": "Blinds", "mac": "AA11BB22DD04"}},
+        "cover:0": {"id": 0, "name": null},
+        "wifi": {"sta": {"enable": true}},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let status = json!({
+        "sys": {"mac": "AA11BB22DD04"},
+        "wifi": {"sta_ip": "127.0.0.1", "status": "got ip", "rssi": -55},
+        "cover:0": {"id": 0, "state": "opening", "pos_control": true, "current_pos": 25},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-diagst-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    registry.get_or_create_entity(
+        "sensor",
+        DOMAIN,
+        "AA11BB22DD04-wifi-rssi",
+        None,
+        ha_registry::EntityPatch {
+            config_entry_id: Some(Some("e-diagst".into())),
+            original_name: Some(Some("Signal strength".into())),
+            has_entity_name: Some(true),
+            ..Default::default()
+        },
+    );
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
+    let entry = make_test_entry("e-diagst", "Blinds", "AA11BB22DD04", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-diagst");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+    wait_state_eq(&hass, "cover.blinds", "opening").await;
+    let rssi_eid = registry
+        .entity_by_unique_id("sensor", DOMAIN, "AA11BB22DD04-wifi-rssi")
+        .unwrap()
+        .entity_id
+        .clone();
+    wait_state_eq(&hass, &rssi_eid, "-55").await;
+
+    // Hold the 60 s diagnostic Shelly.GetStatus poll reply while cover:0 is opening.
+    fake.state.lock().drop_get_status_reply = true;
+    tokio::time::advance(Duration::from_secs(56)).await;
+    for _ in 0..100 {
+        if fake.state.lock().pong_sent_count >= 1 {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    tokio::time::advance(Duration::from_secs(4)).await;
+    for _ in 0..50 {
+        if fake.state.lock().last_dropped_poll_id.is_some() {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    let poll_id = fake
+        .state
+        .lock()
+        .last_dropped_poll_id
+        .expect("expected held diagnostic Shelly.GetStatus poll");
+
+    // Newer NotifyStatus closes the cover before the delayed diagnostic reply arrives.
+    let mut closed = Map::new();
+    closed.insert(
+        "cover:0".into(),
+        json!({"state": "closed", "current_pos": 0}),
+    );
+    fake.push_notify_status(closed);
+    wait_state_eq(&hass, "cover.blinds", "closed").await;
+    fake.take_rpcs();
+
+    // Now deliver the delayed Shelly.GetStatus reply carrying stale `opening`
+    // cover state AND a fresh diagnostic reading (`wifi.rssi = -64`):
+    // diagnostic sensors MUST update to `-64`, while `cover.blinds` MUST stay
+    // `closed` with no resumed Cover.GetStatus polling.
+    let stale_diag_reply = json!({
+        "id": poll_id,
+        "src": "shellyplus2pm-aa11bb22dd04",
+        "dst": "hars-shelly",
+        "result": {
+            "sys": {"mac": "AA11BB22DD04"},
+            "wifi": {"sta_ip": "127.0.0.1", "status": "got ip", "rssi": -64},
+            "cover:0": {"id": 0, "state": "opening", "pos_control": true, "current_pos": 25},
+        }
+    })
+    .to_string();
+    fake.push_raw_text(stale_diag_reply);
+    wait_state_eq(&hass, &rssi_eid, "-64").await;
+
+    tokio::time::advance(Duration::from_secs(2)).await;
+    for _ in 0..30 {
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(
+        hass.states()
+            .get(&ha_core::EntityId::parse("cover.blinds").unwrap())
+            .unwrap()
+            .state,
+        "closed",
+        "delayed diagnostic Shelly.GetStatus must not roll cover back to opening"
+    );
+    assert!(
+        fake.take_rpcs().is_empty(),
+        "delayed diagnostic Shelly.GetStatus must not restart Cover.GetStatus polling"
+    );
 
     task.abort();
     let _ = task.await;
