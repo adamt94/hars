@@ -1868,6 +1868,34 @@
   {
    "do": "publish",
    "topic": "panel/state",
+   "payload": "{\"power\":\"off\",\"b\":80,\"ct\":0,\"r\":null,\"g\":null,\"b2\":null,\"fx\":\"wave\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "panel/state",
+     "payload": "{\"power\":\"off\",\"b\":80,\"ct\":0,\"r\":null,\"g\":null,\"b2\":null,\"fx\":\"wave\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": [
+    [
+     "ERROR",
+     "homeassistant.components.mqtt.client",
+     "Exception in _state_received when handling msg on 'panel/state': '{\"power\":\"off\",\"b\":80,\"ct\":0,\"r\":null,\"g\":null,\"b2\":null,\"fx\":\"wave\"}'"
+    ]
+   ]
+  },
+  {
+   "do": "publish",
+   "topic": "panel/state",
    "payload": "{\"power\":\"off\",\"b\":80,\"ct\":250,\"r\":null,\"g\":null,\"b2\":null,\"fx\":\"wave\"}",
    "retain": false,
    "qos": 0,
@@ -2473,14 +2501,14 @@
   {
    "do": "publish",
    "topic": "homeassistant/light/level/config",
-   "payload": "{\"schema\":\"template\",\"uniq_id\":\"level\",\"name\":\"level\",\"cmd_t\":\"level/set\",\"cmd_on_tpl\":\"{{ brightness }}\",\"cmd_off_tpl\":\"off={{ state }}:{{ transition | default('-') }}\",\"stat_t\":\"level/state\",\"bri_tpl\":\"{{ value }}\"}",
+   "payload": "{\"schema\":\"template\",\"uniq_id\":\"level\",\"name\":\"level\",\"cmd_t\":\"level/set\",\"cmd_on_tpl\":\"{{ brightness }}\",\"cmd_off_tpl\":\"off={{ state }}:{{ transition | default('-') }}\",\"stat_t\":\"level/state\",\"bri_tpl\":\"{{ value | int }}\"}",
    "retain": false,
    "qos": 0,
    "received": [
     {
      "conn": 0,
      "topic": "homeassistant/light/level/config",
-     "payload": "{\"schema\":\"template\",\"uniq_id\":\"level\",\"name\":\"level\",\"cmd_t\":\"level/set\",\"cmd_on_tpl\":\"{{ brightness }}\",\"cmd_off_tpl\":\"off={{ state }}:{{ transition | default('-') }}\",\"stat_t\":\"level/state\",\"bri_tpl\":\"{{ value }}\"}",
+     "payload": "{\"schema\":\"template\",\"uniq_id\":\"level\",\"name\":\"level\",\"cmd_t\":\"level/set\",\"cmd_on_tpl\":\"{{ brightness }}\",\"cmd_off_tpl\":\"off={{ state }}:{{ transition | default('-') }}\",\"stat_t\":\"level/state\",\"bri_tpl\":\"{{ value | int }}\"}",
      "qos": 0,
      "retain": false,
      "ids": [
@@ -2653,6 +2681,78 @@
     }
    },
    "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "level/state",
+   "payload": "on",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "level/state",
+     "payload": "on",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": [
+    [
+     "WARNING",
+     "homeassistant.components.mqtt.entity",
+     "ValueError: Template error: int got invalid input 'on' when rendering template '{{ value | int }}' but no default was specified rendering template for entity 'light.level', template: '{{ value | int }}' and payload: on"
+    ]
+   ]
+  },
+  {
+   "do": "publish",
+   "topic": "level/state",
+   "payload": "64",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "level/state",
+     "payload": "64",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "light.level": {
+     "state": "on",
+     "attributes": {
+      "supported_color_modes": [
+       "brightness"
+      ],
+      "color_mode": "brightness",
+      "brightness": 64,
+      "assumed_state": true,
+      "friendly_name": "level",
+      "supported_features": 40
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": [
+    [
+     "WARNING",
+     "homeassistant.components.mqtt.light.schema_template",
+     "Invalid state value '64' received from level/state"
+    ]
+   ]
   },
   {
    "do": "publish",
@@ -3395,6 +3495,70 @@
     }
    },
    "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/light/feedback/config",
+   "payload": "{\"schema\":\"template\",\"uniq_id\":\"feedback\",\"name\":\"feedback\",\"cmd_t\":\"feedback/set\",\"cmd_on_tpl\":\"power={{ state }}\",\"cmd_off_tpl\":\"off={{ state }}:{{ transition | default('-') }}\",\"stat_t\":\"feedback/state\",\"stat_tpl\":\"{{ value }}\",\"fx_tpl\":\"{{ value }}\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/light/feedback/config",
+     "payload": "{\"schema\":\"template\",\"uniq_id\":\"feedback\",\"name\":\"feedback\",\"cmd_t\":\"feedback/set\",\"cmd_on_tpl\":\"power={{ state }}\",\"cmd_off_tpl\":\"off={{ state }}:{{ transition | default('-') }}\",\"stat_t\":\"feedback/state\",\"stat_tpl\":\"{{ value }}\",\"fx_tpl\":\"{{ value }}\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      17
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "light.feedback": {
+     "state": "off",
+     "attributes": {
+      "supported_color_modes": [
+       "onoff"
+      ],
+      "color_mode": null,
+      "friendly_name": "feedback",
+      "supported_features": 40
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "feedback/state",
+   "payload": "on",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "feedback/state",
+     "payload": "on",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": [
+    [
+     "ERROR",
+     "homeassistant.components.mqtt.client",
+     "Exception in _state_received when handling msg on 'feedback/state': 'on'"
+    ]
+   ]
   }
  ],
  "stored_entry": {

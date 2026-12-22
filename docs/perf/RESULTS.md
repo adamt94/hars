@@ -980,6 +980,9 @@ task, and the existing allocation counts are unchanged.
 
 ### MQTT template lights, 2026-12-22
 
+These measurements cover the initial implementation before the review
+fix for reports that raise an exception partway through a callback.
+
 On macOS arm64, `cargo build --release --locked` produced 11,579,104 bytes
 on `1bc6ec3` and 11,595,680 bytes with template lights (+16,576). The
 existing MQTT connection and template render threads handle the new

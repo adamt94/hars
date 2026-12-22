@@ -88,7 +88,11 @@ impl TemplateLight {
         rendered: &[Render],
     ) -> bool {
         let mut fields = self.fields().zip(rendered);
+        let mut failed = false;
         let mut next = || {
+            if failed {
+                return None;
+            }
             let (t, r) = fields.next()?;
             for (_, line) in &r.log {
                 tracing::warn!("{line}");
@@ -97,7 +101,10 @@ impl TemplateLight {
                 Ok(out) => out.as_text(),
                 Err(err) => {
                     tracing::warn!("{} rendering template '{}' on {topic}", err.0, t.source());
-                    super::client::jinja_error(&err.0).then_some(raw)
+                    // Jinja errors fall back to the payload. Other exceptions
+                    // stop HA's callback without writing earlier field changes.
+                    failed = !super::client::jinja_error(&err.0);
+                    (!failed).then_some(raw)
                 }
             }
         };
@@ -136,13 +143,16 @@ impl TemplateLight {
             if !light.color_temp_kelvin && v == "None" {
                 n.kelvin = None;
                 update_mode(n, light);
-            } else if let Some(k) = int(v).and_then(|i| {
-                if light.color_temp_kelvin {
-                    Some(i)
+            } else if let Some(i) = int(v) {
+                let k = if light.color_temp_kelvin {
+                    i
+                } else if let Ok(k) = color::mired_to_kelvin(i as f64) {
+                    k
                 } else {
-                    color::mired_to_kelvin(i as f64).ok()
-                }
-            }) {
+                    // Zero mireds raises ZeroDivisionError in HA's callback.
+                    tracing::warn!("Zero mireds received from {topic}");
+                    return false;
+                };
                 n.kelvin = Some(k);
                 update_mode(n, light);
             } else {
@@ -166,11 +176,13 @@ impl TemplateLight {
         if self.effect.is_some()
             && let Some(v) = next().filter(|v| !v.is_empty())
         {
-            if light
-                .effect_list
-                .as_ref()
-                .is_some_and(|list| list.iter().any(|e| e == v))
-            {
+            // HA indexes the list directly, so a missing key aborts the
+            // callback. An empty list only makes the effect unsupported.
+            let Some(list) = &light.effect_list else {
+                tracing::warn!("Effect received from {topic} without an effect list");
+                return false;
+            };
+            if list.iter().any(|e| e == v) {
                 if n.effect.as_deref() != Some(v) {
                     n.effect = Some(SmolStr::new(v));
                 }
@@ -178,7 +190,7 @@ impl TemplateLight {
                 tracing::warn!("Unsupported effect value '{v}' received from {topic}");
             }
         }
-        before != *n
+        !failed && before != *n
     }
 
     /// async_turn_on and async_turn_off set assumed attributes before

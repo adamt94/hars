@@ -817,7 +817,7 @@ def scenario_template_lights():
         report(b="bad", ct="bad", r="bad", g=1, b2=2, fx="bad", power="ON"),
         on("panel", brightness=64, hs_color=[120, 50], flash="short", effect="pulse", transition=1.5),
         on("panel", brightness=88, color_temp_kelvin=3000), off("panel", transition=2),
-        report(power="off"), report(power="None"), report(b=10, ct="None"),
+        report(power="off", ct=0), report(power="off"), report(power="None"), report(b=10, ct="None"),
         config("panel", stat_t="panel/new", stat_tpl="{{ value }}"),
         publish("panel/new", "on"), publish("panel/new", "off"),
         config("desk", bri_tpl="{{ value }}", clr_temp_tpl="{{ value }}", clr_temp_k=True,
@@ -826,8 +826,11 @@ def scenario_template_lights():
         on("desk", color_temp_kelvin=3500, brightness=100, effect="pulse"), off("desk"),
         config("strip", **rgb, cmd_on_tpl="{{ red }},{{ green }},{{ blue }}:{{ hue }},{{ sat }}"),
         on("strip", hs_color=[30, 100], brightness=128), on("strip", hs_color=[60, 50]),
-        config("level", stat_t="level/state", bri_tpl="{{ value }}", cmd_on_tpl="{{ brightness }}"),
+        config("level", stat_t="level/state", bri_tpl="{{ value | int }}", cmd_on_tpl="{{ brightness }}"),
         on("level", brightness=127), publish("level/state", "42"), off("level"),
+        # The raw power field is read before the int filter fails. HA skips
+        # the write, then exposes the earlier field on the next valid change.
+        publish("level/state", "on"), publish("level/state", "64"),
         config("dual", **rgb, clr_temp_tpl="{{ value }}", clr_temp_k=True),
         on("dual", color_temp_kelvin=4000), on("dual", hs_color=[180, 75]),
         on("dual", color_temp_kelvin=3600),
@@ -841,6 +844,8 @@ def scenario_template_lights():
         publish("relay/state", "on"), publish("relay/state", "off"),
         config("feedback", stat_t="feedback/state", optimistic=True, stat_tpl="{{ value }}"),
         on("feedback"), publish("feedback/state", "off"),
+        config("feedback", stat_t="feedback/state", stat_tpl="{{ value }}", fx_tpl="{{ value }}"),
+        publish("feedback/state", "on"),
     ]
     return entry, [], {"do": "start"}, after, restore
 
@@ -1523,11 +1528,14 @@ class Logs(logging.Handler):
                 record.name.startswith("homeassistant.components.switch") or \
                 record.name.startswith("homeassistant.helpers.template"):
             message = record.getMessage()
-            if "when processing MQTT discovery message topic" in record.msg:
+            if isinstance(record.msg, str) and "when processing MQTT discovery message topic" in record.msg:
                 # HA expands abbreviations in set order. Keep its diagnostic
                 # and format the discovery dict with stable key order.
                 error, topic, payload = record.args
                 message = record.msg % (error, topic, dict(sorted(payload.items())))
+            # MQTT appends Python tracebacks containing local paths for
+            # callbacks that raise (e.g. a light reporting zero mireds).
+            message = message.partition("\nTraceback (most recent call last):")[0]
             self.lines.append([record.levelname, record.name, message])
 
     def take(self):
