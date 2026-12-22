@@ -40,6 +40,7 @@ const MIN_TRANSITION_SEC: f64 = 0.5;
 
 /// Outbound JSON-RPC command sent from a service handler to the connection loop.
 pub struct RpcCommand {
+    pub entity_id: EntityId,
     pub method: String,
     pub params: Option<Value>,
     /// Admission deadline assigned when the service call was issued so commands
@@ -102,6 +103,7 @@ impl Link {
         let (reply_tx, reply_rx) = oneshot::channel();
         let deadline = tokio::time::Instant::now() + super::rpc::DEVICE_IO_TIMEOUT;
         let cmd = RpcCommand {
+            entity_id: entity_id.clone(),
             method: method.to_owned(),
             params,
             deadline,
@@ -2598,7 +2600,6 @@ pub struct DeviceEntities {
     pub link: Arc<Link>,
     main_device_id: Option<String>,
     hostname: String,
-    known_input_ids: HashSet<u32>,
     switches: Vec<Arc<SwitchEntity>>,
     lights: Vec<Arc<LightEntity>>,
     covers: Vec<Arc<CoverEntity>>,
@@ -2623,7 +2624,6 @@ impl DeviceEntities {
             link: Arc::new(Link::new(title)),
             main_device_id: None,
             hostname: String::new(),
-            known_input_ids: HashSet::new(),
             switches: Vec::new(),
             lights: Vec::new(),
             covers: Vec::new(),
@@ -2637,6 +2637,28 @@ impl DeviceEntities {
 
     pub fn has_polling_sensors(&self) -> bool {
         self.sensors.iter().any(|s| s.polling)
+    }
+
+    /// Revalidate that a queued RPC command's target entity is still registered
+    /// and currently available before dispatching it to the device (for example,
+    /// if a command was queued while a live reload removed or marked the entity
+    /// unavailable).
+    pub fn is_control_available(&self, entity_id: &EntityId) -> bool {
+        self.switches
+            .iter()
+            .any(|s| s.entity_id == *entity_id && s.available())
+            || self
+                .lights
+                .iter()
+                .any(|l| l.entity_id == *entity_id && l.available())
+            || self
+                .covers
+                .iter()
+                .any(|c| c.entity_id == *entity_id && c.available())
+            || self
+                .reboot
+                .as_ref()
+                .is_some_and(|b| b.entity_id == *entity_id && b.available())
     }
 
     pub fn for_each_moving_cover(&self, mut f: impl FnMut(u32)) {
@@ -2696,14 +2718,6 @@ impl DeviceEntities {
             .drain(..)
             .map(|e| (e.entity_id, e.last))
             .collect();
-        let prev_switches = std::mem::take(&mut self.switches);
-        for s in &prev_switches {
-            self.components.switches().remove(&s.entity_id);
-        }
-        let prev_lights = std::mem::take(&mut self.lights);
-        for l in &prev_lights {
-            self.components.lights().remove(&l.entity_id);
-        }
         let prev_covers = std::mem::take(&mut self.covers);
         for c in &prev_covers {
             self.components.covers().remove(&c.entity_id);
@@ -2713,7 +2727,6 @@ impl DeviceEntities {
         let old_ids: HashSet<EntityId> = self.all_ids.drain(..).collect();
 
         self.clear_components();
-        self.known_input_ids.clear();
         self.hostname = snap.hostname().to_owned();
         self.link.set_device_name(snap.device_name());
 
@@ -2738,18 +2751,17 @@ impl DeviceEntities {
         let config = &snap.config;
         let status = &snap.status;
 
-        for key in key_instances(status, "input", false) {
-            if let Some(id) = rpc_key_id(&key) {
-                self.known_input_ids.insert(id);
-            }
-        }
-
-        // 1. Relay switches (`switch:*`, excluded if cover mode, light consumption type, or thermostat relay)
-        for key in key_instances(status, "switch", false) {
+        // 1. Relay switches (`switch:*`, excluded if cover mode, light consumption type, or thermostat relay).
+        // Enumerate across both `status` and `config` so a channel declared in
+        // config but omitted from a cold-start or partial status snapshot still
+        // registers its handler (initially unavailable) and recovers on push.
+        for key in config_or_status_keys(config, status, "switch") {
             if !key.starts_with("switch:") {
                 continue;
             }
-            if status.get(&key).and_then(|s| s.get("output")).is_none() {
+            if let Some(st_comp) = status.get(&key)
+                && st_comp.get("output").is_none()
+            {
                 continue;
             }
             if is_exclude_from_relay(config, status, &key) {
@@ -2799,26 +2811,6 @@ impl DeviceEntities {
             self.switches.push(ent);
             self.all_ids.push(eid);
         }
-        // Preserve live relay switches and their service handlers when a
-        // partial reload omits `switch:<id>` from status while config retains it.
-        let reg_snap = registry.snapshot();
-        for sw in prev_switches {
-            if !self.all_ids.contains(&sw.entity_id)
-                && !status.contains_key(&sw.key)
-                && config.contains_key(&sw.key)
-                && !is_exclude_from_relay(config, status, &sw.key)
-                && reg_snap
-                    .entities
-                    .iter()
-                    .any(|r| r.entity_id == sw.entity_id.as_str() && r.disabled_by.is_none())
-            {
-                sw.last_written.store(WRITTEN_UNSET, Ordering::Release);
-                self.components.switches().add(sw.clone());
-                self.all_ids.push(sw.entity_id.clone());
-                self.switches.push(sw);
-            }
-        }
-        drop(reg_snap);
 
         // 2. Lights (`switch` as light, `light`, `cct`, `rgb`, `rgbw`, `rgbcct`)
         let light_specs: &[(&str, LightKind)] = &[
@@ -2830,11 +2822,13 @@ impl DeviceEntities {
             ("rgbcct", LightKind::RgbCct),
         ];
         for &(comp_key, kind) in light_specs {
-            for key in key_instances(status, comp_key, false) {
+            for key in config_or_status_keys(config, status, comp_key) {
                 if !key.starts_with(&format!("{comp_key}:")) {
                     continue;
                 }
-                if status.get(&key).and_then(|s| s.get("output")).is_none() {
+                if let Some(st_comp) = status.get(&key)
+                    && st_comp.get("output").is_none()
+                {
                     continue;
                 }
                 let Some(id) = rpc_key_id(&key) else { continue };
@@ -2899,28 +2893,9 @@ impl DeviceEntities {
                 self.all_ids.push(eid);
             }
         }
-        // Preserve live lights and their service handlers when a partial reload
-        // omits the light component from status while config retains it.
-        let reg_snap = registry.snapshot();
-        for lt in prev_lights {
-            if !self.all_ids.contains(&lt.entity_id)
-                && !status.contains_key(&lt.key)
-                && config.contains_key(&lt.key)
-                && (lt.kind != LightKind::SwitchAsLight || is_channel_type_light(config, lt.id))
-                && reg_snap
-                    .entities
-                    .iter()
-                    .any(|r| r.entity_id == lt.entity_id.as_str() && r.disabled_by.is_none())
-            {
-                self.components.lights().add(lt.clone());
-                self.all_ids.push(lt.entity_id.clone());
-                self.lights.push(lt);
-            }
-        }
-        drop(reg_snap);
 
         // 3. Covers (`cover:*`)
-        for key in key_instances(status, "cover", false) {
+        for key in config_or_status_keys(config, status, "cover") {
             let Some(id) = rpc_key_id(&key) else { continue };
             let dev = devs.for_key(&registry, &self.entry_id, config, status, Some(&key), None);
             let orig_name = channel_name(config, status, &key);
@@ -2956,6 +2931,10 @@ impl DeviceEntities {
                 .and_then(|s| s.get("pos_control"))
                 .and_then(Value::as_bool)
                 == Some(true)
+                || (!status.contains_key(&key)
+                    && prev_covers
+                        .iter()
+                        .any(|c| c.key == key && (c.features & cover::feature::SET_POSITION) != 0))
             {
                 features |= cover::feature::SET_POSITION;
             }
@@ -2985,24 +2964,6 @@ impl DeviceEntities {
             self.covers.push(ent);
             self.all_ids.push(eid);
         }
-        // Preserve live covers and their service handlers when a partial reload
-        // omits `cover:<id>` from status while config retains it.
-        let reg_snap = registry.snapshot();
-        for cv in prev_covers {
-            if !self.all_ids.contains(&cv.entity_id)
-                && !status.contains_key(&cv.key)
-                && config.contains_key(&cv.key)
-                && reg_snap
-                    .entities
-                    .iter()
-                    .any(|r| r.entity_id == cv.entity_id.as_str() && r.disabled_by.is_none())
-            {
-                self.components.covers().add(cv.clone());
-                self.all_ids.push(cv.entity_id.clone());
-                self.covers.push(cv);
-            }
-        }
-        drop(reg_snap);
 
         // 4. Restart button (non-sleeping devices)
         if snap.sleep_period() == 0 {
@@ -3058,7 +3019,7 @@ impl DeviceEntities {
 
         // 5. Input event entities (`input:*` where `type == "button"`)
         let input_count = num_channels(config, status, "input");
-        for key in key_instances(status, "input", false) {
+        for key in config_or_status_keys(config, status, "input") {
             if !is_momentary_input(config, &key) {
                 remove_shelly_entity(&hass, &registry, "event", &format!("{mac}-{key}"));
                 continue;
@@ -3766,9 +3727,6 @@ impl DeviceEntities {
             else {
                 continue;
             };
-            if !self.known_input_ids.contains(&id) {
-                continue;
-            }
             let Some(channel) = id.checked_add(1) else {
                 continue;
             };
@@ -3815,6 +3773,29 @@ impl Drop for DeviceEntities {
             hass.remove_state(&eid);
         }
     }
+}
+
+/// Enumerate keys for `comp_key` across both `status` and `config` so a
+/// component declared in config but transiently omitted from a cold-start or
+/// partial status snapshot still gets registered (starting unavailable) and
+/// resumes updates/commands once a push reports it.
+fn config_or_status_keys(
+    config: &Map<String, Value>,
+    status: &Map<String, Value>,
+    comp_key: &str,
+) -> Vec<String> {
+    let mut keys = key_instances(status, comp_key, false);
+    if comp_key == "switch" && (status.contains_key("cover:0") || config.contains_key("cover:0")) {
+        return keys;
+    }
+    let prefix = format!("{comp_key}:");
+    for k in config.keys() {
+        if k.starts_with(&prefix) && !keys.contains(k) {
+            keys.push(k.clone());
+        }
+    }
+    keys.sort();
+    keys
 }
 
 /// Remove an entity row (and its live state / restore registration) when its

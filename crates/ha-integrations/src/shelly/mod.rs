@@ -540,6 +540,7 @@ struct PendingCoverPoll {
 }
 
 struct CoverAuthRetry {
+    origin_id: u64,
     cover_id: u32,
     key: smol_str::SmolStr,
     expected_state: CoverMotion,
@@ -664,9 +665,11 @@ impl PendingPolls {
         self.mark_diagnostic_cover_stale(cover_id, None);
     }
 
-    /// Drop any in-flight `Cover.GetStatus` polls for covers updated by a newer
-    /// diagnostic `Shelly.GetStatus` (`poll_id`), so an older `Cover.GetStatus`
-    /// reply with the same movement direction cannot roll back a newer position.
+    /// Drop any in-flight `Cover.GetStatus` polls (and pending auth retries) for
+    /// covers updated by a newer diagnostic `Shelly.GetStatus` (`poll_id`), so
+    /// an older `Cover.GetStatus` reply cannot roll back newer state or position
+    /// while preserving any *newer* `Cover.GetStatus` (`id > poll_id`) even if
+    /// the older diagnostic snapshot temporarily reported a different motion.
     fn invalidate_older_cover_polls(
         &mut self,
         poll_id: u64,
@@ -680,6 +683,11 @@ impl PendingPolls {
             let updated = updated_covers_all
                 || (p.cover_id < 64 && (updated_covers_mask & (1u64 << p.cover_id)) != 0);
             !(updated && p.id < poll_id)
+        });
+        self.cover_retries.retain(|r| {
+            let updated = updated_covers_all
+                || (r.cover_id < 64 && (updated_covers_mask & (1u64 << r.cover_id)) != 0);
+            !(updated && r.origin_id < poll_id)
         });
     }
 
@@ -917,6 +925,7 @@ fn handle_cover_poll_response(
         ResponseAction::RetryAuth => {
             if Instant::now() < poll.deadline {
                 CoverPollOutcome::RetryAuth(CoverAuthRetry {
+                    origin_id: poll.id,
                     cover_id: poll.cover_id,
                     key: poll.key,
                     expected_state: poll.expected_state,
@@ -1175,7 +1184,6 @@ async fn run_session(
         if cover_schedule_dirty {
             cover_schedule_dirty = false;
             fill_moving_covers(entities, status, &mut moving_covers_buf);
-            pending.reconcile_covers(status);
             known_moving_covers.retain(|entry| moving_covers_buf.contains(entry));
             cover_next_due.retain(|(cid, motion, _)| {
                 moving_covers_buf.contains(&(*cid, *motion)) && !pending.has_cover(*cid)
@@ -1272,12 +1280,16 @@ async fn run_session(
                                     // refresh completes/fails, matching HA.
                                     next_poll = Instant::now() + RPC_SENSORS_POLLING_INTERVAL;
                                     if cover_touched {
+                                        // Only invalidate cover polls dispatched
+                                        // BEFORE this diagnostic poll; keep any
+                                        // newer Cover.GetStatus (id > poll_id)
+                                        // intact even if this older snapshot
+                                        // temporarily reported a different motion.
                                         pending.invalidate_older_cover_polls(
                                             poll_id,
                                             updated_covers_mask,
                                             updated_covers_all,
                                         );
-                                        pending.reconcile_covers(status);
                                         cover_schedule_dirty = true;
                                     }
                                 }
@@ -1292,13 +1304,9 @@ async fn run_session(
                         {
                             cover_schedule_dirty = true;
                             let poll = pending.covers.swap_remove(idx);
-                            if cover_motion_in_status(status, poll.key.as_str())
-                                != Some(poll.expected_state)
-                            {
-                                continue;
-                            }
                             let cover_rpc_id = poll.id;
                             let cover_id = poll.cover_id;
+                            let cover_key = poll.key.clone();
                             match handle_cover_poll_response(
                                 client.auth_mut(),
                                 status,
@@ -1311,6 +1319,16 @@ async fn run_session(
                                         cover_id,
                                         Some(cover_rpc_id),
                                     );
+                                    // A fresh Cover.GetStatus reply just updated
+                                    // this cover, so record its current motion
+                                    // as known to wait one interval before the
+                                    // next poll (matching HA's sleep-after-poll).
+                                    if let Some(motion) =
+                                        cover_motion_in_status(status, cover_key.as_str())
+                                        && !known_moving_covers.contains(&(cover_id, motion))
+                                    {
+                                        known_moving_covers.push((cover_id, motion));
+                                    }
                                 }
                                 CoverPollOutcome::Ignored => {}
                                 CoverPollOutcome::RetryAuth(retry) => {
@@ -1349,6 +1367,13 @@ async fn run_session(
                     continue;
                 };
                 if remaining.is_zero() {
+                    let _ = cmd.reply.send(Err(RpcCmdError::Communication));
+                    continue;
+                }
+                // Revalidate that the target entity is still registered and
+                // currently available (e.g., if the command was queued while a
+                // live reload retired or marked the entity unavailable).
+                if !entities.is_control_available(&cmd.entity_id) {
                     let _ = cmd.reply.send(Err(RpcCmdError::Communication));
                     continue;
                 }
