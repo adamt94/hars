@@ -1,0 +1,3677 @@
+{
+ "entry": {
+  "data": {
+   "broker": "127.0.0.1",
+   "port": "<port>",
+   "protocol": "5"
+  },
+  "options": {},
+  "version": 2,
+  "minor_version": 1,
+  "title": "127.0.0.1"
+ },
+ "retained_before": [],
+ "steps": [
+  {
+   "do": "setup",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "CONNECT",
+      "protocol": "MQTT",
+      "level": 5,
+      "clean": true,
+      "keepalive": 60,
+      "properties": {},
+      "client_id": "<random>",
+      "will": {
+       "qos": 0,
+       "retain": false,
+       "properties": {},
+       "topic": "homeassistant/status",
+       "payload": "offline"
+      }
+     }
+    }
+   ],
+   "states": {},
+   "log": [],
+   "entry_state": "loaded"
+  },
+  {
+   "do": "start",
+   "waited": 7,
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 1,
+      "properties": {
+       "SubscriptionIdentifier": [
+        2
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/alarm_control_panel/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 2,
+      "properties": {
+       "SubscriptionIdentifier": [
+        3
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/binary_sensor/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 3,
+      "properties": {
+       "SubscriptionIdentifier": [
+        4
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/button/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 4,
+      "properties": {
+       "SubscriptionIdentifier": [
+        5
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/camera/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 5,
+      "properties": {
+       "SubscriptionIdentifier": [
+        6
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/climate/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 6,
+      "properties": {
+       "SubscriptionIdentifier": [
+        7
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/cover/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 7,
+      "properties": {
+       "SubscriptionIdentifier": [
+        8
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/date/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 8,
+      "properties": {
+       "SubscriptionIdentifier": [
+        9
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/datetime/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 9,
+      "properties": {
+       "SubscriptionIdentifier": [
+        10
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_automation/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 10,
+      "properties": {
+       "SubscriptionIdentifier": [
+        11
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_tracker/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 11,
+      "properties": {
+       "SubscriptionIdentifier": [
+        12
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/event/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 12,
+      "properties": {
+       "SubscriptionIdentifier": [
+        13
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/fan/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 13,
+      "properties": {
+       "SubscriptionIdentifier": [
+        14
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/humidifier/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 14,
+      "properties": {
+       "SubscriptionIdentifier": [
+        15
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/image/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 15,
+      "properties": {
+       "SubscriptionIdentifier": [
+        16
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lawn_mower/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 16,
+      "properties": {
+       "SubscriptionIdentifier": [
+        17
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/light/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 17,
+      "properties": {
+       "SubscriptionIdentifier": [
+        18
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lock/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 18,
+      "properties": {
+       "SubscriptionIdentifier": [
+        19
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/notify/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 19,
+      "properties": {
+       "SubscriptionIdentifier": [
+        20
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/number/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 20,
+      "properties": {
+       "SubscriptionIdentifier": [
+        21
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/scene/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 21,
+      "properties": {
+       "SubscriptionIdentifier": [
+        22
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/siren/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 22,
+      "properties": {
+       "SubscriptionIdentifier": [
+        23
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/select/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 23,
+      "properties": {
+       "SubscriptionIdentifier": [
+        24
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/sensor/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 24,
+      "properties": {
+       "SubscriptionIdentifier": [
+        25
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/switch/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 25,
+      "properties": {
+       "SubscriptionIdentifier": [
+        26
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/tag/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 26,
+      "properties": {
+       "SubscriptionIdentifier": [
+        27
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/text/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 27,
+      "properties": {
+       "SubscriptionIdentifier": [
+        28
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/time/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 28,
+      "properties": {
+       "SubscriptionIdentifier": [
+        29
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/update/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 29,
+      "properties": {
+       "SubscriptionIdentifier": [
+        30
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/vacuum/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 30,
+      "properties": {
+       "SubscriptionIdentifier": [
+        31
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/valve/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 31,
+      "properties": {
+       "SubscriptionIdentifier": [
+        32
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/water_heater/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 32,
+      "properties": {
+       "SubscriptionIdentifier": [
+        33
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/alarm_control_panel/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 33,
+      "properties": {
+       "SubscriptionIdentifier": [
+        34
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/binary_sensor/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 34,
+      "properties": {
+       "SubscriptionIdentifier": [
+        35
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/button/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 35,
+      "properties": {
+       "SubscriptionIdentifier": [
+        36
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/camera/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 36,
+      "properties": {
+       "SubscriptionIdentifier": [
+        37
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/climate/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 37,
+      "properties": {
+       "SubscriptionIdentifier": [
+        38
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/cover/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 38,
+      "properties": {
+       "SubscriptionIdentifier": [
+        39
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/date/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 39,
+      "properties": {
+       "SubscriptionIdentifier": [
+        40
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/datetime/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 40,
+      "properties": {
+       "SubscriptionIdentifier": [
+        41
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_automation/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 41,
+      "properties": {
+       "SubscriptionIdentifier": [
+        42
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_tracker/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 42,
+      "properties": {
+       "SubscriptionIdentifier": [
+        43
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/event/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 43,
+      "properties": {
+       "SubscriptionIdentifier": [
+        44
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/fan/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 44,
+      "properties": {
+       "SubscriptionIdentifier": [
+        45
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/humidifier/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 45,
+      "properties": {
+       "SubscriptionIdentifier": [
+        46
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/image/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 46,
+      "properties": {
+       "SubscriptionIdentifier": [
+        47
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lawn_mower/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 47,
+      "properties": {
+       "SubscriptionIdentifier": [
+        48
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/light/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 48,
+      "properties": {
+       "SubscriptionIdentifier": [
+        49
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lock/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 49,
+      "properties": {
+       "SubscriptionIdentifier": [
+        50
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/notify/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 50,
+      "properties": {
+       "SubscriptionIdentifier": [
+        51
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/number/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 51,
+      "properties": {
+       "SubscriptionIdentifier": [
+        52
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/scene/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 52,
+      "properties": {
+       "SubscriptionIdentifier": [
+        53
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/siren/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 53,
+      "properties": {
+       "SubscriptionIdentifier": [
+        54
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/select/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 54,
+      "properties": {
+       "SubscriptionIdentifier": [
+        55
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/sensor/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 55,
+      "properties": {
+       "SubscriptionIdentifier": [
+        56
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/switch/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 56,
+      "properties": {
+       "SubscriptionIdentifier": [
+        57
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/tag/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 57,
+      "properties": {
+       "SubscriptionIdentifier": [
+        58
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/text/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 58,
+      "properties": {
+       "SubscriptionIdentifier": [
+        59
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/time/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 59,
+      "properties": {
+       "SubscriptionIdentifier": [
+        60
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/update/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 60,
+      "properties": {
+       "SubscriptionIdentifier": [
+        61
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/vacuum/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 61,
+      "properties": {
+       "SubscriptionIdentifier": [
+        62
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/valve/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 62,
+      "properties": {
+       "SubscriptionIdentifier": [
+        63
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/water_heater/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 63,
+      "properties": {
+       "SubscriptionIdentifier": [
+        64
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 64,
+      "properties": {
+       "SubscriptionIdentifier": [
+        65
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 65,
+      "properties": {
+       "SubscriptionIdentifier": [
+        66
+       ]
+      },
+      "topics": [
+       [
+        "drop_connect/discovery/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 66,
+      "properties": {
+       "SubscriptionIdentifier": [
+        67
+       ]
+      },
+      "topics": [
+       [
+        "dsmr/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 67,
+      "properties": {
+       "SubscriptionIdentifier": [
+        68
+       ]
+      },
+      "topics": [
+       [
+        "esphome/discover/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 68,
+      "properties": {
+       "SubscriptionIdentifier": [
+        69
+       ]
+      },
+      "topics": [
+       [
+        "fully/deviceInfo/+",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 69,
+      "properties": {
+       "SubscriptionIdentifier": [
+        70
+       ]
+      },
+      "topics": [
+       [
+        "inels/status/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 70,
+      "properties": {
+       "SubscriptionIdentifier": [
+        71
+       ]
+      },
+      "topics": [
+       [
+        "pglab/discovery/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 71,
+      "properties": {
+       "SubscriptionIdentifier": [
+        72
+       ]
+      },
+      "topics": [
+       [
+        "cloudapp/QBUSMQTTGW/+/state",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 72,
+      "properties": {
+       "SubscriptionIdentifier": [
+        73
+       ]
+      },
+      "topics": [
+       [
+        "tasmota/discovery/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 73,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "cloudapp/QBUSMQTTGW/config",
+        0
+       ],
+       [
+        "cloudapp/QBUSMQTTGW/state",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "homeassistant/status",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "online"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/climate/plain/config",
+   "payload": "{\"mode_command_topic\":\"plain/set\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/climate/plain/config",
+     "payload": "{\"mode_command_topic\":\"plain/set\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      6
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "climate.mqtt_hvac": {
+     "state": "off",
+     "attributes": {
+      "hvac_modes": [
+       "auto",
+       "off",
+       "cool",
+       "heat",
+       "dry",
+       "fan_only"
+      ],
+      "min_temp": 7,
+      "max_temp": 35,
+      "target_temp_step": 1.0,
+      "current_temperature": null,
+      "friendly_name": "MQTT HVAC",
+      "supported_features": 384
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "climate",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "climate.mqtt_hvac"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "plain/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "heat"
+     }
+    }
+   ],
+   "states": {
+    "climate.mqtt_hvac": {
+     "state": "heat",
+     "attributes": {
+      "hvac_modes": [
+       "auto",
+       "off",
+       "cool",
+       "heat",
+       "dry",
+       "fan_only"
+      ],
+      "min_temp": 7,
+      "max_temp": 35,
+      "target_temp_step": 1.0,
+      "current_temperature": null,
+      "friendly_name": "MQTT HVAC",
+      "supported_features": 384
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "climate",
+   "service": "toggle",
+   "data": {
+    "entity_id": "climate.mqtt_hvac"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "plain/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "off"
+     }
+    }
+   ],
+   "states": {
+    "climate.mqtt_hvac": {
+     "state": "off",
+     "attributes": {
+      "hvac_modes": [
+       "auto",
+       "off",
+       "cool",
+       "heat",
+       "dry",
+       "fan_only"
+      ],
+      "min_temp": 7,
+      "max_temp": 35,
+      "target_temp_step": 1.0,
+      "current_temperature": null,
+      "friendly_name": "MQTT HVAC",
+      "supported_features": 384
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/climate/hall/config",
+   "payload": "{\"name\":\"hall\",\"uniq_id\":\"hall\",\"modes\":[\"off\",\"heat\",\"cool\"],\"mode_command_topic\":\"hall/mode/set\",\"mode_state_topic\":\"hall/mode\",\"mode_command_template\":\"mode={{ value | upper }}\",\"action_topic\":\"hall/action\",\"current_temperature_topic\":\"hall/current\",\"temperature_state_topic\":\"hall/target\",\"temperature_command_topic\":\"hall/target/set\",\"temperature_command_template\":\"{{ value * 10 | int }}\",\"precision\":0.5,\"min_temp\":10,\"max_temp\":30,\"temp_step\":0.5,\"fan_modes\":[\"quiet\",\"boost\"],\"fan_mode_state_topic\":\"hall/fan\",\"fan_mode_command_topic\":\"hall/fan/set\",\"fan_mode_command_template\":\"fan={{ value }}\",\"power_command_topic\":\"hall/power\",\"power_command_template\":\"power={{ value }}\",\"payload_on\":\"yes\",\"payload_off\":\"no\",\"retain\":true,\"qos\":1,\"availability_topic\":\"hall/online\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/climate/hall/config",
+     "payload": "{\"name\":\"hall\",\"uniq_id\":\"hall\",\"modes\":[\"off\",\"heat\",\"cool\"],\"mode_command_topic\":\"hall/mode/set\",\"mode_state_topic\":\"hall/mode\",\"mode_command_template\":\"mode={{ value | upper }}\",\"action_topic\":\"hall/action\",\"current_temperature_topic\":\"hall/current\",\"temperature_state_topic\":\"hall/target\",\"temperature_command_topic\":\"hall/target/set\",\"temperature_command_template\":\"{{ value * 10 | int }}\",\"precision\":0.5,\"min_temp\":10,\"max_temp\":30,\"temp_step\":0.5,\"fan_modes\":[\"quiet\",\"boost\"],\"fan_mode_state_topic\":\"hall/fan\",\"fan_mode_command_topic\":\"hall/fan/set\",\"fan_mode_command_template\":\"fan={{ value }}\",\"power_command_topic\":\"hall/power\",\"power_command_template\":\"power={{ value }}\",\"payload_on\":\"yes\",\"payload_off\":\"no\",\"retain\":true,\"qos\":1,\"availability_topic\":\"hall/online\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      6
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 77,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "hall/action",
+        1
+       ],
+       [
+        "hall/current",
+        1
+       ],
+       [
+        "hall/fan",
+        1
+       ],
+       [
+        "hall/mode",
+        1
+       ],
+       [
+        "hall/online",
+        1
+       ],
+       [
+        "hall/target",
+        1
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "climate.hall": {
+     "state": "unavailable",
+     "attributes": {
+      "hvac_modes": [
+       "off",
+       "heat",
+       "cool"
+      ],
+      "min_temp": 10.0,
+      "max_temp": 30.0,
+      "target_temp_step": 0.5,
+      "fan_modes": [
+       "quiet",
+       "boost"
+      ],
+      "friendly_name": "hall",
+      "supported_features": 393
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "hall/online",
+   "payload": "online",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "hall/online",
+     "payload": "online",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "climate.hall": {
+     "state": "unknown",
+     "attributes": {
+      "hvac_modes": [
+       "off",
+       "heat",
+       "cool"
+      ],
+      "min_temp": 10.0,
+      "max_temp": 30.0,
+      "target_temp_step": 0.5,
+      "fan_modes": [
+       "quiet",
+       "boost"
+      ],
+      "current_temperature": null,
+      "temperature": null,
+      "fan_mode": null,
+      "friendly_name": "hall",
+      "supported_features": 393
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "hall/mode",
+   "payload": "heat",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "hall/mode",
+     "payload": "heat",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "climate.hall": {
+     "state": "heat",
+     "attributes": {
+      "hvac_modes": [
+       "off",
+       "heat",
+       "cool"
+      ],
+      "min_temp": 10.0,
+      "max_temp": 30.0,
+      "target_temp_step": 0.5,
+      "fan_modes": [
+       "quiet",
+       "boost"
+      ],
+      "current_temperature": null,
+      "temperature": null,
+      "fan_mode": null,
+      "friendly_name": "hall",
+      "supported_features": 393
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "hall/current",
+   "payload": "20.33",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "hall/current",
+     "payload": "20.33",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "climate.hall": {
+     "state": "heat",
+     "attributes": {
+      "hvac_modes": [
+       "off",
+       "heat",
+       "cool"
+      ],
+      "min_temp": 10.0,
+      "max_temp": 30.0,
+      "target_temp_step": 0.5,
+      "fan_modes": [
+       "quiet",
+       "boost"
+      ],
+      "current_temperature": 20.5,
+      "temperature": null,
+      "fan_mode": null,
+      "friendly_name": "hall",
+      "supported_features": 393
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "hall/target",
+   "payload": "21.5",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "hall/target",
+     "payload": "21.5",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "climate.hall": {
+     "state": "heat",
+     "attributes": {
+      "hvac_modes": [
+       "off",
+       "heat",
+       "cool"
+      ],
+      "min_temp": 10.0,
+      "max_temp": 30.0,
+      "target_temp_step": 0.5,
+      "fan_modes": [
+       "quiet",
+       "boost"
+      ],
+      "current_temperature": 20.5,
+      "temperature": 21.5,
+      "fan_mode": null,
+      "friendly_name": "hall",
+      "supported_features": 393
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "hall/fan",
+   "payload": "quiet",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "hall/fan",
+     "payload": "quiet",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "climate.hall": {
+     "state": "heat",
+     "attributes": {
+      "hvac_modes": [
+       "off",
+       "heat",
+       "cool"
+      ],
+      "min_temp": 10.0,
+      "max_temp": 30.0,
+      "target_temp_step": 0.5,
+      "fan_modes": [
+       "quiet",
+       "boost"
+      ],
+      "current_temperature": 20.5,
+      "temperature": 21.5,
+      "fan_mode": "quiet",
+      "friendly_name": "hall",
+      "supported_features": 393
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "hall/action",
+   "payload": "heating",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "hall/action",
+     "payload": "heating",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "climate.hall": {
+     "state": "heat",
+     "attributes": {
+      "hvac_modes": [
+       "off",
+       "heat",
+       "cool"
+      ],
+      "min_temp": 10.0,
+      "max_temp": 30.0,
+      "target_temp_step": 0.5,
+      "fan_modes": [
+       "quiet",
+       "boost"
+      ],
+      "current_temperature": 20.5,
+      "temperature": 21.5,
+      "fan_mode": "quiet",
+      "hvac_action": "heating",
+      "friendly_name": "hall",
+      "supported_features": 393
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "climate",
+   "service": "set_temperature",
+   "data": {
+    "entity_id": "climate.hall",
+    "temperature": 22.5,
+    "hvac_mode": "cool"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "hall/mode/set",
+      "qos": 1,
+      "retain": true,
+      "dup": false,
+      "packet_id": 78,
+      "properties": {},
+      "payload": "mode=COOL"
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "hall/target/set",
+      "qos": 1,
+      "retain": true,
+      "dup": false,
+      "packet_id": 79,
+      "properties": {},
+      "payload": "225.0"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "climate",
+   "service": "set_fan_mode",
+   "data": {
+    "entity_id": "climate.hall",
+    "fan_mode": "boost"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "hall/fan/set",
+      "qos": 1,
+      "retain": true,
+      "dup": false,
+      "packet_id": 80,
+      "properties": {},
+      "payload": "fan=boost"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "climate",
+   "service": "turn_off",
+   "data": {
+    "entity_id": "climate.hall"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "hall/power",
+      "qos": 1,
+      "retain": true,
+      "dup": false,
+      "packet_id": 81,
+      "properties": {},
+      "payload": "power=no"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "climate",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "climate.hall"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "hall/power",
+      "qos": 1,
+      "retain": true,
+      "dup": false,
+      "packet_id": 82,
+      "properties": {},
+      "payload": "power=yes"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "hall/mode",
+   "payload": "dry",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "hall/mode",
+     "payload": "dry",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": [
+    [
+     "WARNING",
+     "homeassistant.components.mqtt.climate",
+     "Invalid modes mode: dry"
+    ]
+   ]
+  },
+  {
+   "do": "publish",
+   "topic": "hall/current",
+   "payload": "bad",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "hall/current",
+     "payload": "bad",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": [
+    [
+     "ERROR",
+     "homeassistant.components.mqtt.climate",
+     "Could not parse current_temperature_template from bad"
+    ]
+   ]
+  },
+  {
+   "do": "publish",
+   "topic": "hall/action",
+   "payload": "invalid",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "hall/action",
+     "payload": "invalid",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": [
+    [
+     "WARNING",
+     "homeassistant.components.mqtt.climate",
+     "Invalid ['cooling', 'defrosting', 'drying', 'fan', 'heating', 'idle', 'off', 'preheating'] action: invalid"
+    ]
+   ]
+  },
+  {
+   "do": "publish",
+   "topic": "hall/fan",
+   "payload": "high",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "hall/fan",
+     "payload": "high",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": [
+    [
+     "WARNING",
+     "homeassistant.components.mqtt.climate",
+     "Invalid fan_modes mode: high"
+    ]
+   ]
+  },
+  {
+   "do": "publish",
+   "topic": "hall/action",
+   "payload": "None",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "hall/action",
+     "payload": "None",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "climate.hall": {
+     "state": "heat",
+     "attributes": {
+      "hvac_modes": [
+       "off",
+       "heat",
+       "cool"
+      ],
+      "min_temp": 10.0,
+      "max_temp": 30.0,
+      "target_temp_step": 0.5,
+      "fan_modes": [
+       "quiet",
+       "boost"
+      ],
+      "current_temperature": 20.5,
+      "temperature": 21.5,
+      "fan_mode": "quiet",
+      "friendly_name": "hall",
+      "supported_features": 393
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "hall/mode",
+   "payload": "None",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "hall/mode",
+     "payload": "None",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "climate.hall": {
+     "state": "unknown",
+     "attributes": {
+      "hvac_modes": [
+       "off",
+       "heat",
+       "cool"
+      ],
+      "min_temp": 10.0,
+      "max_temp": 30.0,
+      "target_temp_step": 0.5,
+      "fan_modes": [
+       "quiet",
+       "boost"
+      ],
+      "current_temperature": 20.5,
+      "temperature": 21.5,
+      "fan_mode": "quiet",
+      "friendly_name": "hall",
+      "supported_features": 393
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "hall/current",
+   "payload": "None",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "hall/current",
+     "payload": "None",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "climate.hall": {
+     "state": "unknown",
+     "attributes": {
+      "hvac_modes": [
+       "off",
+       "heat",
+       "cool"
+      ],
+      "min_temp": 10.0,
+      "max_temp": 30.0,
+      "target_temp_step": 0.5,
+      "fan_modes": [
+       "quiet",
+       "boost"
+      ],
+      "current_temperature": null,
+      "temperature": 21.5,
+      "fan_mode": "quiet",
+      "friendly_name": "hall",
+      "supported_features": 393
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "hall/target",
+   "payload": "None",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "hall/target",
+     "payload": "None",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "climate.hall": {
+     "state": "unknown",
+     "attributes": {
+      "hvac_modes": [
+       "off",
+       "heat",
+       "cool"
+      ],
+      "min_temp": 10.0,
+      "max_temp": 30.0,
+      "target_temp_step": 0.5,
+      "fan_modes": [
+       "quiet",
+       "boost"
+      ],
+      "current_temperature": null,
+      "temperature": null,
+      "fan_mode": "quiet",
+      "friendly_name": "hall",
+      "supported_features": 393
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "hall/fan",
+   "payload": "None",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "hall/fan",
+     "payload": "None",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "climate.hall": {
+     "state": "unknown",
+     "attributes": {
+      "hvac_modes": [
+       "off",
+       "heat",
+       "cool"
+      ],
+      "min_temp": 10.0,
+      "max_temp": 30.0,
+      "target_temp_step": 0.5,
+      "fan_modes": [
+       "quiet",
+       "boost"
+      ],
+      "current_temperature": null,
+      "temperature": null,
+      "fan_mode": null,
+      "friendly_name": "hall",
+      "supported_features": 393
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "hall/online",
+   "payload": "offline",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "hall/online",
+     "payload": "offline",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "climate.hall": {
+     "state": "unavailable",
+     "attributes": {
+      "hvac_modes": [
+       "off",
+       "heat",
+       "cool"
+      ],
+      "min_temp": 10.0,
+      "max_temp": 30.0,
+      "target_temp_step": 0.5,
+      "fan_modes": [
+       "quiet",
+       "boost"
+      ],
+      "friendly_name": "hall",
+      "supported_features": 393
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/climate/office/config",
+   "payload": "{\"name\":\"office\",\"uniq_id\":\"office\",\"modes\":[\"off\",\"fan_only\"],\"mode_command_topic\":\"office/mode\",\"temperature_command_topic\":\"office/set\",\"fan_mode_command_topic\":\"office/fan\",\"current_temperature_topic\":\"office/current\",\"initial\":23.5}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/climate/office/config",
+     "payload": "{\"name\":\"office\",\"uniq_id\":\"office\",\"modes\":[\"off\",\"fan_only\"],\"mode_command_topic\":\"office/mode\",\"temperature_command_topic\":\"office/set\",\"fan_mode_command_topic\":\"office/fan\",\"current_temperature_topic\":\"office/current\",\"initial\":23.5}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      6
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 83,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "office/current",
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "climate.office": {
+     "state": "off",
+     "attributes": {
+      "hvac_modes": [
+       "off",
+       "fan_only"
+      ],
+      "min_temp": 7,
+      "max_temp": 35,
+      "target_temp_step": 1.0,
+      "fan_modes": [
+       "auto",
+       "low",
+       "medium",
+       "high"
+      ],
+      "current_temperature": null,
+      "temperature": 23.5,
+      "fan_mode": "low",
+      "friendly_name": "office",
+      "supported_features": 393
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "climate",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "climate.office"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "office/mode",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "fan_only"
+     }
+    }
+   ],
+   "states": {
+    "climate.office": {
+     "state": "fan_only",
+     "attributes": {
+      "hvac_modes": [
+       "off",
+       "fan_only"
+      ],
+      "min_temp": 7,
+      "max_temp": 35,
+      "target_temp_step": 1.0,
+      "fan_modes": [
+       "auto",
+       "low",
+       "medium",
+       "high"
+      ],
+      "current_temperature": null,
+      "temperature": 23.5,
+      "fan_mode": "low",
+      "friendly_name": "office",
+      "supported_features": 393
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "climate",
+   "service": "set_temperature",
+   "data": {
+    "entity_id": "climate.office",
+    "temperature": 20
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "office/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "20.0"
+     }
+    }
+   ],
+   "states": {
+    "climate.office": {
+     "state": "fan_only",
+     "attributes": {
+      "hvac_modes": [
+       "off",
+       "fan_only"
+      ],
+      "min_temp": 7,
+      "max_temp": 35,
+      "target_temp_step": 1.0,
+      "fan_modes": [
+       "auto",
+       "low",
+       "medium",
+       "high"
+      ],
+      "current_temperature": null,
+      "temperature": 20.0,
+      "fan_mode": "low",
+      "friendly_name": "office",
+      "supported_features": 393
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "climate",
+   "service": "set_fan_mode",
+   "data": {
+    "entity_id": "climate.office",
+    "fan_mode": "high"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "office/fan",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "high"
+     }
+    }
+   ],
+   "states": {
+    "climate.office": {
+     "state": "fan_only",
+     "attributes": {
+      "hvac_modes": [
+       "off",
+       "fan_only"
+      ],
+      "min_temp": 7,
+      "max_temp": 35,
+      "target_temp_step": 1.0,
+      "fan_modes": [
+       "auto",
+       "low",
+       "medium",
+       "high"
+      ],
+      "current_temperature": null,
+      "temperature": 20.0,
+      "fan_mode": "high",
+      "friendly_name": "office",
+      "supported_features": 393
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "climate",
+   "service": "turn_off",
+   "data": {
+    "entity_id": "climate.office"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "office/mode",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "off"
+     }
+    }
+   ],
+   "states": {
+    "climate.office": {
+     "state": "off",
+     "attributes": {
+      "hvac_modes": [
+       "off",
+       "fan_only"
+      ],
+      "min_temp": 7,
+      "max_temp": 35,
+      "target_temp_step": 1.0,
+      "fan_modes": [
+       "auto",
+       "low",
+       "medium",
+       "high"
+      ],
+      "current_temperature": null,
+      "temperature": 20.0,
+      "fan_mode": "high",
+      "friendly_name": "office",
+      "supported_features": 393
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/climate/pump/config",
+   "payload": "{\"name\":\"pump\",\"uniq_id\":\"pump\",\"mode_state_topic\":\"pump/state\",\"mode_state_template\":\"{{ value_json.mode }}\",\"fan_mode_state_topic\":\"pump/state\",\"fan_mode_state_template\":\"{{ value_json.fan }}\",\"current_temperature_topic\":\"pump/state\",\"current_temperature_template\":\"{{ value_json.t }}\",\"temperature_state_topic\":\"pump/state\",\"temperature_command_topic\":\"pump/set\",\"temperature_state_template\":\"{{ value_json.target }}\",\"action_topic\":\"pump/state\",\"action_template\":\"{{ value_json.action }}\",\"temperature_unit\":\"F\",\"power_command_topic\":\"pump/power\",\"optimistic\":true}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/climate/pump/config",
+     "payload": "{\"name\":\"pump\",\"uniq_id\":\"pump\",\"mode_state_topic\":\"pump/state\",\"mode_state_template\":\"{{ value_json.mode }}\",\"fan_mode_state_topic\":\"pump/state\",\"fan_mode_state_template\":\"{{ value_json.fan }}\",\"current_temperature_topic\":\"pump/state\",\"current_temperature_template\":\"{{ value_json.t }}\",\"temperature_state_topic\":\"pump/state\",\"temperature_command_topic\":\"pump/set\",\"temperature_state_template\":\"{{ value_json.target }}\",\"action_topic\":\"pump/state\",\"action_template\":\"{{ value_json.action }}\",\"temperature_unit\":\"F\",\"power_command_topic\":\"pump/power\",\"optimistic\":true}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      6
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 88,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "pump/state",
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "climate.pump": {
+     "state": "off",
+     "attributes": {
+      "hvac_modes": [
+       "auto",
+       "off",
+       "cool",
+       "heat",
+       "dry",
+       "fan_only"
+      ],
+      "min_temp": 7.0,
+      "max_temp": 35.0,
+      "target_temp_step": 1.0,
+      "fan_modes": [
+       "auto",
+       "low",
+       "medium",
+       "high"
+      ],
+      "current_temperature": null,
+      "temperature": 21.0,
+      "fan_mode": "low",
+      "friendly_name": "pump",
+      "supported_features": 393
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "pump/state",
+   "payload": "{\"mode\":\"cool\",\"fan\":\"auto\",\"t\":75,\"target\":70,\"action\":\"cooling\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "pump/state",
+     "payload": "{\"mode\":\"cool\",\"fan\":\"auto\",\"t\":75,\"target\":70,\"action\":\"cooling\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "climate.pump": {
+     "state": "cool",
+     "attributes": {
+      "hvac_modes": [
+       "auto",
+       "off",
+       "cool",
+       "heat",
+       "dry",
+       "fan_only"
+      ],
+      "min_temp": 7.0,
+      "max_temp": 35.0,
+      "target_temp_step": 1.0,
+      "fan_modes": [
+       "auto",
+       "low",
+       "medium",
+       "high"
+      ],
+      "current_temperature": 23.9,
+      "temperature": 21.1,
+      "fan_mode": "auto",
+      "hvac_action": "cooling",
+      "friendly_name": "pump",
+      "supported_features": 393
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "climate",
+   "service": "set_temperature",
+   "data": {
+    "entity_id": "climate.pump",
+    "temperature": 20
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "pump/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "68.0"
+     }
+    }
+   ],
+   "states": {
+    "climate.pump": {
+     "state": "cool",
+     "attributes": {
+      "hvac_modes": [
+       "auto",
+       "off",
+       "cool",
+       "heat",
+       "dry",
+       "fan_only"
+      ],
+      "min_temp": 7.0,
+      "max_temp": 35.0,
+      "target_temp_step": 1.0,
+      "fan_modes": [
+       "auto",
+       "low",
+       "medium",
+       "high"
+      ],
+      "current_temperature": 23.9,
+      "temperature": 20.0,
+      "fan_mode": "auto",
+      "hvac_action": "cooling",
+      "friendly_name": "pump",
+      "supported_features": 393
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "climate",
+   "service": "turn_off",
+   "data": {
+    "entity_id": "climate.pump"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "pump/power",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "OFF"
+     }
+    }
+   ],
+   "states": {
+    "climate.pump": {
+     "state": "off",
+     "attributes": {
+      "hvac_modes": [
+       "auto",
+       "off",
+       "cool",
+       "heat",
+       "dry",
+       "fan_only"
+      ],
+      "min_temp": 7.0,
+      "max_temp": 35.0,
+      "target_temp_step": 1.0,
+      "fan_modes": [
+       "auto",
+       "low",
+       "medium",
+       "high"
+      ],
+      "current_temperature": 23.9,
+      "temperature": 20.0,
+      "fan_mode": "auto",
+      "hvac_action": "cooling",
+      "friendly_name": "pump",
+      "supported_features": 393
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/climate/mixed/config",
+   "payload": "{\"name\":\"mixed\",\"uniq_id\":\"mixed\",\"min_temp\":15,\"max_temp\":25,\"precision\":1,\"mode_state_topic\":\"mixed/mode\",\"mode_command_topic\":\"mixed/set\",\"temperature_command_topic\":\"mixed/target\",\"fan_mode_state_topic\":\"mixed/fan\",\"json_attributes_topic\":\"mixed/attrs\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/climate/mixed/config",
+     "payload": "{\"name\":\"mixed\",\"uniq_id\":\"mixed\",\"min_temp\":15,\"max_temp\":25,\"precision\":1,\"mode_state_topic\":\"mixed/mode\",\"mode_command_topic\":\"mixed/set\",\"temperature_command_topic\":\"mixed/target\",\"fan_mode_state_topic\":\"mixed/fan\",\"json_attributes_topic\":\"mixed/attrs\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      6
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 91,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "mixed/attrs",
+        0
+       ],
+       [
+        "mixed/fan",
+        0
+       ],
+       [
+        "mixed/mode",
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "climate.mixed": {
+     "state": "unknown",
+     "attributes": {
+      "hvac_modes": [
+       "auto",
+       "off",
+       "cool",
+       "heat",
+       "dry",
+       "fan_only"
+      ],
+      "min_temp": 15,
+      "max_temp": 25,
+      "target_temp_step": 1.0,
+      "fan_modes": [
+       "auto",
+       "low",
+       "medium",
+       "high"
+      ],
+      "current_temperature": null,
+      "temperature": 21,
+      "fan_mode": null,
+      "friendly_name": "mixed",
+      "supported_features": 393
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "mixed/mode",
+   "payload": "heat",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "mixed/mode",
+     "payload": "heat",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "climate.mixed": {
+     "state": "heat",
+     "attributes": {
+      "hvac_modes": [
+       "auto",
+       "off",
+       "cool",
+       "heat",
+       "dry",
+       "fan_only"
+      ],
+      "min_temp": 15,
+      "max_temp": 25,
+      "target_temp_step": 1.0,
+      "fan_modes": [
+       "auto",
+       "low",
+       "medium",
+       "high"
+      ],
+      "current_temperature": null,
+      "temperature": 21,
+      "fan_mode": null,
+      "friendly_name": "mixed",
+      "supported_features": 393
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "mixed/fan",
+   "payload": "auto",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "mixed/fan",
+     "payload": "auto",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "climate.mixed": {
+     "state": "heat",
+     "attributes": {
+      "hvac_modes": [
+       "auto",
+       "off",
+       "cool",
+       "heat",
+       "dry",
+       "fan_only"
+      ],
+      "min_temp": 15,
+      "max_temp": 25,
+      "target_temp_step": 1.0,
+      "fan_modes": [
+       "auto",
+       "low",
+       "medium",
+       "high"
+      ],
+      "current_temperature": null,
+      "temperature": 21,
+      "fan_mode": "auto",
+      "friendly_name": "mixed",
+      "supported_features": 393
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "mixed/attrs",
+   "payload": "{\"temperature\":99,\"hvac_action\":\"off\",\"extra\":1}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "mixed/attrs",
+     "payload": "{\"temperature\":99,\"hvac_action\":\"off\",\"extra\":1}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "climate.mixed": {
+     "state": "heat",
+     "attributes": {
+      "hvac_modes": [
+       "auto",
+       "off",
+       "cool",
+       "heat",
+       "dry",
+       "fan_only"
+      ],
+      "min_temp": 15,
+      "max_temp": 25,
+      "target_temp_step": 1.0,
+      "fan_modes": [
+       "auto",
+       "low",
+       "medium",
+       "high"
+      ],
+      "current_temperature": null,
+      "temperature": 21,
+      "fan_mode": "auto",
+      "extra": 1,
+      "friendly_name": "mixed",
+      "supported_features": 393
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "climate",
+   "service": "set_temperature",
+   "data": {
+    "entity_id": "climate.mixed",
+    "temperature": 22.5,
+    "hvac_mode": "cool"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "mixed/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "cool"
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "mixed/target",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "22.5"
+     }
+    }
+   ],
+   "states": {
+    "climate.mixed": {
+     "state": "heat",
+     "attributes": {
+      "hvac_modes": [
+       "auto",
+       "off",
+       "cool",
+       "heat",
+       "dry",
+       "fan_only"
+      ],
+      "min_temp": 15,
+      "max_temp": 25,
+      "target_temp_step": 1.0,
+      "fan_modes": [
+       "auto",
+       "low",
+       "medium",
+       "high"
+      ],
+      "current_temperature": null,
+      "temperature": 22,
+      "fan_mode": "auto",
+      "extra": 1,
+      "friendly_name": "mixed",
+      "supported_features": 393
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "climate",
+   "service": "set_fan_mode",
+   "data": {
+    "entity_id": "climate.mixed",
+    "fan_mode": "high"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/climate/mixed/config",
+   "payload": "{\"name\":\"mixed\",\"uniq_id\":\"mixed\",\"mode_state_topic\":\"mixed/mode\",\"temperature_command_topic\":\"mixed/target\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/climate/mixed/config",
+     "payload": "{\"name\":\"mixed\",\"uniq_id\":\"mixed\",\"mode_state_topic\":\"mixed/mode\",\"temperature_command_topic\":\"mixed/target\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      6
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "UNSUBSCRIBE",
+      "packet_id": 94,
+      "properties": {},
+      "topics": [
+       "mixed/attrs",
+       "mixed/fan"
+      ]
+     }
+    }
+   ],
+   "states": {
+    "climate.mixed": {
+     "state": "heat",
+     "attributes": {
+      "hvac_modes": [
+       "auto",
+       "off",
+       "cool",
+       "heat",
+       "dry",
+       "fan_only"
+      ],
+      "min_temp": 15,
+      "max_temp": 25,
+      "target_temp_step": 1.0,
+      "current_temperature": null,
+      "temperature": 21,
+      "extra": 1,
+      "friendly_name": "mixed",
+      "supported_features": 385
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "climate",
+   "service": "set_temperature",
+   "data": {
+    "entity_id": "climate.mixed",
+    "temperature": 22.5
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "mixed/target",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "22.5"
+     }
+    }
+   ],
+   "states": {
+    "climate.mixed": {
+     "state": "heat",
+     "attributes": {
+      "hvac_modes": [
+       "auto",
+       "off",
+       "cool",
+       "heat",
+       "dry",
+       "fan_only"
+      ],
+      "min_temp": 15,
+      "max_temp": 25,
+      "target_temp_step": 1.0,
+      "current_temperature": null,
+      "temperature": 22,
+      "extra": 1,
+      "friendly_name": "mixed",
+      "supported_features": 385
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/climate/invalid/config",
+   "payload": "{\"name\":\"invalid\",\"uniq_id\":\"invalid\",\"precision\":0.25}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/climate/invalid/config",
+     "payload": "{\"name\":\"invalid\",\"uniq_id\":\"invalid\",\"precision\":0.25}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      6
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": [
+    [
+     "ERROR",
+     "homeassistant.components.mqtt.entity",
+     "Error 'value must be one of [0.1, 0.5, 1] for dictionary value @ data['precision']' when processing MQTT discovery message topic: 'homeassistant/climate/invalid/config', message: '{'name': 'invalid', 'precision': 0.25, 'unique_id': 'invalid'}'"
+    ]
+   ]
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/climate/badtopic/config",
+   "payload": "{\"name\":\"badtopic\",\"uniq_id\":\"badtopic\",\"mode_command_topic\":\"mixed/#\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/climate/badtopic/config",
+     "payload": "{\"name\":\"badtopic\",\"uniq_id\":\"badtopic\",\"mode_command_topic\":\"mixed/#\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      6
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": [
+    [
+     "ERROR",
+     "homeassistant.components.mqtt.entity",
+     "Error 'Wildcards cannot be used in topic names for dictionary value @ data['mode_command_topic']' when processing MQTT discovery message topic: 'homeassistant/climate/badtopic/config', message: '{'mode_command_topic': 'mixed/#', 'name': 'badtopic', 'unique_id': 'badtopic'}'"
+    ]
+   ]
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/climate/office/config",
+   "payload": "{\"name\":\"office\",\"uniq_id\":\"office\",\"mode_state_topic\":\"office/new\",\"value_template\":\"{{ value | lower }}\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/climate/office/config",
+     "payload": "{\"name\":\"office\",\"uniq_id\":\"office\",\"mode_state_topic\":\"office/new\",\"value_template\":\"{{ value | lower }}\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      6
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "UNSUBSCRIBE",
+      "packet_id": 96,
+      "properties": {},
+      "topics": [
+       "office/current"
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 97,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "office/new",
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "climate.office": {
+     "state": "off",
+     "attributes": {
+      "hvac_modes": [
+       "auto",
+       "off",
+       "cool",
+       "heat",
+       "dry",
+       "fan_only"
+      ],
+      "min_temp": 7,
+      "max_temp": 35,
+      "target_temp_step": 1.0,
+      "current_temperature": null,
+      "friendly_name": "office",
+      "supported_features": 384
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "office/new",
+   "payload": "HEAT",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "office/new",
+     "payload": "HEAT",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "climate.office": {
+     "state": "heat",
+     "attributes": {
+      "hvac_modes": [
+       "auto",
+       "off",
+       "cool",
+       "heat",
+       "dry",
+       "fan_only"
+      ],
+      "min_temp": 7,
+      "max_temp": 35,
+      "target_temp_step": 1.0,
+      "current_temperature": null,
+      "friendly_name": "office",
+      "supported_features": 384
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/climate/office/config",
+   "payload": "",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/climate/office/config",
+     "payload": "",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      6
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "UNSUBSCRIBE",
+      "packet_id": 98,
+      "properties": {},
+      "topics": [
+       "office/new"
+      ]
+     }
+    }
+   ],
+   "states": {
+    "climate.office": null
+   },
+   "log": []
+  }
+ ],
+ "stored_entry": {
+  "data": {
+   "broker": "127.0.0.1",
+   "port": "<port>",
+   "protocol": "5"
+  },
+  "options": {},
+  "version": 2,
+  "minor_version": 1
+ },
+ "devices": [],
+ "entities": [
+  {
+   "entity_id": "climate.hall",
+   "unique_id": "hall",
+   "platform": "mqtt",
+   "config_entry_id": "<entry>",
+   "device_id": null,
+   "disabled_by": null,
+   "hidden_by": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "original_name": "hall",
+   "original_device_class": null,
+   "original_icon": null,
+   "object_id_base": "hall",
+   "suggested_object_id": null,
+   "capabilities": {
+    "hvac_modes": [
+     "off",
+     "heat",
+     "cool"
+    ],
+    "min_temp": 10.0,
+    "max_temp": 30.0,
+    "target_temp_step": 0.5,
+    "fan_modes": [
+     "quiet",
+     "boost"
+    ]
+   },
+   "supported_features": 393,
+   "unit_of_measurement": null,
+   "options": {},
+   "translation_key": null
+  },
+  {
+   "entity_id": "climate.mixed",
+   "unique_id": "mixed",
+   "platform": "mqtt",
+   "config_entry_id": "<entry>",
+   "device_id": null,
+   "disabled_by": null,
+   "hidden_by": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "original_name": "mixed",
+   "original_device_class": null,
+   "original_icon": null,
+   "object_id_base": "mixed",
+   "suggested_object_id": null,
+   "capabilities": {
+    "hvac_modes": [
+     "auto",
+     "off",
+     "cool",
+     "heat",
+     "dry",
+     "fan_only"
+    ],
+    "min_temp": 15,
+    "max_temp": 25,
+    "target_temp_step": 1.0
+   },
+   "supported_features": 385,
+   "unit_of_measurement": null,
+   "options": {},
+   "translation_key": null
+  },
+  {
+   "entity_id": "climate.pump",
+   "unique_id": "pump",
+   "platform": "mqtt",
+   "config_entry_id": "<entry>",
+   "device_id": null,
+   "disabled_by": null,
+   "hidden_by": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "original_name": "pump",
+   "original_device_class": null,
+   "original_icon": null,
+   "object_id_base": "pump",
+   "suggested_object_id": null,
+   "capabilities": {
+    "hvac_modes": [
+     "auto",
+     "off",
+     "cool",
+     "heat",
+     "dry",
+     "fan_only"
+    ],
+    "min_temp": 7.0,
+    "max_temp": 35.0,
+    "target_temp_step": 1.0,
+    "fan_modes": [
+     "auto",
+     "low",
+     "medium",
+     "high"
+    ]
+   },
+   "supported_features": 393,
+   "unit_of_measurement": null,
+   "options": {},
+   "translation_key": null
+  }
+ ],
+ "deleted_entities": [
+  [
+   "climate",
+   "mqtt",
+   "office"
+  ]
+ ]
+}

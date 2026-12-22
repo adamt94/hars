@@ -86,7 +86,7 @@ impl Reading {
     }
 }
 
-fn convert(value: f64, to: &str) -> f64 {
+pub(super) fn convert(value: f64, to: &str) -> f64 {
     if to == "°F" {
         value * 1.8 + 32.0
     } else {

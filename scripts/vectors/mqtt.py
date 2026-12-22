@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Vectors for `mqtt`: the client, discovery of sensors, binary sensors,
 switches, basic, template and JSON lights, events, buttons, scenes, selects, numbers, locks, covers, fans,
-vacuums and notifications,
+climate, vacuums and notifications,
 and the `mqtt.publish` action, as Home Assistant
 2026.6.1 runs them.
 
@@ -14,7 +14,7 @@ and the `mqtt.publish` action, as Home Assistant
     .venv-mqtt/bin/python -I scripts/vectors/mqtt.py cover_position
     .venv-mqtt/bin/python -I scripts/vectors/mqtt.py events
     .venv-mqtt/bin/python -I scripts/vectors/mqtt.py fan_controls
-    .venv-mqtt/bin/python -I scripts/vectors/mqtt.py devices recovery
+    .venv-mqtt/bin/python -I scripts/vectors/mqtt.py devices recovery climate
     .venv-mqtt/bin/python -I scripts/vectors/mqtt.py basic_lights template_lights
     cargo test -p ha-integrations mqtt
 
@@ -56,6 +56,7 @@ It writes, in crates/ha-integrations/src/mqtt/vectors/:
   run left for the optimistic ones); its steps call `switch.*` and
   `light.*` too;
 
+- `climate.json` covers power, HVAC and fan modes, action and temperatures.
 - `template_lights.json` covers command variables, state templates, colour modes and restore.
 - `basic_lights.json` covers the default schema, topic ordering, templates and restore.
 - `devices.json` covers vacuum commands and templated notification delivery.
@@ -81,7 +82,7 @@ Assistant sent them (client ids are random: written as `<random>`); the
 Rust test numbers ids by order of appearance on both sides. A step's
 SUBSCRIBEs of plain topics, what the broker sent and the log lines are
 sorted: HA's order there follows its tasks and Python's set order. Run it
-twice: only times in `at` may change. The template_lights, basic_lights, devices, recovery, events, actuators, cover_position and fan_controls scenarios omit `at`.
+twice: only times in `at` may change. The climate, template_lights, basic_lights, devices, recovery, events, actuators, cover_position and fan_controls scenarios omit `at`.
 """
 
 import asyncio
@@ -773,6 +774,74 @@ RESTORE_PLATFORMS = [
 
 def service(domain, name, data):
     return {"do": "service", "domain": domain, "service": name, "data": data}
+
+
+def scenario_climate():
+    """Run components/mqtt/climate.py on both reporting and optimistic units."""
+    entry = {"data": {"broker": "127.0.0.1", "port": "<port>", "protocol": "5"},
+             "options": {}, "version": 2, "minor_version": 1, "title": "127.0.0.1"}
+
+    def config(name, **options):
+        return publish(f"homeassistant/climate/{name}/config",
+                       j({"name": name, "uniq_id": name, **options}))
+
+    def call(name, action, **data):
+        return service("climate", action, {"entity_id": f"climate.{name}", **data})
+
+    after = [
+        publish("homeassistant/climate/plain/config", j({"mode_command_topic": "plain/set"})),
+        call("mqtt_hvac", "turn_on"), call("mqtt_hvac", "toggle"),
+        config("hall", modes=["off", "heat", "cool"], mode_command_topic="hall/mode/set",
+               mode_state_topic="hall/mode", mode_command_template="mode={{ value | upper }}",
+               action_topic="hall/action", current_temperature_topic="hall/current",
+               temperature_state_topic="hall/target", temperature_command_topic="hall/target/set",
+               temperature_command_template="{{ value * 10 | int }}", precision=0.5,
+               min_temp=10, max_temp=30, temp_step=0.5, fan_modes=["quiet", "boost"],
+               fan_mode_state_topic="hall/fan", fan_mode_command_topic="hall/fan/set",
+               fan_mode_command_template="fan={{ value }}", power_command_topic="hall/power",
+               power_command_template="power={{ value }}", payload_on="yes", payload_off="no",
+               retain=True, qos=1, availability_topic="hall/online"),
+        publish("hall/online", "online"), publish("hall/mode", "heat"),
+        publish("hall/current", "20.33"), publish("hall/target", "21.5"),
+        publish("hall/fan", "quiet"), publish("hall/action", "heating"),
+        call("hall", "set_temperature", temperature=22.5, hvac_mode="cool"),
+        call("hall", "set_fan_mode", fan_mode="boost"),
+        call("hall", "turn_off"), call("hall", "turn_on"),
+        publish("hall/mode", "dry"), publish("hall/current", "bad"),
+        publish("hall/action", "invalid"), publish("hall/fan", "high"),
+        publish("hall/action", "None"), publish("hall/mode", "None"),
+        publish("hall/current", "None"), publish("hall/target", "None"),
+        publish("hall/fan", "None"), publish("hall/online", "offline"),
+        config("office", modes=["off", "fan_only"], mode_command_topic="office/mode",
+               temperature_command_topic="office/set", fan_mode_command_topic="office/fan",
+               current_temperature_topic="office/current", initial=23.5),
+        call("office", "turn_on"), call("office", "set_temperature", temperature=20),
+        call("office", "set_fan_mode", fan_mode="high"), call("office", "turn_off"),
+        config("pump", mode_state_topic="pump/state", mode_state_template="{{ value_json.mode }}",
+               fan_mode_state_topic="pump/state", fan_mode_state_template="{{ value_json.fan }}",
+               current_temperature_topic="pump/state", current_temperature_template="{{ value_json.t }}",
+               temperature_state_topic="pump/state", temperature_command_topic="pump/set",
+               temperature_state_template="{{ value_json.target }}",
+               action_topic="pump/state", action_template="{{ value_json.action }}",
+               temperature_unit="F", power_command_topic="pump/power", optimistic=True),
+        publish("pump/state", j({"mode": "cool", "fan": "auto", "t": 75, "target": 70,
+                                 "action": "cooling"})),
+        call("pump", "set_temperature", temperature=20), call("pump", "turn_off"),
+        config("mixed", min_temp=15, max_temp=25, precision=1,
+               mode_state_topic="mixed/mode", mode_command_topic="mixed/set",
+               temperature_command_topic="mixed/target", fan_mode_state_topic="mixed/fan",
+               json_attributes_topic="mixed/attrs"),
+        publish("mixed/mode", "heat"), publish("mixed/fan", "auto"),
+        publish("mixed/attrs", j({"temperature": 99, "hvac_action": "off", "extra": 1})),
+        call("mixed", "set_temperature", temperature=22.5, hvac_mode="cool"),
+        call("mixed", "set_fan_mode", fan_mode="high"),
+        config("mixed", mode_state_topic="mixed/mode", temperature_command_topic="mixed/target"),
+        call("mixed", "set_temperature", temperature=22.5),
+        config("invalid", precision=0.25), config("badtopic", mode_command_topic="mixed/#"),
+        config("office", mode_state_topic="office/new", value_template="{{ value | lower }}"),
+        publish("office/new", "HEAT"), publish("homeassistant/climate/office/config", ""),
+    ]
+    return entry, [], {"do": "start"}, after, None
 
 
 def scenario_template_lights():
@@ -1580,7 +1649,7 @@ def mqtt_states(hass, previous, timestamps):
     for s in hass.states.async_all():
         row = entities.async_get(s.entity_id)
         if s.domain not in ("sensor", "binary_sensor", "switch", "light", "button", "scene", "number", "select",
-                            "lock", "cover", "fan", "event", "vacuum", "notify"):
+                            "lock", "cover", "fan", "event", "vacuum", "notify", "climate"):
             continue
         if row is not None and row.platform != "mqtt":
             continue
@@ -1805,7 +1874,7 @@ async def run(name, make):
         logging.getLogger().removeHandler(logs)
         shutil.rmtree(tmp, ignore_errors=True)
     for step in out_steps:
-        if name in ("events", "devices", "recovery", "basic_lights", "template_lights", "actuators", "cover_position", "fan_controls"):
+        if name in ("climate", "events", "devices", "recovery", "basic_lights", "template_lights", "actuators", "cover_position", "fan_controls"):
             # Packet order matters here, host-dependent elapsed time doesn't.
             for packet in step.get("sent", []):
                 del packet["at"]
@@ -2009,7 +2078,7 @@ async def main():
                        ("cover_position", scenario_cover_position),
                        ("fan_controls", scenario_fan_controls), ("events", scenario_events),
                        ("basic_lights", scenario_basic_lights),
-                       ("template_lights", scenario_template_lights),
+                       ("climate", scenario_climate), ("template_lights", scenario_template_lights),
                        ("devices", scenario_devices), ("recovery", scenario_recovery)):
         if only and name not in only:
             continue

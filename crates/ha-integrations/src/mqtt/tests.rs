@@ -636,6 +636,7 @@ fn changed(
             "sensor"
                 | "binary_sensor"
                 | "event"
+                | "climate"
                 | "vacuum"
                 | "notify"
                 | "switch"
@@ -702,6 +703,7 @@ fn vector(name: &str) -> Value {
         "v311" => include_str!("vectors/v311.json"),
         "actuators" => include_str!("vectors/actuators.json"),
         "cover_position" => include_str!("vectors/cover_position.json"),
+        "climate" => include_str!("vectors/climate.json"),
         "template_lights" => include_str!("vectors/template_lights.json"),
         "basic_lights" => include_str!("vectors/basic_lights.json"),
         "devices" => include_str!("vectors/devices.json"),
@@ -2125,6 +2127,55 @@ async fn entity_call(hass: &Hass, domain: &str, service: &str, id: &str) -> Resu
 async fn basic_lights_match_ha() {
     let r = replay("basic_lights").await;
     check_rows("basic_lights", &r);
+}
+
+/// A combined mode and temperature service must not retarget the
+/// temperature if discovery replaces the config during the mode publish.
+#[tokio::test(start_paused = true)]
+async fn climate_rediscovery_cancels_pending_temperature() {
+    let broker = Broker::start(true).await;
+    let discovery = "homeassistant/climate/unit/config";
+    let mut config = json!({"name":"Unit","uniq_id":"unit","mode_command_topic":"unit/mode","temperature_command_topic":"unit/set","qos":1});
+    broker.publish(discovery, &config.to_string(), true, 0);
+    let r = start(
+        &broker,
+        json!({"broker":"127.0.0.1","port":1883,"protocol":"5"}),
+    )
+    .await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    broker.state.lock().no_ack = true;
+    let call = spawn_call(
+        &r.hass,
+        "climate",
+        "set_temperature",
+        json!({"entity_id":"climate.unit","hvac_mode":"heat","temperature":20}),
+    );
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(!call.is_finished());
+    assert_eq!(published(&broker, "unit/mode").len(), 1);
+    let before = state_of(&r.hass, "climate.unit");
+    config["temperature_command_topic"] = json!("new/set");
+    config["temperature_unit"] = json!("F");
+    broker.publish(discovery, &config.to_string(), true, 0);
+    tokio::time::sleep(Duration::from_secs(11)).await;
+    assert!(call.await.unwrap().is_err());
+    assert_eq!(state_of(&r.hass, "climate.unit"), before);
+    assert!(published(&broker, "new/set").is_empty());
+    broker.state.lock().no_ack = false;
+    let next = spawn_call(
+        &r.hass,
+        "climate",
+        "set_temperature",
+        json!({"entity_id":"climate.unit","temperature":20}),
+    );
+    assert_eq!(next.await.unwrap(), Ok(()));
+    assert_eq!(published(&broker, "new/set").len(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn climate_matches_ha() {
+    let r = replay("climate").await;
+    check_rows("climate", &r);
 }
 
 #[tokio::test(start_paused = true)]

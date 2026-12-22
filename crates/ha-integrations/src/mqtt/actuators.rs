@@ -12,6 +12,7 @@ use std::sync::Arc;
 /// Extra topic roles subscribed by an actuator beyond `state_topic`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Topic {
+    Climate(super::climate::Field),
     Light(super::basic::Field),
     CoverPosition,
     CoverTilt,

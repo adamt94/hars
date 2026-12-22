@@ -25,6 +25,7 @@ pub enum Domain {
     BinarySensor,
     Notify,
     Vacuum,
+    Climate,
     Event,
     Button,
     Scene,
@@ -42,6 +43,7 @@ impl Domain {
     pub fn of(component: &str) -> Option<Domain> {
         match component {
             "notify" => Some(Domain::Notify),
+            "climate" => Some(Domain::Climate),
             "vacuum" => Some(Domain::Vacuum),
             "event" => Some(Domain::Event),
             "sensor" => Some(Domain::Sensor),
@@ -62,6 +64,7 @@ impl Domain {
     pub fn as_str(self) -> &'static str {
         match self {
             Domain::Notify => "notify",
+            Domain::Climate => "climate",
             Domain::Vacuum => "vacuum",
             Domain::Event => "event",
             Domain::Sensor => "sensor",
@@ -82,6 +85,7 @@ impl Domain {
     fn default_name(self) -> &'static str {
         match self {
             Domain::Notify => "MQTT notify",
+            Domain::Climate => "MQTT HVAC",
             Domain::Vacuum => "MQTT State Vacuum",
             Domain::Event => "MQTT Event",
             Domain::Sensor => "MQTT Sensor",
@@ -149,6 +153,7 @@ pub enum Name {
 /// What each platform has of its own.
 #[derive(Debug, Clone)]
 pub enum Platform {
+    Climate(Arc<super::climate::Config>),
     Vacuum(Arc<super::vacuum::Config>),
     Notify,
     Event {
@@ -419,7 +424,7 @@ pub(super) fn template(v: &Value) -> Result<Arc<Template>, String> {
 }
 
 /// One error, as voluptuous names where it is.
-fn at(key: &str, why: String) -> String {
+pub(super) fn at(key: &str, why: String) -> String {
     format!("{why} for dictionary value @ data['{key}']")
 }
 
@@ -533,7 +538,7 @@ impl Config {
         let rw = domain.commands();
         let action = matches!(domain, Domain::Button | Domain::Scene | Domain::Notify);
         let state_topic = match get("state_topic") {
-            _ if action => None,
+            _ if action || domain == Domain::Climate => None,
             None if rw => None,
             None => return Err("required key not provided @ data['state_topic']".into()),
             Some(v) => Some(cv_string(v).map_err(|e| at("state_topic", e))?),
@@ -548,6 +553,7 @@ impl Config {
         }
         let command_topic = match (rw, get("command_topic")) {
             (false, _) => None,
+            _ if domain == Domain::Climate => None,
             (true, None) if matches!(domain, Domain::Cover | Domain::Vacuum) => None,
             (true, None) => return Err("required key not provided @ data['command_topic']".into()),
             (true, Some(v)) => {
@@ -639,6 +645,7 @@ impl Config {
         };
         let platform = match domain {
             Domain::Notify => Platform::Notify,
+            Domain::Climate => Platform::Climate(Arc::new(super::climate::Config::parse(p)?)),
             Domain::Vacuum => Platform::Vacuum(Arc::new(super::vacuum::Config::parse(p)?)),
             Domain::Event => {
                 let types =
@@ -998,6 +1005,7 @@ impl Config {
             },
             Platform::Number(n) => n.device_class.as_deref(),
             Platform::Notify
+            | Platform::Climate(_)
             | Platform::Vacuum(_)
             | Platform::Select(_)
             | Platform::Scene { .. }
@@ -1053,6 +1061,7 @@ impl Config {
     pub fn supported_features(&self) -> u32 {
         match &self.platform {
             Platform::Actuator(a) => a.features(self.command_topic.is_some()),
+            Platform::Climate(c) => c.features(),
             Platform::Vacuum(v) => v.features,
             Platform::Light(l) => l.features,
             _ => 0,
@@ -1079,7 +1088,8 @@ impl Config {
                     // `_default_to_device_class_name` is false.
                     Domain::Button => tables::BUTTON_NAMES,
                     Domain::Number => tables::NUMBER_NAMES,
-                    Domain::Vacuum
+                    Domain::Climate
+                    | Domain::Vacuum
                     | Domain::Notify
                     | Domain::Select
                     | Domain::Scene
@@ -1123,6 +1133,7 @@ impl Config {
     /// [`Config::capabilities`] with a light's features as they are now.
     pub fn capabilities_with(&self, features: u32) -> Option<Map<String, Value>> {
         match &self.platform {
+            Platform::Climate(c) => return Some(c.capabilities()),
             Platform::Vacuum(v) => return v.capabilities(),
             Platform::Event { types, .. } => {
                 return Some(Map::from_iter([(
@@ -1174,20 +1185,23 @@ impl Config {
     }
 }
 
+pub(super) fn optional_float(p: &Map<String, Value>, key: &str) -> Result<Option<f64>, String> {
+    p.get(key)
+        .map(|v| {
+            match v {
+                Value::String(s) => crate::num::py_float_str(s),
+                Value::Bool(b) => Some(f64::from(*b)),
+                _ => v.as_f64(),
+            }
+            .filter(|f| f.is_finite())
+            .ok_or_else(|| at(key, "expected float".into()))
+        })
+        .transpose()
+}
+
 /// `number.py`'s DISCOVERY_SCHEMA and validate_config.
 fn number(p: &Map<String, Value>) -> Result<Platform, String> {
-    let float = |key, default| {
-        let Some(v) = p.get(key) else {
-            return Ok(default);
-        };
-        match v {
-            Value::String(s) => crate::num::py_float_str(s),
-            Value::Bool(b) => Some(f64::from(*b)),
-            _ => v.as_f64(),
-        }
-        .filter(|f| f.is_finite())
-        .ok_or_else(|| at(key, "expected float".into()))
-    };
+    let float = |key, default| optional_float(p, key).map(|n| n.unwrap_or(default));
     let min = float("min", crate::number::DEFAULT_MIN_VALUE)?;
     let max = float("max", crate::number::DEFAULT_MAX_VALUE)?;
     let step = float("step", crate::number::DEFAULT_STEP)?;
@@ -1385,6 +1399,31 @@ pub fn attribute_blocked(domain: Domain, key: &str) -> bool {
         "unit_of_measurement",
     ];
     BLOCKED.contains(&key)
+        || (domain == Domain::Climate
+            && matches!(
+                key,
+                "current_humidity"
+                    | "current_temperature"
+                    | "fan_mode"
+                    | "fan_modes"
+                    | "humidity"
+                    | "hvac_action"
+                    | "hvac_modes"
+                    | "max_humidity"
+                    | "max_temp"
+                    | "min_humidity"
+                    | "min_temp"
+                    | "preset_mode"
+                    | "preset_modes"
+                    | "swing_mode"
+                    | "swing_modes"
+                    | "swing_horizontal_mode"
+                    | "swing_horizontal_modes"
+                    | "target_temp_high"
+                    | "target_temp_low"
+                    | "target_temp_step"
+                    | "temperature"
+            ))
         || (domain == Domain::Vacuum && key == "fan_speed")
         || (domain == Domain::Event && matches!(key, "event_type" | "event_types"))
         || (domain == Domain::Sensor && matches!(key, "last_reset" | "state_class"))

@@ -19,6 +19,7 @@
 
 use super::actuators::{Actuator, Operation, State};
 use super::client::Command;
+use super::climate::{Command as ClimateCommand, Config as ClimateConfig};
 use super::controls::{Number, Reading};
 use super::entity::{LightConfig, Platform};
 use super::vacuum::Command as VacuumCommand;
@@ -669,6 +670,7 @@ pub(crate) fn restore_light(n: &mut LightNative, last: &Value) {
 /// What a service call asks of a discovered entity.
 #[derive(Debug)]
 pub enum Action {
+    Climate(ClimateCommand),
     // None finishes an optimistic turn_on with no publishable attributes.
     Basic(Arc<LightConfig>, Option<Box<super::basic::Command>>),
     Notify(Box<(SmolStr, ha_core::Context)>),
@@ -716,6 +718,7 @@ enum Details {
     #[default]
     Plain,
     Vacuum(u32),
+    Climate(Arc<ClimateConfig>, Option<SmolStr>),
     Actuator(Arc<Actuator>, State, u32),
     Select(Arc<[String]>, Option<SmolStr>),
     Number(Arc<Number>, Option<Reading>),
@@ -1253,6 +1256,91 @@ impl Light for Handle {
     }
     fn turn_off(&self, params: TurnOff) -> BoxFuture<'_> {
         Box::pin(self.send(Action::LightOff(params)))
+    }
+}
+
+impl Handle {
+    pub fn set_climate(&self, available: bool, c: &Arc<ClimateConfig>, mode: Option<SmolStr>) {
+        let mut live = self.live.lock();
+        live.available = available;
+        live.details = Details::Climate(c.clone(), mode);
+    }
+
+    fn climate_config(&self) -> Arc<ClimateConfig> {
+        let live = self.live.lock();
+        let Details::Climate(c, _) = &live.details else {
+            unreachable!("climate initialized before registration")
+        };
+        c.clone()
+    }
+
+    fn climate_command(&self, cmd: ClimateCommand) -> BoxFuture<'_> {
+        Box::pin(self.send(Action::Climate(cmd)))
+    }
+}
+
+impl crate::climate::Climate for Handle {
+    fn entity_id(&self) -> &EntityId {
+        &self.entity_id
+    }
+    fn available(&self) -> bool {
+        self.live.lock().available
+    }
+    fn supported_features(&self) -> u32 {
+        self.climate_config().features()
+    }
+    fn hvac_mode(&self) -> Option<String> {
+        match &self.live.lock().details {
+            Details::Climate(_, mode) => mode.as_ref().map(ToString::to_string),
+            _ => None,
+        }
+    }
+    fn hvac_modes(&self) -> &[&'static str] {
+        &[]
+    }
+    fn hvac_modes_vec(&self) -> Vec<String> {
+        self.climate_config().modes.clone()
+    }
+    fn fan_modes_vec(&self) -> Vec<String> {
+        self.climate_config().fans.clone()
+    }
+    fn temp_bounds(&self) -> (crate::climate::Temp, crate::climate::Temp) {
+        self.climate_config().bounds()
+    }
+    fn native_temperature(&self, t: f64) -> f64 {
+        self.climate_config().native(t)
+    }
+    fn set_hvac_mode(&self, mode: &str) -> BoxFuture<'_> {
+        self.climate_command(ClimateCommand::Mode(mode.into()))
+    }
+    fn set_fan_mode(&self, mode: &str) -> BoxFuture<'_> {
+        self.climate_command(ClimateCommand::Fan(mode.into()))
+    }
+    fn turn_on(&self) -> BoxFuture<'_> {
+        if self.climate_config().power.topic.is_some() {
+            self.climate_command(ClimateCommand::Power(true))
+        } else {
+            self.turn_on_by_mode()
+        }
+    }
+    fn turn_off(&self) -> BoxFuture<'_> {
+        if self.climate_config().power.topic.is_some() {
+            self.climate_command(ClimateCommand::Power(false))
+        } else {
+            self.turn_off_by_mode()
+        }
+    }
+    fn set_temperature(&self, args: crate::climate::SetTemperature) -> BoxFuture<'_> {
+        Box::pin(async move {
+            if let Some(mode) = args.hvac_mode {
+                self.set_hvac_mode(&mode).await?;
+            }
+            if let Some(t) = args.temperature {
+                self.send(Action::Climate(ClimateCommand::Target(t)))
+                    .await?;
+            }
+            Ok(())
+        })
     }
 }
 

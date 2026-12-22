@@ -5,7 +5,7 @@ integration > MQTT** by typing its address and port (and a user name and
 password if the broker wants them). `hars` tests the connection the way Home
 Assistant's `try_connection` does before it saves the entry, then connects,
 subscribes to the discovery prefix and creates the entities devices announce
-there (`sensor`, `binary_sensor`, `event`, `button`, `scene`, `select`, `number`, `lock`, `cover`, `fan`, `vacuum`, `notify`, `switch`, basic, JSON or template `light`). Only one
+there (`sensor`, `binary_sensor`, `event`, `button`, `scene`, `select`, `number`, `lock`, `cover`, `fan`, `climate`, `vacuum`, `notify`, `switch`, basic, JSON or template `light`). Only one
 broker can be added.
 
 ## Sub-features
@@ -15,6 +15,7 @@ broker can be added.
 - `mqtt-cannot-connect` shows `cannot_connect` when nothing listens or the broker refuses the credentials; the form then has no fields (Home Assistant's behaviour) and an empty submit brings them back.
 - `mqtt-advanced` offers client ID, keepalive and broker certificate validation (Off or Auto).
 - `mqtt-single` refuses a second MQTT flow: the reply is HA's abort (`reason: single_instance_allowed`, `translation_domain: homeassistant`). The pinned frontend only loads `mqtt`'s config translations for that dialog, so it shows the bare key `single_instance_allowed`, as it would on Home Assistant.
+- `mqtt-climate` controls mode, power, target temperature and fan mode, and reports current temperature and action.
 - `mqtt-template-lights` renders one command per light service call and reads power, brightness, colour, temperature and effect from one report.
 - `mqtt-basic-lights` controls lights using separate power, brightness, colour and effect topics.
 - `mqtt-actuators` locks a door, moves and tilts a cover (including position and tilt topics) and controls a fan (power, speed percentage, presets, oscillation and direction).
@@ -31,7 +32,7 @@ broker can be added.
 
 - Settings > Devices & services (`/config/integrations/dashboard`) > `Add integration` > `MQTT`, then fill `Broker` and `Port` (and `Username`/`Password`), or tick `Advanced options` first.
 - Settings > Devices & services > `MQTT` to see or delete the entry.
-- Use the light, lock, cover, fan, select and number controls on a dashboard or call their services in Developer Tools > Actions.
+- Use the climate, light, lock, cover, fan, select and number controls on a dashboard or call their services in Developer Tools > Actions.
 - Import a TLS broker with `hars import` from a Home Assistant copy.
 - Config flow HTTP endpoints `/api/config/config_entries/flow` and `/api/config/config_entries/flow/<flow_id>`.
 
@@ -50,6 +51,13 @@ Preconditions:
 - **One broker.** With an entry added, start the flow again (`POST /api/config/config_entries/flow {"handler":"mqtt"}`): it aborts with `single_instance_allowed`. The UI dialog shows that key untranslated (see above).
 - **Discovery.** Publish a retained `homeassistant/sensor/test/config` message to the broker and check `$V api GET /api/states/sensor.<name> --until <state>`.
 
+- **Climate.** Retain the hall config, availability and reports from
+  `scenario_climate` in `scripts/vectors/mqtt.py`. Read `/api/states/climate.hall`
+  with `$V api GET`. POST the scenario's four calls to `/api/services/climate/<service>`.
+  Check the broker saw mode before temperature, then fan and both power
+  payloads. The state should stay at heat until the broker sends feedback.
+  Publish the new target, activity, fan mode and HVAC mode. Verify all four
+  via REST and inspect the registry row with `config/entity_registry/get`.
 - **Template lights.** Retain the initial `panel`, `desk` and `strip` configs
   and the first `panel/state` report from `scenario_template_lights` in
   `scripts/vectors/mqtt.py`. Check `$V api GET /api/states/light.panel` for

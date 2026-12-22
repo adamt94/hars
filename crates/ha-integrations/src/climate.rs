@@ -5,8 +5,8 @@
 //! Scope: the features an entity in the inventory uses (target
 //! temperature, fan mode, turn on/off). Entities claiming the others are
 //! told so (`unknown_error`) rather than half-served, and their
-//! attributes aren't rendered. Temperatures are taken to be in the
-//! system's unit (°C), so no conversion is done.
+//! attributes aren't rendered. Temperatures default to the system unit.
+//! MQTT converts service inputs to the thermostat's native unit.
 
 use crate::light::BoxFuture;
 use crate::switch::select;
@@ -148,6 +148,10 @@ pub trait Climate: Send + Sync {
     fn max_temp(&self) -> Temp {
         Temp::Int(DEFAULT_MAX_TEMP)
     }
+    /// Convert service input to the native unit for validation and commands.
+    fn native_temperature(&self, value: f64) -> f64 {
+        value
+    }
     /// Atomic snapshot of `(min_temp, max_temp)`.
     fn temp_bounds(&self) -> (Temp, Temp) {
         (self.min_temp(), self.max_temp())
@@ -202,6 +206,9 @@ pub trait Climate: Send + Sync {
     /// The base `async_turn_on`: the only other mode when there are two
     /// and one is `off`, else the first of heat_cool, heat, cool.
     fn turn_on(&self) -> BoxFuture<'_> {
+        self.turn_on_by_mode()
+    }
+    fn turn_on_by_mode(&self) -> BoxFuture<'_> {
         let modes = self.hvac_modes_vec();
         let has_off = modes.iter().any(|m| m == "off");
         let only = (modes.len() == 2 && has_off)
@@ -221,6 +228,9 @@ pub trait Climate: Send + Sync {
     }
     /// The base `async_turn_off`: `off`, if it's a mode.
     fn turn_off(&self) -> BoxFuture<'_> {
+        self.turn_off_by_mode()
+    }
+    fn turn_off_by_mode(&self) -> BoxFuture<'_> {
         match self.hvac_modes_vec().iter().any(|m| m == "off") {
             true => self.set_hvac_mode("off"),
             false => unsupported(),
@@ -392,7 +402,11 @@ async fn set_humidity(c: &dyn Climate, data: &Map<String, Value>) -> Result<(), 
 /// `async_service_temperature_set`'s checks, then the entity's call.
 async fn set_temperature(c: &dyn Climate, data: &Map<String, Value>) -> Result<(), ServiceError> {
     let features = c.supported_features();
-    let get = |k: &str| data.get(k).and_then(Value::as_f64);
+    let get = |k: &str| {
+        data.get(k)
+            .and_then(Value::as_f64)
+            .map(|v| c.native_temperature(v))
+    };
     let invalid =
         |key: &str, message: &str| Err(ServiceError::validation(DOMAIN, key, None, message.into()));
     if data.contains_key("temperature") && features & feature::TARGET_TEMPERATURE == 0 {

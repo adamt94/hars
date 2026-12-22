@@ -193,6 +193,7 @@ impl Reply {
 /// optimistic then (HA reads `_optimistic` after the await).
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Change {
+    Climate(super::climate::Command),
     Basic(Box<super::basic::Update>),
     Notified(Box<ha_core::Context>),
     Vacuum,
@@ -373,6 +374,7 @@ impl SubscriptionIds {
 
 /// An entity's value.
 enum Native {
+    Climate(Box<super::climate::State>),
     Vacuum(Box<super::vacuum::State>),
     Event(crate::event::LastEvent),
     LastAction(Option<SmolStr>, Recent),
@@ -1361,6 +1363,16 @@ impl Client {
         }
         let mut vacuum = None;
         let topic = match (&action, &cfg.platform) {
+            (Action::Climate(cmd), Platform::Climate(c)) => {
+                if let Some(Some(Ent {
+                    native: Native::Climate(s),
+                    ..
+                })) = self.ents.get_mut(e)
+                {
+                    s.stage(c, cfg.optimistic, cmd);
+                }
+                c.channel(cmd).topic.clone()
+            }
             (Action::Basic(plan, cmd), Platform::Light(l)) => {
                 if !Arc::ptr_eq(plan, l) {
                     let _ = reply.send(Err(ServiceError::Failed(format!(
@@ -1444,13 +1456,27 @@ impl Client {
             }
             _ => cfg.command_topic.clone(),
         };
-        let Some(topic) = topic else {
+        if topic.is_none() && !matches!(action, Action::Climate(..)) {
             let _ = reply.send(Err(ServiceError::Failed(format!(
                 "{entity_id} has no command topic"
             ))));
             return;
         };
         let made: Result<(Option<Vec<u8>>, Change), ServiceError> = match (action, cfg.light()) {
+            (Action::Climate(cmd), _) => {
+                let Platform::Climate(c) = &cfg.platform else {
+                    return;
+                };
+                let channel = c.channel(&cmd);
+                let payload = c.payload(&cmd);
+                let value = match cmd {
+                    super::climate::Command::Target(t) => Var::float(t),
+                    _ => Var::str(&payload),
+                };
+                self.render_command_template(e, channel.template.clone(), value, &payload, None)
+                    .await
+                    .map(|p| (p, Change::Climate(cmd)))
+            }
             (Action::Vacuum(_), _) => Ok(vacuum.expect("vacuum command resolved above")),
             (Action::Notify(data), _) => {
                 let (message, context) = *data;
@@ -1724,11 +1750,12 @@ impl Client {
                 return;
             }
         };
-        let Some(payload) = payload else {
+        let (Some(topic), Some(payload)) = (topic, payload) else {
+            // A climate field with no command topic still runs its template.
             // HA logs an encoding error and returns success without sending.
             if matches!(
                 change,
-                Change::Notified(_) | Change::Basic(_) | Change::TemplateLight
+                Change::Climate(_) | Change::Notified(_) | Change::Basic(_) | Change::TemplateLight
             ) {
                 self.assume(Then { e, serial, change });
             }
@@ -1869,6 +1896,9 @@ impl Client {
                     Recent::new(clock, *context),
                 );
                 true
+            }
+            (Platform::Climate(c), Native::Climate(s), Change::Climate(cmd)) => {
+                s.finish(c, cfg_optimistic, cmd)
             }
             (Platform::Vacuum(_), _, Change::Vacuum) => true,
             (Platform::Actuator(a), Native::Actuator(state), Change::Operate(op)) => {
@@ -2872,7 +2902,10 @@ impl Client {
                 Native::Vacuum(state) => state.update(value),
                 _ => false,
             },
-            Platform::Notify | Platform::Button { .. } | Platform::Scene { .. } => false,
+            Platform::Climate(_)
+            | Platform::Notify
+            | Platform::Button { .. }
+            | Platform::Scene { .. } => false,
             // `_state_message_received`: a payload the map doesn't have is ignored.
             Platform::Switch { .. } => match platforms::switch_value(&ent.cfg.platform, value) {
                 Some(on) => {
@@ -2914,6 +2947,11 @@ impl Client {
         let Some(Some(ent)) = self.ents.get_mut(e) else {
             return false;
         };
+        if let (ActuatorTopic::Climate(field), Platform::Climate(c), Native::Climate(s)) =
+            (kind, &ent.cfg.platform, &mut ent.native)
+        {
+            return s.update(c, field, value);
+        }
         if let (ActuatorTopic::Light(field), Platform::Light(l), Native::Light(n)) =
             (kind, &ent.cfg.platform, &mut ent.native)
         {
@@ -3010,7 +3048,8 @@ impl Client {
         let on = match &ent.native {
             Native::Binary(on) | Native::Switch(on) => *on,
             Native::Light(n) => n.on,
-            Native::Vacuum(_)
+            Native::Climate(_)
+            | Native::Vacuum(_)
             | Native::Actuator(_)
             | Native::Event(_)
             | Native::Sensor(_)
@@ -3020,6 +3059,7 @@ impl Client {
         };
         let state = match (available, &ent.native) {
             (false, _) => Ok("unavailable".to_owned()),
+            (true, Native::Climate(s)) => Ok(s.mode.as_deref().unwrap_or("unknown").to_owned()),
             (true, Native::Vacuum(s)) => Ok(s.activity.as_deref().unwrap_or("unknown").to_owned()),
             (true, Native::Event(last)) => Ok(last.state()),
             (true, Native::LastAction(at, _)) => Ok(at.as_deref().unwrap_or("unknown").to_owned()),
@@ -3112,6 +3152,11 @@ impl Client {
             config.attributes(state, ent.features, &mut a);
         }
         if available
+            && let (Platform::Climate(c), Native::Climate(s)) = (&ent.cfg.platform, &ent.native)
+        {
+            c.attributes(s, &mut a);
+        }
+        if available
             && ent.features & crate::vacuum::feature::FAN_SPEED != 0
             && let Native::Vacuum(s) = &ent.native
         {
@@ -3119,7 +3164,11 @@ impl Client {
         }
         if matches!(
             ent.cfg.platform,
-            Platform::Notify | Platform::Vacuum(_) | Platform::Light(_) | Platform::Actuator(_)
+            Platform::Climate(_)
+                | Platform::Notify
+                | Platform::Vacuum(_)
+                | Platform::Light(_)
+                | Platform::Actuator(_)
         ) {
             a.insert("supported_features".into(), json!(ent.features));
         }
@@ -3133,6 +3182,9 @@ impl Client {
                         ent.features,
                         self.hass.clock(),
                     );
+                }
+                (Platform::Climate(c), Native::Climate(s)) => {
+                    h.set_climate(available, c, s.mode.clone())
                 }
                 (Platform::Vacuum(_), _) => h.set_vacuum(available, ent.features),
                 (Platform::Select(o), Native::Select(current)) => {
@@ -3312,7 +3364,7 @@ impl Client {
             );
             return;
         }
-        let cfg = with_system_unit(cfg, &self.hass);
+        let cfg = with_system_unit(cfg, &self.hass, None);
         let name = cfg.entity_name();
         let Some(Shown {
             entity_id,
@@ -3337,6 +3389,14 @@ impl Client {
             }
             (Domain::Sensor, _) => Native::Sensor(Default::default()),
             (Domain::BinarySensor, _) => Native::Binary(None),
+            (Domain::Climate, _) => {
+                let Platform::Climate(c) = &cfg.platform else {
+                    return;
+                };
+                let mut state = Box::<super::climate::State>::default();
+                state.configure(c, cfg.optimistic);
+                Native::Climate(state)
+            }
             (Domain::Vacuum, _) => Native::Vacuum(Box::default()),
             (Domain::Notify | Domain::Button | Domain::Scene, _) => Native::LastAction(
                 self.hass
@@ -3412,7 +3472,10 @@ impl Client {
             && ent.cfg.domain.commands()
         {
             // `RestoreEntity`: its state is kept across a restart.
-            if !matches!(ent.native, Native::Actuator(_) | Native::Vacuum(_)) {
+            if !matches!(
+                ent.native,
+                Native::Climate(_) | Native::Actuator(_) | Native::Vacuum(_)
+            ) {
                 let extra = ent
                     .handle
                     .clone()
@@ -3422,6 +3485,14 @@ impl Client {
             }
             if let Some(h) = ent.handle.clone() {
                 match ent.cfg.domain {
+                    Domain::Climate => {
+                        if let (Platform::Climate(c), Native::Climate(s)) =
+                            (&ent.cfg.platform, &ent.native)
+                        {
+                            h.set_climate(self.available(ent), c, s.mode.clone());
+                        }
+                        self.components.climates().add(h)
+                    }
                     Domain::Vacuum => self.components.vacuums().add(h),
                     Domain::Notify => self.components.notifiers().add(h),
                     Domain::Lock => self.components.locks().add(h),
@@ -3486,8 +3557,10 @@ impl Client {
     /// start, or what it had when it was last removed).
     fn restore(&mut self, e: usize) {
         let Some(ent) = self.ent(e) else { return };
-        if matches!(ent.native, Native::Actuator(_) | Native::Vacuum(_))
-            || (!ent.cfg.optimistic() && ent.cfg.basic().is_none())
+        if matches!(
+            ent.native,
+            Native::Climate(_) | Native::Actuator(_) | Native::Vacuum(_)
+        ) || (!ent.cfg.optimistic() && ent.cfg.basic().is_none())
         {
             return;
         }
@@ -3583,7 +3656,7 @@ impl Client {
                 return;
             }
         };
-        let cfg = with_system_unit(cfg, &self.hass);
+        let cfg = with_system_unit(cfg, &self.hass, Some(&ent.cfg.platform));
         let name = cfg.entity_name();
         let hash = ent.hash.clone();
         let entity_id = ent.entity_id.clone();
@@ -3639,6 +3712,20 @@ impl Client {
             && let Actuator::Cover(c) = a.as_ref()
         {
             *tilt_optimistic = c.initial_tilt_optimistic();
+        }
+        if let (Platform::Climate(c), Native::Climate(s)) = (&cfg.platform, &mut ent.native) {
+            s.configure(c, cfg.optimistic);
+            // An in-flight set_temperature may still be waiting for the
+            // mode ACK. Its second publish and late optimistic writes must
+            // never cross into a different topic or temperature unit.
+            if let Some(tx) = &self.commands {
+                self.serial += 1;
+                ent.serial = self.serial;
+                let h = Arc::new(Handle::new(ent.entity_id.clone(), ent.serial, tx.clone()));
+                h.set_climate(false, c, s.mode.clone());
+                ent.handle = Some(h.clone());
+                self.components.climates().add(h);
+            }
         }
         // EntitySubscription._should_resubscribe compares encoding as well
         // as topic and QoS, even when the last availability value is kept.
@@ -3731,6 +3818,7 @@ impl Client {
         }
         if ent.handle.is_some() {
             match ent.cfg.domain {
+                Domain::Climate => self.components.climates().remove(&ent.entity_id),
                 Domain::Vacuum => self.components.vacuums().remove(&ent.entity_id),
                 Domain::Notify => self.components.notifiers().remove(&ent.entity_id),
                 Domain::Lock => self.components.locks().remove(&ent.entity_id),
@@ -3744,7 +3832,10 @@ impl Client {
                 _ => self.components.switches().remove(&ent.entity_id),
             }
         }
-        if matches!(ent.native, Native::Actuator(_) | Native::Vacuum(_)) {
+        if matches!(
+            ent.native,
+            Native::Climate(_) | Native::Actuator(_) | Native::Vacuum(_)
+        ) {
             return;
         }
         self.hass
@@ -4055,6 +4146,14 @@ fn topic_template(
     cfg: &entity::Config,
     kind: ActuatorTopic,
 ) -> Option<Arc<ha_core::template::Template>> {
+    if let (ActuatorTopic::Climate(field), Platform::Climate(c)) = (kind, &cfg.platform) {
+        return c
+            .report(field)
+            .template
+            .as_ref()
+            .or(cfg.value_template.as_ref())
+            .cloned();
+    }
     if let ActuatorTopic::Light(field) = kind {
         return cfg.basic()?.channel(field)?.value_template.clone();
     }
@@ -4080,6 +4179,14 @@ fn wanted_topics(e: usize, cfg: &entity::Config) -> Vec<(String, Owner)> {
     }
     if let Some(t) = &cfg.attributes_topic {
         wanted.push((t.clone(), Owner::Attributes(e)));
+    }
+    if let Platform::Climate(c) = &cfg.platform {
+        for (field, topic) in c.topics() {
+            wanted.push((
+                topic.clone(),
+                Owner::Topic(e, ActuatorTopic::Climate(field)),
+            ));
+        }
     }
     if let Platform::Actuator(a) = &cfg.platform {
         match a.as_ref() {
@@ -4201,7 +4308,18 @@ fn friendly_name(
     (!full.is_empty()).then(|| full.join(" "))
 }
 
-fn with_system_unit(mut cfg: entity::Config, hass: &Hass) -> entity::Config {
+fn with_system_unit(
+    mut cfg: entity::Config,
+    hass: &Hass,
+    previous: Option<&Platform>,
+) -> entity::Config {
+    if let Platform::Climate(c) = &mut cfg.platform {
+        let c = Arc::get_mut(c).expect("fresh discovery config");
+        c.system = crate::sensor::system_unit(hass);
+        if let Some(Platform::Climate(old)) = previous {
+            c.keep_overrides(old);
+        }
+    }
     if let Platform::Number(n) = &mut cfg.platform
         && n.device_class.as_deref() == Some("temperature")
         && let Some(unit @ ("°C" | "°F")) = n.unit.as_deref()

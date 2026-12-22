@@ -83,6 +83,7 @@ impl Feed {
             _ => domain,
         };
         let config = match domain {
+            "climate" => json!({"mode_state_topic":"s/state","uniq_id":"s1","name":"S"}),
             "light_template" => {
                 json!({"schema":"template","cmd_t":"s/set","stat_t":"s/state","cmd_on_tpl":"on",
                     "cmd_off_tpl":"off","stat_tpl":"on","bri_tpl":"{{ value }}","uniq_id":"s1","name":"S"})
@@ -110,6 +111,12 @@ impl Feed {
             config.remove("options");
         }
         let (keys, states, payloads, attr) = match domain {
+            "climate" => (
+                ["", ""],
+                ["heat", "cool"],
+                [b"heat".as_slice(), b"cool"],
+                None,
+            ),
             "lock" => (
                 ["state_locked", "state_unlocked"],
                 ["locked", "unlocked"],

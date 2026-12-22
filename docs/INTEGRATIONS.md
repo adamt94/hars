@@ -377,7 +377,7 @@ reconnects 10 s after the broker goes away. Entities are unavailable while
 the broker is gone.
 
 - **Discovery:** `sensor`, `binary_sensor`, `event`, `button`, `scene`, `select`,
-  `number`, `lock`, `cover`, `fan`, `notify`, `vacuum`, `switch` and `light` entities
+  `number`, `lock`, `cover`, `fan`, `climate`, `notify`, `vacuum`, `switch` and `light` entities
   that devices announce on the discovery topic (`homeassistant/...` by
   default), one entity per message or several in one device message.
   Zigbee2MQTT announces its plugs and bulbs this way, and Tasmota (with
@@ -449,6 +449,14 @@ the broker is gone.
   Text commands support UTF-8, ASCII and Latin-1. With no encoding
   (`encoding: ""`), only byte payloads from button templates are sent.
   Unsupported encodings log an error and skip the text command.
+- **Climate** supports HVAC and fan modes, power, current temperature,
+  one target temperature and HVAC activity. For example, a thermostat
+  can stay in heat mode while its action changes from heating to idle.
+  Use separate topics or extract fields from one report with templates.
+  Modes, fan and target update immediately when their state topic is absent
+  or `optimistic` is enabled. A separate power topic sends the configured
+  on and off payloads. Without one, power uses the HVAC modes.
+  Temperatures follow the home's display unit and the device's command unit.
 - **Lights with the default `basic` schema** can use separate topics for
   power, brightness, RGB, RGBW, RGBWW, white, HS, XY, colour temperature
   and effects. A shared state topic can use a different value template
@@ -499,8 +507,8 @@ back without its fields, as in Home Assistant: press **Submit** once to get
 them back.
 
 hars does not yet support custom CA uploads in the UI, WebSockets, client
-certificates, `tls_insecure: true`, the other discovered entity types
-(including climate), MQTT triggers
+certificates, `tls_insecure: true`, other discovered entity types,
+climate ranges, humidity, presets or swing, MQTT triggers
 in automations, entities from `mqtt:` in
 `configuration.yaml`, the `mqtt.dump` and `mqtt.reload` actions, the MQTT
 pages of the UI, and Tasmota's and other integrations that are set up
@@ -583,7 +591,7 @@ New integrations and features:
 
 | Planned | What it brings |
 |---|---|
-| MQTT, what remains | Climate and other discovery types, vacuum area cleaning, MQTT triggers, custom CA uploads in the UI, client certificates, changing the broker's settings from the UI |
+| MQTT, what remains | Other discovery types, remaining climate controls, vacuum area cleaning, MQTT triggers, custom CA uploads in the UI, client certificates, changing the broker's settings from the UI |
 | ESPHome, what remains | `climate`, `media_player` and other entity types; user-defined services/events; Bluetooth proxy; Assist; reauth/reconfigure |
 | Helpers (`input_*`, `template`) | Toggles, numbers, and template entities |
 | To-do lists (`todo`) | Shopping and to-do lists |
