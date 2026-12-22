@@ -188,6 +188,10 @@ impl FakeShelly {
         let _ = self.drop_tx.send(());
     }
 
+    fn push_raw_text(&self, frame: String) {
+        let _ = self.push_tx.send(frame);
+    }
+
     fn send_peer_ping(&self) {
         let _ = self.ping_tx.send(());
     }
@@ -2929,16 +2933,47 @@ async fn cover_poll_timeout_keeps_session_and_unrelated_entities_alive() {
     wait_state_eq(&hass, "binary_sensor.blinds_input_0", "on").await;
     assert_eq!(fake.state.lock().ws_connect_count, 1);
 
-    // Advance past 1 s cover tick + 10 s DEVICE_IO_TIMEOUT so Cover.GetStatus times out.
-    tokio::time::advance(Duration::from_secs(12)).await;
+    // Step 1: Advance to the 1 s cover poll tick and verify the FIRST
+    // Cover.GetStatus request actually reached the fake device.
+    tokio::time::advance(Duration::from_secs(1)).await;
     for _ in 0..50 {
+        if fake
+            .state
+            .lock()
+            .received_rpcs
+            .iter()
+            .any(|r| r["method"] == "Cover.GetStatus")
+        {
+            break;
+        }
         tokio::task::yield_now().await;
     }
-
-    let rpcs = fake.take_rpcs();
+    let first_rpcs = fake.take_rpcs();
     assert!(
-        rpcs.iter().any(|r| r["method"] == "Cover.GetStatus"),
-        "expected Cover.GetStatus to be sent, got {rpcs:?}"
+        first_rpcs.iter().any(|r| r["method"] == "Cover.GetStatus"),
+        "expected first Cover.GetStatus to be sent, got {first_rpcs:?}"
+    );
+
+    // Step 2: Advance past the 10 s DEVICE_IO_TIMEOUT deadline plus the next
+    // 1 s cover tick and observe a SECOND Cover.GetStatus on the SAME socket,
+    // proving the first poll actually timed out without disconnecting.
+    tokio::time::advance(Duration::from_secs(11)).await;
+    for _ in 0..50 {
+        if fake
+            .state
+            .lock()
+            .received_rpcs
+            .iter()
+            .any(|r| r["method"] == "Cover.GetStatus")
+        {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    let second_rpcs = fake.take_rpcs();
+    assert!(
+        second_rpcs.iter().any(|r| r["method"] == "Cover.GetStatus"),
+        "expected a second Cover.GetStatus after first poll timed out, got {second_rpcs:?}"
     );
     assert_eq!(
         fake.state.lock().ws_connect_count,
@@ -2962,6 +2997,202 @@ async fn cover_poll_timeout_keeps_session_and_unrelated_entities_alive() {
     );
     fake.push_notify_status(delta);
     wait_state_eq(&hass, "cover.blinds", "open").await;
+    assert_eq!(fake.state.lock().ws_connect_count, 1);
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn cover_stop_command_runs_while_cover_poll_is_pending() {
+    let info = json!({
+        "name": "Blinds",
+        "id": "shellyplus2pm-aa11bb22cc77",
+        "mac": "AA11BB22CC77",
+        "model": "SNSW-102P16EU",
+        "gen": 2,
+        "fw_id": "20241011-114455/1.4.4-g6d2a586",
+        "ver": "1.4.4",
+        "auth_en": false,
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let config = json!({
+        "sys": {"device": {"name": "Blinds", "mac": "AA11BB22CC77"}},
+        "cover:0": {"id": 0, "name": null},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let status = json!({
+        "sys": {"mac": "AA11BB22CC77"},
+        "cover:0": {"id": 0, "state": "opening", "pos_control": true, "current_pos": 25},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let fake = FakeShelly::start(info, config, status, None).await;
+    fake.state.lock().drop_cover_get_status_reply = true;
+
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-covstop-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry, crate::light::Profiles::default());
+    let entry = make_test_entry("e-covstop", "Blinds", "AA11BB22CC77", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-covstop");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+    wait_state_eq(&hass, "cover.blinds", "opening").await;
+
+    // Trigger Cover.GetStatus and leave its reply withheld.
+    tokio::time::advance(Duration::from_secs(1)).await;
+    for _ in 0..50 {
+        if fake
+            .state
+            .lock()
+            .received_rpcs
+            .iter()
+            .any(|r| r["method"] == "Cover.GetStatus")
+        {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    let poll_rpcs = fake.take_rpcs();
+    assert!(
+        poll_rpcs.iter().any(|r| r["method"] == "Cover.GetStatus"),
+        "expected pending Cover.GetStatus"
+    );
+
+    // Issue cover.stop_cover immediately while Cover.GetStatus is still pending:
+    // it must reach the device and succeed right away without waiting 10 s.
+    let before_stop = tokio::time::Instant::now();
+    hass.call_service(
+        "cover",
+        "stop_cover",
+        json!({"entity_id": "cover.blinds"})
+            .as_object()
+            .unwrap()
+            .clone(),
+        None,
+        false,
+        None,
+    )
+    .await
+    .expect("cover.stop_cover must not block behind a pending Cover.GetStatus");
+    assert!(
+        before_stop.elapsed() < Duration::from_secs(2),
+        "cover.stop_cover was delayed by {:?}",
+        before_stop.elapsed()
+    );
+    let stop_rpcs = fake.take_rpcs();
+    assert!(
+        stop_rpcs.iter().any(|r| r["method"] == "Cover.Stop"),
+        "expected Cover.Stop while Cover.GetStatus was pending, got {stop_rpcs:?}"
+    );
+    assert_eq!(fake.state.lock().ws_connect_count, 1);
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn poll_401_retry_preserves_original_45s_deadline() {
+    let (mut info, config, status) = sample_plus_1pm_maps();
+    info["auth_en"] = json!(true);
+    let fake = FakeShelly::start(info, config, status, Some("secret123".into())).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-401dl-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    registry.get_or_create_entity(
+        "sensor",
+        DOMAIN,
+        "AA11BB22CC44-wifi-rssi",
+        None,
+        ha_registry::EntityPatch {
+            config_entry_id: Some(Some("e-401dl".into())),
+            original_name: Some(Some("Signal strength".into())),
+            has_entity_name: Some(true),
+            ..Default::default()
+        },
+    );
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
+    let mut entry = make_test_entry("e-401dl", "Lab Plug", "AA11BB22CC44", fake.port, false);
+    entry["data"]["password"] = json!("secret123");
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-401dl");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+    wait_state_eq(&hass, "switch.lab_plug", "off").await;
+    let rssi_eid = registry
+        .entity_by_unique_id("sensor", DOMAIN, "AA11BB22CC44-wifi-rssi")
+        .unwrap()
+        .entity_id
+        .clone();
+    wait_state_eq(&hass, &rssi_eid, "-55").await;
+
+    // Hold the diagnostic poll sent at t=60 s (original 45 s deadline = t+45 = 105 s).
+    fake.state.lock().drop_get_status_reply = true;
+    tokio::time::advance(Duration::from_secs(60)).await;
+    for _ in 0..50 {
+        if fake.state.lock().last_dropped_poll_id.is_some() {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    let poll_id = fake
+        .state
+        .lock()
+        .last_dropped_poll_id
+        .expect("expected diagnostic Shelly.GetStatus poll");
+    let count_before_retry = fake.state.lock().get_status_count;
+
+    // 20 s later (t=80 s), deliver a 401 digest challenge for that poll.
+    // hars must retry Shelly.GetStatus while keeping the ORIGINAL t=105 s deadline
+    // (NOT resetting it to t=80+45=125 s).
+    tokio::time::advance(Duration::from_secs(20)).await;
+    let challenge = json!({
+        "auth_type": "digest",
+        "nonce": 1700000001,
+        "nc": 1,
+        "realm": "shellyplus1pm-aa11bb22cc44",
+        "algorithm": "SHA-256",
+    })
+    .to_string();
+    fake.push_raw_text(
+        json!({
+            "id": poll_id,
+            "src": "shellyplus1pm-aa11bb22cc44",
+            "dst": "hars-shelly",
+            "error": {"code": 401, "message": challenge},
+        })
+        .to_string(),
+    );
+    for _ in 0..100 {
+        if fake.state.lock().get_status_count > count_before_retry {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    assert!(
+        fake.state.lock().get_status_count > count_before_retry,
+        "expected retried Shelly.GetStatus after 401 challenge"
+    );
+
+    // Advance 26 s (to t=106 s: 1 s past the ORIGINAL 45 s deadline, 19 s before
+    // a wrongly-reset 45 s retry deadline). Polling sensor must already be unavailable.
+    tokio::time::advance(Duration::from_secs(26)).await;
+    wait_state_eq(&hass, &rssi_eid, "unavailable").await;
     assert_eq!(fake.state.lock().ws_connect_count, 1);
 
     task.abort();

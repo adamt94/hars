@@ -3905,20 +3905,23 @@ fn esphome_entry_imports_and_refuses_newer_version() {
 
 #[test]
 fn shelly_config_entry_imports_version_1_3_and_refuses_newer() {
-    let make_entry = |version: u64, minor: u64| {
+    let make_entry = |id: &str, title: &str, generation: Option<u64>, version: u64, minor: u64| {
+        let mut data = json!({
+            "host": "192.0.2.55",
+            "port": 80,
+            "sleep_period": 0,
+            "model": "SNSW-001P16EU",
+        });
+        if let Some(g) = generation {
+            data["gen"] = json!(g);
+        }
         json!({
             "created_at": "2026-06-01T00:00:00.000000+00:00",
-            "data": {
-                "host": "192.0.2.55",
-                "port": 80,
-                "sleep_period": 0,
-                "model": "SNSW-001P16EU",
-                "gen": 2
-            },
+            "data": data,
             "disabled_by": null,
             "discovery_keys": {},
             "domain": "shelly",
-            "entry_id": "01J00000000000000000SHELLY",
+            "entry_id": id,
             "minor_version": minor,
             "modified_at": "2026-06-01T00:00:00.000000+00:00",
             "options": {},
@@ -3926,33 +3929,53 @@ fn shelly_config_entry_imports_version_1_3_and_refuses_newer() {
             "pref_disable_polling": false,
             "source": "user",
             "subentries": [],
-            "title": "Hallway Plug",
-            "unique_id": "AA11BB22CC01",
+            "title": title,
+            "unique_id": format!("AA11BB22{id}"),
             "version": version
         })
     };
 
-    // 1.3 (HA 2026.6.1's Shelly config flow version) imports as supported
+    // Mixed-generation 1.3 import: Gen2/Gen3/Gen4 report supported=true,
+    // while Gen1 (explicit `gen: 1` or omitted `gen`) report supported=false.
     let src = temp("shelly-1.3");
     let dest = temp("shelly-1.3-dest");
     release("2026.6.1", &src, &[]);
     edit_store(&src, "core.config_entries", |s| {
-        s["data"]["entries"]
-            .as_array_mut()
-            .unwrap()
-            .push(make_entry(1, 3));
+        let entries = s["data"]["entries"].as_array_mut().unwrap();
+        entries.push(make_entry("GEN1EXPLICIT", "Old Gen1 Relay", Some(1), 1, 3));
+        entries.push(make_entry("GEN1IMPLICIT", "Legacy Relay", None, 1, 3));
+        entries.push(make_entry("GEN2PLUG", "Hallway Plug", Some(2), 1, 3));
+        entries.push(make_entry("GEN3DIMMER", "Living Dimmer", Some(3), 1, 3));
+        entries.push(make_entry("GEN4SWITCH", "Porch Switch", Some(4), 1, 3));
     });
     let out = hars(&dest, &["import", src.to_str().unwrap()]);
     assert!(out.status.success(), "{out:?}");
     let report = read_json(&dest.join("import-report.json"));
-    let shelly = report["config_entries"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|e| e["domain"] == "shelly")
-        .unwrap()
-        .clone();
-    assert_eq!(shelly["supported"], true);
+    let by_id = |id: &str| {
+        report["config_entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["entry_id"] == id)
+            .unwrap()
+            .clone()
+    };
+    assert_eq!(by_id("GEN1EXPLICIT")["supported"], false);
+    assert_eq!(by_id("GEN1IMPLICIT")["supported"], false);
+    assert_eq!(by_id("GEN2PLUG")["supported"], true);
+    assert_eq!(by_id("GEN3DIMMER")["supported"], true);
+    assert_eq!(by_id("GEN4SWITCH")["supported"], true);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        stdout.contains("shelly (Old Gen1 Relay)") && stdout.contains("shelly (Legacy Relay)"),
+        "expected Gen1 entries to be listed as unsupported in summary:\n{stdout}"
+    );
+    assert!(
+        !stdout.contains("Hallway Plug")
+            && !stdout.contains("Living Dimmer")
+            && !stdout.contains("Porch Switch"),
+        "Gen2-4 entries must not be listed as unsupported:\n{stdout}"
+    );
 
     // 2.1 and 1.4 are refused
     for (v, m) in [(2, 1), (1, 4)] {
@@ -3963,7 +3986,7 @@ fn shelly_config_entry_imports_version_1_3_and_refuses_newer() {
             s["data"]["entries"]
                 .as_array_mut()
                 .unwrap()
-                .push(make_entry(v, m));
+                .push(make_entry("GEN2NEW", "Hallway Plug", Some(2), v, m));
         });
         let out = hars(&dest, &["import", src.to_str().unwrap()]);
         assert!(!out.status.success(), "expected {v}.{m} to be refused");
