@@ -4031,7 +4031,9 @@ async fn reload_rejects_mismatched_mac_and_partial_em_preserves_emdata() {
     wait_state_eq(&hass, &total_energy.entity_id, "6.0").await;
 
     // 1. Partial reload snapshot: `sys` and `em:0` remain present, `emdata:0`
-    // is temporarily omitted from status. The `emdata:0` registry row must survive.
+    // is temporarily omitted from status. Both the `emdata:0` registry row AND
+    // its live sensor subscription must survive so a subsequent NotifyStatus
+    // push updates the exact same entity ID.
     fake.state.lock().status.remove("emdata:0");
     fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
     tokio::time::advance(Duration::from_millis(50)).await;
@@ -4048,8 +4050,44 @@ async fn reload_rejects_mismatched_mac_and_partial_em_preserves_emdata() {
             .is_some(),
         "partial snapshot retaining em:0 must preserve dependent emdata:0 registry rows"
     );
+    let mut restored_emdata = Map::new();
+    restored_emdata.insert(
+        "emdata:0".into(),
+        json!({"id": 0, "a_total_act_energy": 1500.0, "b_total_act_energy": 2500.0, "c_total_act_energy": 3500.0, "total_act": 7500.0}),
+    );
+    fake.push_notify_status(restored_emdata);
+    wait_state_eq(&hass, &total_energy.entity_id, "7.5").await;
 
-    // 2. Reload where GetDeviceInfo reports a mismatched MAC must be rejected
+    // 2. Case-only MAC spelling change in GetDeviceInfo across reload must
+    // keep using the config entry's stable unique_id without creating duplicate
+    // registry rows or breaking live state on the original entity ID.
+    {
+        let mut s = fake.state.lock();
+        s.info["mac"] = json!("aa11bb22dd01");
+        s.status["emdata:0"]["total_act"] = json!(8200.0);
+    }
+    fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
+    tokio::time::advance(Duration::from_millis(50)).await;
+    for _ in 0..20 {
+        tokio::task::yield_now().await;
+    }
+    tokio::time::advance(Duration::from_secs(61)).await;
+    wait_state_eq(&hass, &total_energy.entity_id, "8.2").await;
+    assert!(
+        registry
+            .entity_by_unique_id("sensor", DOMAIN, "aa11bb22dd01-emdata:0-total_act")
+            .is_none(),
+        "case-only MAC change must not create duplicate lowercase-MAC registry rows"
+    );
+    assert_eq!(
+        registry
+            .entity_by_unique_id("sensor", DOMAIN, "AA11BB22DD01-emdata:0-total_act")
+            .unwrap()
+            .entity_id,
+        total_energy.entity_id
+    );
+
+    // 3. Reload where GetDeviceInfo reports a mismatched MAC must be rejected
     // without creating entities under the wrong MAC or deleting valid rows.
     fake.state.lock().info["mac"] = json!("DEADBEEF0001");
     fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
@@ -4287,6 +4325,184 @@ async fn command_queued_during_slow_reload_expires_and_is_not_dispatched_late() 
     assert!(
         !late_rpcs.iter().any(|r| r["method"] == "Switch.Set"),
         "expired command queued during slow reload must never be dispatched late, got {late_rpcs:?}"
+    );
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn diagnostic_poll_cover_direction_change_reconciles_without_duplicate() {
+    let info = json!({
+        "name": "Blinds",
+        "id": "shellyplus2pm-aa11bb22dd03",
+        "mac": "AA11BB22DD03",
+        "model": "SNSW-102P16EU",
+        "gen": 2,
+        "fw_id": "20241011-114455/1.4.4-g6d2a586",
+        "ver": "1.4.4",
+        "auth_en": false,
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let config = json!({
+        "sys": {"device": {"name": "Blinds", "mac": "AA11BB22DD03"}},
+        "cover:0": {"id": 0, "name": null},
+        "wifi": {"sta": {"enable": true}},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let status = json!({
+        "sys": {"mac": "AA11BB22DD03"},
+        "wifi": {"sta_ip": "127.0.0.1", "status": "got ip", "rssi": -55},
+        "cover:0": {"id": 0, "state": "open", "pos_control": true, "current_pos": 50},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-diagcov-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    registry.get_or_create_entity(
+        "sensor",
+        DOMAIN,
+        "AA11BB22DD03-wifi-rssi",
+        None,
+        ha_registry::EntityPatch {
+            config_entry_id: Some(Some("e-diagcov".into())),
+            original_name: Some(Some("Signal strength".into())),
+            has_entity_name: Some(true),
+            ..Default::default()
+        },
+    );
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
+    let entry = make_test_entry("e-diagcov", "Blinds", "AA11BB22DD03", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-diagcov");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+    wait_state_eq(&hass, "cover.blinds", "open").await;
+    let rssi_eid = registry
+        .entity_by_unique_id("sensor", DOMAIN, "AA11BB22DD03-wifi-rssi")
+        .unwrap()
+        .entity_id
+        .clone();
+    wait_state_eq(&hass, &rssi_eid, "-55").await;
+
+    // Advance past 55 s ping/pong, then to t=59.5 s (0.5 s before the 60 s diagnostic poll).
+    tokio::time::advance(Duration::from_secs(56)).await;
+    for _ in 0..100 {
+        if fake.state.lock().pong_sent_count >= 1 {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    tokio::time::advance(Duration::from_millis(3500)).await;
+
+    // Start cover opening at t=59.5 s -> immediate Cover.GetStatus completes,
+    // entering the 1 s cooldown for `opening` (due at t=60.5 s).
+    let mut opening = Map::new();
+    opening.insert(
+        "cover:0".into(),
+        json!({"state": "opening", "current_pos": 55}),
+    );
+    fake.push_notify_status(opening);
+    wait_state_eq(&hass, "cover.blinds", "opening").await;
+    for _ in 0..50 {
+        if fake
+            .state
+            .lock()
+            .received_rpcs
+            .iter()
+            .any(|r| r["method"] == "Cover.GetStatus")
+        {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(fake.take_rpcs().len(), 1);
+
+    // Prepare the 60 s diagnostic Shelly.GetStatus reply to report cover:0 as
+    // `closing` (with rssi=-61 as sentinel) and advance 500 ms to t=60.0 s.
+    {
+        let mut s = fake.state.lock();
+        s.status["cover:0"]["state"] = json!("closing");
+        s.status["cover:0"]["current_pos"] = json!(45);
+        s.status["wifi"]["rssi"] = json!(-61);
+    }
+    tokio::time::advance(Duration::from_millis(500)).await;
+    wait_state_eq(&hass, &rssi_eid, "-61").await;
+
+    // Reconciliation must trigger exactly ONE Cover.GetStatus for `closing`,
+    // and NO duplicate immediate Cover.GetStatus during the next 500 ms cooldown.
+    for _ in 0..50 {
+        if fake
+            .state
+            .lock()
+            .received_rpcs
+            .iter()
+            .any(|r| r["method"] == "Cover.GetStatus")
+        {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    let diag_rpcs = fake.take_rpcs();
+    assert_eq!(
+        diag_rpcs.len(),
+        1,
+        "diagnostic poll direction change must schedule exactly one Cover.GetStatus, got {diag_rpcs:?}"
+    );
+    tokio::time::advance(Duration::from_millis(500)).await;
+    for _ in 0..30 {
+        tokio::task::yield_now().await;
+    }
+    assert!(
+        fake.take_rpcs().is_empty(),
+        "no duplicate Cover.GetStatus may fire immediately after the reconciled closing poll"
+    );
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn live_wakeup_period_on_startup_is_rejected_with_setup_error() {
+    let (info, config, mut status) = sample_plus_1pm_maps();
+    status["sys"]["wakeup_period"] = json!(7200);
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-livewake-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry, crate::light::Profiles::default());
+    // Saved entry claims sleep_period=0, but the live device reports wakeup_period=7200.
+    let entry = make_test_entry("e-livewake", "Lab Plug", "AA11BB22CC44", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-livewake");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+
+    assert_eq!(
+        entries.runtime("e-livewake").map(|r| r.state),
+        Some(EntryState::SetupError),
+        "live wakeup_period > 0 must be rejected with SetupError on startup/reconnect"
+    );
+    assert!(
+        hass.states()
+            .get(&ha_core::EntityId::parse("switch.lab_plug").unwrap())
+            .is_none(),
+        "rejected sleeping device must not register entities"
     );
 
     task.abort();

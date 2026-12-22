@@ -2452,9 +2452,13 @@ impl DeviceEntities {
     }
 
     /// Set up or refresh all devices and entities from an initial RPC snapshot
-    /// or live `config_changed` reload. Preserves live button/event state for
-    /// surviving entities and removes/unregisters retired entities.
-    pub fn on_connect(&mut self, host: &str, port: u16, snap: &InitSnapshot) {
+    /// or live `config_changed` reload. Uses `stable_mac` (from config entry
+    /// `unique_id`, matching HA's `ShellyCoordinatorBase.mac`) so case-only MAC
+    /// spelling differences in RPC replies never split entity identity.
+    /// Preserves live button/event state and surviving sensor/binary-sensor
+    /// subscriptions for components transiently omitted from a partial snapshot,
+    /// and removes/unregisters retired entities.
+    pub fn on_connect(&mut self, host: &str, port: u16, stable_mac: &str, snap: &InitSnapshot) {
         let mut prev_reboot = self.reboot.take();
         if let Some(b) = &prev_reboot {
             self.components.buttons().remove(&b.entity_id);
@@ -2464,6 +2468,8 @@ impl DeviceEntities {
             .drain(..)
             .map(|e| (e.entity_id, e.last))
             .collect();
+        let prev_binary_sensors = std::mem::take(&mut self.binary_sensors);
+        let prev_sensors = std::mem::take(&mut self.sensors);
         let old_ids: HashSet<EntityId> = self.all_ids.drain(..).collect();
 
         self.clear_components();
@@ -2485,9 +2491,10 @@ impl DeviceEntities {
             return;
         };
 
-        let mut devs = RegisteredDevices::setup(&registry, &self.entry_id, host, port, snap);
+        let mut devs =
+            RegisteredDevices::setup(&registry, &self.entry_id, host, port, stable_mac, snap);
         self.main_device_id = Some(devs.main.id.clone());
-        let mac = snap.mac();
+        let mac = stable_mac;
         let config = &snap.config;
         let status = &snap.status;
 
@@ -2815,9 +2822,45 @@ impl DeviceEntities {
 
         // 6. Binary sensors
         self.register_binary_sensors(&hass, &registry, &mut devs, mac, config, status);
+        // Preserve live binary-sensor subscriptions for components transiently
+        // omitted from a partial status snapshot while still declared in config.
+        let reg_snap = registry.snapshot();
+        for bs in prev_binary_sensors {
+            if !self.all_ids.contains(&bs.entity_id)
+                && !status.contains_key(&bs.key)
+                && component_still_present(config, status, &bs.key)
+                && reg_snap
+                    .entities
+                    .iter()
+                    .any(|r| r.entity_id == bs.entity_id.as_str() && r.disabled_by.is_none())
+            {
+                self.all_ids.push(bs.entity_id.clone());
+                self.binary_sensors.push(bs);
+            }
+        }
+        drop(reg_snap);
 
         // 7. Sensors
         self.register_sensors(&hass, &registry, &mut devs, mac, config, status);
+        // Preserve live sensor subscriptions for components transiently omitted
+        // from a partial status snapshot while still declared in config or via
+        // their parent meter (e.g. `emdata:0` while `em:0` remains present), so
+        // subsequent NotifyStatus pushes update the same entity ID immediately.
+        let reg_snap = registry.snapshot();
+        for sensor in prev_sensors {
+            if !self.all_ids.contains(&sensor.entity_id)
+                && !status.contains_key(&sensor.key)
+                && component_still_present(config, status, &sensor.key)
+                && reg_snap
+                    .entities
+                    .iter()
+                    .any(|r| r.entity_id == sensor.entity_id.as_str() && r.disabled_by.is_none())
+            {
+                self.all_ids.push(sensor.entity_id.clone());
+                self.sensors.push(sensor);
+            }
+        }
+        drop(reg_snap);
 
         // Sweep orphaned registry rows whose component keys disappeared (e.g.
         // profile switch from switch/light -> cover), matching HA's

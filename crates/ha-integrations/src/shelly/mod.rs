@@ -181,6 +181,33 @@ pub fn entry_supported(entry: &Map<String, Value>) -> bool {
     (2..=4).contains(&generation) && sleep_period == 0
 }
 
+/// Validate live device capabilities before registering entities on startup,
+/// reconnect, or live `config_changed` reload so all three paths enforce the
+/// exact same rules.
+enum LiveSnapshotError {
+    UnsupportedDevice(&'static str),
+    UnsupportedFirmware,
+}
+
+fn validate_live_snapshot(snap: &InitSnapshot) -> Result<(), LiveSnapshotError> {
+    if !(2..=4).contains(&snap.generation()) {
+        return Err(LiveSnapshotError::UnsupportedDevice(
+            "Only Shelly Gen2/Gen3/Gen4 RPC devices are supported",
+        ));
+    }
+    if snap.sleep_period() > 0 {
+        return Err(LiveSnapshotError::UnsupportedDevice(
+            "Sleeping Shelly devices are not supported yet",
+        ));
+    }
+    if snap.model().is_empty()
+        || !models::is_firmware_supported(snap.generation(), snap.model(), snap.firmware_version())
+    {
+        return Err(LiveSnapshotError::UnsupportedFirmware);
+    }
+    Ok(())
+}
+
 /// Run one `shelly` config entry until shutdown or task abort (entry removal).
 pub async fn run(
     components: Arc<Components>,
@@ -289,33 +316,54 @@ pub async fn run(
             }
         };
 
-        if !models::is_firmware_supported(snap.generation(), snap.model(), snap.firmware_version())
-        {
-            tracing::error!(
-                "shelly {}: unsupported firmware {}",
-                cfg.title,
-                snap.firmware_version()
-            );
-            client.close().await;
-            status.set(
-                EntryState::SetupRetry,
-                Some(format!("{} is running an unsupported firmware", cfg.title)),
-            );
-            drop(ready.take());
-            hass.setup_retry_wait(Duration::from_secs(retry_delay))
-                .await;
-            retry_delay = (retry_delay * 2).min(600);
-            continue;
+        match validate_live_snapshot(&snap) {
+            Ok(()) => {}
+            Err(LiveSnapshotError::UnsupportedDevice(reason)) => {
+                tracing::warn!("shelly {}: {reason}", cfg.title);
+                client.close().await;
+                if ever_loaded {
+                    entities.mark_unavailable();
+                }
+                status.set(EntryState::SetupError, Some(reason.into()));
+                drop(ready.take());
+                std::future::pending::<()>().await;
+                return;
+            }
+            Err(LiveSnapshotError::UnsupportedFirmware) => {
+                tracing::error!(
+                    "shelly {}: unsupported firmware {}",
+                    cfg.title,
+                    snap.firmware_version()
+                );
+                client.close().await;
+                status.set(
+                    EntryState::SetupRetry,
+                    Some(format!("{} is running an unsupported firmware", cfg.title)),
+                );
+                drop(ready.take());
+                hass.setup_retry_wait(Duration::from_secs(retry_delay))
+                    .await;
+                retry_delay = (retry_delay * 2).min(600);
+                continue;
+            }
         }
+
+        // Use the config entry's `unique_id` as the stable MAC identity
+        // (matching HA 2026.6.1 `ShellyCoordinatorBase.mac`) so case-only MAC
+        // spelling differences in RPC replies never split entity unique_ids.
+        let session_mac = cfg
+            .unique_id
+            .as_deref()
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| snap.mac())
+            .to_owned();
 
         let (cmd_tx, mut cmd_rx) = mpsc::channel::<RpcCommand>(COMMAND_QUEUE);
         entities.link.set_connected(cmd_tx);
-        entities.on_connect(&cfg.host, cfg.port, &snap);
+        entities.on_connect(&cfg.host, cfg.port, &session_mac, &snap);
 
-        // Move the live status map and validated MAC out and drop startup
-        // `GetDeviceInfo` and `GetConfig` maps immediately so idle sessions
-        // retain minimal RAM.
-        let session_mac = snap.mac().to_owned();
+        // Move the live status map out and drop startup `GetDeviceInfo` and
+        // `GetConfig` maps immediately so idle sessions retain minimal RAM.
         let mut session_status = snap.status;
         drop(snap.info);
         drop(snap.config);
@@ -652,7 +700,7 @@ impl PendingPolls {
 }
 
 enum PollOutcome {
-    Done,
+    Done { cover_touched: bool },
     RetryAuth(Instant),
     Error(RpcError),
 }
@@ -669,6 +717,7 @@ fn handle_poll_response(
 ) -> PollOutcome {
     match rpc::decode_response_with_auth(auth, frame, "Shelly.GetStatus", !poll.retried_auth) {
         ResponseAction::Ok(Value::Object(fresh)) => {
+            let cover_touched = fresh.keys().any(|k| k.starts_with("cover:"));
             // Mirror `aioshelly.rpc_device.device.poll`: shallowly replace
             // returned top-level keys (`_status.update`) and refresh only
             // polling-coordinator entities.
@@ -676,7 +725,7 @@ fn handle_poll_response(
                 return PollOutcome::Error(err);
             }
             entities.write_polling(status, true);
-            PollOutcome::Done
+            PollOutcome::Done { cover_touched }
         }
         ResponseAction::Ok(_) => {
             tracing::debug!(
@@ -684,13 +733,17 @@ fn handle_poll_response(
                 cfg.title
             );
             entities.write_polling(status, false);
-            PollOutcome::Done
+            PollOutcome::Done {
+                cover_touched: false,
+            }
         }
         ResponseAction::RetryAuth => {
             if Instant::now() >= poll.deadline {
                 tracing::debug!("shelly {}: polling Shelly.GetStatus timed out", cfg.title);
                 entities.write_polling(status, false);
-                PollOutcome::Done
+                PollOutcome::Done {
+                    cover_touched: false,
+                }
             } else {
                 PollOutcome::RetryAuth(poll.deadline)
             }
@@ -701,7 +754,9 @@ fn handle_poll_response(
                 cfg.title
             );
             entities.write_polling(status, false);
-            PollOutcome::Done
+            PollOutcome::Done {
+                cover_touched: false,
+            }
         }
         ResponseAction::Error(err) => PollOutcome::Error(err),
     }
@@ -1065,10 +1120,14 @@ async fn run_session(
                                 poll,
                                 frame,
                             ) {
-                                PollOutcome::Done => {
+                                PollOutcome::Done { cover_touched } => {
                                     // Schedule the next 60 s refresh AFTER this
                                     // refresh completes/fails, matching HA.
                                     next_poll = Instant::now() + RPC_SENSORS_POLLING_INTERVAL;
+                                    if cover_touched {
+                                        pending.reconcile_covers(status);
+                                        cover_schedule_dirty = true;
+                                    }
                                 }
                                 PollOutcome::RetryAuth(deadline) => {
                                     pending.diagnostic_retry_deadline = Some(deadline);
@@ -1215,9 +1274,13 @@ async fn run_session(
             () = tokio::time::sleep_until(cover_due_at), if has_cover_due => {
                 let now = Instant::now();
                 due_ids_buf.clear();
-                cover_next_due.retain(|&(cid, _, due)| {
+                cover_next_due.retain(|&(cid, motion, due)| {
                     if due <= now {
-                        due_ids_buf.push(cid);
+                        if cover_motion_in_status(status, smol_str::format_smolstr!("cover:{cid}").as_str())
+                            == Some(motion)
+                        {
+                            due_ids_buf.push(cid);
+                        }
                         false
                     } else {
                         true
@@ -1278,7 +1341,7 @@ async fn run_session(
                 .await
                 {
                     Ok(snap) => {
-                        entities.on_connect(&cfg.host, cfg.port, &snap);
+                        entities.on_connect(&cfg.host, cfg.port, session_mac, &snap);
                         *status = snap.status;
                         fill_moving_covers(entities, status, &mut known_moving_covers);
                         cover_schedule_dirty = !known_moving_covers.is_empty();
@@ -1358,10 +1421,7 @@ async fn reload_snapshot(
         config,
         status: fresh_status,
     };
-    if !(2..=4).contains(&snap.generation())
-        || snap.sleep_period() > 0
-        || !models::is_firmware_supported(snap.generation(), snap.model(), snap.firmware_version())
-    {
+    if validate_live_snapshot(&snap).is_err() {
         return Err(RpcError::Connect(
             "device reported unsupported generation, sleep_period, or firmware on reload".into(),
         ));

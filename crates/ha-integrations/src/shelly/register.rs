@@ -226,9 +226,10 @@ impl RegisteredDevices {
         entry_id: &str,
         host: &str,
         port: u16,
+        stable_mac: &str,
         snap: &InitSnapshot,
     ) -> Self {
-        let mac = snap.mac().to_owned();
+        let mac = stable_mac.to_owned();
         let formatted_mac = ha_registry::format_mac(&mac);
         let device_name = snap.device_name();
         let model = snap.model().to_owned();
