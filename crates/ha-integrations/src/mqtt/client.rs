@@ -2374,10 +2374,7 @@ impl Client {
             return;
         }
         let Ok(text) = std::str::from_utf8(payload) else {
-            tracing::warn!(
-                "Can't decode payload {:?} on {topic} with encoding utf-8",
-                String::from_utf8_lossy(&payload[..payload.len().min(8192)])
-            );
+            warn_decode(topic, payload, "utf-8");
             self.scratch = owners;
             return;
         };
@@ -4212,6 +4209,13 @@ fn held(topic: &str, payload: &[u8], ids: &packet::Ids) -> usize {
     INCOMING_ENTRY + topic.len() + payload.len() + ids.heap_bytes()
 }
 
+fn warn_decode(topic: &str, payload: &[u8], encoding: &str) {
+    tracing::warn!(
+        "Can't decode payload {:?} on {topic} with encoding {encoding}",
+        String::from_utf8_lossy(&payload[..payload.len().min(8192)])
+    );
+}
+
 /// `mqtt/trigger.py`: the value template filters the message, but the
 /// automation always gets the original payload and the packet's own QoS.
 async fn trigger_message(hass: &Hass, filter: &ha_mqtt::Filter, topic: &str, raw: &[u8], qos: u8) {
@@ -4221,10 +4225,10 @@ async fn trigger_message(hass: &Hass, filter: &ha_mqtt::Filter, topic: &str, raw
         Encoding::Latin1 if !raw.is_ascii() => Some(Cow::Owned(
             raw.iter().copied().map(char::from).collect::<String>(),
         )),
-        Encoding::Ascii if !raw.is_ascii() => return,
+        Encoding::Ascii if !raw.is_ascii() => return warn_decode(topic, raw, "ascii"),
         _ => {
             let Ok(s) = std::str::from_utf8(raw) else {
-                return;
+                return warn_decode(topic, raw, "utf-8");
             };
             Some(Cow::Borrowed(s))
         }
@@ -4259,9 +4263,9 @@ async fn trigger_message(hass: &Hass, filter: &ha_mqtt::Filter, topic: &str, raw
             vars.insert("value_json".into(), v.clone());
         }
         let home = ha_core::template::Home::new(hass.clone());
-        let template = template.clone();
+        let tpl = template.clone();
         let Some(render) = ha_core::template::run::run(move || {
-            template.render_vars(Some(&home), &vars, TplMode::Lenient, false)
+            tpl.render_vars(Some(&home), &vars, TplMode::Lenient, false)
         })
         .await
         else {
@@ -4270,8 +4274,19 @@ async fn trigger_message(hass: &Hass, filter: &ha_mqtt::Filter, topic: &str, raw
         for (_, line) in render.log {
             tracing::warn!("{line}");
         }
-        if render.result.as_ref().ok().and_then(|v| v.as_text()) != Some(wanted) {
-            return;
+        match render.result {
+            Ok(value) if value.as_text() == Some(wanted) => {}
+            Err(err) if !jinja_error(&err.0) => {
+                tracing::warn!(
+                    "{} rendering template, template: '{}', default value: default and payload: {}",
+                    err.0,
+                    template.source(),
+                    text.unwrap_or_else(|| String::from_utf8_lossy(&raw[..raw.len().min(8192)]))
+                );
+                return;
+            }
+            // A mismatch or Jinja's PayloadSentinel.DEFAULT.
+            _ => return,
         }
     }
     if let Some(callback) = filter.callback.upgrade() {

@@ -496,6 +496,9 @@ the broker is gone.
   the actual `trigger.topic`, the delivered `trigger.qos` and, for JSON,
   `trigger.payload_json`. The encoding defaults to UTF-8. ASCII, Latin-1
   and raw bytes (`encoding: ""`, read with `trigger.payload | list`) also work.
+  If no broker is configured or enabled, hars keeps the subscription
+  ready for a broker added later. An MQTT-only `wait_for_trigger` can
+  therefore wait indefinitely where Home Assistant would skip the wait.
 
 For example, this automation in `automations.yaml` republishes the topic
 of any hall door that opens. A message of `{"door":"open"}` on

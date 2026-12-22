@@ -1080,8 +1080,8 @@ do not isolate that cost.
 ### MQTT topic triggers and optional build, 2026-12-22
 
 The macOS arm64 release binary grew from 11,612,400 bytes on `d2e3b8a`
-to 11,678,624 (+66,224). The server built with
-`-p ha-server --no-default-features` was 10,948,656 bytes (729,968 fewer
+to 11,678,640 (+66,240). The server built with
+`-p ha-server --no-default-features` was 10,948,656 bytes (729,984 fewer
 than the default build). Topic triggers share the broker task, connection
 and subscription table. A watch channel carries subscription changes.
 No extra persistent task, timer, socket or polling loop is needed.

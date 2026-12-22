@@ -229,3 +229,53 @@ async fn reenable_does_not_deliver_an_old_message_still_rendering() {
     home.send("hall", b"open", 0).await;
     assert_eq!(home.calls.try_recv().unwrap()["seen"]["payload"], "open");
 }
+
+#[tokio::test(start_paused = true)]
+async fn trigger_decode_and_value_errors_warn_and_skip_only_that_message() {
+    use std::io::Write;
+    #[derive(Clone, Default)]
+    struct Log(Arc<Mutex<Vec<u8>>>);
+    impl Write for Log {
+        fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+            Write::write(&mut *self.0.lock().unwrap(), data)
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    let _guard = TESTS.lock().await;
+    let log = Log::default();
+    let writer = log.clone();
+    let _logs = tracing::subscriber::set_default(
+        tracing_subscriber::fmt()
+            .with_max_level(tracing::Level::WARN)
+            .with_ansi(false)
+            .with_writer(move || writer.clone())
+            .finish(),
+    );
+    let mut home = start(&[json!({"alias":"Readings",
+        "triggers":[{"trigger":"mqtt","topic":"temperature","payload":"5",
+                     "value_template":"{{ value | int }}"},
+                    {"trigger":"mqtt","topic":"status","encoding":"ascii"}],
+        "actions":[{"action":"demo.record","data":{"seen":"{{ trigger.topic }}"}}]})])
+    .await;
+    home.send("temperature", b"abc", 0).await;
+    home.send("temperature", b"\xff", 0).await;
+    home.send("status", "°".as_bytes(), 0).await;
+    assert!(home.calls.try_recv().is_err());
+    home.send("temperature", b"5", 0).await;
+    assert_eq!(home.calls.try_recv().unwrap()["seen"], "temperature");
+    let messages = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+    for expected in [
+        "on temperature with encoding utf-8",
+        "on status with encoding ascii",
+        "ValueError:",
+        "template: '{{ value | int }}'",
+    ] {
+        assert!(
+            messages.contains(expected),
+            "{expected} missing from {messages}"
+        );
+    }
+}
