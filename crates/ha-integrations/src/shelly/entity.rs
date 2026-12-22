@@ -2818,7 +2818,7 @@ impl DeviceEntities {
         // profile switch from switch/light -> cover), matching HA's
         // `async_remove_orphaned_entities` in light.py, binary_sensor.py, sensor.py.
         for platform in ["light", "binary_sensor", "sensor"] {
-            remove_orphaned_entities(&hass, &registry, &self.entry_id, platform, status);
+            remove_orphaned_entities(&hass, &registry, &self.entry_id, platform, config, status);
         }
 
         // Remove state machine entries for any entities retired on reconnect/reload.
@@ -3559,14 +3559,16 @@ fn authoritative_orphan_types(platform: &str) -> &'static [&'static str] {
 }
 
 /// Remove registry rows belonging to `entry_id` on `platform` whose
-/// authoritatively enumerated static component key is no longer present in
-/// `status`, matching HA's `components/shelly/utils.py::async_remove_orphaned_entities`
-/// while preserving imported dynamic/virtual components.
+/// authoritatively enumerated static component key is absent from both `status`
+/// and `config`, matching HA's `components/shelly/utils.py::async_remove_orphaned_entities`
+/// while preserving imported dynamic/virtual components and components still
+/// declared in device configuration.
 fn remove_orphaned_entities(
     hass: &Hass,
     registry: &ha_registry::Registry,
     entry_id: &str,
     platform: &str,
+    config: &Map<String, Value>,
     status: &Map<String, Value>,
 ) {
     let allowed = authoritative_orphan_types(platform);
@@ -3585,7 +3587,9 @@ fn remove_orphaned_entities(
                         .and_then(extract_component_key)
                         .is_some_and(|key| {
                             let comp_type = key.split(':').next().unwrap_or("");
-                            allowed.contains(&comp_type) && !status.contains_key(key)
+                            allowed.contains(&comp_type)
+                                && !status.contains_key(key)
+                                && !config.contains_key(key)
                         })
             })
             .map(|row| row.entity_id.clone())

@@ -117,10 +117,11 @@ impl FakeShelly {
                 let st = st.clone();
                 let rej = rej.clone();
                 let prx = ptx.subscribe();
+                let ptx_conn = ptx.clone();
                 let pirx = pitx.subscribe();
                 let drx = dtx.subscribe();
                 tokio::spawn(async move {
-                    handle_conn(stream, st, rej, prx, pirx, drx).await;
+                    handle_conn(stream, st, rej, ptx_conn, prx, pirx, drx).await;
                 });
             }
         });
@@ -246,6 +247,7 @@ async fn handle_conn(
     mut stream: TcpStream,
     state: Arc<Mutex<FakeState>>,
     reject_ws: Arc<AtomicBool>,
+    push_tx: broadcast::Sender<String>,
     mut push_rx: broadcast::Receiver<String>,
     mut ping_rx: broadcast::Receiver<()>,
     mut drop_rx: broadcast::Receiver<()>,
@@ -393,7 +395,18 @@ async fn handle_conn(
                     (delay, pre_frames, reply)
                 };
                 if let Some(d) = delay {
-                    tokio::time::sleep(d).await;
+                    let ptx = push_tx.clone();
+                    let reply_str = (!reply.is_null()).then(|| reply.to_string());
+                    tokio::spawn(async move {
+                        tokio::time::sleep(d).await;
+                        for frame_text in pre_frames {
+                            let _ = ptx.send(frame_text);
+                        }
+                        if let Some(r) = reply_str {
+                            let _ = ptx.send(r);
+                        }
+                    });
+                    continue;
                 }
                 let mut send_failed = false;
                 for frame_text in pre_frames {
@@ -2607,6 +2620,30 @@ async fn slow_poll_reply_timeout_keeps_push_session_alive() {
         "on"
     );
 
+    // Next 60 s diagnostic poll must be scheduled AFTER the 45 s timeout
+    // completed (not 15 s later from when the timed-out request was sent).
+    let count_after_timeout = fake.state.lock().get_status_count;
+    tokio::time::advance(Duration::from_secs(30)).await;
+    for _ in 0..30 {
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(
+        fake.state.lock().get_status_count,
+        count_after_timeout,
+        "next diagnostic poll must wait full 60 s after previous poll timed out"
+    );
+    tokio::time::advance(Duration::from_secs(31)).await;
+    for _ in 0..50 {
+        if fake.state.lock().get_status_count > count_after_timeout {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    assert!(
+        fake.state.lock().get_status_count > count_after_timeout,
+        "expected next diagnostic poll 60 s after timeout"
+    );
+
     task.abort();
     let _ = task.await;
 }
@@ -3649,4 +3686,247 @@ async fn sleeping_device_is_rejected_in_config_flow_without_creating_entry() {
         entries.list().unwrap_or_default().is_empty(),
         "sleeping device must not create a config entry"
     );
+}
+
+#[tokio::test(start_paused = true)]
+async fn incomplete_status_snapshot_preserves_imported_entities() {
+    let (info, mut config, status) = sample_plus_1pm_maps();
+    // Simulate a component still declared in `config` (`switch:1` as light)
+    // even though `status` temporarily omits it.
+    config.insert(
+        "switch:1".into(),
+        json!({"id": 1, "name": "Porch Lamp", "in_mode": "detached"}),
+    );
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-incomp-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+
+    let configured_light = registry.get_or_create_entity(
+        "light",
+        DOMAIN,
+        "AA11BB22CC44-switch:1",
+        None,
+        ha_registry::EntityPatch {
+            config_entry_id: Some(Some("e-incomp".into())),
+            original_name: Some(Some("Porch Lamp".into())),
+            has_entity_name: Some(true),
+            ..Default::default()
+        },
+    );
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
+    let entry = make_test_entry("e-incomp", "Lab Plug", "AA11BB22CC44", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-incomp");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+    wait_state_eq(&hass, "switch.lab_plug", "off").await;
+
+    // 1. Component still present in `config` must be preserved even if `status` omitted it.
+    assert!(
+        registry
+            .entity_by_unique_id("light", DOMAIN, "AA11BB22CC44-switch:1")
+            .is_some_and(|r| r.entity_id == configured_light.entity_id),
+        "registry row for component still in config must be preserved"
+    );
+
+    // 2. Live reload returning an empty `{}` GetStatus snapshot (missing `sys`)
+    // must be rejected BEFORE touching the registry so imported entities survive.
+    let saved_status = {
+        let mut s = fake.state.lock();
+        std::mem::take(&mut s.status)
+    };
+    fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
+    tokio::time::advance(Duration::from_millis(50)).await;
+    for _ in 0..20 {
+        tokio::task::yield_now().await;
+    }
+    tokio::time::advance(Duration::from_secs(61)).await;
+    for _ in 0..50 {
+        tokio::task::yield_now().await;
+    }
+
+    assert!(
+        registry
+            .entity_by_unique_id("light", DOMAIN, "AA11BB22CC44-switch:1")
+            .is_some(),
+        "empty GetStatus snapshot on reload must not delete imported entities"
+    );
+    assert!(
+        registry
+            .entity_by_unique_id("sensor", DOMAIN, "AA11BB22CC44-switch:0-power")
+            .is_some(),
+        "empty GetStatus snapshot on reload must not delete existing sensor registry rows"
+    );
+
+    // Restore valid status so reconnect recovers cleanly.
+    fake.state.lock().status = saved_status;
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn cover_movement_during_foreground_rpc_polls_immediately() {
+    let info = json!({
+        "name": "Blinds",
+        "id": "shellyplus2pm-aa11bb22cc99",
+        "mac": "AA11BB22CC99",
+        "model": "SNSW-102P16EU",
+        "gen": 2,
+        "fw_id": "20241011-114455/1.4.4-g6d2a586",
+        "ver": "1.4.4",
+        "auth_en": false,
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let config = json!({
+        "sys": {"device": {"name": "Blinds", "mac": "AA11BB22CC99"}},
+        "cover:0": {"id": 0, "name": null},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let status = json!({
+        "sys": {"mac": "AA11BB22CC99"},
+        "cover:0": {"id": 0, "state": "open", "pos_control": true, "current_pos": 50},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let fake = FakeShelly::start(info, config, status, None).await;
+    fake.state.lock().drop_cover_get_status_reply = true;
+
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-covfg-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
+    let entry = make_test_entry("e-covfg", "Blinds", "AA11BB22CC99", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-covfg");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+    wait_state_eq(&hass, "cover.blinds", "open").await;
+    let restart_btn_id = registry
+        .entity_by_unique_id("button", DOMAIN, "AA11BB22CC99-reboot")
+        .unwrap()
+        .entity_id
+        .clone();
+
+    // Hold a foreground Shelly.Reboot RPC reply for 5 s.
+    fake.state.lock().delay_switch_set = Some(Duration::from_secs(5));
+    let hass_cmd = hass.clone();
+    let cmd_task = tokio::spawn(async move {
+        hass_cmd
+            .call_service(
+                "button",
+                "press",
+                json!({"entity_id": restart_btn_id})
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+                None,
+                false,
+                None,
+            )
+            .await
+    });
+    for _ in 0..50 {
+        if fake
+            .state
+            .lock()
+            .received_rpcs
+            .iter()
+            .any(|r| r["method"] == "Shelly.Reboot")
+        {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    fake.take_rpcs();
+    assert!(!cmd_task.is_finished(), "Shelly.Reboot should be held");
+
+    // 1. While Shelly.Reboot is STILL held, cover starts opening: Cover.GetStatus
+    // must fire IMMEDIATELY without waiting for Shelly.Reboot to finish.
+    let mut opening = Map::new();
+    opening.insert(
+        "cover:0".into(),
+        json!({"state": "opening", "current_pos": 30}),
+    );
+    fake.push_notify_status(opening);
+    wait_state_eq(&hass, "cover.blinds", "opening").await;
+    for _ in 0..50 {
+        if fake
+            .state
+            .lock()
+            .received_rpcs
+            .iter()
+            .any(|r| r["method"] == "Cover.GetStatus")
+        {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    assert!(
+        fake.take_rpcs()
+            .iter()
+            .any(|r| r["method"] == "Cover.GetStatus"),
+        "Cover.GetStatus must fire immediately while a foreground RPC is pending"
+    );
+    assert!(
+        !cmd_task.is_finished(),
+        "Shelly.Reboot must still be pending when first Cover.GetStatus fires"
+    );
+
+    // 2. Still while Shelly.Reboot is held, cover stops and reverses to closing:
+    // a fresh Cover.GetStatus must AGAIN fire immediately (no 1 s delay).
+    let mut stopped = Map::new();
+    stopped.insert(
+        "cover:0".into(),
+        json!({"state": "stopped", "current_pos": 50}),
+    );
+    fake.push_notify_status(stopped);
+    wait_state_eq(&hass, "cover.blinds", "open").await;
+    let mut closing = Map::new();
+    closing.insert(
+        "cover:0".into(),
+        json!({"state": "closing", "current_pos": 48}),
+    );
+    fake.push_notify_status(closing);
+    wait_state_eq(&hass, "cover.blinds", "closing").await;
+    for _ in 0..50 {
+        if fake
+            .state
+            .lock()
+            .received_rpcs
+            .iter()
+            .any(|r| r["method"] == "Cover.GetStatus")
+        {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    assert!(
+        fake.take_rpcs()
+            .iter()
+            .any(|r| r["method"] == "Cover.GetStatus"),
+        "Cover.GetStatus must fire immediately after stop+reverse while foreground RPC is pending"
+    );
+    assert!(!cmd_task.is_finished());
+
+    // Now let the held Shelly.Reboot finish cleanly.
+    tokio::time::advance(Duration::from_secs(6)).await;
+    cmd_task.await.unwrap().unwrap();
+    assert_eq!(fake.state.lock().ws_connect_count, 1);
+
+    task.abort();
+    let _ = task.await;
 }

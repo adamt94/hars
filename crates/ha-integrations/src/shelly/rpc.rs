@@ -562,6 +562,23 @@ pub fn decode_response_with_auth(
     })
 }
 
+/// Validate that an initial or reloaded `(config, status)` snapshot is complete
+/// (both carry a `sys` object as required by the Shelly Gen2+ RPC contract) and
+/// respects the retained status-cache bounds before the registry is touched.
+pub fn validate_init_snapshot(
+    config: &Map<String, Value>,
+    status: &Map<String, Value>,
+) -> Result<(), RpcError> {
+    if config.get("sys").and_then(Value::as_object).is_none()
+        || status.get("sys").and_then(Value::as_object).is_none()
+    {
+        return Err(RpcError::Connect(
+            "incomplete Shelly snapshot (missing sys component)".into(),
+        ));
+    }
+    validate_status_bounds(status)
+}
+
 /// Snapshot obtained during `WsRpc::connect_and_init` or a live config reload.
 #[derive(Debug, Clone)]
 pub struct InitSnapshot {
@@ -730,7 +747,7 @@ impl WsRpc {
         else {
             return Err(RpcError::Connect("GetStatus did not return object".into()));
         };
-        validate_status_bounds(&status)?;
+        validate_init_snapshot(&config, &status)?;
 
         Ok((
             client,

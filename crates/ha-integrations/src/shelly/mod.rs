@@ -390,6 +390,51 @@ fn apply_notification(
     Ok(())
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CoverMotion {
+    Opening,
+    Closing,
+}
+
+impl CoverMotion {
+    fn from_state(state: &str) -> Option<Self> {
+        match state {
+            "opening" => Some(Self::Opening),
+            "closing" => Some(Self::Closing),
+            _ => None,
+        }
+    }
+
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::Opening => "opening",
+            Self::Closing => "closing",
+        }
+    }
+}
+
+fn cover_motion_in_status(status: &Map<String, Value>, key: &str) -> Option<CoverMotion> {
+    status
+        .get(key)
+        .and_then(|c| c.get("state"))
+        .and_then(Value::as_str)
+        .and_then(CoverMotion::from_state)
+}
+
+fn current_moving_covers(
+    entities: &DeviceEntities,
+    status: &Map<String, Value>,
+) -> Vec<(u32, CoverMotion)> {
+    entities
+        .moving_cover_ids()
+        .into_iter()
+        .filter_map(|cid| {
+            let key = smol_str::format_smolstr!("cover:{cid}");
+            cover_motion_in_status(status, key.as_str()).map(|m| (cid, m))
+        })
+        .collect()
+}
+
 struct PendingPoll {
     id: u64,
     deadline: Instant,
@@ -399,13 +444,49 @@ struct PendingPoll {
 struct PendingCoverPoll {
     id: u64,
     cover_id: u32,
+    key: smol_str::SmolStr,
+    expected_state: CoverMotion,
     deadline: Instant,
     retried_auth: bool,
 }
 
 struct CoverAuthRetry {
     cover_id: u32,
+    key: smol_str::SmolStr,
+    expected_state: CoverMotion,
     deadline: Instant,
+}
+
+struct PendingCommand {
+    id: u64,
+    method: String,
+    params: Option<Value>,
+    deadline: Instant,
+    retried_auth: bool,
+    reply: Option<tokio::sync::oneshot::Sender<Result<(), RpcCmdError>>>,
+}
+
+impl Drop for PendingCommand {
+    fn drop(&mut self) {
+        if let Some(tx) = self.reply.take() {
+            let _ = tx.send(Err(RpcCmdError::Communication));
+        }
+    }
+}
+
+struct CommandAuthRetry {
+    method: String,
+    params: Option<Value>,
+    deadline: Instant,
+    reply: Option<tokio::sync::oneshot::Sender<Result<(), RpcCmdError>>>,
+}
+
+impl Drop for CommandAuthRetry {
+    fn drop(&mut self) {
+        if let Some(tx) = self.reply.take() {
+            let _ = tx.send(Err(RpcCmdError::Communication));
+        }
+    }
 }
 
 #[derive(Default)]
@@ -416,6 +497,8 @@ struct PendingPolls {
     diagnostic_retry_deadline: Option<Instant>,
     covers: Vec<PendingCoverPoll>,
     cover_retries: Vec<CoverAuthRetry>,
+    commands: Vec<PendingCommand>,
+    command_retries: Vec<CommandAuthRetry>,
 }
 
 impl PendingPolls {
@@ -430,6 +513,12 @@ impl PendingPolls {
         for cr in &self.cover_retries {
             min = Some(min.map_or(cr.deadline, |m| m.min(cr.deadline)));
         }
+        for cmd in &self.commands {
+            min = Some(min.map_or(cmd.deadline, |m| m.min(cmd.deadline)));
+        }
+        for cr in &self.command_retries {
+            min = Some(min.map_or(cr.deadline, |m| m.min(cr.deadline)));
+        }
         min
     }
 
@@ -438,10 +527,20 @@ impl PendingPolls {
         self.diagnostic_retry_deadline = None;
         self.covers.clear();
         self.cover_retries.clear();
+        self.commands.clear();
+        self.command_retries.clear();
     }
 
     fn has_diagnostic(&self) -> bool {
         self.diagnostic.is_some() || self.diagnostic_retry_deadline.is_some()
+    }
+
+    fn has_commands(&self) -> bool {
+        !self.commands.is_empty() || !self.command_retries.is_empty()
+    }
+
+    fn command_count(&self) -> usize {
+        self.commands.len() + self.command_retries.len()
     }
 
     fn has_cover(&self, cover_id: u32) -> bool {
@@ -456,14 +555,34 @@ impl PendingPolls {
         self.cover_retries.retain(|r| r.cover_id != cover_id);
     }
 
-    /// Drop in-flight polls for covers that are no longer moving (e.g., stopped
-    /// by a push notification) so delayed poll replies cannot roll back state.
-    fn retain_moving_covers(&mut self, moving: &[u32]) {
-        self.covers.retain(|p| moving.contains(&p.cover_id));
-        self.cover_retries.retain(|r| moving.contains(&r.cover_id));
+    /// Zero-allocation invalidation of in-flight cover polls whose cover
+    /// stopped moving or changed direction (`opening` <-> `closing`).
+    fn reconcile_covers(&mut self, status: &Map<String, Value>) {
+        self.covers.retain(|cp| {
+            status
+                .get(cp.key.as_str())
+                .and_then(|c| c.get("state"))
+                .and_then(Value::as_str)
+                == Some(cp.expected_state.as_str())
+        });
+        self.cover_retries.retain(|cr| {
+            status
+                .get(cr.key.as_str())
+                .and_then(|c| c.get("state"))
+                .and_then(Value::as_str)
+                == Some(cr.expected_state.as_str())
+        });
     }
 
-    fn expire(&mut self, cfg: &Config, status: &Map<String, Value>, entities: &DeviceEntities) {
+    /// Expire timed-out diagnostic polls, cover polls, and foreground commands.
+    /// Returns `true` if a foreground command timed out (requiring reconnect).
+    fn expire(
+        &mut self,
+        cfg: &Config,
+        status: &Map<String, Value>,
+        entities: &DeviceEntities,
+        next_poll: &mut Instant,
+    ) -> bool {
         let now = Instant::now();
         let mut diagnostic_expired = false;
         if self.diagnostic.as_ref().is_some_and(|p| now >= p.deadline) {
@@ -477,16 +596,18 @@ impl PendingPolls {
         if diagnostic_expired {
             // Isolate a slow poll reply timeout to polling-backed sensors
             // (distinct from a heartbeat/transport failure) while keeping
-            // the push session alive, matching HA's polling coordinator.
+            // the push session alive, and schedule the next 60 s refresh AFTER
+            // this refresh finishes/fails (matching HA's update coordinator).
             tracing::debug!("shelly {}: polling Shelly.GetStatus timed out", cfg.title);
             entities.write_polling(status, false);
+            *next_poll = now + RPC_SENSORS_POLLING_INTERVAL;
         }
         self.covers.retain(|cp| {
             if now >= cp.deadline {
                 tracing::debug!(
-                    "shelly {}: Cover.GetStatus timed out for cover:{}",
+                    "shelly {}: Cover.GetStatus timed out for {}",
                     cfg.title,
-                    cp.cover_id
+                    cp.key
                 );
                 false
             } else {
@@ -494,6 +615,27 @@ impl PendingPolls {
             }
         });
         self.cover_retries.retain(|cr| now < cr.deadline);
+
+        let mut command_timed_out = false;
+        self.commands.retain(|cmd| {
+            if now >= cmd.deadline {
+                tracing::debug!("shelly {}: RPC {} timed out", cfg.title, cmd.method);
+                command_timed_out = true;
+                false
+            } else {
+                true
+            }
+        });
+        self.command_retries.retain(|cr| {
+            if now >= cr.deadline {
+                tracing::debug!("shelly {}: RPC {} timed out", cfg.title, cr.method);
+                command_timed_out = true;
+                false
+            } else {
+                true
+            }
+        });
+        command_timed_out
     }
 }
 
@@ -564,7 +706,7 @@ fn handle_cover_poll_response(
 ) -> Result<Option<CoverAuthRetry>, RpcError> {
     match rpc::decode_response_with_auth(auth, frame, "Cover.GetStatus", !poll.retried_auth) {
         ResponseAction::Ok(Value::Object(cs)) => {
-            let key = format!("cover:{}", poll.cover_id);
+            let key = poll.key.to_string();
             rpc::merge_component(status, &key, cs)?;
             entities.write_changed_push(status, std::slice::from_ref(&key));
             Ok(None)
@@ -574,6 +716,8 @@ fn handle_cover_poll_response(
             if Instant::now() < poll.deadline {
                 Ok(Some(CoverAuthRetry {
                     cover_id: poll.cover_id,
+                    key: poll.key,
+                    expected_state: poll.expected_state,
                     deadline: poll.deadline,
                 }))
             } else {
@@ -584,29 +728,45 @@ fn handle_cover_poll_response(
     }
 }
 
-struct SessionHandler<'a> {
-    cfg: &'a Config,
-    status: &'a mut Map<String, Value>,
-    entities: &'a mut DeviceEntities,
-    reload_deadline: &'a mut Option<Instant>,
-    changed_keys: &'a mut Vec<String>,
-    pending: &'a mut PendingPolls,
-}
-
-/// Read a cover's current motion state (`"opening"`, `"closing"`, `"stopped"`, etc.).
-fn cover_state_str(status: &Map<String, Value>, cover_id: u32) -> Option<String> {
-    let key = format!("cover:{cover_id}");
-    status
-        .get(&key)
-        .and_then(|c| c.get("state"))
-        .and_then(Value::as_str)
-        .map(str::to_owned)
+/// Process a response frame belonging to an in-flight pipelined foreground command.
+fn handle_command_response(
+    auth: &mut Option<rpc::AuthData>,
+    mut cmd: PendingCommand,
+    frame: Map<String, Value>,
+) -> Result<Option<CommandAuthRetry>, RpcError> {
+    match rpc::decode_response_with_auth(auth, frame, &cmd.method, !cmd.retried_auth) {
+        ResponseAction::Ok(_) => {
+            if let Some(tx) = cmd.reply.take() {
+                let _ = tx.send(Ok(()));
+            }
+            Ok(None)
+        }
+        ResponseAction::RetryAuth => {
+            if Instant::now() >= cmd.deadline {
+                return Err(RpcError::Timeout {
+                    method: std::mem::take(&mut cmd.method),
+                });
+            }
+            Ok(Some(CommandAuthRetry {
+                method: std::mem::take(&mut cmd.method),
+                params: cmd.params.take(),
+                deadline: cmd.deadline,
+                reply: cmd.reply.take(),
+            }))
+        }
+        ResponseAction::Error(RpcError::Call { .. }) => {
+            if let Some(tx) = cmd.reply.take() {
+                let _ = tx.send(Err(RpcCmdError::Rpc));
+            }
+            Ok(None)
+        }
+        ResponseAction::Error(err) => Err(err),
+    }
 }
 
 /// Apply one push notification immediately in receive order, and invalidate any
 /// in-flight `Cover.GetStatus` polls whose cover stopped moving or changed
-/// direction (e.g. `opening` -> `stopped` or `opening` -> `closing`) so a
-/// delayed poll reply arriving later cannot overwrite newer motion.
+/// direction — without allocating on unrelated push or event frames.
 fn apply_notification_with_pending(
     status: &mut Map<String, Value>,
     entities: &mut DeviceEntities,
@@ -615,103 +775,47 @@ fn apply_notification_with_pending(
     pending: &mut PendingPolls,
     notif: Notification,
 ) -> Result<(), RpcError> {
-    // Snapshot pre-notification states only when a cover poll is in flight
-    // (empty vec -> zero allocation on the common idle/non-moving path).
-    let prev_cover_states: Vec<(u32, Option<String>)> =
-        if pending.covers.is_empty() && pending.cover_retries.is_empty() {
-            Vec::new()
-        } else {
-            let mut ids: Vec<u32> = pending
-                .covers
-                .iter()
-                .map(|p| p.cover_id)
-                .chain(pending.cover_retries.iter().map(|r| r.cover_id))
-                .collect();
-            ids.sort_unstable();
-            ids.dedup();
-            ids.into_iter()
-                .map(|cid| (cid, cover_state_str(status, cid)))
-                .collect()
-        };
+    let check_covers = !pending.covers.is_empty() || !pending.cover_retries.is_empty();
+    let is_event = matches!(notif, Notification::Event(_));
+    let is_full = matches!(notif, Notification::FullStatus(_));
 
     apply_notification(status, entities, reload_deadline, changed_keys, notif)?;
 
-    if !prev_cover_states.is_empty() {
-        let moving = entities.moving_cover_ids();
-        pending.retain_moving_covers(&moving);
-        for (cid, prev_state) in prev_cover_states {
-            if cover_state_str(status, cid) != prev_state {
-                pending.invalidate_cover(cid);
-            }
-        }
+    if check_covers
+        && !is_event
+        && (is_full || changed_keys.iter().any(|k| k.starts_with("cover:")))
+    {
+        pending.reconcile_covers(status);
     }
     Ok(())
 }
 
-impl rpc::InterleavedHandler for SessionHandler<'_> {
+/// Minimal `InterleavedHandler` used only during the 3-RPC `reload_snapshot`
+/// sequence (all normal session RPCs are pipelined directly in `run_session`).
+struct ReloadHandler<'a> {
+    status: &'a mut Map<String, Value>,
+    entities: &'a mut DeviceEntities,
+    reload_deadline: &'a mut Option<Instant>,
+    changed_keys: &'a mut Vec<String>,
+}
+
+impl rpc::InterleavedHandler for ReloadHandler<'_> {
     fn on_notification(&mut self, notif: Notification) -> Result<(), RpcError> {
-        apply_notification_with_pending(
+        apply_notification(
             self.status,
             self.entities,
             self.reload_deadline,
             self.changed_keys,
-            self.pending,
             notif,
         )
     }
 
     fn on_other_response(
         &mut self,
-        auth: &mut Option<rpc::AuthData>,
-        frame: Map<String, Value>,
+        _auth: &mut Option<rpc::AuthData>,
+        _frame: Map<String, Value>,
     ) -> Result<(), RpcError> {
-        self.pending.expire(self.cfg, self.status, self.entities);
-        let Some(frame_id) = frame.get("id").and_then(Value::as_u64) else {
-            return Ok(());
-        };
-        if self
-            .pending
-            .diagnostic
-            .as_ref()
-            .is_some_and(|p| p.id == frame_id)
-        {
-            let poll = self.pending.diagnostic.take().unwrap();
-            return match handle_poll_response(
-                self.cfg,
-                auth,
-                self.status,
-                self.entities,
-                poll,
-                frame,
-            ) {
-                PollOutcome::Done => Ok(()),
-                PollOutcome::RetryAuth(deadline) => {
-                    self.pending.diagnostic_retry_deadline = Some(deadline);
-                    Ok(())
-                }
-                PollOutcome::Error(err) => Err(err),
-            };
-        }
-        if let Some(idx) = self.pending.covers.iter().position(|p| p.id == frame_id) {
-            let poll = self.pending.covers.swap_remove(idx);
-            if !self.entities.moving_cover_ids().contains(&poll.cover_id) {
-                return Ok(());
-            }
-            if let Some(retry) =
-                handle_cover_poll_response(auth, self.status, self.entities, poll, frame)?
-            {
-                self.pending.cover_retries.push(retry);
-            }
-        }
         Ok(())
-    }
-
-    fn pending_deadline(&self) -> Option<Instant> {
-        self.pending.earliest_deadline()
-    }
-
-    fn on_pending_timeout(&mut self) {
-        self.pending.expire(self.cfg, self.status, self.entities);
     }
 }
 
@@ -733,14 +837,16 @@ async fn run_session(
     let mut cover_next_due: Vec<(u32, Instant)> = Vec::new();
     // Covers already moving in the initial snapshot just received fresh status
     // from `Shelly.GetStatus`, so they wait one interval; covers that start
-    // moving during the live session poll `Cover.GetStatus` immediately,
-    // matching HA's `ShellyRpcCover._update_callback` -> `update_position`.
-    let mut known_moving_covers: Vec<u32> = entities.moving_cover_ids();
+    // moving (or reverse direction) during the live session poll
+    // `Cover.GetStatus` immediately, matching HA's `cover.py::update_position`.
+    let mut known_moving_covers: Vec<(u32, CoverMotion)> = current_moving_covers(entities, status);
     let mut changed_keys: Vec<String> = Vec::new();
 
     loop {
-        // Expire any pending poll or queued retry whose original deadline elapsed.
-        pending.expire(cfg, status, entities);
+        // Expire any pending poll, command, or queued retry whose original deadline elapsed.
+        if pending.expire(cfg, status, entities, &mut next_poll) {
+            return false;
+        }
 
         // Send a 401 Digest auth retry for a pipelined diagnostic poll,
         // preserving its original 45-second deadline.
@@ -748,11 +854,13 @@ async fn run_session(
             let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
                 tracing::debug!("shelly {}: polling Shelly.GetStatus timed out", cfg.title);
                 entities.write_polling(status, false);
+                next_poll = Instant::now() + RPC_SENSORS_POLLING_INTERVAL;
                 continue;
             };
             if remaining.is_zero() {
                 tracing::debug!("shelly {}: polling Shelly.GetStatus timed out", cfg.title);
                 entities.write_polling(status, false);
+                next_poll = Instant::now() + RPC_SENSORS_POLLING_INTERVAL;
                 continue;
             }
             match client
@@ -797,6 +905,8 @@ async fn run_session(
                     pending.covers.push(PendingCoverPoll {
                         id,
                         cover_id: retry.cover_id,
+                        key: retry.key,
+                        expected_state: retry.expected_state,
                         deadline: retry.deadline,
                         retried_auth: true,
                     });
@@ -805,21 +915,55 @@ async fn run_session(
             }
         }
 
-        // Reconcile per-cover poll schedules: newly-moving covers poll
-        // immediately (matching HA `cover.py::update_position`), covers whose
-        // previous poll completed or timed out wait a full
+        // Send any 401 Digest auth retries for pipelined foreground commands,
+        // preserving each command's original 10-second deadline.
+        while let Some(mut retry) = pending.command_retries.pop() {
+            let Some(remaining) = retry.deadline.checked_duration_since(Instant::now()) else {
+                return false;
+            };
+            if remaining.is_zero() {
+                return false;
+            }
+            match client
+                .send_request(
+                    &retry.method,
+                    retry.params.clone(),
+                    remaining,
+                    pong_deadline,
+                )
+                .await
+            {
+                Ok(id) => {
+                    pending.commands.push(PendingCommand {
+                        id,
+                        method: std::mem::take(&mut retry.method),
+                        params: retry.params.take(),
+                        deadline: retry.deadline,
+                        retried_auth: true,
+                        reply: retry.reply.take(),
+                    });
+                }
+                Err(_) => return false,
+            }
+        }
+
+        // Reconcile per-cover poll schedules: newly-moving (or newly-reversed)
+        // covers poll immediately (matching HA `cover.py::update_position`),
+        // covers whose previous poll completed or timed out wait a full
         // RPC_COVER_UPDATE_INTERVAL (1 s), and the timer stays completely
         // unarmed while every moving cover has an in-flight poll.
-        let moving_covers = entities.moving_cover_ids();
-        pending.retain_moving_covers(&moving_covers);
-        known_moving_covers.retain(|cid| moving_covers.contains(cid));
-        cover_next_due.retain(|(cid, _)| moving_covers.contains(cid) && !pending.has_cover(*cid));
-        for &cid in &moving_covers {
+        let moving_covers = current_moving_covers(entities, status);
+        pending.reconcile_covers(status);
+        known_moving_covers.retain(|entry| moving_covers.contains(entry));
+        cover_next_due.retain(|(cid, _)| {
+            moving_covers.iter().any(|(id, _)| id == cid) && !pending.has_cover(*cid)
+        });
+        for &(cid, motion) in &moving_covers {
             if !pending.has_cover(cid) && !cover_next_due.iter().any(|(id, _)| *id == cid) {
-                let due = if known_moving_covers.contains(&cid) {
+                let due = if known_moving_covers.contains(&(cid, motion)) {
                     Instant::now() + RPC_COVER_UPDATE_INTERVAL
                 } else {
-                    known_moving_covers.push(cid);
+                    known_moving_covers.push((cid, motion));
                     Instant::now()
                 };
                 cover_next_due.push((cid, due));
@@ -831,11 +975,12 @@ async fn run_session(
 
         let awaiting_pong = pong_deadline.is_some();
         let pong_at = pong_deadline.unwrap_or(next_ping);
-        let has_reload = reload_deadline.is_some();
+        let has_reload = reload_deadline.is_some() && !pending.has_commands();
         let reload_at = reload_deadline.unwrap_or(next_ping);
         let earliest_pending = pending.earliest_deadline();
         let has_pending_deadline = earliest_pending.is_some();
         let pending_timeout_at = earliest_pending.unwrap_or(next_ping);
+        let can_accept_cmd = pending.command_count() < COMMAND_QUEUE;
 
         tokio::select! {
             ev = client.next_event() => {
@@ -864,22 +1009,64 @@ async fn run_session(
                     Ok(WsEvent::Response(frame)) => {
                         pong_deadline = None;
                         next_ping = Instant::now() + WS_HEARTBEAT;
-                        let mut handler = SessionHandler {
-                            cfg,
-                            status,
-                            entities,
-                            reload_deadline: &mut reload_deadline,
-                            changed_keys: &mut changed_keys,
-                            pending: &mut pending,
+                        if pending.expire(cfg, status, entities, &mut next_poll) {
+                            return false;
+                        }
+                        let Some(frame_id) = frame.get("id").and_then(Value::as_u64) else {
+                            continue;
                         };
-                        match rpc::InterleavedHandler::on_other_response(
-                            &mut handler,
-                            client.auth_mut(),
-                            frame,
-                        ) {
-                            Ok(()) => {}
-                            Err(RpcError::InvalidAuth) => return true,
-                            Err(_) => return false,
+                        if pending.diagnostic.as_ref().is_some_and(|p| p.id == frame_id) {
+                            let poll = pending.diagnostic.take().unwrap();
+                            match handle_poll_response(
+                                cfg,
+                                client.auth_mut(),
+                                status,
+                                entities,
+                                poll,
+                                frame,
+                            ) {
+                                PollOutcome::Done => {
+                                    // Schedule the next 60 s refresh AFTER this
+                                    // refresh completes/fails, matching HA.
+                                    next_poll = Instant::now() + RPC_SENSORS_POLLING_INTERVAL;
+                                }
+                                PollOutcome::RetryAuth(deadline) => {
+                                    pending.diagnostic_retry_deadline = Some(deadline);
+                                }
+                                PollOutcome::Error(RpcError::InvalidAuth) => return true,
+                                PollOutcome::Error(_) => return false,
+                            }
+                        } else if let Some(idx) =
+                            pending.covers.iter().position(|p| p.id == frame_id)
+                        {
+                            let poll = pending.covers.swap_remove(idx);
+                            if cover_motion_in_status(status, poll.key.as_str())
+                                != Some(poll.expected_state)
+                            {
+                                continue;
+                            }
+                            match handle_cover_poll_response(
+                                client.auth_mut(),
+                                status,
+                                entities,
+                                poll,
+                                frame,
+                            ) {
+                                Ok(Some(retry)) => pending.cover_retries.push(retry),
+                                Ok(None) => {}
+                                Err(RpcError::InvalidAuth) => return true,
+                                Err(_) => return false,
+                            }
+                        } else if let Some(idx) =
+                            pending.commands.iter().position(|c| c.id == frame_id)
+                        {
+                            let cmd = pending.commands.swap_remove(idx);
+                            match handle_command_response(client.auth_mut(), cmd, frame) {
+                                Ok(Some(retry)) => pending.command_retries.push(retry),
+                                Ok(None) => {}
+                                Err(RpcError::InvalidAuth) => return true,
+                                Err(_) => return false,
+                            }
                         }
                     }
                     Err(err) => {
@@ -888,7 +1075,7 @@ async fn run_session(
                     }
                 }
             }
-            Some(cmd) = cmd_rx.recv() => {
+            Some(cmd) = cmd_rx.recv(), if can_accept_cmd => {
                 // Any Cover.* movement command supersedes earlier in-flight
                 // Cover.GetStatus polls for that cover so a delayed poll reply
                 // cannot roll back the newer state (e.g., after Cover.Stop).
@@ -903,34 +1090,28 @@ async fn run_session(
                     pending.invalidate_cover(cid);
                     cover_next_due.retain(|(id, _)| *id != cid);
                 }
-                let mut handler = SessionHandler {
-                    cfg,
-                    status,
-                    entities,
-                    reload_deadline: &mut reload_deadline,
-                    changed_keys: &mut changed_keys,
-                    pending: &mut pending,
-                };
-                let res = client
-                    .call_with(
+                // Pipeline foreground commands without blocking the event loop
+                // so cover movement notifications, keepalives, and concurrent
+                // commands continue running immediately while awaiting replies.
+                let deadline = Instant::now() + DEVICE_IO_TIMEOUT;
+                match client
+                    .send_request(
                         &cmd.method,
-                        cmd.params,
+                        cmd.params.clone(),
                         DEVICE_IO_TIMEOUT,
-                        &mut pong_deadline,
-                        &mut next_ping,
-                        &mut handler,
+                        pong_deadline,
                     )
-                    .await;
-                match res {
-                    Ok(_) => {
-                        let _ = cmd.reply.send(Ok(()));
-                    }
-                    Err(RpcError::InvalidAuth) => {
-                        let _ = cmd.reply.send(Err(RpcCmdError::Communication));
-                        return true;
-                    }
-                    Err(RpcError::Call { .. }) => {
-                        let _ = cmd.reply.send(Err(RpcCmdError::Rpc));
+                    .await
+                {
+                    Ok(id) => {
+                        pending.commands.push(PendingCommand {
+                            id,
+                            method: cmd.method,
+                            params: cmd.params,
+                            deadline,
+                            retried_auth: false,
+                            reply: Some(cmd.reply),
+                        });
                     }
                     Err(_) => {
                         let _ = cmd.reply.send(Err(RpcCmdError::Communication));
@@ -950,10 +1131,8 @@ async fn run_session(
                 return false;
             }
             () = tokio::time::sleep_until(next_poll), if poll_enabled && !pending.has_diagnostic() => {
-                next_poll = Instant::now() + RPC_SENSORS_POLLING_INTERVAL;
-                // Send the diagnostic poll without blocking the event loop so
-                // device controls (`cmd_rx`) execute immediately even if the
-                // poll reply is slow or never arrives.
+                // Send the diagnostic poll without blocking the event loop;
+                // `next_poll` is re-armed when this poll completes or times out.
                 match client
                     .send_request("Shelly.GetStatus", None, DEVICE_IO_TIMEOUT, pong_deadline)
                     .await
@@ -969,7 +1148,9 @@ async fn run_session(
                 }
             }
             () = tokio::time::sleep_until(pending_timeout_at), if has_pending_deadline => {
-                pending.expire(cfg, status, entities);
+                if pending.expire(cfg, status, entities, &mut next_poll) {
+                    return false;
+                }
             }
             () = tokio::time::sleep_until(cover_due_at), if has_cover_due => {
                 let now = Instant::now();
@@ -989,6 +1170,10 @@ async fn run_session(
                     if pending.has_cover(cover_id) {
                         continue;
                     }
+                    let key = smol_str::format_smolstr!("cover:{cover_id}");
+                    let Some(expected_state) = cover_motion_in_status(status, key.as_str()) else {
+                        continue;
+                    };
                     match client
                         .send_request(
                             "Cover.GetStatus",
@@ -1002,6 +1187,8 @@ async fn run_session(
                             pending.covers.push(PendingCoverPoll {
                                 id,
                                 cover_id,
+                                key,
+                                expected_state,
                                 deadline: Instant::now() + DEVICE_IO_TIMEOUT,
                                 retried_auth: false,
                             });
@@ -1015,20 +1202,18 @@ async fn run_session(
                 pending.clear();
                 cover_next_due.clear();
                 tracing::info!("shelly {}: reloading device configuration after config_changed", cfg.title);
-                let mut handler = SessionHandler {
-                    cfg,
+                let mut handler = ReloadHandler {
                     status,
                     entities,
                     reload_deadline: &mut reload_deadline,
                     changed_keys: &mut changed_keys,
-                    pending: &mut pending,
                 };
                 match reload_snapshot(client, &mut pong_deadline, &mut next_ping, &mut handler).await
                 {
                     Ok(snap) => {
                         entities.on_connect(&cfg.host, cfg.port, &snap);
                         *status = snap.status;
-                        known_moving_covers = entities.moving_cover_ids();
+                        known_moving_covers = current_moving_covers(entities, status);
                         poll_enabled = !cfg.pref_disable_polling && entities.has_polling_sensors();
                         next_poll = Instant::now() + RPC_SENSORS_POLLING_INTERVAL;
                     }
@@ -1044,7 +1229,7 @@ async fn reload_snapshot(
     client: &mut WsRpc,
     pong_deadline: &mut Option<Instant>,
     next_ping: &mut Instant,
-    handler: &mut SessionHandler<'_>,
+    handler: &mut ReloadHandler<'_>,
 ) -> Result<InitSnapshot, RpcError> {
     let Value::Object(info) = client
         .call_with(
@@ -1087,7 +1272,7 @@ async fn reload_snapshot(
     else {
         return Err(RpcError::Connect("GetStatus did not return object".into()));
     };
-    rpc::validate_status_bounds(&fresh_status)?;
+    rpc::validate_init_snapshot(&config, &fresh_status)?;
     Ok(InitSnapshot {
         info,
         config,
