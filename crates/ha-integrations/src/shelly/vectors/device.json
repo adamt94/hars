@@ -2080,7 +2080,17 @@
     "id": 0,
     "output": true,
     "brightness": 80,
-    "ct": 4000
+    "ct": 4000,
+    "apower": 9.5,
+    "voltage": 24.0,
+    "current": 0.4,
+    "aenergy": {
+     "total": 250.0
+    },
+    "temperature": {
+     "tC": 33.5,
+     "tF": 92.3
+    }
    },
    "rgb:0": {
     "id": 0,
@@ -2090,7 +2100,17 @@
      255,
      128,
      0
-    ]
+    ],
+    "apower": 14.2,
+    "voltage": 24.1,
+    "current": 0.59,
+    "aenergy": {
+     "total": 310.0
+    },
+    "temperature": {
+     "tC": 34.0,
+     "tF": 93.2
+    }
    },
    "rgbw:0": {
     "id": 0,
@@ -2101,7 +2121,17 @@
      20,
      30
     ],
-    "white": 200
+    "white": 200,
+    "apower": 18.6,
+    "voltage": 24.2,
+    "current": 0.77,
+    "aenergy": {
+     "total": 420.0
+    },
+    "temperature": {
+     "tC": 35.2,
+     "tF": 95.4
+    }
    },
    "rgbcct:0": {
     "id": 0,
@@ -2411,6 +2441,82 @@
      "options": {}
     },
     {
+     "entity_id": "sensor.accent_rgb_current",
+     "unique_id": "AA11BB22CC04-rgb:0-current_rgb",
+     "device": "AA11BB22CC04-rgb:0",
+     "original_name": "Current",
+     "original_device_class": "current",
+     "entity_category": null,
+     "unit_of_measurement": "A",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.accent_rgb_energy",
+     "unique_id": "AA11BB22CC04-rgb:0-energy_rgb",
+     "device": "AA11BB22CC04-rgb:0",
+     "original_name": "Energy",
+     "original_device_class": "energy",
+     "entity_category": null,
+     "unit_of_measurement": "kWh",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor.private": {
+       "suggested_unit_of_measurement": "kWh"
+      },
+      "sensor": {
+       "suggested_display_precision": 2
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.accent_rgb_power",
+     "unique_id": "AA11BB22CC04-rgb:0-power_rgb",
+     "device": "AA11BB22CC04-rgb:0",
+     "original_name": "Power",
+     "original_device_class": "power",
+     "entity_category": null,
+     "unit_of_measurement": "W",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor": {
+       "suggested_display_precision": 0
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.accent_rgb_temperature",
+     "unique_id": "AA11BB22CC04-rgb:0-temperature_rgb",
+     "device": "AA11BB22CC04-rgb:0",
+     "original_name": "Temperature",
+     "original_device_class": "temperature",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": "°C",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.accent_rgb_voltage",
+     "unique_id": "AA11BB22CC04-rgb:0-voltage_rgb",
+     "device": "AA11BB22CC04-rgb:0",
+     "original_name": "Voltage",
+     "original_device_class": "voltage",
+     "entity_category": null,
+     "unit_of_measurement": "V",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
      "entity_id": "sensor.desk_dimmer_current",
      "unique_id": "AA11BB22CC04-light:0-current_light",
      "device": "AA11BB22CC04-light:0",
@@ -2477,6 +2583,158 @@
      "entity_id": "sensor.desk_dimmer_voltage",
      "unique_id": "AA11BB22CC04-light:0-voltage_light",
      "device": "AA11BB22CC04-light:0",
+     "original_name": "Voltage",
+     "original_device_class": "voltage",
+     "entity_category": null,
+     "unit_of_measurement": "V",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.overhead_cct_current",
+     "unique_id": "AA11BB22CC04-cct:0-current_cct",
+     "device": "AA11BB22CC04-cct:0",
+     "original_name": "Current",
+     "original_device_class": "current",
+     "entity_category": null,
+     "unit_of_measurement": "A",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.overhead_cct_energy",
+     "unique_id": "AA11BB22CC04-cct:0-energy_cct",
+     "device": "AA11BB22CC04-cct:0",
+     "original_name": "Energy",
+     "original_device_class": "energy",
+     "entity_category": null,
+     "unit_of_measurement": "kWh",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor.private": {
+       "suggested_unit_of_measurement": "kWh"
+      },
+      "sensor": {
+       "suggested_display_precision": 2
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.overhead_cct_power",
+     "unique_id": "AA11BB22CC04-cct:0-power_cct",
+     "device": "AA11BB22CC04-cct:0",
+     "original_name": "Power",
+     "original_device_class": "power",
+     "entity_category": null,
+     "unit_of_measurement": "W",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor": {
+       "suggested_display_precision": 0
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.overhead_cct_temperature",
+     "unique_id": "AA11BB22CC04-cct:0-temperature_cct",
+     "device": "AA11BB22CC04-cct:0",
+     "original_name": "Temperature",
+     "original_device_class": "temperature",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": "°C",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.overhead_cct_voltage",
+     "unique_id": "AA11BB22CC04-cct:0-voltage_cct",
+     "device": "AA11BB22CC04-cct:0",
+     "original_name": "Voltage",
+     "original_device_class": "voltage",
+     "entity_category": null,
+     "unit_of_measurement": "V",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.strip_rgbw_current",
+     "unique_id": "AA11BB22CC04-rgbw:0-current_rgbw",
+     "device": "AA11BB22CC04-rgbw:0",
+     "original_name": "Current",
+     "original_device_class": "current",
+     "entity_category": null,
+     "unit_of_measurement": "A",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.strip_rgbw_energy",
+     "unique_id": "AA11BB22CC04-rgbw:0-energy_rgbw",
+     "device": "AA11BB22CC04-rgbw:0",
+     "original_name": "Energy",
+     "original_device_class": "energy",
+     "entity_category": null,
+     "unit_of_measurement": "kWh",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor.private": {
+       "suggested_unit_of_measurement": "kWh"
+      },
+      "sensor": {
+       "suggested_display_precision": 2
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.strip_rgbw_power",
+     "unique_id": "AA11BB22CC04-rgbw:0-power_rgbw",
+     "device": "AA11BB22CC04-rgbw:0",
+     "original_name": "Power",
+     "original_device_class": "power",
+     "entity_category": null,
+     "unit_of_measurement": "W",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor": {
+       "suggested_display_precision": 0
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.strip_rgbw_temperature",
+     "unique_id": "AA11BB22CC04-rgbw:0-temperature_rgbw",
+     "device": "AA11BB22CC04-rgbw:0",
+     "original_name": "Temperature",
+     "original_device_class": "temperature",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": "°C",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.strip_rgbw_voltage",
+     "unique_id": "AA11BB22CC04-rgbw:0-voltage_rgbw",
+     "device": "AA11BB22CC04-rgbw:0",
      "original_name": "Voltage",
      "original_device_class": "voltage",
      "entity_category": null,
@@ -2823,6 +3081,24 @@
      "supported_features": 32
     }
    },
+   "sensor.accent_rgb_energy": {
+    "state": "0.31",
+    "attributes": {
+     "state_class": "total_increasing",
+     "unit_of_measurement": "kWh",
+     "device_class": "energy",
+     "friendly_name": "Accent RGB Energy"
+    }
+   },
+   "sensor.accent_rgb_power": {
+    "state": "14.2",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "W",
+     "device_class": "power",
+     "friendly_name": "Accent RGB Power"
+    }
+   },
    "sensor.desk_dimmer_energy": {
     "state": "0.1",
     "attributes": {
@@ -2839,6 +3115,42 @@
      "unit_of_measurement": "W",
      "device_class": "power",
      "friendly_name": "Desk Dimmer Power"
+    }
+   },
+   "sensor.overhead_cct_energy": {
+    "state": "0.25",
+    "attributes": {
+     "state_class": "total_increasing",
+     "unit_of_measurement": "kWh",
+     "device_class": "energy",
+     "friendly_name": "Overhead CCT Energy"
+    }
+   },
+   "sensor.overhead_cct_power": {
+    "state": "9.5",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "W",
+     "device_class": "power",
+     "friendly_name": "Overhead CCT Power"
+    }
+   },
+   "sensor.strip_rgbw_energy": {
+    "state": "0.42",
+    "attributes": {
+     "state_class": "total_increasing",
+     "unit_of_measurement": "kWh",
+     "device_class": "energy",
+     "friendly_name": "Strip RGBW Energy"
+    }
+   },
+   "sensor.strip_rgbw_power": {
+    "state": "18.6",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "W",
+     "device_class": "power",
+     "friendly_name": "Strip RGBW Power"
     }
    },
    "sensor.studio_light_battery": {

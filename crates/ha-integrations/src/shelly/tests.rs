@@ -4469,6 +4469,75 @@ async fn diagnostic_poll_cover_direction_change_reconciles_without_duplicate() {
         "no duplicate Cover.GetStatus may fire immediately after the reconciled closing poll"
     );
 
+    // Transition 2 (closing -> closed via diagnostic Shelly.GetStatus):
+    // Displayed cover state must update to `closed` (not remain stuck `closing`)
+    // and cover polling must stop.
+    {
+        let mut s = fake.state.lock();
+        s.status["cover:0"]["state"] = json!("closed");
+        s.status["cover:0"]["current_pos"] = json!(0);
+        s.status["wifi"]["rssi"] = json!(-62);
+    }
+    // Let the next 55 s keepalive pong complete, then trigger the 60 s diagnostic poll.
+    tokio::time::advance(Duration::from_secs(55)).await;
+    for _ in 0..100 {
+        if fake.state.lock().pong_sent_count >= 2 {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    fake.take_rpcs();
+    tokio::time::advance(Duration::from_secs(6)).await;
+    wait_state_eq(&hass, &rssi_eid, "-62").await;
+    wait_state_eq(&hass, "cover.blinds", "closed").await;
+    fake.take_rpcs();
+    tokio::time::advance(Duration::from_secs(2)).await;
+    for _ in 0..30 {
+        tokio::task::yield_now().await;
+    }
+    assert!(
+        fake.take_rpcs().is_empty(),
+        "cover polling must stop once diagnostic poll reports closed"
+    );
+
+    // Transition 3 (closed -> opening via diagnostic Shelly.GetStatus):
+    // Displayed cover state must update to `opening` AND immediately trigger Cover.GetStatus.
+    {
+        let mut s = fake.state.lock();
+        s.status["cover:0"]["state"] = json!("opening");
+        s.status["cover:0"]["current_pos"] = json!(15);
+        s.status["wifi"]["rssi"] = json!(-63);
+    }
+    tokio::time::advance(Duration::from_secs(53)).await;
+    for _ in 0..100 {
+        if fake.state.lock().pong_sent_count >= 3 {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    fake.take_rpcs();
+    tokio::time::advance(Duration::from_secs(6)).await;
+    wait_state_eq(&hass, &rssi_eid, "-63").await;
+    wait_state_eq(&hass, "cover.blinds", "opening").await;
+    for _ in 0..50 {
+        if fake
+            .state
+            .lock()
+            .received_rpcs
+            .iter()
+            .any(|r| r["method"] == "Cover.GetStatus")
+        {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    assert!(
+        fake.take_rpcs()
+            .iter()
+            .any(|r| r["method"] == "Cover.GetStatus"),
+        "diagnostic poll transitioning closed -> opening must start Cover.GetStatus polling"
+    );
+
     task.abort();
     let _ = task.await;
 }
@@ -4504,6 +4573,53 @@ async fn live_wakeup_period_on_startup_is_rejected_with_setup_error() {
             .is_none(),
         "rejected sleeping device must not register entities"
     );
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn partial_reload_omitting_relay_marks_active_overtemp_unavailable() {
+    let (info, config, mut status) = sample_plus_1pm_maps();
+    status["switch:0"]["errors"] = json!(["overtemp"]);
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-ovtemp-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
+    let entry = make_test_entry("e-ovtemp", "Lab Plug", "AA11BB22CC44", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-ovtemp");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+    let overtemp_eid = registry
+        .entity_by_unique_id("binary_sensor", DOMAIN, "AA11BB22CC44-switch:0-overtemp")
+        .expect("overtemp binary sensor should be registered")
+        .entity_id
+        .clone();
+    wait_state_eq(&hass, &overtemp_eid, "on").await;
+
+    // Partial reload omits `switch:0` from `status` while keeping `switch:0` in `config`
+    // and `sys` in `status`. The active overtemp sensor MUST become `unavailable`
+    // (never falsely cleared to `off`) and remain subscribed for subsequent pushes.
+    fake.state.lock().status.remove("switch:0");
+    fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
+    tokio::time::advance(Duration::from_millis(50)).await;
+    for _ in 0..20 {
+        tokio::task::yield_now().await;
+    }
+    tokio::time::advance(Duration::from_secs(61)).await;
+    wait_state_eq(&hass, &overtemp_eid, "unavailable").await;
+
+    // Subsequent NotifyStatus restores switch:0 with active overtemp -> returns to `on`.
+    let mut restored = Map::new();
+    restored.insert("switch:0".into(), json!({"id": 0, "errors": ["overtemp"]}));
+    fake.push_notify_status(restored);
+    wait_state_eq(&hass, &overtemp_eid, "on").await;
 
     task.abort();
     let _ = task.await;

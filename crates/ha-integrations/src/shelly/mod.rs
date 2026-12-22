@@ -321,6 +321,7 @@ pub async fn run(
             Err(LiveSnapshotError::UnsupportedDevice(reason)) => {
                 tracing::warn!("shelly {}: {reason}", cfg.title);
                 client.close().await;
+                drop(snap);
                 if ever_loaded {
                     entities.mark_unavailable();
                 }
@@ -336,6 +337,7 @@ pub async fn run(
                     snap.firmware_version()
                 );
                 client.close().await;
+                drop(snap);
                 status.set(
                     EntryState::SetupRetry,
                     Some(format!("{} is running an unsupported firmware", cfg.title)),
@@ -384,6 +386,7 @@ pub async fn run(
         .await;
         entities.mark_unavailable();
         client.close().await;
+        drop(session_status);
 
         // Drain any commands queued during disconnect.
         while let Ok(cmd) = cmd_rx.try_recv() {
@@ -719,12 +722,16 @@ fn handle_poll_response(
         ResponseAction::Ok(Value::Object(fresh)) => {
             let cover_touched = fresh.keys().any(|k| k.starts_with("cover:"));
             // Mirror `aioshelly.rpc_device.device.poll`: shallowly replace
-            // returned top-level keys (`_status.update`) and refresh only
-            // polling-coordinator entities.
+            // returned top-level keys (`_status.update`) and refresh polling
+            // entities (plus covers if `cover:*` was returned, so displayed
+            // cover state and cover-poll scheduling stay in sync).
             if let Err(err) = rpc::replace_top_level(status, fresh) {
                 return PollOutcome::Error(err);
             }
             entities.write_polling(status, true);
+            if cover_touched {
+                entities.write_covers(status);
+            }
             PollOutcome::Done { cover_touched }
         }
         ResponseAction::Ok(_) => {

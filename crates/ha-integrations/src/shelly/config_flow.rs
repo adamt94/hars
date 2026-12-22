@@ -64,7 +64,7 @@ impl ShellyFlow {
         password: Option<&str>,
     ) -> Result<Step, RpcError> {
         let expected_mac = self.info.get("mac").and_then(Value::as_str);
-        let (mut client, snap) =
+        let (client, snap) =
             WsRpc::connect_and_init(&self.host, self.port, username, password, expected_mac)
                 .await?;
         client.close().await;

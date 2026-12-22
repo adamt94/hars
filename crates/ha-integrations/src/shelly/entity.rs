@@ -722,29 +722,33 @@ struct BinarySensorEntity {
 
 impl BinarySensorEntity {
     fn write(&self, hass: &Hass, status: &Map<String, Value>, available: bool) {
-        let (code, state) = if !available {
-            (WRITTEN_UNAVAILABLE, "unavailable")
+        let comp = if available {
+            status.get(&self.key)
         } else {
-            let comp = status.get(&self.key);
-            let on = match self.kind {
-                BinSensorValue::BoolSubKey(sk) => comp
-                    .and_then(|c| c.get(sk))
-                    .and_then(Value::as_bool)
-                    .unwrap_or(false),
-                BinSensorValue::ExternalPower => comp
-                    .and_then(|c| c.get("external"))
-                    .and_then(|e| e.get("present"))
-                    .and_then(Value::as_bool)
-                    .unwrap_or(false),
-                BinSensorValue::ErrorFlag(flag) => comp
-                    .and_then(|c| c.get("errors"))
-                    .and_then(Value::as_array)
-                    .is_some_and(|arr| arr.iter().any(|v| v.as_str() == Some(flag))),
-            };
-            if on {
-                (WRITTEN_ON, "on")
-            } else {
-                (WRITTEN_OFF, "off")
+            None
+        };
+        let (code, state) = match comp {
+            None => (WRITTEN_UNAVAILABLE, "unavailable"),
+            Some(comp) => {
+                let on = match self.kind {
+                    BinSensorValue::BoolSubKey(sk) => {
+                        comp.get(sk).and_then(Value::as_bool).unwrap_or(false)
+                    }
+                    BinSensorValue::ExternalPower => comp
+                        .get("external")
+                        .and_then(|e| e.get("present"))
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false),
+                    BinSensorValue::ErrorFlag(flag) => comp
+                        .get("errors")
+                        .and_then(Value::as_array)
+                        .is_some_and(|arr| arr.iter().any(|v| v.as_str() == Some(flag))),
+                };
+                if on {
+                    (WRITTEN_ON, "on")
+                } else {
+                    (WRITTEN_OFF, "off")
+                }
             }
         };
         if self.last_written.swap(code, Ordering::AcqRel) == code {
@@ -1813,6 +1817,63 @@ const RPC_SENSORS: &[RpcSensorDef] = &[
         emeter_phase: None,
     },
     RpcSensorDef {
+        id: "voltage_cct",
+        key: "cct",
+        sub_key: "voltage",
+        name: "Voltage",
+        channel_translation: Some("voltage"),
+        translation_key: None,
+        device_class: Some("voltage"),
+        state_class: Some("measurement"),
+        unit: Some("V"),
+        suggested_unit: None,
+        precision: Some(1),
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Float("voltage"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "voltage_rgb",
+        key: "rgb",
+        sub_key: "voltage",
+        name: "Voltage",
+        channel_translation: Some("voltage"),
+        translation_key: None,
+        device_class: Some("voltage"),
+        state_class: Some("measurement"),
+        unit: Some("V"),
+        suggested_unit: None,
+        precision: Some(1),
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Float("voltage"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "voltage_rgbw",
+        key: "rgbw",
+        sub_key: "voltage",
+        name: "Voltage",
+        channel_translation: Some("voltage"),
+        translation_key: None,
+        device_class: Some("voltage"),
+        state_class: Some("measurement"),
+        unit: Some("V"),
+        suggested_unit: None,
+        precision: Some(1),
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Float("voltage"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
         id: "voltage_pm1",
         key: "pm1",
         sub_key: "voltage",
@@ -1930,6 +1991,63 @@ const RPC_SENSORS: &[RpcSensorDef] = &[
     RpcSensorDef {
         id: "current_light",
         key: "light",
+        sub_key: "current",
+        name: "Current",
+        channel_translation: Some("current"),
+        translation_key: None,
+        device_class: Some("current"),
+        state_class: Some("measurement"),
+        unit: Some("A"),
+        suggested_unit: None,
+        precision: None,
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Float("current"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "current_cct",
+        key: "cct",
+        sub_key: "current",
+        name: "Current",
+        channel_translation: Some("current"),
+        translation_key: None,
+        device_class: Some("current"),
+        state_class: Some("measurement"),
+        unit: Some("A"),
+        suggested_unit: None,
+        precision: None,
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Float("current"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "current_rgb",
+        key: "rgb",
+        sub_key: "current",
+        name: "Current",
+        channel_translation: Some("current"),
+        translation_key: None,
+        device_class: Some("current"),
+        state_class: Some("measurement"),
+        unit: Some("A"),
+        suggested_unit: None,
+        precision: None,
+        entity_category: None,
+        disabled_by_default: true,
+        polling: false,
+        options: None,
+        extract: SensorExtract::Float("current"),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "current_rgbw",
+        key: "rgbw",
         sub_key: "current",
         name: "Current",
         channel_translation: Some("current"),
@@ -2233,6 +2351,63 @@ const RPC_SENSORS: &[RpcSensorDef] = &[
         extract: SensorExtract::Temperature("temperature", Some("tC")),
         emeter_phase: None,
     },
+    RpcSensorDef {
+        id: "temperature_cct",
+        key: "cct",
+        sub_key: "temperature",
+        name: "Temperature",
+        channel_translation: Some("temperature"),
+        translation_key: None,
+        device_class: Some("temperature"),
+        state_class: Some("measurement"),
+        unit: Some("°C"),
+        suggested_unit: None,
+        precision: Some(1),
+        entity_category: Some("diagnostic"),
+        disabled_by_default: true,
+        polling: true,
+        options: None,
+        extract: SensorExtract::Temperature("temperature", Some("tC")),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "temperature_rgb",
+        key: "rgb",
+        sub_key: "temperature",
+        name: "Temperature",
+        channel_translation: Some("temperature"),
+        translation_key: None,
+        device_class: Some("temperature"),
+        state_class: Some("measurement"),
+        unit: Some("°C"),
+        suggested_unit: None,
+        precision: Some(1),
+        entity_category: Some("diagnostic"),
+        disabled_by_default: true,
+        polling: true,
+        options: None,
+        extract: SensorExtract::Temperature("temperature", Some("tC")),
+        emeter_phase: None,
+    },
+    RpcSensorDef {
+        id: "temperature_rgbw",
+        key: "rgbw",
+        sub_key: "temperature",
+        name: "Temperature",
+        channel_translation: Some("temperature"),
+        translation_key: None,
+        device_class: Some("temperature"),
+        state_class: Some("measurement"),
+        unit: Some("°C"),
+        suggested_unit: None,
+        precision: Some(1),
+        entity_category: Some("diagnostic"),
+        disabled_by_default: true,
+        polling: true,
+        options: None,
+        extract: SensorExtract::Temperature("temperature", Some("tC")),
+        emeter_phase: None,
+    },
     // External / standalone sensors
     RpcSensorDef {
         id: "temperature_tc",
@@ -2426,6 +2601,16 @@ impl DeviceEntities {
             if c.is_moving() {
                 f(c.id);
             }
+        }
+    }
+
+    /// Refresh cover entity states and moving flags directly from `status`
+    /// (used when a diagnostic `Shelly.GetStatus` reply updates `cover:*` so
+    /// displayed cover state and cover-poll scheduling stay in sync).
+    pub fn write_covers(&self, status: &Map<String, Value>) {
+        let hass = self.components.hass();
+        for c in &self.covers {
+            c.write(hass, status, true);
         }
     }
 

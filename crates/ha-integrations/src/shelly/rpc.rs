@@ -991,8 +991,8 @@ impl WsRpc {
         .map_err(|e| RpcError::Connect(e.to_string()))
     }
 
-    /// Gracefully close the WebSocket connection.
-    pub async fn close(&mut self) {
+    /// Gracefully close the WebSocket connection and drop the underlying TCP stream.
+    pub async fn close(mut self) {
         let _ = timeout(Duration::from_secs(2), self.ws.close(None)).await;
     }
 
