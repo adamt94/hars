@@ -11,6 +11,7 @@ mod cv;
 mod frontend;
 mod frontend_data;
 mod i18n;
+mod image;
 mod labs;
 #[rustfmt::skip]
 mod i18n_data;
@@ -263,6 +264,7 @@ pub fn router(hass: Hass, auth: Auth, config: &ApiConfig) -> Router {
     ));
     // The WebSocket authenticates inside the protocol, not over HTTP.
     let mut router = api
+        .merge(image::routes(auth.clone(), config.entities.clone()))
         .merge(auth::routes(auth.clone()))
         .merge(onboarding.map(|v| v.anonymous_routes()).unwrap_or_default())
         .merge(mobile_app::routes(shared.clone()))

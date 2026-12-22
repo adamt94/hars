@@ -66,6 +66,7 @@ pub struct Components {
     fans: OnceLock<Arc<Fans>>,
     media_players: OnceLock<Arc<MediaPlayers>>,
     remotes: OnceLock<Arc<Remotes>>,
+    images: OnceLock<Arc<crate::image::Images>>,
     notifiers: OnceLock<Arc<Notifiers>>,
     /// What every Hue bridge shares, made with the first.
     hue: OnceLock<Arc<crate::hue::Platforms>>,
@@ -86,6 +87,10 @@ impl std::fmt::Debug for Components {
 }
 
 impl Components {
+    pub fn images(&self) -> &Arc<crate::image::Images> {
+        self.images.get_or_init(Default::default)
+    }
+
     /// Entry `entry_id` runs the device `unique_id`, unless another entry
     /// runs it already: false then. Released with [`Components::let_go`].
     pub(crate) fn run_device(&self, unique_id: &str, entry_id: &str) -> bool {
@@ -129,6 +134,7 @@ impl Components {
             fans: OnceLock::new(),
             media_players: OnceLock::new(),
             remotes: OnceLock::new(),
+            images: OnceLock::new(),
             notifiers: OnceLock::new(),
             hue: OnceLock::new(),
             followers: Mutex::default(),

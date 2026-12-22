@@ -1,0 +1,9 @@
+{
+  "state": "2026-06-01T11:00:00.012345+00:00",
+  "picture": "/api/image_proxy/image.map?token={token}",
+  "unrecorded": [
+    "access_token",
+    "entity_picture"
+  ],
+  "tokens": 2
+}

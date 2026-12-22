@@ -371,6 +371,7 @@ All of it is in `ha-api`; `ha_api::router` builds it.
 | Frontend `/`, `/frontend_latest/…` | `frontend.rs` | Served from `HARS_FRONTEND` on disk with precompressed files ([ADR 0004](adr/0004-frontend-from-disk.md)) |
 | Config flows `/api/config/config_entries/…` | `config_entries.rs`, `ws/config_entries.rs`, `ws/manifest.rs` | HA's flow views (start, show, answer, delete), `flow_handlers` and the entry's delete, over `ha_integrations::flow::Manager` (`ApiConfig.flows`); WS `config_entries/get`, `subscribe`, `flow/progress` and `integration/descriptions`. Only the integrations `hars` has a flow for are offered |
 | Onboarding `/api/onboarding/…` | `onboarding.rs` | HA's views, registered only while a step is left. The status, installation type, `users` and `integration/wait` views are anonymous; the other steps need a `Bearer` token |
+| Image proxy `/api/image_proxy/{entity_id}` | `image.rs` | Bearer or per-image query token. The integration component holds one shared frame per image and rotates tokens on a single timer while images exist |
 | Brands `/api/brands/…` | `brands.rs` | Proxied from HA's CDN with HA's disk cache |
 | Map tiles `/hars/map_tiles/…` | `map_tiles.rs` | Not HA's: OpenStreetMap tiles relayed for the frontend's maps, which the image build points here ([ADR 0010](adr/0010-map-tiles-from-osm.md)) |
 

@@ -187,6 +187,7 @@ fn write_mock_plugin(plugins_dir: &Path, domain: &str) -> PathBuf {
                 "button".into(),
                 "sensor".into(),
                 "event".into(),
+                "image".into(),
             ],
             config_entry_version: 1,
         },
@@ -4009,5 +4010,70 @@ async fn plugin_events_preserve_last_occurrence_across_availability_and_upserts(
     store.deactivate_entry("entry");
     assert!(hass.states().get(&id).is_none());
     assert!(hass.restore().extra_data_now(id.as_str()).is_none());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test(start_paused = true)]
+async fn plugin_images_are_scoped_and_never_put_bytes_in_state() {
+    use crate::image::Lookup;
+    let dir = temp_dir("plugin-image");
+    let installed = InstalledPlugin::load(&write_mock_plugin(&dir, "maps")).unwrap();
+    let hass = Hass::with_clock(
+        ha_core::SimulatedClock::new("2026-06-01T11:00:00Z".parse().unwrap()).clock(),
+    );
+    let c = Components::new(
+        &hass,
+        Registry::in_memory(&hass, Registries::default()),
+        Profiles::default(),
+    );
+    let store =
+        entities::PluginEntityStore::new(Arc::new(installed), c.clone(), Arc::new(|_| panic!()));
+    store.activate_entry("entry");
+    let params = protocol::EntityUpsertParams {
+        entry_id: "entry".into(),
+        unique_id: "map".into(),
+        domain: "image".into(),
+        name: Some("Map".into()),
+        ..Default::default()
+    };
+    let id = ha_core::EntityId::parse(&store.upsert_entity(params.clone()).unwrap()).unwrap();
+    let report = |entry: &str, data: &str| {
+        store.publish(
+            entry,
+            "map",
+            "image".into(),
+            json!({"data":data,"access_token":"fake"})
+                .as_object()
+                .unwrap()
+                .clone(),
+        )
+    };
+    assert!(report("other", "iVBORw0KGgo=").is_err());
+    report("entry", "iVBORw0KGgo=").unwrap();
+    assert!(report("entry", "bad!").is_err());
+    assert!(report("entry", "PHN2Zz4=").is_err());
+    store.upsert_entity(params).unwrap();
+    let state = hass.states().get(&id).unwrap();
+    assert!(!state.attributes.contains_key("data"));
+    assert_ne!(state.attributes["access_token"], "fake");
+    let Lookup::Ready(frame) = c.images().lookup(&id, true, None) else {
+        panic!()
+    };
+    assert_eq!(frame.mime, "image/png");
+    assert_eq!(&*frame.bytes, b"\x89PNG\r\n\x1a\n");
+    store.mark_all_unavailable();
+    let offline = hass.states().get(&id).unwrap();
+    assert!(!offline.attributes.contains_key("access_token"));
+    assert_eq!(
+        offline.attributes["entity_picture"],
+        state.attributes["entity_picture"]
+    );
+    assert!(matches!(c.images().lookup(&id, true, None), Lookup::Empty));
+    store.deactivate_entry("entry");
+    assert!(matches!(
+        c.images().lookup(&id, true, None),
+        Lookup::Missing
+    ));
+    assert!(hass.states().get(&id).is_none());
     std::fs::remove_dir_all(dir).unwrap();
 }

@@ -80,6 +80,7 @@ struct PluginEvent {
 }
 
 enum EntityHandle {
+    Image,
     Event(Box<PluginEvent>),
     Switch(Arc<PluginSwitch>),
     Light(Arc<PluginLight>),
@@ -613,7 +614,7 @@ impl PluginEntityStore {
         // so metadata re-upserts do not reset availability/toggle/position
         // before the next `state.set` arrives.
         let prev_handle = entry.entities.remove(&params.unique_id).map(|old| {
-            if matches!(old.handle, EntityHandle::Event(_))
+            if matches!(old.handle, EntityHandle::Event(_) | EntityHandle::Image)
                 && (disabled || old.entity_id != entity_id)
             {
                 self.deactivate_entity(&old, self.components.hass());
@@ -632,6 +633,14 @@ impl PluginEntityStore {
             EntityHandle::Disabled
         } else {
             match params.domain.as_str() {
+                "image" => {
+                    self.components.images().register(
+                        self.components.hass(),
+                        &entity_id,
+                        base_attrs.clone(),
+                    );
+                    EntityHandle::Image
+                }
                 "event" => {
                     let last = match prev_handle {
                         Some(EntityHandle::Event(old)) => old.last,
@@ -1053,6 +1062,38 @@ impl PluginEntityStore {
             )
         })?;
         let available = params.state != "unavailable";
+        if matches!(reg.handle, EntityHandle::Image) {
+            use base64::{Engine, engine::general_purpose::STANDARD};
+            let frame = if available {
+                if params.state != "image" {
+                    return Err("expected image or unavailable".into());
+                }
+                let data = params
+                    .attributes
+                    .get("data")
+                    .and_then(Value::as_str)
+                    .ok_or("missing image data")?;
+                let bytes = STANDARD.decode(data).map_err(|_| "invalid image base64")?;
+                // Never serve active content (notably SVG) on the API origin.
+                let mime = match bytes.as_slice() {
+                    [0xff, 0xd8, 0xff, ..] => "image/jpeg",
+                    b if b.starts_with(b"\x89PNG\r\n\x1a\n") => "image/png",
+                    b if b.starts_with(b"GIF87a") || b.starts_with(b"GIF89a") => "image/gif",
+                    b if b.starts_with(b"RIFF") && b.get(8..12) == Some(b"WEBP") => "image/webp",
+                    _ => return Err("unsupported image format".into()),
+                };
+                Some(crate::image::Frame {
+                    mime,
+                    bytes: bytes.into(),
+                })
+            } else {
+                None
+            };
+            self.components
+                .images()
+                .update(self.components.hass(), &reg.entity_id, frame);
+            return Ok(());
+        }
         let mut merged = reg.base_attrs.clone();
         if let EntityHandle::Event(event) = &mut reg.handle {
             // A plugin reports an occurrence by type. An availability update
@@ -1558,7 +1599,7 @@ impl PluginEntityStore {
                     .set_state(reg.entity_id.clone(), state_str, merged);
                 return Ok(());
             }
-            EntityHandle::Event(_) => unreachable!("handled above"),
+            EntityHandle::Image | EntityHandle::Event(_) => unreachable!("handled above"),
             EntityHandle::Passive => {}
             EntityHandle::Disabled => return Ok(()),
         }
@@ -1701,6 +1742,10 @@ impl PluginEntityStore {
                         hass.set_state(reg.entity_id.clone(), "unavailable", attrs);
                         continue;
                     }
+                    EntityHandle::Image => {
+                        self.components.images().update(hass, &reg.entity_id, None);
+                        continue;
+                    }
                     EntityHandle::Event(event) => {
                         attrs.insert("event_types".into(), json!(event.types));
                     }
@@ -1732,6 +1777,9 @@ impl PluginEntityStore {
         }
         if matches!(reg.handle, EntityHandle::Event(_)) {
             hass.restore().unregister(hass, reg.entity_id.as_str());
+        }
+        if matches!(reg.handle, EntityHandle::Image) {
+            self.components.images().remove(&reg.entity_id);
         }
         self.unregister_adapter(reg);
         hass.remove_state(&reg.entity_id);

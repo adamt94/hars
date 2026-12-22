@@ -31,7 +31,7 @@ Place a plugin under `<config>/plugins/<domain>/`:
     "args": []
   },
   "capabilities": {
-    "entity_domains": ["switch", "light", "button", "scene", "climate", "vacuum", "select", "number", "cover", "lock", "fan", "media_player", "remote", "notify", "sensor", "binary_sensor", "event"],
+    "entity_domains": ["switch", "light", "button", "scene", "climate", "vacuum", "select", "number", "cover", "lock", "fan", "media_player", "remote", "notify", "sensor", "binary_sensor", "event", "image"],
     "config_entry_version": 1
   }
 }
@@ -75,6 +75,25 @@ Send without `"id"` for fire-and-forget, or include `"id"` to receive `{"result"
 - **`state.set`**: `{"entry_id", "unique_id", "state", "attributes": {...}}`
 - **`entry.status`**: `{"entry_id", "state": "loaded" | "setup_retry" | "setup_error", "reason": "..."}`
 - **`log`**: `{"level": "info" | "warn" | "error" | "debug", "message": "..."}`
+
+### Publishing still images
+
+Declare `image` in `entity_domains` and register an entity with
+`entity.upsert`. For each new frame send `state.set` with the same entry
+and unique ID. Replace the placeholder with standard base64, without a
+data URL prefix or line breaks.
+
+```json
+{"jsonrpc":"2.0","method":"state.set","params":{"entry_id":"entry","unique_id":"map","state":"image","attributes":{"data":"<base64>"}}}
+```
+
+The host recognizes PNG, JPEG, GIF and WebP headers. The entire JSON line
+must fit in 256 KiB, so keep the raw image below 192 KiB with room for
+the envelope. Send `unavailable` to discard the frame. On reconnect send
+a fresh frame. The host keeps only the latest image in memory and sets
+the state to its UTC receipt time. Use `entity_picture` to display it.
+Treat the URL as a credential. Tokens rotate every five minutes and the
+previous token remains valid for one interval.
 
 ### Reporting button, motion or doorbell events
 

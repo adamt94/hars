@@ -105,6 +105,16 @@ pub(crate) async fn persist(auth: &Auth) {
 
 // ----- Bearer -----
 
+pub(crate) fn bearer(auth: &Auth, req: &Request) -> Option<Principal> {
+    let ip = remote_ip(req.extensions());
+    req.headers()
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.split_once(' '))
+        .filter(|(scheme, _)| *scheme == "Bearer")
+        .and_then(|(_, token)| auth.validate_access_token(token, ip))
+}
+
 /// `/api/*` requires `Authorization: Bearer <access token>`. The scheme is
 /// case-sensitive, as in HA. On success the [`Principal`] is added to the
 /// request's extensions.
@@ -122,14 +132,7 @@ pub(crate) async fn require_auth(
     {
         return not_allowed;
     }
-    let ip = remote_ip(req.extensions());
-    let principal = req
-        .headers()
-        .get(header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.split_once(' '))
-        .filter(|(scheme, _)| *scheme == "Bearer")
-        .and_then(|(_, token)| auth.validate_access_token(token, ip));
+    let principal = bearer(&auth, &req);
     let needed = required_permission(
         req.method(),
         req.extensions()
