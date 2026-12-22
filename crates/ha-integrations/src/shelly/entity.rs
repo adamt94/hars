@@ -21,7 +21,7 @@ use parking_lot::{Mutex, RwLock};
 use serde_json::{Map, Value, json};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
 use tokio::sync::{mpsc, oneshot};
 
 /// `components/shelly/const.py::RPC_INPUTS_EVENTS_TYPES` (sorted).
@@ -43,6 +43,9 @@ pub struct RpcCommand {
     pub entity_id: EntityId,
     pub method: String,
     pub params: Option<Value>,
+    /// Required entity feature bitmask (for cover commands) revalidated before
+    /// dispatch so a command queued during a reload cannot outlive its feature.
+    pub required_feature: u32,
     /// Admission deadline assigned when the service call was issued so commands
     /// queued behind a slow reload expire cleanly instead of firing late.
     pub deadline: tokio::time::Instant,
@@ -96,6 +99,16 @@ impl Link {
         method: &str,
         params: Option<Value>,
     ) -> Result<(), ServiceError> {
+        self.call_with_feature(entity_id, method, params, 0).await
+    }
+
+    async fn call_with_feature(
+        self: &Arc<Self>,
+        entity_id: &EntityId,
+        method: &str,
+        params: Option<Value>,
+        required_feature: u32,
+    ) -> Result<(), ServiceError> {
         let tx = self.tx.lock().clone();
         let Some(tx) = tx else {
             return Err(self.comm_error(entity_id.as_str()));
@@ -106,6 +119,7 @@ impl Link {
             entity_id: entity_id.clone(),
             method: method.to_owned(),
             params,
+            required_feature,
             deadline,
             reply: reply_tx,
         };
@@ -182,21 +196,26 @@ struct SwitchEntity {
 
 impl SwitchEntity {
     fn write(&self, hass: &Hass, status: &Map<String, Value>, available: bool) {
-        let comp = if available {
-            status.get(&self.key)
+        // Require a known boolean `output` in the merged status so a
+        // telemetry-only delta (e.g. `apower`) for a recovering relay never
+        // publishes a false `off` state.
+        let output = if available {
+            status
+                .get(&self.key)
+                .and_then(|c| c.get("output"))
+                .and_then(Value::as_bool)
         } else {
             None
         };
-        self.present.store(comp.is_some(), Ordering::Release);
-        let (code, state) = match comp {
-            Some(comp) => {
-                let on = comp.get("output").and_then(Value::as_bool).unwrap_or(false);
-                self.is_on.store(on, Ordering::Release);
-                if on {
-                    (WRITTEN_ON, "on")
-                } else {
-                    (WRITTEN_OFF, "off")
-                }
+        self.present.store(output.is_some(), Ordering::Release);
+        let (code, state) = match output {
+            Some(true) => {
+                self.is_on.store(true, Ordering::Release);
+                (WRITTEN_ON, "on")
+            }
+            Some(false) => {
+                self.is_on.store(false, Ordering::Release);
+                (WRITTEN_OFF, "off")
             }
             None => (WRITTEN_UNAVAILABLE, "unavailable"),
         };
@@ -368,7 +387,15 @@ impl LightEntity {
     }
 
     fn write(&self, hass: &Hass, status: &Map<String, Value>, available: bool) {
-        let effective_avail = available && status.get(&self.key).is_some();
+        // Require a known boolean `output` in the merged status so a
+        // telemetry-only delta (e.g. `apower`) for a recovering light never
+        // publishes a false `off` state.
+        let has_output = status
+            .get(&self.key)
+            .and_then(|c| c.get("output"))
+            .and_then(Value::as_bool)
+            .is_some();
+        let effective_avail = available && has_output;
         self.present.store(effective_avail, Ordering::Release);
         let st = self.compute_state(status);
         *self.state.write() = st.clone();
@@ -471,7 +498,7 @@ struct CoverEntity {
     key: String,
     id: u32,
     friendly_name: String,
-    features: u32,
+    features: AtomicU32,
     link: Arc<Link>,
     present: AtomicBool,
     snap: RwLock<CoverSnapshot>,
@@ -485,14 +512,21 @@ impl CoverEntity {
 
     fn write(&self, hass: &Hass, status: &Map<String, Value>, available: bool) {
         let comp = status.get(&self.key);
-        let raw_state = comp
-            .and_then(|s| s.get("state"))
-            .and_then(Value::as_str)
-            .unwrap_or("stopped");
-        let pos_control = comp
+        let raw_state_opt = comp.and_then(|s| s.get("state")).and_then(Value::as_str);
+        let raw_state = raw_state_opt.unwrap_or("stopped");
+        let pos_control_opt = comp
             .and_then(|s| s.get("pos_control"))
-            .and_then(Value::as_bool)
-            .unwrap_or(false);
+            .and_then(Value::as_bool);
+        if let Some(pc) = pos_control_opt {
+            if pc {
+                self.features
+                    .fetch_or(cover::feature::SET_POSITION, Ordering::AcqRel);
+            } else {
+                self.features
+                    .fetch_and(!cover::feature::SET_POSITION, Ordering::AcqRel);
+            }
+        }
+        let pos_control = pos_control_opt.unwrap_or(false);
         let current_pos = pos_control
             .then(|| {
                 comp.and_then(|s| s.get("current_pos"))
@@ -518,8 +552,9 @@ impl CoverEntity {
             }
         }
 
-        let effective_avail = available && comp.is_some();
+        let effective_avail = available && raw_state_opt.is_some();
         self.present.store(effective_avail, Ordering::Release);
+        let features = self.features.load(Ordering::Acquire);
         let mut a = Attributes::new();
         if effective_avail {
             let is_closed = raw_state == "closed";
@@ -533,7 +568,7 @@ impl CoverEntity {
         }
         a.insert("device_class".into(), json!("shutter"));
         a.insert("friendly_name".into(), json!(self.friendly_name));
-        a.insert("supported_features".into(), json!(self.features));
+        a.insert("supported_features".into(), json!(features));
 
         let ha_state = if !effective_avail {
             "unavailable"
@@ -557,7 +592,7 @@ impl Cover for CoverEntity {
         self.link.is_available() && self.present.load(Ordering::Acquire)
     }
     fn supported_features(&self) -> u32 {
-        self.features
+        self.features.load(Ordering::Acquire)
     }
     fn is_closed(&self) -> Option<bool> {
         Some(self.snap.read().state == "closed")
@@ -581,54 +616,110 @@ impl Cover for CoverEntity {
         let link = self.link.clone();
         let eid = self.entity_id.clone();
         let id = self.id;
-        Box::pin(async move { link.call(&eid, "Cover.Open", Some(json!({"id": id}))).await })
+        Box::pin(async move {
+            link.call_with_feature(
+                &eid,
+                "Cover.Open",
+                Some(json!({"id": id})),
+                cover::feature::OPEN,
+            )
+            .await
+        })
     }
     fn close_cover(&self) -> BoxFuture<'_> {
         let link = self.link.clone();
         let eid = self.entity_id.clone();
         let id = self.id;
         Box::pin(async move {
-            link.call(&eid, "Cover.Close", Some(json!({"id": id})))
-                .await
+            link.call_with_feature(
+                &eid,
+                "Cover.Close",
+                Some(json!({"id": id})),
+                cover::feature::CLOSE,
+            )
+            .await
         })
     }
     fn stop_cover(&self) -> BoxFuture<'_> {
         let link = self.link.clone();
         let eid = self.entity_id.clone();
         let id = self.id;
-        Box::pin(async move { link.call(&eid, "Cover.Stop", Some(json!({"id": id}))).await })
+        Box::pin(async move {
+            link.call_with_feature(
+                &eid,
+                "Cover.Stop",
+                Some(json!({"id": id})),
+                cover::feature::STOP,
+            )
+            .await
+        })
     }
     fn set_cover_position(&self, position: u8) -> BoxFuture<'_> {
         let link = self.link.clone();
         let eid = self.entity_id.clone();
         let id = self.id;
         Box::pin(async move {
-            link.call(
+            link.call_with_feature(
                 &eid,
                 "Cover.GoToPosition",
                 Some(json!({"id": id, "pos": position})),
+                cover::feature::SET_POSITION,
             )
             .await
         })
     }
     fn open_cover_tilt(&self) -> BoxFuture<'_> {
-        self.set_cover_tilt_position(100)
+        let link = self.link.clone();
+        let eid = self.entity_id.clone();
+        let id = self.id;
+        Box::pin(async move {
+            link.call_with_feature(
+                &eid,
+                "Cover.GoToPosition",
+                Some(json!({"id": id, "slat_pos": 100})),
+                cover::feature::OPEN_TILT,
+            )
+            .await
+        })
     }
     fn close_cover_tilt(&self) -> BoxFuture<'_> {
-        self.set_cover_tilt_position(0)
+        let link = self.link.clone();
+        let eid = self.entity_id.clone();
+        let id = self.id;
+        Box::pin(async move {
+            link.call_with_feature(
+                &eid,
+                "Cover.GoToPosition",
+                Some(json!({"id": id, "slat_pos": 0})),
+                cover::feature::CLOSE_TILT,
+            )
+            .await
+        })
     }
     fn stop_cover_tilt(&self) -> BoxFuture<'_> {
-        self.stop_cover()
+        let link = self.link.clone();
+        let eid = self.entity_id.clone();
+        let id = self.id;
+        Box::pin(async move {
+            link.call_with_feature(
+                &eid,
+                "Cover.Stop",
+                Some(json!({"id": id})),
+                cover::feature::STOP_TILT,
+            )
+            .await
+        })
     }
     fn set_cover_tilt_position(&self, tilt_position: u8) -> BoxFuture<'_> {
         let link = self.link.clone();
         let eid = self.entity_id.clone();
         let id = self.id;
         Box::pin(async move {
-            link.call(
+            link.call_with_feature(
                 &eid,
                 "Cover.GoToPosition",
                 Some(json!({"id": id, "slat_pos": tilt_position})),
+                cover::feature::SET_TILT_POSITION,
             )
             .await
         })
@@ -2639,26 +2730,27 @@ impl DeviceEntities {
         self.sensors.iter().any(|s| s.polling)
     }
 
-    /// Revalidate that a queued RPC command's target entity is still registered
-    /// and currently available before dispatching it to the device (for example,
-    /// if a command was queued while a live reload removed or marked the entity
-    /// unavailable).
-    pub fn is_control_available(&self, entity_id: &EntityId) -> bool {
+    /// Revalidate that a queued RPC command's target entity is still registered,
+    /// currently available, and still supports the specific action/feature that
+    /// admitted it (for example, if a reload marked the entity unavailable or
+    /// disabled cover slat/position control while the command waited in `cmd_rx`).
+    pub fn can_dispatch_command(&self, cmd: &RpcCommand) -> bool {
         self.switches
             .iter()
-            .any(|s| s.entity_id == *entity_id && s.available())
-            || self
-                .lights
-                .iter()
-                .any(|l| l.entity_id == *entity_id && l.available())
-            || self
-                .covers
-                .iter()
-                .any(|c| c.entity_id == *entity_id && c.available())
-            || self
-                .reboot
-                .as_ref()
-                .is_some_and(|b| b.entity_id == *entity_id && b.available())
+            .any(|s| s.entity_id == cmd.entity_id && s.available() && cmd.method == "Switch.Set")
+            || self.lights.iter().any(|l| {
+                l.entity_id == cmd.entity_id
+                    && l.available()
+                    && cmd.method.strip_suffix(".Set") == Some(l.kind.rpc_component())
+            })
+            || self.covers.iter().any(|c| {
+                c.entity_id == cmd.entity_id
+                    && c.available()
+                    && (c.supported_features() & cmd.required_feature) == cmd.required_feature
+            })
+            || self.reboot.as_ref().is_some_and(|b| {
+                b.entity_id == cmd.entity_id && b.available() && cmd.method == "Shelly.Reboot"
+            })
     }
 
     pub fn for_each_moving_cover(&self, mut f: impl FnMut(u32)) {
@@ -2932,9 +3024,9 @@ impl DeviceEntities {
                 .and_then(Value::as_bool)
                 == Some(true)
                 || (!status.contains_key(&key)
-                    && prev_covers
-                        .iter()
-                        .any(|c| c.key == key && (c.features & cover::feature::SET_POSITION) != 0))
+                    && prev_covers.iter().any(|c| {
+                        c.key == key && (c.supported_features() & cover::feature::SET_POSITION) != 0
+                    }))
             {
                 features |= cover::feature::SET_POSITION;
             }
@@ -2955,7 +3047,7 @@ impl DeviceEntities {
                 key,
                 id,
                 friendly_name: friendly_name(&dev, &row),
-                features,
+                features: AtomicU32::new(features),
                 link: self.link.clone(),
                 present: AtomicBool::new(false),
                 snap: RwLock::new(CoverSnapshot::default()),

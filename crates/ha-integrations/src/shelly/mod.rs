@@ -691,22 +691,30 @@ impl PendingPolls {
         });
     }
 
-    /// Zero-allocation invalidation of in-flight cover polls whose cover
-    /// stopped moving or changed direction (`opening` <-> `closing`).
-    fn reconcile_covers(&mut self, status: &Map<String, Value>) {
+    /// Zero-allocation invalidation of in-flight cover polls ONLY for covers
+    /// whose `"state"` field was reported by a live notification (`mask` / `all`),
+    /// so a telemetry-only delta (e.g. `apower`) never discards a newer
+    /// `Cover.GetStatus` based on an older cached diagnostic `"stopped"` state.
+    fn reconcile_covers_for(&mut self, status: &Map<String, Value>, mask: u64, all: bool) {
+        if !all && mask == 0 {
+            return;
+        }
+        let matches = |cid: u32| all || (cid < 64 && (mask & (1u64 << cid)) != 0);
         self.covers.retain(|cp| {
-            status
-                .get(cp.key.as_str())
-                .and_then(|c| c.get("state"))
-                .and_then(Value::as_str)
-                == Some(cp.expected_state.as_str())
+            !matches(cp.cover_id)
+                || status
+                    .get(cp.key.as_str())
+                    .and_then(|c| c.get("state"))
+                    .and_then(Value::as_str)
+                    == Some(cp.expected_state.as_str())
         });
         self.cover_retries.retain(|cr| {
-            status
-                .get(cr.key.as_str())
-                .and_then(|c| c.get("state"))
-                .and_then(Value::as_str)
-                == Some(cr.expected_state.as_str())
+            !matches(cr.cover_id)
+                || status
+                    .get(cr.key.as_str())
+                    .and_then(|c| c.get("state"))
+                    .and_then(Value::as_str)
+                    == Some(cr.expected_state.as_str())
         });
     }
 
@@ -976,9 +984,9 @@ fn handle_command_response(
 }
 
 /// Apply one push notification immediately in receive order, invalidate any
-/// in-flight `Cover.GetStatus` polls whose cover stopped moving or changed
-/// direction, and report whether any cover state may have changed — without
-/// allocating on unrelated push or event frames.
+/// in-flight `Cover.GetStatus` polls whose cover received a new `"state"` in
+/// this notification, and report whether any cover motion state may have
+/// changed — without allocating on unrelated or telemetry-only push frames.
 fn apply_notification_with_pending(
     status: &mut Map<String, Value>,
     entities: &mut DeviceEntities,
@@ -988,28 +996,61 @@ fn apply_notification_with_pending(
     notif: Notification,
 ) -> Result<bool, RpcError> {
     let check_covers = !pending.covers.is_empty() || !pending.cover_retries.is_empty();
-    let is_event = matches!(notif, Notification::Event(_));
-    let is_full = matches!(notif, Notification::FullStatus(_));
+    let mut diag_cover_mask = 0u64;
+    let mut diag_cover_all = false;
+    let mut state_cover_mask = 0u64;
+    let mut state_cover_all = false;
 
-    apply_notification(status, entities, reload_deadline, changed_keys, notif)?;
-
-    let cover_touched =
-        !is_event && (is_full || changed_keys.iter().any(|k| k.starts_with("cover:")));
-    if cover_touched {
-        if is_full {
-            pending.mark_diagnostic_all_covers_stale();
-        } else {
-            for k in changed_keys.iter() {
-                if let Some(cid) = k.strip_prefix("cover:").and_then(|s| s.parse::<u32>().ok()) {
-                    pending.mark_diagnostic_cover_stale(cid, None);
+    match &notif {
+        Notification::FullStatus(_) => {
+            diag_cover_all = true;
+            state_cover_all = true;
+        }
+        Notification::Status(map) => {
+            for (k, v) in map {
+                if let Some(id_str) = k.strip_prefix("cover:")
+                    && let Some(obj) = v.as_object()
+                {
+                    let has_state = obj.contains_key("state");
+                    let has_cover_motion_or_pos = has_state
+                        || obj.contains_key("current_pos")
+                        || obj.contains_key("slat_pos")
+                        || obj.contains_key("pos_control");
+                    if has_cover_motion_or_pos {
+                        match id_str.parse::<u32>() {
+                            Ok(cid) if cid < 64 => diag_cover_mask |= 1u64 << cid,
+                            _ => diag_cover_all = true,
+                        }
+                    }
+                    if has_state {
+                        match id_str.parse::<u32>() {
+                            Ok(cid) if cid < 64 => state_cover_mask |= 1u64 << cid,
+                            _ => state_cover_all = true,
+                        }
+                    }
                 }
             }
         }
-        if check_covers {
-            pending.reconcile_covers(status);
+        Notification::Event(_) => {}
+    }
+
+    apply_notification(status, entities, reload_deadline, changed_keys, notif)?;
+
+    if diag_cover_all {
+        pending.mark_diagnostic_all_covers_stale();
+    } else if diag_cover_mask != 0 {
+        let mut m = diag_cover_mask;
+        while m != 0 {
+            let cid = m.trailing_zeros();
+            pending.mark_diagnostic_cover_stale(cid, None);
+            m &= m - 1;
         }
     }
-    Ok(cover_touched)
+    let state_touched = state_cover_all || state_cover_mask != 0;
+    if check_covers && state_touched {
+        pending.reconcile_covers_for(status, state_cover_mask, state_cover_all);
+    }
+    Ok(state_touched)
 }
 
 /// Minimal `InterleavedHandler` used only during the 3-RPC `reload_snapshot`
@@ -1370,10 +1411,11 @@ async fn run_session(
                     let _ = cmd.reply.send(Err(RpcCmdError::Communication));
                     continue;
                 }
-                // Revalidate that the target entity is still registered and
-                // currently available (e.g., if the command was queued while a
-                // live reload retired or marked the entity unavailable).
-                if !entities.is_control_available(&cmd.entity_id) {
+                // Revalidate that the target entity is still registered,
+                // currently available, and still supports the specific feature
+                // that admitted this command (e.g., if a live reload retired
+                // the entity, marked it unavailable, or disabled slat control).
+                if !entities.can_dispatch_command(&cmd) {
                     let _ = cmd.reply.send(Err(RpcCmdError::Communication));
                     continue;
                 }

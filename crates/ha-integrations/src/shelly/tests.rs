@@ -3861,7 +3861,24 @@ async fn incomplete_status_snapshot_preserves_imported_entities() {
         "cold-start unavailable channel must skip service RPCs"
     );
 
-    // Once a NotifyStatus push reports `switch:1`, the existing imported entity
+    // A telemetry-only delta (missing boolean `output`) must keep the light
+    // `unavailable` rather than publishing a false `off` state.
+    let mut telemetry_only = Map::new();
+    telemetry_only.insert("switch:1".into(), json!({"apower": 42.0}));
+    fake.push_notify_status(telemetry_only);
+    for _ in 0..40 {
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(
+        hass.states()
+            .get(&ha_core::EntityId::parse(&configured_light.entity_id).unwrap())
+            .unwrap()
+            .state,
+        "unavailable",
+        "telemetry-only delta without boolean output must not mark recovering light off"
+    );
+
+    // Once a NotifyStatus push reports boolean `output`, the existing imported entity
     // resumes state updates and accepts commands without a reload or reconnect.
     let mut restored_sw1 = Map::new();
     restored_sw1.insert("switch:1".into(), json!({"id": 1, "output": true}));
@@ -4760,6 +4777,23 @@ async fn partial_reload_omitting_relay_marks_active_overtemp_unavailable() {
         "unavailable switch must not dispatch Switch.Set on toggle/turn_on"
     );
 
+    // A telemetry-only delta (e.g. `apower` without boolean `output`) must NOT
+    // publish a false `off` state for the omitted relay switch.
+    let mut power_only = Map::new();
+    power_only.insert("switch:0".into(), json!({"apower": 25.0}));
+    fake.push_notify_status(power_only);
+    for _ in 0..40 {
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(
+        hass.states()
+            .get(&ha_core::EntityId::parse("switch.lab_plug").unwrap())
+            .unwrap()
+            .state,
+        "unavailable",
+        "telemetry-only delta without output must not mark recovering relay switch off"
+    );
+
     // Subsequent NotifyStatus restores switch:0 with active overtemp + output=true:
     // both the protection sensor AND the switch recover, and switch.turn_off works.
     let mut restored = Map::new();
@@ -5491,9 +5525,20 @@ async fn older_diagnostic_poll_stopped_does_not_discard_newer_cover_poll() {
     wait_state_eq(&hass, &rssi_eid, "-62").await;
     wait_state_eq(&hass, "cover.blinds", "open").await;
 
+    // 1b. Insert a telemetry-only `NotifyStatus` (power only, no `"state"`) AFTER
+    // the older diagnostic `stopped` reply and BEFORE the newer Cover.GetStatus reply:
+    // it must NOT reconcile against the cached `stopped` state or discard `newer_cover_id`.
+    let mut power_only = Map::new();
+    power_only.insert("cover:0".into(), json!({"apower": 95.0}));
+    fake.push_notify_status(power_only);
+    for _ in 0..40 {
+        tokio::task::yield_now().await;
+    }
+
     // 2. Deliver the NEWER Cover.GetStatus SECOND reporting `closing` at 45%.
-    // It must NOT have been discarded by the older diagnostic reply; cover.blinds
-    // must transition to `closing` (45%) and resume periodic position polling.
+    // It must NOT have been discarded by either the older diagnostic reply or the
+    // intervening power-only push; cover.blinds must transition to `closing` (45%)
+    // and resume periodic position polling.
     fake.state.lock().last_dropped_cover_poll_id = None;
     fake.push_raw_text(
         json!({
@@ -5525,6 +5570,248 @@ async fn older_diagnostic_poll_stopped_does_not_discard_newer_cover_poll() {
     assert!(
         fake.state.lock().last_dropped_cover_poll_id.is_some(),
         "movement polling must resume after newer Cover.GetStatus reports closing"
+    );
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn cold_start_omitted_cover_learns_pos_control_on_push() {
+    let info = json!({
+        "name": "Blinds",
+        "id": "shellyplus2pm-aa11bb22dd08",
+        "mac": "AA11BB22DD08",
+        "model": "SNSW-102P16EU",
+        "gen": 2,
+        "fw_id": "20241011-114455/1.4.4-g6d2a586",
+        "ver": "1.4.4",
+        "auth_en": false,
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let config = json!({
+        "sys": {"device": {"name": "Blinds", "mac": "AA11BB22DD08"}},
+        "cover:0": {"id": 0, "name": null},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    // Cold-start status snapshot omits `cover:0` completely.
+    let status = json!({
+        "sys": {"mac": "AA11BB22DD08"},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-covpos-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry, crate::light::Profiles::default());
+    let entry = make_test_entry("e-covpos", "Blinds", "AA11BB22DD08", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-covpos");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+    wait_state_eq(&hass, "cover.blinds", "unavailable").await;
+
+    // Telemetry-only delta without `"state"` keeps the cover unavailable.
+    let mut power_only = Map::new();
+    power_only.insert("cover:0".into(), json!({"apower": 5.0}));
+    fake.push_notify_status(power_only);
+    for _ in 0..40 {
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(
+        hass.states()
+            .get(&ha_core::EntityId::parse("cover.blinds").unwrap())
+            .unwrap()
+            .state,
+        "unavailable"
+    );
+
+    // First usable cover status arrives with `pos_control: true` and `current_pos: 50`:
+    // cover must learn `SET_POSITION` and allow `cover.set_cover_position`.
+    let mut recovered = Map::new();
+    recovered.insert(
+        "cover:0".into(),
+        json!({"id": 0, "state": "open", "pos_control": true, "current_pos": 50}),
+    );
+    fake.push_notify_status(recovered);
+    wait_state_eq(&hass, "cover.blinds", "open").await;
+    let st_after = hass
+        .states()
+        .get(&ha_core::EntityId::parse("cover.blinds").unwrap())
+        .unwrap();
+    assert_eq!(
+        st_after.attributes.get("current_position"),
+        Some(&json!(50))
+    );
+    let features = st_after
+        .attributes
+        .get("supported_features")
+        .and_then(Value::as_u64)
+        .unwrap_or(0) as u32;
+    assert_ne!(
+        features & crate::cover::feature::SET_POSITION,
+        0,
+        "recovered cover with pos_control: true must advertise SET_POSITION"
+    );
+
+    fake.take_rpcs();
+    hass.call_service(
+        "cover",
+        "set_cover_position",
+        json!({"entity_id": "cover.blinds", "position": 75})
+            .as_object()
+            .unwrap()
+            .clone(),
+        None,
+        false,
+        None,
+    )
+    .await
+    .unwrap();
+    let rpcs = fake.take_rpcs();
+    assert!(
+        rpcs.iter().any(|v| {
+            v.get("method").and_then(Value::as_str) == Some("Cover.GoToPosition")
+                && v.pointer("/params/id") == Some(&json!(0))
+                && v.pointer("/params/pos") == Some(&json!(75))
+        }),
+        "cover.set_cover_position must dispatch Cover.GoToPosition {{id: 0, pos: 75}}, got {rpcs:?}"
+    );
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn queued_cover_tilt_command_during_reload_rejected_when_slat_disabled() {
+    let info = json!({
+        "name": "Blinds",
+        "id": "shellyplus2pm-aa11bb22dd09",
+        "mac": "AA11BB22DD09",
+        "model": "SNSW-102P16EU",
+        "gen": 2,
+        "fw_id": "20241011-114455/1.4.4-g6d2a586",
+        "ver": "1.4.4",
+        "auth_en": false,
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let config = json!({
+        "sys": {"device": {"name": "Blinds", "mac": "AA11BB22DD09"}},
+        "cover:0": {"id": 0, "name": null, "slat": {"enable": true}},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let status = json!({
+        "sys": {"mac": "AA11BB22DD09"},
+        "cover:0": {"id": 0, "state": "open", "pos_control": true, "current_pos": 50, "slat_pos": 25},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-covtilt-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry, crate::light::Profiles::default());
+    let entry = make_test_entry("e-covtilt", "Blinds", "AA11BB22DD09", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-covtilt");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+    wait_state_eq(&hass, "cover.blinds", "open").await;
+
+    // Pause a reload for 3 s (< 10 s command deadline) and disable slat control in the new config.
+    {
+        let mut s = fake.state.lock();
+        s.delay_get_config = Some(Duration::from_secs(3));
+        s.config["cover:0"]["slat"]["enable"] = json!(false);
+    }
+    fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
+    tokio::time::advance(Duration::from_millis(50)).await;
+    for _ in 0..20 {
+        tokio::task::yield_now().await;
+    }
+    tokio::time::advance(Duration::from_secs(61)).await;
+    for _ in 0..100 {
+        if fake.state.lock().delay_get_config.is_none() {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    assert!(
+        fake.state.lock().delay_get_config.is_none(),
+        "reload_snapshot must be actively blocked awaiting Shelly.GetConfig"
+    );
+    fake.take_rpcs();
+
+    // Queue cover.set_cover_tilt_position while slat control is still advertised.
+    let hass_cmd = hass.clone();
+    let cmd_task = tokio::spawn(async move {
+        hass_cmd
+            .call_service(
+                "cover",
+                "set_cover_tilt_position",
+                json!({"entity_id": "cover.blinds", "tilt_position": 60})
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+                None,
+                false,
+                None,
+            )
+            .await
+    });
+    for _ in 0..20 {
+        tokio::task::yield_now().await;
+    }
+
+    // Complete reload with slat control disabled; cover.blinds stays `open` (available)
+    // but loses SET_TILT_POSITION, so the queued command must fail without emitting an RPC.
+    tokio::time::advance(Duration::from_secs(4)).await;
+    for _ in 0..100 {
+        let features = hass
+            .states()
+            .get(&ha_core::EntityId::parse("cover.blinds").unwrap())
+            .and_then(|s| {
+                s.attributes
+                    .get("supported_features")
+                    .and_then(Value::as_u64)
+            })
+            .unwrap_or(0) as u32;
+        if (features & crate::cover::feature::SET_TILT_POSITION) == 0 {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    wait_state_eq(&hass, "cover.blinds", "open").await;
+
+    let res = cmd_task.await.unwrap();
+    assert!(
+        res.is_err(),
+        "queued cover.set_cover_tilt_position must fail after reload disables slat control"
+    );
+    let sent = fake.take_rpcs();
+    assert!(
+        sent.iter()
+            .all(|v| v.get("method").and_then(Value::as_str) != Some("Cover.GoToPosition")),
+        "queued Cover.GoToPosition must not be dispatched after slat control was disabled, got {sent:?}"
     );
 
     task.abort();
