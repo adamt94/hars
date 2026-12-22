@@ -1121,6 +1121,7 @@ async def run_device_scenarios():
             }
         },
         "em:0": {"id": 0},
+        "em1:0": {"id": 0, "name": "Heat Pump"},
         "pm1:0": {"id": 0, "name": "Solar Feed"},
         "switch:0": {"id": 0, "name": "Inverter Relay"},
         "wifi": {"sta": {"enable": True}},
@@ -1165,6 +1166,20 @@ async def run_device_scenarios():
             "a_total_act_ret_energy": 200.0,
             "b_total_act_ret_energy": 150.0,
             "c_total_act_ret_energy": 150.0,
+        },
+        "em1:0": {
+            "id": 0,
+            "current": 4.2,
+            "voltage": 230.5,
+            "act_power": 920.0,
+            "aprt_power": 968.1,
+            "pf": 0.95,
+            "freq": 50.0,
+        },
+        "em1data:0": {
+            "id": 0,
+            "total_act_energy": 4100.0,
+            "total_act_ret_energy": 100.0,
         },
         "pm1:0": {
             "id": 0,

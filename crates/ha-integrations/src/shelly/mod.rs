@@ -30,7 +30,7 @@ use entity::{DeviceEntities, RpcCmdError, RpcCommand};
 use ha_core::SetupGuard;
 use rpc::{
     DEVICE_INIT_TIMEOUT, DEVICE_IO_TIMEOUT, DEVICE_POLL_TIMEOUT, InitSnapshot, Notification,
-    RpcError, WS_HEARTBEAT, WS_PONG_TIMEOUT, WsEvent, WsRpc,
+    ResponseAction, RpcError, WS_HEARTBEAT, WS_PONG_TIMEOUT, WsEvent, WsRpc,
 };
 use serde_json::{Map, Value, json};
 use std::fmt;
@@ -346,6 +346,61 @@ fn apply_notification(
     Ok(())
 }
 
+struct PendingPoll {
+    id: u64,
+    deadline: Instant,
+    retried_auth: bool,
+}
+
+enum PollOutcome {
+    Done,
+    RetryAuth,
+    AuthFailed,
+    Disconnect,
+}
+
+/// Process a response frame belonging to an in-flight pipelined `Shelly.GetStatus` poll.
+fn handle_poll_response(
+    cfg: &Config,
+    client: &mut WsRpc,
+    status: &mut Map<String, Value>,
+    entities: &mut DeviceEntities,
+    poll: PendingPoll,
+    frame: Map<String, Value>,
+) -> PollOutcome {
+    match client.decode_response(frame, "Shelly.GetStatus", !poll.retried_auth) {
+        ResponseAction::Ok(Value::Object(fresh)) => {
+            // Mirror `aioshelly.rpc_device.device.poll`: shallowly replace
+            // returned top-level keys (`_status.update`) and refresh only
+            // polling-coordinator entities.
+            if rpc::replace_top_level(status, fresh).is_err() {
+                return PollOutcome::Disconnect;
+            }
+            entities.write_polling(status, true);
+            PollOutcome::Done
+        }
+        ResponseAction::Ok(_) => {
+            tracing::debug!(
+                "shelly {}: polling Shelly.GetStatus returned non-object",
+                cfg.title
+            );
+            entities.write_polling(status, false);
+            PollOutcome::Done
+        }
+        ResponseAction::RetryAuth => PollOutcome::RetryAuth,
+        ResponseAction::Error(RpcError::InvalidAuth) => PollOutcome::AuthFailed,
+        ResponseAction::Error(RpcError::Call { method, code }) => {
+            tracing::debug!(
+                "shelly {}: polling {method} failed with RPC error {code}",
+                cfg.title
+            );
+            entities.write_polling(status, false);
+            PollOutcome::Done
+        }
+        ResponseAction::Error(_) => PollOutcome::Disconnect,
+    }
+}
+
 /// Drive one live WebSocket session until disconnect or fatal auth failure.
 /// Returns `true` if the device rejected authentication.
 async fn run_session(
@@ -360,11 +415,40 @@ async fn run_session(
     let mut reload_deadline: Option<Instant> = None;
     let mut poll_enabled = !cfg.pref_disable_polling && entities.has_polling_sensors();
     let mut next_poll = Instant::now() + RPC_SENSORS_POLLING_INTERVAL;
+    let mut pending_poll: Option<PendingPoll> = None;
     let mut next_cover_tick = Instant::now() + RPC_COVER_UPDATE_INTERVAL;
     let mut was_moving_cover = false;
     let mut changed_keys: Vec<String> = Vec::new();
+    let mut deferred_poll_frame: Option<Map<String, Value>> = None;
 
     loop {
+        // Apply any poll reply that arrived interleaved while awaiting a
+        // foreground command, cover poll, or config reload.
+        if let Some(frame) = deferred_poll_frame.take()
+            && let Some(poll) = pending_poll.take()
+        {
+            match handle_poll_response(cfg, client, status, entities, poll, frame) {
+                PollOutcome::Done => {}
+                PollOutcome::RetryAuth => {
+                    match client
+                        .send_request("Shelly.GetStatus", None, DEVICE_IO_TIMEOUT, pong_deadline)
+                        .await
+                    {
+                        Ok(id) => {
+                            pending_poll = Some(PendingPoll {
+                                id,
+                                deadline: Instant::now() + DEVICE_POLL_TIMEOUT,
+                                retried_auth: true,
+                            });
+                        }
+                        Err(_) => return false,
+                    }
+                }
+                PollOutcome::AuthFailed => return true,
+                PollOutcome::Disconnect => return false,
+            }
+        }
+
         let moving_covers = entities.moving_cover_ids();
         let has_moving_cover = !moving_covers.is_empty();
         if has_moving_cover && !was_moving_cover {
@@ -376,6 +460,8 @@ async fn run_session(
         let pong_at = pong_deadline.unwrap_or(next_ping);
         let has_reload = reload_deadline.is_some();
         let reload_at = reload_deadline.unwrap_or(next_ping);
+        let has_pending_poll = pending_poll.is_some();
+        let poll_timeout_at = pending_poll.as_ref().map_or(next_ping, |p| p.deadline);
 
         tokio::select! {
             ev = client.next_event() => {
@@ -400,6 +486,16 @@ async fn run_session(
                             return false;
                         }
                     }
+                    Ok(WsEvent::Response(frame)) => {
+                        pong_deadline = None;
+                        next_ping = Instant::now() + WS_HEARTBEAT;
+                        if pending_poll
+                            .as_ref()
+                            .is_some_and(|p| frame.get("id").and_then(Value::as_u64) == Some(p.id))
+                        {
+                            deferred_poll_frame = Some(frame);
+                        }
+                    }
                     Err(err) => {
                         tracing::debug!("shelly {}: session ended: {err}", cfg.title);
                         return false;
@@ -407,6 +503,7 @@ async fn run_session(
                 }
             }
             Some(cmd) = cmd_rx.recv() => {
+                let pending_poll_id = pending_poll.as_ref().map(|p| p.id);
                 let res = client
                     .call_with(
                         &cmd.method,
@@ -422,6 +519,14 @@ async fn run_session(
                                 &mut changed_keys,
                                 notif,
                             )
+                        },
+                        |frame| {
+                            if pending_poll_id.is_some()
+                                && frame.get("id").and_then(Value::as_u64) == pending_poll_id
+                            {
+                                deferred_poll_frame = Some(frame);
+                            }
+                            Ok(())
                         },
                     )
                     .await;
@@ -453,69 +558,36 @@ async fn run_session(
                 tracing::debug!("shelly {}: keepalive pong timed out", cfg.title);
                 return false;
             }
-            () = tokio::time::sleep_until(next_poll), if poll_enabled => {
+            () = tokio::time::sleep_until(next_poll), if poll_enabled && !has_pending_poll => {
                 next_poll = Instant::now() + RPC_SENSORS_POLLING_INTERVAL;
-                let res = client
-                    .call_with(
-                        "Shelly.GetStatus",
-                        None,
-                        DEVICE_POLL_TIMEOUT,
-                        &mut pong_deadline,
-                        &mut next_ping,
-                        |notif| {
-                            apply_notification(
-                                status,
-                                entities,
-                                &mut reload_deadline,
-                                &mut changed_keys,
-                                notif,
-                            )
-                        },
-                    )
-                    .await;
-                match res {
-                    Ok(Value::Object(fresh)) => {
-                        // Mirror `aioshelly.rpc_device.device.poll`: shallowly
-                        // replace returned top-level keys (`_status.update`) and
-                        // refresh only polling-coordinator entities.
-                        if rpc::replace_top_level(status, fresh).is_err() {
-                            return false;
-                        }
-                        entities.write_polling(status, true);
-                    }
-                    Ok(_) => {
-                        // Malformed non-object poll reply fails only polling sensors.
-                        tracing::debug!(
-                            "shelly {}: polling Shelly.GetStatus returned non-object",
-                            cfg.title
-                        );
-                        entities.write_polling(status, false);
-                    }
-                    Err(RpcError::InvalidAuth) => return true,
-                    Err(RpcError::Call { method, code }) => {
-                        // Isolate RPC-level poll errors to polling-backed sensors while
-                        // keeping the healthy push WebSocket session alive.
-                        tracing::debug!(
-                            "shelly {}: polling {method} failed with RPC error {code}",
-                            cfg.title
-                        );
-                        entities.write_polling(status, false);
-                    }
-                    Err(RpcError::Timeout { method }) => {
-                        // Isolate a slow poll reply timeout to polling-backed sensors
-                        // (distinct from a heartbeat/transport failure) while keeping
-                        // the push session alive, matching HA's polling coordinator.
-                        tracing::debug!(
-                            "shelly {}: polling {method} timed out",
-                            cfg.title
-                        );
-                        entities.write_polling(status, false);
+                // Send the diagnostic poll without blocking the event loop so
+                // device controls (`cmd_rx`) execute immediately even if the
+                // poll reply is slow or never arrives.
+                match client
+                    .send_request("Shelly.GetStatus", None, DEVICE_IO_TIMEOUT, pong_deadline)
+                    .await
+                {
+                    Ok(id) => {
+                        pending_poll = Some(PendingPoll {
+                            id,
+                            deadline: Instant::now() + DEVICE_POLL_TIMEOUT,
+                            retried_auth: false,
+                        });
                     }
                     Err(_) => return false,
                 }
             }
+            () = tokio::time::sleep_until(poll_timeout_at), if has_pending_poll => {
+                // Isolate a slow poll reply timeout to polling-backed sensors
+                // (distinct from a heartbeat/transport failure) while keeping
+                // the push session alive, matching HA's polling coordinator.
+                pending_poll = None;
+                tracing::debug!("shelly {}: polling Shelly.GetStatus timed out", cfg.title);
+                entities.write_polling(status, false);
+            }
             () = tokio::time::sleep_until(next_cover_tick), if has_moving_cover => {
                 next_cover_tick = Instant::now() + RPC_COVER_UPDATE_INTERVAL;
+                let pending_poll_id = pending_poll.as_ref().map(|p| p.id);
                 for cover_id in moving_covers {
                     let res = client
                         .call_with(
@@ -532,6 +604,14 @@ async fn run_session(
                                     &mut changed_keys,
                                     notif,
                                 )
+                            },
+                            |frame| {
+                                if pending_poll_id.is_some()
+                                    && frame.get("id").and_then(Value::as_u64) == pending_poll_id
+                                {
+                                    deferred_poll_frame = Some(frame);
+                                }
+                                Ok(())
                             },
                         )
                         .await;
@@ -551,6 +631,8 @@ async fn run_session(
             }
             () = tokio::time::sleep_until(reload_at), if has_reload => {
                 reload_deadline = None;
+                pending_poll = None;
+                deferred_poll_frame = None;
                 tracing::info!("shelly {}: reloading device configuration after config_changed", cfg.title);
                 match reload_snapshot(
                     client,
@@ -594,6 +676,7 @@ async fn reload_snapshot(
             pong_deadline,
             next_ping,
             |notif| apply_notification(status, entities, reload_deadline, changed_keys, notif),
+            |_| Ok(()),
         )
         .await?
     else {
@@ -609,6 +692,7 @@ async fn reload_snapshot(
             pong_deadline,
             next_ping,
             |notif| apply_notification(status, entities, reload_deadline, changed_keys, notif),
+            |_| Ok(()),
         )
         .await?
     else {
@@ -622,6 +706,7 @@ async fn reload_snapshot(
             pong_deadline,
             next_ping,
             |notif| apply_notification(status, entities, reload_deadline, changed_keys, notif),
+            |_| Ok(()),
         )
         .await?
     else {

@@ -3472,6 +3472,10 @@
    "em:0": {
     "id": 0
    },
+   "em1:0": {
+    "id": 0,
+    "name": "Heat Pump"
+   },
    "pm1:0": {
     "id": 0,
     "name": "Solar Feed"
@@ -3538,6 +3542,20 @@
     "a_total_act_ret_energy": 200.0,
     "b_total_act_ret_energy": 150.0,
     "c_total_act_ret_energy": 150.0
+   },
+   "em1:0": {
+    "id": 0,
+    "current": 4.2,
+    "voltage": 230.5,
+    "act_power": 920.0,
+    "aprt_power": 968.1,
+    "pf": 0.95,
+    "freq": 50.0
+   },
+   "em1data:0": {
+    "id": 0,
+    "total_act_energy": 4100.0,
+    "total_act_ret_energy": 100.0
    },
    "pm1:0": {
     "id": 0,
@@ -3784,6 +3802,23 @@
      }
     },
     {
+     "entity_id": "sensor.main_meter_energy_2",
+     "unique_id": "AA11BB22CC06-em1data:0-total_act_energy",
+     "device": "AA11BB22CC06",
+     "original_name": "Energy",
+     "original_device_class": "energy",
+     "entity_category": null,
+     "unit_of_measurement": "kWh",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor.private": {
+       "suggested_unit_of_measurement": "kWh"
+      }
+     }
+    },
+    {
      "entity_id": "sensor.main_meter_energy_returned",
      "unique_id": "AA11BB22CC06-emdata:0-total_act_ret",
      "device": "AA11BB22CC06",
@@ -3802,6 +3837,109 @@
        "suggested_display_precision": 2
       }
      }
+    },
+    {
+     "entity_id": "sensor.main_meter_energy_returned_2",
+     "unique_id": "AA11BB22CC06-em1data:0-total_act_ret_energy",
+     "device": "AA11BB22CC06",
+     "original_name": "Energy returned",
+     "original_device_class": "energy",
+     "entity_category": null,
+     "unit_of_measurement": "kWh",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": "energy_returned",
+     "options": {
+      "sensor.private": {
+       "suggested_unit_of_measurement": "kWh"
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.main_meter_heat_pump_apparent_power",
+     "unique_id": "AA11BB22CC06-em1:0-aprt_power_em1",
+     "device": "AA11BB22CC06",
+     "original_name": "Heat Pump apparent power",
+     "original_device_class": "apparent_power",
+     "entity_category": null,
+     "unit_of_measurement": "VA",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "apparent_power_with_channel_name",
+     "options": {
+      "sensor": {
+       "suggested_display_precision": 0
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.main_meter_heat_pump_current",
+     "unique_id": "AA11BB22CC06-em1:0-current_em1",
+     "device": "AA11BB22CC06",
+     "original_name": "Heat Pump current",
+     "original_device_class": "current",
+     "entity_category": null,
+     "unit_of_measurement": "A",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": "current_with_channel_name",
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.main_meter_heat_pump_frequency",
+     "unique_id": "AA11BB22CC06-em1:0-freq_em1",
+     "device": "AA11BB22CC06",
+     "original_name": "Heat Pump frequency",
+     "original_device_class": "frequency",
+     "entity_category": null,
+     "unit_of_measurement": "Hz",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": "frequency_with_channel_name",
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.main_meter_heat_pump_power",
+     "unique_id": "AA11BB22CC06-em1:0-power_em1",
+     "device": "AA11BB22CC06",
+     "original_name": "Heat Pump power",
+     "original_device_class": "power",
+     "entity_category": null,
+     "unit_of_measurement": "W",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "power_with_channel_name",
+     "options": {
+      "sensor": {
+       "suggested_display_precision": 0
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.main_meter_heat_pump_power_factor",
+     "unique_id": "AA11BB22CC06-em1:0-pf_em1",
+     "device": "AA11BB22CC06",
+     "original_name": "Heat Pump power factor",
+     "original_device_class": "power_factor",
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "power_factor_with_channel_name",
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.main_meter_heat_pump_voltage",
+     "unique_id": "AA11BB22CC06-em1:0-voltage_em1",
+     "device": "AA11BB22CC06",
+     "original_name": "Heat Pump voltage",
+     "original_device_class": "voltage",
+     "entity_category": null,
+     "unit_of_measurement": "V",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": "voltage_with_channel_name",
+     "options": {}
     },
     {
      "entity_id": "sensor.main_meter_inverter_relay_energy",
@@ -4482,6 +4620,32 @@
      "unit_of_measurement": "kWh",
      "device_class": "energy",
      "friendly_name": "Main Meter Energy returned"
+    }
+   },
+   "sensor.main_meter_heat_pump_apparent_power": {
+    "state": "968.1",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "VA",
+     "device_class": "apparent_power",
+     "friendly_name": "Main Meter Heat Pump apparent power"
+    }
+   },
+   "sensor.main_meter_heat_pump_power": {
+    "state": "920.0",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "W",
+     "device_class": "power",
+     "friendly_name": "Main Meter Heat Pump power"
+    }
+   },
+   "sensor.main_meter_heat_pump_power_factor": {
+    "state": "0.95",
+    "attributes": {
+     "state_class": "measurement",
+     "device_class": "power_factor",
+     "friendly_name": "Main Meter Heat Pump power factor"
     }
    },
    "sensor.main_meter_inverter_relay_energy": {

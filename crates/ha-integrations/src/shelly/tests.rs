@@ -51,6 +51,7 @@ struct FakeShelly {
     state: Arc<Mutex<FakeState>>,
     reject_ws: Arc<AtomicBool>,
     push_tx: broadcast::Sender<String>,
+    ping_tx: broadcast::Sender<()>,
     drop_tx: broadcast::Sender<()>,
     task: tokio::task::JoinHandle<()>,
 }
@@ -86,11 +87,13 @@ impl FakeShelly {
         }));
         let reject_ws = Arc::new(AtomicBool::new(false));
         let (push_tx, _) = broadcast::channel::<String>(32);
+        let (ping_tx, _) = broadcast::channel::<()>(8);
         let (drop_tx, _) = broadcast::channel::<()>(8);
 
         let st = state.clone();
         let rej = reject_ws.clone();
         let ptx = push_tx.clone();
+        let pitx = ping_tx.clone();
         let dtx = drop_tx.clone();
         let task = tokio::spawn(async move {
             loop {
@@ -100,9 +103,10 @@ impl FakeShelly {
                 let st = st.clone();
                 let rej = rej.clone();
                 let prx = ptx.subscribe();
+                let pirx = pitx.subscribe();
                 let drx = dtx.subscribe();
                 tokio::spawn(async move {
-                    handle_conn(stream, st, rej, prx, drx).await;
+                    handle_conn(stream, st, rej, prx, pirx, drx).await;
                 });
             }
         });
@@ -112,6 +116,7 @@ impl FakeShelly {
             state,
             reject_ws,
             push_tx,
+            ping_tx,
             drop_tx,
             task,
         }
@@ -174,6 +179,10 @@ impl FakeShelly {
     fn drop_current(&self) {
         let _ = self.drop_tx.send(());
     }
+
+    fn send_peer_ping(&self) {
+        let _ = self.ping_tx.send(());
+    }
 }
 
 fn verify_auth(st: &FakeState, auth: Option<&Value>) -> bool {
@@ -220,6 +229,7 @@ async fn handle_conn(
     state: Arc<Mutex<FakeState>>,
     reject_ws: Arc<AtomicBool>,
     mut push_rx: broadcast::Receiver<String>,
+    mut ping_rx: broadcast::Receiver<()>,
     mut drop_rx: broadcast::Receiver<()>,
 ) {
     let mut peek = [0u8; 512];
@@ -257,10 +267,18 @@ async fn handle_conn(
 
     loop {
         if init_status_sent && state.lock().silence_after_init {
-            // Keep the TCP/WS socket open without reading or replying to pings
-            // until the test drops this connection.
-            let _ = drop_rx.recv().await;
-            break;
+            // Keep the TCP/WS socket open without reading client pings (so no
+            // Pong is sent), while still allowing tests to send a peer Ping or
+            // drop this connection.
+            tokio::select! {
+                Ok(()) = ping_rx.recv() => {
+                    if ws.send(Message::Ping(Vec::new().into())).await.is_err() {
+                        break;
+                    }
+                    continue;
+                }
+                _ = drop_rx.recv() => break,
+            }
         }
         tokio::select! {
             msg = ws.next() => {
@@ -336,6 +354,11 @@ async fn handle_conn(
             }
             Ok(text) = push_rx.recv() => {
                 if ws.send(Message::text(text)).await.is_err() {
+                    break;
+                }
+            }
+            Ok(()) = ping_rx.recv() => {
+                if ws.send(Message::Ping(Vec::new().into())).await.is_err() {
                     break;
                 }
             }
@@ -2357,10 +2380,25 @@ async fn uptime_drift_tolerance_suppresses_jitter_and_tracks_reboot() {
         "small uptime jitter (<60 s) must not shift boot timestamp"
     );
 
-    // 60 s later, device actually rebooted (uptime = 10 -> >1000 s shift):
-    // boot timestamp must update.
-    fake.state.lock().status["sys"]["uptime"] = json!(10);
-    tokio::time::advance(Duration::from_secs(61)).await;
+    // Subsecond boundary: 59.9 s shift from initial_boot still preserves initial_boot,
+    // while 60.1 s shift replaces it.
+    // Current clock is at 1_700_000_061.0; initial_boot was 1_699_999_000.0.
+    // Advance 59.9 s more -> clock = 1_700_000_120.9; with uptime = 1061 -> cand = 1_699_999_059.9 (+59.9 s < 60 s).
+    fake.state.lock().status["sys"]["uptime"] = json!(1061);
+    tokio::time::advance(Duration::from_millis(59_900)).await;
+    for _ in 0..50 {
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(
+        hass.states().get(&uptime_eid).unwrap().state,
+        initial_boot,
+        "59.9 s subsecond drift (< 60.0 s) must still preserve initial_boot"
+    );
+
+    // 60.2 s later (clock = 1_700_000_181.1); uptime = 1121 -> cand = 1_699_999_060.1 (+60.1 s >= 60 s):
+    // must update boot timestamp!
+    fake.state.lock().status["sys"]["uptime"] = json!(1121);
+    tokio::time::advance(Duration::from_millis(60_200)).await;
     for _ in 0..100 {
         if hass.states().get(&uptime_eid).unwrap().state != initial_boot {
             break;
@@ -2370,7 +2408,7 @@ async fn uptime_drift_tolerance_suppresses_jitter_and_tracks_reboot() {
     assert_ne!(
         hass.states().get(&uptime_eid).unwrap().state,
         initial_boot,
-        "real device reboot (>60 s jump) must update boot timestamp"
+        "60.1 s drift (>= 60.0 s) must update boot timestamp"
     );
 
     task.abort();
@@ -2421,9 +2459,30 @@ async fn slow_poll_reply_timeout_keeps_push_session_alive() {
         tokio::task::yield_now().await;
     }
 
-    // 15 s into the 45 s poll timeout, device pushes a switch:0 delta:
-    // push update must apply immediately and poll must still be waiting (not timed out at 10 s!).
+    // 15 s into the 45 s poll timeout, verify BOTH:
+    // (a) a device control command (`switch.turn_on`) executes immediately
+    //     without waiting for the slow poll to time out, and
+    // (b) push updates still apply immediately while the poll waits to 45 s.
     tokio::time::advance(Duration::from_secs(15)).await;
+    fake.take_rpcs();
+    hass.call_service(
+        "switch",
+        "turn_on",
+        json!({"entity_id": "switch.lab_plug"})
+            .as_object()
+            .unwrap()
+            .clone(),
+        None,
+        false,
+        None,
+    )
+    .await
+    .expect("device control must complete immediately while a diagnostic poll is pending");
+    let rpcs = fake.take_rpcs();
+    assert!(
+        rpcs.iter().any(|r| r["method"] == "Switch.Set"),
+        "expected Switch.Set to be sent during pending slow poll, got {rpcs:?}"
+    );
     let mut delta = Map::new();
     delta.insert("switch:0".into(), json!({"output": true}));
     fake.push_notify_status(delta);
@@ -2448,6 +2507,60 @@ async fn slow_poll_reply_timeout_keeps_push_session_alive() {
             .unwrap()
             .state,
         "on"
+    );
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn peer_ping_clears_active_pong_deadline() {
+    let (info, config, status) = sample_plus_1pm_maps();
+    let fake = FakeShelly::start(info, config, status, None).await;
+    fake.state.lock().silence_after_init = true;
+
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-peeping-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry, crate::light::Profiles::default());
+    let entry = make_test_entry("e-peeping", "Lab Plug", "AA11BB22CC44", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-peeping");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+    wait_state_eq(&hass, "switch.lab_plug", "off").await;
+    assert_eq!(fake.state.lock().ws_connect_count, 1);
+
+    // Advance past WS_HEARTBEAT (55 s) so hars sends Ping and arms the 10 s pong_deadline.
+    tokio::time::advance(Duration::from_secs(56)).await;
+    for _ in 0..20 {
+        tokio::task::yield_now().await;
+    }
+
+    // 5 s into the pong window, the peer sends its own Ping frame (proving liveness).
+    tokio::time::advance(Duration::from_secs(5)).await;
+    fake.send_peer_ping();
+    for _ in 0..30 {
+        tokio::task::yield_now().await;
+    }
+
+    // Advance 10 s past the original pong deadline: session must still be healthy
+    // and switch still available (no reconnect).
+    tokio::time::advance(Duration::from_secs(10)).await;
+    for _ in 0..30 {
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(fake.state.lock().ws_connect_count, 1);
+    assert_eq!(
+        hass.states()
+            .get(&ha_core::EntityId::parse("switch.lab_plug").unwrap())
+            .unwrap()
+            .state,
+        "off"
     );
 
     task.abort();

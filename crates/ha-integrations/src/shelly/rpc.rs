@@ -38,10 +38,14 @@ pub const MAX_OBJECT_KEYS: usize = 128;
 const MAX_STATUS_DEPTH: usize = 16;
 /// Conservative upper-bound budget on retained heap + inline storage for the
 /// session status cache (256 KiB), accounting for `size_of::<Value>()`,
-/// `String`/`Vec` spare capacity, and map entry overhead.
+/// `String`/`Vec` spare capacity, and Rust `BTreeMap` leaf-node slot allocation
+/// (11 key+value slots per node even for a 1-entry map).
 pub const MAX_STATUS_BYTES: usize = 256 * 1024;
 const VALUE_SLOT_BYTES: usize = std::mem::size_of::<Value>();
-const MAP_ENTRY_OVERHEAD: usize = 64;
+const BTREE_NODE_SLOTS: usize = 11;
+const BTREE_MIN_FILL: usize = 5;
+const BTREE_NODE_BYTES: usize =
+    BTREE_NODE_SLOTS * (std::mem::size_of::<String>() + VALUE_SLOT_BYTES) + 64;
 
 const CLIENT_SRC: &str = "hars-shelly";
 
@@ -146,11 +150,19 @@ fn map_retained_bytes(map: &Map<String, Value>, limit: usize) -> Option<usize> {
     if total > limit {
         return None;
     }
+    if !map.is_empty() {
+        // Each allocated BTreeMap node reserves 11 key+value slots (B = 6) and
+        // non-root nodes hold at least 5 entries; charge node storage up front
+        // so sparse singleton maps cannot undercount their allocated slots.
+        let nodes = map.len().div_ceil(BTREE_MIN_FILL);
+        let node_bytes = nodes.checked_mul(BTREE_NODE_BYTES)?;
+        total = total.checked_add(node_bytes)?;
+        if total > limit {
+            return None;
+        }
+    }
     for (k, v) in map {
-        let entry_fixed = MAP_ENTRY_OVERHEAD
-            .checked_add(k.capacity())?
-            .checked_add(VALUE_SLOT_BYTES)?;
-        total = total.checked_add(entry_fixed)?;
+        total = total.checked_add(k.capacity())?;
         if total > limit {
             return None;
         }
@@ -465,7 +477,16 @@ pub enum Notification {
 #[derive(Debug)]
 pub enum WsEvent {
     Notification(Notification),
+    Response(Map<String, Value>),
     Pong,
+}
+
+/// Decoded result of an RPC response frame (used for pipelined requests such as
+/// non-blocking diagnostic polls).
+pub enum ResponseAction {
+    Ok(Value),
+    RetryAuth,
+    Error(RpcError),
 }
 
 /// Snapshot obtained during `WsRpc::connect_and_init` or a live config reload.
@@ -665,62 +686,29 @@ impl WsRpc {
             &mut pong_deadline,
             &mut next_ping,
             |_| Ok(()),
+            |_| Ok(()),
         )
         .await
     }
 
-    /// Call an RPC method, retrying once on a `401` digest challenge if
-    /// credentials are configured. Any push notifications arriving before the
-    /// RPC reply are delivered immediately to `on_notif` in receive order so
-    /// nothing is queued in memory and newer replies are never rolled back by
-    /// earlier deltas. Enforces any active `pong_deadline` on both writes and
-    /// reads, and clears it as soon as any frame arrives from the peer.
-    pub async fn call_with<F>(
+    /// Send a JSON-RPC request frame without awaiting its reply (enables
+    /// pipelined diagnostic polls so device commands are never blocked behind
+    /// a slow poll).
+    pub async fn send_request(
         &mut self,
         method: &str,
         params: Option<Value>,
         limit: Duration,
-        pong_deadline: &mut Option<Instant>,
-        next_ping: &mut Instant,
-        mut on_notif: F,
-    ) -> Result<Value, RpcError>
-    where
-        F: FnMut(Notification) -> Result<(), RpcError>,
-    {
-        self.call_inner(
-            method,
-            params,
-            limit,
-            true,
-            pong_deadline,
-            next_ping,
-            &mut on_notif,
-        )
-        .await
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    async fn call_inner<F>(
-        &mut self,
-        method: &str,
-        params: Option<Value>,
-        limit: Duration,
-        allow_auth_retry: bool,
-        pong_deadline: &mut Option<Instant>,
-        next_ping: &mut Instant,
-        on_notif: &mut F,
-    ) -> Result<Value, RpcError>
-    where
-        F: FnMut(Notification) -> Result<(), RpcError>,
-    {
+        pong_deadline: Option<Instant>,
+    ) -> Result<u64, RpcError> {
         self.next_id += 1;
         let id = self.next_id;
         let mut frame = Map::new();
         frame.insert("id".into(), json!(id));
         frame.insert("method".into(), json!(method));
         frame.insert("src".into(), json!(CLIENT_SRC));
-        if let Some(p) = &params {
-            frame.insert("params".into(), p.clone());
+        if let Some(p) = params {
+            frame.insert("params".into(), p);
         }
         if let Some(dst) = &self.dst {
             frame.insert("dst".into(), json!(dst));
@@ -745,8 +733,102 @@ impl WsRpc {
                 }
             })?
             .map_err(|e| RpcError::Connect(e.to_string()))?;
+        Ok(id)
+    }
 
-        let mut response = loop {
+    /// Decode a JSON-RPC response frame, updating Digest auth challenge state if
+    /// `allow_auth_retry` is true and the device returned `401`.
+    pub fn decode_response(
+        &mut self,
+        mut response: Map<String, Value>,
+        method: &str,
+        allow_auth_retry: bool,
+    ) -> ResponseAction {
+        if let Some(result) = response.remove("result") {
+            return ResponseAction::Ok(result);
+        }
+        let Some(Value::Object(err)) = response.remove("error") else {
+            return ResponseAction::Error(RpcError::Call {
+                method: method.to_owned(),
+                code: 0,
+            });
+        };
+        let code = err.get("code").and_then(Value::as_i64).unwrap_or(0);
+        if code == 401 {
+            if allow_auth_retry
+                && let Some(auth) = &mut self.auth
+                && let Some(msg) = err.get("message").and_then(Value::as_str)
+                && let Ok(Value::Object(challenge)) = serde_json::from_str::<Value>(msg)
+            {
+                return match auth.update_challenge(&challenge) {
+                    Ok(()) => ResponseAction::RetryAuth,
+                    Err(e) => ResponseAction::Error(e),
+                };
+            }
+            return ResponseAction::Error(RpcError::InvalidAuth);
+        }
+        ResponseAction::Error(RpcError::Call {
+            method: method.to_owned(),
+            code,
+        })
+    }
+
+    /// Call an RPC method, retrying once on a `401` digest challenge if
+    /// credentials are configured. Interleaved push notifications and responses
+    /// to other pipelined requests (such as an in-flight diagnostic poll) are
+    /// delivered immediately in receive order. Enforces any active
+    /// `pong_deadline` on both writes and reads, and clears it as soon as any
+    /// frame arrives from the peer.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn call_with<F, G>(
+        &mut self,
+        method: &str,
+        params: Option<Value>,
+        limit: Duration,
+        pong_deadline: &mut Option<Instant>,
+        next_ping: &mut Instant,
+        mut on_notif: F,
+        mut on_other_response: G,
+    ) -> Result<Value, RpcError>
+    where
+        F: FnMut(Notification) -> Result<(), RpcError>,
+        G: FnMut(Map<String, Value>) -> Result<(), RpcError>,
+    {
+        self.call_inner(
+            method,
+            params,
+            limit,
+            true,
+            pong_deadline,
+            next_ping,
+            &mut on_notif,
+            &mut on_other_response,
+        )
+        .await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn call_inner<F, G>(
+        &mut self,
+        method: &str,
+        params: Option<Value>,
+        limit: Duration,
+        allow_auth_retry: bool,
+        pong_deadline: &mut Option<Instant>,
+        next_ping: &mut Instant,
+        on_notif: &mut F,
+        on_other_response: &mut G,
+    ) -> Result<Value, RpcError>
+    where
+        F: FnMut(Notification) -> Result<(), RpcError>,
+        G: FnMut(Map<String, Value>) -> Result<(), RpcError>,
+    {
+        let rpc_deadline = Instant::now() + limit;
+        let id = self
+            .send_request(method, params.clone(), limit, *pong_deadline)
+            .await?;
+
+        let response = loop {
             let pong_wins = pong_deadline.is_some_and(|pd| pd <= rpc_deadline);
             let step_deadline = pong_deadline.map_or(rpc_deadline, |pd| pd.min(rpc_deadline));
             let raw = timeout_at(step_deadline, self.read_raw())
@@ -772,29 +854,18 @@ impl WsRpc {
                         if frame.get("id").and_then(Value::as_u64) == Some(id) {
                             break frame;
                         }
+                        if frame.contains_key("result") || frame.contains_key("error") {
+                            on_other_response(frame)?;
+                        }
                     }
                 },
             }
         };
 
-        if let Some(result) = response.remove("result") {
-            return Ok(result);
-        }
-        let Some(Value::Object(err)) = response.remove("error") else {
-            return Err(RpcError::Call {
-                method: method.to_owned(),
-                code: 0,
-            });
-        };
-        let code = err.get("code").and_then(Value::as_i64).unwrap_or(0);
-        if code == 401 {
-            if allow_auth_retry
-                && let Some(auth) = &mut self.auth
-                && let Some(msg) = err.get("message").and_then(Value::as_str)
-                && let Ok(Value::Object(challenge)) = serde_json::from_str::<Value>(msg)
-            {
-                auth.update_challenge(&challenge)?;
-                return Box::pin(self.call_inner(
+        match self.decode_response(response, method, allow_auth_retry) {
+            ResponseAction::Ok(v) => Ok(v),
+            ResponseAction::RetryAuth => {
+                Box::pin(self.call_inner(
                     method,
                     params,
                     limit,
@@ -802,27 +873,28 @@ impl WsRpc {
                     pong_deadline,
                     next_ping,
                     on_notif,
+                    on_other_response,
                 ))
-                .await;
+                .await
             }
-            return Err(RpcError::InvalidAuth);
+            ResponseAction::Error(e) => Err(e),
         }
-        Err(RpcError::Call {
-            method: method.to_owned(),
-            code,
-        })
     }
 
-    /// Receive the next push notification or peer liveness control frame.
+    /// Receive the next push notification, pipelined RPC response, or peer
+    /// liveness control frame.
     pub async fn next_event(&mut self) -> Result<WsEvent, RpcError> {
         loop {
             match self.read_raw().await? {
                 RawFrame::Pong | RawFrame::Ping => return Ok(WsEvent::Pong),
-                RawFrame::Json(obj) => {
-                    if let Ok(notif) = self.classify_frame(obj) {
-                        return Ok(WsEvent::Notification(notif));
+                RawFrame::Json(obj) => match self.classify_frame(obj) {
+                    Ok(notif) => return Ok(WsEvent::Notification(notif)),
+                    Err(frame) => {
+                        if frame.contains_key("result") || frame.contains_key("error") {
+                            return Ok(WsEvent::Response(frame));
+                        }
                     }
-                }
+                },
             }
         }
     }
@@ -1004,6 +1076,24 @@ mod tests {
         assert!(
             arr_hit,
             "scalar array slots must count against MAX_STATUS_BYTES"
+        );
+
+        // Sparse singleton maps allocate a full 11-slot BTreeMap leaf node each:
+        // 128 arrays of 8 singleton objects (1024 maps) must exceed MAX_STATUS_BYTES.
+        let mut sparse = Map::new();
+        let mut sparse_hit = false;
+        for i in 0..128 {
+            let group: Vec<Value> = (0..8).map(|_| json!({"a": 1})).collect();
+            let mut delta = Map::new();
+            delta.insert(format!("g:{i}"), Value::Array(group));
+            if matches!(merge_dicts(&mut sparse, delta), Err(RpcError::StatusLimit)) {
+                sparse_hit = true;
+                break;
+            }
+        }
+        assert!(
+            sparse_hit,
+            "sparse singleton maps must account for allocated BTreeMap node slots"
         );
     }
 }
