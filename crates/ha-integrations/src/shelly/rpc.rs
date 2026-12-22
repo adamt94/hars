@@ -489,6 +489,79 @@ pub enum ResponseAction {
     Error(RpcError),
 }
 
+/// Hooks invoked in receive order while [`WsRpc::call_with`] awaits a
+/// foreground RPC reply.
+pub trait InterleavedHandler {
+    /// Apply an interleaved push notification (`NotifyStatus`/`NotifyFullStatus`/`NotifyEvent`).
+    fn on_notification(&mut self, notif: Notification) -> Result<(), RpcError>;
+    /// Process an interleaved RPC response frame belonging to another pipelined request.
+    fn on_other_response(
+        &mut self,
+        auth: &mut Option<AuthData>,
+        frame: Map<String, Value>,
+    ) -> Result<(), RpcError>;
+    /// Optional deadline of an in-flight pipelined request to monitor during
+    /// foreground calls without aborting the foreground RPC on expiry.
+    fn pending_deadline(&self) -> Option<Instant> {
+        None
+    }
+    /// Called when [`Self::pending_deadline`] expires during a foreground call.
+    fn on_pending_timeout(&mut self) {}
+}
+
+struct NoopHandler;
+
+impl InterleavedHandler for NoopHandler {
+    fn on_notification(&mut self, _notif: Notification) -> Result<(), RpcError> {
+        Ok(())
+    }
+
+    fn on_other_response(
+        &mut self,
+        _auth: &mut Option<AuthData>,
+        _frame: Map<String, Value>,
+    ) -> Result<(), RpcError> {
+        Ok(())
+    }
+}
+
+/// Decode a JSON-RPC response frame, updating Digest auth challenge state if
+/// `allow_auth_retry` is true and the device returned `401`.
+pub fn decode_response_with_auth(
+    auth: &mut Option<AuthData>,
+    mut response: Map<String, Value>,
+    method: &str,
+    allow_auth_retry: bool,
+) -> ResponseAction {
+    if let Some(result) = response.remove("result") {
+        return ResponseAction::Ok(result);
+    }
+    let Some(Value::Object(err)) = response.remove("error") else {
+        return ResponseAction::Error(RpcError::Call {
+            method: method.to_owned(),
+            code: 0,
+        });
+    };
+    let code = err.get("code").and_then(Value::as_i64).unwrap_or(0);
+    if code == 401 {
+        if allow_auth_retry
+            && let Some(auth) = auth.as_mut()
+            && let Some(msg) = err.get("message").and_then(Value::as_str)
+            && let Ok(Value::Object(challenge)) = serde_json::from_str::<Value>(msg)
+        {
+            return match auth.update_challenge(&challenge) {
+                Ok(()) => ResponseAction::RetryAuth,
+                Err(e) => ResponseAction::Error(e),
+            };
+        }
+        return ResponseAction::Error(RpcError::InvalidAuth);
+    }
+    ResponseAction::Error(RpcError::Call {
+        method: method.to_owned(),
+        code,
+    })
+}
+
 /// Snapshot obtained during `WsRpc::connect_and_init` or a live config reload.
 #[derive(Debug, Clone)]
 pub struct InitSnapshot {
@@ -669,6 +742,12 @@ impl WsRpc {
         ))
     }
 
+    /// Mutable access to Digest auth state (used when decoding pipelined poll
+    /// responses received on the main session loop).
+    pub fn auth_mut(&mut self) -> &mut Option<AuthData> {
+        &mut self.auth
+    }
+
     /// Call an RPC method, discarding interleaved push notifications (used during
     /// initial handshake before entities exist).
     pub async fn call(
@@ -679,14 +758,14 @@ impl WsRpc {
     ) -> Result<Value, RpcError> {
         let mut pong_deadline = None;
         let mut next_ping = Instant::now() + WS_HEARTBEAT;
+        let mut noop = NoopHandler;
         self.call_with(
             method,
             params,
             limit,
             &mut pong_deadline,
             &mut next_ping,
-            |_| Ok(()),
-            |_| Ok(()),
+            &mut noop,
         )
         .await
     }
@@ -736,64 +815,22 @@ impl WsRpc {
         Ok(id)
     }
 
-    /// Decode a JSON-RPC response frame, updating Digest auth challenge state if
-    /// `allow_auth_retry` is true and the device returned `401`.
-    pub fn decode_response(
-        &mut self,
-        mut response: Map<String, Value>,
-        method: &str,
-        allow_auth_retry: bool,
-    ) -> ResponseAction {
-        if let Some(result) = response.remove("result") {
-            return ResponseAction::Ok(result);
-        }
-        let Some(Value::Object(err)) = response.remove("error") else {
-            return ResponseAction::Error(RpcError::Call {
-                method: method.to_owned(),
-                code: 0,
-            });
-        };
-        let code = err.get("code").and_then(Value::as_i64).unwrap_or(0);
-        if code == 401 {
-            if allow_auth_retry
-                && let Some(auth) = &mut self.auth
-                && let Some(msg) = err.get("message").and_then(Value::as_str)
-                && let Ok(Value::Object(challenge)) = serde_json::from_str::<Value>(msg)
-            {
-                return match auth.update_challenge(&challenge) {
-                    Ok(()) => ResponseAction::RetryAuth,
-                    Err(e) => ResponseAction::Error(e),
-                };
-            }
-            return ResponseAction::Error(RpcError::InvalidAuth);
-        }
-        ResponseAction::Error(RpcError::Call {
-            method: method.to_owned(),
-            code,
-        })
-    }
-
     /// Call an RPC method, retrying once on a `401` digest challenge if
     /// credentials are configured. Interleaved push notifications and responses
     /// to other pipelined requests (such as an in-flight diagnostic poll) are
     /// delivered immediately in receive order. Enforces any active
-    /// `pong_deadline` on both writes and reads, and clears it as soon as any
-    /// frame arrives from the peer.
-    #[allow(clippy::too_many_arguments)]
-    pub async fn call_with<F, G>(
+    /// `pong_deadline` on both writes and reads (clearing it on any peer frame),
+    /// and enforces `handler.pending_deadline()` during reads without aborting
+    /// the foreground RPC.
+    pub async fn call_with<H: InterleavedHandler>(
         &mut self,
         method: &str,
         params: Option<Value>,
         limit: Duration,
         pong_deadline: &mut Option<Instant>,
         next_ping: &mut Instant,
-        mut on_notif: F,
-        mut on_other_response: G,
-    ) -> Result<Value, RpcError>
-    where
-        F: FnMut(Notification) -> Result<(), RpcError>,
-        G: FnMut(Map<String, Value>) -> Result<(), RpcError>,
-    {
+        handler: &mut H,
+    ) -> Result<Value, RpcError> {
         self.call_inner(
             method,
             params,
@@ -801,14 +838,13 @@ impl WsRpc {
             true,
             pong_deadline,
             next_ping,
-            &mut on_notif,
-            &mut on_other_response,
+            handler,
         )
         .await
     }
 
     #[allow(clippy::too_many_arguments)]
-    async fn call_inner<F, G>(
+    async fn call_inner<H: InterleavedHandler>(
         &mut self,
         method: &str,
         params: Option<Value>,
@@ -816,32 +852,45 @@ impl WsRpc {
         allow_auth_retry: bool,
         pong_deadline: &mut Option<Instant>,
         next_ping: &mut Instant,
-        on_notif: &mut F,
-        on_other_response: &mut G,
-    ) -> Result<Value, RpcError>
-    where
-        F: FnMut(Notification) -> Result<(), RpcError>,
-        G: FnMut(Map<String, Value>) -> Result<(), RpcError>,
-    {
+        handler: &mut H,
+    ) -> Result<Value, RpcError> {
         let rpc_deadline = Instant::now() + limit;
         let id = self
             .send_request(method, params.clone(), limit, *pong_deadline)
             .await?;
 
         let response = loop {
-            let pong_wins = pong_deadline.is_some_and(|pd| pd <= rpc_deadline);
-            let step_deadline = pong_deadline.map_or(rpc_deadline, |pd| pd.min(rpc_deadline));
-            let raw = timeout_at(step_deadline, self.read_raw())
-                .await
-                .map_err(|_| {
-                    if pong_wins {
-                        RpcError::Connect("keepalive pong timed out".into())
-                    } else {
-                        RpcError::Timeout {
-                            method: method.to_owned(),
+            if handler
+                .pending_deadline()
+                .is_some_and(|pd| Instant::now() >= pd)
+            {
+                handler.on_pending_timeout();
+            }
+            let pending_dl = handler.pending_deadline();
+            let mut step_deadline = rpc_deadline;
+            if let Some(pd) = *pong_deadline {
+                step_deadline = step_deadline.min(pd);
+            }
+            if let Some(pd) = pending_dl {
+                step_deadline = step_deadline.min(pd);
+            }
+            let raw = match timeout_at(step_deadline, self.read_raw()).await {
+                Ok(res) => res?,
+                Err(_) => {
+                    if pong_deadline.is_some_and(|pd| pd <= step_deadline) {
+                        return Err(RpcError::Connect("keepalive pong timed out".into()));
+                    }
+                    if pending_dl.is_some_and(|pd| pd <= step_deadline) {
+                        handler.on_pending_timeout();
+                        if step_deadline < rpc_deadline {
+                            continue;
                         }
                     }
-                })??;
+                    return Err(RpcError::Timeout {
+                        method: method.to_owned(),
+                    });
+                }
+            };
             // Any frame received from the peer (Pong, Ping, or JSON) proves
             // liveness and clears an outstanding keepalive pong deadline.
             *pong_deadline = None;
@@ -849,20 +898,26 @@ impl WsRpc {
             match raw {
                 RawFrame::Pong | RawFrame::Ping => {}
                 RawFrame::Json(obj) => match self.classify_frame(obj) {
-                    Ok(notif) => on_notif(notif)?,
+                    Ok(notif) => handler.on_notification(notif)?,
                     Err(frame) => {
                         if frame.get("id").and_then(Value::as_u64) == Some(id) {
                             break frame;
                         }
                         if frame.contains_key("result") || frame.contains_key("error") {
-                            on_other_response(frame)?;
+                            if handler
+                                .pending_deadline()
+                                .is_some_and(|pd| Instant::now() >= pd)
+                            {
+                                handler.on_pending_timeout();
+                            }
+                            handler.on_other_response(&mut self.auth, frame)?;
                         }
                     }
                 },
             }
         };
 
-        match self.decode_response(response, method, allow_auth_retry) {
+        match decode_response_with_auth(&mut self.auth, response, method, allow_auth_retry) {
             ResponseAction::Ok(v) => Ok(v),
             ResponseAction::RetryAuth => {
                 Box::pin(self.call_inner(
@@ -872,8 +927,7 @@ impl WsRpc {
                     false,
                     pong_deadline,
                     next_ping,
-                    on_notif,
-                    on_other_response,
+                    handler,
                 ))
                 .await
             }

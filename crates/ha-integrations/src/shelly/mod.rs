@@ -355,26 +355,26 @@ struct PendingPoll {
 enum PollOutcome {
     Done,
     RetryAuth,
-    AuthFailed,
-    Disconnect,
+    Error(RpcError),
 }
 
-/// Process a response frame belonging to an in-flight pipelined `Shelly.GetStatus` poll.
+/// Process a response frame belonging to an in-flight pipelined `Shelly.GetStatus` poll
+/// immediately in receive order.
 fn handle_poll_response(
     cfg: &Config,
-    client: &mut WsRpc,
+    auth: &mut Option<rpc::AuthData>,
     status: &mut Map<String, Value>,
     entities: &mut DeviceEntities,
     poll: PendingPoll,
     frame: Map<String, Value>,
 ) -> PollOutcome {
-    match client.decode_response(frame, "Shelly.GetStatus", !poll.retried_auth) {
+    match rpc::decode_response_with_auth(auth, frame, "Shelly.GetStatus", !poll.retried_auth) {
         ResponseAction::Ok(Value::Object(fresh)) => {
             // Mirror `aioshelly.rpc_device.device.poll`: shallowly replace
             // returned top-level keys (`_status.update`) and refresh only
             // polling-coordinator entities.
-            if rpc::replace_top_level(status, fresh).is_err() {
-                return PollOutcome::Disconnect;
+            if let Err(err) = rpc::replace_top_level(status, fresh) {
+                return PollOutcome::Error(err);
             }
             entities.write_polling(status, true);
             PollOutcome::Done
@@ -388,7 +388,6 @@ fn handle_poll_response(
             PollOutcome::Done
         }
         ResponseAction::RetryAuth => PollOutcome::RetryAuth,
-        ResponseAction::Error(RpcError::InvalidAuth) => PollOutcome::AuthFailed,
         ResponseAction::Error(RpcError::Call { method, code }) => {
             tracing::debug!(
                 "shelly {}: polling {method} failed with RPC error {code}",
@@ -397,7 +396,77 @@ fn handle_poll_response(
             entities.write_polling(status, false);
             PollOutcome::Done
         }
-        ResponseAction::Error(_) => PollOutcome::Disconnect,
+        ResponseAction::Error(err) => PollOutcome::Error(err),
+    }
+}
+
+struct SessionHandler<'a> {
+    cfg: &'a Config,
+    status: &'a mut Map<String, Value>,
+    entities: &'a mut DeviceEntities,
+    reload_deadline: &'a mut Option<Instant>,
+    changed_keys: &'a mut Vec<String>,
+    pending_poll: &'a mut Option<PendingPoll>,
+    poll_needs_auth_retry: &'a mut bool,
+}
+
+impl rpc::InterleavedHandler for SessionHandler<'_> {
+    fn on_notification(&mut self, notif: Notification) -> Result<(), RpcError> {
+        apply_notification(
+            self.status,
+            self.entities,
+            self.reload_deadline,
+            self.changed_keys,
+            notif,
+        )
+    }
+
+    fn on_other_response(
+        &mut self,
+        auth: &mut Option<rpc::AuthData>,
+        frame: Map<String, Value>,
+    ) -> Result<(), RpcError> {
+        if self
+            .pending_poll
+            .as_ref()
+            .is_some_and(|p| Instant::now() >= p.deadline)
+        {
+            self.on_pending_timeout();
+            return Ok(());
+        }
+        let matches = self
+            .pending_poll
+            .as_ref()
+            .is_some_and(|p| frame.get("id").and_then(Value::as_u64) == Some(p.id));
+        if !matches {
+            return Ok(());
+        }
+        let poll = self.pending_poll.take().unwrap();
+        match handle_poll_response(self.cfg, auth, self.status, self.entities, poll, frame) {
+            PollOutcome::Done => Ok(()),
+            PollOutcome::RetryAuth => {
+                *self.poll_needs_auth_retry = true;
+                Ok(())
+            }
+            PollOutcome::Error(err) => Err(err),
+        }
+    }
+
+    fn pending_deadline(&self) -> Option<Instant> {
+        self.pending_poll.as_ref().map(|p| p.deadline)
+    }
+
+    fn on_pending_timeout(&mut self) {
+        if self.pending_poll.take().is_some() {
+            // Isolate a slow poll reply timeout to polling-backed sensors
+            // (distinct from a heartbeat/transport failure) while keeping
+            // the push session alive, matching HA's polling coordinator.
+            tracing::debug!(
+                "shelly {}: polling Shelly.GetStatus timed out",
+                self.cfg.title
+            );
+            self.entities.write_polling(self.status, false);
+        }
     }
 }
 
@@ -416,36 +485,28 @@ async fn run_session(
     let mut poll_enabled = !cfg.pref_disable_polling && entities.has_polling_sensors();
     let mut next_poll = Instant::now() + RPC_SENSORS_POLLING_INTERVAL;
     let mut pending_poll: Option<PendingPoll> = None;
+    let mut poll_needs_auth_retry = false;
     let mut next_cover_tick = Instant::now() + RPC_COVER_UPDATE_INTERVAL;
     let mut was_moving_cover = false;
     let mut changed_keys: Vec<String> = Vec::new();
-    let mut deferred_poll_frame: Option<Map<String, Value>> = None;
 
     loop {
-        // Apply any poll reply that arrived interleaved while awaiting a
-        // foreground command, cover poll, or config reload.
-        if let Some(frame) = deferred_poll_frame.take()
-            && let Some(poll) = pending_poll.take()
-        {
-            match handle_poll_response(cfg, client, status, entities, poll, frame) {
-                PollOutcome::Done => {}
-                PollOutcome::RetryAuth => {
-                    match client
-                        .send_request("Shelly.GetStatus", None, DEVICE_IO_TIMEOUT, pong_deadline)
-                        .await
-                    {
-                        Ok(id) => {
-                            pending_poll = Some(PendingPoll {
-                                id,
-                                deadline: Instant::now() + DEVICE_POLL_TIMEOUT,
-                                retried_auth: true,
-                            });
-                        }
-                        Err(_) => return false,
-                    }
+        // Send a 401 Digest auth retry for a pipelined diagnostic poll whose
+        // challenge arrived while awaiting another RPC or on the main loop.
+        if poll_needs_auth_retry {
+            poll_needs_auth_retry = false;
+            match client
+                .send_request("Shelly.GetStatus", None, DEVICE_IO_TIMEOUT, pong_deadline)
+                .await
+            {
+                Ok(id) => {
+                    pending_poll = Some(PendingPoll {
+                        id,
+                        deadline: Instant::now() + DEVICE_POLL_TIMEOUT,
+                        retried_auth: true,
+                    });
                 }
-                PollOutcome::AuthFailed => return true,
-                PollOutcome::Disconnect => return false,
+                Err(_) => return false,
             }
         }
 
@@ -489,11 +550,23 @@ async fn run_session(
                     Ok(WsEvent::Response(frame)) => {
                         pong_deadline = None;
                         next_ping = Instant::now() + WS_HEARTBEAT;
-                        if pending_poll
-                            .as_ref()
-                            .is_some_and(|p| frame.get("id").and_then(Value::as_u64) == Some(p.id))
-                        {
-                            deferred_poll_frame = Some(frame);
+                        let mut handler = SessionHandler {
+                            cfg,
+                            status,
+                            entities,
+                            reload_deadline: &mut reload_deadline,
+                            changed_keys: &mut changed_keys,
+                            pending_poll: &mut pending_poll,
+                            poll_needs_auth_retry: &mut poll_needs_auth_retry,
+                        };
+                        match rpc::InterleavedHandler::on_other_response(
+                            &mut handler,
+                            client.auth_mut(),
+                            frame,
+                        ) {
+                            Ok(()) => {}
+                            Err(RpcError::InvalidAuth) => return true,
+                            Err(_) => return false,
                         }
                     }
                     Err(err) => {
@@ -503,7 +576,15 @@ async fn run_session(
                 }
             }
             Some(cmd) = cmd_rx.recv() => {
-                let pending_poll_id = pending_poll.as_ref().map(|p| p.id);
+                let mut handler = SessionHandler {
+                    cfg,
+                    status,
+                    entities,
+                    reload_deadline: &mut reload_deadline,
+                    changed_keys: &mut changed_keys,
+                    pending_poll: &mut pending_poll,
+                    poll_needs_auth_retry: &mut poll_needs_auth_retry,
+                };
                 let res = client
                     .call_with(
                         &cmd.method,
@@ -511,23 +592,7 @@ async fn run_session(
                         DEVICE_IO_TIMEOUT,
                         &mut pong_deadline,
                         &mut next_ping,
-                        |notif| {
-                            apply_notification(
-                                status,
-                                entities,
-                                &mut reload_deadline,
-                                &mut changed_keys,
-                                notif,
-                            )
-                        },
-                        |frame| {
-                            if pending_poll_id.is_some()
-                                && frame.get("id").and_then(Value::as_u64) == pending_poll_id
-                            {
-                                deferred_poll_frame = Some(frame);
-                            }
-                            Ok(())
-                        },
+                        &mut handler,
                     )
                     .await;
                 match res {
@@ -558,7 +623,7 @@ async fn run_session(
                 tracing::debug!("shelly {}: keepalive pong timed out", cfg.title);
                 return false;
             }
-            () = tokio::time::sleep_until(next_poll), if poll_enabled && !has_pending_poll => {
+            () = tokio::time::sleep_until(next_poll), if poll_enabled && !has_pending_poll && !poll_needs_auth_retry => {
                 next_poll = Instant::now() + RPC_SENSORS_POLLING_INTERVAL;
                 // Send the diagnostic poll without blocking the event loop so
                 // device controls (`cmd_rx`) execute immediately even if the
@@ -578,17 +643,21 @@ async fn run_session(
                 }
             }
             () = tokio::time::sleep_until(poll_timeout_at), if has_pending_poll => {
-                // Isolate a slow poll reply timeout to polling-backed sensors
-                // (distinct from a heartbeat/transport failure) while keeping
-                // the push session alive, matching HA's polling coordinator.
                 pending_poll = None;
                 tracing::debug!("shelly {}: polling Shelly.GetStatus timed out", cfg.title);
                 entities.write_polling(status, false);
             }
             () = tokio::time::sleep_until(next_cover_tick), if has_moving_cover => {
-                next_cover_tick = Instant::now() + RPC_COVER_UPDATE_INTERVAL;
-                let pending_poll_id = pending_poll.as_ref().map(|p| p.id);
                 for cover_id in moving_covers {
+                    let mut handler = SessionHandler {
+                        cfg,
+                        status,
+                        entities,
+                        reload_deadline: &mut reload_deadline,
+                        changed_keys: &mut changed_keys,
+                        pending_poll: &mut pending_poll,
+                        poll_needs_auth_retry: &mut poll_needs_auth_retry,
+                    };
                     let res = client
                         .call_with(
                             "Cover.GetStatus",
@@ -596,23 +665,7 @@ async fn run_session(
                             DEVICE_IO_TIMEOUT,
                             &mut pong_deadline,
                             &mut next_ping,
-                            |notif| {
-                                apply_notification(
-                                    status,
-                                    entities,
-                                    &mut reload_deadline,
-                                    &mut changed_keys,
-                                    notif,
-                                )
-                            },
-                            |frame| {
-                                if pending_poll_id.is_some()
-                                    && frame.get("id").and_then(Value::as_u64) == pending_poll_id
-                                {
-                                    deferred_poll_frame = Some(frame);
-                                }
-                                Ok(())
-                            },
+                            &mut handler,
                         )
                         .await;
                     match res {
@@ -624,26 +677,37 @@ async fn run_session(
                             entities.write_changed_push(status, std::slice::from_ref(&key));
                         }
                         Ok(_) | Err(RpcError::Call { .. }) => {}
+                        Err(RpcError::Timeout { .. }) => {
+                            // Isolate a Cover.GetStatus reply timeout to cover
+                            // polling without dropping the live push session
+                            // (matches HA's independent cover update_position task).
+                            tracing::debug!(
+                                "shelly {}: Cover.GetStatus timed out for cover:{cover_id}",
+                                cfg.title
+                            );
+                            break;
+                        }
                         Err(RpcError::InvalidAuth) => return true,
                         Err(_) => return false,
                     }
                 }
+                next_cover_tick = Instant::now() + RPC_COVER_UPDATE_INTERVAL;
             }
             () = tokio::time::sleep_until(reload_at), if has_reload => {
                 reload_deadline = None;
                 pending_poll = None;
-                deferred_poll_frame = None;
+                poll_needs_auth_retry = false;
                 tracing::info!("shelly {}: reloading device configuration after config_changed", cfg.title);
-                match reload_snapshot(
-                    client,
+                let mut handler = SessionHandler {
+                    cfg,
                     status,
                     entities,
-                    &mut reload_deadline,
-                    &mut pong_deadline,
-                    &mut next_ping,
-                    &mut changed_keys,
-                )
-                .await
+                    reload_deadline: &mut reload_deadline,
+                    changed_keys: &mut changed_keys,
+                    pending_poll: &mut pending_poll,
+                    poll_needs_auth_retry: &mut poll_needs_auth_retry,
+                };
+                match reload_snapshot(client, &mut pong_deadline, &mut next_ping, &mut handler).await
                 {
                     Ok(snap) => {
                         *status = snap.status.clone();
@@ -661,12 +725,9 @@ async fn run_session(
 
 async fn reload_snapshot(
     client: &mut WsRpc,
-    status: &mut Map<String, Value>,
-    entities: &mut DeviceEntities,
-    reload_deadline: &mut Option<Instant>,
     pong_deadline: &mut Option<Instant>,
     next_ping: &mut Instant,
-    changed_keys: &mut Vec<String>,
+    handler: &mut SessionHandler<'_>,
 ) -> Result<InitSnapshot, RpcError> {
     let Value::Object(info) = client
         .call_with(
@@ -675,8 +736,7 @@ async fn reload_snapshot(
             DEVICE_INIT_TIMEOUT,
             pong_deadline,
             next_ping,
-            |notif| apply_notification(status, entities, reload_deadline, changed_keys, notif),
-            |_| Ok(()),
+            handler,
         )
         .await?
     else {
@@ -691,8 +751,7 @@ async fn reload_snapshot(
             DEVICE_INIT_TIMEOUT,
             pong_deadline,
             next_ping,
-            |notif| apply_notification(status, entities, reload_deadline, changed_keys, notif),
-            |_| Ok(()),
+            handler,
         )
         .await?
     else {
@@ -705,8 +764,7 @@ async fn reload_snapshot(
             DEVICE_INIT_TIMEOUT,
             pong_deadline,
             next_ping,
-            |notif| apply_notification(status, entities, reload_deadline, changed_keys, notif),
-            |_| Ok(()),
+            handler,
         )
         .await?
     else {

@@ -41,7 +41,11 @@ struct FakeState {
     fail_get_status_rpc: bool,
     non_object_get_status: bool,
     drop_get_status_reply: bool,
+    drop_cover_get_status_reply: bool,
+    last_dropped_poll_id: Option<u64>,
     pre_reply_notify: Option<String>,
+    pre_switch_set_frames: Vec<String>,
+    delay_switch_set: Option<Duration>,
     silence_after_init: bool,
 }
 
@@ -82,7 +86,11 @@ impl FakeShelly {
             fail_get_status_rpc: false,
             non_object_get_status: false,
             drop_get_status_reply: false,
+            drop_cover_get_status_reply: false,
+            last_dropped_poll_id: None,
             pre_reply_notify: None,
+            pre_switch_set_frames: Vec::new(),
+            delay_switch_set: None,
             silence_after_init: false,
         }));
         let reject_ws = Arc::new(AtomicBool::new(false));
@@ -299,11 +307,18 @@ async fn handle_conn(
                 let params = req.get("params").cloned().unwrap_or_else(|| json!({}));
                 let src = req.get("src").cloned().unwrap_or(Value::Null);
 
-                let (pre_notify, reply) = {
+                let (delay, pre_frames, reply) = {
                     let mut st = state.lock();
                     let dev_id = st.info["id"].as_str().unwrap_or_default().to_owned();
-                    let pre = if matches!(method, "Shelly.GetStatus" | "Cover.GetStatus") {
-                        st.pre_reply_notify.take()
+                    let mut pre_frames = Vec::new();
+                    if matches!(method, "Shelly.GetStatus" | "Cover.GetStatus")
+                        && let Some(notif) = st.pre_reply_notify.take()
+                    {
+                        pre_frames.push(notif);
+                    }
+                    let delay = if method == "Switch.Set" {
+                        pre_frames.extend(std::mem::take(&mut st.pre_switch_set_frames));
+                        st.delay_switch_set.take()
                     } else {
                         None
                     };
@@ -323,6 +338,10 @@ async fn handle_conn(
                         json!({"id": req_id, "src": dev_id, "dst": src, "error": {"code": 401, "message": ch}})
                     } else if method == "Shelly.GetStatus" && init_status_sent && st.drop_get_status_reply {
                         st.get_status_count += 1;
+                        st.last_dropped_poll_id = req_id.as_u64();
+                        Value::Null
+                    } else if method == "Cover.GetStatus" && st.drop_cover_get_status_reply {
+                        st.received_rpcs.push(json!({"method": method, "params": params}));
                         Value::Null
                     } else if method == "Shelly.GetStatus" && init_status_sent && st.fail_get_status_rpc {
                         st.get_status_count += 1;
@@ -341,11 +360,19 @@ async fn handle_conn(
                         let result = dispatch_rpc(&mut st, method, &params);
                         json!({"id": req_id, "src": dev_id, "dst": src, "result": result})
                     };
-                    (pre, reply)
+                    (delay, pre_frames, reply)
                 };
-                if let Some(notif_text) = pre_notify
-                    && ws.send(Message::text(notif_text)).await.is_err()
-                {
+                if let Some(d) = delay {
+                    tokio::time::sleep(d).await;
+                }
+                let mut send_failed = false;
+                for frame_text in pre_frames {
+                    if ws.send(Message::text(frame_text)).await.is_err() {
+                        send_failed = true;
+                        break;
+                    }
+                }
+                if send_failed {
                     break;
                 }
                 if !reply.is_null() && ws.send(Message::text(reply.to_string())).await.is_err() {
@@ -2349,6 +2376,18 @@ async fn uptime_drift_tolerance_suppresses_jitter_and_tracks_reboot() {
             ..Default::default()
         },
     );
+    registry.get_or_create_entity(
+        "sensor",
+        DOMAIN,
+        "AA11BB22CC44-wifi-rssi",
+        None,
+        ha_registry::EntityPatch {
+            config_entry_id: Some(Some("e-upjit".into())),
+            original_name: Some(Some("Signal strength".into())),
+            has_entity_name: Some(true),
+            ..Default::default()
+        },
+    );
     let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
     let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
     let entry = make_test_entry("e-upjit", "Lab Plug", "AA11BB22CC44", fake.port, false);
@@ -2364,51 +2403,80 @@ async fn uptime_drift_tolerance_suppresses_jitter_and_tracks_reboot() {
         .unwrap()
         .entity_id
         .clone();
+    let rssi_id = registry
+        .entity_by_unique_id("sensor", DOMAIN, "AA11BB22CC44-wifi-rssi")
+        .unwrap()
+        .entity_id
+        .clone();
     let uptime_eid = ha_core::EntityId::parse(&uptime_id).unwrap();
     let initial_boot = hass.states().get(&uptime_eid).unwrap().state.clone();
+    let initial_ts: jiff::Timestamp = initial_boot.parse().unwrap();
+    wait_state_eq(&hass, &rssi_id, "-55").await;
 
-    // 60 s later, device reports uptime = 1055 (5 s jitter vs expected 1060):
-    // must keep initial_boot (within HA's 60 s tolerance).
-    fake.state.lock().status["sys"]["uptime"] = json!(1055);
-    tokio::time::advance(Duration::from_secs(61)).await;
-    for _ in 0..50 {
-        tokio::task::yield_now().await;
+    // Poll 1: +5.0 s jitter (< 60 s) must keep initial_boot.
+    // Anchor wall clock so at next_poll (+60 s), wall = initial_ts + 1060 s;
+    // with uptime = 1055 -> cand = initial_ts + 5.0 s.
+    clock.jump_to(
+        initial_ts
+            .checked_add(jiff::SignedDuration::from_secs(1000))
+            .unwrap(),
+    );
+    {
+        let mut s = fake.state.lock();
+        s.status["sys"]["uptime"] = json!(1055);
+        s.status["wifi"]["rssi"] = json!(-61);
     }
+    tokio::time::advance(Duration::from_secs(60)).await;
+    wait_state_eq(&hass, &rssi_id, "-61").await;
     assert_eq!(
         hass.states().get(&uptime_eid).unwrap().state,
         initial_boot,
         "small uptime jitter (<60 s) must not shift boot timestamp"
     );
 
-    // Subsecond boundary: 59.9 s shift from initial_boot still preserves initial_boot,
-    // while 60.1 s shift replaces it.
-    // Current clock is at 1_700_000_061.0; initial_boot was 1_699_999_000.0.
-    // Advance 59.9 s more -> clock = 1_700_000_120.9; with uptime = 1061 -> cand = 1_699_999_059.9 (+59.9 s < 60 s).
-    fake.state.lock().status["sys"]["uptime"] = json!(1061);
-    tokio::time::advance(Duration::from_millis(59_900)).await;
-    for _ in 0..50 {
-        tokio::task::yield_now().await;
+    // Poll 2: exact +59.9 s subsecond drift (< 60.0 s) must still preserve initial_boot.
+    // At next_poll (+60 s), wall = initial_ts + 1059.9 s; with uptime = 1000 -> cand = initial_ts + 59.9 s.
+    clock.jump_to(
+        initial_ts
+            .checked_add(jiff::SignedDuration::new(999, 900_000_000))
+            .unwrap(),
+    );
+    {
+        let mut s = fake.state.lock();
+        s.status["sys"]["uptime"] = json!(1000);
+        s.status["wifi"]["rssi"] = json!(-62);
     }
+    tokio::time::advance(Duration::from_secs(60)).await;
+    wait_state_eq(&hass, &rssi_id, "-62").await;
     assert_eq!(
         hass.states().get(&uptime_eid).unwrap().state,
         initial_boot,
         "59.9 s subsecond drift (< 60.0 s) must still preserve initial_boot"
     );
 
-    // 60.2 s later (clock = 1_700_000_181.1); uptime = 1121 -> cand = 1_699_999_060.1 (+60.1 s >= 60 s):
-    // must update boot timestamp!
-    fake.state.lock().status["sys"]["uptime"] = json!(1121);
-    tokio::time::advance(Duration::from_millis(60_200)).await;
-    for _ in 0..100 {
-        if hass.states().get(&uptime_eid).unwrap().state != initial_boot {
-            break;
-        }
-        tokio::task::yield_now().await;
+    // Poll 3: exact +60.1 s subsecond drift (>= 60.0 s) must update boot timestamp.
+    // At next_poll (+60 s), wall = initial_ts + 1060.1 s; with uptime = 1000 -> cand = initial_ts + 60.1 s.
+    clock.jump_to(
+        initial_ts
+            .checked_add(jiff::SignedDuration::new(1000, 100_000_000))
+            .unwrap(),
+    );
+    {
+        let mut s = fake.state.lock();
+        s.status["sys"]["uptime"] = json!(1000);
+        s.status["wifi"]["rssi"] = json!(-63);
     }
+    tokio::time::advance(Duration::from_secs(60)).await;
+    wait_state_eq(&hass, &rssi_id, "-63").await;
+    let updated_boot = hass.states().get(&uptime_eid).unwrap().state.clone();
     assert_ne!(
-        hass.states().get(&uptime_eid).unwrap().state,
-        initial_boot,
+        updated_boot, initial_boot,
         "60.1 s drift (>= 60.0 s) must update boot timestamp"
+    );
+    let updated_ts: jiff::Timestamp = updated_boot.parse().unwrap();
+    assert!(
+        updated_ts.duration_since(initial_ts) >= jiff::SignedDuration::from_secs(60),
+        "updated boot timestamp {updated_boot} must reflect >= 60 s shift from {initial_boot}"
     );
 
     task.abort();
@@ -2562,6 +2630,339 @@ async fn peer_ping_clears_active_pong_deadline() {
             .state,
         "off"
     );
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn interleaved_poll_reply_before_push_does_not_overwrite_newer_state() {
+    let (info, config, status) = sample_plus_1pm_maps();
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-intpoll-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    registry.get_or_create_entity(
+        "sensor",
+        DOMAIN,
+        "AA11BB22CC44-wifi-rssi",
+        None,
+        ha_registry::EntityPatch {
+            config_entry_id: Some(Some("e-intpoll".into())),
+            original_name: Some(Some("Signal strength".into())),
+            has_entity_name: Some(true),
+            ..Default::default()
+        },
+    );
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
+    let entry = make_test_entry("e-intpoll", "Lab Plug", "AA11BB22CC44", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-intpoll");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+    wait_state_eq(&hass, "switch.lab_plug", "off").await;
+    let rssi_eid = registry
+        .entity_by_unique_id("sensor", DOMAIN, "AA11BB22CC44-wifi-rssi")
+        .unwrap()
+        .entity_id
+        .clone();
+    wait_state_eq(&hass, &rssi_eid, "-55").await;
+
+    // Hold the diagnostic poll reply so it is in flight when Switch.Set runs.
+    fake.state.lock().drop_get_status_reply = true;
+    tokio::time::advance(Duration::from_secs(60)).await;
+    for _ in 0..50 {
+        if fake.state.lock().last_dropped_poll_id.is_some() {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    let poll_id = fake
+        .state
+        .lock()
+        .last_dropped_poll_id
+        .expect("expected diagnostic Shelly.GetStatus poll request");
+
+    // When Switch.Set arrives, deliver in exact wire order:
+    //   1. Held Shelly.GetStatus poll reply with stale switch:0.output = false and wifi.rssi = -61
+    //   2. NotifyStatus push with newer switch:0.output = true
+    //   3. Switch.Set OK reply
+    {
+        let mut s = fake.state.lock();
+        let mut stale_status = s.status.clone();
+        stale_status["switch:0"] = json!({"id": 0, "output": false, "apower": 0.0, "voltage": 230.1, "current": 0.0, "aenergy": {"total": 100.0}, "temperature": {"tC": 38.0}});
+        stale_status["wifi"] = json!({"rssi": -61});
+        let dev_id = s.info["id"].as_str().unwrap().to_owned();
+        let poll_reply = json!({
+            "id": poll_id,
+            "src": dev_id,
+            "dst": "hars-shelly",
+            "result": Value::Object(stale_status),
+        })
+        .to_string();
+        let newer_push = json!({
+            "src": dev_id,
+            "dst": "hars-shelly",
+            "method": "NotifyStatus",
+            "params": {"ts": 1700000100.0, "switch:0": {"output": true}},
+        })
+        .to_string();
+        s.pre_switch_set_frames = vec![poll_reply, newer_push];
+    }
+
+    hass.call_service(
+        "switch",
+        "turn_on",
+        json!({"entity_id": "switch.lab_plug"})
+            .as_object()
+            .unwrap()
+            .clone(),
+        None,
+        false,
+        None,
+    )
+    .await
+    .unwrap();
+
+    // Both the poll reply (rssi=-61) and the newer push (switch=on) must have applied in order.
+    wait_state_eq(&hass, &rssi_eid, "-61").await;
+    wait_state_eq(&hass, "switch.lab_plug", "on").await;
+
+    // Now send a power-only partial delta (no `output` key): the cached status
+    // MUST still hold `output: true`, never reverted to `false` by a deferred poll.
+    let mut partial = Map::new();
+    partial.insert("switch:0".into(), json!({"apower": 42.5}));
+    fake.push_raw_notify_status(partial);
+    wait_state_eq(&hass, "sensor.lab_plug_power", "42.5").await;
+    assert_eq!(
+        hass.states()
+            .get(&ha_core::EntityId::parse("switch.lab_plug").unwrap())
+            .unwrap()
+            .state,
+        "on",
+        "partial delta must not revert switch to off after interleaved poll reply"
+    );
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn late_poll_reply_during_foreground_command_is_rejected_after_deadline() {
+    let (info, config, status) = sample_plus_1pm_maps();
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-latepoll-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    registry.get_or_create_entity(
+        "sensor",
+        DOMAIN,
+        "AA11BB22CC44-wifi-rssi",
+        None,
+        ha_registry::EntityPatch {
+            config_entry_id: Some(Some("e-latepoll".into())),
+            original_name: Some(Some("Signal strength".into())),
+            has_entity_name: Some(true),
+            ..Default::default()
+        },
+    );
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
+    let entry = make_test_entry("e-latepoll", "Lab Plug", "AA11BB22CC44", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-latepoll");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+    wait_state_eq(&hass, "switch.lab_plug", "off").await;
+    let rssi_eid = registry
+        .entity_by_unique_id("sensor", DOMAIN, "AA11BB22CC44-wifi-rssi")
+        .unwrap()
+        .entity_id
+        .clone();
+    wait_state_eq(&hass, &rssi_eid, "-55").await;
+
+    // Hold the diagnostic poll sent at t=60 s (deadline = t+45 s = 105 s).
+    fake.state.lock().drop_get_status_reply = true;
+    tokio::time::advance(Duration::from_secs(60)).await;
+    for _ in 0..50 {
+        if fake.state.lock().last_dropped_poll_id.is_some() {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    let poll_id = fake
+        .state
+        .lock()
+        .last_dropped_poll_id
+        .expect("expected diagnostic Shelly.GetStatus poll request");
+
+    // Advance 44 s into the 45 s poll deadline (t=104 s; 1 s before deadline).
+    tokio::time::advance(Duration::from_secs(44)).await;
+    assert_eq!(
+        hass.states()
+            .get(&ha_core::EntityId::parse(&rssi_eid).unwrap())
+            .unwrap()
+            .state,
+        "-55"
+    );
+
+    // Configure Switch.Set to wait 3 s (until t=107 s, 2 s AFTER the poll's 45 s
+    // deadline) before sending the late poll reply (rssi=-70) and the Switch.Set reply.
+    {
+        let mut s = fake.state.lock();
+        let mut late_status = s.status.clone();
+        late_status["wifi"] = json!({"rssi": -70});
+        let dev_id = s.info["id"].as_str().unwrap().to_owned();
+        let late_poll_reply = json!({
+            "id": poll_id,
+            "src": dev_id,
+            "dst": "hars-shelly",
+            "result": Value::Object(late_status),
+        })
+        .to_string();
+        s.pre_switch_set_frames = vec![late_poll_reply];
+        s.delay_switch_set = Some(Duration::from_secs(3));
+    }
+
+    let hass_cmd = hass.clone();
+    let cmd_task = tokio::spawn(async move {
+        hass_cmd
+            .call_service(
+                "switch",
+                "turn_on",
+                json!({"entity_id": "switch.lab_plug"})
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+                None,
+                false,
+                None,
+            )
+            .await
+    });
+
+    // Advance 1.5 s past the 45 s poll deadline (t=105.5 s) while Switch.Set is still awaiting:
+    // the poll deadline must fire DURING the foreground call and mark rssi unavailable.
+    tokio::time::advance(Duration::from_millis(1500)).await;
+    wait_state_eq(&hass, &rssi_eid, "unavailable").await;
+
+    // Advance 2 s more (t=107.5 s): late poll reply arrives during call_with followed by Switch.Set reply.
+    // Switch.Set must succeed, the late poll reply must be rejected (rssi stays unavailable),
+    // and the WebSocket session stays alive.
+    tokio::time::advance(Duration::from_secs(2)).await;
+    cmd_task
+        .await
+        .unwrap()
+        .expect("foreground Switch.Set must still succeed");
+    for _ in 0..30 {
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(
+        hass.states()
+            .get(&ha_core::EntityId::parse(&rssi_eid).unwrap())
+            .unwrap()
+            .state,
+        "unavailable",
+        "poll reply received after its 45 s deadline during a foreground call must be rejected"
+    );
+    assert_eq!(fake.state.lock().ws_connect_count, 1);
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn cover_poll_timeout_keeps_session_and_unrelated_entities_alive() {
+    let info = json!({
+        "name": "Blinds",
+        "id": "shellyplus2pm-aa11bb22cc66",
+        "mac": "AA11BB22CC66",
+        "model": "SNSW-102P16EU",
+        "gen": 2,
+        "fw_id": "20241011-114455/1.4.4-g6d2a586",
+        "ver": "1.4.4",
+        "auth_en": false,
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let config = json!({
+        "sys": {"device": {"name": "Blinds", "mac": "AA11BB22CC66"}},
+        "cover:0": {"id": 0, "name": null},
+        "input:0": {"id": 0, "name": null, "type": "switch"},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let status = json!({
+        "sys": {"mac": "AA11BB22CC66"},
+        "cover:0": {"id": 0, "state": "opening", "pos_control": true, "current_pos": 20},
+        "input:0": {"id": 0, "state": true},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let fake = FakeShelly::start(info, config, status, None).await;
+    fake.state.lock().drop_cover_get_status_reply = true;
+
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-covto-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry, crate::light::Profiles::default());
+    let entry = make_test_entry("e-covto", "Blinds", "AA11BB22CC66", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-covto");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+    wait_state_eq(&hass, "cover.blinds", "opening").await;
+    wait_state_eq(&hass, "binary_sensor.blinds_input_0", "on").await;
+    assert_eq!(fake.state.lock().ws_connect_count, 1);
+
+    // Advance past 1 s cover tick + 10 s DEVICE_IO_TIMEOUT so Cover.GetStatus times out.
+    tokio::time::advance(Duration::from_secs(12)).await;
+    for _ in 0..50 {
+        tokio::task::yield_now().await;
+    }
+
+    let rpcs = fake.take_rpcs();
+    assert!(
+        rpcs.iter().any(|r| r["method"] == "Cover.GetStatus"),
+        "expected Cover.GetStatus to be sent, got {rpcs:?}"
+    );
+    assert_eq!(
+        fake.state.lock().ws_connect_count,
+        1,
+        "Cover.GetStatus reply timeout must not drop the live push WebSocket"
+    );
+    assert_eq!(
+        hass.states()
+            .get(&ha_core::EntityId::parse("binary_sensor.blinds_input_0").unwrap())
+            .unwrap()
+            .state,
+        "on",
+        "unrelated entities must remain available after Cover.GetStatus timeout"
+    );
+
+    // Push notifications continue arriving on the same WebSocket connection.
+    let mut delta = Map::new();
+    delta.insert(
+        "cover:0".into(),
+        json!({"state": "stopped", "current_pos": 50}),
+    );
+    fake.push_notify_status(delta);
+    wait_state_eq(&hass, "cover.blinds", "open").await;
+    assert_eq!(fake.state.lock().ws_connect_count, 1);
 
     task.abort();
     let _ = task.await;
