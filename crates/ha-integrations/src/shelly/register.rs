@@ -377,18 +377,16 @@ pub fn register_entity(
                 .map(str::to_owned)
         });
         unit = Some(user_unit.unwrap_or_else(|| suggested.to_owned()));
-        if !spec.disabled_by_default {
-            let mut opts = existing
-                .as_ref()
-                .map(|r| r.options.object())
-                .unwrap_or_default();
-            if !opts.contains_key("sensor.private") {
-                opts.insert(
-                    "sensor.private".into(),
-                    json!({"suggested_unit_of_measurement": suggested}),
-                );
-                initial_options = Some(Value::Object(opts));
-            }
+        let mut opts = existing
+            .as_ref()
+            .map(|r| r.options.object())
+            .unwrap_or_default();
+        if !opts.contains_key("sensor.private") {
+            opts.insert(
+                "sensor.private".into(),
+                json!({"suggested_unit_of_measurement": suggested}),
+            );
+            initial_options = Some(Value::Object(opts));
         }
     }
 

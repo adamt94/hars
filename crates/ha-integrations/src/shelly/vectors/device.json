@@ -3446,5 +3446,905 @@
     }
    }
   ]
+ },
+ "pro_3em_and_pm1": {
+  "info": {
+   "name": "Main Meter",
+   "id": "shellypro3em-aa11bb22cc06",
+   "mac": "AA11BB22CC06",
+   "slot": 0,
+   "model": "SPEM-003CEBEU",
+   "gen": 2,
+   "fw_id": "20241011-114455/1.4.4-g6d2a586",
+   "ver": "1.4.4",
+   "app": "Pro3EM",
+   "auth_en": false,
+   "auth_domain": null
+  },
+  "config": {
+   "sys": {
+    "device": {
+     "name": "Main Meter",
+     "mac": "AA11BB22CC06",
+     "fw_id": "20241011-114455/1.4.4-g6d2a586"
+    }
+   },
+   "em:0": {
+    "id": 0
+   },
+   "pm1:0": {
+    "id": 0,
+    "name": "Solar Feed"
+   },
+   "switch:0": {
+    "id": 0,
+    "name": "Inverter Relay"
+   },
+   "wifi": {
+    "sta": {
+     "enable": true
+    }
+   },
+   "cloud": {
+    "enable": false
+   }
+  },
+  "status": {
+   "sys": {
+    "mac": "AA11BB22CC06",
+    "restart_required": false,
+    "uptime": 7200
+   },
+   "wifi": {
+    "sta_ip": "127.0.0.1",
+    "status": "got ip",
+    "rssi": -58
+   },
+   "cloud": {
+    "connected": false
+   },
+   "em:0": {
+    "id": 0,
+    "total_act_power": 1520.5,
+    "a_act_power": 510.0,
+    "b_act_power": 610.5,
+    "c_act_power": 400.0,
+    "a_voltage": 231.4,
+    "b_voltage": 232.1,
+    "c_voltage": 229.8
+   },
+   "emdata:0": {
+    "id": 0,
+    "total_act": 2500.0,
+    "total_act_ret": 500.0,
+    "a_total_act_energy": 1000.0,
+    "b_total_act_energy": 800.0,
+    "c_total_act_energy": 700.0,
+    "a_total_act_ret_energy": 200.0,
+    "b_total_act_ret_energy": 150.0,
+    "c_total_act_ret_energy": 150.0
+   },
+   "pm1:0": {
+    "id": 0,
+    "apower": -420.5,
+    "voltage": 231.0,
+    "current": 1.82,
+    "freq": 50.0,
+    "aenergy": {
+     "total": 1200.0
+    },
+    "ret_aenergy": {
+     "total": 3450.0
+    }
+   },
+   "switch:0": {
+    "id": 0,
+    "output": true,
+    "apower": 150.0,
+    "aenergy": {
+     "total": 800.0
+    },
+    "ret_aenergy": {
+     "total": 250.0
+    },
+    "errors": []
+   }
+  },
+  "registries": {
+   "devices": [
+    {
+     "name": "Main Meter",
+     "manufacturer": "Shelly",
+     "model": "Shelly Pro 3EM",
+     "model_id": "SPEM-003CEBEU",
+     "sw_version": "20241011-114455/1.4.4-g6d2a586",
+     "hw_version": "gen2",
+     "configuration_url": "http://127.0.0.1:<port>",
+     "connections": [
+      [
+       "mac",
+       "aa:11:bb:22:cc:06"
+      ]
+     ],
+     "identifiers": [
+      [
+       "shelly",
+       "AA11BB22CC06"
+      ]
+     ],
+     "via_device": null
+    },
+    {
+     "name": "Main Meter Phase A",
+     "manufacturer": "Shelly",
+     "model": "Shelly Pro 3EM",
+     "model_id": "SPEM-003CEBEU",
+     "sw_version": null,
+     "hw_version": null,
+     "configuration_url": "http://127.0.0.1:<port>",
+     "connections": [],
+     "identifiers": [
+      [
+       "shelly",
+       "AA11BB22CC06-em:0-a"
+      ]
+     ],
+     "via_device": "AA11BB22CC06"
+    },
+    {
+     "name": "Main Meter Phase B",
+     "manufacturer": "Shelly",
+     "model": "Shelly Pro 3EM",
+     "model_id": "SPEM-003CEBEU",
+     "sw_version": null,
+     "hw_version": null,
+     "configuration_url": "http://127.0.0.1:<port>",
+     "connections": [],
+     "identifiers": [
+      [
+       "shelly",
+       "AA11BB22CC06-em:0-b"
+      ]
+     ],
+     "via_device": "AA11BB22CC06"
+    },
+    {
+     "name": "Main Meter Phase C",
+     "manufacturer": "Shelly",
+     "model": "Shelly Pro 3EM",
+     "model_id": "SPEM-003CEBEU",
+     "sw_version": null,
+     "hw_version": null,
+     "configuration_url": "http://127.0.0.1:<port>",
+     "connections": [],
+     "identifiers": [
+      [
+       "shelly",
+       "AA11BB22CC06-em:0-c"
+      ]
+     ],
+     "via_device": "AA11BB22CC06"
+    }
+   ],
+   "entities": [
+    {
+     "entity_id": "binary_sensor.main_meter_cloud",
+     "unique_id": "AA11BB22CC06-cloud-cloud",
+     "device": "AA11BB22CC06",
+     "original_name": "Cloud",
+     "original_device_class": "connectivity",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": "cloud",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.main_meter_inverter_relay_overcurrent",
+     "unique_id": "AA11BB22CC06-switch:0-overcurrent",
+     "device": "AA11BB22CC06",
+     "original_name": "Inverter Relay overcurrent",
+     "original_device_class": "problem",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "overcurrent_with_channel_name",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.main_meter_inverter_relay_overheating",
+     "unique_id": "AA11BB22CC06-switch:0-overtemp",
+     "device": "AA11BB22CC06",
+     "original_name": "Inverter Relay overheating",
+     "original_device_class": "problem",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "overheating_with_channel_name",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.main_meter_inverter_relay_overpowering",
+     "unique_id": "AA11BB22CC06-switch:0-overpower",
+     "device": "AA11BB22CC06",
+     "original_name": "Inverter Relay overpowering",
+     "original_device_class": "problem",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "overpowering_with_channel_name",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.main_meter_inverter_relay_overvoltage",
+     "unique_id": "AA11BB22CC06-switch:0-overvoltage",
+     "device": "AA11BB22CC06",
+     "original_name": "Inverter Relay overvoltage",
+     "original_device_class": "problem",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "overvoltage_with_channel_name",
+     "options": {}
+    },
+    {
+     "entity_id": "binary_sensor.main_meter_restart_required",
+     "unique_id": "AA11BB22CC06-sys-restart",
+     "device": "AA11BB22CC06",
+     "original_name": "Restart required",
+     "original_device_class": "problem",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": "restart_required",
+     "options": {}
+    },
+    {
+     "entity_id": "button.main_meter_restart",
+     "unique_id": "AA11BB22CC06-reboot",
+     "device": "AA11BB22CC06",
+     "original_name": "Restart",
+     "original_device_class": "restart",
+     "entity_category": "config",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.main_meter_energy",
+     "unique_id": "AA11BB22CC06-emdata:0-total_act",
+     "device": "AA11BB22CC06",
+     "original_name": "Energy",
+     "original_device_class": "energy",
+     "entity_category": null,
+     "unit_of_measurement": "kWh",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor.private": {
+       "suggested_unit_of_measurement": "kWh"
+      },
+      "sensor": {
+       "suggested_display_precision": 2
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.main_meter_energy_returned",
+     "unique_id": "AA11BB22CC06-emdata:0-total_act_ret",
+     "device": "AA11BB22CC06",
+     "original_name": "Energy returned",
+     "original_device_class": "energy",
+     "entity_category": null,
+     "unit_of_measurement": "kWh",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "energy_returned",
+     "options": {
+      "sensor.private": {
+       "suggested_unit_of_measurement": "kWh"
+      },
+      "sensor": {
+       "suggested_display_precision": 2
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.main_meter_inverter_relay_energy",
+     "unique_id": "AA11BB22CC06-switch:0-energy",
+     "device": "AA11BB22CC06",
+     "original_name": "Inverter Relay energy",
+     "original_device_class": "energy",
+     "entity_category": null,
+     "unit_of_measurement": "kWh",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "energy_with_channel_name",
+     "options": {
+      "sensor.private": {
+       "suggested_unit_of_measurement": "kWh"
+      },
+      "sensor": {
+       "suggested_display_precision": 2
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.main_meter_inverter_relay_energy_consumed",
+     "unique_id": "AA11BB22CC06-switch:0-consumed_energy_switch",
+     "device": "AA11BB22CC06",
+     "original_name": "Inverter Relay energy consumed",
+     "original_device_class": "energy",
+     "entity_category": null,
+     "unit_of_measurement": "kWh",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": "energy_consumed_with_channel_name",
+     "options": {
+      "sensor.private": {
+       "suggested_unit_of_measurement": "kWh"
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.main_meter_inverter_relay_energy_returned",
+     "unique_id": "AA11BB22CC06-switch:0-ret_energy",
+     "device": "AA11BB22CC06",
+     "original_name": "Inverter Relay energy returned",
+     "original_device_class": "energy",
+     "entity_category": null,
+     "unit_of_measurement": "kWh",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "energy_returned_with_channel_name",
+     "options": {
+      "sensor.private": {
+       "suggested_unit_of_measurement": "kWh"
+      },
+      "sensor": {
+       "suggested_display_precision": 2
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.main_meter_inverter_relay_power",
+     "unique_id": "AA11BB22CC06-switch:0-power",
+     "device": "AA11BB22CC06",
+     "original_name": "Inverter Relay power",
+     "original_device_class": "power",
+     "entity_category": null,
+     "unit_of_measurement": "W",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "power_with_channel_name",
+     "options": {
+      "sensor": {
+       "suggested_display_precision": 0
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.main_meter_phase_a_energy",
+     "unique_id": "AA11BB22CC06-emdata:0-a_total_act_energy",
+     "device": "AA11BB22CC06-em:0-a",
+     "original_name": "Energy",
+     "original_device_class": "energy",
+     "entity_category": null,
+     "unit_of_measurement": "kWh",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor.private": {
+       "suggested_unit_of_measurement": "kWh"
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.main_meter_phase_a_energy_returned",
+     "unique_id": "AA11BB22CC06-emdata:0-a_total_act_ret_energy",
+     "device": "AA11BB22CC06-em:0-a",
+     "original_name": "Energy returned",
+     "original_device_class": "energy",
+     "entity_category": null,
+     "unit_of_measurement": "kWh",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": "energy_returned",
+     "options": {
+      "sensor.private": {
+       "suggested_unit_of_measurement": "kWh"
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.main_meter_phase_a_power",
+     "unique_id": "AA11BB22CC06-em:0-a_act_power",
+     "device": "AA11BB22CC06-em:0-a",
+     "original_name": "Power",
+     "original_device_class": "power",
+     "entity_category": null,
+     "unit_of_measurement": "W",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor": {
+       "suggested_display_precision": 0
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.main_meter_phase_a_voltage",
+     "unique_id": "AA11BB22CC06-em:0-a_voltage",
+     "device": "AA11BB22CC06-em:0-a",
+     "original_name": "Voltage",
+     "original_device_class": "voltage",
+     "entity_category": null,
+     "unit_of_measurement": "V",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.main_meter_phase_b_energy",
+     "unique_id": "AA11BB22CC06-emdata:0-b_total_act_energy",
+     "device": "AA11BB22CC06-em:0-b",
+     "original_name": "Energy",
+     "original_device_class": "energy",
+     "entity_category": null,
+     "unit_of_measurement": "kWh",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor.private": {
+       "suggested_unit_of_measurement": "kWh"
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.main_meter_phase_b_energy_returned",
+     "unique_id": "AA11BB22CC06-emdata:0-b_total_act_ret_energy",
+     "device": "AA11BB22CC06-em:0-b",
+     "original_name": "Energy returned",
+     "original_device_class": "energy",
+     "entity_category": null,
+     "unit_of_measurement": "kWh",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": "energy_returned",
+     "options": {
+      "sensor.private": {
+       "suggested_unit_of_measurement": "kWh"
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.main_meter_phase_b_power",
+     "unique_id": "AA11BB22CC06-em:0-b_act_power",
+     "device": "AA11BB22CC06-em:0-b",
+     "original_name": "Power",
+     "original_device_class": "power",
+     "entity_category": null,
+     "unit_of_measurement": "W",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor": {
+       "suggested_display_precision": 0
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.main_meter_phase_b_voltage",
+     "unique_id": "AA11BB22CC06-em:0-b_voltage",
+     "device": "AA11BB22CC06-em:0-b",
+     "original_name": "Voltage",
+     "original_device_class": "voltage",
+     "entity_category": null,
+     "unit_of_measurement": "V",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.main_meter_phase_c_energy",
+     "unique_id": "AA11BB22CC06-emdata:0-c_total_act_energy",
+     "device": "AA11BB22CC06-em:0-c",
+     "original_name": "Energy",
+     "original_device_class": "energy",
+     "entity_category": null,
+     "unit_of_measurement": "kWh",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor.private": {
+       "suggested_unit_of_measurement": "kWh"
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.main_meter_phase_c_energy_returned",
+     "unique_id": "AA11BB22CC06-emdata:0-c_total_act_ret_energy",
+     "device": "AA11BB22CC06-em:0-c",
+     "original_name": "Energy returned",
+     "original_device_class": "energy",
+     "entity_category": null,
+     "unit_of_measurement": "kWh",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": "energy_returned",
+     "options": {
+      "sensor.private": {
+       "suggested_unit_of_measurement": "kWh"
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.main_meter_phase_c_power",
+     "unique_id": "AA11BB22CC06-em:0-c_act_power",
+     "device": "AA11BB22CC06-em:0-c",
+     "original_name": "Power",
+     "original_device_class": "power",
+     "entity_category": null,
+     "unit_of_measurement": "W",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor": {
+       "suggested_display_precision": 0
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.main_meter_phase_c_voltage",
+     "unique_id": "AA11BB22CC06-em:0-c_voltage",
+     "device": "AA11BB22CC06-em:0-c",
+     "original_name": "Voltage",
+     "original_device_class": "voltage",
+     "entity_category": null,
+     "unit_of_measurement": "V",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.main_meter_power",
+     "unique_id": "AA11BB22CC06-em:0-total_act_power",
+     "device": "AA11BB22CC06",
+     "original_name": "Power",
+     "original_device_class": "power",
+     "entity_category": null,
+     "unit_of_measurement": "W",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {
+      "sensor": {
+       "suggested_display_precision": 0
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.main_meter_signal_strength",
+     "unique_id": "AA11BB22CC06-wifi-rssi",
+     "device": "AA11BB22CC06",
+     "original_name": "Signal strength",
+     "original_device_class": "signal_strength",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": "dBm",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.main_meter_solar_feed_current",
+     "unique_id": "AA11BB22CC06-pm1:0-current_pm1",
+     "device": "AA11BB22CC06",
+     "original_name": "Solar Feed current",
+     "original_device_class": "current",
+     "entity_category": null,
+     "unit_of_measurement": "A",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": "current_with_channel_name",
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.main_meter_solar_feed_energy",
+     "unique_id": "AA11BB22CC06-pm1:0-energy_pm1",
+     "device": "AA11BB22CC06",
+     "original_name": "Solar Feed energy",
+     "original_device_class": "energy",
+     "entity_category": null,
+     "unit_of_measurement": "kWh",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "energy_with_channel_name",
+     "options": {
+      "sensor.private": {
+       "suggested_unit_of_measurement": "kWh"
+      },
+      "sensor": {
+       "suggested_display_precision": 2
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.main_meter_solar_feed_energy_consumed",
+     "unique_id": "AA11BB22CC06-pm1:0-consumed_energy_pm1",
+     "device": "AA11BB22CC06",
+     "original_name": "Solar Feed energy consumed",
+     "original_device_class": "energy",
+     "entity_category": null,
+     "unit_of_measurement": "kWh",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": "energy_consumed_with_channel_name",
+     "options": {
+      "sensor.private": {
+       "suggested_unit_of_measurement": "kWh"
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.main_meter_solar_feed_energy_returned",
+     "unique_id": "AA11BB22CC06-pm1:0-ret_energy_pm1",
+     "device": "AA11BB22CC06",
+     "original_name": "Solar Feed energy returned",
+     "original_device_class": "energy",
+     "entity_category": null,
+     "unit_of_measurement": "kWh",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "energy_returned_with_channel_name",
+     "options": {
+      "sensor.private": {
+       "suggested_unit_of_measurement": "kWh"
+      },
+      "sensor": {
+       "suggested_display_precision": 2
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.main_meter_solar_feed_frequency",
+     "unique_id": "AA11BB22CC06-pm1:0-freq_pm1",
+     "device": "AA11BB22CC06",
+     "original_name": "Solar Feed frequency",
+     "original_device_class": "frequency",
+     "entity_category": null,
+     "unit_of_measurement": "Hz",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": "frequency_with_channel_name",
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.main_meter_solar_feed_power",
+     "unique_id": "AA11BB22CC06-pm1:0-power_pm1",
+     "device": "AA11BB22CC06",
+     "original_name": "Solar Feed power",
+     "original_device_class": "power",
+     "entity_category": null,
+     "unit_of_measurement": "W",
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": "power_with_channel_name",
+     "options": {
+      "sensor": {
+       "suggested_display_precision": 0
+      }
+     }
+    },
+    {
+     "entity_id": "sensor.main_meter_solar_feed_voltage",
+     "unique_id": "AA11BB22CC06-pm1:0-voltage_pm1",
+     "device": "AA11BB22CC06",
+     "original_name": "Solar Feed voltage",
+     "original_device_class": "voltage",
+     "entity_category": null,
+     "unit_of_measurement": "V",
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": "voltage_with_channel_name",
+     "options": {}
+    },
+    {
+     "entity_id": "sensor.main_meter_uptime",
+     "unique_id": "AA11BB22CC06-sys-uptime",
+     "device": "AA11BB22CC06",
+     "original_name": "Uptime",
+     "original_device_class": "uptime",
+     "entity_category": "diagnostic",
+     "unit_of_measurement": null,
+     "disabled_by": "integration",
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    },
+    {
+     "entity_id": "switch.main_meter_inverter_relay",
+     "unique_id": "AA11BB22CC06-switch:0",
+     "device": "AA11BB22CC06",
+     "original_name": "Inverter Relay",
+     "original_device_class": null,
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "translation_key": null,
+     "options": {}
+    }
+   ]
+  },
+  "initial_states": {
+   "binary_sensor.main_meter_inverter_relay_overcurrent": {
+    "state": "off",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Main Meter Inverter Relay overcurrent"
+    }
+   },
+   "binary_sensor.main_meter_inverter_relay_overheating": {
+    "state": "off",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Main Meter Inverter Relay overheating"
+    }
+   },
+   "binary_sensor.main_meter_inverter_relay_overpowering": {
+    "state": "off",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Main Meter Inverter Relay overpowering"
+    }
+   },
+   "binary_sensor.main_meter_inverter_relay_overvoltage": {
+    "state": "off",
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Main Meter Inverter Relay overvoltage"
+    }
+   },
+   "button.main_meter_restart": {
+    "state": "unknown",
+    "attributes": {
+     "device_class": "restart",
+     "friendly_name": "Main Meter Restart"
+    }
+   },
+   "sensor.main_meter_energy": {
+    "state": "2.5",
+    "attributes": {
+     "state_class": "total_increasing",
+     "unit_of_measurement": "kWh",
+     "device_class": "energy",
+     "friendly_name": "Main Meter Energy"
+    }
+   },
+   "sensor.main_meter_energy_returned": {
+    "state": "0.5",
+    "attributes": {
+     "state_class": "total_increasing",
+     "unit_of_measurement": "kWh",
+     "device_class": "energy",
+     "friendly_name": "Main Meter Energy returned"
+    }
+   },
+   "sensor.main_meter_inverter_relay_energy": {
+    "state": "0.8",
+    "attributes": {
+     "state_class": "total_increasing",
+     "unit_of_measurement": "kWh",
+     "device_class": "energy",
+     "friendly_name": "Main Meter Inverter Relay energy"
+    }
+   },
+   "sensor.main_meter_inverter_relay_energy_returned": {
+    "state": "0.25",
+    "attributes": {
+     "state_class": "total_increasing",
+     "unit_of_measurement": "kWh",
+     "device_class": "energy",
+     "friendly_name": "Main Meter Inverter Relay energy returned"
+    }
+   },
+   "sensor.main_meter_inverter_relay_power": {
+    "state": "150.0",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "W",
+     "device_class": "power",
+     "friendly_name": "Main Meter Inverter Relay power"
+    }
+   },
+   "sensor.main_meter_phase_a_power": {
+    "state": "510.0",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "W",
+     "device_class": "power",
+     "friendly_name": "Main Meter Phase A Power"
+    }
+   },
+   "sensor.main_meter_phase_b_power": {
+    "state": "610.5",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "W",
+     "device_class": "power",
+     "friendly_name": "Main Meter Phase B Power"
+    }
+   },
+   "sensor.main_meter_phase_c_power": {
+    "state": "400.0",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "W",
+     "device_class": "power",
+     "friendly_name": "Main Meter Phase C Power"
+    }
+   },
+   "sensor.main_meter_power": {
+    "state": "1520.5",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "W",
+     "device_class": "power",
+     "friendly_name": "Main Meter Power"
+    }
+   },
+   "sensor.main_meter_solar_feed_energy": {
+    "state": "1.2",
+    "attributes": {
+     "state_class": "total_increasing",
+     "unit_of_measurement": "kWh",
+     "device_class": "energy",
+     "friendly_name": "Main Meter Solar Feed energy"
+    }
+   },
+   "sensor.main_meter_solar_feed_energy_returned": {
+    "state": "3.45",
+    "attributes": {
+     "state_class": "total_increasing",
+     "unit_of_measurement": "kWh",
+     "device_class": "energy",
+     "friendly_name": "Main Meter Solar Feed energy returned"
+    }
+   },
+   "sensor.main_meter_solar_feed_power": {
+    "state": "-420.5",
+    "attributes": {
+     "state_class": "measurement",
+     "unit_of_measurement": "W",
+     "device_class": "power",
+     "friendly_name": "Main Meter Solar Feed power"
+    }
+   },
+   "switch.main_meter_inverter_relay": {
+    "state": "on",
+    "attributes": {
+     "friendly_name": "Main Meter Inverter Relay"
+    }
+   }
+  }
  }
 }

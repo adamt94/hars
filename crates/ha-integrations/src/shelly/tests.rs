@@ -39,6 +39,7 @@ struct FakeState {
     get_status_count: usize,
     ws_connect_count: usize,
     fail_get_status_rpc: bool,
+    non_object_get_status: bool,
     pre_reply_notify: Option<String>,
     silence_after_init: bool,
 }
@@ -77,6 +78,7 @@ impl FakeShelly {
             get_status_count: 0,
             ws_connect_count: 0,
             fail_get_status_rpc: false,
+            non_object_get_status: false,
             pre_reply_notify: None,
             silence_after_init: false,
         }));
@@ -302,6 +304,9 @@ async fn handle_conn(
                     } else if method == "Shelly.GetStatus" && init_status_sent && st.fail_get_status_rpc {
                         st.get_status_count += 1;
                         json!({"id": req_id, "src": dev_id, "dst": src, "error": {"code": -104, "message": "temporary poll failure"}})
+                    } else if method == "Shelly.GetStatus" && init_status_sent && st.non_object_get_status {
+                        st.get_status_count += 1;
+                        json!({"id": req_id, "src": dev_id, "dst": src, "result": "unexpected-string"})
                     } else {
                         if method == "Shelly.GetStatus" {
                             st.get_status_count += 1;
@@ -871,6 +876,32 @@ async fn gen3_auth_matches_ha_vectors() {
     .await
     .unwrap();
     assert_eq!(Value::Array(fake.take_rpcs()), v["turn_on_rpcs"]);
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test]
+async fn pro_3em_and_pm1_matches_ha_vectors() {
+    let vectors: Value = serde_json::from_str(DEVICE_VECTORS).unwrap();
+    let v = &vectors["pro_3em_and_pm1"];
+    let info = v["info"].as_object().unwrap().clone();
+    let config = v["config"].as_object().unwrap().clone();
+    let status = v["status"].as_object().unwrap().clone();
+    let fake = FakeShelly::start(info.clone(), config, status, None).await;
+
+    let (hass, registry, components) = test_env();
+    let entry = make_entry("e-3em-vec", "Main Meter", fake.port, &info, None);
+    let task = tokio::spawn(run(
+        components.clone(),
+        entry,
+        hass.setup_guard(),
+        Status::none(),
+    ));
+    wait_for_state(&hass, "sensor.main_meter_energy", Some("2.5")).await;
+
+    assert_registries_match(&registry, "e-3em-vec", fake.port, &v["registries"]);
+    assert_states_match(&hass, &v["initial_states"]);
 
     task.abort();
     let _ = task.await;
@@ -1706,16 +1737,38 @@ async fn pref_disable_polling_and_poll_rpc_error_isolation() {
         tokio::time::advance(Duration::from_secs(61)).await;
         wait_state_eq(&hass, &rssi_eid, "unavailable").await;
 
+        // Pushing a wifi/switch delta while polling is failed must NOT resurrect
+        // the polling-backed signal_strength sensor.
+        let mut wifi_push = Map::new();
+        wifi_push.insert("wifi".into(), json!({"rssi": -42}));
+        wifi_push.insert("switch:0".into(), json!({"output": true}));
+        fake.push_notify_status(wifi_push);
+        wait_state_eq(&hass, "switch.lab_plug", "on").await;
+        assert_eq!(
+            hass.states()
+                .get(&ha_core::EntityId::parse(&rssi_eid).unwrap())
+                .unwrap()
+                .state,
+            "unavailable",
+            "push delta must not clear failed polling sensor availability"
+        );
+
         // Push session must stay alive (no disconnect) and switch stays available!
         assert_eq!(fake.state.lock().ws_connect_count, 1);
-        let sw_eid = ha_core::EntityId::parse("switch.lab_plug").unwrap();
-        assert_eq!(hass.states().get(&sw_eid).unwrap().state, "off");
 
         // Recovery on next poll.
         fake.state.lock().fail_get_status_rpc = false;
         fake.state.lock().status["wifi"]["rssi"] = json!(-48);
         tokio::time::advance(Duration::from_secs(61)).await;
         wait_state_eq(&hass, &rssi_eid, "-48").await;
+
+        // A non-object poll reply also marks only polling sensors unavailable.
+        fake.state.lock().non_object_get_status = true;
+        tokio::time::advance(Duration::from_secs(61)).await;
+        wait_state_eq(&hass, &rssi_eid, "unavailable").await;
+        assert_eq!(fake.state.lock().ws_connect_count, 1);
+        let sw_eid = ha_core::EntityId::parse("switch.lab_plug").unwrap();
+        assert_eq!(hass.states().get(&sw_eid).unwrap().state, "on");
 
         task.abort();
         let _ = task.await;
@@ -1919,8 +1972,18 @@ async fn config_changed_reloads_profile_over_open_socket() {
         tokio::task::yield_now().await;
     }
 
-    // After HA's 60 s reload cooldown, entities reconcile over the same open WS connection.
-    tokio::time::advance(Duration::from_secs(61)).await;
+    // Emit a second config_changed 40 s later: HA's debouncer coalesces it into
+    // the original 60 s window rather than resetting the deadline to t + 100 s.
+    tokio::time::advance(Duration::from_secs(40)).await;
+    fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
+    tokio::time::advance(Duration::from_millis(50)).await;
+    for _ in 0..20 {
+        tokio::task::yield_now().await;
+    }
+
+    // Advancing 21 s more (61 s total from first event, only 21 s from second)
+    // must trigger the coalesced reload.
+    tokio::time::advance(Duration::from_secs(21)).await;
     wait_state_eq(&hass, "cover.dual_module", "open").await;
     assert!(
         hass.states()
@@ -2027,6 +2090,247 @@ async fn config_debug_redacts_password_and_targeted_delta_preserves_uptime() {
     assert_eq!(
         serde_json::to_value(&*after_uptime).unwrap()["last_reported"],
         initial_reported
+    );
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn status_cache_cumulative_bytes_limit_triggers_resync() {
+    let (info, config, status) = sample_plus_1pm_maps();
+    let fake = FakeShelly::start(info, config, status, None).await;
+
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-bytes-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry, crate::light::Profiles::default());
+    let entry = make_test_entry("e-bytes", "Lab Plug", "AA11BB22CC44", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-bytes");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+    wait_state_eq(&hass, "switch.lab_plug", "off").await;
+    assert_eq!(fake.state.lock().ws_connect_count, 1);
+
+    // Send 8 individually small (~45 KiB) deltas under distinct keys whose
+    // cumulative retained size exceeds MAX_STATUS_BYTES (256 KiB).
+    let chunk = "a".repeat(45_000);
+    for i in 0..8 {
+        let mut delta = Map::new();
+        delta.insert(format!("blob:{i}"), json!({"payload": chunk}));
+        fake.push_raw_notify_status(delta);
+        tokio::task::yield_now().await;
+    }
+
+    for _ in 0..300 {
+        if fake.state.lock().ws_connect_count >= 2 {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    assert!(
+        fake.state.lock().ws_connect_count >= 2,
+        "cumulative status byte overflow across multiple deltas must close session and resync"
+    );
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn in_flight_rpc_respects_active_pong_deadline() {
+    let (info, config, status) = sample_plus_1pm_maps();
+    let fake = FakeShelly::start(info, config, status, None).await;
+    fake.state.lock().silence_after_init = true;
+
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-rpc-pd-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry, crate::light::Profiles::default());
+    let entry = make_test_entry("e-rpcpd", "Lab Plug", "AA11BB22CC44", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-rpcpd");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+    wait_state_eq(&hass, "switch.lab_plug", "off").await;
+
+    // Arm pong_deadline by advancing past WS_HEARTBEAT (55 s), then burn 6 s of the
+    // 10 s pong window (4 s remaining).
+    fake.reject_ws.store(true, Ordering::Release);
+    tokio::time::advance(Duration::from_secs(56)).await;
+    for _ in 0..20 {
+        tokio::task::yield_now().await;
+    }
+    tokio::time::advance(Duration::from_secs(6)).await;
+    for _ in 0..20 {
+        tokio::task::yield_now().await;
+    }
+
+    // Dispatch an RPC command while only 4 s remain on the active pong deadline.
+    // Even though DEVICE_IO_TIMEOUT is 10 s, the command and session must fail at
+    // the 4 s pong deadline rather than extending availability to 10 s.
+    let hass_cmd = hass.clone();
+    let cmd_task = tokio::spawn(async move {
+        hass_cmd
+            .call_service(
+                "switch",
+                "turn_on",
+                json!({"entity_id": "switch.lab_plug"})
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+                None,
+                false,
+                None,
+            )
+            .await
+    });
+    for _ in 0..20 {
+        tokio::task::yield_now().await;
+    }
+
+    tokio::time::advance(Duration::from_secs(5)).await;
+    let cmd_res = cmd_task.await.unwrap();
+    assert!(
+        cmd_res.is_err(),
+        "command against silent peer must fail at pong deadline"
+    );
+    wait_state_eq(&hass, "switch.lab_plug", "unavailable").await;
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn input_mode_change_removes_stale_event_registry_row() {
+    let (info, config, status) = sample_plus_1pm_maps();
+    let fake = FakeShelly::start(info, config, status, None).await;
+
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-inrm-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
+    let entry = make_test_entry("e-inrm", "Lab Plug", "AA11BB22CC44", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-inrm");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+    wait_state_eq(&hass, "switch.lab_plug", "off").await;
+    assert!(
+        registry
+            .entity_by_unique_id("event", DOMAIN, "AA11BB22CC44-input:0")
+            .is_some()
+    );
+
+    // Change input:0 from momentary button -> switch input and trigger config_changed.
+    {
+        let mut s = fake.state.lock();
+        s.config["input:0"] = json!({"id": 0, "name": null, "type": "switch"});
+        s.status["input:0"] = json!({"id": 0, "state": true});
+    }
+    fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
+    tokio::time::advance(Duration::from_millis(50)).await;
+    for _ in 0..20 {
+        tokio::task::yield_now().await;
+    }
+    tokio::time::advance(Duration::from_secs(61)).await;
+
+    wait_state_eq(&hass, "binary_sensor.lab_plug_input_0", "on").await;
+    assert!(
+        registry
+            .entity_by_unique_id("event", DOMAIN, "AA11BB22CC44-input:0")
+            .is_none(),
+        "stale event registry row must be removed when input changes from button to switch"
+    );
+    assert!(
+        hass.states()
+            .get(&ha_core::EntityId::parse("event.lab_plug_input").unwrap())
+            .is_none()
+    );
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn uptime_drift_tolerance_suppresses_jitter_and_tracks_reboot() {
+    let (info, config, status) = sample_plus_1pm_maps();
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-upjit-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    registry.get_or_create_entity(
+        "sensor",
+        DOMAIN,
+        "AA11BB22CC44-sys-uptime",
+        None,
+        ha_registry::EntityPatch {
+            config_entry_id: Some(Some("e-upjit".into())),
+            original_name: Some(Some("Uptime".into())),
+            has_entity_name: Some(true),
+            ..Default::default()
+        },
+    );
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
+    let entry = make_test_entry("e-upjit", "Lab Plug", "AA11BB22CC44", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-upjit");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+    wait_state_eq(&hass, "switch.lab_plug", "off").await;
+
+    let uptime_id = registry
+        .entity_by_unique_id("sensor", DOMAIN, "AA11BB22CC44-sys-uptime")
+        .unwrap()
+        .entity_id
+        .clone();
+    let uptime_eid = ha_core::EntityId::parse(&uptime_id).unwrap();
+    let initial_boot = hass.states().get(&uptime_eid).unwrap().state.clone();
+
+    // 60 s later, device reports uptime = 1055 (5 s jitter vs expected 1060):
+    // must keep initial_boot (within HA's 60 s tolerance).
+    fake.state.lock().status["sys"]["uptime"] = json!(1055);
+    tokio::time::advance(Duration::from_secs(61)).await;
+    for _ in 0..50 {
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(
+        hass.states().get(&uptime_eid).unwrap().state,
+        initial_boot,
+        "small uptime jitter (<60 s) must not shift boot timestamp"
+    );
+
+    // 60 s later, device actually rebooted (uptime = 10 -> >1000 s shift):
+    // boot timestamp must update.
+    fake.state.lock().status["sys"]["uptime"] = json!(10);
+    tokio::time::advance(Duration::from_secs(61)).await;
+    for _ in 0..100 {
+        if hass.states().get(&uptime_eid).unwrap().state != initial_boot {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    assert_ne!(
+        hass.states().get(&uptime_eid).unwrap().state,
+        initial_boot,
+        "real device reboot (>60 s jump) must update boot timestamp"
     );
 
     task.abort();

@@ -1098,6 +1098,119 @@ async def run_device_scenarios():
     finally:
         await fake.stop()
 
+    # 6. Pro 3EM + PM1 + Switch ret_aenergy (em, emdata, a/b/c_voltage, ret_energy, ret_energy_pm1)
+    info = {
+        "name": "Main Meter",
+        "id": "shellypro3em-aa11bb22cc06",
+        "mac": "AA11BB22CC06",
+        "slot": 0,
+        "model": "SPEM-003CEBEU",
+        "gen": 2,
+        "fw_id": "20241011-114455/1.4.4-g6d2a586",
+        "ver": "1.4.4",
+        "app": "Pro3EM",
+        "auth_en": False,
+        "auth_domain": None,
+    }
+    config = {
+        "sys": {
+            "device": {
+                "name": "Main Meter",
+                "mac": "AA11BB22CC06",
+                "fw_id": "20241011-114455/1.4.4-g6d2a586",
+            }
+        },
+        "em:0": {"id": 0},
+        "pm1:0": {"id": 0, "name": "Solar Feed"},
+        "switch:0": {"id": 0, "name": "Inverter Relay"},
+        "wifi": {"sta": {"enable": True}},
+        "cloud": {"enable": False},
+    }
+    status = {
+        "sys": {"mac": "AA11BB22CC06", "restart_required": False, "uptime": 7200},
+        "wifi": {"sta_ip": "127.0.0.1", "status": "got ip", "rssi": -58},
+        "cloud": {"connected": False},
+        "em:0": {
+            "id": 0,
+            "total_act_power": 1520.5,
+            "a_act_power": 510.0,
+            "b_act_power": 610.5,
+            "c_act_power": 400.0,
+            "a_voltage": 231.4,
+            "b_voltage": 232.1,
+            "c_voltage": 229.8,
+        },
+        "emdata:0": {
+            "id": 0,
+            "total_act": 2500.0,
+            "total_act_ret": 500.0,
+            "a_total_act_energy": 1000.0,
+            "b_total_act_energy": 800.0,
+            "c_total_act_energy": 700.0,
+            "a_total_act_ret_energy": 200.0,
+            "b_total_act_ret_energy": 150.0,
+            "c_total_act_ret_energy": 150.0,
+        },
+        "pm1:0": {
+            "id": 0,
+            "apower": -420.5,
+            "voltage": 231.0,
+            "current": 1.82,
+            "freq": 50.0,
+            "aenergy": {"total": 1200.0},
+            "ret_aenergy": {"total": 3450.0},
+        },
+        "switch:0": {
+            "id": 0,
+            "output": True,
+            "apower": 150.0,
+            "aenergy": {"total": 800.0},
+            "ret_aenergy": {"total": 250.0},
+            "errors": [],
+        },
+    }
+    fake = FakeShellyDevice(info=info, config=config, status=status)
+    await fake.start()
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            hass = await boot_hass(tmp)
+            try:
+                entry = ConfigEntry(
+                    version=1,
+                    minor_version=3,
+                    domain="shelly",
+                    title="Main Meter",
+                    data={
+                        "host": "127.0.0.1",
+                        "port": fake.port,
+                        "sleep_period": 0,
+                        "model": info["model"],
+                        "gen": info["gen"],
+                    },
+                    options={},
+                    source="user",
+                    unique_id=info["mac"],
+                    discovery_keys={},
+                    subentries_data=(),
+                )
+                await hass.config_entries.async_add(entry)
+                await hass.async_block_till_done()
+
+                initial = snapshot_states(hass, entry.entry_id)
+                regs = snapshot_registries(hass, entry.entry_id, fake.port)
+
+                scenarios["pro_3em_and_pm1"] = {
+                    "info": info,
+                    "config": config,
+                    "status": status,
+                    "registries": regs,
+                    "initial_states": initial,
+                }
+            finally:
+                await hass.async_stop()
+    finally:
+        await fake.stop()
+
     return scenarios
 
 

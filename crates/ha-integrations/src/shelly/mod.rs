@@ -6,9 +6,9 @@
 //! RGBW, RGBCCT), `cover` (position and slat tilt), `button` (restart),
 //! `event` (momentary inputs + `shelly.click`), `binary_sensor` (switch inputs,
 //! power protection flags, cloud, restart required, external power, smoke,
-//! flood), and `sensor` (power, energy Wh->kWh including `emdata`/`em1data`,
-//! voltage, current, frequency, temperature, humidity, illuminance, battery,
-//! Wi-Fi RSSI, uptime).
+//! flood), and `sensor` (power, energy Wh->kWh including `emdata`/`em1data`
+//! and returned/consumed energy, voltage including 3-phase, current, frequency,
+//! temperature, humidity, illuminance, battery, Wi-Fi RSSI, uptime).
 //!
 //! Not yet: Gen1 CoIoT/HTTP devices, sleepy/battery outbound WebSocket server
 //! (`/api/shelly/ws`), virtual/dynamic components, BLU TRV gateways, Shelly
@@ -316,30 +316,29 @@ pub async fn run(
 }
 
 /// Apply one push notification immediately in receive order.
+/// Push notifications update only push-backed entities (`!s.polling`) so
+/// polling-coordinator health stays decoupled from push updates, matching HA.
 fn apply_notification(
     status: &mut Map<String, Value>,
     entities: &mut DeviceEntities,
     reload_deadline: &mut Option<Instant>,
+    changed_keys: &mut Vec<String>,
     notif: Notification,
 ) -> Result<(), RpcError> {
     match notif {
         Notification::FullStatus(full) => {
             rpc::validate_status_bounds(&full)?;
             *status = full;
-            entities.write_all(status, true);
+            entities.write_push(status);
         }
         Notification::Status(delta) => {
-            let changed_keys: Vec<String> = delta
-                .iter()
-                .filter(|(_, v)| v.is_object())
-                .map(|(k, _)| k.clone())
-                .collect();
-            let uptime_changed = delta.get("sys").and_then(|s| s.get("uptime")).is_some();
-            rpc::merge_dicts(status, delta)?;
-            entities.write_changed(status, &changed_keys, uptime_changed);
+            rpc::merge_dicts_tracked(status, delta, changed_keys)?;
+            entities.write_changed_push(status, changed_keys);
         }
         Notification::Event(events) => {
-            if entities.handle_events(&events) {
+            // Coalesce subsequent config events into the already-pending
+            // reload window (HA `Debouncer(immediate=False)`).
+            if entities.handle_events(&events) && reload_deadline.is_none() {
                 *reload_deadline = Some(Instant::now() + ENTRY_RELOAD_COOLDOWN);
             }
         }
@@ -363,6 +362,7 @@ async fn run_session(
     let mut next_poll = Instant::now() + RPC_SENSORS_POLLING_INTERVAL;
     let mut next_cover_tick = Instant::now() + RPC_COVER_UPDATE_INTERVAL;
     let mut was_moving_cover = false;
+    let mut changed_keys: Vec<String> = Vec::new();
 
     loop {
         let moving_covers = entities.moving_cover_ids();
@@ -387,7 +387,15 @@ async fn run_session(
                     Ok(WsEvent::Notification(notif)) => {
                         pong_deadline = None;
                         next_ping = Instant::now() + WS_HEARTBEAT;
-                        if apply_notification(status, entities, &mut reload_deadline, notif).is_err() {
+                        if apply_notification(
+                            status,
+                            entities,
+                            &mut reload_deadline,
+                            &mut changed_keys,
+                            notif,
+                        )
+                        .is_err()
+                        {
                             tracing::warn!("shelly {}: status limit exceeded; reconnecting", cfg.title);
                             return false;
                         }
@@ -400,14 +408,25 @@ async fn run_session(
             }
             Some(cmd) = cmd_rx.recv() => {
                 let res = client
-                    .call_with(&cmd.method, cmd.params, DEVICE_IO_TIMEOUT, |notif| {
-                        apply_notification(status, entities, &mut reload_deadline, notif)
-                    })
+                    .call_with(
+                        &cmd.method,
+                        cmd.params,
+                        DEVICE_IO_TIMEOUT,
+                        &mut pong_deadline,
+                        &mut next_ping,
+                        |notif| {
+                            apply_notification(
+                                status,
+                                entities,
+                                &mut reload_deadline,
+                                &mut changed_keys,
+                                notif,
+                            )
+                        },
+                    )
                     .await;
                 match res {
                     Ok(_) => {
-                        pong_deadline = None;
-                        next_ping = Instant::now() + WS_HEARTBEAT;
                         let _ = cmd.reply.send(Ok(()));
                     }
                     Err(RpcError::InvalidAuth) => {
@@ -415,8 +434,6 @@ async fn run_session(
                         return true;
                     }
                     Err(RpcError::Call { .. }) => {
-                        pong_deadline = None;
-                        next_ping = Instant::now() + WS_HEARTBEAT;
                         let _ = cmd.reply.send(Err(RpcCmdError::Rpc));
                     }
                     Err(_) => {
@@ -439,35 +456,50 @@ async fn run_session(
             () = tokio::time::sleep_until(next_poll), if poll_enabled => {
                 next_poll = Instant::now() + RPC_SENSORS_POLLING_INTERVAL;
                 let res = client
-                    .call_with("Shelly.GetStatus", None, DEVICE_IO_TIMEOUT, |notif| {
-                        apply_notification(status, entities, &mut reload_deadline, notif)
-                    })
+                    .call_with(
+                        "Shelly.GetStatus",
+                        None,
+                        DEVICE_IO_TIMEOUT,
+                        &mut pong_deadline,
+                        &mut next_ping,
+                        |notif| {
+                            apply_notification(
+                                status,
+                                entities,
+                                &mut reload_deadline,
+                                &mut changed_keys,
+                                notif,
+                            )
+                        },
+                    )
                     .await;
                 match res {
                     Ok(Value::Object(fresh)) => {
-                        pong_deadline = None;
-                        next_ping = Instant::now() + WS_HEARTBEAT;
-                        if rpc::validate_status_bounds(&fresh).is_err() {
+                        // Mirror `aioshelly.rpc_device.device.poll`: merge
+                        // polled top-level keys into `status` and refresh only
+                        // polling-coordinator entities.
+                        if rpc::merge_dicts(status, fresh).is_err() {
                             return false;
                         }
-                        *status = fresh;
-                        entities.write_all(status, true);
+                        entities.write_polling(status, true);
                     }
                     Ok(_) => {
-                        pong_deadline = None;
-                        next_ping = Instant::now() + WS_HEARTBEAT;
+                        // Malformed non-object poll reply fails only polling sensors.
+                        tracing::debug!(
+                            "shelly {}: polling Shelly.GetStatus returned non-object",
+                            cfg.title
+                        );
+                        entities.write_polling(status, false);
                     }
                     Err(RpcError::InvalidAuth) => return true,
                     Err(RpcError::Call { method, code }) => {
                         // Isolate RPC-level poll errors to polling-backed sensors while
                         // keeping the healthy push WebSocket session alive.
-                        pong_deadline = None;
-                        next_ping = Instant::now() + WS_HEARTBEAT;
                         tracing::debug!(
                             "shelly {}: polling {method} failed with RPC error {code}",
                             cfg.title
                         );
-                        entities.mark_polling_unavailable();
+                        entities.write_polling(status, false);
                     }
                     Err(_) => return false,
                 }
@@ -480,30 +512,29 @@ async fn run_session(
                             "Cover.GetStatus",
                             Some(json!({"id": cover_id})),
                             DEVICE_IO_TIMEOUT,
-                            |notif| apply_notification(status, entities, &mut reload_deadline, notif),
+                            &mut pong_deadline,
+                            &mut next_ping,
+                            |notif| {
+                                apply_notification(
+                                    status,
+                                    entities,
+                                    &mut reload_deadline,
+                                    &mut changed_keys,
+                                    notif,
+                                )
+                            },
                         )
                         .await;
                     match res {
                         Ok(Value::Object(cs)) => {
-                            pong_deadline = None;
-                            next_ping = Instant::now() + WS_HEARTBEAT;
                             let key = format!("cover:{cover_id}");
-                            if let Some(Value::Object(existing)) = status.get_mut(&key)
-                                && rpc::merge_dicts(existing, cs).is_err()
-                            {
+                            if rpc::merge_component(status, &key, cs).is_err() {
                                 return false;
                             }
-                            entities.write_changed(status, &[key], false);
+                            entities.write_changed_push(status, std::slice::from_ref(&key));
                         }
-                        Ok(_) => {
-                            pong_deadline = None;
-                            next_ping = Instant::now() + WS_HEARTBEAT;
-                        }
+                        Ok(_) | Err(RpcError::Call { .. }) => {}
                         Err(RpcError::InvalidAuth) => return true,
-                        Err(RpcError::Call { .. }) => {
-                            pong_deadline = None;
-                            next_ping = Instant::now() + WS_HEARTBEAT;
-                        }
                         Err(_) => return false,
                     }
                 }
@@ -511,10 +542,18 @@ async fn run_session(
             () = tokio::time::sleep_until(reload_at), if has_reload => {
                 reload_deadline = None;
                 tracing::info!("shelly {}: reloading device configuration after config_changed", cfg.title);
-                match reload_snapshot(client, status, entities, &mut reload_deadline).await {
+                match reload_snapshot(
+                    client,
+                    status,
+                    entities,
+                    &mut reload_deadline,
+                    &mut pong_deadline,
+                    &mut next_ping,
+                    &mut changed_keys,
+                )
+                .await
+                {
                     Ok(snap) => {
-                        pong_deadline = None;
-                        next_ping = Instant::now() + WS_HEARTBEAT;
                         *status = snap.status.clone();
                         entities.on_connect(&cfg.host, cfg.port, &snap);
                         poll_enabled = !cfg.pref_disable_polling && entities.has_polling_sensors();
@@ -533,11 +572,19 @@ async fn reload_snapshot(
     status: &mut Map<String, Value>,
     entities: &mut DeviceEntities,
     reload_deadline: &mut Option<Instant>,
+    pong_deadline: &mut Option<Instant>,
+    next_ping: &mut Instant,
+    changed_keys: &mut Vec<String>,
 ) -> Result<InitSnapshot, RpcError> {
     let Value::Object(info) = client
-        .call_with("Shelly.GetDeviceInfo", None, DEVICE_INIT_TIMEOUT, |notif| {
-            apply_notification(status, entities, reload_deadline, notif)
-        })
+        .call_with(
+            "Shelly.GetDeviceInfo",
+            None,
+            DEVICE_INIT_TIMEOUT,
+            pong_deadline,
+            next_ping,
+            |notif| apply_notification(status, entities, reload_deadline, changed_keys, notif),
+        )
         .await?
     else {
         return Err(RpcError::Connect(
@@ -545,17 +592,27 @@ async fn reload_snapshot(
         ));
     };
     let Value::Object(config) = client
-        .call_with("Shelly.GetConfig", None, DEVICE_INIT_TIMEOUT, |notif| {
-            apply_notification(status, entities, reload_deadline, notif)
-        })
+        .call_with(
+            "Shelly.GetConfig",
+            None,
+            DEVICE_INIT_TIMEOUT,
+            pong_deadline,
+            next_ping,
+            |notif| apply_notification(status, entities, reload_deadline, changed_keys, notif),
+        )
         .await?
     else {
         return Err(RpcError::Connect("GetConfig did not return object".into()));
     };
     let Value::Object(fresh_status) = client
-        .call_with("Shelly.GetStatus", None, DEVICE_INIT_TIMEOUT, |notif| {
-            apply_notification(status, entities, reload_deadline, notif)
-        })
+        .call_with(
+            "Shelly.GetStatus",
+            None,
+            DEVICE_INIT_TIMEOUT,
+            pong_deadline,
+            next_ping,
+            |notif| apply_notification(status, entities, reload_deadline, changed_keys, notif),
+        )
         .await?
     else {
         return Err(RpcError::Connect("GetStatus did not return object".into()));

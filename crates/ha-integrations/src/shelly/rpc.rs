@@ -11,7 +11,7 @@ use std::fmt;
 use std::net::IpAddr;
 use std::time::Duration;
 use tokio::net::TcpStream;
-use tokio::time::timeout;
+use tokio::time::{Instant, timeout, timeout_at};
 use tokio_tungstenite::{
     WebSocketStream,
     tungstenite::{Message, protocol::WebSocketConfig},
@@ -31,9 +31,11 @@ const MAX_WS_MESSAGE_BYTES: usize = 1 << 20;
 /// Maximum top-level component keys retained in the session status map.
 pub const MAX_STATUS_KEYS: usize = 256;
 /// Maximum keys retained in any nested status object.
-const MAX_OBJECT_KEYS: usize = 128;
+pub const MAX_OBJECT_KEYS: usize = 128;
 /// Maximum JSON nesting depth accepted in status objects.
 const MAX_STATUS_DEPTH: usize = 16;
+/// Cumulative retained-memory ceiling for the session status cache (256 KiB).
+pub const MAX_STATUS_BYTES: usize = 256 * 1024;
 
 const CLIENT_SRC: &str = "hars-shelly";
 
@@ -131,9 +133,58 @@ pub fn info_auth(info: &Map<String, Value>) -> bool {
             .unwrap_or(false)
 }
 
-/// Validate that a status map stays within bounded key counts and nesting depth.
+fn map_retained_bytes(map: &Map<String, Value>, limit: usize) -> Option<usize> {
+    let mut total = 32usize;
+    if total > limit {
+        return None;
+    }
+    for (k, v) in map {
+        total = total.checked_add(k.len())?.checked_add(16)?;
+        if total > limit {
+            return None;
+        }
+        let sub = value_retained_bytes(v, limit - total)?;
+        total = total.checked_add(sub)?;
+        if total > limit {
+            return None;
+        }
+    }
+    Some(total)
+}
+
+fn value_retained_bytes(v: &Value, limit: usize) -> Option<usize> {
+    match v {
+        Value::Null | Value::Bool(_) | Value::Number(_) => (16 <= limit).then_some(16),
+        Value::String(s) => {
+            let n = 24usize.checked_add(s.len())?;
+            (n <= limit).then_some(n)
+        }
+        Value::Array(arr) => {
+            let mut total = 24usize;
+            if total > limit {
+                return None;
+            }
+            for item in arr {
+                let sub = value_retained_bytes(item, limit - total)?;
+                total = total.checked_add(sub)?;
+                if total > limit {
+                    return None;
+                }
+            }
+            Some(total)
+        }
+        Value::Object(m) => map_retained_bytes(m, limit),
+    }
+}
+
+/// Validate that a status map stays within bounded key counts, nesting depth,
+/// and cumulative retained byte budget (`MAX_STATUS_BYTES`).
 pub fn validate_status_bounds(map: &Map<String, Value>) -> Result<(), RpcError> {
-    validate_map_bounds(map, 0, MAX_STATUS_KEYS)
+    validate_map_bounds(map, 0, MAX_STATUS_KEYS)?;
+    if map_retained_bytes(map, MAX_STATUS_BYTES).is_none() {
+        return Err(RpcError::StatusLimit);
+    }
+    Ok(())
 }
 
 fn validate_map_bounds(
@@ -170,12 +221,50 @@ fn validate_value_bounds(v: &Value, depth: usize) -> Result<(), RpcError> {
 }
 
 /// Deep-merge `source` into `dest` (`aioshelly.rpc_device.device.mergedicts`),
-/// rejecting unbounded key growth or excessive nesting depth.
+/// rejecting unbounded key growth, excessive nesting depth, or exceeding the
+/// cumulative `MAX_STATUS_BYTES` retained-size budget.
 pub fn merge_dicts(
     dest: &mut Map<String, Value>,
     source: Map<String, Value>,
 ) -> Result<(), RpcError> {
-    merge_dicts_inner(dest, source, 0, MAX_STATUS_KEYS)
+    merge_dicts_inner(dest, source, 0, MAX_STATUS_KEYS, None)?;
+    if map_retained_bytes(dest, MAX_STATUS_BYTES).is_none() {
+        return Err(RpcError::StatusLimit);
+    }
+    Ok(())
+}
+
+/// Deep-merge `source` into `dest` while recording top-level object keys into
+/// `changed` without cloning existing keys (moves `k` out of `source` on the
+/// hot path where `dest` already contains `k`), and enforcing `MAX_STATUS_BYTES`.
+pub fn merge_dicts_tracked(
+    dest: &mut Map<String, Value>,
+    source: Map<String, Value>,
+    changed: &mut Vec<String>,
+) -> Result<(), RpcError> {
+    changed.clear();
+    merge_dicts_inner(dest, source, 0, MAX_STATUS_KEYS, Some(changed))?;
+    if map_retained_bytes(dest, MAX_STATUS_BYTES).is_none() {
+        return Err(RpcError::StatusLimit);
+    }
+    Ok(())
+}
+
+/// Deep-merge a single component reply (e.g. `Cover.GetStatus`) into
+/// `status[key]` using nested component limits (`depth = 1`, `MAX_OBJECT_KEYS`)
+/// and enforcing the cumulative `MAX_STATUS_BYTES` budget on the whole `status`.
+pub fn merge_component(
+    status: &mut Map<String, Value>,
+    key: &str,
+    component: Map<String, Value>,
+) -> Result<(), RpcError> {
+    if let Some(Value::Object(existing)) = status.get_mut(key) {
+        merge_dicts_inner(existing, component, 1, MAX_OBJECT_KEYS, None)?;
+        if map_retained_bytes(status, MAX_STATUS_BYTES).is_none() {
+            return Err(RpcError::StatusLimit);
+        }
+    }
+    Ok(())
 }
 
 fn merge_dicts_inner(
@@ -183,27 +272,41 @@ fn merge_dicts_inner(
     source: Map<String, Value>,
     depth: usize,
     max_keys: usize,
+    mut changed_top_objects: Option<&mut Vec<String>>,
 ) -> Result<(), RpcError> {
     if depth >= MAX_STATUS_DEPTH {
         return Err(RpcError::StatusLimit);
     }
     for (k, v) in source {
         validate_value_bounds(&v, depth + 1)?;
+        let is_obj = v.is_object();
         match (dest.get_mut(&k), v) {
             (Some(Value::Object(target)), Value::Object(src)) => {
-                merge_dicts_inner(target, src, depth + 1, MAX_OBJECT_KEYS)?;
+                merge_dicts_inner(target, src, depth + 1, MAX_OBJECT_KEYS, None)?;
+                if let Some(out) = changed_top_objects.as_deref_mut() {
+                    out.push(k);
+                }
             }
             (Some(slot @ Value::Null), Value::Object(src)) => {
                 let mut target = Map::new();
-                merge_dicts_inner(&mut target, src, depth + 1, MAX_OBJECT_KEYS)?;
+                merge_dicts_inner(&mut target, src, depth + 1, MAX_OBJECT_KEYS, None)?;
                 *slot = Value::Object(target);
+                if let Some(out) = changed_top_objects.as_deref_mut() {
+                    out.push(k);
+                }
             }
             (Some(slot), v) => {
                 *slot = v;
+                if is_obj && let Some(out) = changed_top_objects.as_deref_mut() {
+                    out.push(k);
+                }
             }
             (None, v) => {
                 if dest.len() >= max_keys {
                     return Err(RpcError::StatusLimit);
+                }
+                if is_obj && let Some(out) = changed_top_objects.as_deref_mut() {
+                    out.push(k.clone());
                 }
                 dest.insert(k, v);
             }
@@ -520,34 +623,58 @@ impl WsRpc {
         params: Option<Value>,
         limit: Duration,
     ) -> Result<Value, RpcError> {
-        self.call_with(method, params, limit, |_| Ok(())).await
+        let mut pong_deadline = None;
+        let mut next_ping = Instant::now() + WS_HEARTBEAT;
+        self.call_with(
+            method,
+            params,
+            limit,
+            &mut pong_deadline,
+            &mut next_ping,
+            |_| Ok(()),
+        )
+        .await
     }
 
     /// Call an RPC method, retrying once on a `401` digest challenge if
     /// credentials are configured. Any push notifications arriving before the
     /// RPC reply are delivered immediately to `on_notif` in receive order so
     /// nothing is queued in memory and newer replies are never rolled back by
-    /// earlier deltas.
+    /// earlier deltas. Enforces any active `pong_deadline` on both writes and
+    /// reads, and clears it as soon as any frame arrives from the peer.
     pub async fn call_with<F>(
         &mut self,
         method: &str,
         params: Option<Value>,
         limit: Duration,
+        pong_deadline: &mut Option<Instant>,
+        next_ping: &mut Instant,
         mut on_notif: F,
     ) -> Result<Value, RpcError>
     where
         F: FnMut(Notification) -> Result<(), RpcError>,
     {
-        self.call_inner(method, params, limit, true, &mut on_notif)
-            .await
+        self.call_inner(
+            method,
+            params,
+            limit,
+            true,
+            pong_deadline,
+            next_ping,
+            &mut on_notif,
+        )
+        .await
     }
 
+    #[allow(clippy::too_many_arguments)]
     async fn call_inner<F>(
         &mut self,
         method: &str,
         params: Option<Value>,
         limit: Duration,
         allow_auth_retry: bool,
+        pong_deadline: &mut Option<Instant>,
+        next_ping: &mut Instant,
         on_notif: &mut F,
     ) -> Result<Value, RpcError>
     where
@@ -572,27 +699,34 @@ impl WsRpc {
         let encoded = serde_json::to_string(&Value::Object(frame))
             .map_err(|e| RpcError::Connect(e.to_string()))?;
 
-        let mut response = timeout(limit, async {
-            self.ws
-                .send(Message::text(encoded))
+        let rpc_deadline = Instant::now() + limit;
+        let send_deadline = pong_deadline.map_or(rpc_deadline, |pd| pd.min(rpc_deadline));
+        timeout_at(send_deadline, self.ws.send(Message::text(encoded)))
+            .await
+            .map_err(|_| RpcError::Connect(format!("RPC {method} send timed out")))?
+            .map_err(|e| RpcError::Connect(e.to_string()))?;
+
+        let mut response = loop {
+            let step_deadline = pong_deadline.map_or(rpc_deadline, |pd| pd.min(rpc_deadline));
+            let raw = timeout_at(step_deadline, self.read_raw())
                 .await
-                .map_err(|e| RpcError::Connect(e.to_string()))?;
-            loop {
-                match self.read_raw().await? {
-                    RawFrame::Pong => {}
-                    RawFrame::Json(obj) => match self.classify_frame(obj) {
-                        Ok(notif) => on_notif(notif)?,
-                        Err(frame) => {
-                            if frame.get("id").and_then(Value::as_u64) == Some(id) {
-                                return Ok::<_, RpcError>(frame);
-                            }
+                .map_err(|_| RpcError::Connect(format!("RPC {method} timed out")))??;
+            // Any frame received from the peer proves liveness and clears an
+            // outstanding keepalive pong deadline.
+            *pong_deadline = None;
+            *next_ping = Instant::now() + WS_HEARTBEAT;
+            match raw {
+                RawFrame::Pong => {}
+                RawFrame::Json(obj) => match self.classify_frame(obj) {
+                    Ok(notif) => on_notif(notif)?,
+                    Err(frame) => {
+                        if frame.get("id").and_then(Value::as_u64) == Some(id) {
+                            break frame;
                         }
-                    },
-                }
+                    }
+                },
             }
-        })
-        .await
-        .map_err(|_| RpcError::Connect(format!("RPC {method} timed out")))??;
+        };
 
         if let Some(result) = response.remove("result") {
             return Ok(result);
@@ -611,7 +745,16 @@ impl WsRpc {
                 && let Ok(Value::Object(challenge)) = serde_json::from_str::<Value>(msg)
             {
                 auth.update_challenge(&challenge)?;
-                return Box::pin(self.call_inner(method, params, limit, false, on_notif)).await;
+                return Box::pin(self.call_inner(
+                    method,
+                    params,
+                    limit,
+                    false,
+                    pong_deadline,
+                    next_ping,
+                    on_notif,
+                ))
+                .await;
             }
             return Err(RpcError::InvalidAuth);
         }
@@ -771,6 +914,7 @@ mod tests {
         assert_eq!(dst["switch:0"]["aenergy"]["minute_ts"], 1);
         assert_eq!(dst["extra"]["a"], 1);
 
+        // Key-count ceiling
         let mut flood = Map::new();
         for i in 0..=MAX_STATUS_KEYS {
             flood.insert(format!("k{i}"), json!(i));
@@ -779,5 +923,19 @@ mod tests {
             merge_dicts(&mut dst, flood),
             Err(RpcError::StatusLimit)
         ));
+
+        // Cumulative retained-bytes ceiling across several individually valid deltas
+        let mut acc = Map::new();
+        let chunk = "x".repeat(40_000);
+        let mut hit = false;
+        for i in 0..10 {
+            let mut delta = Map::new();
+            delta.insert(format!("blob:{i}"), json!({"data": chunk}));
+            if matches!(merge_dicts(&mut acc, delta), Err(RpcError::StatusLimit)) {
+                hit = true;
+                break;
+            }
+        }
+        assert!(hit, "cumulative retained bytes should trigger StatusLimit");
     }
 }
