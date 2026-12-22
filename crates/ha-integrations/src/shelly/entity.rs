@@ -42,6 +42,9 @@ const MIN_TRANSITION_SEC: f64 = 0.5;
 pub struct RpcCommand {
     pub method: String,
     pub params: Option<Value>,
+    /// Admission deadline assigned when the service call was issued so commands
+    /// queued behind a slow reload expire cleanly instead of firing late.
+    pub deadline: tokio::time::Instant,
     pub reply: oneshot::Sender<Result<(), RpcCmdError>>,
 }
 
@@ -97,18 +100,20 @@ impl Link {
             return Err(self.comm_error(entity_id.as_str()));
         };
         let (reply_tx, reply_rx) = oneshot::channel();
+        let deadline = tokio::time::Instant::now() + super::rpc::DEVICE_IO_TIMEOUT;
         let cmd = RpcCommand {
             method: method.to_owned(),
             params,
+            deadline,
             reply: reply_tx,
         };
         if tx.try_send(cmd).is_err() {
             return Err(self.comm_error(entity_id.as_str()));
         }
-        match reply_rx.await {
-            Ok(Ok(())) => Ok(()),
-            Ok(Err(RpcCmdError::Rpc)) => Err(self.rpc_error(entity_id.as_str())),
-            Ok(Err(RpcCmdError::Communication)) | Err(_) => {
+        match tokio::time::timeout_at(deadline, reply_rx).await {
+            Ok(Ok(Ok(()))) => Ok(()),
+            Ok(Ok(Err(RpcCmdError::Rpc))) => Err(self.rpc_error(entity_id.as_str())),
+            Ok(Ok(Err(RpcCmdError::Communication))) | Ok(Err(_)) | Err(_) => {
                 Err(self.comm_error(entity_id.as_str()))
             }
         }
@@ -2416,12 +2421,12 @@ impl DeviceEntities {
         self.sensors.iter().any(|s| s.polling)
     }
 
-    pub fn moving_cover_ids(&self) -> Vec<u32> {
-        self.covers
-            .iter()
-            .filter(|c| c.is_moving())
-            .map(|c| c.id)
-            .collect()
+    pub fn for_each_moving_cover(&self, mut f: impl FnMut(u32)) {
+        for c in &self.covers {
+            if c.is_moving() {
+                f(c.id);
+            }
+        }
     }
 
     fn clear_components(&mut self) {
@@ -3521,20 +3526,8 @@ fn authoritative_orphan_types(platform: &str) -> &'static [&'static str] {
     match platform {
         "light" => &["switch", "light", "cct", "rgb", "rgbw", "rgbcct"],
         "binary_sensor" => &[
-            "input",
-            "switch",
-            "cover",
-            "light",
-            "cct",
-            "rgb",
-            "rgbw",
-            "rgbcct",
-            "pm1",
-            "em",
-            "em1",
-            "devicepower",
-            "smoke",
-            "flood",
+            "input", "switch", "cover", "light", "cct", "rgb", "rgbw", "rgbcct", "pm1", "em",
+            "em1", "smoke", "flood",
         ],
         "sensor" => &[
             "switch",
@@ -3552,17 +3545,39 @@ fn authoritative_orphan_types(platform: &str) -> &'static [&'static str] {
             "temperature",
             "humidity",
             "illuminance",
-            "devicepower",
         ],
         _ => &[],
     }
 }
 
+/// Whether a component key is still present in `status`, declared in `config`,
+/// or a status-only companion component (`emdata:<id>` / `em1data:<id>`) whose
+/// parent meter (`em:<id>` / `em1:<id>`) remains present or declared.
+fn component_still_present(
+    config: &Map<String, Value>,
+    status: &Map<String, Value>,
+    key: &str,
+) -> bool {
+    if status.contains_key(key) || config.contains_key(key) {
+        return true;
+    }
+    if let Some(id) = key.strip_prefix("emdata:") {
+        let parent = smol_str::format_smolstr!("em:{id}");
+        return status.contains_key(parent.as_str()) || config.contains_key(parent.as_str());
+    }
+    if let Some(id) = key.strip_prefix("em1data:") {
+        let parent = smol_str::format_smolstr!("em1:{id}");
+        return status.contains_key(parent.as_str()) || config.contains_key(parent.as_str());
+    }
+    false
+}
+
 /// Remove registry rows belonging to `entry_id` on `platform` whose
-/// authoritatively enumerated static component key is absent from both `status`
-/// and `config`, matching HA's `components/shelly/utils.py::async_remove_orphaned_entities`
-/// while preserving imported dynamic/virtual components and components still
-/// declared in device configuration.
+/// authoritatively enumerated static component key is absent from `status` and
+/// `config` (including parent meters for `emdata`/`em1data`), matching HA's
+/// `components/shelly/utils.py::async_remove_orphaned_entities` while
+/// preserving imported dynamic/virtual components and transiently omitted
+/// components whose config/meter remains present.
 fn remove_orphaned_entities(
     hass: &Hass,
     registry: &ha_registry::Registry,
@@ -3588,8 +3603,7 @@ fn remove_orphaned_entities(
                         .is_some_and(|key| {
                             let comp_type = key.split(':').next().unwrap_or("");
                             allowed.contains(&comp_type)
-                                && !status.contains_key(key)
-                                && !config.contains_key(key)
+                                && !component_still_present(config, status, key)
                         })
             })
             .map(|row| row.entity_id.clone())

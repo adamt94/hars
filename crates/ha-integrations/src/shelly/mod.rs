@@ -312,8 +312,10 @@ pub async fn run(
         entities.link.set_connected(cmd_tx);
         entities.on_connect(&cfg.host, cfg.port, &snap);
 
-        // Move the live status map out and drop startup `GetDeviceInfo` and
-        // `GetConfig` maps immediately so idle sessions retain minimal RAM.
+        // Move the live status map and validated MAC out and drop startup
+        // `GetDeviceInfo` and `GetConfig` maps immediately so idle sessions
+        // retain minimal RAM.
+        let session_mac = snap.mac().to_owned();
         let mut session_status = snap.status;
         drop(snap.info);
         drop(snap.config);
@@ -325,6 +327,7 @@ pub async fn run(
 
         let auth_failed = run_session(
             &cfg,
+            &session_mac,
             &mut client,
             &mut session_status,
             &mut entities,
@@ -421,18 +424,18 @@ fn cover_motion_in_status(status: &Map<String, Value>, key: &str) -> Option<Cove
         .and_then(CoverMotion::from_state)
 }
 
-fn current_moving_covers(
+fn fill_moving_covers(
     entities: &DeviceEntities,
     status: &Map<String, Value>,
-) -> Vec<(u32, CoverMotion)> {
-    entities
-        .moving_cover_ids()
-        .into_iter()
-        .filter_map(|cid| {
-            let key = smol_str::format_smolstr!("cover:{cid}");
-            cover_motion_in_status(status, key.as_str()).map(|m| (cid, m))
-        })
-        .collect()
+    out: &mut Vec<(u32, CoverMotion)>,
+) {
+    out.clear();
+    entities.for_each_moving_cover(|cid| {
+        let key = smol_str::format_smolstr!("cover:{cid}");
+        if let Some(m) = cover_motion_in_status(status, key.as_str()) {
+            out.push((cid, m));
+        }
+    });
 }
 
 struct PendingPoll {
@@ -575,14 +578,14 @@ impl PendingPolls {
     }
 
     /// Expire timed-out diagnostic polls, cover polls, and foreground commands.
-    /// Returns `true` if a foreground command timed out (requiring reconnect).
+    /// Returns `(command_timed_out, covers_changed)`.
     fn expire(
         &mut self,
         cfg: &Config,
         status: &Map<String, Value>,
         entities: &DeviceEntities,
         next_poll: &mut Instant,
-    ) -> bool {
+    ) -> (bool, bool) {
         let now = Instant::now();
         let mut diagnostic_expired = false;
         if self.diagnostic.as_ref().is_some_and(|p| now >= p.deadline) {
@@ -602,6 +605,7 @@ impl PendingPolls {
             entities.write_polling(status, false);
             *next_poll = now + RPC_SENSORS_POLLING_INTERVAL;
         }
+        let mut covers_changed = false;
         self.covers.retain(|cp| {
             if now >= cp.deadline {
                 tracing::debug!(
@@ -609,12 +613,20 @@ impl PendingPolls {
                     cfg.title,
                     cp.key
                 );
+                covers_changed = true;
                 false
             } else {
                 true
             }
         });
-        self.cover_retries.retain(|cr| now < cr.deadline);
+        self.cover_retries.retain(|cr| {
+            if now >= cr.deadline {
+                covers_changed = true;
+                false
+            } else {
+                true
+            }
+        });
 
         let mut command_timed_out = false;
         self.commands.retain(|cmd| {
@@ -635,7 +647,7 @@ impl PendingPolls {
                 true
             }
         });
-        command_timed_out
+        (command_timed_out, covers_changed)
     }
 }
 
@@ -764,9 +776,10 @@ fn handle_command_response(
     }
 }
 
-/// Apply one push notification immediately in receive order, and invalidate any
+/// Apply one push notification immediately in receive order, invalidate any
 /// in-flight `Cover.GetStatus` polls whose cover stopped moving or changed
-/// direction — without allocating on unrelated push or event frames.
+/// direction, and report whether any cover state may have changed — without
+/// allocating on unrelated push or event frames.
 fn apply_notification_with_pending(
     status: &mut Map<String, Value>,
     entities: &mut DeviceEntities,
@@ -774,20 +787,19 @@ fn apply_notification_with_pending(
     changed_keys: &mut Vec<String>,
     pending: &mut PendingPolls,
     notif: Notification,
-) -> Result<(), RpcError> {
+) -> Result<bool, RpcError> {
     let check_covers = !pending.covers.is_empty() || !pending.cover_retries.is_empty();
     let is_event = matches!(notif, Notification::Event(_));
     let is_full = matches!(notif, Notification::FullStatus(_));
 
     apply_notification(status, entities, reload_deadline, changed_keys, notif)?;
 
-    if check_covers
-        && !is_event
-        && (is_full || changed_keys.iter().any(|k| k.starts_with("cover:")))
-    {
+    let cover_touched =
+        !is_event && (is_full || changed_keys.iter().any(|k| k.starts_with("cover:")));
+    if check_covers && cover_touched {
         pending.reconcile_covers(status);
     }
-    Ok(())
+    Ok(cover_touched)
 }
 
 /// Minimal `InterleavedHandler` used only during the 3-RPC `reload_snapshot`
@@ -823,6 +835,7 @@ impl rpc::InterleavedHandler for ReloadHandler<'_> {
 /// Returns `true` if the device rejected authentication.
 async fn run_session(
     cfg: &Config,
+    session_mac: &str,
     client: &mut WsRpc,
     status: &mut Map<String, Value>,
     entities: &mut DeviceEntities,
@@ -834,18 +847,26 @@ async fn run_session(
     let mut poll_enabled = !cfg.pref_disable_polling && entities.has_polling_sensors();
     let mut next_poll = Instant::now() + RPC_SENSORS_POLLING_INTERVAL;
     let mut pending = PendingPolls::default();
-    let mut cover_next_due: Vec<(u32, Instant)> = Vec::new();
+    let mut cover_next_due: Vec<(u32, CoverMotion, Instant)> = Vec::new();
     // Covers already moving in the initial snapshot just received fresh status
     // from `Shelly.GetStatus`, so they wait one interval; covers that start
     // moving (or reverse direction) during the live session poll
     // `Cover.GetStatus` immediately, matching HA's `cover.py::update_position`.
-    let mut known_moving_covers: Vec<(u32, CoverMotion)> = current_moving_covers(entities, status);
+    let mut known_moving_covers: Vec<(u32, CoverMotion)> = Vec::new();
+    fill_moving_covers(entities, status, &mut known_moving_covers);
+    let mut moving_covers_buf: Vec<(u32, CoverMotion)> = Vec::new();
+    let mut due_ids_buf: Vec<u32> = Vec::new();
+    let mut cover_schedule_dirty = !known_moving_covers.is_empty();
     let mut changed_keys: Vec<String> = Vec::new();
 
     loop {
         // Expire any pending poll, command, or queued retry whose original deadline elapsed.
-        if pending.expire(cfg, status, entities, &mut next_poll) {
+        let (cmd_timed_out, covers_expired) = pending.expire(cfg, status, entities, &mut next_poll);
+        if cmd_timed_out {
             return false;
+        }
+        if covers_expired {
+            cover_schedule_dirty = true;
         }
 
         // Send a 401 Digest auth retry for a pipelined diagnostic poll,
@@ -887,9 +908,11 @@ async fn run_session(
         // preserving each poll's original deadline.
         while let Some(retry) = pending.cover_retries.pop() {
             let Some(remaining) = retry.deadline.checked_duration_since(Instant::now()) else {
+                cover_schedule_dirty = true;
                 continue;
             };
             if remaining.is_zero() {
+                cover_schedule_dirty = true;
                 continue;
             }
             match client
@@ -947,29 +970,36 @@ async fn run_session(
             }
         }
 
-        // Reconcile per-cover poll schedules: newly-moving (or newly-reversed)
-        // covers poll immediately (matching HA `cover.py::update_position`),
-        // covers whose previous poll completed or timed out wait a full
-        // RPC_COVER_UPDATE_INTERVAL (1 s), and the timer stays completely
-        // unarmed while every moving cover has an in-flight poll.
-        let moving_covers = current_moving_covers(entities, status);
-        pending.reconcile_covers(status);
-        known_moving_covers.retain(|entry| moving_covers.contains(entry));
-        cover_next_due.retain(|(cid, _)| {
-            moving_covers.iter().any(|(id, _)| id == cid) && !pending.has_cover(*cid)
-        });
-        for &(cid, motion) in &moving_covers {
-            if !pending.has_cover(cid) && !cover_next_due.iter().any(|(id, _)| *id == cid) {
-                let due = if known_moving_covers.contains(&(cid, motion)) {
-                    Instant::now() + RPC_COVER_UPDATE_INTERVAL
-                } else {
-                    known_moving_covers.push((cid, motion));
-                    Instant::now()
-                };
-                cover_next_due.push((cid, due));
+        // Reconcile per-cover poll schedules ONLY when cover state or cover
+        // poll bookkeeping changed (zero allocations on unrelated pushes/events
+        // even while covers are moving). Keying scheduled timers by
+        // `(cid, motion)` ensures a direct reversal (`opening` -> `closing`)
+        // drops the old direction's cooldown and polls immediately.
+        if cover_schedule_dirty {
+            cover_schedule_dirty = false;
+            fill_moving_covers(entities, status, &mut moving_covers_buf);
+            pending.reconcile_covers(status);
+            known_moving_covers.retain(|entry| moving_covers_buf.contains(entry));
+            cover_next_due.retain(|(cid, motion, _)| {
+                moving_covers_buf.contains(&(*cid, *motion)) && !pending.has_cover(*cid)
+            });
+            for &(cid, motion) in &moving_covers_buf {
+                if !pending.has_cover(cid)
+                    && !cover_next_due
+                        .iter()
+                        .any(|(id, m, _)| *id == cid && *m == motion)
+                {
+                    let due = if known_moving_covers.contains(&(cid, motion)) {
+                        Instant::now() + RPC_COVER_UPDATE_INTERVAL
+                    } else {
+                        known_moving_covers.push((cid, motion));
+                        Instant::now()
+                    };
+                    cover_next_due.push((cid, motion, due));
+                }
             }
         }
-        let earliest_cover_due = cover_next_due.iter().map(|(_, due)| *due).min();
+        let earliest_cover_due = cover_next_due.iter().map(|(_, _, due)| *due).min();
         let has_cover_due = earliest_cover_due.is_some();
         let cover_due_at = earliest_cover_due.unwrap_or(next_ping);
 
@@ -992,25 +1022,35 @@ async fn run_session(
                     Ok(WsEvent::Notification(notif)) => {
                         pong_deadline = None;
                         next_ping = Instant::now() + WS_HEARTBEAT;
-                        if apply_notification_with_pending(
+                        match apply_notification_with_pending(
                             status,
                             entities,
                             &mut reload_deadline,
                             &mut changed_keys,
                             &mut pending,
                             notif,
-                        )
-                        .is_err()
-                        {
-                            tracing::warn!("shelly {}: status limit exceeded; reconnecting", cfg.title);
-                            return false;
+                        ) {
+                            Ok(cover_touched) => {
+                                if cover_touched {
+                                    cover_schedule_dirty = true;
+                                }
+                            }
+                            Err(_) => {
+                                tracing::warn!("shelly {}: status limit exceeded; reconnecting", cfg.title);
+                                return false;
+                            }
                         }
                     }
                     Ok(WsEvent::Response(frame)) => {
                         pong_deadline = None;
                         next_ping = Instant::now() + WS_HEARTBEAT;
-                        if pending.expire(cfg, status, entities, &mut next_poll) {
+                        let (cmd_timed_out, covers_expired) =
+                            pending.expire(cfg, status, entities, &mut next_poll);
+                        if cmd_timed_out {
                             return false;
+                        }
+                        if covers_expired {
+                            cover_schedule_dirty = true;
                         }
                         let Some(frame_id) = frame.get("id").and_then(Value::as_u64) else {
                             continue;
@@ -1039,6 +1079,7 @@ async fn run_session(
                         } else if let Some(idx) =
                             pending.covers.iter().position(|p| p.id == frame_id)
                         {
+                            cover_schedule_dirty = true;
                             let poll = pending.covers.swap_remove(idx);
                             if cover_motion_in_status(status, poll.key.as_str())
                                 != Some(poll.expected_state)
@@ -1076,6 +1117,20 @@ async fn run_session(
                 }
             }
             Some(cmd) = cmd_rx.recv(), if can_accept_cmd => {
+                // Discard commands whose admission deadline already expired
+                // (e.g., queued behind a slow live reload) or whose caller left,
+                // so stale commands are never dispatched late to the device.
+                if cmd.reply.is_closed() {
+                    continue;
+                }
+                let Some(remaining) = cmd.deadline.checked_duration_since(Instant::now()) else {
+                    let _ = cmd.reply.send(Err(RpcCmdError::Communication));
+                    continue;
+                };
+                if remaining.is_zero() {
+                    let _ = cmd.reply.send(Err(RpcCmdError::Communication));
+                    continue;
+                }
                 // Any Cover.* movement command supersedes earlier in-flight
                 // Cover.GetStatus polls for that cover so a delayed poll reply
                 // cannot roll back the newer state (e.g., after Cover.Stop).
@@ -1088,17 +1143,17 @@ async fn run_session(
                         .and_then(|id| u32::try_from(id).ok())
                 {
                     pending.invalidate_cover(cid);
-                    cover_next_due.retain(|(id, _)| *id != cid);
+                    cover_next_due.retain(|(id, _, _)| *id != cid);
+                    cover_schedule_dirty = true;
                 }
                 // Pipeline foreground commands without blocking the event loop
                 // so cover movement notifications, keepalives, and concurrent
                 // commands continue running immediately while awaiting replies.
-                let deadline = Instant::now() + DEVICE_IO_TIMEOUT;
                 match client
                     .send_request(
                         &cmd.method,
                         cmd.params.clone(),
-                        DEVICE_IO_TIMEOUT,
+                        remaining,
                         pong_deadline,
                     )
                     .await
@@ -1108,7 +1163,7 @@ async fn run_session(
                             id,
                             method: cmd.method,
                             params: cmd.params,
-                            deadline,
+                            deadline: cmd.deadline,
                             retried_auth: false,
                             reply: Some(cmd.reply),
                         });
@@ -1148,16 +1203,21 @@ async fn run_session(
                 }
             }
             () = tokio::time::sleep_until(pending_timeout_at), if has_pending_deadline => {
-                if pending.expire(cfg, status, entities, &mut next_poll) {
+                let (cmd_timed_out, covers_expired) =
+                    pending.expire(cfg, status, entities, &mut next_poll);
+                if cmd_timed_out {
                     return false;
+                }
+                if covers_expired {
+                    cover_schedule_dirty = true;
                 }
             }
             () = tokio::time::sleep_until(cover_due_at), if has_cover_due => {
                 let now = Instant::now();
-                let mut due_ids = Vec::new();
-                cover_next_due.retain(|&(cid, due)| {
+                due_ids_buf.clear();
+                cover_next_due.retain(|&(cid, _, due)| {
                     if due <= now {
-                        due_ids.push(cid);
+                        due_ids_buf.push(cid);
                         false
                     } else {
                         true
@@ -1166,7 +1226,7 @@ async fn run_session(
                 // Pipeline Cover.GetStatus requests without blocking the event
                 // loop so Cover.Stop and other commands execute immediately
                 // even while a cover position reply is pending or stalled.
-                for cover_id in due_ids {
+                for &cover_id in &due_ids_buf {
                     if pending.has_cover(cover_id) {
                         continue;
                     }
@@ -1208,12 +1268,20 @@ async fn run_session(
                     reload_deadline: &mut reload_deadline,
                     changed_keys: &mut changed_keys,
                 };
-                match reload_snapshot(client, &mut pong_deadline, &mut next_ping, &mut handler).await
+                match reload_snapshot(
+                    client,
+                    session_mac,
+                    &mut pong_deadline,
+                    &mut next_ping,
+                    &mut handler,
+                )
+                .await
                 {
                     Ok(snap) => {
                         entities.on_connect(&cfg.host, cfg.port, &snap);
                         *status = snap.status;
-                        known_moving_covers = current_moving_covers(entities, status);
+                        fill_moving_covers(entities, status, &mut known_moving_covers);
+                        cover_schedule_dirty = !known_moving_covers.is_empty();
                         poll_enabled = !cfg.pref_disable_polling && entities.has_polling_sensors();
                         next_poll = Instant::now() + RPC_SENSORS_POLLING_INTERVAL;
                     }
@@ -1227,6 +1295,7 @@ async fn run_session(
 
 async fn reload_snapshot(
     client: &mut WsRpc,
+    expected_mac: &str,
     pong_deadline: &mut Option<Instant>,
     next_ping: &mut Instant,
     handler: &mut ReloadHandler<'_>,
@@ -1246,6 +1315,17 @@ async fn reload_snapshot(
             "GetDeviceInfo did not return object".into(),
         ));
     };
+    let mac = info
+        .get("mac")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| RpcError::Connect("missing mac in GetDeviceInfo".into()))?;
+    if !mac.eq_ignore_ascii_case(expected_mac) {
+        return Err(RpcError::MacMismatch {
+            expected: expected_mac.to_owned(),
+            actual: mac.to_owned(),
+        });
+    }
     let Value::Object(config) = client
         .call_with(
             "Shelly.GetConfig",
@@ -1273,9 +1353,18 @@ async fn reload_snapshot(
         return Err(RpcError::Connect("GetStatus did not return object".into()));
     };
     rpc::validate_init_snapshot(&config, &fresh_status)?;
-    Ok(InitSnapshot {
+    let snap = InitSnapshot {
         info,
         config,
         status: fresh_status,
-    })
+    };
+    if !(2..=4).contains(&snap.generation())
+        || snap.sleep_period() > 0
+        || !models::is_firmware_supported(snap.generation(), snap.model(), snap.firmware_version())
+    {
+        return Err(RpcError::Connect(
+            "device reported unsupported generation, sleep_period, or firmware on reload".into(),
+        ));
+    }
+    Ok(snap)
 }
