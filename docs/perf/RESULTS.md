@@ -1124,3 +1124,19 @@ in order with 30 samples, 2 s warm-up and 5 s measurement target.
 The results were 47.138, 42.414, 44.818 and 41.494 ms. Both branch
 runs fell within the spread of the two main runs. No consistent
 doubling reproduced. The measurements do not rule out a smaller cost.
+
+### Plugin image entities, 2026-12-22
+
+macOS arm64 release grew from 11,678,640 bytes on `6034201` to
+11,711,760 (+33,120). The cross-compiled Linux arm64 musl release
+(12,706,816 bytes) ran in Docker on OrbStack with `PERF_GATE=1` and
+`scripts/perf.sh`. A synthetic stdio plugin registered one image and
+published a 1×1 PNG on setup. A separate login and proxy GET verified
+the bytes. The row measures hars alone, excluding the plugin process.
+
+| binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
+|---|---|---|---|---|---|---|---|
+| 12.12 MiB | 44 ms | 10.8 MiB | 10.8 MiB | 0.000 % | 0.00 | 12 | 15s warm-up, 60s quiet |
+
+The window ends before the first five-minute token rotation. Images
+share one rotation timer and each retains its latest decoded frame.

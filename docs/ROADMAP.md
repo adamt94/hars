@@ -909,6 +909,8 @@ integration items below for users.
 - [x] Add an MQTT broker with **Broker certificate validation** set to
   **Auto** in the UI. Verify TLS before sending the setup probe and save
   `certificate: auto` for subsequent connections.
+- [x] Display [plugin images](https://github.com/adamt94/hars/issues/101)
+  through the authenticated image proxy with rotating picture URLs.
 - [x] Show the last occurrence of an `event` entity from MQTT discovery,
   ESPHome or a plugin. Restore its timestamp, type and attributes across
   restarts. Ignore retained MQTT replays and preserve the last occurrence

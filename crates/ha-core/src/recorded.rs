@@ -18,6 +18,7 @@ pub fn domain_unrecorded(domain: &str) -> &'static [&'static str] {
     match domain {
         // `event/__init__.py` EventEntity.
         "event" => &["event_types"],
+        "image" => &["access_token", "entity_picture"],
         // `light/__init__.py` LightEntity.
         "light" => &[
             "supported_color_modes",

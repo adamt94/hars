@@ -25,6 +25,7 @@ to choose a message based on a sensor reading. Use `if`, `then` and optional
 - Control MQTT lights that use the default, JSON or template schema, including brightness, colour, colour temperature and effects.
 - Lock or unlock a door, move and tilt a cover, or control a fan's power, speed, preset, oscillation and direction through MQTT discovery.
 - Trigger automations directly from MQTT topics and filter messages by text or JSON fields.
+- Display still images from plugins on dashboards, including maps and snapshots.
 - Trigger automations from MQTT, ESPHome and plugin event entities, including repeated presses of the same button.
 - Control an MQTT vacuum, send messages to a notification panel, and recover unexpired sensor readings after a restart.
 - Use MQTT buttons and scenes, choose a device mode with a select, or set a number from a dashboard or automation.

@@ -39,6 +39,7 @@ pub const SUPPORTED_ENTITY_DOMAINS: &[&str] = &[
     "sensor",
     "binary_sensor",
     "event",
+    "image",
 ];
 
 /// Built-in `hars` domains that a plugin may not shadow.
@@ -54,6 +55,7 @@ const BUILTIN_DOMAINS: &[&str] = &[
     "cover",
     "device_tracker",
     "event",
+    "image",
     "fan",
     "frontend",
     "hars_plugins",

@@ -608,6 +608,7 @@ shows how.
 | `remote` | `turn_on`, `turn_off`, `toggle`, `send_command`, `learn_command`, `delete_command` |
 | `weather` | `weather.get_forecasts` |
 | `notify` | `notify.send_message` (shared across `mobile_app` and plugins) |
+| `image` | Plugin still images via `GET` and `HEAD /api/image_proxy/{entity_id}`. No snapshot-to-file service |
 | `sensor`, `binary_sensor`, `event`, `device_tracker` | None. These types are states only |
 
 ## Planned
