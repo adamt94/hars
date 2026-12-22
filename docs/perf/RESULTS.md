@@ -1040,3 +1040,39 @@ Both runs passed the short resource gate. The MQTT connection keeps
 its normal keepalive. The two single RSS readings do not establish a
 memory saving. A first MQTT run with a 15 s warm-up had a thread exit
 during measurement, so its wakeup count was unusable.
+
+### MQTT climate, 2026-12-22
+
+On macOS arm64 the release binary grew from 11,595,728 bytes on
+`3e7f8ac` to 11,612,400 bytes (+16,672). The thermostat uses the existing
+MQTT connection, task and subscriptions. It adds no timer or poll.
+
+The `mqtt_allocations` test counted 22 allocations for 10,000 unchanged
+HVAC mode reports followed by one change. All existing cases stayed at
+their previous counts.
+
+Criterion `mqtt_reports`, 1,000 unchanged reports and one change per batch.
+The first baseline overlapped compilation, so the table uses separate
+main and branch runs back to back for each case with 20 samples, a 1 s
+warm-up and a 2 s measurement target. Main had no climate entity.
+
+| Report | Main (ms) | Branch (ms) |
+|---|---:|---:|
+| sensor | 1.3362 | 1.3245 |
+| select | 1.3604 | 1.3504 |
+| number | 1.3443 | 1.3428 |
+| lock | 1.3329 | 1.3631 |
+| cover | 1.3880 | 1.3563 |
+| cover_position | 1.3707 | 1.3741 |
+| fan | 1.3118 | 1.3285 |
+| fan_percentage | 1.4379 | 1.3294 |
+| light_brightness | 1.4905 | 1.3355 |
+| light_template_raw | 1.3428 | 1.3279 |
+| light_template | 41.127 | 39.466 |
+| climate | — | 1.3508 |
+
+Criterion found no regressions in the final pairs. A first, busy run
+before review flagged a sensor regression (+68.11%). That did not
+reproduce on an immediate repeat (1.3213 → 1.3030 ms) or in this table.
+The shared dispatcher now checks for climate topic roles. These timings
+do not isolate that cost.

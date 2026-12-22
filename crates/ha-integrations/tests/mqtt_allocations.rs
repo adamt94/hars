@@ -55,6 +55,7 @@ async fn a_reading_that_changes_nothing_allocates_nothing() {
         "cover_position",
         "fan",
         "fan_percentage",
+        "climate",
         "light_brightness",
         "light_template_raw",
     ] {

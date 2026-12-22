@@ -944,10 +944,16 @@ integration items below for users.
 - [x] Control and report template light effects from the configured list.
 - [x] Restore optimistic template lights after restart and preserve feedback
   received while a command awaits acknowledgement.
+- [x] Discover MQTT thermostats and read and set HVAC modes.
+- [x] Switch power with a dedicated command topic or fall back to HVAC modes.
+- [x] Report current temperature with unit conversion and display precision.
+- [x] Control one target temperature with limits, step, templates and feedback.
+- [x] Show HVAC activity separately from the selected mode.
+- [x] Report and select fan modes with independent feedback or optimism.
 - MQTT ([#92](https://github.com/adamt94/hars/issues/92)): the client (3.1,
   3.1.1 and 5 over TCP), discovery of `sensor`, `binary_sensor`, `event`, `button`, `scene`,
   `select` (string options), `number` (system units), `lock`, `cover`, `fan`,
-  `vacuum` (except area cleaning), `notify`, `switch` and `light` with
+  `climate` (one setpoint), `vacuum` (except area cleaning), `notify`, `switch` and `light` with
   `schema: basic`, `schema: json` or `schema: template` (with optimistic restore), and
   `mqtt.publish` are done (`crates/ha-integrations/src/mqtt/`), and so is
   the config flow's `broker` step (a broker added from the UI, tested as
@@ -958,7 +964,10 @@ integration items below for users.
   options, MQTT triggers, client certificates,
   `tls_insecure`, custom CA uploads in the UI and WebSockets, the
   options, reconfigure and MQTT device (subentry) flows, `mqtt:` YAML entities, `mqtt.dump`/`reload`, the WebSocket
-  commands and vacuum area cleaning. Deliberate differences: no
+  commands, climate ranges, humidity, presets and swing, and vacuum area cleaning.
+  On thermostat rediscovery hars cancels any remaining part of an in-flight
+  command to avoid sending it to a different topic or in the wrong unit.
+  Other deliberate differences: no
   subscriptions for other integrations' MQTT config flows, pings only when
   the connection is idle ([`client.rs`](../crates/ha-integrations/src/mqtt/client.rs))
 - ESPHome native API ([#94](https://github.com/adamt94/hars/issues/94)):

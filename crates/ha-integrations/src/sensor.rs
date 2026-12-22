@@ -28,7 +28,11 @@ fn valid(unit: Option<&str>) -> Option<&'static str> {
 
 /// The unit system's temperature unit.
 pub(crate) fn system_unit(hass: &Hass) -> &'static str {
-    match hass.config().unit_system_v2 == "us_customary" {
+    temperature_unit(&hass.config())
+}
+
+pub(crate) fn temperature_unit(config: &ha_core::config::CoreConfig) -> &'static str {
+    match config.unit_system_v2 == "us_customary" {
         true => "°F",
         false => "°C",
     }

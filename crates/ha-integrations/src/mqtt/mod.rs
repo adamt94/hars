@@ -2,7 +2,7 @@
 //! paho-mqtt 2.1.0: one client per entry over TCP or TLS (MQTT 3.1, 3.1.1
 //! and 5), HA's birth and will messages, discovery of `sensor`,
 //! `binary_sensor`, `event`, `button`, `scene`, `select`, `number`, `lock`, `cover`,
-//! `fan`, `vacuum`, `notify`, `switch` and basic, template or JSON `light` entities
+//! `fan`, `climate`, `vacuum`, `notify`, `switch` and basic, template or JSON `light` entities
 //! (per component and per device), the `mqtt.publish` action, and the config flow that adds
 //! a broker from the UI ([`config_flow`]).
 //!
@@ -31,6 +31,8 @@
 //!   templates; fans also support speed percentage (`speed_range_min`/`max`),
 //!   preset modes, oscillation and direction topics and templates; optimistic
 //!   writes follow publication.
+//! - **Climate** (`climate.py`): HVAC and fan modes, power, action and
+//!   current and single target temperatures. No ranges, humidity, presets or swing.
 //! - **Basic lights** (`basic`): commands and reports on separate or shared
 //!   topics, per-attribute templates, optimism and restore.
 //! - **Template lights** (`template_light`) render one command per call
@@ -62,6 +64,7 @@
 mod actuators;
 mod basic;
 pub mod client;
+mod climate;
 pub mod config_flow;
 mod controls;
 pub mod discovery;
@@ -92,6 +95,7 @@ pub const COMPONENTS: &[&str] = &[
     "event",
     "notify",
     "vacuum",
+    "climate",
     "switch",
     "light",
     "button",

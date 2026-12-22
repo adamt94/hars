@@ -16,6 +16,7 @@ fn reports(c: &mut Criterion) {
         "cover_position",
         "fan",
         "fan_percentage",
+        "climate",
         "light_brightness",
         "light_template_raw",
         "light_template",
