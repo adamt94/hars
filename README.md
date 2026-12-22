@@ -21,7 +21,7 @@ to choose a message based on a sensor reading. Use `if`, `then` and optional
 
 - Add **ESPHome, Philips Hue, LIFX, Matter, MQTT and SwitchBot Cloud** in Settings.
 - Add MQTT brokers with verified TLS in Settings or import a broker with a custom CA certificate.
-- Control MQTT lights that use the default or JSON schema, including brightness, colour, colour temperature and effects.
+- Control MQTT lights that use the default, JSON or template schema, including brightness, colour, colour temperature and effects.
 - Lock or unlock a door, move and tilt a cover, or control a fan's power, speed, preset, oscillation and direction through MQTT discovery.
 - Trigger automations from MQTT, ESPHome and plugin event entities, including repeated presses of the same button.
 - Control an MQTT vacuum, send messages to a notification panel, and recover unexpired sensor readings after a restart.

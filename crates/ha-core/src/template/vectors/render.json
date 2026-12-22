@@ -1778,6 +1778,24 @@
   "log": []
  },
  {
+  "template": "{{ value + 1 }}",
+  "strict": false,
+  "variables": {
+   "value": null
+  },
+  "error": "TypeError: unsupported operand type(s) for +: 'NoneType' and 'int'",
+  "log": []
+ },
+ {
+  "template": "{{ 1.5 + value }}",
+  "strict": false,
+  "variables": {
+   "value": null
+  },
+  "error": "TypeError: unsupported operand type(s) for +: 'float' and 'NoneType'",
+  "log": []
+ },
+ {
   "template": "{% for i in range(65537) %}abcd{% endfor %}",
   "strict": false,
   "error": "Template output exceeded maximum size of 262144 characters",

@@ -17,6 +17,8 @@ fn reports(c: &mut Criterion) {
         "fan",
         "fan_percentage",
         "light_brightness",
+        "light_template_raw",
+        "light_template",
     ] {
         group.bench_function(domain, |b| {
             let rt = tokio::runtime::Builder::new_current_thread()

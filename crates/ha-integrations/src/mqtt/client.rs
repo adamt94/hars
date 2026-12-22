@@ -205,6 +205,7 @@ pub(crate) enum Change {
         staged: bool,
     },
     LightOff,
+    TemplateLight,
 }
 
 /// `try_connection` with MQTT 5: the broker takes a v5 `CONNECT` (no will,
@@ -1660,6 +1661,34 @@ impl Client {
                     .await
                     .map(|payload| (payload, Change::Basic(Box::new(cmd.update))))
             }
+            (action @ (Action::LightOn(_) | Action::LightOff(_)), Some(l))
+                if let Some(t) = l.templates() =>
+            {
+                let (template, on, transition) = match &action {
+                    Action::LightOn(p) => (&t.on, Some(p.as_ref()), p.transition),
+                    Action::LightOff(p) => (&t.off, None, p.transition),
+                    _ => unreachable!(),
+                };
+                let Some(Some(ent)) = self.ents.get_mut(e) else {
+                    return;
+                };
+                let Native::Light(n) = &mut ent.native else {
+                    return;
+                };
+                let vars = t.command(l, n, optimistic, on, transition);
+                if optimistic && let Some(h) = &ent.handle {
+                    h.stage(n.state(l));
+                }
+                self.render_command_template(
+                    e,
+                    Some(template.clone()),
+                    Var::none(),
+                    "None",
+                    Some(vars),
+                )
+                .await
+                .map(|payload| (payload, Change::TemplateLight))
+            }
             (Action::LightOn(params), Some(l)) => {
                 platforms::light_on(l, &params).map(|(p, patch)| {
                     // An optimistic light takes the command's attributes
@@ -1680,7 +1709,7 @@ impl Client {
                 })
             }
             (Action::LightOff(params), Some(l)) => Ok((
-                match &l.basic {
+                match l.basic() {
                     Some(b) => encode_action(&cfg, b.off()),
                     None => Some(platforms::light_off(l, &params).into_bytes()),
                 },
@@ -1697,7 +1726,10 @@ impl Client {
         };
         let Some(payload) = payload else {
             // HA logs an encoding error and returns success without sending.
-            if matches!(change, Change::Notified(_) | Change::Basic(_)) {
+            if matches!(
+                change,
+                Change::Notified(_) | Change::Basic(_) | Change::TemplateLight
+            ) {
                 self.assume(Then { e, serial, change });
             }
             let _ = reply.send(Ok(()));
@@ -1796,7 +1828,9 @@ impl Client {
             }
             Err(err) => {
                 let mut p = Map::new();
-                let error = err.0.split_once(": ").map_or(err.0.as_str(), |(_, m)| m);
+                // MqttCommandTemplateException wraps HA's TemplateError.
+                // Python exceptions retain their own class in its text.
+                let error = err.0.strip_prefix("TemplateError: ").unwrap_or(&err.0);
                 p.insert("error".into(), json!(error));
                 p.insert("entity_id".into(), json!(ent.entity_id.as_str()));
                 p.insert("command_template".into(), json!(template.source()));
@@ -1805,9 +1839,8 @@ impl Client {
                     "command_template_error",
                     Some(p),
                     format!(
-                        "{} rendering template for entity '{}', template: '{}' and payload: \
+                        "TemplateError: {error} rendering template for entity '{}', template: '{}' and payload: \
                          {value_text}",
-                        err.0,
                         ent.entity_id,
                         template.source()
                     ),
@@ -1845,10 +1878,10 @@ impl Client {
                 *on = Some(to);
                 true
             }
-            (Platform::Light(l), Native::Light(n), Change::Basic(update)) => l
-                .basic
-                .as_ref()
-                .is_some_and(|b| b.apply(n, *update, optimistic)),
+            (Platform::Light(l), Native::Light(n), Change::Basic(update)) => {
+                l.basic().is_some_and(|b| b.apply(n, *update, optimistic))
+            }
+            (_, Native::Light(_), Change::TemplateLight) => optimistic,
             (_, Native::Light(n), Change::LightOn { staged }) => {
                 if optimistic {
                     n.on = Some(true);
@@ -2290,9 +2323,11 @@ impl Client {
     async fn entity_messages(&mut self, topic: &str, raw: &[u8], text: &str, owners: &[Owner]) {
         // No template: nothing to render, nothing to set up for it.
         let templated = |o: &Owner| match *o {
-            Owner::State(e) => self
-                .ent(e)
-                .is_some_and(|e| e.cfg.value_template.is_some() || e.cfg.reset_template.is_some()),
+            Owner::State(e) => self.ent(e).is_some_and(|e| {
+                e.cfg.value_template.is_some()
+                    || e.cfg.reset_template.is_some()
+                    || e.cfg.report_templates().is_some()
+            }),
             Owner::Topic(e, kind) => self
                 .ent(e)
                 .is_some_and(|e| topic_template(&e.cfg, kind).is_some()),
@@ -2312,7 +2347,7 @@ impl Client {
             return;
         }
         let mut jobs = Vec::new();
-        let mut slot: Vec<Option<usize>> = Vec::with_capacity(owners.len());
+        let mut scheduled = Vec::with_capacity(owners.len());
         let mut value_json: Option<Option<Var>> = None;
         for owner in owners {
             let template = match *owner {
@@ -2329,8 +2364,15 @@ impl Client {
                 Owner::State(e) => self.ent(e).and_then(|ent| ent.cfg.reset_template.clone()),
                 _ => None,
             };
-            if template.is_none() && reset.is_none() {
-                slot.push(None);
+            let light = match *owner {
+                Owner::State(e) => self
+                    .ent(e)
+                    .and_then(|ent| ent.cfg.report_templates())
+                    .cloned(),
+                _ => None,
+            };
+            if template.is_none() && reset.is_none() && light.is_none() {
+                scheduled.push(false);
                 continue;
             };
             let e = match *owner {
@@ -2348,7 +2390,7 @@ impl Client {
                 })
                 .clone();
             let Some(ent) = self.ent(e) else {
-                slot.push(None);
+                scheduled.push(false);
                 continue;
             };
             let mut vars = Vars::new();
@@ -2371,40 +2413,54 @@ impl Client {
             if let Some(json) = json {
                 vars.insert("value_json".into(), json);
             }
-            slot.push(Some(jobs.len()));
-            jobs.push((template, reset, vars));
+            scheduled.push(true);
+            jobs.push((template, reset, light, vars));
         }
-        let mut rendered = Vec::new();
-        if !jobs.is_empty() {
-            let home = ha_core::template::Home::new(self.hass.clone());
-            let out = ha_core::template::run::run(move || {
-                jobs.into_iter()
-                    .map(|(value, reset, vars)| {
-                        let render = |t: Arc<ha_core::template::Template>| {
-                            t.render_vars(Some(&home), &vars, TplMode::Lenient, false)
-                        };
-                        (value.map(render), reset.map(render))
-                    })
-                    .collect::<Vec<_>>()
-            })
-            .await
-            .unwrap_or_default();
-            rendered = out.into_iter().map(Some).collect();
-        }
-        for (k, owner) in owners.iter().enumerate() {
-            let (render, reset) = match slot[k] {
-                None => (None, None),
-                Some(j) => match rendered.get_mut(j).and_then(Option::take) {
-                    Some(r) => r,
-                    // No render thread could be had: the message isn't
-                    // taken as it is in the template's place.
-                    None => {
-                        tracing::error!("Could not render the template for a message on {topic}");
-                        continue;
-                    }
-                },
+        let home = ha_core::template::Home::new(self.hass.clone());
+        let mut rendered = ha_core::template::run::run(move || {
+            jobs.into_iter()
+                .map(|(value, reset, light, vars)| {
+                    let render = |t: &Arc<ha_core::template::Template>| {
+                        t.render_vars(Some(&home), &vars, TplMode::Lenient, false)
+                    };
+                    let fields = light
+                        .as_ref()
+                        .and_then(|l| l.templates())
+                        .map(|t| t.fields().map(render).collect::<Vec<_>>());
+                    (
+                        value.as_ref().map(render),
+                        reset.as_ref().map(render),
+                        fields,
+                    )
+                })
+                .collect::<Vec<_>>()
+        })
+        .await
+        .unwrap_or_default()
+        .into_iter();
+        for (owner, scheduled) in owners.iter().zip(scheduled) {
+            if !scheduled {
+                self.callback(*owner, topic, raw, text, None, None);
+                continue;
+            }
+            let Some((render, reset, fields)) = rendered.next() else {
+                // Never substitute a raw payload when the render thread failed.
+                tracing::error!("Could not render the template for a message on {topic}");
+                continue;
             };
-            self.callback(*owner, topic, raw, text, render, reset);
+            if let (Owner::State(e), Some(fields)) = (*owner, fields) {
+                if let Some(Some(ent)) = self.ents.get_mut(e)
+                    && let Native::Light(n) = &mut ent.native
+                    && let Some(l) = ent.cfg.light()
+                    && let Some(t) = l.templates()
+                    && t.report(l, n, topic, text, &fields)
+                {
+                    self.writes.retain(|&w| w != e);
+                    self.writes.push(e);
+                }
+            } else {
+                self.callback(*owner, topic, raw, text, render, reset);
+            }
         }
     }
 
@@ -2830,10 +2886,19 @@ impl Client {
                 let Native::Light(n) = &mut ent.native else {
                     return false;
                 };
-                if let Some(b) = &l.basic {
-                    return b.power(n, value);
+                match &l.schema {
+                    entity::LightSchema::Basic(b) => b.power(n, value),
+                    // No field templates, just the raw power report.
+                    entity::LightSchema::Template(t) => t.report(l, n, topic, value, &[]),
+                    entity::LightSchema::Json => platforms::light_message(
+                        n,
+                        l,
+                        ent.features,
+                        ent.entity_id.as_str(),
+                        topic,
+                        value,
+                    ),
                 }
-                platforms::light_message(n, l, ent.features, ent.entity_id.as_str(), topic, value)
             }
         }
     }
@@ -2852,10 +2917,7 @@ impl Client {
         if let (ActuatorTopic::Light(field), Platform::Light(l), Native::Light(n)) =
             (kind, &ent.cfg.platform, &mut ent.native)
         {
-            return l
-                .basic
-                .as_ref()
-                .is_some_and(|b| b.report(n, l, field, value));
+            return l.basic().is_some_and(|b| b.report(n, l, field, value));
         }
         let (Platform::Actuator(a), Native::Actuator(state)) = (&ent.cfg.platform, &mut ent.native)
         else {
@@ -3189,30 +3251,6 @@ impl Client {
             self.update(e, f, topic);
             return;
         }
-        // Unsupported schemas are logged once.
-        if domain == Domain::Light && !f.payload.is_empty() {
-            match entity::light_schema(&f.payload) {
-                Ok(schema) if schema == "json" || schema == "basic" => {}
-                Ok(schema) => {
-                    if self.unsupported.insert(format!("light {schema}")) {
-                        tracing::info!(
-                            "hars does not run MQTT discovered lights with schema {schema} yet: \
-                             light {}",
-                            f.discovery_id
-                        );
-                    }
-                    return;
-                }
-                Err(err) => {
-                    let message = Value::Object(f.payload.clone());
-                    tracing::error!(
-                        "Error '{err}' when processing MQTT discovery message topic: \
-                         '{topic}', message: '{message}'"
-                    );
-                    return;
-                }
-            }
-        }
         if f.payload.is_empty() {
             // A disabled entity's row and device go.
             if let Some((domain, unique_id)) = self.disabled.remove(&hash)
@@ -3477,10 +3515,19 @@ impl Client {
                     *on = Some(was);
                 }
             }
-            Native::Light(n) => match ent.cfg.basic() {
-                Some(b) => b.restore(n, &last, ent.cfg.state_topic.is_none()),
-                None => platforms::restore_light(n, &last),
-            },
+            Native::Light(n) => {
+                if let Some(l) = ent.cfg.light() {
+                    match &l.schema {
+                        entity::LightSchema::Basic(b) => {
+                            b.restore(n, &last, ent.cfg.state_topic.is_none())
+                        }
+                        entity::LightSchema::Template(_) => {
+                            super::template_light::restore(n, l, &last)
+                        }
+                        entity::LightSchema::Json => platforms::restore_light(n, &last),
+                    }
+                }
+            }
             _ => {}
         }
     }
@@ -3542,7 +3589,10 @@ impl Client {
         let entity_id = ent.entity_id.clone();
         let registered = ent.registered;
         let old_subs = ent.subs.clone();
-        let features = if cfg.domain == Domain::Light && cfg.basic().is_none() {
+        let features = if cfg
+            .light()
+            .is_some_and(|l| matches!(l.schema, entity::LightSchema::Json))
+        {
             ent.features | cfg.supported_features()
         } else {
             cfg.supported_features()
@@ -4281,7 +4331,7 @@ pub(super) fn parse_datetime(s: &str) -> Option<(jiff::civil::DateTime, Option<j
 /// Whether a template error is one of Jinja's (`jinja2.TemplateError`),
 /// which a value template's caller handles, rather than another
 /// exception (`ValueError`, …).
-fn jinja_error(message: &str) -> bool {
+pub(super) fn jinja_error(message: &str) -> bool {
     let class = message.split_once(':').map_or(message, |(c, _)| c);
     matches!(
         class,

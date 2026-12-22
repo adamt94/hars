@@ -1,0 +1,3795 @@
+{
+ "entry": {
+  "data": {
+   "broker": "127.0.0.1",
+   "port": "<port>",
+   "protocol": "5"
+  },
+  "options": {},
+  "version": 2,
+  "minor_version": 1,
+  "title": "127.0.0.1"
+ },
+ "retained_before": [],
+ "restore_state": [
+  {
+   "state": {
+    "entity_id": "light.desk",
+    "state": "on",
+    "attributes": {
+     "min_color_temp_kelvin": 2700,
+     "max_color_temp_kelvin": 6500,
+     "supported_color_modes": [
+      "color_temp"
+     ],
+     "color_mode": "color_temp",
+     "brightness": 128,
+     "color_temp_kelvin": 3000,
+     "hs_color": [
+      27.835,
+      56.971
+     ],
+     "rgb_color": [
+      255,
+      177,
+      110
+     ],
+     "xy_color": [
+      0.498,
+      0.383
+     ],
+     "assumed_state": true,
+     "friendly_name": "Desk lamp",
+     "supported_features": 32,
+     "effect": "wave"
+    },
+    "last_changed": "2026-06-01T11:00:00+00:00",
+    "last_reported": "2026-06-01T11:00:00+00:00",
+    "last_updated": "2026-06-01T11:00:00+00:00",
+    "context": {
+     "id": "01JWJ8Q2X0000000000000000B",
+     "parent_id": null,
+     "user_id": null
+    }
+   },
+   "extra_data": null,
+   "last_seen": "2026-06-01T11:00:00+00:00"
+  }
+ ],
+ "steps": [
+  {
+   "do": "setup",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "CONNECT",
+      "protocol": "MQTT",
+      "level": 5,
+      "clean": true,
+      "keepalive": 60,
+      "properties": {},
+      "client_id": "<random>",
+      "will": {
+       "qos": 0,
+       "retain": false,
+       "properties": {},
+       "topic": "homeassistant/status",
+       "payload": "offline"
+      }
+     }
+    }
+   ],
+   "states": {},
+   "log": [],
+   "entry_state": "loaded"
+  },
+  {
+   "do": "start",
+   "waited": 7,
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 1,
+      "properties": {
+       "SubscriptionIdentifier": [
+        2
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/alarm_control_panel/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 2,
+      "properties": {
+       "SubscriptionIdentifier": [
+        3
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/binary_sensor/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 3,
+      "properties": {
+       "SubscriptionIdentifier": [
+        4
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/button/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 4,
+      "properties": {
+       "SubscriptionIdentifier": [
+        5
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/camera/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 5,
+      "properties": {
+       "SubscriptionIdentifier": [
+        6
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/climate/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 6,
+      "properties": {
+       "SubscriptionIdentifier": [
+        7
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/cover/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 7,
+      "properties": {
+       "SubscriptionIdentifier": [
+        8
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/date/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 8,
+      "properties": {
+       "SubscriptionIdentifier": [
+        9
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/datetime/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 9,
+      "properties": {
+       "SubscriptionIdentifier": [
+        10
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_automation/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 10,
+      "properties": {
+       "SubscriptionIdentifier": [
+        11
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_tracker/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 11,
+      "properties": {
+       "SubscriptionIdentifier": [
+        12
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/event/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 12,
+      "properties": {
+       "SubscriptionIdentifier": [
+        13
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/fan/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 13,
+      "properties": {
+       "SubscriptionIdentifier": [
+        14
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/humidifier/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 14,
+      "properties": {
+       "SubscriptionIdentifier": [
+        15
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/image/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 15,
+      "properties": {
+       "SubscriptionIdentifier": [
+        16
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lawn_mower/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 16,
+      "properties": {
+       "SubscriptionIdentifier": [
+        17
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/light/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 17,
+      "properties": {
+       "SubscriptionIdentifier": [
+        18
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lock/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 18,
+      "properties": {
+       "SubscriptionIdentifier": [
+        19
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/notify/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 19,
+      "properties": {
+       "SubscriptionIdentifier": [
+        20
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/number/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 20,
+      "properties": {
+       "SubscriptionIdentifier": [
+        21
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/scene/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 21,
+      "properties": {
+       "SubscriptionIdentifier": [
+        22
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/siren/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 22,
+      "properties": {
+       "SubscriptionIdentifier": [
+        23
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/select/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 23,
+      "properties": {
+       "SubscriptionIdentifier": [
+        24
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/sensor/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 24,
+      "properties": {
+       "SubscriptionIdentifier": [
+        25
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/switch/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 25,
+      "properties": {
+       "SubscriptionIdentifier": [
+        26
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/tag/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 26,
+      "properties": {
+       "SubscriptionIdentifier": [
+        27
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/text/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 27,
+      "properties": {
+       "SubscriptionIdentifier": [
+        28
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/time/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 28,
+      "properties": {
+       "SubscriptionIdentifier": [
+        29
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/update/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 29,
+      "properties": {
+       "SubscriptionIdentifier": [
+        30
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/vacuum/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 30,
+      "properties": {
+       "SubscriptionIdentifier": [
+        31
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/valve/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 31,
+      "properties": {
+       "SubscriptionIdentifier": [
+        32
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/water_heater/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 32,
+      "properties": {
+       "SubscriptionIdentifier": [
+        33
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/alarm_control_panel/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 33,
+      "properties": {
+       "SubscriptionIdentifier": [
+        34
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/binary_sensor/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 34,
+      "properties": {
+       "SubscriptionIdentifier": [
+        35
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/button/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 35,
+      "properties": {
+       "SubscriptionIdentifier": [
+        36
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/camera/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 36,
+      "properties": {
+       "SubscriptionIdentifier": [
+        37
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/climate/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 37,
+      "properties": {
+       "SubscriptionIdentifier": [
+        38
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/cover/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 38,
+      "properties": {
+       "SubscriptionIdentifier": [
+        39
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/date/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 39,
+      "properties": {
+       "SubscriptionIdentifier": [
+        40
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/datetime/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 40,
+      "properties": {
+       "SubscriptionIdentifier": [
+        41
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_automation/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 41,
+      "properties": {
+       "SubscriptionIdentifier": [
+        42
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device_tracker/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 42,
+      "properties": {
+       "SubscriptionIdentifier": [
+        43
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/event/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 43,
+      "properties": {
+       "SubscriptionIdentifier": [
+        44
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/fan/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 44,
+      "properties": {
+       "SubscriptionIdentifier": [
+        45
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/humidifier/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 45,
+      "properties": {
+       "SubscriptionIdentifier": [
+        46
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/image/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 46,
+      "properties": {
+       "SubscriptionIdentifier": [
+        47
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lawn_mower/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 47,
+      "properties": {
+       "SubscriptionIdentifier": [
+        48
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/light/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 48,
+      "properties": {
+       "SubscriptionIdentifier": [
+        49
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/lock/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 49,
+      "properties": {
+       "SubscriptionIdentifier": [
+        50
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/notify/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 50,
+      "properties": {
+       "SubscriptionIdentifier": [
+        51
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/number/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 51,
+      "properties": {
+       "SubscriptionIdentifier": [
+        52
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/scene/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 52,
+      "properties": {
+       "SubscriptionIdentifier": [
+        53
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/siren/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 53,
+      "properties": {
+       "SubscriptionIdentifier": [
+        54
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/select/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 54,
+      "properties": {
+       "SubscriptionIdentifier": [
+        55
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/sensor/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 55,
+      "properties": {
+       "SubscriptionIdentifier": [
+        56
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/switch/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 56,
+      "properties": {
+       "SubscriptionIdentifier": [
+        57
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/tag/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 57,
+      "properties": {
+       "SubscriptionIdentifier": [
+        58
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/text/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 58,
+      "properties": {
+       "SubscriptionIdentifier": [
+        59
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/time/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 59,
+      "properties": {
+       "SubscriptionIdentifier": [
+        60
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/update/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 60,
+      "properties": {
+       "SubscriptionIdentifier": [
+        61
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/vacuum/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 61,
+      "properties": {
+       "SubscriptionIdentifier": [
+        62
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/valve/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 62,
+      "properties": {
+       "SubscriptionIdentifier": [
+        63
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/water_heater/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 63,
+      "properties": {
+       "SubscriptionIdentifier": [
+        64
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 64,
+      "properties": {
+       "SubscriptionIdentifier": [
+        65
+       ]
+      },
+      "topics": [
+       [
+        "homeassistant/device/+/+/config",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 65,
+      "properties": {
+       "SubscriptionIdentifier": [
+        66
+       ]
+      },
+      "topics": [
+       [
+        "drop_connect/discovery/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 66,
+      "properties": {
+       "SubscriptionIdentifier": [
+        67
+       ]
+      },
+      "topics": [
+       [
+        "dsmr/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 67,
+      "properties": {
+       "SubscriptionIdentifier": [
+        68
+       ]
+      },
+      "topics": [
+       [
+        "esphome/discover/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 68,
+      "properties": {
+       "SubscriptionIdentifier": [
+        69
+       ]
+      },
+      "topics": [
+       [
+        "fully/deviceInfo/+",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 69,
+      "properties": {
+       "SubscriptionIdentifier": [
+        70
+       ]
+      },
+      "topics": [
+       [
+        "inels/status/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 70,
+      "properties": {
+       "SubscriptionIdentifier": [
+        71
+       ]
+      },
+      "topics": [
+       [
+        "pglab/discovery/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 71,
+      "properties": {
+       "SubscriptionIdentifier": [
+        72
+       ]
+      },
+      "topics": [
+       [
+        "cloudapp/QBUSMQTTGW/+/state",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 72,
+      "properties": {
+       "SubscriptionIdentifier": [
+        73
+       ]
+      },
+      "topics": [
+       [
+        "tasmota/discovery/#",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 73,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "cloudapp/QBUSMQTTGW/config",
+        0
+       ],
+       [
+        "cloudapp/QBUSMQTTGW/state",
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "homeassistant/status",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "online"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/light/plain/config",
+   "payload": "{\"schema\":\"template\",\"cmd_t\":\"plain/set\",\"cmd_on_tpl\":\"{{ entity_id }} {{ state }}\",\"cmd_off_tpl\":\"stop\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/light/plain/config",
+     "payload": "{\"schema\":\"template\",\"cmd_t\":\"plain/set\",\"cmd_on_tpl\":\"{{ entity_id }} {{ state }}\",\"cmd_off_tpl\":\"stop\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      17
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "light.mqtt_template_light": {
+     "state": "unknown",
+     "attributes": {
+      "supported_color_modes": [
+       "onoff"
+      ],
+      "color_mode": null,
+      "assumed_state": true,
+      "friendly_name": "MQTT Template Light",
+      "supported_features": 40
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "light",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "light.mqtt_template_light"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "plain/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "light.mqtt_template_light True"
+     }
+    }
+   ],
+   "states": {
+    "light.mqtt_template_light": {
+     "state": "on",
+     "attributes": {
+      "supported_color_modes": [
+       "onoff"
+      ],
+      "color_mode": "onoff",
+      "assumed_state": true,
+      "friendly_name": "MQTT Template Light",
+      "supported_features": 40
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "light",
+   "service": "turn_off",
+   "data": {
+    "entity_id": "light.mqtt_template_light"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "plain/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "stop"
+     }
+    }
+   ],
+   "states": {
+    "light.mqtt_template_light": {
+     "state": "off",
+     "attributes": {
+      "supported_color_modes": [
+       "onoff"
+      ],
+      "color_mode": null,
+      "assumed_state": true,
+      "friendly_name": "MQTT Template Light",
+      "supported_features": 40
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/light/panel/config",
+   "payload": "{\"schema\":\"template\",\"uniq_id\":\"panel\",\"name\":\"panel\",\"cmd_t\":\"panel/set\",\"cmd_on_tpl\":\"{{ state }}:{{ brightness }}:{{ color_temp | default('-') }}:{{ red | default('-') }}:{{ green | default('-') }}:{{ blue | default('-') }}:{{ effect | default('-') }}:{{ flash | default('-') }}:{{ transition | default('-') }}\",\"cmd_off_tpl\":\"off={{ state }}:{{ transition | default('-') }}\",\"r_tpl\":\"{{ value_json.r }}\",\"g_tpl\":\"{{ value_json.g }}\",\"b_tpl\":\"{{ value_json.b2 }}\",\"stat_t\":\"panel/state\",\"stat_tpl\":\"{{ value_json.power }}\",\"bri_tpl\":\"{{ value_json.b }}\",\"clr_temp_tpl\":\"{{ value_json.ct }}\",\"fx_tpl\":\"{{ value_json.fx }}\",\"fx_list\":[\"wave\",\"pulse\"],\"min_mirs\":160,\"max_mirs\":400,\"qos\":1,\"retain\":true}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/light/panel/config",
+     "payload": "{\"schema\":\"template\",\"uniq_id\":\"panel\",\"name\":\"panel\",\"cmd_t\":\"panel/set\",\"cmd_on_tpl\":\"{{ state }}:{{ brightness }}:{{ color_temp | default('-') }}:{{ red | default('-') }}:{{ green | default('-') }}:{{ blue | default('-') }}:{{ effect | default('-') }}:{{ flash | default('-') }}:{{ transition | default('-') }}\",\"cmd_off_tpl\":\"off={{ state }}:{{ transition | default('-') }}\",\"r_tpl\":\"{{ value_json.r }}\",\"g_tpl\":\"{{ value_json.g }}\",\"b_tpl\":\"{{ value_json.b2 }}\",\"stat_t\":\"panel/state\",\"stat_tpl\":\"{{ value_json.power }}\",\"bri_tpl\":\"{{ value_json.b }}\",\"clr_temp_tpl\":\"{{ value_json.ct }}\",\"fx_tpl\":\"{{ value_json.fx }}\",\"fx_list\":[\"wave\",\"pulse\"],\"min_mirs\":160,\"max_mirs\":400,\"qos\":1,\"retain\":true}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      17
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 77,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "panel/state",
+        1
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "light.panel": {
+     "state": "unknown",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6250,
+      "effect_list": [
+       "wave",
+       "pulse"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": null,
+      "color_mode": null,
+      "brightness": null,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "friendly_name": "panel",
+      "supported_features": 44
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "panel/state",
+   "payload": "{\"power\":\"on\",\"b\":80,\"ct\":250,\"r\":null,\"g\":null,\"b2\":null,\"fx\":\"wave\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "panel/state",
+     "payload": "{\"power\":\"on\",\"b\":80,\"ct\":250,\"r\":null,\"g\":null,\"b2\":null,\"fx\":\"wave\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "light.panel": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6250,
+      "effect_list": [
+       "wave",
+       "pulse"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": "wave",
+      "color_mode": "color_temp",
+      "brightness": 80,
+      "color_temp_kelvin": 4000,
+      "hs_color": [
+       26.812,
+       34.87
+      ],
+      "rgb_color": [
+       255,
+       206,
+       166
+      ],
+      "xy_color": [
+       0.42,
+       0.365
+      ],
+      "friendly_name": "panel",
+      "supported_features": 44
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "panel/state",
+   "payload": "{\"power\":\"on\",\"b\":0,\"ct\":300,\"r\":100,\"g\":30,\"b2\":80,\"fx\":\"wave\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "panel/state",
+     "payload": "{\"power\":\"on\",\"b\":0,\"ct\":300,\"r\":100,\"g\":30,\"b2\":80,\"fx\":\"wave\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "light.panel": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6250,
+      "effect_list": [
+       "wave",
+       "pulse"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": "wave",
+      "color_mode": "hs",
+      "brightness": 80,
+      "color_temp_kelvin": null,
+      "hs_color": [
+       317.143,
+       70.0
+      ],
+      "rgb_color": [
+       255,
+       77,
+       204
+      ],
+      "xy_color": [
+       0.445,
+       0.209
+      ],
+      "friendly_name": "panel",
+      "supported_features": 44
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "panel/state",
+   "payload": "{\"power\":\"ON\",\"b\":\"bad\",\"ct\":\"bad\",\"r\":\"bad\",\"g\":1,\"b2\":2,\"fx\":\"bad\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "panel/state",
+     "payload": "{\"power\":\"ON\",\"b\":\"bad\",\"ct\":\"bad\",\"r\":\"bad\",\"g\":1,\"b2\":2,\"fx\":\"bad\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": [
+    [
+     "WARNING",
+     "homeassistant.components.mqtt.light.schema_template",
+     "Invalid brightness value 'bad' received from panel/state"
+    ],
+    [
+     "WARNING",
+     "homeassistant.components.mqtt.light.schema_template",
+     "Invalid color temperature value 'bad' received from panel/state"
+    ],
+    [
+     "WARNING",
+     "homeassistant.components.mqtt.light.schema_template",
+     "Invalid color value received from panel/state"
+    ],
+    [
+     "WARNING",
+     "homeassistant.components.mqtt.light.schema_template",
+     "Invalid state value 'ON' received from panel/state"
+    ],
+    [
+     "WARNING",
+     "homeassistant.components.mqtt.light.schema_template",
+     "Unsupported effect value 'bad' received from panel/state"
+    ]
+   ]
+  },
+  {
+   "do": "service",
+   "domain": "light",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "light.panel",
+    "brightness": 64,
+    "hs_color": [
+     120,
+     50
+    ],
+    "flash": "short",
+    "effect": "pulse",
+    "transition": 1.5
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "panel/set",
+      "qos": 1,
+      "retain": true,
+      "dup": false,
+      "packet_id": 78,
+      "properties": {},
+      "payload": "True:64:-:128:255:128:pulse:short:1.5"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "light",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "light.panel",
+    "brightness": 88,
+    "color_temp_kelvin": 3000
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "panel/set",
+      "qos": 1,
+      "retain": true,
+      "dup": false,
+      "packet_id": 79,
+      "properties": {},
+      "payload": "True:88:333:-:-:-:-:-:-"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "light",
+   "service": "turn_off",
+   "data": {
+    "entity_id": "light.panel",
+    "transition": 2
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "panel/set",
+      "qos": 1,
+      "retain": true,
+      "dup": false,
+      "packet_id": 80,
+      "properties": {},
+      "payload": "off=False:2.0"
+     }
+    }
+   ],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "panel/state",
+   "payload": "{\"power\":\"off\",\"b\":80,\"ct\":0,\"r\":null,\"g\":null,\"b2\":null,\"fx\":\"wave\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "panel/state",
+     "payload": "{\"power\":\"off\",\"b\":80,\"ct\":0,\"r\":null,\"g\":null,\"b2\":null,\"fx\":\"wave\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": [
+    [
+     "ERROR",
+     "homeassistant.components.mqtt.client",
+     "Exception in _state_received when handling msg on 'panel/state': '{\"power\":\"off\",\"b\":80,\"ct\":0,\"r\":null,\"g\":null,\"b2\":null,\"fx\":\"wave\"}'"
+    ]
+   ]
+  },
+  {
+   "do": "publish",
+   "topic": "panel/state",
+   "payload": "{\"power\":\"off\",\"b\":80,\"ct\":250,\"r\":null,\"g\":null,\"b2\":null,\"fx\":\"wave\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "panel/state",
+     "payload": "{\"power\":\"off\",\"b\":80,\"ct\":250,\"r\":null,\"g\":null,\"b2\":null,\"fx\":\"wave\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "light.panel": {
+     "state": "off",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6250,
+      "effect_list": [
+       "wave",
+       "pulse"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": null,
+      "color_mode": null,
+      "brightness": null,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "friendly_name": "panel",
+      "supported_features": 44
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "panel/state",
+   "payload": "{\"power\":\"None\",\"b\":80,\"ct\":250,\"r\":null,\"g\":null,\"b2\":null,\"fx\":\"wave\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "panel/state",
+     "payload": "{\"power\":\"None\",\"b\":80,\"ct\":250,\"r\":null,\"g\":null,\"b2\":null,\"fx\":\"wave\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "light.panel": {
+     "state": "unknown",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6250,
+      "effect_list": [
+       "wave",
+       "pulse"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": null,
+      "color_mode": null,
+      "brightness": null,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "friendly_name": "panel",
+      "supported_features": 44
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "panel/state",
+   "payload": "{\"power\":\"on\",\"b\":10,\"ct\":\"None\",\"r\":null,\"g\":null,\"b2\":null,\"fx\":\"wave\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "panel/state",
+     "payload": "{\"power\":\"on\",\"b\":10,\"ct\":\"None\",\"r\":null,\"g\":null,\"b2\":null,\"fx\":\"wave\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "light.panel": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6250,
+      "effect_list": [
+       "wave",
+       "pulse"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": "wave",
+      "color_mode": "color_temp",
+      "brightness": 10,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "friendly_name": "panel",
+      "supported_features": 44
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/light/panel/config",
+   "payload": "{\"schema\":\"template\",\"uniq_id\":\"panel\",\"name\":\"panel\",\"cmd_t\":\"panel/set\",\"cmd_on_tpl\":\"power={{ state }}\",\"cmd_off_tpl\":\"off={{ state }}:{{ transition | default('-') }}\",\"stat_t\":\"panel/new\",\"stat_tpl\":\"{{ value }}\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/light/panel/config",
+     "payload": "{\"schema\":\"template\",\"uniq_id\":\"panel\",\"name\":\"panel\",\"cmd_t\":\"panel/set\",\"cmd_on_tpl\":\"power={{ state }}\",\"cmd_off_tpl\":\"off={{ state }}:{{ transition | default('-') }}\",\"stat_t\":\"panel/new\",\"stat_tpl\":\"{{ value }}\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      17
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "UNSUBSCRIBE",
+      "packet_id": 81,
+      "properties": {},
+      "topics": [
+       "panel/state"
+      ]
+     }
+    },
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 82,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "panel/new",
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "light.panel": {
+     "state": "on",
+     "attributes": {
+      "supported_color_modes": [
+       "onoff"
+      ],
+      "color_mode": "onoff",
+      "friendly_name": "panel",
+      "supported_features": 40
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "panel/new",
+   "payload": "on",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "panel/new",
+     "payload": "on",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "panel/new",
+   "payload": "off",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "panel/new",
+     "payload": "off",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "light.panel": {
+     "state": "off",
+     "attributes": {
+      "supported_color_modes": [
+       "onoff"
+      ],
+      "color_mode": null,
+      "friendly_name": "panel",
+      "supported_features": 40
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/light/desk/config",
+   "payload": "{\"schema\":\"template\",\"uniq_id\":\"desk\",\"name\":\"desk\",\"cmd_t\":\"desk/set\",\"cmd_on_tpl\":\"{{ brightness }}:{{ color_temp }}:{{ effect }}\",\"cmd_off_tpl\":\"off={{ state }}:{{ transition | default('-') }}\",\"bri_tpl\":\"{{ value }}\",\"clr_temp_tpl\":\"{{ value }}\",\"clr_temp_k\":true,\"fx_list\":[\"pulse\",\"wave\"],\"min_kelvin\":2700,\"max_kelvin\":6500}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/light/desk/config",
+     "payload": "{\"schema\":\"template\",\"uniq_id\":\"desk\",\"name\":\"desk\",\"cmd_t\":\"desk/set\",\"cmd_on_tpl\":\"{{ brightness }}:{{ color_temp }}:{{ effect }}\",\"cmd_off_tpl\":\"off={{ state }}:{{ transition | default('-') }}\",\"bri_tpl\":\"{{ value }}\",\"clr_temp_tpl\":\"{{ value }}\",\"clr_temp_k\":true,\"fx_list\":[\"pulse\",\"wave\"],\"min_kelvin\":2700,\"max_kelvin\":6500}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      17
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "light.desk": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2700,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "pulse",
+       "wave"
+      ],
+      "supported_color_modes": [
+       "color_temp"
+      ],
+      "effect": "wave",
+      "color_mode": "color_temp",
+      "brightness": 128,
+      "color_temp_kelvin": 3000,
+      "hs_color": [
+       27.825,
+       56.895
+      ],
+      "rgb_color": [
+       255,
+       177,
+       110
+      ],
+      "xy_color": [
+       0.496,
+       0.383
+      ],
+      "assumed_state": true,
+      "friendly_name": "desk",
+      "supported_features": 44
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "light",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "light.desk",
+    "color_temp_kelvin": 3500,
+    "brightness": 100,
+    "effect": "pulse"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "desk/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "100:3500:pulse"
+     }
+    }
+   ],
+   "states": {
+    "light.desk": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2700,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "pulse",
+       "wave"
+      ],
+      "supported_color_modes": [
+       "color_temp"
+      ],
+      "effect": "pulse",
+      "color_mode": "color_temp",
+      "brightness": 100,
+      "color_temp_kelvin": 3500,
+      "hs_color": [
+       27.173,
+       44.774
+      ],
+      "rgb_color": [
+       255,
+       193,
+       141
+      ],
+      "xy_color": [
+       0.453,
+       0.374
+      ],
+      "assumed_state": true,
+      "friendly_name": "desk",
+      "supported_features": 44
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "light",
+   "service": "turn_off",
+   "data": {
+    "entity_id": "light.desk"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "desk/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "off=False:-"
+     }
+    }
+   ],
+   "states": {
+    "light.desk": {
+     "state": "off",
+     "attributes": {
+      "min_color_temp_kelvin": 2700,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "pulse",
+       "wave"
+      ],
+      "supported_color_modes": [
+       "color_temp"
+      ],
+      "effect": null,
+      "color_mode": null,
+      "brightness": null,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "assumed_state": true,
+      "friendly_name": "desk",
+      "supported_features": 44
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/light/strip/config",
+   "payload": "{\"schema\":\"template\",\"uniq_id\":\"strip\",\"name\":\"strip\",\"cmd_t\":\"strip/set\",\"cmd_on_tpl\":\"{{ red }},{{ green }},{{ blue }}:{{ hue }},{{ sat }}\",\"cmd_off_tpl\":\"off={{ state }}:{{ transition | default('-') }}\",\"r_tpl\":\"{{ value_json.r }}\",\"g_tpl\":\"{{ value_json.g }}\",\"b_tpl\":\"{{ value_json.b2 }}\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/light/strip/config",
+     "payload": "{\"schema\":\"template\",\"uniq_id\":\"strip\",\"name\":\"strip\",\"cmd_t\":\"strip/set\",\"cmd_on_tpl\":\"{{ red }},{{ green }},{{ blue }}:{{ hue }},{{ sat }}\",\"cmd_off_tpl\":\"off={{ state }}:{{ transition | default('-') }}\",\"r_tpl\":\"{{ value_json.r }}\",\"g_tpl\":\"{{ value_json.g }}\",\"b_tpl\":\"{{ value_json.b2 }}\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      17
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "light.strip": {
+     "state": "unknown",
+     "attributes": {
+      "supported_color_modes": [
+       "hs"
+      ],
+      "color_mode": null,
+      "brightness": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "assumed_state": true,
+      "friendly_name": "strip",
+      "supported_features": 40
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "light",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "light.strip",
+    "hs_color": [
+     30,
+     100
+    ],
+    "brightness": 128
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "strip/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "128,64,0:30.0,100.0"
+     }
+    }
+   ],
+   "states": {
+    "light.strip": {
+     "state": "on",
+     "attributes": {
+      "supported_color_modes": [
+       "hs"
+      ],
+      "color_mode": "hs",
+      "brightness": 128,
+      "hs_color": [
+       30.0,
+       100.0
+      ],
+      "rgb_color": [
+       255,
+       128,
+       0
+      ],
+      "xy_color": [
+       0.611,
+       0.375
+      ],
+      "assumed_state": true,
+      "friendly_name": "strip",
+      "supported_features": 40
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "light",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "light.strip",
+    "hs_color": [
+     60,
+     50
+    ]
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "strip/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "128,128,64:60.0,50.0"
+     }
+    }
+   ],
+   "states": {
+    "light.strip": {
+     "state": "on",
+     "attributes": {
+      "supported_color_modes": [
+       "hs"
+      ],
+      "color_mode": "hs",
+      "brightness": 128,
+      "hs_color": [
+       60.0,
+       50.0
+      ],
+      "rgb_color": [
+       255,
+       255,
+       128
+      ],
+      "xy_color": [
+       0.406,
+       0.458
+      ],
+      "assumed_state": true,
+      "friendly_name": "strip",
+      "supported_features": 40
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/light/level/config",
+   "payload": "{\"schema\":\"template\",\"uniq_id\":\"level\",\"name\":\"level\",\"cmd_t\":\"level/set\",\"cmd_on_tpl\":\"{{ brightness }}\",\"cmd_off_tpl\":\"off={{ state }}:{{ transition | default('-') }}\",\"stat_t\":\"level/state\",\"bri_tpl\":\"{{ value | int }}\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/light/level/config",
+     "payload": "{\"schema\":\"template\",\"uniq_id\":\"level\",\"name\":\"level\",\"cmd_t\":\"level/set\",\"cmd_on_tpl\":\"{{ brightness }}\",\"cmd_off_tpl\":\"off={{ state }}:{{ transition | default('-') }}\",\"stat_t\":\"level/state\",\"bri_tpl\":\"{{ value | int }}\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      17
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 87,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "level/state",
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "light.level": {
+     "state": "unknown",
+     "attributes": {
+      "supported_color_modes": [
+       "brightness"
+      ],
+      "color_mode": null,
+      "brightness": null,
+      "assumed_state": true,
+      "friendly_name": "level",
+      "supported_features": 40
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "light",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "light.level",
+    "brightness": 127
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "level/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "127"
+     }
+    }
+   ],
+   "states": {
+    "light.level": {
+     "state": "on",
+     "attributes": {
+      "supported_color_modes": [
+       "brightness"
+      ],
+      "color_mode": "brightness",
+      "brightness": 127,
+      "assumed_state": true,
+      "friendly_name": "level",
+      "supported_features": 40
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "level/state",
+   "payload": "42",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "level/state",
+     "payload": "42",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "light.level": {
+     "state": "on",
+     "attributes": {
+      "supported_color_modes": [
+       "brightness"
+      ],
+      "color_mode": "brightness",
+      "brightness": 42,
+      "assumed_state": true,
+      "friendly_name": "level",
+      "supported_features": 40
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": [
+    [
+     "WARNING",
+     "homeassistant.components.mqtt.light.schema_template",
+     "Invalid state value '42' received from level/state"
+    ]
+   ]
+  },
+  {
+   "do": "service",
+   "domain": "light",
+   "service": "turn_off",
+   "data": {
+    "entity_id": "light.level"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "level/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "off=False:-"
+     }
+    }
+   ],
+   "states": {
+    "light.level": {
+     "state": "off",
+     "attributes": {
+      "supported_color_modes": [
+       "brightness"
+      ],
+      "color_mode": null,
+      "brightness": null,
+      "assumed_state": true,
+      "friendly_name": "level",
+      "supported_features": 40
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "level/state",
+   "payload": "on",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "level/state",
+     "payload": "on",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": [
+    [
+     "WARNING",
+     "homeassistant.components.mqtt.entity",
+     "ValueError: Template error: int got invalid input 'on' when rendering template '{{ value | int }}' but no default was specified rendering template for entity 'light.level', template: '{{ value | int }}' and payload: on"
+    ]
+   ]
+  },
+  {
+   "do": "publish",
+   "topic": "level/state",
+   "payload": "64",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "level/state",
+     "payload": "64",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "light.level": {
+     "state": "on",
+     "attributes": {
+      "supported_color_modes": [
+       "brightness"
+      ],
+      "color_mode": "brightness",
+      "brightness": 64,
+      "assumed_state": true,
+      "friendly_name": "level",
+      "supported_features": 40
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": [
+    [
+     "WARNING",
+     "homeassistant.components.mqtt.light.schema_template",
+     "Invalid state value '64' received from level/state"
+    ]
+   ]
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/light/dual/config",
+   "payload": "{\"schema\":\"template\",\"uniq_id\":\"dual\",\"name\":\"dual\",\"cmd_t\":\"dual/set\",\"cmd_on_tpl\":\"power={{ state }}\",\"cmd_off_tpl\":\"off={{ state }}:{{ transition | default('-') }}\",\"r_tpl\":\"{{ value_json.r }}\",\"g_tpl\":\"{{ value_json.g }}\",\"b_tpl\":\"{{ value_json.b2 }}\",\"clr_temp_tpl\":\"{{ value }}\",\"clr_temp_k\":true}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/light/dual/config",
+     "payload": "{\"schema\":\"template\",\"uniq_id\":\"dual\",\"name\":\"dual\",\"cmd_t\":\"dual/set\",\"cmd_on_tpl\":\"power={{ state }}\",\"cmd_off_tpl\":\"off={{ state }}:{{ transition | default('-') }}\",\"r_tpl\":\"{{ value_json.r }}\",\"g_tpl\":\"{{ value_json.g }}\",\"b_tpl\":\"{{ value_json.b2 }}\",\"clr_temp_tpl\":\"{{ value }}\",\"clr_temp_k\":true}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      17
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "light.dual": {
+     "state": "unknown",
+     "attributes": {
+      "min_color_temp_kelvin": 2000,
+      "max_color_temp_kelvin": 6535,
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "color_mode": null,
+      "brightness": null,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "assumed_state": true,
+      "friendly_name": "dual",
+      "supported_features": 40
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "light",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "light.dual",
+    "color_temp_kelvin": 4000
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "dual/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "power=True"
+     }
+    }
+   ],
+   "states": {
+    "light.dual": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2000,
+      "max_color_temp_kelvin": 6535,
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "color_mode": "color_temp",
+      "brightness": null,
+      "color_temp_kelvin": 4000,
+      "hs_color": [
+       26.812,
+       34.87
+      ],
+      "rgb_color": [
+       255,
+       206,
+       166
+      ],
+      "xy_color": [
+       0.42,
+       0.365
+      ],
+      "assumed_state": true,
+      "friendly_name": "dual",
+      "supported_features": 40
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "light",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "light.dual",
+    "hs_color": [
+     180,
+     75
+    ]
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "dual/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "power=True"
+     }
+    }
+   ],
+   "states": {
+    "light.dual": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2000,
+      "max_color_temp_kelvin": 6535,
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "color_mode": "hs",
+      "brightness": null,
+      "color_temp_kelvin": null,
+      "hs_color": [
+       180.0,
+       75.0
+      ],
+      "rgb_color": [
+       64,
+       255,
+       255
+      ],
+      "xy_color": [
+       0.164,
+       0.342
+      ],
+      "assumed_state": true,
+      "friendly_name": "dual",
+      "supported_features": 40
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "light",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "light.dual",
+    "color_temp_kelvin": 3600
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "dual/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "power=True"
+     }
+    }
+   ],
+   "states": {
+    "light.dual": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2000,
+      "max_color_temp_kelvin": 6535,
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "color_mode": "color_temp",
+      "brightness": null,
+      "color_temp_kelvin": 3600,
+      "hs_color": [
+       27.079,
+       42.643
+      ],
+      "rgb_color": [
+       255,
+       195,
+       146
+      ],
+      "xy_color": [
+       0.447,
+       0.372
+      ],
+      "assumed_state": true,
+      "friendly_name": "dual",
+      "supported_features": 40
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/light/warm/config",
+   "payload": "{\"schema\":\"template\",\"uniq_id\":\"warm\",\"name\":\"warm\",\"cmd_t\":\"warm/set\",\"cmd_on_tpl\":\"power={{ state }}\",\"cmd_off_tpl\":\"off={{ state }}:{{ transition | default('-') }}\",\"stat_t\":\"warm/state\",\"stat_tpl\":\"on\",\"clr_temp_tpl\":\"{{ value }}\",\"clr_temp_k\":true}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/light/warm/config",
+     "payload": "{\"schema\":\"template\",\"uniq_id\":\"warm\",\"name\":\"warm\",\"cmd_t\":\"warm/set\",\"cmd_on_tpl\":\"power={{ state }}\",\"cmd_off_tpl\":\"off={{ state }}:{{ transition | default('-') }}\",\"stat_t\":\"warm/state\",\"stat_tpl\":\"on\",\"clr_temp_tpl\":\"{{ value }}\",\"clr_temp_k\":true}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      17
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 93,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "warm/state",
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "light.warm": {
+     "state": "unknown",
+     "attributes": {
+      "min_color_temp_kelvin": 2000,
+      "max_color_temp_kelvin": 6535,
+      "supported_color_modes": [
+       "color_temp"
+      ],
+      "color_mode": null,
+      "brightness": null,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "friendly_name": "warm",
+      "supported_features": 40
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "warm/state",
+   "payload": "3210",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "warm/state",
+     "payload": "3210",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "light.warm": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2000,
+      "max_color_temp_kelvin": 6535,
+      "supported_color_modes": [
+       "color_temp"
+      ],
+      "color_mode": "color_temp",
+      "brightness": null,
+      "color_temp_kelvin": 3210,
+      "hs_color": [
+       27.512,
+       51.472
+      ],
+      "rgb_color": [
+       255,
+       184,
+       124
+      ],
+      "xy_color": [
+       0.476,
+       0.379
+      ],
+      "friendly_name": "warm",
+      "supported_features": 40
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "warm/state",
+   "payload": "None",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "warm/state",
+     "payload": "None",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": [
+    [
+     "WARNING",
+     "homeassistant.components.mqtt.light.schema_template",
+     "Invalid color temperature value 'None' received from warm/state"
+    ]
+   ]
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/light/panel/config",
+   "payload": "",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/light/panel/config",
+     "payload": "",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      17
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "UNSUBSCRIBE",
+      "packet_id": 94,
+      "properties": {},
+      "topics": [
+       "panel/new"
+      ]
+     }
+    }
+   ],
+   "states": {
+    "light.panel": null
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/light/incomplete/config",
+   "payload": "{\"schema\":\"template\",\"cmd_t\":\"missing/set\",\"cmd_on_tpl\":\"go\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/light/incomplete/config",
+     "payload": "{\"schema\":\"template\",\"cmd_t\":\"missing/set\",\"cmd_on_tpl\":\"go\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      17
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": [
+    [
+     "ERROR",
+     "homeassistant.components.mqtt.entity",
+     "Error 'required key not provided @ data['command_off_template']' when processing MQTT discovery message topic: 'homeassistant/light/incomplete/config', message: '{'command_on_template': 'go', 'command_topic': 'missing/set', 'schema': 'template'}'"
+    ]
+   ]
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/light/fault/config",
+   "payload": "{\"schema\":\"template\",\"uniq_id\":\"fault\",\"name\":\"fault\",\"cmd_t\":\"fault/set\",\"cmd_on_tpl\":\"{{ value + 1 }}\",\"cmd_off_tpl\":\"off={{ state }}:{{ transition | default('-') }}\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/light/fault/config",
+     "payload": "{\"schema\":\"template\",\"uniq_id\":\"fault\",\"name\":\"fault\",\"cmd_t\":\"fault/set\",\"cmd_on_tpl\":\"{{ value + 1 }}\",\"cmd_off_tpl\":\"off={{ state }}:{{ transition | default('-') }}\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      17
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "light.fault": {
+     "state": "unknown",
+     "attributes": {
+      "supported_color_modes": [
+       "onoff"
+      ],
+      "color_mode": null,
+      "assumed_state": true,
+      "friendly_name": "fault",
+      "supported_features": 40
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "light",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "light.fault"
+   },
+   "result": {
+    "error": "MqttCommandTemplateException",
+    "message": "TemplateError: TypeError: unsupported operand type(s) for +: 'NoneType' and 'int' rendering template for entity 'light.fault', template: '{{ value + 1 }}' and payload: None"
+   },
+   "received": [],
+   "sent": [],
+   "states": {},
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/light/relay/config",
+   "payload": "{\"schema\":\"template\",\"uniq_id\":\"relay\",\"name\":\"relay\",\"cmd_t\":\"relay/set\",\"cmd_on_tpl\":\"power={{ state }}\",\"cmd_off_tpl\":\"off={{ state }}:{{ transition | default('-') }}\",\"stat_t\":\"relay/state\",\"r_tpl\":\"{{ value }}\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/light/relay/config",
+     "payload": "{\"schema\":\"template\",\"uniq_id\":\"relay\",\"name\":\"relay\",\"cmd_t\":\"relay/set\",\"cmd_on_tpl\":\"power={{ state }}\",\"cmd_off_tpl\":\"off={{ state }}:{{ transition | default('-') }}\",\"stat_t\":\"relay/state\",\"r_tpl\":\"{{ value }}\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      17
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 95,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "relay/state",
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "light.relay": {
+     "state": "unknown",
+     "attributes": {
+      "supported_color_modes": [
+       "onoff"
+      ],
+      "color_mode": null,
+      "assumed_state": true,
+      "friendly_name": "relay",
+      "supported_features": 40
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "relay/state",
+   "payload": "on",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "relay/state",
+     "payload": "on",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "light.relay": {
+     "state": "on",
+     "attributes": {
+      "supported_color_modes": [
+       "onoff"
+      ],
+      "color_mode": "onoff",
+      "assumed_state": true,
+      "friendly_name": "relay",
+      "supported_features": 40
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "relay/state",
+   "payload": "off",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "relay/state",
+     "payload": "off",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "light.relay": {
+     "state": "off",
+     "attributes": {
+      "supported_color_modes": [
+       "onoff"
+      ],
+      "color_mode": null,
+      "assumed_state": true,
+      "friendly_name": "relay",
+      "supported_features": 40
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/light/feedback/config",
+   "payload": "{\"schema\":\"template\",\"uniq_id\":\"feedback\",\"name\":\"feedback\",\"cmd_t\":\"feedback/set\",\"cmd_on_tpl\":\"power={{ state }}\",\"cmd_off_tpl\":\"off={{ state }}:{{ transition | default('-') }}\",\"stat_t\":\"feedback/state\",\"optimistic\":true,\"stat_tpl\":\"{{ value }}\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/light/feedback/config",
+     "payload": "{\"schema\":\"template\",\"uniq_id\":\"feedback\",\"name\":\"feedback\",\"cmd_t\":\"feedback/set\",\"cmd_on_tpl\":\"power={{ state }}\",\"cmd_off_tpl\":\"off={{ state }}:{{ transition | default('-') }}\",\"stat_t\":\"feedback/state\",\"optimistic\":true,\"stat_tpl\":\"{{ value }}\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      17
+     ]
+    }
+   ],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "SUBSCRIBE",
+      "packet_id": 96,
+      "properties": {
+       "SubscriptionIdentifier": [
+        1
+       ]
+      },
+      "topics": [
+       [
+        "feedback/state",
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "states": {
+    "light.feedback": {
+     "state": "unknown",
+     "attributes": {
+      "supported_color_modes": [
+       "onoff"
+      ],
+      "color_mode": null,
+      "assumed_state": true,
+      "friendly_name": "feedback",
+      "supported_features": 40
+     }
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "service",
+   "domain": "light",
+   "service": "turn_on",
+   "data": {
+    "entity_id": "light.feedback"
+   },
+   "result": "ok",
+   "received": [],
+   "sent": [
+    {
+     "conn": 0,
+     "packet": {
+      "type": "PUBLISH",
+      "topic": "feedback/set",
+      "qos": 0,
+      "retain": false,
+      "dup": false,
+      "properties": {},
+      "payload": "power=True"
+     }
+    }
+   ],
+   "states": {
+    "light.feedback": {
+     "state": "on",
+     "attributes": {
+      "supported_color_modes": [
+       "onoff"
+      ],
+      "color_mode": "onoff",
+      "assumed_state": true,
+      "friendly_name": "feedback",
+      "supported_features": 40
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "feedback/state",
+   "payload": "off",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "feedback/state",
+     "payload": "off",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "light.feedback": {
+     "state": "off",
+     "attributes": {
+      "supported_color_modes": [
+       "onoff"
+      ],
+      "color_mode": null,
+      "assumed_state": true,
+      "friendly_name": "feedback",
+      "supported_features": 40
+     },
+     "changed": true,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "homeassistant/light/feedback/config",
+   "payload": "{\"schema\":\"template\",\"uniq_id\":\"feedback\",\"name\":\"feedback\",\"cmd_t\":\"feedback/set\",\"cmd_on_tpl\":\"power={{ state }}\",\"cmd_off_tpl\":\"off={{ state }}:{{ transition | default('-') }}\",\"stat_t\":\"feedback/state\",\"stat_tpl\":\"{{ value }}\",\"fx_tpl\":\"{{ value }}\"}",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "homeassistant/light/feedback/config",
+     "payload": "{\"schema\":\"template\",\"uniq_id\":\"feedback\",\"name\":\"feedback\",\"cmd_t\":\"feedback/set\",\"cmd_on_tpl\":\"power={{ state }}\",\"cmd_off_tpl\":\"off={{ state }}:{{ transition | default('-') }}\",\"stat_t\":\"feedback/state\",\"stat_tpl\":\"{{ value }}\",\"fx_tpl\":\"{{ value }}\"}",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      17
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {
+    "light.feedback": {
+     "state": "off",
+     "attributes": {
+      "supported_color_modes": [
+       "onoff"
+      ],
+      "color_mode": null,
+      "friendly_name": "feedback",
+      "supported_features": 40
+     },
+     "changed": false,
+     "updated": true
+    }
+   },
+   "log": []
+  },
+  {
+   "do": "publish",
+   "topic": "feedback/state",
+   "payload": "on",
+   "retain": false,
+   "qos": 0,
+   "received": [
+    {
+     "conn": 0,
+     "topic": "feedback/state",
+     "payload": "on",
+     "qos": 0,
+     "retain": false,
+     "ids": [
+      1
+     ]
+    }
+   ],
+   "sent": [],
+   "states": {},
+   "log": [
+    [
+     "ERROR",
+     "homeassistant.components.mqtt.client",
+     "Exception in _state_received when handling msg on 'feedback/state': 'on'"
+    ]
+   ]
+  }
+ ],
+ "stored_entry": {
+  "data": {
+   "broker": "127.0.0.1",
+   "port": "<port>",
+   "protocol": "5"
+  },
+  "options": {},
+  "version": 2,
+  "minor_version": 1
+ },
+ "devices": [],
+ "entities": [
+  {
+   "entity_id": "light.desk",
+   "unique_id": "desk",
+   "platform": "mqtt",
+   "config_entry_id": "<entry>",
+   "device_id": null,
+   "disabled_by": null,
+   "hidden_by": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "original_name": "desk",
+   "original_device_class": null,
+   "original_icon": null,
+   "object_id_base": "desk",
+   "suggested_object_id": null,
+   "capabilities": {
+    "min_color_temp_kelvin": 2700,
+    "max_color_temp_kelvin": 6500,
+    "effect_list": [
+     "pulse",
+     "wave"
+    ],
+    "supported_color_modes": [
+     "color_temp"
+    ]
+   },
+   "supported_features": 44,
+   "unit_of_measurement": null,
+   "options": {},
+   "translation_key": null
+  },
+  {
+   "entity_id": "light.dual",
+   "unique_id": "dual",
+   "platform": "mqtt",
+   "config_entry_id": "<entry>",
+   "device_id": null,
+   "disabled_by": null,
+   "hidden_by": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "original_name": "dual",
+   "original_device_class": null,
+   "original_icon": null,
+   "object_id_base": "dual",
+   "suggested_object_id": null,
+   "capabilities": {
+    "min_color_temp_kelvin": 2000,
+    "max_color_temp_kelvin": 6535,
+    "supported_color_modes": [
+     "color_temp",
+     "hs"
+    ]
+   },
+   "supported_features": 40,
+   "unit_of_measurement": null,
+   "options": {},
+   "translation_key": null
+  },
+  {
+   "entity_id": "light.fault",
+   "unique_id": "fault",
+   "platform": "mqtt",
+   "config_entry_id": "<entry>",
+   "device_id": null,
+   "disabled_by": null,
+   "hidden_by": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "original_name": "fault",
+   "original_device_class": null,
+   "original_icon": null,
+   "object_id_base": "fault",
+   "suggested_object_id": null,
+   "capabilities": {
+    "supported_color_modes": [
+     "onoff"
+    ]
+   },
+   "supported_features": 40,
+   "unit_of_measurement": null,
+   "options": {},
+   "translation_key": null
+  },
+  {
+   "entity_id": "light.feedback",
+   "unique_id": "feedback",
+   "platform": "mqtt",
+   "config_entry_id": "<entry>",
+   "device_id": null,
+   "disabled_by": null,
+   "hidden_by": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "original_name": "feedback",
+   "original_device_class": null,
+   "original_icon": null,
+   "object_id_base": "feedback",
+   "suggested_object_id": null,
+   "capabilities": {
+    "supported_color_modes": [
+     "onoff"
+    ]
+   },
+   "supported_features": 40,
+   "unit_of_measurement": null,
+   "options": {},
+   "translation_key": null
+  },
+  {
+   "entity_id": "light.level",
+   "unique_id": "level",
+   "platform": "mqtt",
+   "config_entry_id": "<entry>",
+   "device_id": null,
+   "disabled_by": null,
+   "hidden_by": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "original_name": "level",
+   "original_device_class": null,
+   "original_icon": null,
+   "object_id_base": "level",
+   "suggested_object_id": null,
+   "capabilities": {
+    "supported_color_modes": [
+     "brightness"
+    ]
+   },
+   "supported_features": 40,
+   "unit_of_measurement": null,
+   "options": {},
+   "translation_key": null
+  },
+  {
+   "entity_id": "light.relay",
+   "unique_id": "relay",
+   "platform": "mqtt",
+   "config_entry_id": "<entry>",
+   "device_id": null,
+   "disabled_by": null,
+   "hidden_by": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "original_name": "relay",
+   "original_device_class": null,
+   "original_icon": null,
+   "object_id_base": "relay",
+   "suggested_object_id": null,
+   "capabilities": {
+    "supported_color_modes": [
+     "onoff"
+    ]
+   },
+   "supported_features": 40,
+   "unit_of_measurement": null,
+   "options": {},
+   "translation_key": null
+  },
+  {
+   "entity_id": "light.strip",
+   "unique_id": "strip",
+   "platform": "mqtt",
+   "config_entry_id": "<entry>",
+   "device_id": null,
+   "disabled_by": null,
+   "hidden_by": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "original_name": "strip",
+   "original_device_class": null,
+   "original_icon": null,
+   "object_id_base": "strip",
+   "suggested_object_id": null,
+   "capabilities": {
+    "supported_color_modes": [
+     "hs"
+    ]
+   },
+   "supported_features": 40,
+   "unit_of_measurement": null,
+   "options": {},
+   "translation_key": null
+  },
+  {
+   "entity_id": "light.warm",
+   "unique_id": "warm",
+   "platform": "mqtt",
+   "config_entry_id": "<entry>",
+   "device_id": null,
+   "disabled_by": null,
+   "hidden_by": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "original_name": "warm",
+   "original_device_class": null,
+   "original_icon": null,
+   "object_id_base": "warm",
+   "suggested_object_id": null,
+   "capabilities": {
+    "min_color_temp_kelvin": 2000,
+    "max_color_temp_kelvin": 6535,
+    "supported_color_modes": [
+     "color_temp"
+    ]
+   },
+   "supported_features": 40,
+   "unit_of_measurement": null,
+   "options": {},
+   "translation_key": null
+  }
+ ],
+ "deleted_entities": [
+  [
+   "light",
+   "mqtt",
+   "panel"
+  ]
+ ]
+}

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Vectors for `mqtt`: the client, discovery of sensors, binary sensors,
-switches, basic and JSON lights, events, buttons, scenes, selects, numbers, locks, covers, fans,
+switches, basic, template and JSON lights, events, buttons, scenes, selects, numbers, locks, covers, fans,
 vacuums and notifications,
 and the `mqtt.publish` action, as Home Assistant
 2026.6.1 runs them.
@@ -15,7 +15,7 @@ and the `mqtt.publish` action, as Home Assistant
     .venv-mqtt/bin/python -I scripts/vectors/mqtt.py events
     .venv-mqtt/bin/python -I scripts/vectors/mqtt.py fan_controls
     .venv-mqtt/bin/python -I scripts/vectors/mqtt.py devices recovery
-    .venv-mqtt/bin/python -I scripts/vectors/mqtt.py basic_lights
+    .venv-mqtt/bin/python -I scripts/vectors/mqtt.py basic_lights template_lights
     cargo test -p ha-integrations mqtt
 
 (`aiohasupervisor` because `mqtt`'s config flow imports `hassio`.)
@@ -56,6 +56,7 @@ It writes, in crates/ha-integrations/src/mqtt/vectors/:
   run left for the optimistic ones); its steps call `switch.*` and
   `light.*` too;
 
+- `template_lights.json` covers command variables, state templates, colour modes and restore.
 - `basic_lights.json` covers the default schema, topic ordering, templates and restore.
 - `devices.json` covers vacuum commands and templated notification delivery.
 - `recovery.json` covers expiring sensors, binary sensors and last reset.
@@ -80,7 +81,7 @@ Assistant sent them (client ids are random: written as `<random>`); the
 Rust test numbers ids by order of appearance on both sides. A step's
 SUBSCRIBEs of plain topics, what the broker sent and the log lines are
 sorted: HA's order there follows its tasks and Python's set order. Run it
-twice: only times in `at` may change. The basic_lights, devices, recovery, events, actuators, cover_position and fan_controls scenarios omit `at`.
+twice: only times in `at` may change. The template_lights, basic_lights, devices, recovery, events, actuators, cover_position and fan_controls scenarios omit `at`.
 """
 
 import asyncio
@@ -774,6 +775,81 @@ def service(domain, name, data):
     return {"do": "service", "domain": domain, "service": name, "data": data}
 
 
+def scenario_template_lights():
+    """Run schema_template.py, including feedback and assumed state."""
+    entry = {"data": {"broker": "127.0.0.1", "port": "<port>", "protocol": "5"},
+             "options": {}, "version": 2, "minor_version": 1, "title": "127.0.0.1"}
+
+    def config(name, **options):
+        payload = {"schema": "template", "uniq_id": name, "name": name,
+                   "cmd_t": f"{name}/set", "cmd_on_tpl": "power={{ state }}",
+                   "cmd_off_tpl": "off={{ state }}:{{ transition | default('-') }}", **options}
+        return publish(f"homeassistant/light/{name}/config", j(payload))
+
+    def on(name, **data):
+        return service("light", "turn_on", {"entity_id": f"light.{name}", **data})
+
+    def off(name, **data):
+        return service("light", "turn_off", {"entity_id": f"light.{name}", **data})
+
+    def report(**fields):
+        return publish("panel/state", j({"power": "on", "b": 80, "ct": 250,
+                                        "r": None, "g": None, "b2": None, "fx": "wave", **fields}))
+
+    rgb = {"r_tpl": "{{ value_json.r }}", "g_tpl": "{{ value_json.g }}",
+           "b_tpl": "{{ value_json.b2 }}"}
+    panel = {**rgb, "stat_t": "panel/state", "stat_tpl": "{{ value_json.power }}",
+             "bri_tpl": "{{ value_json.b }}", "clr_temp_tpl": "{{ value_json.ct }}",
+             "fx_tpl": "{{ value_json.fx }}", "fx_list": ["wave", "pulse"],
+             "min_mirs": 160, "max_mirs": 400, "qos": 1, "retain": True,
+             "cmd_on_tpl": "{{ state }}:{{ brightness }}:{{ color_temp | default('-') }}:"
+                           "{{ red | default('-') }}:{{ green | default('-') }}:{{ blue | default('-') }}:"
+                           "{{ effect | default('-') }}:{{ flash | default('-') }}:{{ transition | default('-') }}"}
+    previous = RESTORE_PLATFORMS[1]
+    restore = [previous | {"state": previous["state"] | {"entity_id": "light.desk",
+               "attributes": previous["state"]["attributes"] | {"effect": "wave"}}}]
+    after = [
+        publish("homeassistant/light/plain/config", j({
+            "schema": "template", "cmd_t": "plain/set", "cmd_on_tpl": "{{ entity_id }} {{ state }}",
+            "cmd_off_tpl": "stop"})),
+        on("mqtt_template_light"), off("mqtt_template_light"),
+        config("panel", **panel), report(), report(b=0, ct=300, r=100, g=30, b2=80),
+        report(b="bad", ct="bad", r="bad", g=1, b2=2, fx="bad", power="ON"),
+        on("panel", brightness=64, hs_color=[120, 50], flash="short", effect="pulse", transition=1.5),
+        on("panel", brightness=88, color_temp_kelvin=3000), off("panel", transition=2),
+        report(power="off", ct=0), report(power="off"), report(power="None"), report(b=10, ct="None"),
+        config("panel", stat_t="panel/new", stat_tpl="{{ value }}"),
+        publish("panel/new", "on"), publish("panel/new", "off"),
+        config("desk", bri_tpl="{{ value }}", clr_temp_tpl="{{ value }}", clr_temp_k=True,
+               fx_list=["pulse", "wave"], min_kelvin=2700, max_kelvin=6500,
+               cmd_on_tpl="{{ brightness }}:{{ color_temp }}:{{ effect }}"),
+        on("desk", color_temp_kelvin=3500, brightness=100, effect="pulse"), off("desk"),
+        config("strip", **rgb, cmd_on_tpl="{{ red }},{{ green }},{{ blue }}:{{ hue }},{{ sat }}"),
+        on("strip", hs_color=[30, 100], brightness=128), on("strip", hs_color=[60, 50]),
+        config("level", stat_t="level/state", bri_tpl="{{ value | int }}", cmd_on_tpl="{{ brightness }}"),
+        on("level", brightness=127), publish("level/state", "42"), off("level"),
+        # The raw power field is read before the int filter fails. HA skips
+        # the write, then exposes the earlier field on the next valid change.
+        publish("level/state", "on"), publish("level/state", "64"),
+        config("dual", **rgb, clr_temp_tpl="{{ value }}", clr_temp_k=True),
+        on("dual", color_temp_kelvin=4000), on("dual", hs_color=[180, 75]),
+        on("dual", color_temp_kelvin=3600),
+        config("warm", stat_t="warm/state", stat_tpl="on", clr_temp_tpl="{{ value }}", clr_temp_k=True),
+        publish("warm/state", "3210"), publish("warm/state", "None"),
+        publish("homeassistant/light/panel/config", ""),
+        publish("homeassistant/light/incomplete/config", j({
+            "schema": "template", "cmd_t": "missing/set", "cmd_on_tpl": "go"})),
+        config("fault", cmd_on_tpl="{{ value + 1 }}"), on("fault"),
+        config("relay", stat_t="relay/state", r_tpl="{{ value }}"),
+        publish("relay/state", "on"), publish("relay/state", "off"),
+        config("feedback", stat_t="feedback/state", optimistic=True, stat_tpl="{{ value }}"),
+        on("feedback"), publish("feedback/state", "off"),
+        config("feedback", stat_t="feedback/state", stat_tpl="{{ value }}", fx_tpl="{{ value }}"),
+        publish("feedback/state", "on"),
+    ]
+    return entry, [], {"do": "start"}, after, restore
+
+
 def scenario_basic_lights():
     """schema_basic.py on a loopback broker, including each feedback path."""
     entry = {"data": {"broker": "127.0.0.1", "port": "<port>", "protocol": "5"},
@@ -1452,11 +1528,14 @@ class Logs(logging.Handler):
                 record.name.startswith("homeassistant.components.switch") or \
                 record.name.startswith("homeassistant.helpers.template"):
             message = record.getMessage()
-            if "when processing MQTT discovery message topic" in record.msg:
+            if isinstance(record.msg, str) and "when processing MQTT discovery message topic" in record.msg:
                 # HA expands abbreviations in set order. Keep its diagnostic
                 # and format the discovery dict with stable key order.
                 error, topic, payload = record.args
                 message = record.msg % (error, topic, dict(sorted(payload.items())))
+            # MQTT appends Python tracebacks containing local paths for
+            # callbacks that raise (e.g. a light reporting zero mireds).
+            message = message.partition("\nTraceback (most recent call last):")[0]
             self.lines.append([record.levelname, record.name, message])
 
     def take(self):
@@ -1726,7 +1805,7 @@ async def run(name, make):
         logging.getLogger().removeHandler(logs)
         shutil.rmtree(tmp, ignore_errors=True)
     for step in out_steps:
-        if name in ("events", "devices", "recovery", "basic_lights", "actuators", "cover_position", "fan_controls"):
+        if name in ("events", "devices", "recovery", "basic_lights", "template_lights", "actuators", "cover_position", "fan_controls"):
             # Packet order matters here, host-dependent elapsed time doesn't.
             for packet in step.get("sent", []):
                 del packet["at"]
@@ -1930,6 +2009,7 @@ async def main():
                        ("cover_position", scenario_cover_position),
                        ("fan_controls", scenario_fan_controls), ("events", scenario_events),
                        ("basic_lights", scenario_basic_lights),
+                       ("template_lights", scenario_template_lights),
                        ("devices", scenario_devices), ("recovery", scenario_recovery)):
         if only and name not in only:
             continue

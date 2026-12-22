@@ -34,7 +34,7 @@ pub enum Domain {
     Cover,
     Fan,
     Switch,
-    /// A light with the basic or JSON schema.
+    /// A light with the basic, JSON or template schema.
     Light,
 }
 
@@ -188,10 +188,33 @@ pub enum Platform {
     Light(Arc<LightConfig>),
 }
 
-/// Both schemas share capabilities, scales and temperature limits.
+#[derive(Debug)]
+pub(super) enum LightSchema {
+    Basic(super::basic::Basic),
+    Json,
+    Template(super::template_light::TemplateLight),
+}
+
+impl LightConfig {
+    pub(super) fn basic(&self) -> Option<&super::basic::Basic> {
+        match &self.schema {
+            LightSchema::Basic(b) => Some(b),
+            _ => None,
+        }
+    }
+
+    pub(super) fn templates(&self) -> Option<&super::template_light::TemplateLight> {
+        match &self.schema {
+            LightSchema::Template(t) => Some(t),
+            _ => None,
+        }
+    }
+}
+
+/// The three schemas share capabilities and temperature limits.
 #[derive(Debug)]
 pub struct LightConfig {
-    pub basic: Option<super::basic::Basic>,
+    pub(super) schema: LightSchema,
     pub brightness: bool,
     pub brightness_scale: i64,
     pub color_temp_kelvin: bool,
@@ -897,17 +920,7 @@ impl Config {
                 state_on: opt_str("state_on")?,
                 state_off: opt_str("state_off")?,
             },
-            Domain::Light => {
-                let basic = match light_schema(p)?.as_str() {
-                    "basic" => Some(super::basic::Basic::parse(
-                        p,
-                        bool_or("optimistic", false)?,
-                    )?),
-                    "json" => None,
-                    _ => return Err("unsupported light schema".into()),
-                };
-                Platform::Light(Arc::new(light_config(p, basic)?))
-            }
+            Domain::Light => Platform::Light(Arc::new(light_config(p)?)),
         };
         let sensors = matches!(domain, Domain::Sensor | Domain::BinarySensor);
         Ok(Config {
@@ -936,7 +949,7 @@ impl Config {
                 _ => None,
             },
             value_template: match domain {
-                Domain::Light if matches!(&platform, Platform::Light(l) if l.basic.is_some()) => {
+                Domain::Light if matches!(&platform, Platform::Light(l) if l.basic().is_some()) => {
                     opt_tpl("state_value_template")?
                 }
                 Domain::Light
@@ -1000,6 +1013,11 @@ impl Config {
             return self.optimistic
                 || c.auto_optimistic(self.command_topic.is_some(), self.state_topic.is_some());
         }
+        if let Some(t) = self.light().and_then(|l| l.templates())
+            && t.state.is_none()
+        {
+            return true;
+        }
         matches!(
             self.domain,
             Domain::Light
@@ -1021,7 +1039,14 @@ impl Config {
     }
 
     pub(super) fn basic(&self) -> Option<&super::basic::Basic> {
-        self.light()?.basic.as_ref()
+        self.light()?.basic()
+    }
+
+    /// A template light can receive raw on/off reports with no field
+    /// templates. Keep those messages on the ordinary synchronous path.
+    pub(super) fn report_templates(&self) -> Option<&Arc<LightConfig>> {
+        let light = self.light()?;
+        light.templates()?.fields().next().map(|_| light)
     }
 
     /// `supported_features` as this config sets it.
@@ -1043,6 +1068,9 @@ impl Config {
             Name::Unset => {
                 if self.basic().is_some() {
                     return Some("MQTT LightEntity".into());
+                }
+                if self.light().is_some_and(|l| l.templates().is_some()) {
+                    return Some("MQTT Template Light".into());
                 }
                 let table = match self.domain {
                     Domain::Event => tables::EVENT_NAMES,
@@ -1416,16 +1444,24 @@ pub fn light_schema(p: &Map<String, Value>) -> Result<String, String> {
     }
 }
 
-/// `_setup_from_config` for JSON and basic lights.
-fn light_config(
-    p: &Map<String, Value>,
-    basic: Option<super::basic::Basic>,
-) -> Result<LightConfig, String> {
+/// `_setup_from_config` in components/mqtt/light/schema_*.py.
+fn light_config(p: &Map<String, Value>) -> Result<LightConfig, String> {
     let bool_or = |k: &str, default: bool| -> Result<bool, String> {
         p.get(k)
             .map_or(Ok(default), |v| cv_boolean(v).map_err(|e| at(k, e)))
     };
+    let schema = match light_schema(p)?.as_str() {
+        "basic" => LightSchema::Basic(super::basic::Basic::parse(
+            p,
+            bool_or("optimistic", false)?,
+        )?),
+        "template" => LightSchema::Template(super::template_light::TemplateLight::parse(p)?),
+        _ => LightSchema::Json,
+    };
     let scale = |k: &str| -> Result<i64, String> {
+        if matches!(schema, LightSchema::Template(_)) {
+            return Ok(255);
+        }
         match p.get(k) {
             None => Ok(255),
             Some(v) => match coerce_int(v).map_err(|e| at(k, e))? {
@@ -1449,10 +1485,11 @@ fn light_config(
                 .map_err(|e| at("effect_list", e))?,
         ),
     };
-    let modes = match (&basic, p.get("supported_color_modes")) {
-        (Some(b), _) => Some(b.modes()?),
-        (None, None) => None,
-        (None, Some(v)) => {
+    let modes = match (&schema, p.get("supported_color_modes")) {
+        (LightSchema::Basic(b), _) => Some(b.modes()?),
+        (LightSchema::Template(t), _) => Some(t.modes()),
+        (LightSchema::Json, None) => None,
+        (LightSchema::Json, Some(v)) => {
             let mut found = Vec::new();
             for m in list(v) {
                 let name = m.as_str().unwrap_or_default();
@@ -1497,7 +1534,8 @@ fn light_config(
             Some(Modes::new(found))
         }
     };
-    let brightness = basic.is_none() && bool_or("brightness", false)?;
+    let json = matches!(schema, LightSchema::Json);
+    let brightness = json && bool_or("brightness", false)?;
     let mireds = |k: &str| -> Result<Option<i64>, String> {
         Ok(int(k)?.filter(|m| *m > 0).map(|m| (1_000_000 / m) as i64))
     };
@@ -1517,37 +1555,49 @@ fn light_config(
         None if brightness => (Modes::new([ColorMode::Brightness]), ColorMode::Brightness),
         None => (Modes::new([ColorMode::Onoff]), ColorMode::Onoff),
     };
-    let mut features = 0;
-    if let Some(b) = &basic {
-        if b.sends(super::basic::Field::Effect) {
-            features |= crate::light::FEATURE_EFFECT;
+    use crate::light::{FEATURE_EFFECT, FEATURE_FLASH, FEATURE_TRANSITION};
+    let mut features = match &schema {
+        LightSchema::Basic(_) => 0,
+        LightSchema::Template(_) => FEATURE_FLASH | FEATURE_TRANSITION,
+        LightSchema::Json => {
+            let flash = if bool_or("flash", true)? {
+                FEATURE_FLASH
+            } else {
+                0
+            };
+            let transition = if bool_or("transition", true)? {
+                FEATURE_TRANSITION
+            } else {
+                0
+            };
+            flash | transition
         }
-    } else if bool_or("effect", false)? {
-        features |= crate::light::FEATURE_EFFECT;
-    }
-    if basic.is_none() && bool_or("flash", true)? {
-        features |= crate::light::FEATURE_FLASH;
-    }
-    if basic.is_none() && bool_or("transition", true)? {
-        features |= crate::light::FEATURE_TRANSITION;
+    };
+    let effect = match &schema {
+        LightSchema::Basic(b) => b.sends(super::basic::Field::Effect),
+        LightSchema::Template(_) => effect_list.is_some(),
+        LightSchema::Json => bool_or("effect", false)?,
+    };
+    if effect {
+        features |= FEATURE_EFFECT;
     }
     Ok(LightConfig {
         brightness,
         brightness_scale: scale("brightness_scale")?,
         color_temp_kelvin: bool_or("color_temp_kelvin", false)?,
         effect_list,
-        flash_time_long: if basic.is_some() {
+        flash_time_long: if !json {
             0
         } else {
             int("flash_time_long")?.unwrap_or(10)
         },
-        flash_time_short: if basic.is_some() {
+        flash_time_short: if !json {
             0
         } else {
             int("flash_time_short")?.unwrap_or(2)
         },
-        basic,
         white_scale: scale("white_scale")?,
+        schema,
         min_kelvin,
         max_kelvin,
         modes,
