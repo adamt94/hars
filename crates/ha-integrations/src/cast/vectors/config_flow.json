@@ -1,0 +1,248 @@
+[
+ {
+  "input": {},
+  "form": {
+   "type": "form",
+   "step_id": "config",
+   "errors": null,
+   "data_schema": [
+    {
+     "selector": {
+      "select": {
+       "custom_value": true,
+       "options": [],
+       "multiple": true,
+       "sort": false
+      }
+     },
+     "name": "known_hosts",
+     "required": false,
+     "optional": true
+    }
+   ]
+  },
+  "result": {
+   "type": "create_entry",
+   "title": "Google Cast",
+   "data": {
+    "ignore_cec": [],
+    "known_hosts": [],
+    "uuid": []
+   },
+   "options": {},
+   "unique_id": null,
+   "version": 1,
+   "minor_version": 1
+  },
+  "again": {
+   "type": "abort",
+   "reason": "single_instance_allowed"
+  }
+ },
+ {
+  "input": {
+   "known_hosts": []
+  },
+  "form": {
+   "type": "form",
+   "step_id": "config",
+   "errors": null,
+   "data_schema": [
+    {
+     "selector": {
+      "select": {
+       "custom_value": true,
+       "options": [],
+       "multiple": true,
+       "sort": false
+      }
+     },
+     "name": "known_hosts",
+     "required": false,
+     "optional": true
+    }
+   ]
+  },
+  "result": {
+   "type": "create_entry",
+   "title": "Google Cast",
+   "data": {
+    "ignore_cec": [],
+    "known_hosts": [],
+    "uuid": []
+   },
+   "options": {},
+   "unique_id": null,
+   "version": 1,
+   "minor_version": 1
+  },
+  "again": {
+   "type": "abort",
+   "reason": "single_instance_allowed"
+  }
+ },
+ {
+  "input": {
+   "known_hosts": [
+    " 192.0.2.31 ",
+    "",
+    "  ",
+    "tv.example"
+   ]
+  },
+  "form": {
+   "type": "form",
+   "step_id": "config",
+   "errors": null,
+   "data_schema": [
+    {
+     "selector": {
+      "select": {
+       "custom_value": true,
+       "options": [],
+       "multiple": true,
+       "sort": false
+      }
+     },
+     "name": "known_hosts",
+     "required": false,
+     "optional": true
+    }
+   ]
+  },
+  "result": {
+   "type": "create_entry",
+   "title": "Google Cast",
+   "data": {
+    "ignore_cec": [],
+    "known_hosts": [
+     "192.0.2.31",
+     "tv.example"
+    ],
+    "uuid": []
+   },
+   "options": {},
+   "unique_id": null,
+   "version": 1,
+   "minor_version": 1
+  },
+  "again": {
+   "type": "abort",
+   "reason": "single_instance_allowed"
+  }
+ },
+ {
+  "input": {
+   "known_hosts": "192.0.2.31"
+  },
+  "form": {
+   "type": "form",
+   "step_id": "config",
+   "errors": null,
+   "data_schema": [
+    {
+     "selector": {
+      "select": {
+       "custom_value": true,
+       "options": [],
+       "multiple": true,
+       "sort": false
+      }
+     },
+     "name": "known_hosts",
+     "required": false,
+     "optional": true
+    }
+   ]
+  },
+  "invalid": {
+   "known_hosts": "Value should be a list"
+  }
+ },
+ {
+  "input": {
+   "known_hosts": [
+    1
+   ]
+  },
+  "form": {
+   "type": "form",
+   "step_id": "config",
+   "errors": null,
+   "data_schema": [
+    {
+     "selector": {
+      "select": {
+       "custom_value": true,
+       "options": [],
+       "multiple": true,
+       "sort": false
+      }
+     },
+     "name": "known_hosts",
+     "required": false,
+     "optional": true
+    }
+   ]
+  },
+  "invalid": {
+   "known_hosts": "expected str"
+  }
+ },
+ {
+  "input": {
+   "known_hosts": null
+  },
+  "form": {
+   "type": "form",
+   "step_id": "config",
+   "errors": null,
+   "data_schema": [
+    {
+     "selector": {
+      "select": {
+       "custom_value": true,
+       "options": [],
+       "multiple": true,
+       "sort": false
+      }
+     },
+     "name": "known_hosts",
+     "required": false,
+     "optional": true
+    }
+   ]
+  },
+  "invalid": {
+   "known_hosts": "Value should be a list"
+  }
+ },
+ {
+  "input": {
+   "uuid": []
+  },
+  "form": {
+   "type": "form",
+   "step_id": "config",
+   "errors": null,
+   "data_schema": [
+    {
+     "selector": {
+      "select": {
+       "custom_value": true,
+       "options": [],
+       "multiple": true,
+       "sort": false
+      }
+     },
+     "name": "known_hosts",
+     "required": false,
+     "optional": true
+    }
+   ]
+  },
+  "invalid": {
+   "base": "[\"extra keys not allowed @ data['uuid']\"]"
+  }
+ }
+]

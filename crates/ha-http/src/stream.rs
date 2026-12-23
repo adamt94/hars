@@ -56,6 +56,19 @@ impl Tls {
         Ok(Self::with_roots(roots))
     }
 
+    /// Accept any certificate, for a device that made its own (HA's
+    /// `verify_mode = CERT_NONE`): the stream is encrypted, its other end
+    /// not known.
+    pub fn danger_accept_any() -> Self {
+        static CONFIG: OnceLock<Tls> = OnceLock::new();
+        CONFIG
+            .get_or_init(|| {
+                let config = crate::tls::accept_any().expect("ring supports the default versions");
+                Self(Arc::new(config))
+            })
+            .clone()
+    }
+
     /// Authenticate the peer before returning the stream. The caller sets
     /// the deadline for the entire connection attempt, including this step.
     pub async fn handshake<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(
@@ -120,5 +133,32 @@ mod tests {
     #[test]
     fn the_settings_are_made_once() {
         assert!(Arc::ptr_eq(&Tls::mozilla().0, &Tls::mozilla().0));
+    }
+
+    /// A device's own certificate: refused by the verifying settings, taken
+    /// by the others.
+    #[tokio::test]
+    async fn only_accept_any_takes_a_self_signed_certificate() {
+        use rustls::pki_types::pem::PemObject;
+        use rustls::pki_types::{CertificateDer, PrivateKeyDer};
+        let cert = CertificateDer::from_pem_slice(include_bytes!("testdata/cert.pem")).unwrap();
+        let key = PrivateKeyDer::from_pem_slice(include_bytes!("testdata/key.pem")).unwrap();
+        let config = rustls::ServerConfig::builder_with_provider(Arc::new(
+            rustls::crypto::ring::default_provider(),
+        ))
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(vec![cert], key)
+        .unwrap();
+        let acceptor = tokio_rustls::TlsAcceptor::from(Arc::new(config));
+        for (tls, taken) in [(Tls::mozilla(), false), (Tls::danger_accept_any(), true)] {
+            let (client, server) = tokio::io::duplex(16 * 1024);
+            let (client, _server) = tokio::join!(
+                tls.handshake("192.0.2.31".into(), client),
+                acceptor.accept(server)
+            );
+            assert_eq!(client.is_ok(), taken);
+        }
     }
 }

@@ -992,6 +992,16 @@ integration items below for users.
   (`crates/ha-integrations/src/shelly/`); left: Gen1 CoIoT/HTTP devices,
   sleeping outbound-WS devices, `update`/remaining entity platforms, BLU
   gateways, zeroconf discovery, and reauth/options flows
+- Google Cast ([#97](https://github.com/adamt94/hars/issues/97)): a CastV2
+  client over TLS, mDNS discovery and known hosts, speaker groups (static and
+  dynamic) and stereo pairs, the config flow, `hars import` compatibility
+  (`version: 1, minor_version: 1`), `media_player` state and controls, and
+  `play_media` (URLs, playlists, `extra`, `cast` app payloads) are
+  done (`crates/ha-integrations/src/cast/`, all 17 player scenarios in
+  `scripts/vectors/cast.py` match); left: the options flow, a flow started by
+  zeroconf, YouTube by video id, media sources and browsing,
+  `cast.show_lovelace_view`, the `media_player` image proxy, signed URLs for
+  hars's own files, and removing one device
 - `input_*` / `template` helpers, `todo`, TTS
 - Synthetic-scale HA vs `hars` benchmark harness
 

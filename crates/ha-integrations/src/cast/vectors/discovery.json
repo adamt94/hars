@@ -1,0 +1,478 @@
+{
+ "query": "0000000000010000000000000b5f676f6f676c6563617374045f746370056c6f63616c00000c0001",
+ "mdns": [
+  {
+   "about": "a TV",
+   "packet": "0000840000000001000000030b5f676f6f676c6563617374045f746370056c6f63616c00000c000100000078000f0c4368726f6d65636173742d31c00cc02e0010800100001194007b2369643d31313131313131313232323233333333343434343535353535353535353530310463643d3003726d3d0576653d30350d6d643d4368726f6d65636173741269633d2f73657475702f69636f6e2e706e670e666e3d537475652d545620e29c930963613d3230313232310473743d300462733d300372733dc02e00218001000000780015000000001f490c6368726f6d65636173742d31c01dc0d600018001000000780004c000021f",
+   "goodbye": "0000840000000001000000030b5f676f6f676c6563617374045f746370056c6f63616c00000c000100000000000f0c4368726f6d65636173742d31c00cc02e0010800100001194007b2369643d31313131313131313232323233333333343434343535353535353535353530310463643d3003726d3d0576653d30350d6d643d4368726f6d65636173741269633d2f73657475702f69636f6e2e706e670e666e3d537475652d545620e29c930963613d3230313232310473743d300462733d300372733dc02e00218001000000780015000000001f490c6368726f6d65636173742d31c01dc0d600018001000000780004c000021f",
+   "service": "Chromecast-1._googlecast._tcp.local.",
+   "server": "chromecast-1.local.",
+   "devices": [
+    {
+     "uuid": "11111111-2222-3333-4444-555555555501",
+     "model": "Chromecast",
+     "name": "Stue-TV ✓",
+     "host": "192.0.2.31",
+     "port": 8009,
+     "cast_type": "cast",
+     "manufacturer": "Google Inc."
+    }
+   ]
+  },
+  {
+   "about": "a speaker in capitals",
+   "packet": "0000840000000001000000030b5f676f6f676c6563617374045f746370056c6f63616c00000c0001000000780009064d696e692d31c00cc02e001080010000119400852769643d31313131313131312d323232322d333333332d343434342d3535353535353535353530320463643d3003726d3d0576653d3035136d643d474f4f474c4520486f6d65204d494e491269633d2f73657475702f69636f6e2e706e670e666e3d537475652d545620e29c930963613d3230313232310473743d300462733d300372733dc02e0021800100000078000f000000001f49066d696e692d31c01dc0da00018001000000780004c000021f",
+   "goodbye": "0000840000000001000000030b5f676f6f676c6563617374045f746370056c6f63616c00000c0001000000000009064d696e692d31c00cc02e001080010000119400852769643d31313131313131312d323232322d333333332d343434342d3535353535353535353530320463643d3003726d3d0576653d3035136d643d474f4f474c4520486f6d65204d494e491269633d2f73657475702f69636f6e2e706e670e666e3d537475652d545620e29c930963613d3230313232310473743d300462733d300372733dc02e0021800100000078000f000000001f49066d696e692d31c01dc0da00018001000000780004c000021f",
+   "service": "Mini-1._googlecast._tcp.local.",
+   "server": "mini-1.local.",
+   "devices": [
+    {
+     "uuid": "11111111-2222-3333-4444-555555555502",
+     "model": "GOOGLE Home MINI",
+     "name": "Stue-TV ✓",
+     "host": "192.0.2.31",
+     "port": 8009,
+     "cast_type": "audio",
+     "manufacturer": "Google Inc."
+    }
+   ]
+  },
+  {
+   "about": "a group",
+   "packet": "0000840000000001000000030b5f676f6f676c6563617374045f746370056c6f63616c00000c000100000078001613476f6f676c652d436173742d47726f75702d31c00cc02e001080010000119400862769643d31313131313131312d323232322d333333332d343434342d3535353535353535353530330463643d3003726d3d0576653d3035146d643d476f6f676c6520436173742047726f75701269633d2f73657475702f69636f6e2e706e670e666e3d537475652d545620e29c930963613d3230313232310473743d300462733d300372733dc02e0021800100000078001c000000007dbb13676f6f676c652d636173742d67726f75702d31c01dc0e800018001000000780004c000021f",
+   "goodbye": "0000840000000001000000030b5f676f6f676c6563617374045f746370056c6f63616c00000c000100000000001613476f6f676c652d436173742d47726f75702d31c00cc02e001080010000119400862769643d31313131313131312d323232322d333333332d343434342d3535353535353535353530330463643d3003726d3d0576653d3035146d643d476f6f676c6520436173742047726f75701269633d2f73657475702f69636f6e2e706e670e666e3d537475652d545620e29c930963613d3230313232310473743d300462733d300372733dc02e0021800100000078001c000000007dbb13676f6f676c652d636173742d67726f75702d31c01dc0e800018001000000780004c000021f",
+   "service": "Google-Cast-Group-1._googlecast._tcp.local.",
+   "server": "google-cast-group-1.local.",
+   "devices": [
+    {
+     "uuid": "11111111-2222-3333-4444-555555555503",
+     "model": "Google Cast Group",
+     "name": "Stue-TV ✓",
+     "host": "192.0.2.31",
+     "port": 32187,
+     "cast_type": "group",
+     "manufacturer": "Google Inc."
+    }
+   ]
+  },
+  {
+   "about": "a model that isn't known",
+   "packet": "0000840000000001000000030b5f676f6f676c6563617374045f746370056c6f63616c00000c000100000078000d0a536f756e646261722d31c00cc02e0010800100001194007e2369643d31313131313131313232323233333333343434343535353535353535353530310463643d3003726d3d0576653d3035106d643d536f6d6520536f756e646261721269633d2f73657475702f69636f6e2e706e670e666e3d537475652d545620e29c930963613d3230313232310473743d300462733d300372733dc02e00218001000000780013000000001f490a736f756e646261722d31c01dc0d700018001000000780004c000021f",
+   "goodbye": "0000840000000001000000030b5f676f6f676c6563617374045f746370056c6f63616c00000c000100000000000d0a536f756e646261722d31c00cc02e0010800100001194007e2369643d31313131313131313232323233333333343434343535353535353535353530310463643d3003726d3d0576653d3035106d643d536f6d6520536f756e646261721269633d2f73657475702f69636f6e2e706e670e666e3d537475652d545620e29c930963613d3230313232310473743d300462733d300372733dc02e00218001000000780013000000001f490a736f756e646261722d31c01dc0d700018001000000780004c000021f",
+   "service": "Soundbar-1._googlecast._tcp.local.",
+   "server": "soundbar-1.local.",
+   "devices": [
+    {
+     "uuid": "11111111-2222-3333-4444-555555555501",
+     "model": "Some Soundbar",
+     "name": "Stue-TV ✓",
+     "host": "192.0.2.31",
+     "port": 8009,
+     "cast_type": null,
+     "manufacturer": null
+    }
+   ]
+  },
+  {
+   "about": "no model",
+   "packet": "0000840000000001000000030b5f676f6f676c6563617374045f746370056c6f63616c00000c000100000078000b084e6f2d4d6f64656cc00cc02e0010800100001194006d2369643d31313131313131313232323233333333343434343535353535353535353530310463643d3003726d3d0576653d30351269633d2f73657475702f69636f6e2e706e670e666e3d537475652d545620e29c930963613d3230313232310473743d300462733d300372733dc02e00218001000000780011000000001f49086e6f2d6d6f64656cc01dc0c400018001000000780004c000021f",
+   "goodbye": "0000840000000001000000030b5f676f6f676c6563617374045f746370056c6f63616c00000c000100000000000b084e6f2d4d6f64656cc00cc02e0010800100001194006d2369643d31313131313131313232323233333333343434343535353535353535353530310463643d3003726d3d0576653d30351269633d2f73657475702f69636f6e2e706e670e666e3d537475652d545620e29c930963613d3230313232310473743d300462733d300372733dc02e00218001000000780011000000001f49086e6f2d6d6f64656cc01dc0c400018001000000780004c000021f",
+   "service": "No-Model._googlecast._tcp.local.",
+   "server": "no-model.local.",
+   "devices": [
+    {
+     "uuid": "11111111-2222-3333-4444-555555555501",
+     "model": "Unknown model name",
+     "name": "Stue-TV ✓",
+     "host": "192.0.2.31",
+     "port": 8009,
+     "cast_type": null,
+     "manufacturer": null
+    }
+   ]
+  },
+  {
+   "about": "no name",
+   "packet": "0000840000000001000000030b5f676f6f676c6563617374045f746370056c6f63616c00000c000100000078000a074e6f2d4e616d65c00cc02e0010800100001194006c2369643d31313131313131313232323233333333343434343535353535353535353530310463643d3003726d3d0576653d30350d6d643d4368726f6d65636173741269633d2f73657475702f69636f6e2e706e670963613d3230313232310473743d300462733d300372733dc02e00218001000000780010000000001f49076e6f2d6e616d65c01dc0c200018001000000780004c000021f",
+   "goodbye": "0000840000000001000000030b5f676f6f676c6563617374045f746370056c6f63616c00000c000100000000000a074e6f2d4e616d65c00cc02e0010800100001194006c2369643d31313131313131313232323233333333343434343535353535353535353530310463643d3003726d3d0576653d30350d6d643d4368726f6d65636173741269633d2f73657475702f69636f6e2e706e670963613d3230313232310473743d300462733d300372733dc02e00218001000000780010000000001f49076e6f2d6e616d65c01dc0c200018001000000780004c000021f",
+   "service": "No-Name._googlecast._tcp.local.",
+   "server": "no-name.local.",
+   "devices": [
+    {
+     "uuid": "11111111-2222-3333-4444-555555555501",
+     "model": "Chromecast",
+     "name": null,
+     "host": "192.0.2.31",
+     "port": 8009,
+     "cast_type": "cast",
+     "manufacturer": "Google Inc."
+    }
+   ]
+  },
+  {
+   "about": "no id",
+   "packet": "0000840000000001000000030b5f676f6f676c6563617374045f746370056c6f63616c00000c0001000000780008054e6f2d4964c00cc02e001080010000119400570463643d3003726d3d0576653d30350d6d643d4368726f6d65636173741269633d2f73657475702f69636f6e2e706e670e666e3d537475652d545620e29c930963613d3230313232310473743d300462733d300372733dc02e0021800100000078000e000000001f49056e6f2d6964c01dc0ab00018001000000780004c000021f",
+   "goodbye": "0000840000000001000000030b5f676f6f676c6563617374045f746370056c6f63616c00000c0001000000000008054e6f2d4964c00cc02e001080010000119400570463643d3003726d3d0576653d30350d6d643d4368726f6d65636173741269633d2f73657475702f69636f6e2e706e670e666e3d537475652d545620e29c930963613d3230313232310473743d300462733d300372733dc02e0021800100000078000e000000001f49056e6f2d6964c01dc0ab00018001000000780004c000021f",
+   "service": "No-Id._googlecast._tcp.local.",
+   "server": "no-id.local.",
+   "devices": []
+  },
+  {
+   "about": "a bad id",
+   "packet": "0000840000000001000000030b5f676f6f676c6563617374045f746370056c6f63616c00000c0001000000780009064261642d4964c00cc02e001080010000119400650d69643d6e6f742d612d757569640463643d3003726d3d0576653d30350d6d643d4368726f6d65636173741269633d2f73657475702f69636f6e2e706e670e666e3d537475652d545620e29c930963613d3230313232310473743d300462733d300372733dc02e0021800100000078000f000000001f49066261642d6964c01dc0ba00018001000000780004c000021f",
+   "goodbye": "0000840000000001000000030b5f676f6f676c6563617374045f746370056c6f63616c00000c0001000000000009064261642d4964c00cc02e001080010000119400650d69643d6e6f742d612d757569640463643d3003726d3d0576653d30350d6d643d4368726f6d65636173741269633d2f73657475702f69636f6e2e706e670e666e3d537475652d545620e29c930963613d3230313232310473743d300462733d300372733dc02e0021800100000078000f000000001f49066261642d6964c01dc0ba00018001000000780004c000021f",
+   "service": "Bad-Id._googlecast._tcp.local.",
+   "server": "bad-id.local.",
+   "devices": []
+  }
+ ],
+ "eureka": {
+  "cast_types": {
+   "chromecast audio": [
+    "audio",
+    "Google Inc."
+   ],
+   "chromecast": [
+    "cast",
+    "Google Inc."
+   ],
+   "chromecast hd": [
+    "cast",
+    "Google Inc."
+   ],
+   "chromecast ultra": [
+    "cast",
+    "Google Inc."
+   ],
+   "eureka dongle": [
+    "cast",
+    "Google Inc."
+   ],
+   "google cast group": [
+    "group",
+    "Google Inc."
+   ],
+   "google home mini": [
+    "audio",
+    "Google Inc."
+   ],
+   "google home": [
+    "audio",
+    "Google Inc."
+   ],
+   "google nest hub max": [
+    "cast",
+    "Google Inc."
+   ],
+   "google nest hub": [
+    "cast",
+    "Google Inc."
+   ],
+   "google nest mini": [
+    "audio",
+    "Google Inc."
+   ],
+   "nest audio": [
+    "audio",
+    "Google Inc."
+   ],
+   "nest wifi point": [
+    "audio",
+    "Google Inc."
+   ],
+   "bravia 4k vh2": [
+    "cast",
+    "Sony"
+   ],
+   "bravia 4k vh21": [
+    "cast",
+    "Sony"
+   ],
+   "bose smart ultra soundbar": [
+    "audio",
+    "Bose"
+   ],
+   "c4a": [
+    "audio",
+    "Sony"
+   ],
+   "jbl link 10": [
+    "audio",
+    "JBL"
+   ],
+   "jbl link 20": [
+    "audio",
+    "JBL"
+   ],
+   "jbl link 300": [
+    "audio",
+    "JBL"
+   ],
+   "jbl link 500": [
+    "audio",
+    "JBL"
+   ],
+   "jbl link portable": [
+    "audio",
+    "HARMAN International Industries"
+   ],
+   "lenovocd-24502f": [
+    "audio",
+    "LENOVO"
+   ],
+   "lenovo smart display 7": [
+    "cast",
+    "LENOVO"
+   ],
+   "lenovo smart display 10": [
+    "cast",
+    "LENOVO"
+   ],
+   "lg wk7 thinq speaker": [
+    "audio",
+    "LG"
+   ],
+   "marshall stanmore ii": [
+    "audio",
+    "Marshall"
+   ],
+   "mitv-mssp2": [
+    "cast",
+    "Xiaomi"
+   ],
+   "pioneer vsx-831": [
+    "audio",
+    "Pioneer"
+   ],
+   "pioneer vsx-1131": [
+    "audio",
+    "Pioneer"
+   ],
+   "pioneer vsx-lx305": [
+    "audio",
+    "Pioneer"
+   ],
+   "shield android tv": [
+    "cast",
+    "NVIDIA"
+   ],
+   "smart soundbar 10": [
+    "audio",
+    "Canton Elektronik GmbH + Co. KG"
+   ],
+   "stream tv": [
+    "cast",
+    "wnc"
+   ],
+   "svs pro soundbase": [
+    "audio",
+    "SVS"
+   ],
+   "tpm191e": [
+    "cast",
+    "Philips"
+   ],
+   "v705-h3": [
+    "cast",
+    "Vizio"
+   ],
+   "d24f-j09": [
+    "cast",
+    "Vizio"
+   ]
+  },
+  "device": [
+   {
+    "body": {
+     "device_info": {
+      "capabilities": {
+       "display_supported": false,
+       "multizone_supported": true
+      },
+      "manufacturer": "Some maker",
+      "model_name": "Some speaker",
+      "name": "Den",
+      "ssdp_udn": "11111111222233334444555555555502"
+     },
+     "name": "Den"
+    },
+    "cast_type": "audio",
+    "manufacturer": "Some maker",
+    "status": {
+     "name": "Den",
+     "model": "Some speaker",
+     "manufacturer": "Some maker",
+     "uuid": "11111111-2222-3333-4444-555555555502",
+     "cast_type": "audio",
+     "multizone_supported": true
+    }
+   },
+   {
+    "body": {
+     "device_info": {
+      "ssdp_udn": "11111111-2222-3333-4444-555555555502"
+     },
+     "name": "Named outside"
+    },
+    "cast_type": "cast",
+    "manufacturer": "Unknown manufacturer",
+    "status": {
+     "name": "Named outside",
+     "model": "Unknown model name",
+     "manufacturer": "Unknown manufacturer",
+     "uuid": "11111111-2222-3333-4444-555555555502",
+     "cast_type": "cast",
+     "multizone_supported": true
+    }
+   },
+   {
+    "body": {
+     "device_info": {
+      "capabilities": {},
+      "ssdp_udn": "11111111222233334444555555555502"
+     }
+    },
+    "cast_type": "cast",
+    "manufacturer": "Unknown manufacturer",
+    "status": {
+     "name": "Unknown Chromecast",
+     "model": "Unknown model name",
+     "manufacturer": "Unknown manufacturer",
+     "uuid": "11111111-2222-3333-4444-555555555502",
+     "cast_type": "cast",
+     "multizone_supported": true
+    }
+   },
+   {
+    "body": {
+     "ssdp_udn": "11111111222233334444555555555502",
+     "name": "Old"
+    },
+    "cast_type": "cast",
+    "manufacturer": "Unknown manufacturer",
+    "status": {
+     "name": "Old",
+     "model": "Unknown model name",
+     "manufacturer": "Unknown manufacturer",
+     "uuid": "11111111-2222-3333-4444-555555555502",
+     "cast_type": "cast",
+     "multizone_supported": false
+    }
+   },
+   {
+    "body": {
+     "name": "No id"
+    },
+    "cast_type": "cast",
+    "manufacturer": "Unknown manufacturer",
+    "status": {
+     "name": "No id",
+     "model": "Unknown model name",
+     "manufacturer": "Unknown manufacturer",
+     "uuid": null,
+     "cast_type": "cast",
+     "multizone_supported": false
+    }
+   },
+   {
+    "body": {},
+    "cast_type": "cast",
+    "manufacturer": "Unknown manufacturer",
+    "status": {
+     "name": "Unknown Chromecast",
+     "model": "Unknown model name",
+     "manufacturer": "Unknown manufacturer",
+     "uuid": null,
+     "cast_type": "cast",
+     "multizone_supported": false
+    }
+   },
+   {
+    "body": null,
+    "cast_type": "cast",
+    "manufacturer": "Unknown manufacturer",
+    "status": null
+   }
+  ],
+  "multizone": [
+   {
+    "body": {
+     "multizone": {
+      "dynamic_groups": [
+       {
+        "name": "Dyn",
+        "uuid": "11111111222233334444555555555504"
+       }
+      ],
+      "groups": [
+       {
+        "name": "Mine",
+        "uuid": "11111111-2222-3333-4444-555555555503",
+        "elected_leader": "self",
+        "cast_port": 32187
+       },
+       {
+        "name": "Theirs",
+        "uuid": "11111111-2222-3333-4444-555555555501",
+        "elected_leader": "192.0.2.44:8009"
+       },
+       {
+        "elected_leader": "self"
+       }
+      ]
+     }
+    },
+    "status": {
+     "dynamic_groups": [
+      {
+       "name": "Dyn",
+       "uuid": "11111111-2222-3333-4444-555555555504",
+       "host": null,
+       "port": null
+      }
+     ],
+     "groups": [
+      {
+       "name": "Mine",
+       "uuid": "11111111-2222-3333-4444-555555555503",
+       "host": "127.0.0.1",
+       "port": 32187
+      },
+      {
+       "name": "Theirs",
+       "uuid": "11111111-2222-3333-4444-555555555501",
+       "host": "192.0.2.44",
+       "port": null
+      },
+      {
+       "name": "Unknown group name",
+       "uuid": null,
+       "host": null,
+       "port": null
+      }
+     ]
+    }
+   },
+   {
+    "body": {
+     "multizone": {}
+    },
+    "status": {
+     "dynamic_groups": [],
+     "groups": []
+    }
+   },
+   {
+    "body": {},
+    "status": {
+     "dynamic_groups": [],
+     "groups": []
+    }
+   },
+   {
+    "body": null,
+    "status": null
+   }
+  ]
+ }
+}

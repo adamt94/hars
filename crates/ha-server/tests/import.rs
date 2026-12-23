@@ -3829,6 +3829,52 @@ fn mqtt_entries_of_every_version_2026_6_1_writes_import() {
     }
 }
 
+/// A `cast` entry as HA 2026.6.1 writes it (made by a flow, or by its
+/// discovery) imports as supported, its data kept; a newer version is
+/// refused.
+#[test]
+fn cast_entry_imports_and_refuses_newer_version() {
+    let data = json!({"ignore_cec": ["Living*"], "known_hosts": ["192.0.2.31"],
+                      "uuid": ["11111111-2222-3333-4444-555555555501"]});
+    let import = |version: u64, minor: u64| {
+        let src = temp(&format!("cast-{version}.{minor}"));
+        let dest = temp(&format!("cast-{version}.{minor}-dest"));
+        release("2026.6.1", &src, &[]);
+        edit_store(&src, "core.config_entries", |s| {
+            s["data"]["entries"].as_array_mut().unwrap().push(json!({
+                "created_at": "2026-06-01T00:00:00.000000+00:00", "data": data,
+                "disabled_by": null, "discovery_keys": {}, "domain": "cast",
+                "entry_id": "01J00000000000000000000CAST", "minor_version": minor,
+                "modified_at": "2026-06-01T00:00:00.000000+00:00", "options": {},
+                "pref_disable_new_entities": false, "pref_disable_polling": false,
+                "source": "zeroconf", "subentries": [], "title": "Google Cast",
+                "unique_id": null, "version": version
+            }));
+        });
+        let out = hars(&dest, &["import", src.to_str().unwrap()]);
+        (dest, out)
+    };
+    let (dest, out) = import(1, 1);
+    assert!(out.status.success(), "{out:?}");
+    let is_cast = |e: &&Value| e["domain"] == "cast";
+    let report = read_json(&dest.join("import-report.json"));
+    let entries = report["config_entries"].as_array().unwrap();
+    assert_eq!(entries.iter().find(is_cast).unwrap()["supported"], true);
+    let store = read_json(&dest.join(".storage/core.config_entries"));
+    let entries = store["data"]["entries"].as_array().unwrap();
+    assert_eq!(entries.iter().find(is_cast).unwrap()["data"], data);
+
+    for (version, minor) in [(2, 1), (1, 2)] {
+        let (_, out) = import(version, minor);
+        assert!(!out.status.success(), "{version}.{minor} was taken");
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            stderr.contains("the cast integration's config entry"),
+            "{version}.{minor}: {stderr}"
+        );
+    }
+}
+
 /// An `esphome` entry at version 1.1 (as HA 2026.6.1 writes it) imports as
 /// supported; a newer major or minor version is refused.
 #[test]

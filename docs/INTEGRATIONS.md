@@ -21,6 +21,7 @@ using it.
 | Integration | Domain | Connection | Add it by |
 |---|---|---|---|
 | [ESPHome](#esphome) | `esphome` | Local, pushed over TCP (plaintext or Noise) | The UI, or import |
+| [Google Cast](#google-cast) | `cast` | Local, found by mDNS, pushed over TLS | The UI, or import |
 | [Philips Hue](#philips-hue) | `hue` | Local, pushed by the bridge | The UI, or import |
 | [TP-Link Smart Home](#tp-link-smart-home) | `tplink` | Local, polled every 5 s | The UI with the `tplink` build feature |
 | [LIFX](#lifx) | `lifx` | Local, polled every 10 s | The UI, or import |
@@ -44,7 +45,7 @@ An integration reaches hars in one of four ways:
 
 - **The UI.** Open **Settings > Devices & services**, choose **Add
   integration**, and pick the integration. Today the list holds ESPHome,
-  Philips Hue, LIFX, Matter, MQTT, Shelly and SwitchBot Cloud. Builds with the `tplink` feature also offer TP-Link Smart Home. hars checks what you type before it saves
+  Google Cast, Philips Hue, LIFX, Matter, MQTT, Shelly and SwitchBot Cloud. Builds with the `tplink` feature also offer TP-Link Smart Home. hars checks what you type before it saves
   anything, starts the integration at once, and shows the devices that it
   found. In that last step you can give each device an area, or make a new
   area there, and give it a name. A device that you
@@ -354,6 +355,56 @@ Not yet: Gen1 CoIoT / HTTP devices, battery-powered sleeping Gen2/3/4 devices
 with outbound WebSocket wakeups, `update`/`climate`/`number`/`select`/`text`/
 `valve` platforms, BLU/BTHome gateways, zeroconf discovery, and reauth/options
 flows.
+
+### Google Cast
+
+hars finds Chromecasts, Google Home and Nest speakers and displays, speaker
+groups, and TVs with Google Cast on your network, and keeps one TLS connection
+open to each. Devices push what they play. Nothing is polled except the
+addresses you list yourself.
+
+**Adding it.** In **Settings > Devices & services > Add integration**, pick
+**Google Cast** and confirm. One entry covers every device: they appear within
+seconds, and so does one you plug in later. Finding devices uses mDNS
+(multicast to `224.0.0.251`), so hars must be on the same network segment as
+the devices, and in Docker needs `--network host`, as the installer uses on
+Linux. The Docker install on macOS and Windows can't find devices this way.
+Import brings `cast` entries with their known hosts, allowed UUIDs and ignored
+CEC settings.
+
+If mDNS doesn't reach a device, type its address under *Known hosts* when you
+add the integration. hars asks each known host directly, at start and every
+30 s. Changing the list later means adding the integration again, because
+hars has no options form yet.
+
+- **Media player:** what is playing (title, artist, album, series, artwork,
+  position), the app that plays it, volume, mute, on and off, play, pause,
+  stop, next, previous and seek. The device decides which of these it offers
+  at any moment, and so do the entity's features.
+- **Speaker groups:** a player for the group. A speaker in a group that is
+  playing shows the group's media, and its controls act on the group.
+- **`media_player.play_media`:** a sound, video or image file by URL, `.m3u`
+  and `.pls` radio links, `extra` options (a title and artwork in
+  `metadata`, subtitles, `enqueue`), and the
+  `cast` media type (an app by id, or a named app such as `supla`,
+  `bbciplayer` or `bbcsounds`). Files that hars serves itself work with a
+  path such as `/local/doorbell.mp3`.
+
+A link to hars itself must be one the device can open. Set the internal URL
+to an `http://` address with an IP in **Settings > System > Network**: most
+devices ignore your network's own names.
+
+Not yet:
+
+- Changing the known hosts, allowed UUIDs and ignored CEC devices of an entry
+  in the UI.
+- YouTube by video id, media sources (`media-source://…`, so text-to-speech
+  too) and browsing media.
+- `cast.show_lovelace_view`, which shows a dashboard on a display.
+- Artwork through hars: the dashboard loads it from its original address, so
+  artwork that a device only offers over plain HTTP may not show on an HTTPS
+  page.
+- Removing one device from its page. Remove the whole entry instead.
 
 ### Tuya
 
@@ -682,6 +733,7 @@ New integrations and features:
 |---|---|
 | MQTT, what remains | Other discovery types, remaining climate controls, vacuum area cleaning, discovered device triggers, additional trigger encodings, custom CA uploads in the UI, client certificates, changing the broker's settings from the UI |
 | ESPHome, what remains | `media_player` and other entity types; user-defined services/events; Bluetooth proxy; Assist; reauth/reconfigure |
+| Google Cast, what remains | Options in the UI, media browsing and media sources, YouTube by video id, `cast.show_lovelace_view`, artwork through hars |
 | Shelly, what remains | Gen1 CoIoT/HTTP devices, sleeping outbound-WS devices, `update`/additional platforms, BLU gateways, zeroconf discovery, reauth/options |
 | Helpers (`input_*`, `template`) | Toggles, numbers, and template entities |
 | To-do lists (`todo`) | Shopping and to-do lists |

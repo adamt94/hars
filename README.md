@@ -19,7 +19,7 @@ to choose a message based on a sensor reading. Use `if`, `then` and optional
 
 ### Integrations
 
-- Add **ESPHome, Philips Hue, LIFX, Matter, MQTT, Shelly (Gen2/3/4) and SwitchBot Cloud** in Settings.
+- Add **ESPHome, Google Cast, Philips Hue, LIFX, Matter, MQTT, Shelly (Gen2/3/4) and SwitchBot Cloud** in Settings.
 - Add MQTT brokers with verified TLS in Settings or import a broker with a custom CA certificate.
 - Set an MQTT thermostat's mode, power, temperature and fan speed, and see its current temperature and activity.
 - Control MQTT lights that use the default, JSON or template schema, including brightness, colour, colour temperature and effects.
@@ -31,6 +31,7 @@ to choose a message based on a sensor reading. Use `if`, `then` and optional
 - Use MQTT buttons and scenes, choose a device mode with a select, or set a number from a dashboard or automation.
 - Read JSON sensor messages in automation templates with `from_json` and set a fallback for invalid messages.
 - Group YAML automation steps with `sequence` to run them in order or disable the whole group.
+- See what your Chromecasts, Google Home speakers and Android TVs are playing, control playback and volume, and play a sound file, radio station or playlist on them from an automation.
 - Import supported **Tuya** devices from Home Assistant.
 - Get local weather, sunrise and sunset times, and see who’s home.
 - Format dates in reminders with `{{ now().day | ordinal }}` for days like “1st” and “23rd”.

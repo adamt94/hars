@@ -19,9 +19,9 @@ Home Assistant Core 2026.6.1
   Apache License 2.0. Copyright Home Assistant Core authors.
   hars reproduces the behaviour, storage formats, HTTP and WebSocket API,
   and service schemas of Home Assistant's core and of these components:
-  api, auth, automation, brands, button, climate, config, esphome, frontend,
-  history, hue, humidifier, lifx, light, logbook, lovelace, met, mobile_app,
-  mqtt, notify,
+  api, auth, automation, brands, button, cast, climate, config, esphome, frontend,
+  history, hue, humidifier, lifx, light, logbook, lovelace, media_player, met,
+  mobile_app, mqtt, notify,
   onboarding, person, recorder, scene, shelly, sun, switch, switchbot_cloud,
   system_log, tuya, weather, websocket_api, and zone. The translations, icons, manifests, and
   the country, currency, language, unit, and light-profile tables that hars
@@ -88,6 +88,13 @@ aioshelly 13.26.1
   The Gen2/Gen3/Gen4 Shelly HTTP `/shelly` probe, WebSocket JSON-RPC client,
   SHA-256 Digest auth, model table, and firmware version checks in
   crates/ha-integrations/src/shelly are a port.
+
+PyChromecast 14.0.10
+  https://github.com/home-assistant-libs/pychromecast
+  MIT License. Copyright (c) 2013 Paulus Schoutsen.
+  The CastV2 messages, receiver, media and multizone status handling, app
+  launches, discovery records and table of models in
+  crates/ha-integrations/src/cast are a port.
 
 Eclipse Paho MQTT Python Client 2.1.0
   https://github.com/eclipse-paho/paho.mqtt.python
