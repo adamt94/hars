@@ -1083,14 +1083,16 @@ impl PendingPolls {
     }
 
     /// Expire timed-out diagnostic polls, cover polls, and foreground commands.
-    /// Returns `(command_timed_out, covers_changed)`.
+    /// Individual foreground command timeouts fail only that caller's request
+    /// without tearing down a healthy WebSocket session (matching `aioshelly`
+    /// and HA). Returns `covers_changed`.
     fn expire(
         &mut self,
         cfg: &Config,
         status: &Map<String, Value>,
         entities: &DeviceEntities,
         next_poll: &mut Instant,
-    ) -> (bool, bool) {
+    ) -> bool {
         let now = Instant::now();
         let mut diagnostic_expired = false;
         if self.diagnostic.as_ref().is_some_and(|p| now >= p.deadline) {
@@ -1133,26 +1135,31 @@ impl PendingPolls {
             }
         });
 
-        let mut command_timed_out = false;
-        self.commands.retain(|cmd| {
-            if now >= cmd.deadline {
+        let mut i = 0;
+        while i < self.commands.len() {
+            if now >= self.commands[i].deadline {
+                let mut cmd = self.commands.swap_remove(i);
                 tracing::debug!("shelly {}: RPC {} timed out", cfg.title, cmd.method);
-                command_timed_out = true;
-                false
+                if let Some(tx) = cmd.reply.take() {
+                    let _ = tx.send(Err(RpcCmdError::Communication));
+                }
             } else {
-                true
+                i += 1;
             }
-        });
-        self.command_retries.retain(|cr| {
-            if now >= cr.deadline {
+        }
+        let mut j = 0;
+        while j < self.command_retries.len() {
+            if now >= self.command_retries[j].deadline {
+                let mut cr = self.command_retries.swap_remove(j);
                 tracing::debug!("shelly {}: RPC {} timed out", cfg.title, cr.method);
-                command_timed_out = true;
-                false
+                if let Some(tx) = cr.reply.take() {
+                    let _ = tx.send(Err(RpcCmdError::Communication));
+                }
             } else {
-                true
+                j += 1;
             }
-        });
-        (command_timed_out, covers_changed)
+        }
+        covers_changed
     }
 }
 
@@ -1369,9 +1376,10 @@ fn handle_command_response(
         }
         ResponseAction::RetryAuth => {
             if Instant::now() >= cmd.deadline {
-                return Err(RpcError::Timeout {
-                    method: std::mem::take(&mut cmd.method),
-                });
+                if let Some(tx) = cmd.reply.take() {
+                    let _ = tx.send(Err(RpcCmdError::Communication));
+                }
+                return Ok(None);
             }
             Ok(Some(CommandAuthRetry {
                 entity_id: cmd.entity_id.clone(),
@@ -1534,6 +1542,15 @@ impl rpc::InterleavedHandler for ReloadHandler<'_> {
     }
 }
 
+/// Compute the keepalive pong deadline matching `aiohttp`'s
+/// `ceil(loop.time() + heartbeat / 2.0)` rounding up to the next whole second
+/// relative to the session start (`27.5 s..=28.5 s`).
+fn ceil_pong_deadline(session_start: Instant, now: Instant) -> Instant {
+    let target = now.saturating_duration_since(session_start) + WS_PONG_TIMEOUT;
+    let secs = target.as_secs() + u64::from(target.subsec_nanos() > 0);
+    session_start + Duration::from_secs(secs)
+}
+
 /// Drive one live WebSocket session until disconnect or fatal auth failure.
 /// Returns `true` if the device rejected authentication.
 async fn run_session(
@@ -1544,7 +1561,8 @@ async fn run_session(
     entities: &mut DeviceEntities,
     cmd_rx: &mut mpsc::Receiver<RpcCommand>,
 ) -> bool {
-    let mut next_ping = Instant::now() + WS_HEARTBEAT;
+    let session_start = Instant::now();
+    let mut next_ping = session_start + WS_HEARTBEAT;
     let mut pong_deadline: Option<Instant> = None;
     let mut reload_deadline: Option<Instant> = None;
     let mut poll_enabled = !cfg.pref_disable_polling && entities.has_polling_sensors();
@@ -1564,11 +1582,7 @@ async fn run_session(
 
     loop {
         // Expire any pending poll, command, or queued retry whose original deadline elapsed.
-        let (cmd_timed_out, covers_expired) = pending.expire(cfg, status, entities, &mut next_poll);
-        if cmd_timed_out {
-            return false;
-        }
-        if covers_expired {
+        if pending.expire(cfg, status, entities, &mut next_poll) {
             cover_schedule_dirty = true;
         }
 
@@ -1646,10 +1660,16 @@ async fn run_session(
         // that the target entity and required feature are still eligible.
         while let Some(mut retry) = pending.command_retries.pop() {
             let Some(remaining) = retry.deadline.checked_duration_since(Instant::now()) else {
-                return false;
+                if let Some(tx) = retry.reply.take() {
+                    let _ = tx.send(Err(RpcCmdError::Communication));
+                }
+                continue;
             };
             if remaining.is_zero() {
-                return false;
+                if let Some(tx) = retry.reply.take() {
+                    let _ = tx.send(Err(RpcCmdError::Communication));
+                }
+                continue;
             }
             if !entities.can_dispatch_action(
                 &retry.entity_id,
@@ -1730,7 +1750,7 @@ async fn run_session(
         tokio::select! {
             ev = client.next_event() => {
                 match ev {
-                    Ok(WsEvent::Pong) => {
+                    Ok(WsEvent::Activity) => {
                         pong_deadline = None;
                         next_ping = Instant::now() + WS_HEARTBEAT;
                     }
@@ -1759,12 +1779,7 @@ async fn run_session(
                     Ok(WsEvent::Response(frame)) => {
                         pong_deadline = None;
                         next_ping = Instant::now() + WS_HEARTBEAT;
-                        let (cmd_timed_out, covers_expired) =
-                            pending.expire(cfg, status, entities, &mut next_poll);
-                        if cmd_timed_out {
-                            return false;
-                        }
-                        if covers_expired {
+                        if pending.expire(cfg, status, entities, &mut next_poll) {
                             cover_schedule_dirty = true;
                         }
                         let Some(frame_id) = frame.get("id").and_then(Value::as_u64) else {
@@ -1938,7 +1953,7 @@ async fn run_session(
                     tracing::debug!("shelly {}: keepalive ping failed", cfg.title);
                     return false;
                 }
-                pong_deadline = Some(Instant::now() + WS_PONG_TIMEOUT);
+                pong_deadline = Some(ceil_pong_deadline(session_start, Instant::now()));
             }
             () = tokio::time::sleep_until(pong_at), if awaiting_pong => {
                 tracing::debug!("shelly {}: keepalive pong timed out", cfg.title);
@@ -1962,12 +1977,7 @@ async fn run_session(
                 }
             }
             () = tokio::time::sleep_until(pending_timeout_at), if has_pending_deadline => {
-                let (cmd_timed_out, covers_expired) =
-                    pending.expire(cfg, status, entities, &mut next_poll);
-                if cmd_timed_out {
-                    return false;
-                }
-                if covers_expired {
+                if pending.expire(cfg, status, entities, &mut next_poll) {
                     cover_schedule_dirty = true;
                 }
             }

@@ -480,7 +480,10 @@ pub enum Notification {
 pub enum WsEvent {
     Notification(Notification),
     Response(Map<String, Value>),
-    Pong,
+    /// Any valid peer frame that does not carry a known notification or RPC
+    /// response (Ping, Pong, non-JSON/binary frame, or unrecognized method),
+    /// surfaced so the session resets its keepalive timer just like `aiohttp`.
+    Activity,
 }
 
 /// Decoded result of an RPC response frame (used for pipelined requests such as
@@ -927,7 +930,7 @@ impl WsRpc {
             *pong_deadline = None;
             *next_ping = Instant::now() + WS_HEARTBEAT;
             match raw {
-                RawFrame::Pong | RawFrame::Ping => {}
+                RawFrame::Activity => {}
                 RawFrame::Json(obj) => match self.classify_frame(obj) {
                     Ok(notif) => handler.on_notification(notif)?,
                     Err(frame) => {
@@ -967,20 +970,21 @@ impl WsRpc {
     }
 
     /// Receive the next push notification, pipelined RPC response, or peer
-    /// liveness control frame.
+    /// liveness activity frame (resetting heartbeat on any valid peer frame,
+    /// matching `aiohttp`).
     pub async fn next_event(&mut self) -> Result<WsEvent, RpcError> {
-        loop {
-            match self.read_raw().await? {
-                RawFrame::Pong | RawFrame::Ping => return Ok(WsEvent::Pong),
-                RawFrame::Json(obj) => match self.classify_frame(obj) {
-                    Ok(notif) => return Ok(WsEvent::Notification(notif)),
-                    Err(frame) => {
-                        if frame.contains_key("result") || frame.contains_key("error") {
-                            return Ok(WsEvent::Response(frame));
-                        }
+        match self.read_raw().await? {
+            RawFrame::Activity => Ok(WsEvent::Activity),
+            RawFrame::Json(obj) => match self.classify_frame(obj) {
+                Ok(notif) => Ok(WsEvent::Notification(notif)),
+                Err(frame) => {
+                    if frame.contains_key("result") || frame.contains_key("error") {
+                        Ok(WsEvent::Response(frame))
+                    } else {
+                        Ok(WsEvent::Activity)
                     }
-                },
-            }
+                }
+            },
         }
     }
 
@@ -1034,36 +1038,32 @@ impl WsRpc {
     }
 
     async fn read_raw(&mut self) -> Result<RawFrame, RpcError> {
-        loop {
-            match self.ws.next().await {
-                Some(Ok(Message::Text(text))) => {
-                    if let Ok(Value::Object(obj)) = serde_json::from_str::<Value>(&text) {
-                        return Ok(RawFrame::Json(obj));
-                    }
-                    tracing::debug!("shelly: ignoring non-object WS JSON frame");
+        match self.ws.next().await {
+            Some(Ok(Message::Text(text))) => {
+                if let Ok(Value::Object(obj)) = serde_json::from_str::<Value>(&text) {
+                    return Ok(RawFrame::Json(obj));
                 }
-                Some(Ok(Message::Ping(_))) => {
-                    timeout(DEVICE_IO_TIMEOUT, self.ws.flush())
-                        .await
-                        .map_err(|_| RpcError::Connect("pong flush timed out".into()))?
-                        .map_err(|e| RpcError::Connect(e.to_string()))?;
-                    return Ok(RawFrame::Ping);
-                }
-                Some(Ok(Message::Pong(_))) => return Ok(RawFrame::Pong),
-                Some(Ok(Message::Close(_))) | None => {
-                    return Err(RpcError::Connect("websocket closed".into()));
-                }
-                Some(Err(e)) => return Err(RpcError::Connect(e.to_string())),
-                Some(Ok(_)) => {}
+                tracing::debug!("shelly: ignoring non-object WS JSON frame");
+                Ok(RawFrame::Activity)
             }
+            Some(Ok(Message::Ping(_))) => {
+                timeout(DEVICE_IO_TIMEOUT, self.ws.flush())
+                    .await
+                    .map_err(|_| RpcError::Connect("pong flush timed out".into()))?
+                    .map_err(|e| RpcError::Connect(e.to_string()))?;
+                Ok(RawFrame::Activity)
+            }
+            Some(Ok(Message::Pong(_))) => Ok(RawFrame::Activity),
+            Some(Ok(Message::Close(_))) | None => Err(RpcError::Connect("websocket closed".into())),
+            Some(Err(e)) => Err(RpcError::Connect(e.to_string())),
+            Some(Ok(_)) => Ok(RawFrame::Activity),
         }
     }
 }
 
 enum RawFrame {
     Json(Map<String, Value>),
-    Pong,
-    Ping,
+    Activity,
 }
 
 #[cfg(test)]

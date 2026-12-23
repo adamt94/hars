@@ -311,7 +311,8 @@ HTTP `GET /shelly` probe followed by a persistent WebSocket JSON-RPC connection
 (`ws://<host>:<port>/rpc`) with optional SHA-256 Digest authentication. Devices
 push state changes (`NotifyStatus`, `NotifyFullStatus`, `NotifyEvent`) with zero
 polling when only default-enabled entities are active, and hars sends a keepalive
-ping only after 55 s of silence (with a 10 s pong timeout). If you explicitly
+ping only after 55 s of silence (with aiohttp's 27.5 s–28.5 s rounded pong
+timeout). If you explicitly
 enable a polling-backed diagnostic sensor (such as Wi-Fi signal strength,
 internal temperature, or uptime) and `pref_disable_polling` is not set, hars
 polls `Shelly.GetStatus` every 60 s as Home Assistant does.

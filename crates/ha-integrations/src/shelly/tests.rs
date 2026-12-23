@@ -40,6 +40,7 @@ struct FakeState {
     ws_connect_count: usize,
     pong_sent_count: usize,
     client_ping_received_count: usize,
+    client_text_received_count: usize,
     client_pong_count: usize,
     fail_get_status_rpc: bool,
     non_object_get_status: bool,
@@ -98,6 +99,7 @@ impl FakeShelly {
             ws_connect_count: 0,
             pong_sent_count: 0,
             client_ping_received_count: 0,
+            client_text_received_count: 0,
             client_pong_count: 0,
             fail_get_status_rpc: false,
             non_object_get_status: false,
@@ -307,6 +309,24 @@ async fn read_raw_ws_opcode(stream: &mut TcpStream) -> std::io::Result<Option<u8
     Ok(Some(opcode))
 }
 
+/// Write one unmasked RFC 6455 text frame directly to a raw `TcpStream`.
+async fn write_raw_ws_text(stream: &mut TcpStream, text: &str) -> std::io::Result<()> {
+    let payload = text.as_bytes();
+    let mut header = Vec::with_capacity(10);
+    header.push(0x81);
+    if payload.len() < 126 {
+        header.push(payload.len() as u8);
+    } else if payload.len() <= u16::MAX as usize {
+        header.push(126);
+        header.extend_from_slice(&(payload.len() as u16).to_be_bytes());
+    } else {
+        header.push(127);
+        header.extend_from_slice(&(payload.len() as u64).to_be_bytes());
+    }
+    stream.write_all(&header).await?;
+    stream.write_all(payload).await
+}
+
 async fn handle_conn(
     mut stream: TcpStream,
     state: Arc<Mutex<FakeState>>,
@@ -361,6 +381,9 @@ async fn handle_conn(
                 tokio::select! {
                     res = read_raw_ws_opcode(&mut raw) => {
                         match res {
+                            Ok(Some(0x1)) => {
+                                state.lock().client_text_received_count += 1;
+                            }
                             Ok(Some(0x9)) => {
                                 state.lock().client_ping_received_count += 1;
                             }
@@ -369,6 +392,20 @@ async fn handle_conn(
                             }
                             Ok(Some(0x8)) | Ok(None) | Err(_) => break,
                             Ok(Some(_)) => {}
+                        }
+                    }
+                    Ok(msg) = push_rx.recv() => {
+                        match msg {
+                            PushMsg::Text(t) => {
+                                if write_raw_ws_text(&mut raw, &t).await.is_err() {
+                                    break;
+                                }
+                            }
+                            PushMsg::SyncPing => {
+                                if raw.write_all(&[0x89, 0x00]).await.is_err() {
+                                    break;
+                                }
+                            }
                         }
                     }
                     Ok(()) = ping_rx.recv() => {
@@ -2479,9 +2516,10 @@ async fn in_flight_rpc_respects_active_pong_deadline() {
     tokio::time::advance(Duration::from_millis(23_500)).await;
     settle_io().await;
 
-    // Dispatch an RPC command while only 4 s remain on the active pong deadline.
-    // Even though DEVICE_IO_TIMEOUT is 10 s, the command and session must fail at
-    // the 4 s pong deadline rather than extending availability to 10 s.
+    // Dispatch an RPC command while only ~3.5 s remain on the active pong deadline
+    // (27.5 s–28.5 s rounded window minus 23.5 s burned since t=56 s). Even though
+    // DEVICE_IO_TIMEOUT is 10 s, the command and session must fail at the earlier
+    // pong deadline rather than extending availability to 10 s.
     let hass_cmd = hass.clone();
     let cmd_task = tokio::spawn(async move {
         hass_cmd
@@ -2498,10 +2536,19 @@ async fn in_flight_rpc_respects_active_pong_deadline() {
             )
             .await
     });
-    settle_io().await;
+    assert!(
+        wait_until(|| fake.state.lock().client_text_received_count >= 1).await,
+        "silent peer must receive the Switch.Set RPC frame before advancing clock"
+    );
 
+    let before_advance = tokio::time::Instant::now();
     tokio::time::advance(Duration::from_secs(5)).await;
-    let cmd_res = cmd_task.await.unwrap();
+    let cmd_res = drive_io(cmd_task).await.unwrap();
+    assert!(
+        tokio::time::Instant::now().saturating_duration_since(before_advance)
+            < Duration::from_secs(6),
+        "command must complete at the 5 s mark without auto-advancing to the 10 s RPC timeout"
+    );
     assert!(
         cmd_res.is_err(),
         "command against silent peer must fail at pong deadline"
@@ -7430,6 +7477,170 @@ async fn imported_legacy_temperature_and_humidity_unique_ids_migrate_in_place() 
         1,
         "must not create duplicate humidity:100 registry row"
     );
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn unrecognized_peer_notification_resets_keepalive_pong_deadline() {
+    let (info, config, status) = sample_plus_1pm_maps();
+    let fake = FakeShelly::start(info, config, status, None).await;
+    fake.state.lock().silence_after_init = true;
+
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-unrec-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry, crate::light::Profiles::default());
+    let entry = make_test_entry("e-unrec", "Lab Plug", "AA11BB22CC44", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-unrec");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    drive_io(hass.setups_done()).await;
+    wait_state_eq(&hass, "switch.lab_plug", "off").await;
+    fake.reject_ws.store(true, Ordering::Release);
+
+    // Advance past WS_HEARTBEAT (55 s) so hars sends keepalive Ping and arms the
+    // 27.5 s–28.5 s pong deadline.
+    tokio::time::advance(Duration::from_secs(56)).await;
+    assert!(
+        wait_until(|| fake.state.lock().client_ping_received_count >= 1).await,
+        "client must send keepalive Ping after WS_HEARTBEAT"
+    );
+
+    // 15 s into the pong window, the raw peer sends an unrecognized JSON
+    // notification (and NO Pong). Valid peer traffic must reset the heartbeat
+    // before RPC classification (matching aiohttp).
+    tokio::time::advance(Duration::from_secs(15)).await;
+    fake.push_raw_text(
+        json!({
+            "src": "shellyplus1pm-aa11bb22cc44",
+            "dst": "hars-shelly",
+            "method": "Custom.UnrecognizedNotify",
+            "params": {"ok": true},
+        })
+        .to_string(),
+    );
+    // Confirm the client processed the frame over the raw socket (without any
+    // Pong sent by the server to the client's keepalive Ping).
+    settle_io().await;
+    assert_eq!(fake.state.lock().pong_sent_count, 0);
+
+    // Advance 20 s past the original pong deadline (35 s since keepalive Ping):
+    // session must still be alive and switch available (no reconnect).
+    tokio::time::advance(Duration::from_secs(20)).await;
+    settle_io().await;
+    assert_eq!(fake.state.lock().ws_connect_count, 1);
+    assert_eq!(
+        hass.states()
+            .get(&ha_core::EntityId::parse("switch.lab_plug").unwrap())
+            .unwrap()
+            .state,
+        "off",
+        "unrecognized valid peer frame must reset keepalive pong deadline"
+    );
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn command_reply_timeout_keeps_session_and_other_commands_alive() {
+    let (info, config, status) = sample_plus_1pm_maps();
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-cmdto-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry, crate::light::Profiles::default());
+    let entry = make_test_entry("e-cmdto", "Lab Plug", "AA11BB22CC44", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-cmdto");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    drive_io(hass.setups_done()).await;
+    wait_state_eq(&hass, "switch.lab_plug", "off").await;
+    assert_eq!(fake.state.lock().ws_connect_count, 1);
+
+    // Withhold ONLY the reply to this Switch.Set command; the socket stays healthy.
+    fake.state.lock().drop_switch_set_reply = true;
+    let hass_cmd = hass.clone();
+    let cmd_task = tokio::spawn(async move {
+        hass_cmd
+            .call_service(
+                "switch",
+                "turn_on",
+                json!({"entity_id": "switch.lab_plug"})
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+                None,
+                false,
+                None,
+            )
+            .await
+    });
+    assert!(
+        wait_until(|| {
+            fake.state
+                .lock()
+                .received_rpcs
+                .iter()
+                .any(|v| v.get("method").and_then(Value::as_str) == Some("Switch.Set"))
+        })
+        .await,
+        "fake device must receive the Switch.Set command"
+    );
+
+    // Advance past DEVICE_IO_TIMEOUT (10 s): the single command must fail,
+    // while the WebSocket session stays open and entities remain available.
+    tokio::time::advance(Duration::from_secs(11)).await;
+    let res = drive_io(cmd_task).await.unwrap();
+    assert!(res.is_err(), "withheld Switch.Set reply must time out");
+    assert_eq!(
+        fake.state.lock().ws_connect_count,
+        1,
+        "single command timeout must NOT tear down a healthy WebSocket session"
+    );
+    assert_eq!(
+        hass.states()
+            .get(&ha_core::EntityId::parse("switch.lab_plug").unwrap())
+            .unwrap()
+            .state,
+        "off",
+        "entities must remain available after an isolated command reply timeout"
+    );
+
+    // Subsequent status pushes AND follow-up commands continue working on the
+    // exact same WebSocket connection.
+    let mut push = Map::new();
+    push.insert("switch:0".into(), json!({"output": true}));
+    fake.push_notify_status(push);
+    wait_state_eq(&hass, "switch.lab_plug", "on").await;
+
+    fake.state.lock().drop_switch_set_reply = false;
+    drive_io(
+        hass.call_service(
+            "switch",
+            "turn_off",
+            json!({"entity_id": "switch.lab_plug"})
+                .as_object()
+                .unwrap()
+                .clone(),
+            None,
+            false,
+            None,
+        ),
+    )
+    .await
+    .expect("subsequent command must succeed on the same open session");
+    assert_eq!(fake.state.lock().ws_connect_count, 1);
 
     task.abort();
     let _ = task.await;
