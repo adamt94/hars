@@ -2805,18 +2805,24 @@ impl DeviceEntities {
         }
     }
 
-    /// Refresh cover entity states and moving flags directly from `status`,
-    /// skipping any cover IDs listed in `skip_ids` (used when a diagnostic
-    /// `Shelly.GetStatus` reply updates `cover:*` while a cover's polling task
-    /// is suspended: the diagnostic result stays in the shared cache and is
-    /// published on the next push-coordinator update, matching HA 2026.6.1).
+    pub fn is_cover_moving(&self, cover_id: u32) -> bool {
+        self.covers
+            .iter()
+            .any(|c| c.id == cover_id && c.is_moving())
+    }
+
+    /// Refresh cover entity states and moving flags directly from `status`
+    /// ONLY for covers that currently have an active movement-polling task
+    /// (`c.is_moving() && !skip_ids.contains(&c.id)`). Idle and suspended
+    /// covers keep diagnostic `Shelly.GetStatus` updates in the shared cache
+    /// until the next push-coordinator callback (matching HA 2026.6.1).
     /// Always refreshes cached cover motion/position snapshots for written
     /// covers while gating published availability on `self.link.is_available()`.
-    pub fn write_covers(&self, status: &Map<String, Value>, skip_ids: &[u32]) {
+    pub fn write_active_covers(&self, status: &Map<String, Value>, skip_ids: &[u32]) {
         let available = self.link.is_available();
         let hass = self.components.hass();
         for c in &self.covers {
-            if skip_ids.contains(&c.id) {
+            if !c.is_moving() || skip_ids.contains(&c.id) {
                 continue;
             }
             c.write(hass, status, available);

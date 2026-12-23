@@ -4738,8 +4738,11 @@ async fn diagnostic_poll_cover_direction_change_reconciles_without_duplicate() {
         "cover polling must stop once diagnostic poll reports closed"
     );
 
-    // Transition 3 (closed -> opening via diagnostic Shelly.GetStatus):
-    // Displayed cover state must update to `opening` AND immediately trigger Cover.GetStatus.
+    // Transition 3 (closed -> opening via diagnostic Shelly.GetStatus on an
+    // idle cover): diagnostic poll updates the shared status cache only —
+    // cover.blinds must STAY `closed` and send NO Cover.GetStatus until the
+    // push-coordinator callback fires (at t=239.5 s, anchored at the t=59.5 s
+    // NotifyStatus), which then publishes `opening` (pos 15) and starts polling.
     {
         let mut s = fake.state.lock();
         s.status["cover:0"]["state"] = json!("opening");
@@ -4747,24 +4750,56 @@ async fn diagnostic_poll_cover_direction_change_reconciles_without_duplicate() {
         s.status["wifi"]["rssi"] = json!(-63);
     }
     tokio::time::advance(Duration::from_secs(53)).await;
-    wait_until(|| fake.state.lock().pong_sent_count >= 3).await;
+    assert!(wait_until(|| fake.state.lock().pong_sent_count >= 3).await);
     fake.take_rpcs();
     tokio::time::advance(Duration::from_secs(6)).await;
     wait_state_eq(&hass, &rssi_eid, "-63").await;
-    wait_state_eq(&hass, "cover.blinds", "opening").await;
-    wait_until(|| {
-        fake.state
-            .lock()
-            .received_rpcs
-            .iter()
-            .any(|r| r["method"] == "Cover.GetStatus")
-    })
-    .await;
+    let cover_eid = ha_core::EntityId::parse("cover.blinds").unwrap();
+    assert_eq!(
+        hass.states().get(&cover_eid).unwrap().state,
+        "closed",
+        "diagnostic Shelly.GetStatus must not publish an idle cover's state before push-coordinator callback"
+    );
+    tokio::time::advance(Duration::from_secs(2)).await;
+    settle_io().await;
     assert!(
-        fake.take_rpcs()
-            .iter()
-            .any(|r| r["method"] == "Cover.GetStatus"),
-        "diagnostic poll transitioning closed -> opening must start Cover.GetStatus polling"
+        fake.take_rpcs().is_empty(),
+        "diagnostic Shelly.GetStatus must not start Cover.GetStatus for an idle cover before push-coordinator callback"
+    );
+
+    // Advance across keepalive pong to 1 s before the t=239.5 s push-coordinator
+    // refresh (t=184 s -> t=238.5 s): still `closed` and zero Cover.GetStatus.
+    fake.state.lock().drop_cover_get_status_reply = true;
+    fake.state.lock().last_dropped_cover_poll_id = None;
+    tokio::time::advance(Duration::from_millis(54_500)).await;
+    assert!(wait_until(|| fake.state.lock().pong_sent_count >= 4).await);
+    settle_io().await;
+    assert_eq!(
+        hass.states().get(&cover_eid).unwrap().state,
+        "closed",
+        "idle cover must remain `closed` until the t=239.5 s push-coordinator refresh"
+    );
+    assert!(
+        fake.take_rpcs().is_empty(),
+        "no Cover.GetStatus may fire before the t=239.5 s push-coordinator refresh"
+    );
+
+    // Advance 1 s to t=239.5 s: push-coordinator callback publishes cached
+    // `opening` (pos 15) and launches Cover.GetStatus immediately.
+    tokio::time::advance(Duration::from_secs(1)).await;
+    wait_state_eq(&hass, "cover.blinds", "opening").await;
+    assert_eq!(
+        hass.states()
+            .get(&cover_eid)
+            .unwrap()
+            .attributes
+            .get("current_position"),
+        Some(&json!(15)),
+        "push-coordinator callback must publish cached diagnostic position (15)"
+    );
+    assert!(
+        wait_until(|| fake.state.lock().last_dropped_cover_poll_id.is_some()).await,
+        "push-coordinator callback must start Cover.GetStatus polling once idle cover becomes opening"
     );
 
     task.abort();
