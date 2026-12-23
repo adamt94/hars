@@ -1099,7 +1099,7 @@ impl PendingPolls {
         status: &Map<String, Value>,
         entities: &DeviceEntities,
         next_poll: &mut Instant,
-        suspended_covers: &mut Vec<(u32, CoverMotion)>,
+        suspended_covers: &mut Vec<u32>,
         known_moving_covers: &mut Vec<(u32, CoverMotion)>,
         cover_next_due: &mut Vec<(u32, CoverMotion, Instant)>,
     ) -> bool {
@@ -1135,7 +1135,6 @@ impl PendingPolls {
                     known_moving_covers,
                     cover_next_due,
                     cp.cover_id,
-                    cp.expected_state,
                 );
                 covers_changed = true;
                 false
@@ -1150,7 +1149,6 @@ impl PendingPolls {
                     known_moving_covers,
                     cover_next_due,
                     cr.cover_id,
-                    cr.expected_state,
                 );
                 covers_changed = true;
                 false
@@ -1213,7 +1211,7 @@ enum CoverPollOutcome {
     Updated,
     Ignored,
     RetryAuth(CoverAuthRetry),
-    Error(RpcError),
+    Error,
 }
 
 /// Process a response frame belonging to an in-flight pipelined `Shelly.GetStatus` poll
@@ -1370,13 +1368,18 @@ fn handle_cover_poll_response(
                 }
             }
             let key = poll.key.to_string();
-            if let Err(err) = rpc::merge_component(status, &key, cs) {
-                return CoverPollOutcome::Error(err);
+            if let Err(_err) = rpc::merge_component(status, &key, cs) {
+                return CoverPollOutcome::Error;
             }
             entities.write_changed_push(status, std::slice::from_ref(&key));
             CoverPollOutcome::Updated
         }
-        ResponseAction::Ok(_) | ResponseAction::Error(RpcError::Call { .. }) => {
+        // In HA 2026.6.1, `RpcShellyCover.update_position` is an un-decorated
+        // background task: RPC errors, non-object results, and rejected 401s
+        // (`InvalidAuthError`) end only the cover polling task (`_update_task = None`)
+        // without tearing down the WebSocket session or unrelated entities.
+        ResponseAction::Ok(_)
+        | ResponseAction::Error(RpcError::Call { .. } | RpcError::InvalidAuth) => {
             CoverPollOutcome::Ignored
         }
         ResponseAction::RetryAuth => {
@@ -1392,7 +1395,7 @@ fn handle_cover_poll_response(
                 CoverPollOutcome::Ignored
             }
         }
-        ResponseAction::Error(err) => CoverPollOutcome::Error(err),
+        ResponseAction::Error(_) => CoverPollOutcome::Error,
     }
 }
 
@@ -1696,19 +1699,20 @@ async fn handle_dequeued_command(
     .await
 }
 
-/// Suspend `Cover.GetStatus` polling for `(cover_id, motion)` after an RPC
-/// timeout or error until a push-coordinator update (`NotifyStatus` /
-/// `NotifyFullStatus`, 60 s coordinator refresh, or live reload) re-arms it,
-/// matching HA 2026.6.1 `cover.py::RpcShellyCover.update_position`.
+/// Suspend `Cover.GetStatus` polling for `cover_id` after an RPC timeout,
+/// error, or rejected auth challenge until a push-coordinator update
+/// (`NotifyStatus` / `NotifyFullStatus`, 60 s coordinator refresh, or live
+/// reload) re-arms it, matching HA 2026.6.1 `cover.py::RpcShellyCover.update_position`.
+/// Keyed by `cover_id` (not motion) so a diagnostic `Shelly.GetStatus` motion
+/// change never restarts polling before the push coordinator updates.
 fn suspend_cover_poll(
-    suspended_covers: &mut Vec<(u32, CoverMotion)>,
+    suspended_covers: &mut Vec<u32>,
     known_moving_covers: &mut Vec<(u32, CoverMotion)>,
     cover_next_due: &mut Vec<(u32, CoverMotion, Instant)>,
     cover_id: u32,
-    motion: CoverMotion,
 ) {
-    if !suspended_covers.contains(&(cover_id, motion)) {
-        suspended_covers.push((cover_id, motion));
+    if !suspended_covers.contains(&cover_id) {
+        suspended_covers.push(cover_id);
     }
     known_moving_covers.retain(|(id, _)| *id != cover_id);
     cover_next_due.retain(|(id, _, _)| *id != cover_id);
@@ -1746,10 +1750,10 @@ async fn run_session(
     let mut next_poll = Instant::now() + RPC_SENSORS_POLLING_INTERVAL;
     let mut pending = PendingPolls::default();
     let mut cover_next_due: Vec<(u32, CoverMotion, Instant)> = Vec::new();
-    // Covers whose `Cover.GetStatus` timed out or returned an RPC error;
-    // polling stays suspended until a push-coordinator update re-arms it
-    // (matching HA `cover.py::RpcShellyCover.update_position`).
-    let mut suspended_covers: Vec<(u32, CoverMotion)> = Vec::new();
+    // Covers whose `Cover.GetStatus` timed out, returned an RPC error, or was
+    // auth-rejected; polling stays suspended until a push-coordinator update
+    // re-arms it (matching HA `cover.py::RpcShellyCover.update_position`).
+    let mut suspended_covers: Vec<u32> = Vec::new();
     // Covers already moving in the initial snapshot just received fresh status
     // from `Shelly.GetStatus`, so they wait one interval; covers that start
     // moving (or reverse direction) during the live session poll
@@ -1815,7 +1819,6 @@ async fn run_session(
                     &mut known_moving_covers,
                     &mut cover_next_due,
                     retry.cover_id,
-                    retry.expected_state,
                 );
                 cover_schedule_dirty = true;
                 continue;
@@ -1826,7 +1829,6 @@ async fn run_session(
                     &mut known_moving_covers,
                     &mut cover_next_due,
                     retry.cover_id,
-                    retry.expected_state,
                 );
                 cover_schedule_dirty = true;
                 continue;
@@ -1916,15 +1918,15 @@ async fn run_session(
             cover_schedule_dirty = false;
             fill_moving_covers(entities, status, &mut moving_covers_buf);
             known_moving_covers.retain(|entry| moving_covers_buf.contains(entry));
-            suspended_covers.retain(|entry| moving_covers_buf.contains(entry));
+            suspended_covers.retain(|cid| moving_covers_buf.iter().any(|(id, _)| id == cid));
             cover_next_due.retain(|(cid, motion, _)| {
                 moving_covers_buf.contains(&(*cid, *motion))
                     && !pending.has_cover(*cid)
-                    && !suspended_covers.contains(&(*cid, *motion))
+                    && !suspended_covers.contains(cid)
             });
             for &(cid, motion) in &moving_covers_buf {
                 if !pending.has_cover(cid)
-                    && !suspended_covers.contains(&(cid, motion))
+                    && !suspended_covers.contains(&cid)
                     && !cover_next_due
                         .iter()
                         .any(|(id, m, _)| *id == cid && *m == motion)
@@ -2116,7 +2118,6 @@ async fn run_session(
                             let cover_rpc_id = poll.id;
                             let cover_id = poll.cover_id;
                             let cover_key = poll.key.clone();
-                            let expected_state = poll.expected_state;
                             match handle_cover_poll_response(
                                 client.auth_mut(),
                                 status,
@@ -2146,14 +2147,12 @@ async fn run_session(
                                         &mut known_moving_covers,
                                         &mut cover_next_due,
                                         cover_id,
-                                        expected_state,
                                     );
                                 }
                                 CoverPollOutcome::RetryAuth(retry) => {
                                     pending.cover_retries.push(retry);
                                 }
-                                CoverPollOutcome::Error(RpcError::InvalidAuth) => return true,
-                                CoverPollOutcome::Error(_) => return false,
+                                CoverPollOutcome::Error => return false,
                             }
                         } else if let Some(idx) =
                             pending.commands.iter().position(|c| c.id == frame_id)

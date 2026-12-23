@@ -3233,14 +3233,17 @@ async fn cover_poll_timeout_keeps_session_and_unrelated_entities_alive() {
     // Step 1: Advance to the 1 s cover poll tick and verify the FIRST
     // Cover.GetStatus request actually reached the fake device.
     tokio::time::advance(Duration::from_secs(1)).await;
-    wait_until(|| {
-        fake.state
-            .lock()
-            .received_rpcs
-            .iter()
-            .any(|r| r["method"] == "Cover.GetStatus")
-    })
-    .await;
+    assert!(
+        wait_until(|| {
+            fake.state
+                .lock()
+                .received_rpcs
+                .iter()
+                .any(|r| r["method"] == "Cover.GetStatus")
+        })
+        .await,
+        "expected first Cover.GetStatus to reach fake device"
+    );
     let first_rpcs = fake.take_rpcs();
     assert!(
         first_rpcs.iter().any(|r| r["method"] == "Cover.GetStatus"),
@@ -3298,7 +3301,10 @@ async fn cover_poll_timeout_keeps_session_and_unrelated_entities_alive() {
     input_delta.insert("input:0".into(), json!({"state": false}));
     fake.push_notify_status(input_delta);
     wait_state_eq(&hass, "binary_sensor.blinds_input_0", "off").await;
-    wait_until(|| fake.state.lock().last_dropped_cover_poll_id.is_some()).await;
+    assert!(
+        wait_until(|| fake.state.lock().last_dropped_cover_poll_id.is_some()).await,
+        "NotifyStatus must immediately re-arm suspended Cover.GetStatus"
+    );
     let err_poll_id = fake.state.lock().last_dropped_cover_poll_id.unwrap();
     let _ = fake.take_rpcs();
 
@@ -3331,7 +3337,10 @@ async fn cover_poll_timeout_keeps_session_and_unrelated_entities_alive() {
     }
     // t=53 s -> t=98 s (keepalive ping/pong at t=97 s keeps session alive).
     tokio::time::advance(Duration::from_secs(45)).await;
-    wait_until(|| fake.state.lock().pong_sent_count >= 1).await;
+    assert!(
+        wait_until(|| fake.state.lock().pong_sent_count >= 1).await,
+        "expected keepalive ping/pong at t=97 s"
+    );
     // t=98 s -> t=101 s (1 s before the t=102 s coordinator refresh): still suspended.
     tokio::time::advance(Duration::from_secs(3)).await;
     settle_io().await;
@@ -3341,13 +3350,16 @@ async fn cover_poll_timeout_keeps_session_and_unrelated_entities_alive() {
     );
     // t=101 s -> t=102 s: coordinator refresh re-arms Cover.GetStatus and updates position.
     tokio::time::advance(Duration::from_secs(1)).await;
-    wait_until(|| {
-        hass.states()
-            .get(&ha_core::EntityId::parse("cover.blinds").unwrap())
-            .and_then(|s| s.attributes.get("current_position").cloned())
-            == Some(json!(65))
-    })
-    .await;
+    assert!(
+        wait_until(|| {
+            hass.states()
+                .get(&ha_core::EntityId::parse("cover.blinds").unwrap())
+                .and_then(|s| s.attributes.get("current_position").cloned())
+                == Some(json!(65))
+        })
+        .await,
+        "expected 60 s coordinator refresh at t=102 s to re-arm Cover.GetStatus and update position to 65"
+    );
     assert_eq!(fake.state.lock().ws_connect_count, 1);
 
     // Push notifications continue arriving on the same WebSocket connection.
@@ -8729,6 +8741,308 @@ async fn empty_shelly_sub_devices_are_detached_while_disabled_entity_keeps_sub_d
             .any(|d| d.id == disabled_holder.id),
         "sub-device holding a disabled entity must still survive profile change"
     );
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn cover_poll_second_401_suspends_polling_without_closing_session() {
+    let info = json!({
+        "name": "Auth Blinds",
+        "id": "shellyplus2pm-aa11bb22dd24",
+        "mac": "AA11BB22DD24",
+        "model": "SNSW-102P16EU",
+        "gen": 2,
+        "fw_id": "20241011-114455/1.4.4-g6d2a586",
+        "ver": "1.4.4",
+        "auth_en": true,
+        "auth_domain": "shellyplus2pm-aa11bb22dd24",
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let config = json!({
+        "sys": {"device": {"name": "Auth Blinds", "mac": "AA11BB22DD24"}},
+        "cover:0": {"id": 0, "name": null},
+        "input:0": {"id": 0, "name": null, "type": "switch"},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let status = json!({
+        "sys": {"mac": "AA11BB22DD24"},
+        "cover:0": {"id": 0, "state": "opening", "pos_control": true, "current_pos": 20},
+        "input:0": {"id": 0, "state": true},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let fake = FakeShelly::start(info, config, status, Some("secret".into())).await;
+    fake.state.lock().drop_cover_get_status_reply = true;
+
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-cov401-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry, crate::light::Profiles::default());
+    let mut entry = make_test_entry("e-cov401", "Auth Blinds", "AA11BB22DD24", fake.port, false);
+    entry["data"]
+        .as_object_mut()
+        .unwrap()
+        .insert("password".into(), json!("secret"));
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-cov401");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    drive_io(hass.setups_done()).await;
+    wait_state_eq(&hass, "cover.auth_blinds", "opening").await;
+    wait_state_eq(&hass, "binary_sensor.auth_blinds_input_0", "on").await;
+    assert_eq!(fake.state.lock().ws_connect_count, 1);
+
+    let challenge = json!({
+        "auth_type": "digest",
+        "nonce": 1_700_000_001,
+        "nc": 1,
+        "realm": "shellyplus2pm-aa11bb22dd24",
+        "algorithm": "SHA-256",
+    })
+    .to_string();
+
+    // 1. Trigger first Cover.GetStatus at t=1 s and respond with 401 challenge.
+    tokio::time::advance(Duration::from_secs(1)).await;
+    assert!(
+        wait_until(|| fake.state.lock().last_dropped_cover_poll_id.is_some()).await,
+        "expected first Cover.GetStatus to reach fake device"
+    );
+    let first_id = fake.state.lock().last_dropped_cover_poll_id.take().unwrap();
+    let _ = fake.take_rpcs();
+    fake.push_raw_text(
+        json!({
+            "id": first_id,
+            "src": "shellyplus2pm-aa11bb22dd24",
+            "dst": "hars-shelly",
+            "error": {"code": 401, "message": challenge},
+        })
+        .to_string(),
+    );
+
+    // 2. Client retries Cover.GetStatus once; respond with a SECOND 401 so
+    // `decode_response_with_auth` returns `RpcError::InvalidAuth`.
+    assert!(
+        wait_until(|| fake.state.lock().last_dropped_cover_poll_id.is_some()).await,
+        "expected Cover.GetStatus auth retry after first 401"
+    );
+    let retry_id = fake.state.lock().last_dropped_cover_poll_id.take().unwrap();
+    assert!(retry_id > first_id);
+    let _ = fake.take_rpcs();
+    fake.push_raw_text(
+        json!({
+            "id": retry_id,
+            "src": "shellyplus2pm-aa11bb22dd24",
+            "dst": "hars-shelly",
+            "error": {"code": 401, "message": challenge},
+        })
+        .to_string(),
+    );
+    fake.sync().await;
+
+    // 3. The rejected Cover.GetStatus must suspend cover polling WITHOUT
+    // closing the WebSocket or marking unrelated entities unavailable.
+    tokio::time::advance(Duration::from_secs(15)).await;
+    settle_io().await;
+    assert!(
+        fake.take_rpcs().is_empty(),
+        "Cover.GetStatus must stay suspended after second 401"
+    );
+    assert_eq!(
+        fake.state.lock().ws_connect_count,
+        1,
+        "rejected Cover.GetStatus 401 must not terminate or reconnect the WebSocket"
+    );
+    assert_eq!(
+        hass.states()
+            .get(&ha_core::EntityId::parse("binary_sensor.auth_blinds_input_0").unwrap())
+            .unwrap()
+            .state,
+        "on",
+        "unrelated entities must remain available after Cover.GetStatus 401 rejection"
+    );
+
+    // 4. A subsequent NotifyStatus re-arms Cover.GetStatus on the SAME socket
+    // and updates cover position.
+    {
+        let mut s = fake.state.lock();
+        s.drop_cover_get_status_reply = false;
+        s.status["cover:0"]["current_pos"] = json!(72);
+    }
+    let mut delta = Map::new();
+    delta.insert("input:0".into(), json!({"state": false}));
+    fake.push_notify_status(delta);
+    wait_state_eq(&hass, "binary_sensor.auth_blinds_input_0", "off").await;
+    assert!(
+        wait_until(|| {
+            hass.states()
+                .get(&ha_core::EntityId::parse("cover.auth_blinds").unwrap())
+                .and_then(|s| s.attributes.get("current_position").cloned())
+                == Some(json!(72))
+        })
+        .await,
+        "NotifyStatus must re-arm Cover.GetStatus on the same socket and update position to 72"
+    );
+    assert_eq!(fake.state.lock().ws_connect_count, 1);
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn diagnostic_cover_direction_change_does_not_restart_suspended_cover_poll() {
+    let info = json!({
+        "name": "Diag Blinds",
+        "id": "shellyplus2pm-aa11bb22dd25",
+        "mac": "AA11BB22DD25",
+        "model": "SNSW-102P16EU",
+        "gen": 2,
+        "fw_id": "20241011-114455/1.4.4-g6d2a586",
+        "ver": "1.4.4",
+        "auth_en": false,
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let config = json!({
+        "sys": {"device": {"name": "Diag Blinds", "mac": "AA11BB22DD25"}},
+        "cover:0": {"id": 0, "name": null},
+        "input:0": {"id": 0, "name": null, "type": "switch"},
+        "wifi": {"sta": {"enable": true}},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let status = json!({
+        "sys": {"mac": "AA11BB22DD25"},
+        "wifi": {"sta_ip": "127.0.0.1", "status": "got ip", "rssi": -55},
+        "cover:0": {"id": 0, "state": "opening", "pos_control": true, "current_pos": 20},
+        "input:0": {"id": 0, "state": true},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let fake = FakeShelly::start(info, config, status, None).await;
+
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-diagcov-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let rssi_eid = registry
+        .get_or_create_entity(
+            "sensor",
+            DOMAIN,
+            "AA11BB22DD25-wifi-rssi",
+            None,
+            ha_registry::EntityPatch {
+                config_entry_id: Some(Some("e-diagcov".into())),
+                original_name: Some(Some("Signal strength".into())),
+                has_entity_name: Some(true),
+                ..Default::default()
+            },
+        )
+        .entity_id
+        .clone();
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry, crate::light::Profiles::default());
+    let entry = make_test_entry("e-diagcov", "Diag Blinds", "AA11BB22DD25", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-diagcov");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    drive_io(hass.setups_done()).await;
+    wait_state_eq(&hass, &rssi_eid, "-55").await;
+    wait_state_eq(&hass, "cover.diag_blinds", "opening").await;
+
+    // 1. Advance to t=20 s and push a NotifyStatus for input:0 so
+    // push_refresh_anchor moves to t=20 s (next push-coordinator refresh at t=80 s,
+    // while diagnostic Shelly.GetStatus still fires at t=60 s).
+    tokio::time::advance(Duration::from_secs(20)).await;
+    fake.state.lock().drop_cover_get_status_reply = true;
+    fake.state.lock().last_dropped_cover_poll_id = None;
+    let mut input_delta = Map::new();
+    input_delta.insert("input:0".into(), json!({"state": false}));
+    fake.push_notify_status(input_delta);
+    wait_state_eq(&hass, "binary_sensor.diag_blinds_input_0", "off").await;
+
+    // 2. Fail the next Cover.GetStatus with RPC error -104 to suspend cover:0
+    // while it is opening.
+    tokio::time::advance(Duration::from_secs(1)).await;
+    assert!(
+        wait_until(|| fake.state.lock().last_dropped_cover_poll_id.is_some()).await,
+        "expected Cover.GetStatus at t=21 s"
+    );
+    let fail_id = fake.state.lock().last_dropped_cover_poll_id.take().unwrap();
+    let _ = fake.take_rpcs();
+    fake.push_raw_text(
+        json!({
+            "id": fail_id,
+            "src": "shellyplus2pm-aa11bb22dd25",
+            "dst": "hars-shelly",
+            "error": {"code": -104, "message": "cover busy"},
+        })
+        .to_string(),
+    );
+    fake.sync().await;
+
+    // 3. Configure diagnostic Shelly.GetStatus at t=60 s to report cover:0
+    // changed direction from `opening` to `closing` (pos 45) and RSSI -63.
+    {
+        let mut s = fake.state.lock();
+        s.status["wifi"]["rssi"] = json!(-63);
+        s.status["cover:0"]["state"] = json!("closing");
+        s.status["cover:0"]["current_pos"] = json!(45);
+    }
+    // t=21 s -> t=60 s: diagnostic Shelly.GetStatus updates RSSI and cover state
+    // to `closing`, but MUST NOT restart suspended Cover.GetStatus polling before
+    // the t=80 s push coordinator refresh!
+    tokio::time::advance(Duration::from_secs(39)).await;
+    wait_state_eq(&hass, &rssi_eid, "-63").await;
+    wait_state_eq(&hass, "cover.diag_blinds", "closing").await;
+    tokio::time::advance(Duration::from_secs(10)).await;
+    settle_io().await;
+    assert!(
+        fake.take_rpcs().is_empty(),
+        "diagnostic Shelly.GetStatus direction change must not restart suspended Cover.GetStatus before push coordinator update"
+    );
+
+    // 4. Advance to t=79 s (across keepalive at t=75 s): still suspended.
+    {
+        let mut s = fake.state.lock();
+        s.drop_cover_get_status_reply = false;
+        s.status["cover:0"]["current_pos"] = json!(35);
+    }
+    tokio::time::advance(Duration::from_secs(9)).await;
+    settle_io().await;
+    assert!(
+        fake.take_rpcs().is_empty(),
+        "Cover.GetStatus must stay suspended until the t=80 s push coordinator refresh"
+    );
+
+    // 5. Advance 1 s to t=80 s (push coordinator refresh anchored at t=20 s):
+    // Cover.GetStatus re-arms for the closing cover and updates position to 35.
+    tokio::time::advance(Duration::from_secs(1)).await;
+    assert!(
+        wait_until(|| {
+            hass.states()
+                .get(&ha_core::EntityId::parse("cover.diag_blinds").unwrap())
+                .and_then(|s| s.attributes.get("current_position").cloned())
+                == Some(json!(35))
+        })
+        .await,
+        "push coordinator refresh at t=80 s must re-arm Cover.GetStatus and update position to 35"
+    );
+    assert_eq!(fake.state.lock().ws_connect_count, 1);
 
     task.abort();
     let _ = task.await;
