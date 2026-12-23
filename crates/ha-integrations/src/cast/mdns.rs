@@ -23,6 +23,8 @@ const MIN_TTL: u32 = 1125;
 const TRIES: u8 = 3;
 /// More instances than a home has: what a packet can make is bounded.
 const MAX_INSTANCES: usize = 256;
+/// The questions about instances that a packet has room for.
+const QUESTIONS: usize = 16;
 
 fn write_name(out: &mut Vec<u8>, name: &str) {
     // An instance's name can have dots in it; they are kept as one label.
@@ -399,7 +401,8 @@ impl Browser {
         let mut again = false;
         let mut missing = Vec::new();
         for instance in &mut self.instances {
-            if instance.ask_at.is_some_and(|at| at <= now) {
+            // The others stay due, and are asked for in the next packet.
+            if instance.ask_at.is_some_and(|at| at <= now) && missing.len() + 2 <= QUESTIONS {
                 instance.asked += 1;
                 instance.ask_at = (instance.asked < TRIES)
                     .then(|| now + Duration::from_secs(1 << instance.asked));
@@ -419,8 +422,6 @@ impl Browser {
         }
         let mut questions: Vec<(&str, u16)> = missing
             .iter()
-            // As many as fit a packet; the others' next question comes.
-            .take(16)
             .map(|(name, kind)| (name.as_str(), *kind))
             .collect();
         if again {
@@ -537,6 +538,25 @@ mod tests {
         // The rest comes late.
         let events = browser.receive(&packet, now);
         assert!(matches!(&events[..], [Event::Found(..)]), "{events:?}");
+    }
+
+    /// More instances than one query has room for: the others are asked for
+    /// at once in the next, and none gives up a try.
+    #[tokio::test(start_paused = true)]
+    async fn many_missing_records_take_more_queries() {
+        let now = Instant::now();
+        let mut browser = Browser::default();
+        for n in 0..20 {
+            browser.announce(format!("Device-{n}.{TYPE}"), 120, now);
+        }
+        browser.settle(now);
+        let mut questions = Vec::new();
+        while browser.next().unwrap() <= now {
+            let (query, _) = browser.tick(now);
+            questions.push(query.unwrap()[5]);
+        }
+        assert_eq!(questions, [16, 16, 8]);
+        assert!(browser.instances.iter().all(|i| i.asked == 1));
     }
 
     /// Whatever comes, reading it ends without a panic.

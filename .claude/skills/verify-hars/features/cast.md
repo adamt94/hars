@@ -10,7 +10,7 @@ what plays, and its controls and `media_player.play_media` act on the device.
 - `cast-add-ui` adds the integration (known hosts are optional) and shows each device found, without a restart.
 - `cast-state` follows what a device plays: title, artist, app, position, volume, mute, and `off` when it shows nothing.
 - `cast-control` pauses, plays, seeks, mutes, sets the volume and turns off from the dashboard or a service.
-- `cast-play` plays a URL, or a file hars serves, with `media_player.play_media`.
+- `cast-play` plays a URL with `media_player.play_media`.
 - `cast-reconnect` marks a device `unavailable` when it goes away and brings it back.
 - `cast-persist` finds the devices again after `$V stop && $V start`.
 - `cast-delete` removes the entry, its devices and entities, and closes every connection.
@@ -32,7 +32,7 @@ Preconditions:
 - **Add it.** `$V browser .claude/skills/verify-hars/scripts/journeys/cast-add.mjs`; `cast-3-entry.png` shows `Downstairs` and `Living Room TV`.
 - **Play something on the TV.** `curl -d '{"playerState":"PLAYING","media":{"contentId":"https://example.com/a.mp3","duration":240,"metadata":{"metadataType":3,"title":"A made-up song","artist":"Nobody"}}}' $D/media`, then `$V api GET /api/states/media_player.living_room_tv --until "made-up song"`.
 - **Control it from the UI.** `$V browser .claude/skills/verify-hars/scripts/journeys/cast-control.mjs` pauses and mutes it; `curl $D/log` ends with the `PAUSE` and `SET_VOLUME` messages the TV got.
-- **Services.** `$V api POST /api/services/media_player/play_media '{"entity_id":"media_player.living_room_tv","media_content_type":"music","media_content_id":"/local/doorbell.mp3"}'` makes the TV get a `LAUNCH` of `CC1AD845` and a `LOAD` with a full `http://` address. `volume_set`, `volume_mute`, `media_seek` and `turn_off` each show in `$D/log` and in the state.
+- **Services.** `$V api POST /api/services/media_player/play_media '{"entity_id":"media_player.living_room_tv","media_content_type":"music","media_content_id":"https://example.com/doorbell.mp3"}'` makes the TV get a `LAUNCH` of `CC1AD845` and a `LOAD` with that address. `volume_set`, `volume_mute`, `media_seek` and `turn_off` each show in `$D/log` and in the state.
 - **Away and back.** `curl -X POST $D/away`, then `--until unavailable`; `curl -X POST $D/back`, and within 10 s `--until '"state":"off"'`.
 - **Restart.** `$V stop && $V start`; both players return.
 - **Delete it.** `$V browser .claude/skills/verify-hars/scripts/journeys/cast-delete.mjs`; `/api/states` has no `media_player`, and `lsof -nP -iTCP:8009` no connection.
@@ -40,5 +40,7 @@ Preconditions:
 ## Gotchas
 
 - hars takes a device on any port but 8009 for a group, as Home Assistant does, so only one stand-in can be a TV.
+- The stand-in only records what it is told to play: it fetches nothing. hars has no `/local/…` files yet, so such a path reaches the device as an address that answers 404.
+- With `HARS_DEV_CAST` only 127.0.0.1 is asked or connected to, whatever the entry's known hosts say.
 - The bar on a player's card is the position, not the volume.
 - `media_player.play_media` returns HTTP 500 for the `youtube` app and for `media-source://`: hars doesn't have them yet.

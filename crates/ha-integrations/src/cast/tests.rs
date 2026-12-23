@@ -127,13 +127,13 @@ async fn dialled(dialled: &Dialled, port: u16) -> Wire {
         .expect("no connection was made")
 }
 
-struct Setup {
-    hass: Hass,
-    registry: Arc<Registry>,
-    components: Arc<Components>,
+pub(super) struct Setup {
+    pub(super) hass: Hass,
+    pub(super) registry: Arc<Registry>,
+    pub(super) components: Arc<Components>,
 }
 
-fn setup() -> Setup {
+pub(super) fn setup() -> Setup {
     let hass = Hass::new();
     let registry = Registry::in_memory(&hass, Registries::default());
     let components = Components::new(&hass, Lookup::from(registry.clone()), Default::default());
@@ -150,7 +150,7 @@ fn entry(data: &Value) -> Map<String, Value> {
     entry.as_object().unwrap().clone()
 }
 
-fn service(port: u16) -> Service {
+pub(super) fn service(port: u16) -> Service {
     Service {
         instance: Some(format!("device-{port}")),
         host: "127.0.0.1".into(),
@@ -173,7 +173,7 @@ fn device(v: &Value) -> Device {
     }
 }
 
-fn tv() -> Device {
+pub(super) fn tv() -> Device {
     device(
         &json!({"uuid": "11111111-2222-3333-4444-555555555501", "name": "TV",
         "model": "Chromecast", "cast_type": "cast", "manufacturer": "Google Inc."}),
@@ -549,7 +549,9 @@ async fn the_config_flow_is_has() {
 }
 
 /// Connection attempts, by when they were made; `answer` is given each.
-fn counted(answer: fn() -> std::io::Result<BoxStream>) -> (Dial, Arc<Mutex<Vec<Instant>>>) {
+pub(super) fn counted(
+    answer: fn() -> std::io::Result<BoxStream>,
+) -> (Dial, Arc<Mutex<Vec<Instant>>>) {
     let times = Arc::new(Mutex::new(Vec::new()));
     let made = times.clone();
     let dial: Dial = Arc::new(move |_, _| {
@@ -565,7 +567,7 @@ fn waits(times: &Mutex<Vec<Instant>>) -> Vec<u64> {
     pairs.map(|(a, b)| (*b - *a).as_secs()).collect()
 }
 
-fn hub(setup: &Setup, dial: Dial) -> Arc<Hub> {
+pub(super) fn hub(setup: &Setup, dial: Dial) -> Arc<Hub> {
     let at = Where {
         dial,
         ..Default::default()
@@ -734,6 +736,104 @@ async fn the_entity_follows_the_registry() {
     sleep(Duration::from_secs(60)).await;
     assert_eq!(times.lock().len(), 0);
     assert_eq!(states(&setup.hass), json!({}));
+}
+
+/// A player that keeps the collection locked, as a service that picks its
+/// targets does, until it is told to go on.
+struct Slow {
+    id: ha_core::EntityId,
+    reached: std::sync::mpsc::Sender<()>,
+    go_on: Mutex<std::sync::mpsc::Receiver<()>>,
+}
+
+impl crate::media_player::MediaPlayer for Slow {
+    fn entity_id(&self) -> &ha_core::EntityId {
+        &self.id
+    }
+    fn available(&self) -> bool {
+        self.reached.send(()).unwrap();
+        self.go_on.lock().recv().unwrap();
+        true
+    }
+    fn supported_features(&self) -> u32 {
+        0
+    }
+}
+
+/// A device comes, is renamed or goes while a service asks the players
+/// whether they are available: neither waits for the other.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_service_and_a_change_of_players_dont_lock_each_other_out() {
+    type Change = fn(&Arc<Hub>, &Setup);
+    let changes: [Change; 3] = [
+        |hub, _| {
+            let uuid = uuid::Uuid::parse("11111111-2222-3333-4444-555555555509").unwrap();
+            hub.add(Device { uuid, ..tv() }, false, vec![service(2)]);
+        },
+        |hub, setup| {
+            let to = "media_player.den";
+            let rename =
+                setup
+                    .registry
+                    .rename_entity("media_player.tv", to, &Default::default(), &|_| true);
+            rename.unwrap();
+            let follower = Follow(Arc::downgrade(hub));
+            crate::components::Follower::registry_changed(&follower, &setup.components);
+        },
+        |hub, _| hub.stop(),
+    ];
+    for change in changes {
+        let setup = Arc::new(setup());
+        let (dial, _) = counted(|| Err(std::io::ErrorKind::ConnectionRefused.into()));
+        let hub = hub(&setup, dial);
+        let (reached, at_slow) = std::sync::mpsc::channel();
+        let (go, go_on) = std::sync::mpsc::channel();
+        setup.components.media_players().add(Arc::new(Slow {
+            id: ha_core::EntityId::parse("media_player.a_slow_one").unwrap(),
+            reached,
+            go_on: Mutex::new(go_on),
+        }));
+        hub.add(tv(), false, vec![service(1)]);
+        let hass = setup.hass.clone();
+        let call = tokio::spawn(async move {
+            let data = json!({"entity_id": "all"}).as_object().unwrap().clone();
+            hass.call_service("media_player", "media_pause", data, None, false, None)
+                .await
+        });
+        let (changed, players) = (hub.clone(), setup.clone());
+        let change = tokio::task::spawn_blocking(move || {
+            at_slow.recv().unwrap();
+            // Go on once the change below has met the lock.
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(100));
+                go.send(()).unwrap();
+            });
+            change(&changed, &players);
+        });
+        let both = async { (call.await.unwrap(), change.await.unwrap()) };
+        timeout(Duration::from_secs(10), both)
+            .await
+            .unwrap()
+            .0
+            .unwrap();
+        hub.stop();
+    }
+}
+
+/// A device can't make `hars` keep an endless list of members.
+#[test]
+fn a_groups_members_are_bounded() {
+    let mut session = session::Session::start(status::CastType::Group);
+    for n in 0..1000 {
+        let id = format!("11111111-2222-3333-4444-{n:012}");
+        let added = json!({"type": "DEVICE_ADDED", "device": {"deviceId": id}});
+        session.receive(&proto::Message {
+            source: "receiver-0",
+            namespace: session::NS_MULTIZONE,
+            payload: &added.to_string(),
+        });
+    }
+    assert_eq!(session.members().len(), 256);
 }
 
 fn hex(text: &Value) -> Vec<u8> {

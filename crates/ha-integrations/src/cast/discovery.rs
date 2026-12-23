@@ -36,6 +36,9 @@ const FIRST: [Duration; 3] = [
 const AGAIN: Duration = Duration::from_secs(60);
 /// Without a socket (no network yet), the wait to try again.
 const SOCKET: Duration = Duration::from_secs(60);
+/// More devices, models or hosts than a home has: what the network can make
+/// `hars` keep, and connect to, is bounded.
+const MOST: usize = 256;
 /// The largest mDNS packet.
 const PACKET: usize = 9000;
 
@@ -76,6 +79,8 @@ struct KnownHost {
     host: String,
     failures: u8,
     done: bool,
+    /// It hasn't answered the last request yet.
+    asking: bool,
 }
 
 /// What a request to a device answered.
@@ -149,9 +154,19 @@ impl Discovery {
             service.port
         );
         let uuid = device.uuid;
+        if !self.hub.wants(uuid) || !self.hub.at.allows(&service.host) {
+            return;
+        }
         let i = match self.known.iter().position(|k| k.device.uuid == uuid) {
             Some(i) => i,
             None => {
+                let hub = &self.hub;
+                self.known
+                    .retain(|k| !k.services.is_empty() || k.asking || hub.in_use(k.device.uuid));
+                if self.known.len() >= MOST {
+                    tracing::debug!("cast: too many devices; {uuid} is left out");
+                    return;
+                }
                 self.known.push(Known {
                     device: device.clone(),
                     services: Vec::new(),
@@ -227,7 +242,9 @@ impl Discovery {
                         "Fetched cast details for unknown model '{}': {kind:?}",
                         known.device.model
                     );
-                    self.models.push((known.device.model.clone(), kind.clone()));
+                    if self.models.len() < MOST {
+                        self.models.push((known.device.model.clone(), kind.clone()));
+                    }
                     known.device.kind = Some(kind);
                 }
                 if !known.services.is_empty() {
@@ -239,18 +256,18 @@ impl Discovery {
         }
     }
 
-    /// `HostBrowser._poll_hosts`, for each host that isn't done.
+    /// `HostBrowser._poll_hosts`, for each host that isn't done, nor still
+    /// to answer.
     fn poll_hosts(&mut self) {
-        let due: Vec<String> = self
-            .hosts
-            .iter()
-            .filter(|h| !h.done)
-            .map(|h| h.host.clone())
-            .collect();
-        for host in due {
-            let Some(client) = self.client() else {
-                return;
-            };
+        let Some(client) = self.client() else {
+            return;
+        };
+        for state in &mut self.hosts {
+            if state.done || state.asking {
+                continue;
+            }
+            state.asking = true;
+            let (client, host) = (client.clone(), state.host.clone());
             let ports = self.hub.at.ports;
             self.requests.spawn(async move {
                 let answer = dial::host(&client, &host, ports).await;
@@ -263,6 +280,7 @@ impl Discovery {
         let Some(state) = self.hosts.iter_mut().find(|h| h.host == host) else {
             return;
         };
+        state.asking = false;
         let found = match answer {
             Ok(found) => found,
             Err(e) => {
@@ -282,9 +300,7 @@ impl Discovery {
                 || POLLED_ONCE.iter().any(|p| device.model.starts_with(p));
         }
         for leader in found.leaders {
-            if !self.hosts.iter().any(|h| h.host == leader) {
-                self.hosts.push(KnownHost::new(leader));
-            }
+            self.know_host(leader);
         }
         let here = |s: &Service| s.instance.is_none() && s.host == host;
         let gone: Vec<Uuid> = self
@@ -315,6 +331,15 @@ impl Discovery {
         }
     }
 
+    fn know_host(&mut self, host: String) {
+        if self.hosts.len() < MOST
+            && self.hub.at.allows(&host)
+            && !self.hosts.iter().any(|h| h.host == host)
+        {
+            self.hosts.push(KnownHost::new(host));
+        }
+    }
+
     fn lost_of(&mut self, uuid: Uuid, service: impl Fn(&Service) -> bool) {
         if let Some(known) = self.known.iter_mut().find(|k| k.device.uuid == uuid) {
             known.services.retain(|s| !service(s));
@@ -329,6 +354,7 @@ impl KnownHost {
             host,
             failures: 0,
             done: false,
+            asking: false,
         }
     }
 }
@@ -340,11 +366,14 @@ pub async fn run(hub: Arc<Hub>, known_hosts: Vec<String>) {
         hub: hub.clone(),
         browser: Browser::default(),
         known: Vec::new(),
-        hosts: known_hosts.into_iter().map(KnownHost::new).collect(),
+        hosts: Vec::new(),
         models: Vec::new(),
         requests: JoinSet::new(),
         client: None,
     };
+    for host in known_hosts {
+        discovery.know_host(host);
+    }
     let start = Instant::now();
     let mut poll_at = (!discovery.hosts.is_empty()).then_some(start);
     let mut socket: Option<UdpSocket> = None;
@@ -446,5 +475,93 @@ pub async fn run(hub: Arc<Hub>, known_hosts: Vec<String>) {
                 None => std::future::pending().await,
             } } => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::{counted, hub, service, setup, tv};
+    use super::*;
+
+    fn discovery(hub: Arc<Hub>) -> Discovery {
+        Discovery {
+            hub,
+            browser: Browser::default(),
+            known: Vec::new(),
+            hosts: Vec::new(),
+            models: Vec::new(),
+            requests: JoinSet::new(),
+            client: None,
+        }
+    }
+
+    fn numbered(n: usize) -> Device {
+        let uuid = Uuid::parse(&format!("11111111-2222-3333-4444-{n:012}")).unwrap();
+        Device { uuid, ..tv() }
+    }
+
+    /// One announcement whose device keeps changing: what is kept of it and
+    /// connected to is bounded, and a device that isn't wanted isn't kept.
+    #[tokio::test(start_paused = true)]
+    async fn made_up_devices_are_bounded() {
+        let setup = setup();
+        let (dial, _) = counted(|| Err(std::io::ErrorKind::ConnectionRefused.into()));
+        let hub = hub(&setup, dial);
+        let mut discovery = discovery(hub.clone());
+        for n in 0..MOST + 50 {
+            discovery.on_event(Event::Found(numbered(n), service(1)));
+        }
+        assert_eq!(discovery.known.len(), MOST);
+        assert_eq!(setup.registry.snapshot().entities.len(), MOST);
+        hub.stop();
+    }
+
+    /// Groups nothing is known of but their name go when they are over.
+    #[tokio::test(start_paused = true)]
+    async fn a_device_that_isnt_used_is_forgotten() {
+        let setup = setup();
+        let (dial, _) = counted(|| Err(std::io::ErrorKind::ConnectionRefused.into()));
+        let hub = hub(&setup, dial);
+        let mut discovery = discovery(hub.clone());
+        discovery.known.push(Known {
+            device: numbered(1),
+            services: Vec::new(),
+            asking: false,
+        });
+        discovery.on_event(Event::Found(numbered(2), service(1)));
+        assert_eq!(discovery.known.len(), 1);
+        hub.stop();
+    }
+
+    /// With stand-ins no other machine is asked or connected to.
+    #[tokio::test(start_paused = true)]
+    async fn stand_ins_are_on_this_machine() {
+        let setup = setup();
+        let (dial, times) = counted(|| Err(std::io::ErrorKind::ConnectionRefused.into()));
+        let entry = serde_json::json!({"entry_id": "cast-entry"});
+        let at = super::super::Where {
+            stand_ins: true,
+            dial,
+            ..Default::default()
+        };
+        let hub = Hub::new(setup.components.clone(), entry.as_object().unwrap(), at);
+        let mut discovery = discovery(hub.clone());
+        for host in ["192.0.2.31", "a-tv.local", "127.0.0.1", "127.0.0.1"] {
+            discovery.know_host(host.into());
+        }
+        assert_eq!(discovery.hosts.len(), 1);
+        // One that hasn't answered isn't asked again.
+        discovery.poll_hosts();
+        discovery.poll_hosts();
+        assert_eq!(discovery.requests.len(), 1);
+        let elsewhere = Service {
+            host: "192.0.2.31".into(),
+            ..service(1)
+        };
+        discovery.on_event(Event::Found(tv(), elsewhere));
+        tokio::time::sleep(Duration::from_secs(60)).await;
+        assert!(discovery.known.is_empty());
+        assert!(times.lock().is_empty());
+        hub.stop();
     }
 }

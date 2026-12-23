@@ -102,11 +102,12 @@ pub(super) struct Hub {
     pub at: Where,
     /// A device wasn't where it was: discovery asks again.
     pub look_again: Notify,
+    /// Never held while the player collection is locked or a row is written:
+    /// a service holds the collection's lock while it asks a player.
     inner: Mutex<Inner>,
+    /// One writer of rows at a time, so the last one writes the latest.
+    rows: Mutex<()>,
 }
-
-/// A supported features change to put in the entity's row.
-type Row = (String, u32);
 
 impl Hub {
     pub fn new(
@@ -141,6 +142,7 @@ impl Hub {
                 casts: Vec::new(),
                 disabled: Vec::new(),
             }),
+            rows: Mutex::new(()),
         })
     }
 
@@ -155,9 +157,15 @@ impl Hub {
     /// Whether discovery needn't learn more of this device: it is in use,
     /// or not wanted.
     pub fn settled(&self, uuid: Uuid) -> bool {
-        if !self.wanted.is_empty() && !self.wanted.contains(&uuid.to_string()) {
-            return true;
-        }
+        !self.wants(uuid) || self.in_use(uuid)
+    }
+
+    /// Whether the entry's `uuid` lets a device in.
+    pub fn wants(&self, uuid: Uuid) -> bool {
+        self.wanted.is_empty() || self.wanted.contains(&uuid.to_string())
+    }
+
+    pub fn in_use(&self, uuid: Uuid) -> bool {
         let inner = self.inner.lock();
         inner.casts.iter().any(|c| c.uuid == uuid) || inner.disabled.contains(&uuid)
     }
@@ -213,17 +221,21 @@ impl Hub {
             }
             ident
         };
+        if let Some(ident) = &ident {
+            let player = Player::new(self.clone(), device.uuid, ident.entity_id.clone());
+            self.components.media_players().add(Arc::new(player));
+        }
         let mut inner = self.inner.lock();
         if !inner.alive {
+            drop(inner);
+            if let Some(ident) = &ident {
+                self.components.media_players().remove(&ident.entity_id);
+            }
             return;
         }
         let link = Arc::new(Link::default());
         link.set(services);
         let (ops, commands) = mpsc::unbounded_channel();
-        if let Some(ident) = &ident {
-            let player = Player::new(self.clone(), device.uuid, ident.entity_id.clone());
-            self.components.media_players().add(Arc::new(player));
-        }
         let task = tokio::spawn(connection::run(
             self.clone(),
             device.uuid,
@@ -260,7 +272,7 @@ impl Hub {
         if !inner.alive {
             return;
         }
-        let mut rows: Vec<Row> = Vec::new();
+        let mut rows = Vec::new();
         for i in casts {
             let cast = &mut inner.casts[*i];
             let Some(ident) = &cast.ident else {
@@ -268,24 +280,48 @@ impl Hub {
             };
             let features = cast.supported_features();
             if cast.features != features {
-                rows.push((ident.entity_id.to_string(), features));
+                rows.push(cast.uuid);
             }
             let (state, attributes) = cast.shown(ident, features);
             self.hass()
                 .set_state_with_context(ident.entity_id.clone(), state, attributes, None);
-            cast.features = features;
         }
         drop(inner);
+        if rows.is_empty() {
+            return;
+        }
         let registry = self.components.registry();
         let Some(registry) = registry.filter(|r| r.read_only().is_none()) else {
             return;
         };
-        for (entity_id, features) in rows {
+        let _one = self.rows.lock();
+        for uuid in rows {
+            let now = self.with(uuid, |cast| {
+                let features = cast.supported_features();
+                let ident = cast.ident.as_ref().filter(|_| cast.features != features)?;
+                Some((ident.entity_id.clone(), features))
+            });
+            let Some((entity_id, features)) = now.flatten() else {
+                continue;
+            };
             let patch = EntityPatch {
                 supported_features: Some(features.into()),
                 ..Default::default()
             };
-            registry.update_entity(&entity_id, patch);
+            // `None`: the row had them, or the entity was renamed meanwhile and
+            // has no such row. Then `follow` hears its new id and writes again.
+            let has_row = |id: &str| {
+                let rows = registry.snapshot();
+                rows.entities.iter().any(|e| e.entity_id == id)
+            };
+            if registry.update_entity(entity_id.as_str(), patch).is_some()
+                || has_row(entity_id.as_str())
+            {
+                let mut inner = self.inner.lock();
+                if let Some(cast) = inner.casts.iter_mut().find(|c| c.uuid == uuid) {
+                    cast.features = features;
+                }
+            }
         }
     }
 
@@ -429,8 +465,10 @@ impl Hub {
     pub fn stop(&self) {
         let mut inner = self.inner.lock();
         inner.alive = false;
+        let casts = std::mem::take(&mut inner.casts);
+        drop(inner);
         let stopping = crate::esphome::is_stopping(self.hass());
-        for cast in inner.casts.drain(..) {
+        for cast in casts {
             cast.task.abort();
             if let Some(ident) = cast.ident.filter(|_| !stopping) {
                 self.components.media_players().remove(&ident.entity_id);
@@ -464,6 +502,7 @@ impl Hub {
             return;
         }
         let mut write = Vec::new();
+        let mut renamed = Vec::new();
         for (i, cast) in inner.casts.iter_mut().enumerate() {
             let Some(ident) = &cast.ident else {
                 continue;
@@ -476,15 +515,21 @@ impl Hub {
                 continue;
             };
             if fresh.entity_id != ident.entity_id {
-                components.media_players().remove(&ident.entity_id);
                 self.hass().remove_state(&ident.entity_id);
                 let player = Player::new(self.clone(), cast.uuid, fresh.entity_id.clone());
-                components.media_players().add(Arc::new(player));
+                renamed.push((ident.entity_id.clone(), player));
             }
             cast.ident = Some(fresh);
             write.push(i);
         }
         self.write(inner, &write);
+        // All old ids go before the new come: two entities can swap theirs.
+        for (old, _) in &renamed {
+            components.media_players().remove(old);
+        }
+        for (_, player) in renamed {
+            components.media_players().add(Arc::new(player));
+        }
     }
 }
 

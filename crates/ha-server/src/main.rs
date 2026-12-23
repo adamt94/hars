@@ -531,6 +531,7 @@ fn endpoints() -> ha_integrations::Endpoints {
         // `mdns=P,https=Q,http=R`: the ports on 127.0.0.1 of a stand-in for
         // the mDNS group and for a device's `eureka_info`. No real device
         // is looked for then.
+        endpoints.cast.stand_ins = true;
         endpoints.cast.mdns = std::net::SocketAddrV4::new(std::net::Ipv4Addr::LOCALHOST, 9);
         for (name, port) in list.split(',').filter_map(|i| i.split_once('=')) {
             let Ok(port) = port.parse() else {

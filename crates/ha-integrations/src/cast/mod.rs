@@ -52,6 +52,9 @@ pub const COMPONENTS: &[&str] = &["cast", "media_player"];
 pub struct Where {
     pub mdns: SocketAddrV4,
     pub ports: Ports,
+    /// Everything is on this machine: no other is asked or connected to,
+    /// whatever the entry names or a stand-in announces.
+    pub stand_ins: bool,
     /// How a device is connected to (TLS over TCP).
     pub dial: Dial,
     /// Where `hars` serves the files a device is told to play.
@@ -63,9 +66,19 @@ impl Default for Where {
         Self {
             mdns: discovery::MDNS,
             ports: Ports::default(),
+            stand_ins: false,
             dial: connection::tls(),
             local: Local::default(),
         }
+    }
+}
+
+impl Where {
+    fn allows(&self, host: &str) -> bool {
+        !self.stand_ins
+            || host
+                .parse::<std::net::IpAddr>()
+                .is_ok_and(|address| address.is_loopback())
     }
 }
 

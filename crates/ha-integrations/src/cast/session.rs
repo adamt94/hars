@@ -23,6 +23,9 @@ const RECEIVER: &str = "receiver-0";
 pub const MEDIA_RECEIVER: &str = "CC1AD845";
 /// `APP_AUDIBLE`, which must be given a second before it is talked to.
 const AUDIBLE: &str = "25456794";
+/// More members than a group has: what a device can make `hars` keep is
+/// bounded.
+const MOST_MEMBERS: usize = 256;
 
 /// Why a command came to nothing.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -452,6 +455,9 @@ impl Session {
     }
 
     fn join(&mut self, member: Option<Uuid>) {
+        if self.members.len() >= MOST_MEMBERS {
+            return;
+        }
         if let Some(member) = member.filter(|m| !self.members.contains(m)) {
             self.members.push(member);
             self.changed.joined.push(member);

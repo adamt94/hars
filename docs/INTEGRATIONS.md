@@ -360,8 +360,8 @@ flows.
 
 hars finds Chromecasts, Google Home and Nest speakers and displays, speaker
 groups, and TVs with Google Cast on your network, and keeps one TLS connection
-open to each. Devices push what they play. Nothing is polled except the
-addresses you list yourself.
+open to each. Devices push what they play. Only some *known hosts*
+(below) are polled.
 
 **Adding it.** In **Settings > Devices & services > Add integration**, pick
 **Google Cast** and confirm. One entry covers every device: they appear within
@@ -373,8 +373,9 @@ Import brings `cast` entries with their known hosts, allowed UUIDs and ignored
 CEC settings.
 
 If mDNS doesn't reach a device, type its address under *Known hosts* when you
-add the integration. hars asks each known host directly, at start and every
-30 s. Changing the list later means adding the integration again, because
+add the integration. hars asks it directly, every 30 s until it answers. A
+speaker is asked on, and so is one that leads a group, because groups come and
+go; a TV isn't, nor are HK and JBL speakers, which polling can upset. Changing the list later means adding the integration again, because
 hars has no options form yet.
 
 - **Media player:** what is playing (title, artist, album, series, artwork,
@@ -387,12 +388,12 @@ hars has no options form yet.
   and `.pls` radio links, `extra` options (a title and artwork in
   `metadata`, subtitles, `enqueue`), and the
   `cast` media type (an app by id, or a named app such as `supla`,
-  `bbciplayer` or `bbcsounds`). Files that hars serves itself work with a
-  path such as `/local/doorbell.mp3`.
+  `bbciplayer` or `bbcsounds`).
 
-A link to hars itself must be one the device can open. Set the internal URL
-to an `http://` address with an IP in **Settings > System > Network**: most
-devices ignore your network's own names.
+The device fetches the file itself, so it must be able to open the link. Use an
+IP address rather than a name of your own network, which most devices ignore.
+hars doesn't serve your files yet (Home Assistant's `www` folder and
+`/local/…`), so put a sound of your own on another web server.
 
 Not yet:
 
