@@ -311,22 +311,22 @@ async fn read_raw_ws_opcode(stream: &mut TcpStream) -> std::io::Result<Option<u8
     Ok(Some(opcode))
 }
 
-/// Write one unmasked RFC 6455 text frame directly to a raw `TcpStream`.
+/// Write one unmasked RFC 6455 text frame in a single write to a raw `TcpStream`.
 async fn write_raw_ws_text(stream: &mut TcpStream, text: &str) -> std::io::Result<()> {
     let payload = text.as_bytes();
-    let mut header = Vec::with_capacity(10);
-    header.push(0x81);
+    let mut frame = Vec::with_capacity(10 + payload.len());
+    frame.push(0x81);
     if payload.len() < 126 {
-        header.push(payload.len() as u8);
+        frame.push(payload.len() as u8);
     } else if payload.len() <= u16::MAX as usize {
-        header.push(126);
-        header.extend_from_slice(&(payload.len() as u16).to_be_bytes());
+        frame.push(126);
+        frame.extend_from_slice(&(payload.len() as u16).to_be_bytes());
     } else {
-        header.push(127);
-        header.extend_from_slice(&(payload.len() as u64).to_be_bytes());
+        frame.push(127);
+        frame.extend_from_slice(&(payload.len() as u64).to_be_bytes());
     }
-    stream.write_all(&header).await?;
-    stream.write_all(payload).await
+    frame.extend_from_slice(payload);
+    stream.write_all(&frame).await
 }
 
 async fn handle_conn(
@@ -7537,14 +7537,24 @@ async fn unrecognized_peer_notification_resets_keepalive_pong_deadline() {
         wait_until(|| fake.state.lock().raw_text_sent_count >= 1).await,
         "raw peer must flush unrecognized notification frame before settling"
     );
-    // Confirm the client processed the frame over the raw socket (without any
-    // Pong sent by the server to the client's keepalive Ping).
+    // Advance 1 s while still well inside the 27.5 s–28.5 s pong window so
+    // Tokio parks cleanly and polls epoll with only `next_event()` ready (never
+    // racing `sleep_until(pong_at)`), confirming the client processed the frame.
+    tokio::time::advance(Duration::from_secs(1)).await;
     settle_io().await;
     assert_eq!(fake.state.lock().pong_sent_count, 0);
+    assert_eq!(
+        hass.states()
+            .get(&ha_core::EntityId::parse("switch.lab_plug").unwrap())
+            .unwrap()
+            .state,
+        "off",
+        "switch must remain available at +16 s while still inside pong window"
+    );
 
-    // Advance 20 s past the original pong deadline (35 s since keepalive Ping):
+    // Advance 19 s past the original pong deadline (35 s since keepalive Ping):
     // session must still be alive and switch available (no reconnect).
-    tokio::time::advance(Duration::from_secs(20)).await;
+    tokio::time::advance(Duration::from_secs(19)).await;
     settle_io().await;
     assert_eq!(fake.state.lock().ws_connect_count, 1);
     assert_eq!(
@@ -7784,6 +7794,249 @@ async fn overlapping_commands_do_not_starve_due_config_reload() {
         1,
         "only cmd1 may dispatch Switch.Set; overlapping cmd2 must wait behind due reload and be rejected, got {sent:?}"
     );
+
+    // Part B: Same-wake race — schedule a second reload switching `light.lab_plug`
+    // back to `switch.lab_plug`, advance right up to the reload deadline AND
+    // submit a light command on the same wake (without settling the reload
+    // timer first). The dequeue guard must defer the command until after reload
+    // and reject it without sending `Switch.Set`.
+    fake.state.lock().config["sys"]["ui_data"] = json!({"consumption_types": [""]});
+    fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
+    fake.sync().await;
+    tokio::time::advance(Duration::from_secs(59)).await;
+    fake.take_rpcs();
+
+    let hass_race = hass.clone();
+    let race_cmd = tokio::spawn(async move {
+        hass_race
+            .call_service(
+                "light",
+                "turn_off",
+                json!({"entity_id": "light.lab_plug"})
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+                None,
+                false,
+                None,
+            )
+            .await
+    });
+    // Advance past the 60 s reload deadline immediately without settling so
+    // `cmd_rx.recv()` and `sleep_until(reload_at)` wake together.
+    tokio::time::advance(Duration::from_secs(2)).await;
+    let race_res = drive_io(race_cmd).await.unwrap();
+    assert!(
+        race_res.is_err(),
+        "command waking alongside due reload must be deferred and rejected after light retires"
+    );
+    wait_state_eq(&hass, "switch.lab_plug", "on").await;
+    assert!(
+        fake.take_rpcs()
+            .iter()
+            .all(|v| v.get("method").and_then(Value::as_str) != Some("Switch.Set")),
+        "same-wake command for retiring light must not dispatch Switch.Set"
+    );
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn command_timeout_recovers_on_60s_refresh_and_suppresses_unhealthy_writes() {
+    let info = json!({
+        "name": "Blinds",
+        "id": "shellyplus2pm-aa11bb22dd20",
+        "mac": "AA11BB22DD20",
+        "model": "SNSW-102P16EU",
+        "gen": 2,
+        "fw_id": "20241011-114455/1.4.4-g6d2a586",
+        "ver": "1.4.4",
+        "auth_en": false,
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let config = json!({
+        "sys": {"device": {"name": "Blinds", "mac": "AA11BB22DD20"}},
+        "cover:0": {"id": 0, "name": null},
+        "input:0": {"id": 0, "name": null, "type": "button"},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let status = json!({
+        "sys": {"mac": "AA11BB22DD20"},
+        "cover:0": {"id": 0, "state": "opening", "pos_control": true, "current_pos": 30},
+        "input:0": {"id": 0},
+        "wifi": {"sta_ip": "192.168.1.50", "status": "got ip", "rssi": -60},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-rec60-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
+    let entry = make_test_entry("e-rec60", "Blinds", "AA11BB22DD20", fake.port, false);
+    entries.add(entry.clone());
+
+    let mut bus_rx = hass.bus().subscribe();
+    let st = Status::new(entries.clone(), "e-rec60");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    drive_io(hass.setups_done()).await;
+    wait_state_eq(&hass, "cover.blinds", "opening").await;
+    let ev_eid = registry
+        .entity_by_unique_id("event", DOMAIN, "AA11BB22DD20-input:0")
+        .expect("input:0 event entity must register")
+        .entity_id
+        .clone();
+    let init_get_status = fake.state.lock().get_status_count;
+
+    // Withhold Cover.Stop reply so the foreground command times out after 10 s
+    // and marks push coordinator health unhealthy while keeping the socket open.
+    fake.state.lock().drop_switch_set_reply = true;
+    fake.state.lock().drop_cover_get_status_reply = true;
+    // Use `Shelly.Reboot` or `Cover.Stop` — let's withhold Cover.Stop via
+    // delaying it past 10 s (15 s) so no reply arrives before DEVICE_IO_TIMEOUT.
+    fake.state.lock().delay_switch_set = Some(Duration::from_secs(15));
+    let hass_cmd = hass.clone();
+    let cmd_task = tokio::spawn(async move {
+        hass_cmd
+            .call_service(
+                "button",
+                "press",
+                json!({"entity_id": "button.blinds_restart"})
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+                None,
+                false,
+                None,
+            )
+            .await
+    });
+    assert!(
+        wait_until(|| fake.state.lock().delay_switch_set.is_none()).await,
+        "Shelly.Reboot must reach fake device"
+    );
+
+    tokio::time::advance(Duration::from_secs(11)).await;
+    let res = drive_io(cmd_task).await.unwrap();
+    assert!(res.is_err(), "delayed Shelly.Reboot must time out at 10 s");
+    wait_state_eq(&hass, "cover.blinds", "unavailable").await;
+    wait_state_eq(&hass, &ev_eid, "unavailable").await;
+    assert_eq!(fake.state.lock().ws_connect_count, 1);
+
+    // While unhealthy:
+    // 1. A `Cover.GetStatus` reply updates the cache (`current_pos: 55`)
+    //    WITHOUT publishing `cover.blinds` as available (`opening`).
+    fake.state.lock().drop_cover_get_status_reply = false;
+    fake.state.lock().status["cover:0"]["current_pos"] = json!(55);
+    tokio::time::advance(Duration::from_secs(2)).await;
+    fake.sync().await;
+    assert_eq!(
+        hass.states()
+            .get(&ha_core::EntityId::parse("cover.blinds").unwrap())
+            .unwrap()
+            .state,
+        "unavailable",
+        "Cover.GetStatus reply must not publish available state while push coordinator is unhealthy"
+    );
+
+    // 2. A `NotifyEvent` click still fires `shelly.click` on the bus while
+    //    keeping `event.*` unavailable until health recovers.
+    while bus_rx.try_recv().is_ok() {}
+    fake.push_notify_event(json!([{"component": "input:0", "id": 0, "event": "single_push"}]));
+    fake.sync().await;
+    let mut saw_click = false;
+    while let Ok(ev) = bus_rx.try_recv() {
+        if let ha_core::EventKind::Custom { name, data } = &ev.kind
+            && name.as_str() == "shelly.click"
+            && data.get("click_type").and_then(Value::as_str) == Some("single_push")
+        {
+            saw_click = true;
+        }
+    }
+    assert!(
+        saw_click,
+        "shelly.click bus event must still fire while push coordinator is unhealthy"
+    );
+    assert_eq!(
+        hass.states()
+            .get(&ha_core::EntityId::parse(&ev_eid).unwrap())
+            .unwrap()
+            .state,
+        "unavailable",
+        "NotifyEvent must not flip event entity available while push coordinator is unhealthy"
+    );
+
+    // 3. With NO status pushes sent (only keepalive Pings answered on the
+    //    healthy socket), the 60 s push-coordinator refresh restores health
+    //    WITHOUT any `Shelly.GetStatus` RPC, publishing the cached cover
+    //    position (55) and recorded event timestamp, and allowing new commands.
+    let pongs_before = fake.state.lock().pong_sent_count;
+    tokio::time::advance(Duration::from_secs(60)).await;
+    wait_state_eq(&hass, "cover.blinds", "opening").await;
+    assert_eq!(
+        hass.states()
+            .get(&ha_core::EntityId::parse("cover.blinds").unwrap())
+            .unwrap()
+            .attributes
+            .get("current_position"),
+        Some(&json!(55)),
+        "60 s health recovery must publish cached cover position updated while unhealthy"
+    );
+    assert_ne!(
+        hass.states()
+            .get(&ha_core::EntityId::parse(&ev_eid).unwrap())
+            .unwrap()
+            .state,
+        "unavailable",
+        "60 s health recovery must restore event entity availability"
+    );
+    assert_eq!(
+        hass.states()
+            .get(&ha_core::EntityId::parse(&ev_eid).unwrap())
+            .unwrap()
+            .attributes
+            .get("event_type"),
+        Some(&json!("single_push")),
+        "60 s health recovery must preserve event recorded while unhealthy"
+    );
+    assert_eq!(
+        fake.state.lock().get_status_count,
+        init_get_status,
+        "60 s push-coordinator health recovery must not send Shelly.GetStatus RPC"
+    );
+    assert!(
+        fake.state.lock().pong_sent_count >= pongs_before,
+        "healthy socket must remain connected through recovery"
+    );
+    assert_eq!(fake.state.lock().ws_connect_count, 1);
+
+    // Follow-up command succeeds on the exact same open WebSocket.
+    fake.take_rpcs();
+    drive_io(
+        hass.call_service(
+            "cover",
+            "stop_cover",
+            json!({"entity_id": "cover.blinds"})
+                .as_object()
+                .unwrap()
+                .clone(),
+            None,
+            false,
+            None,
+        ),
+    )
+    .await
+    .expect("command must succeed after 60 s push-coordinator health recovery");
+    assert_eq!(fake.state.lock().ws_connect_count, 1);
 
     task.abort();
     let _ = task.await;

@@ -1567,6 +1567,81 @@ fn ceil_pong_deadline(session_start: Instant, now: Instant) -> Instant {
     session_start + Duration::from_secs(secs)
 }
 
+/// Validate and dispatch one queued foreground command over the open WebSocket.
+/// Returns `false` if the transport write itself failed (requiring reconnect).
+async fn dispatch_queued_command(
+    cmd: RpcCommand,
+    client: &mut WsRpc,
+    entities: &DeviceEntities,
+    pending: &mut PendingPolls,
+    cover_next_due: &mut Vec<(u32, CoverMotion, Instant)>,
+    cover_schedule_dirty: &mut bool,
+    pong_deadline: Option<Instant>,
+) -> bool {
+    // Discard commands whose admission deadline already expired (e.g., queued
+    // behind a slow live reload) or whose caller left, so stale commands are
+    // never dispatched late to the device.
+    if cmd.reply.is_closed() {
+        return true;
+    }
+    let Some(remaining) = cmd.deadline.checked_duration_since(Instant::now()) else {
+        let _ = cmd.reply.send(Err(RpcCmdError::Communication));
+        return true;
+    };
+    if remaining.is_zero() {
+        let _ = cmd.reply.send(Err(RpcCmdError::Communication));
+        return true;
+    }
+    // Revalidate that the target entity is still registered, currently
+    // available, and still supports the specific feature that admitted this
+    // command (e.g., if a live reload retired the entity, marked it
+    // unavailable, or disabled slat control).
+    if !entities.can_dispatch_command(&cmd) {
+        let _ = cmd.reply.send(Err(RpcCmdError::Communication));
+        return true;
+    }
+    // Any Cover.* movement command supersedes earlier in-flight
+    // Cover.GetStatus polls for that cover so a delayed poll reply cannot
+    // roll back the newer state (e.g., after Cover.Stop).
+    if cmd.method.starts_with("Cover.")
+        && let Some(cid) = cmd
+            .params
+            .as_ref()
+            .and_then(|p| p.get("id"))
+            .and_then(Value::as_u64)
+            .and_then(|id| u32::try_from(id).ok())
+    {
+        pending.invalidate_cover(cid);
+        cover_next_due.retain(|(id, _, _)| *id != cid);
+        *cover_schedule_dirty = true;
+    }
+    // Pipeline foreground commands without blocking the event loop so cover
+    // movement notifications, keepalives, and concurrent commands continue
+    // running immediately while awaiting replies.
+    match client
+        .send_request(&cmd.method, cmd.params.clone(), remaining, pong_deadline)
+        .await
+    {
+        Ok(id) => {
+            pending.commands.push(PendingCommand {
+                id,
+                entity_id: cmd.entity_id,
+                method: cmd.method,
+                params: cmd.params,
+                required_feature: cmd.required_feature,
+                deadline: cmd.deadline,
+                retried_auth: false,
+                reply: Some(cmd.reply),
+            });
+            true
+        }
+        Err(_) => {
+            let _ = cmd.reply.send(Err(RpcCmdError::Communication));
+            false
+        }
+    }
+}
+
 /// Drive one live WebSocket session until disconnect or fatal auth failure.
 /// Returns `true` if the device rejected authentication.
 async fn run_session(
@@ -1581,6 +1656,9 @@ async fn run_session(
     let mut next_ping = session_start + WS_HEARTBEAT;
     let mut pong_deadline: Option<Instant> = None;
     let mut reload_deadline: Option<Instant> = None;
+    let mut push_health_recovery: Option<Instant> = None;
+    let mut deferred_cmds: std::collections::VecDeque<RpcCommand> =
+        std::collections::VecDeque::new();
     let mut poll_enabled = !cfg.pref_disable_polling && entities.has_polling_sensors();
     let mut next_poll = Instant::now() + RPC_SENSORS_POLLING_INTERVAL;
     let mut pending = PendingPolls::default();
@@ -1759,6 +1837,39 @@ async fn run_session(
         let awaiting_pong = pong_deadline.is_some();
         let pong_at = pong_deadline.unwrap_or(next_ping);
         let reload_due = reload_deadline.is_some_and(|dl| Instant::now() >= dl);
+        // Drain commands deferred on a same-wake race with a due reload once
+        // the reload has completed (revalidating them against the new entity set).
+        while !reload_due && pending.command_count() < COMMAND_QUEUE {
+            let Some(cmd) = deferred_cmds.pop_front() else {
+                break;
+            };
+            if !dispatch_queued_command(
+                cmd,
+                client,
+                entities,
+                &mut pending,
+                &mut cover_next_due,
+                &mut cover_schedule_dirty,
+                pong_deadline,
+            )
+            .await
+            {
+                return false;
+            }
+        }
+        // Mirror HA 2026.6.1 `ShellyRpcCoordinator._async_update_data`: when
+        // push health is marked unhealthy after a command timeout (and polling
+        // is not disabled), schedule one 60-second recovery check that restores
+        // health on the connected socket without sending an RPC. When healthy,
+        // the timer stays unarmed (zero idle wakeups).
+        if entities.link.is_available() {
+            push_health_recovery = None;
+        } else if !cfg.pref_disable_polling && push_health_recovery.is_none() {
+            push_health_recovery = Some(Instant::now() + RPC_SENSORS_POLLING_INTERVAL);
+        }
+        let has_push_recovery = push_health_recovery.is_some();
+        let push_recovery_at = push_health_recovery.unwrap_or(next_ping);
+
         let has_reload = reload_deadline.is_some() && !pending.has_commands();
         let has_reload_gate = reload_deadline.is_some() && pending.has_commands() && !reload_due;
         let reload_at = reload_deadline.unwrap_or(next_ping);
@@ -1905,71 +2016,26 @@ async fn run_session(
                 }
             }
             Some(cmd) = cmd_rx.recv(), if can_accept_cmd => {
-                // Discard commands whose admission deadline already expired
-                // (e.g., queued behind a slow live reload) or whose caller left,
-                // so stale commands are never dispatched late to the device.
-                if cmd.reply.is_closed() {
+                // Recheck reload deadline right on dequeue: if a command and
+                // the reload timer became ready on the same wake, defer this
+                // command until after reload so it is revalidated against the
+                // refreshed entity set instead of dispatching to a retiring entity.
+                if reload_deadline.is_some_and(|dl| Instant::now() >= dl) {
+                    deferred_cmds.push_back(cmd);
                     continue;
                 }
-                let Some(remaining) = cmd.deadline.checked_duration_since(Instant::now()) else {
-                    let _ = cmd.reply.send(Err(RpcCmdError::Communication));
-                    continue;
-                };
-                if remaining.is_zero() {
-                    let _ = cmd.reply.send(Err(RpcCmdError::Communication));
-                    continue;
-                }
-                // Revalidate that the target entity is still registered,
-                // currently available, and still supports the specific feature
-                // that admitted this command (e.g., if a live reload retired
-                // the entity, marked it unavailable, or disabled slat control).
-                if !entities.can_dispatch_command(&cmd) {
-                    let _ = cmd.reply.send(Err(RpcCmdError::Communication));
-                    continue;
-                }
-                // Any Cover.* movement command supersedes earlier in-flight
-                // Cover.GetStatus polls for that cover so a delayed poll reply
-                // cannot roll back the newer state (e.g., after Cover.Stop).
-                if cmd.method.starts_with("Cover.")
-                    && let Some(cid) = cmd
-                        .params
-                        .as_ref()
-                        .and_then(|p| p.get("id"))
-                        .and_then(Value::as_u64)
-                        .and_then(|id| u32::try_from(id).ok())
+                if !dispatch_queued_command(
+                    cmd,
+                    client,
+                    entities,
+                    &mut pending,
+                    &mut cover_next_due,
+                    &mut cover_schedule_dirty,
+                    pong_deadline,
+                )
+                .await
                 {
-                    pending.invalidate_cover(cid);
-                    cover_next_due.retain(|(id, _, _)| *id != cid);
-                    cover_schedule_dirty = true;
-                }
-                // Pipeline foreground commands without blocking the event loop
-                // so cover movement notifications, keepalives, and concurrent
-                // commands continue running immediately while awaiting replies.
-                match client
-                    .send_request(
-                        &cmd.method,
-                        cmd.params.clone(),
-                        remaining,
-                        pong_deadline,
-                    )
-                    .await
-                {
-                    Ok(id) => {
-                        pending.commands.push(PendingCommand {
-                            id,
-                            entity_id: cmd.entity_id,
-                            method: cmd.method,
-                            params: cmd.params,
-                            required_feature: cmd.required_feature,
-                            deadline: cmd.deadline,
-                            retried_auth: false,
-                            reply: Some(cmd.reply),
-                        });
-                    }
-                    Err(_) => {
-                        let _ = cmd.reply.send(Err(RpcCmdError::Communication));
-                        return false;
-                    }
+                    return false;
                 }
             }
             () = tokio::time::sleep_until(next_ping), if !awaiting_pong => {
@@ -2058,9 +2124,16 @@ async fn run_session(
                     }
                 }
             }
+            () = tokio::time::sleep_until(push_recovery_at), if has_push_recovery => {
+                push_health_recovery = None;
+                if !entities.link.is_available() {
+                    entities.restore_push_healthy(status);
+                }
+            }
             () = tokio::time::sleep_until(reload_at), if has_reload_gate => {}
             () = tokio::time::sleep_until(reload_at), if has_reload => {
                 reload_deadline = None;
+                push_health_recovery = None;
                 pending.clear();
                 cover_next_due.clear();
                 tracing::info!("shelly {}: reloading device configuration after config_changed", cfg.title);

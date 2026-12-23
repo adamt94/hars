@@ -2793,7 +2793,12 @@ impl DeviceEntities {
     /// Refresh cover entity states and moving flags directly from `status`
     /// (used when a diagnostic `Shelly.GetStatus` reply updates `cover:*` so
     /// displayed cover state and cover-poll scheduling stay in sync).
+    /// Respects push-coordinator health so a diagnostic poll cannot republish
+    /// an available cover state while `link.is_available()` is false.
     pub fn write_covers(&self, status: &Map<String, Value>) {
+        if !self.link.is_available() {
+            return;
+        }
         let hass = self.components.hass();
         for c in &self.covers {
             c.write(hass, status, true);
@@ -2828,9 +2833,9 @@ impl DeviceEntities {
             .any(|bs| bs.errors_unknown.load(Ordering::Acquire))
     }
 
-    /// Clear `errors_unknown` and republish any `ErrorFlag` binary sensors whose
-    /// component received a complete object in a diagnostic `Shelly.GetStatus`
-    /// reply.
+    /// Clear `errors_unknown` and (when push-coordinator health is available)
+    /// republish any `ErrorFlag` binary sensors whose component received a
+    /// complete object in a diagnostic `Shelly.GetStatus` reply.
     pub fn resolve_unknown_errors_for_keys(
         &self,
         status: &Map<String, Value>,
@@ -2839,13 +2844,16 @@ impl DeviceEntities {
         if complete_keys.is_empty() {
             return;
         }
+        let available = self.link.is_available();
         let hass = self.components.hass();
         for bs in &self.binary_sensors {
             if bs.errors_unknown.load(Ordering::Acquire)
                 && complete_keys.iter().any(|k| k.as_str() == bs.key)
             {
                 bs.errors_unknown.store(false, Ordering::Release);
-                bs.write(hass, status, true);
+                if available {
+                    bs.write(hass, status, true);
+                }
             }
         }
     }
@@ -3925,7 +3933,7 @@ impl DeviceEntities {
     /// are updated exclusively by `write_polling`, matching HA's separate
     /// `ShellyRpcPollingCoordinator`.
     pub fn write_changed_push(&self, status: &Map<String, Value>, changed_keys: &[String]) {
-        if changed_keys.is_empty() {
+        if changed_keys.is_empty() || !self.link.is_available() {
             return;
         }
         let hass = self.components.hass();
@@ -4012,8 +4020,12 @@ impl DeviceEntities {
                 continue;
             };
 
+            let available = self.link.is_available();
             for ent in &mut self.events {
-                if ent.input_id == id && ent.last.trigger(hass, &ent.types, event_type, None) {
+                if ent.input_id == id
+                    && ent.last.trigger(hass, &ent.types, event_type, None)
+                    && available
+                {
                     ent.write(hass, true);
                 }
             }
