@@ -489,6 +489,8 @@ fn fill_moving_covers(
     });
 }
 
+const MAX_STALE_DIAG_KEYS: usize = 64;
+
 struct PendingPoll {
     id: u64,
     deadline: Instant,
@@ -499,6 +501,13 @@ struct PendingPoll {
     /// back newer cover state or restart polling.
     stale_covers_mask: u64,
     stale_covers_all: bool,
+    /// Non-cover component keys (e.g. `switch:0` with a new fault or output
+    /// change) updated by a newer `NotifyStatus` while this diagnostic poll was
+    /// in flight; stripped from the older reply so cached push state is never
+    /// rolled back. Capped at `MAX_STALE_DIAG_KEYS` (`stale_all_push` on overflow
+    /// or `NotifyFullStatus`).
+    stale_keys: Vec<smol_str::SmolStr>,
+    stale_all_push: bool,
 }
 
 impl PendingPoll {
@@ -509,6 +518,8 @@ impl PendingPoll {
             retried_auth,
             stale_covers_mask: 0,
             stale_covers_all: false,
+            stale_keys: Vec::new(),
+            stale_all_push: false,
         }
     }
 
@@ -524,9 +535,37 @@ impl PendingPoll {
         self.stale_covers_all = true;
     }
 
+    fn mark_all_stale(&mut self) {
+        self.stale_covers_all = true;
+        self.stale_all_push = true;
+        self.stale_keys.clear();
+    }
+
+    fn mark_key_stale(&mut self, key: &str) {
+        if self.stale_all_push || self.stale_keys.iter().any(|k| k.as_str() == key) {
+            return;
+        }
+        if self.stale_keys.len() >= MAX_STALE_DIAG_KEYS {
+            self.stale_all_push = true;
+            self.stale_keys.clear();
+        } else {
+            self.stale_keys.push(smol_str::SmolStr::new(key));
+        }
+    }
+
     fn is_cover_stale(&self, cover_id: u32) -> bool {
         self.stale_covers_all
             || (cover_id < 64 && (self.stale_covers_mask & (1u64 << cover_id)) != 0)
+    }
+
+    fn is_key_stale(&self, key: &str) -> bool {
+        if let Some(id_str) = key.strip_prefix("cover:") {
+            return match id_str.parse::<u32>() {
+                Ok(cid) => self.is_cover_stale(cid),
+                Err(_) => self.stale_covers_all,
+            };
+        }
+        self.stale_all_push || self.stale_keys.iter().any(|k| k.as_str() == key)
     }
 }
 
@@ -553,8 +592,10 @@ struct CoverAuthRetry {
 
 struct PendingCommand {
     id: u64,
+    entity_id: ha_core::EntityId,
     method: String,
     params: Option<Value>,
+    required_feature: u32,
     deadline: Instant,
     retried_auth: bool,
     reply: Option<tokio::sync::oneshot::Sender<Result<(), RpcCmdError>>>,
@@ -569,8 +610,10 @@ impl Drop for PendingCommand {
 }
 
 struct CommandAuthRetry {
+    entity_id: ha_core::EntityId,
     method: String,
     params: Option<Value>,
+    required_feature: u32,
     deadline: Instant,
     reply: Option<tokio::sync::oneshot::Sender<Result<(), RpcCmdError>>>,
 }
@@ -654,10 +697,19 @@ impl PendingPolls {
         }
     }
 
-    /// Mark all covers as stale against an in-flight diagnostic `Shelly.GetStatus`.
-    fn mark_diagnostic_all_covers_stale(&mut self) {
+    /// Mark all components as stale against an in-flight diagnostic `Shelly.GetStatus`
+    /// (e.g. when a newer `NotifyFullStatus` arrives).
+    fn mark_diagnostic_all_stale(&mut self) {
         if let Some(poll) = self.diagnostic.as_mut() {
-            poll.mark_all_covers_stale();
+            poll.mark_all_stale();
+        }
+    }
+
+    /// Mark a non-cover component key as stale against an in-flight diagnostic
+    /// `Shelly.GetStatus` (e.g. when a `NotifyStatus` updates `switch:0` faults).
+    fn mark_diagnostic_key_stale(&mut self, key: &str) {
+        if let Some(poll) = self.diagnostic.as_mut() {
+            poll.mark_key_stale(key);
         }
     }
 
@@ -843,17 +895,15 @@ fn handle_poll_response(
     let poll_id = poll.id;
     match rpc::decode_response_with_auth(auth, frame, "Shelly.GetStatus", !poll.retried_auth) {
         ResponseAction::Ok(Value::Object(mut fresh)) => {
-            // Strip any `cover:<id>` key that received a newer push, cover poll,
+            // Strip any component key that received a newer push, cover poll,
             // or cover command while this diagnostic poll was in flight so a
-            // delayed snapshot never rolls back newer cover state.
-            if poll.stale_covers_all || poll.stale_covers_mask != 0 {
-                fresh.retain(|k, _| match k.strip_prefix("cover:") {
-                    Some(id_str) => match id_str.parse::<u32>() {
-                        Ok(cid) => !poll.is_cover_stale(cid),
-                        Err(_) => true,
-                    },
-                    None => true,
-                });
+            // delayed snapshot never rolls back newer cover state or relay faults.
+            if poll.stale_all_push
+                || poll.stale_covers_all
+                || poll.stale_covers_mask != 0
+                || !poll.stale_keys.is_empty()
+            {
+                fresh.retain(|k, _| !poll.is_key_stale(k));
             }
             let mut cover_touched = false;
             let mut updated_covers_mask = 0u64;
@@ -990,8 +1040,10 @@ fn handle_command_response(
                 });
             }
             Ok(Some(CommandAuthRetry {
+                entity_id: cmd.entity_id.clone(),
                 method: std::mem::take(&mut cmd.method),
                 params: cmd.params.take(),
+                required_feature: cmd.required_feature,
                 deadline: cmd.deadline,
                 reply: cmd.reply.take(),
             }))
@@ -1019,6 +1071,8 @@ fn apply_notification_with_pending(
     notif: Notification,
 ) -> Result<bool, RpcError> {
     let check_covers = !pending.covers.is_empty() || !pending.cover_retries.is_empty();
+    let is_full = matches!(notif, Notification::FullStatus(_));
+    let is_status = matches!(notif, Notification::Status(_));
     let mut diag_cover_mask = 0u64;
     let mut diag_cover_all = false;
     let mut state_cover_mask = 0u64;
@@ -1065,14 +1119,27 @@ fn apply_notification_with_pending(
 
     apply_notification(status, entities, reload_deadline, changed_keys, notif)?;
 
-    if diag_cover_all {
-        pending.mark_diagnostic_all_covers_stale();
-    } else if diag_cover_mask != 0 {
-        let mut m = diag_cover_mask;
-        while m != 0 {
-            let cid = m.trailing_zeros();
-            pending.mark_diagnostic_cover_stale(cid, None);
-            m &= m - 1;
+    if is_full {
+        pending.mark_diagnostic_all_stale();
+    } else if pending.diagnostic.is_some() {
+        if diag_cover_all {
+            if let Some(poll) = pending.diagnostic.as_mut() {
+                poll.mark_all_covers_stale();
+            }
+        } else if diag_cover_mask != 0 {
+            let mut m = diag_cover_mask;
+            while m != 0 {
+                let cid = m.trailing_zeros();
+                pending.mark_diagnostic_cover_stale(cid, None);
+                m &= m - 1;
+            }
+        }
+        if is_status {
+            for k in changed_keys.iter() {
+                if !k.starts_with("cover:") {
+                    pending.mark_diagnostic_key_stale(k);
+                }
+            }
         }
     }
     if check_covers {
@@ -1219,13 +1286,24 @@ async fn run_session(
         }
 
         // Send any 401 Digest auth retries for pipelined foreground commands,
-        // preserving each command's original 10-second deadline.
+        // preserving each command's original 10-second deadline and revalidating
+        // that the target entity and required feature are still eligible.
         while let Some(mut retry) = pending.command_retries.pop() {
             let Some(remaining) = retry.deadline.checked_duration_since(Instant::now()) else {
                 return false;
             };
             if remaining.is_zero() {
                 return false;
+            }
+            if !entities.can_dispatch_action(
+                &retry.entity_id,
+                &retry.method,
+                retry.required_feature,
+            ) {
+                if let Some(tx) = retry.reply.take() {
+                    let _ = tx.send(Err(RpcCmdError::Communication));
+                }
+                continue;
             }
             match client
                 .send_request(
@@ -1239,8 +1317,10 @@ async fn run_session(
                 Ok(id) => {
                     pending.commands.push(PendingCommand {
                         id,
+                        entity_id: retry.entity_id.clone(),
                         method: std::mem::take(&mut retry.method),
                         params: retry.params.take(),
+                        required_feature: retry.required_feature,
                         deadline: retry.deadline,
                         retried_auth: true,
                         reply: retry.reply.take(),
@@ -1482,8 +1562,10 @@ async fn run_session(
                     Ok(id) => {
                         pending.commands.push(PendingCommand {
                             id,
+                            entity_id: cmd.entity_id,
                             method: cmd.method,
                             params: cmd.params,
+                            required_feature: cmd.required_feature,
                             deadline: cmd.deadline,
                             retried_auth: false,
                             reply: Some(cmd.reply),

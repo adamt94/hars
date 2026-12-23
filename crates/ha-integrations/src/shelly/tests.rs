@@ -333,7 +333,7 @@ async fn handle_conn(
                     {
                         pre_frames.push(notif);
                     }
-                    let delay = if matches!(method, "Switch.Set" | "Shelly.Reboot") {
+                    let delay = if matches!(method, "Switch.Set" | "Shelly.Reboot" | "Cover.GoToPosition") {
                         pre_frames.extend(std::mem::take(&mut st.pre_switch_set_frames));
                         st.delay_switch_set.take()
                     } else if method == "Shelly.GetConfig" && init_status_sent {
@@ -363,7 +363,9 @@ async fn handle_conn(
                         st.last_dropped_cover_poll_id = req_id.as_u64();
                         st.received_rpcs.push(json!({"method": method, "params": params}));
                         Value::Null
-                    } else if method == "Switch.Set" && st.force_next_switch_set_401 {
+                    } else if matches!(method, "Switch.Set" | "Cover.GoToPosition")
+                        && st.force_next_switch_set_401
+                    {
                         st.force_next_switch_set_401 = false;
                         st.received_rpcs.push(json!({"method": method, "params": params}));
                         let realm = st.info.get("auth_domain").and_then(Value::as_str)
@@ -6145,6 +6147,267 @@ async fn oversized_config_snapshot_rejected_before_registry_writes() {
     assert!(
         snap.devices.is_empty() && snap.entities.is_empty(),
         "oversized GetConfig must not write any device or entity registry rows"
+    );
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn cover_401_retry_aborts_when_pos_control_revoked_before_challenge() {
+    let info = json!({
+        "name": "Blinds",
+        "id": "shellyplus2pm-aa11bb22dd12",
+        "mac": "AA11BB22DD12",
+        "model": "SNSW-102P16EU",
+        "gen": 2,
+        "fw_id": "20241011-114455/1.4.4-g6d2a586",
+        "ver": "1.4.4",
+        "auth_en": true,
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let config = json!({
+        "sys": {"device": {"name": "Blinds", "mac": "AA11BB22DD12"}},
+        "cover:0": {"id": 0, "name": null},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let status = json!({
+        "sys": {"mac": "AA11BB22DD12"},
+        "cover:0": {"id": 0, "state": "open", "pos_control": true, "current_pos": 20},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let fake = FakeShelly::start(info, config, status, Some("secret123".into())).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-401pos-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry, crate::light::Profiles::default());
+    let mut entry = make_test_entry("e-401pos", "Blinds", "AA11BB22DD12", fake.port, false);
+    entry["data"]["password"] = json!("secret123");
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-401pos");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+    wait_state_eq(&hass, "cover.blinds", "open").await;
+    fake.take_rpcs();
+
+    // Deliver a `pos_control: false` revocation push immediately BEFORE the 401
+    // digest challenge for `Cover.GoToPosition`. The retry must revalidate
+    // SET_POSITION, fail cleanly, and send NO second `Cover.GoToPosition` RPC.
+    {
+        let mut s = fake.state.lock();
+        s.force_next_switch_set_401 = true;
+        s.pre_switch_set_frames.push(
+            json!({
+                "src": "shellyplus2pm-aa11bb22dd12",
+                "dst": "hars-shelly",
+                "method": "NotifyStatus",
+                "params": {"ts": 1700000100.0, "cover:0": {"pos_control": false}},
+            })
+            .to_string(),
+        );
+    }
+
+    let res = hass
+        .call_service(
+            "cover",
+            "set_cover_position",
+            json!({"entity_id": "cover.blinds", "position": 60})
+                .as_object()
+                .unwrap()
+                .clone(),
+            None,
+            false,
+            None,
+        )
+        .await;
+    assert!(
+        res.is_err(),
+        "401 retry after pos_control revocation must fail instead of resending Cover.GoToPosition"
+    );
+
+    let go_to_pos_count = fake
+        .take_rpcs()
+        .iter()
+        .filter(|v| v.get("method").and_then(Value::as_str) == Some("Cover.GoToPosition"))
+        .count();
+    assert_eq!(
+        go_to_pos_count, 1,
+        "only the initial Cover.GoToPosition (before revocation) may be sent, never a 401 retry"
+    );
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn partial_reload_preserves_relay_fault_sensor_without_errors_or_apower() {
+    let (info, config, mut status) = sample_plus_1pm_maps();
+    // Non-metering relay initially registers `overtemp` from `errors` (no `apower`).
+    status["switch:0"] = json!({"id": 0, "output": true, "errors": ["overtemp"]});
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-fltrel-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
+    let entry = make_test_entry("e-fltrel", "Lab Plug", "AA11BB22CC44", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-fltrel");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+
+    let overtemp_eid = registry
+        .entity_by_unique_id("binary_sensor", DOMAIN, "AA11BB22CC44-switch:0-overtemp")
+        .expect("overtemp fault binary sensor must register from errors")
+        .entity_id
+        .clone();
+    wait_state_eq(&hass, &overtemp_eid, "on").await;
+
+    // Reload snapshot keeps `switch:0` present in status, with BOTH `errors` and `apower` absent.
+    // The fault binary sensor subscription must survive and report `off`, then recover to `on`
+    // when a subsequent `NotifyStatus` pushes `errors: ["overtemp"]`.
+    fake.state.lock().status["switch:0"] = json!({"id": 0, "output": true});
+    fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
+    tokio::time::advance(Duration::from_millis(50)).await;
+    for _ in 0..20 {
+        tokio::task::yield_now().await;
+    }
+    tokio::time::advance(Duration::from_secs(61)).await;
+    wait_state_eq(&hass, &overtemp_eid, "off").await;
+
+    let mut fault_push = Map::new();
+    fault_push.insert("switch:0".into(), json!({"errors": ["overtemp"]}));
+    fake.push_notify_status(fault_push);
+    wait_state_eq(&hass, &overtemp_eid, "on").await;
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn delayed_diagnostic_poll_does_not_clear_newer_relay_fault() {
+    let (info, config, status) = sample_plus_1pm_maps();
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-diagflt-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    registry.get_or_create_entity(
+        "sensor",
+        DOMAIN,
+        "AA11BB22CC44-wifi-rssi",
+        None,
+        ha_registry::EntityPatch {
+            config_entry_id: Some(Some("e-diagflt".into())),
+            original_name: Some(Some("Signal strength".into())),
+            has_entity_name: Some(true),
+            ..Default::default()
+        },
+    );
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
+    let entry = make_test_entry("e-diagflt", "Lab Plug", "AA11BB22CC44", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-diagflt");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+    let overtemp_eid = registry
+        .entity_by_unique_id("binary_sensor", DOMAIN, "AA11BB22CC44-switch:0-overtemp")
+        .unwrap()
+        .entity_id
+        .clone();
+    let rssi_eid = registry
+        .entity_by_unique_id("sensor", DOMAIN, "AA11BB22CC44-wifi-rssi")
+        .unwrap()
+        .entity_id
+        .clone();
+    wait_state_eq(&hass, &overtemp_eid, "off").await;
+    wait_state_eq(&hass, &rssi_eid, "-55").await;
+
+    // 1. Hold the diagnostic Shelly.GetStatus poll sent at t=60 s.
+    fake.state.lock().drop_get_status_reply = true;
+    tokio::time::advance(Duration::from_secs(56)).await;
+    for _ in 0..100 {
+        if fake.state.lock().pong_sent_count >= 1 {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    tokio::time::advance(Duration::from_secs(4)).await;
+    for _ in 0..50 {
+        if fake.state.lock().last_dropped_poll_id.is_some() {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    let poll_id = fake
+        .state
+        .lock()
+        .last_dropped_poll_id
+        .expect("expected Shelly.GetStatus poll in flight");
+
+    // 2. While the diagnostic poll is in flight, a NotifyStatus publishes `overtemp = on`.
+    let mut fault_push = Map::new();
+    fault_push.insert("switch:0".into(), json!({"errors": ["overtemp"]}));
+    fake.push_notify_status(fault_push);
+    wait_state_eq(&hass, &overtemp_eid, "on").await;
+
+    // 3. Deliver the delayed pre-fault diagnostic poll reply (no `errors` on switch:0,
+    // updated wifi.rssi = -63). It must update wifi.rssi without clobbering switch:0's fault.
+    fake.push_raw_text(
+        json!({
+            "id": poll_id,
+            "src": "shellyplus1pm-aa11bb22cc44",
+            "dst": "hars-shelly",
+            "result": {
+                "sys": {"mac": "AA11BB22CC44", "restart_required": false, "uptime": 1060},
+                "wifi": {"sta_ip": "127.0.0.1", "status": "got ip", "rssi": -63},
+                "switch:0": {
+                    "id": 0,
+                    "output": false,
+                    "apower": 0.0,
+                    "voltage": 230.0,
+                    "current": 0.0,
+                    "aenergy": {"total": 1000.0},
+                    "temperature": {"tC": 35.0},
+                    "errors": [],
+                },
+            }
+        })
+        .to_string(),
+    );
+    wait_state_eq(&hass, &rssi_eid, "-63").await;
+
+    // 4. A subsequent power-only push on switch:0 must STILL see `overtemp = on`
+    // in the cached relay status (never cleared to `off` by the delayed poll).
+    let mut power_push = Map::new();
+    power_push.insert("switch:0".into(), json!({"apower": 15.0}));
+    fake.push_notify_status(power_push);
+    for _ in 0..40 {
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(
+        hass.states()
+            .get(&ha_core::EntityId::parse(&overtemp_eid).unwrap())
+            .unwrap()
+            .state,
+        "on",
+        "delayed diagnostic poll must not clear a newer relay fault in the status cache"
     );
 
     task.abort();

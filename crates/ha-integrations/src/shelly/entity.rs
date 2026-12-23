@@ -2730,27 +2730,36 @@ impl DeviceEntities {
         self.sensors.iter().any(|s| s.polling)
     }
 
-    /// Revalidate that a queued RPC command's target entity is still registered,
-    /// currently available, and still supports the specific action/feature that
-    /// admitted it (for example, if a reload marked the entity unavailable or
-    /// disabled cover slat/position control while the command waited in `cmd_rx`).
-    pub fn can_dispatch_command(&self, cmd: &RpcCommand) -> bool {
+    /// Revalidate that a queued or retried RPC action's target entity is still
+    /// registered, currently available, and still supports the specific feature
+    /// that admitted it (for example, if a reload or push marked the entity
+    /// unavailable or disabled cover position/slat control).
+    pub fn can_dispatch_action(
+        &self,
+        entity_id: &EntityId,
+        method: &str,
+        required_feature: u32,
+    ) -> bool {
         self.switches
             .iter()
-            .any(|s| s.entity_id == cmd.entity_id && s.available() && cmd.method == "Switch.Set")
+            .any(|s| s.entity_id == *entity_id && s.available() && method == "Switch.Set")
             || self.lights.iter().any(|l| {
-                l.entity_id == cmd.entity_id
+                l.entity_id == *entity_id
                     && l.available()
-                    && cmd.method.strip_suffix(".Set") == Some(l.kind.rpc_component())
+                    && method.strip_suffix(".Set") == Some(l.kind.rpc_component())
             })
             || self.covers.iter().any(|c| {
-                c.entity_id == cmd.entity_id
+                c.entity_id == *entity_id
                     && c.available()
-                    && (c.supported_features() & cmd.required_feature) == cmd.required_feature
+                    && (c.supported_features() & required_feature) == required_feature
             })
             || self.reboot.as_ref().is_some_and(|b| {
-                b.entity_id == cmd.entity_id && b.available() && cmd.method == "Shelly.Reboot"
+                b.entity_id == *entity_id && b.available() && method == "Shelly.Reboot"
             })
+    }
+
+    pub fn can_dispatch_command(&self, cmd: &RpcCommand) -> bool {
+        self.can_dispatch_action(&cmd.entity_id, &cmd.method, cmd.required_feature)
     }
 
     pub fn for_each_moving_cover(&self, mut f: impl FnMut(u32)) {
@@ -3182,17 +3191,21 @@ impl DeviceEntities {
         // 6. Binary sensors
         self.register_binary_sensors(&hass, &registry, &mut devs, mac, config, status);
         // Preserve live binary-sensor subscriptions for components transiently
-        // omitted from a partial status snapshot while still declared in config.
+        // omitted from a partial status snapshot (and relay fault sensors whose
+        // non-metering relay is present in status without `errors`/`apower`)
+        // while the component remains declared in config.
         let reg_snap = registry.snapshot();
         for bs in prev_binary_sensors {
             if !self.all_ids.contains(&bs.entity_id)
-                && !status.contains_key(&bs.key)
+                && (!status.contains_key(&bs.key)
+                    || matches!(bs.kind, BinSensorValue::ErrorFlag(_)))
                 && component_still_present(config, status, &bs.key)
                 && reg_snap
                     .entities
                     .iter()
                     .any(|r| r.entity_id == bs.entity_id.as_str() && r.disabled_by.is_none())
             {
+                bs.last_written.store(WRITTEN_UNSET, Ordering::Release);
                 self.all_ids.push(bs.entity_id.clone());
                 self.binary_sensors.push(bs);
             }
