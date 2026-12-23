@@ -203,25 +203,22 @@ impl SwitchEntity {
         // Require a known boolean `output` in the merged status so a
         // telemetry-only delta (e.g. `apower`) for a recovering relay never
         // publishes a false `off` state.
-        let output = if available {
-            status
-                .get(&self.key)
-                .and_then(|c| c.get("output"))
-                .and_then(Value::as_bool)
-        } else {
-            None
-        };
+        let output = status
+            .get(&self.key)
+            .and_then(|c| c.get("output"))
+            .and_then(Value::as_bool);
         self.present.store(output.is_some(), Ordering::Release);
-        let (code, state) = match output {
-            Some(true) => {
-                self.is_on.store(true, Ordering::Release);
-                (WRITTEN_ON, "on")
+        if let Some(on) = output {
+            self.is_on.store(on, Ordering::Release);
+        }
+        let (code, state) = if !available {
+            (WRITTEN_UNAVAILABLE, "unavailable")
+        } else {
+            match output {
+                Some(true) => (WRITTEN_ON, "on"),
+                Some(false) => (WRITTEN_OFF, "off"),
+                None => (WRITTEN_UNAVAILABLE, "unavailable"),
             }
-            Some(false) => {
-                self.is_on.store(false, Ordering::Release);
-                (WRITTEN_OFF, "off")
-            }
-            None => (WRITTEN_UNAVAILABLE, "unavailable"),
         };
         if self.last_written.swap(code, Ordering::AcqRel) == code {
             return;
@@ -400,7 +397,7 @@ impl LightEntity {
             .and_then(Value::as_bool)
             .is_some();
         let effective_avail = available && has_output;
-        self.present.store(effective_avail, Ordering::Release);
+        self.present.store(has_output, Ordering::Release);
         let st = self.compute_state(status);
         *self.state.write() = st.clone();
         let mut a = light::attributes(&self.caps, &st, effective_avail);
@@ -559,7 +556,8 @@ impl CoverEntity {
         }
 
         let effective_avail = available && raw_state_opt.is_some();
-        self.present.store(effective_avail, Ordering::Release);
+        self.present
+            .store(raw_state_opt.is_some(), Ordering::Release);
         let features = self.features.load(Ordering::Acquire);
         let mut a = Attributes::new();
         if effective_avail {
@@ -2751,35 +2749,52 @@ impl DeviceEntities {
     }
 
     /// Revalidate that a queued or retried RPC action's target entity is still
-    /// registered, currently available, and still supports the specific feature
-    /// that admitted it (for example, if a reload or push marked the entity
-    /// unavailable or disabled cover position/slat control).
+    /// registered, its component is present, and it still supports the specific
+    /// feature that admitted it.
+    ///
+    /// When `require_push_healthy` is `true` (new command admission), also
+    /// requires the shared push-coordinator health (`self.link.is_available()`)
+    /// to be healthy. When `false` (in-flight 401 auth retry), allows an
+    /// already-dispatched RPC to retry within its original deadline even if a
+    /// *different* command's timeout marked push health unhealthy (matching
+    /// `aioshelly`).
     pub fn can_dispatch_action(
         &self,
         entity_id: &EntityId,
         method: &str,
         required_feature: u32,
+        require_push_healthy: bool,
     ) -> bool {
-        self.switches
-            .iter()
-            .any(|s| s.entity_id == *entity_id && s.available() && method == "Switch.Set")
-            || self.lights.iter().any(|l| {
-                l.entity_id == *entity_id
-                    && l.available()
-                    && method.strip_suffix(".Set") == Some(l.kind.rpc_component())
-            })
-            || self.covers.iter().any(|c| {
-                c.entity_id == *entity_id
-                    && c.available()
-                    && (c.supported_features() & required_feature) == required_feature
-            })
-            || self.reboot.as_ref().is_some_and(|b| {
-                b.entity_id == *entity_id && b.available() && method == "Shelly.Reboot"
-            })
+        if require_push_healthy && !self.link.is_available() {
+            return false;
+        }
+        self.switches.iter().any(|s| {
+            s.entity_id == *entity_id && s.present.load(Ordering::Acquire) && method == "Switch.Set"
+        }) || self.lights.iter().any(|l| {
+            l.entity_id == *entity_id
+                && l.present.load(Ordering::Acquire)
+                && method.strip_suffix(".Set") == Some(l.kind.rpc_component())
+        }) || self.covers.iter().any(|c| {
+            c.entity_id == *entity_id
+                && c.present.load(Ordering::Acquire)
+                && (c.supported_features() & required_feature) == required_feature
+        }) || self
+            .reboot
+            .as_ref()
+            .is_some_and(|b| b.entity_id == *entity_id && method == "Shelly.Reboot")
     }
 
     pub fn can_dispatch_command(&self, cmd: &RpcCommand) -> bool {
-        self.can_dispatch_action(&cmd.entity_id, &cmd.method, cmd.required_feature)
+        self.can_dispatch_action(&cmd.entity_id, &cmd.method, cmd.required_feature, true)
+    }
+
+    pub fn can_retry_action(
+        &self,
+        entity_id: &EntityId,
+        method: &str,
+        required_feature: u32,
+    ) -> bool {
+        self.can_dispatch_action(entity_id, method, required_feature, false)
     }
 
     pub fn for_each_moving_cover(&self, mut f: impl FnMut(u32)) {
@@ -3330,6 +3345,9 @@ impl DeviceEntities {
         for platform in ["light", "binary_sensor", "sensor"] {
             remove_orphaned_entities(&hass, &registry, &self.entry_id, platform, config, status);
         }
+        // Detach Shelly sub-devices left with no registry entities (counting
+        // disabled entities too), matching HA 2026.6.1 `remove_empty_sub_devices`.
+        remove_empty_sub_devices(&registry, &self.entry_id);
 
         // Remove state machine entries for any entities retired on reconnect/reload.
         if !old_ids.is_empty() {
@@ -3871,10 +3889,13 @@ impl DeviceEntities {
         let hass = self.components.hass();
         let empty = Map::new();
         for s in &self.switches {
-            s.write(hass, &empty, false);
+            // Preserve component `present` flags from `status` so in-flight
+            // 401 retries remain eligible while `available == false` publishes
+            // `unavailable` and gates new command admission via `self.link`.
+            s.write(hass, status, false);
         }
         for l in &self.lights {
-            l.write(hass, &empty, false);
+            l.write(hass, status, false);
         }
         for c in &self.covers {
             // Preserve the cached cover motion/position snapshot from `status`
@@ -4287,5 +4308,36 @@ fn remove_orphaned_entities(
             hass.remove_state(&eid);
         }
         registry.remove_entity(&entity_id);
+    }
+}
+
+/// Detach Shelly child sub-devices that no longer have any registry entities
+/// (counting disabled entities too), matching HA 2026.6.1
+/// `components/shelly/utils.py::remove_empty_sub_devices`.
+fn remove_empty_sub_devices(registry: &ha_registry::Registry, entry_id: &str) {
+    let empty_sub_device_ids: Vec<String> = {
+        let snap = registry.snapshot();
+        snap.devices
+            .iter()
+            .filter(|d| {
+                d.config_entries.iter().any(|ce| ce == entry_id)
+                    && d.via_device_id.is_some()
+                    && d.identifiers.iter().any(|ident| {
+                        ident
+                            .as_array()
+                            .and_then(|arr| arr.first())
+                            .and_then(Value::as_str)
+                            == Some(DOMAIN)
+                    })
+                    && !snap
+                        .entities
+                        .iter()
+                        .any(|e| e.device_id.as_deref() == Some(d.id.as_str()))
+            })
+            .map(|d| d.id.clone())
+            .collect()
+    };
+    for dev_id in empty_sub_device_ids {
+        registry.remove_device_entry(&dev_id, entry_id);
     }
 }

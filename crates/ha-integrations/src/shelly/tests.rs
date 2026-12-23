@@ -48,6 +48,7 @@ struct FakeState {
     drop_get_status_reply: bool,
     drop_cover_get_status_reply: bool,
     drop_switch_set_reply: bool,
+    drop_switch_set_id: Option<u64>,
     force_next_switch_set_401: bool,
     last_dropped_poll_id: Option<u64>,
     last_dropped_cover_poll_id: Option<u64>,
@@ -108,6 +109,7 @@ impl FakeShelly {
             drop_get_status_reply: false,
             drop_cover_get_status_reply: false,
             drop_switch_set_reply: false,
+            drop_switch_set_id: None,
             force_next_switch_set_401: false,
             last_dropped_poll_id: None,
             last_dropped_cover_poll_id: None,
@@ -501,7 +503,12 @@ async fn handle_conn(
                             "algorithm": "SHA-256",
                         }).to_string();
                         json!({"id": req_id, "src": dev_id, "dst": src, "error": {"code": 401, "message": ch}})
-                    } else if method == "Switch.Set" && st.drop_switch_set_reply {
+                    } else if method == "Switch.Set"
+                        && (st.drop_switch_set_reply
+                            || st
+                                .drop_switch_set_id
+                                .is_some_and(|id| params.get("id").and_then(Value::as_u64) == Some(id)))
+                    {
                         st.received_rpcs.push(json!({"method": method, "params": params}));
                         Value::Null
                     } else if method == "Shelly.GetStatus" && init_status_sent && st.fail_get_status_rpc {
@@ -7795,150 +7802,146 @@ async fn overlapping_commands_do_not_starve_due_config_reload() {
         "only cmd1 may dispatch Switch.Set; overlapping cmd2 must wait behind due reload and be rejected, got {sent:?}"
     );
 
-    // Part B: Same-wake dequeue guard — hold `run_session` directly so we can
-    // advance simulated time past `reload_deadline` without polling `run_session`
-    // first (leaving `can_accept_cmd == true` from before the deadline), then
-    // enqueue a command onto `cmd_tx` and verify that when `cmd_rx.recv()` wins
-    // the select (detected by `cmd_tx.capacity() == COMMAND_QUEUE` while reload
-    // is still held by `delay_get_config`), the command is held in `deferred_cmds`
-    // with ZERO `Switch.Set` sent and rejected once reload retires the entity.
+    // Part B: Deterministic same-wake dequeue guard — force `handle_dequeued_command`
+    // directly after `reload_deadline` has elapsed (zero `tokio::select!`
+    // branch randomization), verify the command is held in `deferred_cmds` with
+    // ZERO `Switch.Set` sent, and verify that after reload retires `switch.lab_plug`,
+    // draining `deferred_cmds` via `dispatch_queued_command` rejects it.
     task.abort();
     let _ = task.await;
 
-    let mut hit_dequeue_guard = false;
-    for attempt in 0..32 {
-        let (info_b, config_b, status_b) = sample_plus_1pm_maps();
-        let fake_b = FakeShelly::start(info_b, config_b, status_b, None).await;
-        let hass_b = Hass::with_clock(clock.clock());
-        let dir_b = std::env::temp_dir().join(format!(
-            "hars-shelly-deq-{attempt}-{}",
-            rand::random::<u64>()
-        ));
-        std::fs::create_dir_all(&dir_b).unwrap();
-        let reg_b = Registry::new(&hass_b, &dir_b, Registries::default());
-        let comps_b = Components::new(&hass_b, reg_b, crate::light::Profiles::default());
-        let entry_b = make_test_entry("e-deq", "Lab Plug", "AA11BB22CC44", fake_b.port, false);
-        let cfg_b = Config::of(&entry_b).unwrap();
-        let (mut client_b, snap_b) = drive_io(rpc::WsRpc::connect_and_init(
-            &cfg_b.host,
-            cfg_b.port,
-            cfg_b.username.as_deref(),
-            cfg_b.password.as_deref(),
-            cfg_b.unique_id.as_deref(),
-        ))
-        .await
-        .unwrap();
-        let mut entities_b = DeviceEntities::new(comps_b, "e-deq".into(), "Lab Plug".into(), false);
-        let (cmd_tx, mut cmd_rx) = mpsc::channel::<RpcCommand>(COMMAND_QUEUE);
-        entities_b.link.set_connected(cmd_tx.clone());
-        entities_b.on_connect(&cfg_b.host, cfg_b.port, "AA11BB22CC44", &snap_b, &[]);
-        let mut sess_status = snap_b.status;
+    let (info_b, config_b, status_b) = sample_plus_1pm_maps();
+    let fake_b = FakeShelly::start(info_b, config_b, status_b, None).await;
+    let hass_b = Hass::with_clock(clock.clock());
+    let dir_b = std::env::temp_dir().join(format!("hars-shelly-deq-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir_b).unwrap();
+    let reg_b = Registry::new(&hass_b, &dir_b, Registries::default());
+    let comps_b = Components::new(&hass_b, reg_b, crate::light::Profiles::default());
+    let entry_b = make_test_entry("e-deq", "Lab Plug", "AA11BB22CC44", fake_b.port, false);
+    let cfg_b = Config::of(&entry_b).unwrap();
+    let (mut client_b, snap_b) = drive_io(rpc::WsRpc::connect_and_init(
+        &cfg_b.host,
+        cfg_b.port,
+        cfg_b.username.as_deref(),
+        cfg_b.password.as_deref(),
+        cfg_b.unique_id.as_deref(),
+    ))
+    .await
+    .unwrap();
+    let mut entities_b = DeviceEntities::new(comps_b, "e-deq".into(), "Lab Plug".into(), false);
+    let (cmd_tx, _cmd_rx) = mpsc::channel::<RpcCommand>(COMMAND_QUEUE);
+    entities_b.link.set_connected(cmd_tx);
+    entities_b.on_connect(&cfg_b.host, cfg_b.port, "AA11BB22CC44", &snap_b, &[]);
+    let mut sess_status = snap_b.status;
+    let mut pending_b = PendingPolls::default();
+    let mut cover_due_b = Vec::new();
+    let mut cover_dirty_b = false;
+    let mut deferred_b = std::collections::VecDeque::new();
 
-        let mut sess = std::pin::pin!(run_session(
-            &cfg_b,
-            "AA11BB22CC44",
-            &mut client_b,
-            &mut sess_status,
-            &mut entities_b,
-            &mut cmd_rx,
-        ));
-        let noop_waker = std::task::Waker::noop();
-        let mut noop_cx = std::task::Context::from_waker(noop_waker);
-
-        // Arm the 60 s reload deadline (switching `switch:0` -> `light:0`) and
-        // drive `sess` until it processes `config_changed` and parks in `select!`.
-        fake_b.state.lock().config["sys"]["ui_data"] = json!({"consumption_types": ["light"]});
-        fake_b.state.lock().delay_get_config = Some(Duration::from_secs(2));
-        fake_b.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
-        let pongs0 = fake_b.state.lock().client_pong_count;
-        let _ = fake_b.push_tx.send(PushMsg::SyncPing);
-        let deadline = std::time::Instant::now() + Duration::from_secs(5);
-        while fake_b.state.lock().client_pong_count <= pongs0 {
-            assert!(std::time::Instant::now() < deadline);
-            assert!(sess.as_mut().poll(&mut noop_cx).is_pending());
-            tokio::task::yield_now().await;
-            std::thread::sleep(Duration::from_millis(1));
-        }
-        // Poll once more so `sess` is parked in `tokio::select!` with `can_accept_cmd == true`.
-        assert!(sess.as_mut().poll(&mut noop_cx).is_pending());
-        fake_b.take_rpcs();
-
-        // Advance past the 60 s reload deadline WITHOUT polling `sess`, then
-        // push a command targeting the retiring switch so `cmd_rx.recv()` and
-        // `sleep_until(reload_at)` are both ready on the very next poll of `sess`.
-        tokio::time::advance(Duration::from_secs(61)).await;
-        let (reply_tx, mut reply_rx) = tokio::sync::oneshot::channel();
-        cmd_tx
-            .try_send(RpcCommand {
-                entity_id: ha_core::EntityId::parse("switch.lab_plug").unwrap(),
-                method: "Switch.Set".into(),
-                params: Some(json!({"id": 0, "on": true})),
-                required_feature: 0,
-                deadline: tokio::time::Instant::now() + rpc::DEVICE_IO_TIMEOUT,
-                reply: reply_tx,
-            })
-            .unwrap();
-        assert_eq!(cmd_tx.capacity(), COMMAND_QUEUE - 1);
-
-        // Single poll of `sess` wakes `tokio::select!`.
-        assert!(sess.as_mut().poll(&mut noop_cx).is_pending());
-        if cmd_tx.capacity() == COMMAND_QUEUE {
-            // `cmd_rx.recv()` won the select AFTER `reload_deadline`!
-            hit_dequeue_guard = true;
-            // Command must NOT have been dispatched to the device, and its reply
-            // must stay pending while reload is waiting on `delay_get_config`.
-            assert!(
-                fake_b.take_rpcs().is_empty(),
-                "dequeue guard must not dispatch Switch.Set after reload deadline"
-            );
-            assert!(
-                reply_rx.try_recv().is_err(),
-                "deferred command must remain pending until reload completes"
-            );
-            // Complete reload (advancing past the 2 s GetConfig delay) and drive
-            // `sess` until `reply_rx` resolves to `Err(Communication)` post-reload.
-            let dl2 = std::time::Instant::now() + Duration::from_secs(5);
-            let mut stepped = false;
-            loop {
-                assert!(
-                    std::time::Instant::now() < dl2,
-                    "timed out waiting for deferred command to resolve after reload"
-                );
-                assert!(sess.as_mut().poll(&mut noop_cx).is_pending());
-                if !stepped && fake_b.state.lock().delay_get_config.is_none() {
-                    tokio::time::advance(Duration::from_secs(3)).await;
-                    stepped = true;
-                }
-                if let Ok(res) = reply_rx.try_recv() {
-                    assert!(
-                        res.is_err(),
-                        "deferred command must be rejected once reload retires switch.lab_plug"
-                    );
-                    break;
-                }
-                tokio::task::yield_now().await;
-                std::thread::sleep(Duration::from_millis(1));
-            }
-            assert!(
-                fake_b
-                    .take_rpcs()
-                    .iter()
-                    .all(|v| v.get("method").and_then(Value::as_str) != Some("Switch.Set")),
-                "deferred command for retiring switch must never send Switch.Set"
-            );
-            assert!(
-                hass_b
-                    .states()
-                    .get(&ha_core::EntityId::parse("light.lab_plug").unwrap())
-                    .is_some(),
-                "reload must have created light.lab_plug"
-            );
-            break;
-        }
-    }
+    // Reload deadline has already passed (`reload_at <= Instant::now()`):
+    // forcing the dequeue path must hold the command in `deferred_b` without
+    // dispatching `Switch.Set` to the device.
+    let reload_at_b = tokio::time::Instant::now();
+    tokio::time::advance(Duration::from_millis(50)).await;
+    fake_b.take_rpcs();
+    let (reply_tx, mut reply_rx) = tokio::sync::oneshot::channel();
+    let cmd = RpcCommand {
+        entity_id: ha_core::EntityId::parse("switch.lab_plug").unwrap(),
+        method: "Switch.Set".into(),
+        params: Some(json!({"id": 0, "on": true})),
+        required_feature: 0,
+        deadline: tokio::time::Instant::now() + rpc::DEVICE_IO_TIMEOUT,
+        reply: reply_tx,
+    };
     assert!(
-        hit_dequeue_guard,
-        "expected cmd_rx.recv() to win at least one same-wake select after reload deadline"
+        handle_dequeued_command(
+            cmd,
+            Some(reload_at_b),
+            &mut deferred_b,
+            &mut client_b,
+            &entities_b,
+            &mut pending_b,
+            &mut cover_due_b,
+            &mut cover_dirty_b,
+            None,
+        )
+        .await
+    );
+    assert_eq!(
+        deferred_b.len(),
+        1,
+        "dequeue guard must hold command in deferred queue when reload is due"
+    );
+    assert!(
+        fake_b.take_rpcs().is_empty(),
+        "dequeue guard must not dispatch Switch.Set after reload deadline"
+    );
+    assert!(
+        reply_rx.try_recv().is_err(),
+        "deferred command must remain pending until reload completes"
+    );
+
+    // Complete reload switching `switch:0` -> `light:0`, then drain `deferred_b`
+    // via `dispatch_queued_command`: it must be rejected with zero `Switch.Set`.
+    fake_b.state.lock().config["sys"]["ui_data"] = json!({"consumption_types": ["light"]});
+    let mut reload_dl_b = None;
+    let mut changed_b = Vec::new();
+    let mut pong_dl_b = None;
+    let mut next_ping_b = tokio::time::Instant::now() + rpc::WS_HEARTBEAT;
+    let mut handler_b = ReloadHandler {
+        status: &mut sess_status,
+        entities: &mut entities_b,
+        reload_deadline: &mut reload_dl_b,
+        changed_keys: &mut changed_b,
+        track_status_pushes: false,
+        overlay: StaleOverlay::default(),
+    };
+    let (reloaded_snap, partial_b) = drive_io(reload_snapshot(
+        &mut client_b,
+        "AA11BB22CC44",
+        &mut pong_dl_b,
+        &mut next_ping_b,
+        &mut handler_b,
+    ))
+    .await
+    .unwrap();
+    entities_b.on_connect(
+        &cfg_b.host,
+        cfg_b.port,
+        "AA11BB22CC44",
+        &reloaded_snap,
+        &partial_b,
+    );
+    let deferred_cmd = deferred_b.pop_front().unwrap();
+    assert!(
+        dispatch_queued_command(
+            deferred_cmd,
+            &mut client_b,
+            &entities_b,
+            &mut pending_b,
+            &mut cover_due_b,
+            &mut cover_dirty_b,
+            None,
+        )
+        .await
+    );
+    assert!(
+        reply_rx.try_recv().unwrap().is_err(),
+        "deferred command must be rejected once reload retires switch.lab_plug"
+    );
+    assert!(
+        fake_b
+            .take_rpcs()
+            .iter()
+            .all(|v| v.get("method").and_then(Value::as_str) != Some("Switch.Set")),
+        "deferred command for retiring switch must never send Switch.Set"
+    );
+    assert!(
+        hass_b
+            .states()
+            .get(&ha_core::EntityId::parse("light.lab_plug").unwrap())
+            .is_some(),
+        "reload must have created light.lab_plug"
     );
 }
 
@@ -8249,6 +8252,417 @@ async fn sub_devices_inherit_main_device_suggested_area() {
             "new sub-device {ch} must inherit parent main device's area as suggested_area"
         );
     }
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn slow_reload_resets_push_refresh_anchor_after_completion() {
+    let (info, config, status) = sample_plus_1pm_maps();
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-slowrel-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry, crate::light::Profiles::default());
+    let entry = make_test_entry("e-slowrel", "Lab Plug", "AA11BB22CC44", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-slowrel");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    drive_io(hass.setups_done()).await;
+    wait_state_eq(&hass, "switch.lab_plug", "off").await;
+
+    // Schedule a slow reload (8 s GetConfig delay) starting at t=60 s and
+    // completing at t=68 s. Anchor must be set to t=68 s (next refresh t=128 s),
+    // NOT t=60 s (which would skip t=120 s and delay recovery until t=180 s).
+    let count_before = fake.state.lock().get_status_count;
+    fake.state.lock().delay_get_config = Some(Duration::from_secs(8));
+    fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
+    fake.sync().await;
+    tokio::time::advance(Duration::from_secs(60)).await;
+    assert!(
+        wait_until(|| fake.state.lock().delay_get_config.is_none()).await,
+        "reload must start Shelly.GetConfig at t=60 s"
+    );
+    tokio::time::advance(Duration::from_secs(8)).await;
+    assert!(
+        wait_until(|| fake.state.lock().get_status_count > count_before).await,
+        "slow reload must complete at t=68 s"
+    );
+    fake.sync().await;
+
+    // Advance 47 s (to t=115 s), then issue a Switch.Set that times out at
+    // t=125 s (3 s before the t=128 s coordinator refresh deadline).
+    tokio::time::advance(Duration::from_secs(47)).await;
+    fake.sync().await;
+    fake.state.lock().drop_switch_set_reply = true;
+    let hass_cmd = hass.clone();
+    let cmd_task = tokio::spawn(async move {
+        hass_cmd
+            .call_service(
+                "switch",
+                "turn_on",
+                json!({"entity_id": "switch.lab_plug"})
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+                None,
+                false,
+                None,
+            )
+            .await
+    });
+    assert!(
+        wait_until(|| {
+            fake.state
+                .lock()
+                .received_rpcs
+                .iter()
+                .any(|v| v.get("method").and_then(Value::as_str) == Some("Switch.Set"))
+        })
+        .await
+    );
+    tokio::time::advance(Duration::from_millis(10_500)).await;
+    assert!(drive_io(cmd_task).await.unwrap().is_err());
+    wait_state_eq(&hass, "switch.lab_plug", "unavailable").await;
+
+    // Advance only 3.5 s (t=129 s, right past t=128 s): recovery MUST happen
+    // here rather than waiting until t=180 s!
+    tokio::time::advance(Duration::from_millis(3500)).await;
+    wait_state_eq(&hass, "switch.lab_plug", "off").await;
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn in_flight_command_401_retry_succeeds_after_other_command_times_out() {
+    let mut info = json!({
+        "name": "Dual Auth",
+        "id": "shellyplus2pm-aa11bb22dd22",
+        "mac": "AA11BB22DD22",
+        "model": "SNSW-102P16EU",
+        "gen": 2,
+        "fw_id": "20241011-114455/1.4.4-g6d2a586",
+        "ver": "1.4.4",
+        "auth_en": true,
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    info.insert("auth_domain".into(), json!("shellyplus2pm-aa11bb22dd22"));
+    let config = json!({
+        "sys": {"device": {"name": "Dual Auth", "mac": "AA11BB22DD22"}},
+        "switch:0": {"id": 0, "name": "Ch0"},
+        "switch:1": {"id": 1, "name": "Ch1"},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let status = json!({
+        "sys": {"mac": "AA11BB22DD22"},
+        "switch:0": {"id": 0, "output": false},
+        "switch:1": {"id": 1, "output": false},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let fake = FakeShelly::start(info, config, status, Some("secret123".into())).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-401ovl-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
+    let mut entry = make_test_entry("e-401ovl", "Dual Auth", "AA11BB22DD22", fake.port, false);
+    entry["data"]["password"] = json!("secret123");
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-401ovl");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    drive_io(hass.setups_done()).await;
+    let sw0 = registry
+        .entity_by_unique_id("switch", DOMAIN, "AA11BB22DD22-switch:0")
+        .unwrap()
+        .entity_id
+        .clone();
+    let sw1 = registry
+        .entity_by_unique_id("switch", DOMAIN, "AA11BB22DD22-switch:1")
+        .unwrap()
+        .entity_id
+        .clone();
+    wait_state_eq(&hass, &sw0, "off").await;
+    wait_state_eq(&hass, &sw1, "off").await;
+
+    // 1. Command A on switch:0 is dispatched at t=0 with its reply withheld
+    //    (times out at t=10 s and marks shared push health unhealthy).
+    fake.state.lock().drop_switch_set_id = Some(0);
+    let hass_a = hass.clone();
+    let sw0_a = sw0.clone();
+    let cmd_a = tokio::spawn(async move {
+        hass_a
+            .call_service(
+                "switch",
+                "turn_on",
+                json!({"entity_id": sw0_a}).as_object().unwrap().clone(),
+                None,
+                false,
+                None,
+            )
+            .await
+    });
+    assert!(
+        wait_until(|| {
+            fake.state
+                .lock()
+                .received_rpcs
+                .iter()
+                .any(|v| v.pointer("/params/id") == Some(&json!(0)))
+        })
+        .await
+    );
+
+    // 2. At t=5 s, Command B on switch:1 is dispatched (`deadline = t=15 s`),
+    //    receiving a 401 challenge delayed 6 s (arriving at t=11 s, AFTER
+    //    Command A has already timed out and marked push health unhealthy!).
+    tokio::time::advance(Duration::from_secs(5)).await;
+    {
+        let mut s = fake.state.lock();
+        s.force_next_switch_set_401 = true;
+        s.delay_switch_set = Some(Duration::from_secs(6));
+    }
+    let hass_b = hass.clone();
+    let sw1_b = sw1.clone();
+    let cmd_b = tokio::spawn(async move {
+        hass_b
+            .call_service(
+                "switch",
+                "turn_on",
+                json!({"entity_id": sw1_b}).as_object().unwrap().clone(),
+                None,
+                false,
+                None,
+            )
+            .await
+    });
+    assert!(
+        wait_until(|| fake.state.lock().delay_switch_set.is_none()).await,
+        "Command B must be in flight before Command A times out"
+    );
+
+    // 3. Advance 5.5 s (t=10.5 s): Command A times out and marks both switches
+    //    unavailable; a fresh Command C submitted now must be skipped (0 RPCs).
+    tokio::time::advance(Duration::from_millis(5500)).await;
+    assert!(drive_io(cmd_a).await.unwrap().is_err());
+    wait_state_eq(&hass, &sw0, "unavailable").await;
+    wait_state_eq(&hass, &sw1, "unavailable").await;
+
+    fake.take_rpcs();
+    let _ = drive_io(hass.call_service(
+        "switch",
+        "turn_off",
+        json!({"entity_id": sw1}).as_object().unwrap().clone(),
+        None,
+        false,
+        None,
+    ))
+    .await;
+    assert!(
+        fake.take_rpcs().is_empty(),
+        "new Command C must be filtered out while push health is unhealthy"
+    );
+
+    // 4. Advance 1 s (t=11.5 s): Command B's 401 challenge arrives and retries
+    //    within its original t=15 s deadline — it MUST succeed independently
+    //    of Command A's timeout!
+    tokio::time::advance(Duration::from_secs(1)).await;
+    drive_io(cmd_b)
+        .await
+        .unwrap()
+        .expect("in-flight Command B 401 retry must succeed despite Command A timing out");
+    assert!(
+        fake.take_rpcs().iter().any(|v| {
+            v.get("method").and_then(Value::as_str) == Some("Switch.Set")
+                && v.pointer("/params/id") == Some(&json!(1))
+                && v.pointer("/params/on") == Some(&json!(true))
+        }),
+        "Command B must dispatch its authenticated Switch.Set retry for switch:1"
+    );
+    assert_eq!(fake.state.lock().ws_connect_count, 1);
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn empty_shelly_sub_devices_are_detached_while_disabled_entity_keeps_sub_device() {
+    let info = json!({
+        "name": "Dual Module",
+        "id": "shellyplus2pm-aa11bb22dd23",
+        "mac": "AA11BB22DD23",
+        "model": "SNSW-102P16EU",
+        "gen": 2,
+        "fw_id": "20241011-114455/1.4.4-g6d2a586",
+        "ver": "1.4.4",
+        "auth_en": false,
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let config = json!({
+        "sys": {"device": {"name": "Dual Module", "mac": "AA11BB22DD23"}, "ui_data": {"consumption_types": ["light", "light"]}},
+        "switch:0": {"id": 0, "name": "Left"},
+        "switch:1": {"id": 1, "name": "Right"},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let status = json!({
+        "sys": {"mac": "AA11BB22DD23"},
+        "switch:0": {"id": 0, "output": false, "apower": 1.0},
+        "switch:1": {"id": 1, "output": false, "apower": 1.0},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-subclean-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+
+    // Pre-seed main device, an imported EMPTY Shelly sub-device (should be
+    // detached on startup), and a Shelly sub-device owning ONLY a disabled
+    // dynamic entity (must be kept, matching HA counting disabled entities).
+    let main_dev = registry.get_or_create_device(ha_registry::DeviceInfo {
+        config_entry_id: "e-subclean".into(),
+        identifiers: vec![json!([DOMAIN, "AA11BB22DD23"])],
+        connections: vec![json!(["mac", "aa:11:bb:22:dd:23"])],
+        name: Some("Dual Module".into()),
+        ..Default::default()
+    });
+    let empty_imported = registry.get_or_create_device(ha_registry::DeviceInfo {
+        config_entry_id: "e-subclean".into(),
+        identifiers: vec![json!([DOMAIN, "AA11BB22DD23-switch:9"])],
+        name: Some("Retired Channel".into()),
+        via_device_id: Some(main_dev.id.clone()),
+        ..Default::default()
+    });
+    let disabled_holder = registry.get_or_create_device(ha_registry::DeviceInfo {
+        config_entry_id: "e-subclean".into(),
+        identifiers: vec![json!([DOMAIN, "AA11BB22DD23-number:200"])],
+        name: Some("Virtual Group".into()),
+        via_device_id: Some(main_dev.id.clone()),
+        ..Default::default()
+    });
+    let _disabled_ent = registry.get_or_create_entity(
+        "sensor",
+        DOMAIN,
+        "AA11BB22DD23-number:200-value",
+        None,
+        ha_registry::EntityPatch {
+            config_entry_id: Some(Some("e-subclean".into())),
+            device_id: Some(Some(disabled_holder.id.clone())),
+            disabled_by: Some(Some("user".into())),
+            ..Default::default()
+        },
+    );
+
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
+    let entry = make_test_entry(
+        "e-subclean",
+        "Dual Module",
+        "AA11BB22DD23",
+        fake.port,
+        false,
+    );
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-subclean");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    drive_io(hass.setups_done()).await;
+    let light0 = registry
+        .entity_by_unique_id("light", DOMAIN, "AA11BB22DD23-switch:0")
+        .unwrap()
+        .entity_id
+        .clone();
+    wait_state_eq(&hass, &light0, "off").await;
+
+    // 1. On startup: imported empty sub-device is detached, while the sub-device
+    //    holding only a disabled entity AND the live channel sub-devices survive.
+    let snap = registry.snapshot();
+    assert!(
+        snap.devices.iter().all(|d| d.id != empty_imported.id),
+        "imported empty Shelly sub-device must be detached on startup"
+    );
+    assert!(
+        snap.devices.iter().any(|d| d.id == disabled_holder.id),
+        "sub-device holding a disabled entity must be kept (matching HA)"
+    );
+    assert!(
+        snap.devices.iter().any(|d| d
+            .identifiers
+            .iter()
+            .any(|i| *i == json!([DOMAIN, "AA11BB22DD23-switch:0"]))),
+        "live switch:0 sub-device must exist before profile change"
+    );
+
+    // 2. Profile change from switch/light -> cover removes the switch:0 and
+    //    switch:1 entities AND detaches their now-empty sub-devices while
+    //    keeping the main device intact.
+    let count_before = fake.state.lock().get_status_count;
+    {
+        let mut s = fake.state.lock();
+        s.config = json!({
+            "sys": {"device": {"name": "Dual Module", "mac": "AA11BB22DD23"}},
+            "cover:0": {"id": 0, "name": null},
+        })
+        .as_object()
+        .unwrap()
+        .clone();
+        s.status = json!({
+            "sys": {"mac": "AA11BB22DD23"},
+            "cover:0": {"id": 0, "state": "open", "pos_control": true, "current_pos": 50},
+        })
+        .as_object()
+        .unwrap()
+        .clone();
+    }
+    fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
+    fake.sync().await;
+    tokio::time::advance(Duration::from_secs(61)).await;
+    assert!(wait_until(|| fake.state.lock().get_status_count > count_before).await);
+    fake.sync().await;
+    wait_state_eq(&hass, "cover.dual_module", "open").await;
+
+    let snap_after = registry.snapshot();
+    assert!(
+        snap_after.devices.iter().any(|d| d.id == main_dev.id),
+        "main device must remain registered"
+    );
+    for retired in ["AA11BB22DD23-switch:0", "AA11BB22DD23-switch:1"] {
+        assert!(
+            snap_after
+                .devices
+                .iter()
+                .all(|d| !d.identifiers.iter().any(|i| *i == json!([DOMAIN, retired]))),
+            "empty channel sub-device {retired} must be detached after profile change"
+        );
+    }
+    assert!(
+        snap_after
+            .devices
+            .iter()
+            .any(|d| d.id == disabled_holder.id),
+        "sub-device holding a disabled entity must still survive profile change"
+    );
 
     task.abort();
     let _ = task.await;

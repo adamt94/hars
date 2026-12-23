@@ -1644,6 +1644,38 @@ async fn dispatch_queued_command(
     }
 }
 
+/// Handle a command dequeued from `cmd_rx`: if `reload_deadline` has already
+/// elapsed (same-wake race with the reload timer), defer the command into
+/// `deferred_cmds` for post-reload revalidation instead of dispatching it to
+/// a retiring entity; otherwise validate and dispatch it immediately.
+#[allow(clippy::too_many_arguments)]
+async fn handle_dequeued_command(
+    cmd: RpcCommand,
+    reload_deadline: Option<Instant>,
+    deferred_cmds: &mut std::collections::VecDeque<RpcCommand>,
+    client: &mut WsRpc,
+    entities: &DeviceEntities,
+    pending: &mut PendingPolls,
+    cover_next_due: &mut Vec<(u32, CoverMotion, Instant)>,
+    cover_schedule_dirty: &mut bool,
+    pong_deadline: Option<Instant>,
+) -> bool {
+    if reload_deadline.is_some_and(|dl| Instant::now() >= dl) {
+        deferred_cmds.push_back(cmd);
+        return true;
+    }
+    dispatch_queued_command(
+        cmd,
+        client,
+        entities,
+        pending,
+        cover_next_due,
+        cover_schedule_dirty,
+        pong_deadline,
+    )
+    .await
+}
+
 /// Next 60-second coordinator refresh deadline relative to `anchor`, matching
 /// HA `DataUpdateCoordinator._schedule_refresh()` without waking while healthy.
 fn next_coordinator_refresh(anchor: Instant, now: Instant) -> Instant {
@@ -1780,11 +1812,7 @@ async fn run_session(
                 entities.mark_push_unhealthy(status);
                 continue;
             }
-            if !entities.can_dispatch_action(
-                &retry.entity_id,
-                &retry.method,
-                retry.required_feature,
-            ) {
+            if !entities.can_retry_action(&retry.entity_id, &retry.method, retry.required_feature) {
                 if let Some(tx) = retry.reply.take() {
                     let _ = tx.send(Err(RpcCmdError::Communication));
                 }
@@ -2048,16 +2076,10 @@ async fn run_session(
                 }
             }
             Some(cmd) = cmd_rx.recv(), if can_accept_cmd => {
-                // Recheck reload deadline right on dequeue: if a command and
-                // the reload timer became ready on the same wake, defer this
-                // command until after reload so it is revalidated against the
-                // refreshed entity set instead of dispatching to a retiring entity.
-                if reload_deadline.is_some_and(|dl| Instant::now() >= dl) {
-                    deferred_cmds.push_back(cmd);
-                    continue;
-                }
-                if !dispatch_queued_command(
+                if !handle_dequeued_command(
                     cmd,
+                    reload_deadline,
+                    &mut deferred_cmds,
                     client,
                     entities,
                     &mut pending,
@@ -2168,7 +2190,6 @@ async fn run_session(
             () = tokio::time::sleep_until(reload_at), if has_reload => {
                 reload_deadline = None;
                 push_health_recovery = None;
-                push_refresh_anchor = Instant::now();
                 pending.clear();
                 cover_next_due.clear();
                 tracing::info!("shelly {}: reloading device configuration after config_changed", cfg.title);
@@ -2198,6 +2219,10 @@ async fn run_session(
                             &partial_error_components,
                         );
                         *status = snap.status;
+                        // Reset the 60 s push-coordinator refresh anchor AFTER
+                        // reload completes (matching HA creating the new
+                        // coordinator after initialization finishes).
+                        push_refresh_anchor = Instant::now();
                         fill_moving_covers(entities, status, &mut known_moving_covers);
                         cover_schedule_dirty = !known_moving_covers.is_empty();
                         poll_enabled = !cfg.pref_disable_polling && entities.has_polling_sensors();
