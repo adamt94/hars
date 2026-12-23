@@ -6318,6 +6318,18 @@ async fn delayed_diagnostic_poll_does_not_clear_newer_relay_fault() {
             ..Default::default()
         },
     );
+    registry.get_or_create_entity(
+        "sensor",
+        DOMAIN,
+        "AA11BB22CC44-switch:0-temperature",
+        None,
+        ha_registry::EntityPatch {
+            config_entry_id: Some(Some("e-diagflt".into())),
+            original_name: Some(Some("Temperature".into())),
+            has_entity_name: Some(true),
+            ..Default::default()
+        },
+    );
     let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
     let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
     let entry = make_test_entry("e-diagflt", "Lab Plug", "AA11BB22CC44", fake.port, false);
@@ -6336,8 +6348,14 @@ async fn delayed_diagnostic_poll_does_not_clear_newer_relay_fault() {
         .unwrap()
         .entity_id
         .clone();
+    let temp_eid = registry
+        .entity_by_unique_id("sensor", DOMAIN, "AA11BB22CC44-switch:0-temperature")
+        .unwrap()
+        .entity_id
+        .clone();
     wait_state_eq(&hass, &overtemp_eid, "off").await;
     wait_state_eq(&hass, &rssi_eid, "-55").await;
+    wait_state_eq(&hass, &temp_eid, "35.0").await;
 
     // 1. Hold the diagnostic Shelly.GetStatus poll sent at t=60 s.
     fake.state.lock().drop_get_status_reply = true;
@@ -6361,14 +6379,19 @@ async fn delayed_diagnostic_poll_does_not_clear_newer_relay_fault() {
         .last_dropped_poll_id
         .expect("expected Shelly.GetStatus poll in flight");
 
-    // 2. While the diagnostic poll is in flight, a NotifyStatus publishes `overtemp = on`.
+    // 2. While the diagnostic poll is in flight, NotifyStatus pushes `overtemp = on`
+    // and `apower = 12.5` on `switch:0` (without `temperature`).
     let mut fault_push = Map::new();
-    fault_push.insert("switch:0".into(), json!({"errors": ["overtemp"]}));
+    fault_push.insert(
+        "switch:0".into(),
+        json!({"errors": ["overtemp"], "apower": 12.5}),
+    );
     fake.push_notify_status(fault_push);
     wait_state_eq(&hass, &overtemp_eid, "on").await;
 
     // 3. Deliver the delayed pre-fault diagnostic poll reply (no `errors` on switch:0,
-    // updated wifi.rssi = -63). It must update wifi.rssi without clobbering switch:0's fault.
+    // updated wifi.rssi = -63 AND updated switch:0.temperature.tC = 42.5).
+    // Both wifi.rssi AND switch:0's temperature must update while switch:0's fault stays intact.
     fake.push_raw_text(
         json!({
             "id": poll_id,
@@ -6384,7 +6407,7 @@ async fn delayed_diagnostic_poll_does_not_clear_newer_relay_fault() {
                     "voltage": 230.0,
                     "current": 0.0,
                     "aenergy": {"total": 1000.0},
-                    "temperature": {"tC": 35.0},
+                    "temperature": {"tC": 42.5},
                     "errors": [],
                 },
             }
@@ -6392,6 +6415,7 @@ async fn delayed_diagnostic_poll_does_not_clear_newer_relay_fault() {
         .to_string(),
     );
     wait_state_eq(&hass, &rssi_eid, "-63").await;
+    wait_state_eq(&hass, &temp_eid, "42.5").await;
 
     // 4. A subsequent power-only push on switch:0 must STILL see `overtemp = on`
     // in the cached relay status (never cleared to `off` by the delayed poll).
@@ -6408,6 +6432,214 @@ async fn delayed_diagnostic_poll_does_not_clear_newer_relay_fault() {
             .state,
         "on",
         "delayed diagnostic poll must not clear a newer relay fault in the status cache"
+    );
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn reload_snapshot_does_not_restore_revoked_cover_pos_control() {
+    let info = json!({
+        "name": "Blinds",
+        "id": "shellyplus2pm-aa11bb22dd13",
+        "mac": "AA11BB22DD13",
+        "model": "SNSW-102P16EU",
+        "gen": 2,
+        "fw_id": "20241011-114455/1.4.4-g6d2a586",
+        "ver": "1.4.4",
+        "auth_en": false,
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let config = json!({
+        "sys": {"device": {"name": "Blinds", "mac": "AA11BB22DD13"}},
+        "cover:0": {"id": 0, "name": null},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let status = json!({
+        "sys": {"mac": "AA11BB22DD13"},
+        "cover:0": {"id": 0, "state": "open", "pos_control": true, "current_pos": 50},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-relpos-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry, crate::light::Profiles::default());
+    let entry = make_test_entry("e-relpos", "Blinds", "AA11BB22DD13", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-relpos");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+    wait_state_eq(&hass, "cover.blinds", "open").await;
+
+    // Schedule a reload whose Shelly.GetStatus reply is preceded on the wire by a
+    // live `NotifyStatus` revoking `pos_control: false`, while the delayed
+    // `Shelly.GetStatus` snapshot still reports `pos_control: true`.
+    let count_before = fake.state.lock().get_status_count;
+    fake.state.lock().pre_reply_notify = Some(
+        json!({
+            "src": "shellyplus2pm-aa11bb22dd13",
+            "dst": "hars-shelly",
+            "method": "NotifyStatus",
+            "params": {"ts": 1700000200.0, "cover:0": {"pos_control": false}},
+        })
+        .to_string(),
+    );
+    fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
+    tokio::time::advance(Duration::from_millis(50)).await;
+    for _ in 0..20 {
+        tokio::task::yield_now().await;
+    }
+    tokio::time::advance(Duration::from_secs(61)).await;
+    for _ in 0..100 {
+        if fake.state.lock().get_status_count > count_before {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    for _ in 0..40 {
+        tokio::task::yield_now().await;
+    }
+    assert!(
+        fake.state.lock().get_status_count > count_before,
+        "expected reload Shelly.GetStatus to complete"
+    );
+
+    let features = hass
+        .states()
+        .get(&ha_core::EntityId::parse("cover.blinds").unwrap())
+        .and_then(|s| {
+            s.attributes
+                .get("supported_features")
+                .and_then(Value::as_u64)
+        })
+        .unwrap_or(0) as u32;
+    assert_eq!(
+        features & crate::cover::feature::SET_POSITION,
+        0,
+        "delayed reload snapshot must not restore pos_control revoked during Shelly.GetStatus"
+    );
+
+    fake.take_rpcs();
+    let _ = hass
+        .call_service(
+            "cover",
+            "set_cover_position",
+            json!({"entity_id": "cover.blinds", "position": 30})
+                .as_object()
+                .unwrap()
+                .clone(),
+            None,
+            false,
+            None,
+        )
+        .await;
+    let sent = fake.take_rpcs();
+    assert!(
+        sent.iter()
+            .all(|v| v.get("method").and_then(Value::as_str) != Some("Cover.GoToPosition")),
+        "Cover.GoToPosition must not be dispatched when pos_control was revoked during reload, got {sent:?}"
+    );
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn partial_reload_input_mode_switch_to_button_removes_obsolete_binary_sensor() {
+    let (info, mut config, mut status) = sample_plus_1pm_maps();
+    // Start with input:0 configured as a switch-mode binary sensor.
+    config["input:0"] = json!({"id": 0, "name": null, "type": "switch"});
+    status["input:0"] = json!({"id": 0, "state": false});
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-in2btn-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
+    let entry = make_test_entry("e-in2btn", "Lab Plug", "AA11BB22CC44", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-in2btn");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+
+    let bs_eid = registry
+        .entity_by_unique_id("binary_sensor", DOMAIN, "AA11BB22CC44-input:0-input")
+        .expect("switch-mode input binary sensor must register initially")
+        .entity_id
+        .clone();
+    wait_state_eq(&hass, &bs_eid, "off").await;
+
+    // Partial reload switches `input:0` to `"button"` mode in config while omitting
+    // `input:0` from status. The event entity must be created AND the obsolete
+    // switch-mode binary sensor must be removed (not preserved or revived on push).
+    {
+        let mut s = fake.state.lock();
+        s.config["input:0"]["type"] = json!("button");
+        s.status.remove("input:0");
+    }
+    let count_before = fake.state.lock().get_status_count;
+    fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
+    tokio::time::advance(Duration::from_millis(50)).await;
+    for _ in 0..20 {
+        tokio::task::yield_now().await;
+    }
+    tokio::time::advance(Duration::from_secs(61)).await;
+    for _ in 0..100 {
+        if fake.state.lock().get_status_count > count_before {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    for _ in 0..40 {
+        tokio::task::yield_now().await;
+    }
+
+    assert!(
+        registry
+            .entity_by_unique_id("event", DOMAIN, "AA11BB22CC44-input:0")
+            .is_some(),
+        "button-mode input event entity must be created"
+    );
+    assert!(
+        registry
+            .entity_by_unique_id("binary_sensor", DOMAIN, "AA11BB22CC44-input:0-input")
+            .is_none(),
+        "obsolete switch-mode input binary sensor row must be removed on partial reload"
+    );
+    assert!(
+        hass.states()
+            .get(&ha_core::EntityId::parse(&bs_eid).unwrap())
+            .is_none(),
+        "obsolete switch-mode input binary sensor state must be removed"
+    );
+
+    // A later status push for `input:0` must NOT revive the obsolete binary sensor.
+    let mut input_push = Map::new();
+    input_push.insert("input:0".into(), json!({"id": 0, "state": true}));
+    fake.push_notify_status(input_push);
+    for _ in 0..40 {
+        tokio::task::yield_now().await;
+    }
+    assert!(
+        hass.states()
+            .get(&ha_core::EntityId::parse(&bs_eid).unwrap())
+            .is_none(),
+        "subsequent input:0 status push must not revive removed switch-mode binary sensor"
     );
 
     task.abort();

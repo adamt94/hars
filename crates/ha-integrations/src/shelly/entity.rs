@@ -3193,12 +3193,14 @@ impl DeviceEntities {
         // Preserve live binary-sensor subscriptions for components transiently
         // omitted from a partial status snapshot (and relay fault sensors whose
         // non-metering relay is present in status without `errors`/`apower`)
-        // while the component remains declared in config.
+        // while the component remains declared in config and is not excluded by
+        // config-based removal conditions (e.g., input switched to button mode).
         let reg_snap = registry.snapshot();
         for bs in prev_binary_sensors {
             if !self.all_ids.contains(&bs.entity_id)
                 && (!status.contains_key(&bs.key)
                     || matches!(bs.kind, BinSensorValue::ErrorFlag(_)))
+                && !(bs.key.starts_with("input:") && is_momentary_input(config, &bs.key))
                 && component_still_present(config, status, &bs.key)
                 && reg_snap
                     .entities
@@ -3263,8 +3265,11 @@ impl DeviceEntities {
         config: &Map<String, Value>,
         status: &Map<String, Value>,
     ) {
-        // Non-button inputs (`input:*` with `state`)
-        for key in key_instances(status, "input", false) {
+        // Non-button inputs (`input:*` with `state`). Enumerate across both
+        // `config` and `status` so an input switched to `type == "button"` in
+        // config removes its obsolete switch-mode binary sensor even when
+        // `input:*` is omitted from a partial reload status snapshot.
+        for key in config_or_status_keys(config, status, "input") {
             if is_momentary_input(config, &key) {
                 remove_shelly_entity(
                     hass,

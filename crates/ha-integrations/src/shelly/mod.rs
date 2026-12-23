@@ -489,7 +489,121 @@ fn fill_moving_covers(
     });
 }
 
-const MAX_STALE_DIAG_KEYS: usize = 64;
+const MAX_STALE_DIAG_FIELDS: usize = 128;
+
+/// Bounded record of component fields updated by live `NotifyStatus` /
+/// `NotifyFullStatus` pushes while an older `Shelly.GetStatus` (diagnostic poll
+/// or reload snapshot) was in flight. Preserves pushed fields at field
+/// granularity so non-overlapping polled fields (such as `switch:0.temperature`)
+/// still update while newer faults, outputs, or `pos_control` revocations are
+/// never rolled back.
+#[derive(Default)]
+struct StaleOverlay {
+    all_stale: bool,
+    whole_keys: Vec<smol_str::SmolStr>,
+    fields: Vec<(smol_str::SmolStr, smol_str::SmolStr)>,
+}
+
+impl StaleOverlay {
+    fn mark_all_stale(&mut self) {
+        self.all_stale = true;
+        self.whole_keys.clear();
+        self.fields.clear();
+    }
+
+    fn is_empty(&self) -> bool {
+        !self.all_stale && self.whole_keys.is_empty() && self.fields.is_empty()
+    }
+
+    fn record_status_delta(&mut self, map: &Map<String, Value>, skip_covers: bool) {
+        if self.all_stale {
+            return;
+        }
+        for (k, v) in map {
+            if skip_covers && k.starts_with("cover:") {
+                continue;
+            }
+            match v.as_object() {
+                Some(obj) => {
+                    for fk in obj.keys() {
+                        if self
+                            .fields
+                            .iter()
+                            .any(|(ck, f)| ck.as_str() == k.as_str() && f.as_str() == fk.as_str())
+                        {
+                            continue;
+                        }
+                        if self.fields.len() + self.whole_keys.len() >= MAX_STALE_DIAG_FIELDS {
+                            self.mark_all_stale();
+                            return;
+                        }
+                        self.fields
+                            .push((smol_str::SmolStr::new(k), smol_str::SmolStr::new(fk)));
+                    }
+                }
+                None => {
+                    if self.whole_keys.iter().any(|ck| ck.as_str() == k.as_str()) {
+                        continue;
+                    }
+                    if self.fields.len() + self.whole_keys.len() >= MAX_STALE_DIAG_FIELDS {
+                        self.mark_all_stale();
+                        return;
+                    }
+                    self.whole_keys.push(smol_str::SmolStr::new(k));
+                }
+            }
+        }
+    }
+
+    /// Preserve recorded pushed fields from `live_status` inside `fresh`
+    /// (replacing stale values in `fresh` while keeping unpushed fields such as
+    /// `switch:0.temperature` intact). When `replace_all_from_live` is `true`
+    /// (reload snapshot), `all_stale` copies all keys from `live_status`; when
+    /// `false` (diagnostic poll), `all_stale` clears `fresh` so `live_status`
+    /// stays untouched.
+    fn overlay_onto(
+        &self,
+        live_status: &Map<String, Value>,
+        fresh: &mut Map<String, Value>,
+        replace_all_from_live: bool,
+    ) {
+        if self.all_stale {
+            if replace_all_from_live {
+                for (k, v) in live_status {
+                    fresh.insert(k.clone(), v.clone());
+                }
+            } else {
+                fresh.clear();
+            }
+            return;
+        }
+        for ck in &self.whole_keys {
+            if replace_all_from_live {
+                if let Some(cur) = live_status.get(ck.as_str()) {
+                    fresh.insert(ck.to_string(), cur.clone());
+                }
+            } else {
+                fresh.remove(ck.as_str());
+            }
+        }
+        for (ck, fk) in &self.fields {
+            let Some(Value::Object(fresh_obj)) = fresh.get_mut(ck.as_str()) else {
+                continue;
+            };
+            match live_status
+                .get(ck.as_str())
+                .and_then(|v| v.get(fk.as_str()))
+            {
+                Some(cur_val) => {
+                    fresh_obj.insert(fk.to_string(), cur_val.clone());
+                }
+                None => {
+                    fresh_obj.remove(fk.as_str());
+                }
+            }
+        }
+    }
+}
 
 struct PendingPoll {
     id: u64,
@@ -501,13 +615,10 @@ struct PendingPoll {
     /// back newer cover state or restart polling.
     stale_covers_mask: u64,
     stale_covers_all: bool,
-    /// Non-cover component keys (e.g. `switch:0` with a new fault or output
-    /// change) updated by a newer `NotifyStatus` while this diagnostic poll was
-    /// in flight; stripped from the older reply so cached push state is never
-    /// rolled back. Capped at `MAX_STALE_DIAG_KEYS` (`stale_all_push` on overflow
-    /// or `NotifyFullStatus`).
-    stale_keys: Vec<smol_str::SmolStr>,
-    stale_all_push: bool,
+    /// Non-cover component fields updated by live pushes while this diagnostic
+    /// poll was in flight, preserved at field granularity so non-overlapping
+    /// polled readings (e.g. `switch:0.temperature`) still update.
+    overlay: StaleOverlay,
 }
 
 impl PendingPoll {
@@ -518,8 +629,7 @@ impl PendingPoll {
             retried_auth,
             stale_covers_mask: 0,
             stale_covers_all: false,
-            stale_keys: Vec::new(),
-            stale_all_push: false,
+            overlay: StaleOverlay::default(),
         }
     }
 
@@ -537,35 +647,12 @@ impl PendingPoll {
 
     fn mark_all_stale(&mut self) {
         self.stale_covers_all = true;
-        self.stale_all_push = true;
-        self.stale_keys.clear();
-    }
-
-    fn mark_key_stale(&mut self, key: &str) {
-        if self.stale_all_push || self.stale_keys.iter().any(|k| k.as_str() == key) {
-            return;
-        }
-        if self.stale_keys.len() >= MAX_STALE_DIAG_KEYS {
-            self.stale_all_push = true;
-            self.stale_keys.clear();
-        } else {
-            self.stale_keys.push(smol_str::SmolStr::new(key));
-        }
+        self.overlay.mark_all_stale();
     }
 
     fn is_cover_stale(&self, cover_id: u32) -> bool {
         self.stale_covers_all
             || (cover_id < 64 && (self.stale_covers_mask & (1u64 << cover_id)) != 0)
-    }
-
-    fn is_key_stale(&self, key: &str) -> bool {
-        if let Some(id_str) = key.strip_prefix("cover:") {
-            return match id_str.parse::<u32>() {
-                Ok(cid) => self.is_cover_stale(cid),
-                Err(_) => self.stale_covers_all,
-            };
-        }
-        self.stale_all_push || self.stale_keys.iter().any(|k| k.as_str() == key)
     }
 }
 
@@ -702,14 +789,6 @@ impl PendingPolls {
     fn mark_diagnostic_all_stale(&mut self) {
         if let Some(poll) = self.diagnostic.as_mut() {
             poll.mark_all_stale();
-        }
-    }
-
-    /// Mark a non-cover component key as stale against an in-flight diagnostic
-    /// `Shelly.GetStatus` (e.g. when a `NotifyStatus` updates `switch:0` faults).
-    fn mark_diagnostic_key_stale(&mut self, key: &str) {
-        if let Some(poll) = self.diagnostic.as_mut() {
-            poll.mark_key_stale(key);
         }
     }
 
@@ -895,15 +974,24 @@ fn handle_poll_response(
     let poll_id = poll.id;
     match rpc::decode_response_with_auth(auth, frame, "Shelly.GetStatus", !poll.retried_auth) {
         ResponseAction::Ok(Value::Object(mut fresh)) => {
-            // Strip any component key that received a newer push, cover poll,
-            // or cover command while this diagnostic poll was in flight so a
-            // delayed snapshot never rolls back newer cover state or relay faults.
-            if poll.stale_all_push
-                || poll.stale_covers_all
-                || poll.stale_covers_mask != 0
-                || !poll.stale_keys.is_empty()
-            {
-                fresh.retain(|k, _| !poll.is_key_stale(k));
+            // Strip any `cover:<id>` key that received a newer push, cover poll,
+            // or cover command while this diagnostic poll was in flight.
+            if poll.stale_covers_all || poll.stale_covers_mask != 0 {
+                fresh.retain(|k, _| match k.strip_prefix("cover:") {
+                    Some(id_str) => match id_str.parse::<u32>() {
+                        Ok(cid) => !poll.is_cover_stale(cid),
+                        Err(_) => true,
+                    },
+                    None => true,
+                });
+            }
+            // Preserve individual fields updated by newer `NotifyStatus` pushes
+            // (e.g. `switch:0.errors` or `switch:0.apower`) inside `fresh` so
+            // delayed diagnostic replies never roll back live push state while
+            // still letting unpushed polled fields (e.g. `switch:0.temperature`)
+            // update normally.
+            if !poll.overlay.is_empty() {
+                poll.overlay.overlay_onto(status, &mut fresh, false);
             }
             let mut cover_touched = false;
             let mut updated_covers_mask = 0u64;
@@ -1072,7 +1160,6 @@ fn apply_notification_with_pending(
 ) -> Result<bool, RpcError> {
     let check_covers = !pending.covers.is_empty() || !pending.cover_retries.is_empty();
     let is_full = matches!(notif, Notification::FullStatus(_));
-    let is_status = matches!(notif, Notification::Status(_));
     let mut diag_cover_mask = 0u64;
     let mut diag_cover_all = false;
     let mut state_cover_mask = 0u64;
@@ -1087,6 +1174,9 @@ fn apply_notification_with_pending(
             pos_control_all = true;
         }
         Notification::Status(map) => {
+            if let Some(poll) = pending.diagnostic.as_mut() {
+                poll.overlay.record_status_delta(map, true);
+            }
             for (k, v) in map {
                 if let Some(id_str) = k.strip_prefix("cover:")
                     && let Some(obj) = v.as_object()
@@ -1134,13 +1224,6 @@ fn apply_notification_with_pending(
                 m &= m - 1;
             }
         }
-        if is_status {
-            for k in changed_keys.iter() {
-                if !k.starts_with("cover:") {
-                    pending.mark_diagnostic_key_stale(k);
-                }
-            }
-        }
     }
     if check_covers {
         pending.mark_cover_pos_control_stale(pos_control_mask, pos_control_all);
@@ -1154,15 +1237,27 @@ fn apply_notification_with_pending(
 
 /// Minimal `InterleavedHandler` used only during the 3-RPC `reload_snapshot`
 /// sequence (all normal session RPCs are pipelined directly in `run_session`).
+/// While `Shelly.GetStatus` is in flight, records pushed fields in `overlay` so
+/// a delayed reload snapshot cannot overwrite newer push updates (such as a
+/// cover `pos_control: false` revocation).
 struct ReloadHandler<'a> {
     status: &'a mut Map<String, Value>,
     entities: &'a mut DeviceEntities,
     reload_deadline: &'a mut Option<Instant>,
     changed_keys: &'a mut Vec<String>,
+    track_status_pushes: bool,
+    overlay: StaleOverlay,
 }
 
 impl rpc::InterleavedHandler for ReloadHandler<'_> {
     fn on_notification(&mut self, notif: Notification) -> Result<(), RpcError> {
+        if self.track_status_pushes {
+            match &notif {
+                Notification::FullStatus(_) => self.overlay.mark_all_stale(),
+                Notification::Status(map) => self.overlay.record_status_delta(map, false),
+                Notification::Event(_) => {}
+            }
+        }
         apply_notification(
             self.status,
             self.entities,
@@ -1675,6 +1770,8 @@ async fn run_session(
                     entities,
                     reload_deadline: &mut reload_deadline,
                     changed_keys: &mut changed_keys,
+                    track_status_pushes: false,
+                    overlay: StaleOverlay::default(),
                 };
                 match reload_snapshot(
                     client,
@@ -1747,7 +1844,8 @@ async fn reload_snapshot(
     else {
         return Err(RpcError::Connect("GetConfig did not return object".into()));
     };
-    let Value::Object(fresh_status) = client
+    handler.track_status_pushes = true;
+    let status_res = client
         .call_with(
             "Shelly.GetStatus",
             None,
@@ -1756,10 +1854,16 @@ async fn reload_snapshot(
             next_ping,
             handler,
         )
-        .await?
-    else {
+        .await;
+    handler.track_status_pushes = false;
+    let Value::Object(mut fresh_status) = status_res? else {
         return Err(RpcError::Connect("GetStatus did not return object".into()));
     };
+    if !handler.overlay.is_empty() {
+        handler
+            .overlay
+            .overlay_onto(handler.status, &mut fresh_status, true);
+    }
     rpc::validate_init_snapshot(&config, &fresh_status)?;
     let snap = InitSnapshot {
         info,
