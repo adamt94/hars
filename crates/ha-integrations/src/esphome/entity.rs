@@ -1,7 +1,9 @@
 //! Runtime ESPHome entities for one device connection, mirroring
-//! `components/esphome/{entity,sensor,binary_sensor,switch,button,number,select,light,cover,fan,lock,event}.py`.
+//! `components/esphome/{entity,sensor,binary_sensor,switch,button,number,select,light,cover,fan,lock,event}.py`
+//! (`climate.py` is [`super::climate`]).
 
 use super::client::Command;
+use super::climate::{ClimateHandle, Spec};
 use super::proto::{self, DeviceInfoResponse, EntityInfo, EntityState};
 use super::register::{self, RegisteredDevices};
 use crate::button::Button;
@@ -39,6 +41,7 @@ enum PlatformKey {
     Cover(u32, u32),
     Fan(u32, u32),
     Lock(u32, u32),
+    Climate(u32, u32),
 }
 
 impl PlatformKey {
@@ -56,16 +59,17 @@ impl PlatformKey {
             | (Light(d1, k1), Light(d2, k2))
             | (Cover(d1, k1), Cover(d2, k2))
             | (Fan(d1, k1), Fan(d2, k2))
-            | (Lock(d1, k1), Lock(d2, k2)) => k1 == k2 && d1 != d2,
+            | (Lock(d1, k1), Lock(d2, k2))
+            | (Climate(d1, k1), Climate(d2, k2)) => k1 == k2 && d1 != d2,
             _ => false,
         }
     }
 }
 
 /// Shared connection state held by command entities (`Switch`, `Button`,
-/// `Number`, `Select`, `Light`, `Cover`, `Fan`, `Lock`) so they can check
-/// availability and queue commands on the active session.
-struct Link {
+/// `Number`, `Select`, `Light`, `Cover`, `Fan`, `Lock`, `Climate`) so they can
+/// check availability and queue commands on the active session.
+pub(super) struct Link {
     device_name: RwLock<String>,
     available: AtomicBool,
     tx: Mutex<Option<mpsc::Sender<Command>>>,
@@ -80,11 +84,11 @@ impl Link {
         }
     }
 
-    fn is_available(&self) -> bool {
+    pub(super) fn is_available(&self) -> bool {
         self.available.load(Ordering::Acquire)
     }
 
-    fn send(&self, cmd: Command) -> Result<(), ServiceError> {
+    pub(super) fn send(&self, cmd: Command) -> Result<(), ServiceError> {
         let tx = self.tx.lock().clone();
         match tx {
             Some(tx) => tx
@@ -1223,6 +1227,7 @@ enum ActiveEntity {
     Cover(Arc<CoverHandle>),
     Fan(Arc<FanHandle>),
     Lock(Arc<LockHandle>),
+    Climate(Arc<ClimateHandle>),
 }
 
 impl ActiveEntity {
@@ -1240,6 +1245,7 @@ impl ActiveEntity {
             Self::Cover(e) => &e.entity_id,
             Self::Fan(e) => &e.entity_id,
             Self::Lock(e) => &e.entity_id,
+            Self::Climate(e) => &e.entity_id,
         }
     }
 }
@@ -1379,6 +1385,7 @@ impl NodeEntities {
                     device_info,
                     devs,
                     &info,
+                    api_version,
                 );
                 seen_entity_ids.insert(row.entity_id.clone());
                 Some(row)
@@ -1441,6 +1448,8 @@ impl NodeEntities {
                 ActiveEntity::Button(b) => {
                     b.write_state(None);
                 }
+                // HA writes it as it is added, before the device reports.
+                ActiveEntity::Climate(c) => c.write(),
                 _ => {}
             }
             if let Some(dup) = self.entities.insert(pkey, active) {
@@ -1467,6 +1476,7 @@ impl NodeEntities {
                 "cover",
                 "fan",
                 "lock",
+                "climate",
             ];
             let stale_ids: Vec<String> = reg
                 .snapshot()
@@ -1545,6 +1555,10 @@ impl NodeEntities {
                 ActiveEntity::Lock(l) => {
                     *l.last.lock() = None;
                     write_lock(&self.hass, l);
+                }
+                ActiveEntity::Climate(c) => {
+                    *c.last.lock() = None;
+                    c.write();
                 }
             }
         }
@@ -1647,6 +1661,15 @@ impl NodeEntities {
                 {
                     *l.last.lock() = Some(st);
                     write_lock(&self.hass, l);
+                }
+            }
+            EntityState::Climate(st) => {
+                if let Some(ActiveEntity::Climate(c)) = self
+                    .entities
+                    .get(&PlatformKey::Climate(st.device_id, st.key))
+                {
+                    *c.last.lock() = Some(st);
+                    c.write();
                 }
             }
         }
@@ -1830,6 +1853,14 @@ impl NodeEntities {
                 s,
                 self.link.clone(),
             ))),
+            EntityInfo::Climate(s) => ActiveEntity::Climate(Arc::new(ClimateHandle::new(
+                meta.entity_id,
+                meta.friendly_name,
+                meta.icon,
+                Spec::new(s, api_version),
+                self.hass.clone(),
+                self.link.clone(),
+            ))),
         }
     }
 
@@ -1843,6 +1874,7 @@ impl NodeEntities {
             ActiveEntity::Cover(c) => self.components.covers().add(c.clone()),
             ActiveEntity::Fan(f) => self.components.fans().add(f.clone()),
             ActiveEntity::Lock(l) => self.components.locks().add(l.clone()),
+            ActiveEntity::Climate(c) => self.components.climates().add(c.clone()),
             ActiveEntity::Event(_)
             | ActiveEntity::Sensor(_)
             | ActiveEntity::TextSensor(_)
@@ -1860,6 +1892,7 @@ impl NodeEntities {
             ActiveEntity::Cover(c) => self.components.covers().remove(&c.entity_id),
             ActiveEntity::Fan(f) => self.components.fans().remove(&f.entity_id),
             ActiveEntity::Lock(l) => self.components.locks().remove(&l.entity_id),
+            ActiveEntity::Climate(c) => self.components.climates().remove(&c.entity_id),
             ActiveEntity::Event(_)
             | ActiveEntity::Sensor(_)
             | ActiveEntity::TextSensor(_)
@@ -1907,6 +1940,7 @@ fn platform_key(info: &EntityInfo) -> PlatformKey {
         EntityInfo::Cover(_) => PlatformKey::Cover(d, k),
         EntityInfo::Fan(_) => PlatformKey::Fan(d, k),
         EntityInfo::Lock(_) => PlatformKey::Lock(d, k),
+        EntityInfo::Climate(_) => PlatformKey::Climate(d, k),
     }
 }
 

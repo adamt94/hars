@@ -16,6 +16,7 @@ disconnect/reconnect, and config flow, as Home Assistant 2026.6.1 runs them.
 
 Writes:
 - crates/ha-integrations/src/esphome/vectors/device.json
+- crates/ha-integrations/src/esphome/vectors/climate.json
 - crates/ha-integrations/src/esphome/vectors/config_flow.json
 
 All device addresses, MACs, keys and names are made up. Run twice: output
@@ -110,7 +111,10 @@ class FakeESPHomeDevice:
         initial_states: list,
         noise_psk: str | None = None,
         password: str = "",
+        api_minor: int = 10,
     ):
+        self.api_minor = api_minor
+        self.climate_states: dict = {}
         self.device_info = device_info
         self.entities = entities
         self.initial_states = initial_states
@@ -312,7 +316,7 @@ class FakeESPHomeDevice:
                 nc,
                 api_pb2.HelloResponse(
                     api_version_major=1,
-                    api_version_minor=10,
+                    api_version_minor=self.api_minor,
                     server_info="esphome v2026.5.0",
                     name=self.device_info.name,
                 ),
@@ -339,7 +343,7 @@ class FakeESPHomeDevice:
             for st in self.initial_states:
                 self._write_msg(writer, nc, st)
             self.subscribed_event.set()
-        elif mid in (30, 31, 32, 33, 51, 54, 60, 62):  # Commands
+        elif mid in (30, 31, 32, 33, 48, 51, 54, 60, 62):  # Commands
             self.received_commands.append(
                 {
                     "type": cls.__name__,
@@ -348,7 +352,13 @@ class FakeESPHomeDevice:
                 }
             )
             # Echo back updated state as a real ESPHome device does
-            if mid == 30:  # CoverCommandRequest
+            if mid == 48:  # ClimateCommandRequest
+                reply = self._apply_climate(msg)
+                # The exact bytes, for the test to compare and to replay.
+                self.received_commands[-1]["payload"] = payload.hex()
+                self.received_commands[-1]["reply"] = reply.SerializeToString().hex()
+                self._write_msg(writer, nc, reply)
+            elif mid == 30:  # CoverCommandRequest
                 self._write_msg(
                     writer,
                     nc,
@@ -428,6 +438,186 @@ class FakeESPHomeDevice:
                     effect=msg.effect if msg.has_effect else "None",
                 )
                 self._write_msg(writer, nc, st)
+
+
+def _climate_fields():
+    """(command flag, command field, state field) of `ClimateCommandRequest`."""
+    for name in (
+        "mode",
+        "target_temperature",
+        "target_temperature_low",
+        "target_temperature_high",
+        "fan_mode",
+        "swing_mode",
+        "custom_fan_mode",
+        "preset",
+        "custom_preset",
+        "target_humidity",
+    ):
+        yield f"has_{name}", name
+
+
+def _apply_climate(self, msg):
+    key = (msg.key, msg.device_id)
+    state = api_pb2.ClimateStateResponse()
+    previous = self.climate_states.get(key) or next(
+        (
+            st
+            for st in self.initial_states
+            if isinstance(st, api_pb2.ClimateStateResponse)
+            and (st.key, st.device_id) == key
+        ),
+        None,
+    )
+    if previous is not None:
+        state.CopyFrom(previous)
+    state.key, state.device_id = key
+    for flag, name in _climate_fields():
+        if getattr(msg, flag):
+            setattr(state, name, getattr(msg, name))
+    # A custom mode replaces the standard one, and the other way round.
+    if msg.has_fan_mode:
+        state.custom_fan_mode = ""
+    if msg.has_preset:
+        state.custom_preset = ""
+    if msg.unused_has_legacy_away:
+        state.unused_legacy_away = msg.unused_legacy_away
+    self.climate_states[key] = state
+    return state
+
+
+FakeESPHomeDevice._apply_climate = _apply_climate
+
+
+def climate_fixture():
+    device_info = api_pb2.DeviceInfoResponse(
+        name="climate-node",
+        mac_address="AA:BB:CC:DD:EE:02",
+        esphome_version="2026.5.0",
+        model="esp32dev",
+        manufacturer="Espressif",
+        friendly_name="Climate Node",
+    )
+    entities = [
+        api_pb2.ListEntitiesClimateResponse(
+            object_id="bedroom_ac",
+            key=14001,
+            name="Bedroom AC",
+            feature_flags=1 | 8 | 16 | 32,
+            supported_modes=[0, 1, 2, 3, 4, 5, 6],
+            supported_fan_modes=[2, 3, 4, 5, 9],
+            supported_custom_fan_modes=["Turbo"],
+            supported_swing_modes=[0, 2, 3, 1],
+            supported_presets=[0, 1, 2, 5],
+            supported_custom_presets=["Silent"],
+            visual_min_temperature=16.0,
+            visual_max_temperature=30.0,
+            visual_target_temperature_step=0.5,
+            visual_current_temperature_step=0.1,
+            visual_min_humidity=30.0,
+            visual_max_humidity=70.0,
+        ),
+        api_pb2.ListEntitiesClimateResponse(
+            object_id="floor_heating",
+            key=14002,
+            name="Floor Heating",
+            icon="mdi:heating-coil",
+            feature_flags=1 | 2,
+            supported_modes=[0, 3, 2, 6, 1],
+            visual_min_temperature=5.0,
+            visual_max_temperature=35.0,
+            visual_target_temperature_step=0.5,
+        ),
+        api_pb2.ListEntitiesClimateResponse(
+            object_id="dual_zone",
+            key=14003,
+            name="Dual Zone",
+            feature_flags=1 | 4 | 32,
+            supported_modes=[0, 1],
+            visual_min_temperature=10.0,
+            visual_max_temperature=32.0,
+            visual_target_temperature_step=1.0,
+        ),
+        api_pb2.ListEntitiesClimateResponse(
+            object_id="towel_rail",
+            key=14004,
+            name="Towel Rail",
+            supported_modes=[3],
+            visual_min_temperature=10.0,
+            visual_max_temperature=40.0,
+            visual_target_temperature_step=5.0,
+        ),
+    ]
+    initial_states = [
+        api_pb2.ClimateStateResponse(
+            key=14001,
+            mode=2,  # COOL
+            action=2,  # COOLING
+            current_temperature=23.45,
+            target_temperature=21.0,
+            current_humidity=45.5,
+            target_humidity=50.0,
+            fan_mode=2,  # AUTO
+            swing_mode=0,
+            preset=0,
+        ),
+        api_pb2.ClimateStateResponse(
+            key=14002,
+            mode=3,  # HEAT
+            current_temperature=19.3,
+            target_temperature=18.0,
+            target_temperature_low=20.5,
+            target_temperature_high=25.0,
+        ),
+        api_pb2.ClimateStateResponse(
+            key=14003,
+            mode=1,  # HEAT_COOL
+            action=4,  # IDLE
+            current_temperature=21.6,
+            target_temperature_low=19.0,
+            target_temperature_high=24.0,
+        ),
+        # The towel rail has no state yet.
+    ]
+    return device_info, entities, initial_states
+
+
+def legacy_climate_fixture():
+    """A node whose API predates `feature_flags` (1.13)."""
+    device_info = api_pb2.DeviceInfoResponse(
+        name="legacy-node",
+        mac_address="AA:BB:CC:DD:EE:03",
+        esphome_version="2024.1.0",
+        friendly_name="Legacy Node",
+    )
+    entities = [
+        api_pb2.ListEntitiesClimateResponse(
+            object_id="thermostat",
+            key=15001,
+            name="Thermostat",
+            supports_current_temperature=True,
+            supports_two_point_target_temperature=True,
+            supports_action=True,
+            supported_modes=[0, 1],
+            legacy_supports_away=True,
+            supported_presets=[1, 6],
+            visual_min_temperature=7.0,
+            visual_max_temperature=28.0,
+            visual_target_temperature_step=0.1,
+        ),
+    ]
+    initial_states = [
+        api_pb2.ClimateStateResponse(
+            key=15001,
+            mode=1,
+            action=3,
+            current_temperature=20.0,
+            target_temperature_low=19.5,
+            target_temperature_high=23.5,
+            preset=6,  # SLEEP
+        ),
+    ]
+    return device_info, entities, initial_states
 
 
 def sample_device_fixture():
@@ -740,6 +930,15 @@ def snapshot_registries(hass, entry_id: str) -> dict:
                 "has_entity_name": e.has_entity_name,
                 "options": dict(e.options),
                 **({"capabilities": e.capabilities} if e.domain == "event" else {}),
+                **(
+                    {
+                        "capabilities": e.capabilities,
+                        "supported_features": e.supported_features,
+                        "translation_key": e.translation_key,
+                    }
+                    if e.domain == "climate"
+                    else {}
+                ),
             }
         )
     return {"devices": devices, "entities": entities}
@@ -1248,6 +1447,217 @@ def clean_flow_result(res: dict, port_map: dict[int, str]) -> dict:
     return out
 
 
+def wire(msg) -> list:
+    return [PROTO_TO_ID[type(msg)], msg.SerializeToString().hex()]
+
+
+async def call_and_record(hass, fake, service: str, data: dict) -> dict:
+    fake.received_commands.clear()
+    out = {"call": {"domain": "climate", "service": service, "data": data}}
+    try:
+        await hass.services.async_call("climate", service, data, blocking=True)
+    except Exception as err:  # noqa: BLE001
+        out["error"] = {
+            "translation_domain": getattr(err, "translation_domain", None),
+            "translation_key": getattr(err, "translation_key", None),
+            "translation_placeholders": getattr(err, "translation_placeholders", None),
+            "message": str(err),
+        }
+    await asyncio.sleep(0.15)
+    await hass.async_block_till_done()
+    st = hass.states.get(data["entity_id"])
+    out["commands"] = list(fake.received_commands)
+    out["entity_state"] = {"state": st.state, "attributes": dict(st.attributes)}
+    return out
+
+
+async def run_climate_scenario(
+    fixture, *, api_minor: int, units: str, updates: list, calls: list
+) -> dict:
+    from homeassistant.config_entries import ConfigEntry
+    from homeassistant.util.unit_system import METRIC_SYSTEM, US_CUSTOMARY_SYSTEM
+
+    device_info, entities, initial_states = fixture()
+    fake = FakeESPHomeDevice(
+        device_info=device_info,
+        entities=entities,
+        initial_states=initial_states,
+        api_minor=api_minor,
+    )
+    await fake.start()
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            hass = await boot_hass(tmp)
+            try:
+                hass.config.units = (
+                    US_CUSTOMARY_SYSTEM if units == "us_customary" else METRIC_SYSTEM
+                )
+                entry = ConfigEntry(
+                    version=1,
+                    minor_version=1,
+                    domain="esphome",
+                    title=device_info.friendly_name,
+                    data={
+                        "host": "127.0.0.1",
+                        "port": fake.port,
+                        "password": "",
+                        "noise_psk": "",
+                        "device_name": device_info.name,
+                    },
+                    options={"allow_service_calls": False},
+                    source="user",
+                    unique_id=device_info.mac_address.lower(),
+                    discovery_keys={},
+                    subentries_data=(),
+                )
+                await hass.config_entries.async_add(entry)
+                await asyncio.wait_for(fake.subscribed_event.wait(), timeout=10)
+                await asyncio.sleep(0.3)
+                await hass.async_block_till_done()
+                out = {
+                    "api_minor": api_minor,
+                    "units": units,
+                    "device_info": device_info.SerializeToString().hex(),
+                    "entities": [wire(e) for e in entities],
+                    "states": [wire(s) for s in initial_states],
+                    "updates": [wire(s) for s in updates],
+                    "initial_states": snapshot_states(hass, entry.entry_id),
+                    "registries": snapshot_registries(hass, entry.entry_id),
+                }
+                if updates:
+                    for msg in updates:
+                        fake.push_message(msg)
+                        fake.climate_states[(msg.key, msg.device_id)] = msg
+                    await fake.flush()
+                    await asyncio.sleep(0.2)
+                    await hass.async_block_till_done()
+                    out["after_updates"] = snapshot_states(hass, entry.entry_id)
+                out["service_calls"] = [
+                    await call_and_record(hass, fake, service, data)
+                    for service, data in calls
+                ]
+                fake.reject_connections = True
+                await fake.drop_connections()
+                await asyncio.sleep(0.4)
+                await hass.async_block_till_done()
+                out["after_disconnect"] = snapshot_states(hass, entry.entry_id)
+                return out
+            finally:
+                await hass.async_stop(force=True)
+    finally:
+        await fake.stop()
+
+
+async def run_climate_scenarios() -> dict:
+    ac = "climate.climate_node_bedroom_ac"
+    floor = "climate.climate_node_floor_heating"
+    dual = "climate.climate_node_dual_zone"
+    rail = "climate.climate_node_towel_rail"
+    legacy = "climate.legacy_node_thermostat"
+    updates = [
+        api_pb2.ClimateStateResponse(
+            key=14001,
+            mode=3,  # HEAT
+            action=3,  # HEATING
+            current_temperature=19.25,
+            target_temperature=21.5,
+            current_humidity=46.5,
+            target_humidity=45.0,
+            custom_fan_mode="Turbo",
+            swing_mode=2,
+            custom_preset="Silent",
+        ),
+        api_pb2.ClimateStateResponse(
+            key=14002,
+            mode=6,  # AUTO
+            current_temperature=float("nan"),
+            target_temperature=18.0,
+            target_temperature_low=20.0,
+            target_temperature_high=24.0,
+        ),
+        api_pb2.ClimateStateResponse(
+            key=14003,
+            mode=0,
+            action=0,
+            current_temperature=21.4,
+            target_temperature_low=float("nan"),
+            target_temperature_high=24.5,
+        ),
+    ]
+    calls = [
+        ("set_temperature", {"entity_id": ac, "temperature": 22.5}),
+        ("set_temperature", {"entity_id": ac, "temperature": 23, "hvac_mode": "cool"}),
+        ("set_temperature", {"entity_id": ac, "temperature": 31}),
+        ("set_temperature", {"entity_id": ac, "temperature": 10}),
+        ("set_hvac_mode", {"entity_id": ac, "hvac_mode": "dry"}),
+        ("set_hvac_mode", {"entity_id": ac, "hvac_mode": "auto"}),
+        ("set_hvac_mode", {"entity_id": ac, "hvac_mode": "off"}),
+        ("turn_on", {"entity_id": ac}),
+        ("turn_off", {"entity_id": ac}),
+        ("toggle", {"entity_id": ac}),
+        ("toggle", {"entity_id": ac}),
+        ("set_fan_mode", {"entity_id": ac, "fan_mode": "quiet"}),
+        ("set_fan_mode", {"entity_id": ac, "fan_mode": "Turbo"}),
+        ("set_fan_mode", {"entity_id": ac, "fan_mode": "diffuse"}),
+        ("set_preset_mode", {"entity_id": ac, "preset_mode": "away"}),
+        ("set_preset_mode", {"entity_id": ac, "preset_mode": "Silent"}),
+        ("set_preset_mode", {"entity_id": ac, "preset_mode": "boost"}),
+        ("set_swing_mode", {"entity_id": ac, "swing_mode": "both"}),
+        ("set_humidity", {"entity_id": ac, "humidity": 55}),
+        ("set_humidity", {"entity_id": ac, "humidity": 71}),
+        # Two points supported: one target goes to the mode's side.
+        ("set_hvac_mode", {"entity_id": floor, "hvac_mode": "heat"}),
+        ("set_temperature", {"entity_id": floor, "temperature": 21}),
+        ("set_temperature", {"entity_id": floor, "temperature": 26, "hvac_mode": "cool"}),
+        ("set_temperature", {"entity_id": floor, "temperature": 22, "hvac_mode": "heat_cool"}),
+        ("set_temperature", {"entity_id": floor, "target_temp_low": 19, "target_temp_high": 23}),
+        ("set_temperature", {"entity_id": floor, "target_temp_low": 24, "target_temp_high": 23}),
+        ("set_temperature", {"entity_id": floor, "target_temp_low": 4, "target_temp_high": 23}),
+        ("set_hvac_mode", {"entity_id": floor, "hvac_mode": "auto"}),
+        ("set_temperature", {"entity_id": floor, "temperature": 20}),
+        ("set_temperature", {"entity_id": dual, "target_temp_low": 18, "target_temp_high": 22}),
+        ("set_temperature", {"entity_id": dual, "temperature": 20}),
+        ("toggle", {"entity_id": dual}),
+        ("set_fan_mode", {"entity_id": dual, "fan_mode": "low"}),
+        ("set_hvac_mode", {"entity_id": dual, "hvac_mode": "cool"}),
+        ("turn_on", {"entity_id": rail}),
+        ("set_temperature", {"entity_id": rail, "temperature": 25}),
+    ]
+    us_calls = [
+        ("set_temperature", {"entity_id": ac, "temperature": 70}),
+        ("set_temperature", {"entity_id": ac, "temperature": 90}),
+        ("set_temperature", {"entity_id": floor, "target_temp_low": 68, "target_temp_high": 75}),
+        ("set_temperature", {"entity_id": floor, "temperature": 71, "hvac_mode": "heat"}),
+        ("set_temperature", {"entity_id": dual, "target_temp_low": 61, "target_temp_high": 77}),
+    ]
+    legacy_calls = [
+        ("set_preset_mode", {"entity_id": legacy, "preset_mode": "home"}),
+        ("set_temperature", {"entity_id": legacy, "target_temp_low": 18.3, "target_temp_high": 24}),
+        ("set_temperature", {"entity_id": legacy, "temperature": 20}),
+        ("toggle", {"entity_id": legacy}),
+        ("turn_on", {"entity_id": legacy}),
+    ]
+    return {
+        "metric": await run_climate_scenario(
+            climate_fixture, api_minor=14, units="metric", updates=updates, calls=calls
+        ),
+        "us_customary": await run_climate_scenario(
+            climate_fixture,
+            api_minor=14,
+            units="us_customary",
+            updates=[],
+            calls=us_calls,
+        ),
+        "legacy_api": await run_climate_scenario(
+            legacy_climate_fixture,
+            api_minor=10,
+            units="metric",
+            updates=[],
+            calls=legacy_calls,
+        ),
+    }
+
+
 async def run_config_flow_scenarios():
     from homeassistant.config_entries import SOURCE_USER
 
@@ -1407,6 +1817,7 @@ async def run_config_flow_scenarios():
 async def main_async():
     device_vectors = await run_device_scenarios()
     write("device.json", device_vectors)
+    write("climate.json", await run_climate_scenarios())
     flow_vectors = await run_config_flow_scenarios()
     write("config_flow.json", flow_vectors)
 

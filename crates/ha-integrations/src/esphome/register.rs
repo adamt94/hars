@@ -210,6 +210,7 @@ fn device_metadata(info: &DeviceInfoResponse) -> (String, Option<String>, Option
 
 /// Register or update one ESPHome entity in the entity registry and return
 /// its row.
+#[allow(clippy::too_many_arguments)] // HA's own inputs, one each.
 pub fn setup_entity(
     hass: &Hass,
     registry: &Registry,
@@ -218,6 +219,7 @@ pub fn setup_entity(
     device_info: &DeviceInfoResponse,
     devices: &RegisteredDevices,
     info: &EntityInfo,
+    api_version: (u32, u32),
 ) -> Arc<Entity> {
     let domain = info.ha_domain();
     let uid = unique_id(&device_info.mac_address, info);
@@ -278,9 +280,11 @@ pub fn setup_entity(
             None,
             None,
         ),
-        EntityInfo::Select(_) | EntityInfo::Light(_) | EntityInfo::Fan(_) | EntityInfo::Lock(_) => {
-            (None, None, None)
-        }
+        EntityInfo::Select(_)
+        | EntityInfo::Light(_)
+        | EntityInfo::Fan(_)
+        | EntityInfo::Lock(_)
+        | EntityInfo::Climate(_) => (None, None, None),
     };
 
     let mut patch = EntityPatch {
@@ -299,6 +303,14 @@ pub fn setup_entity(
 
     if let EntityInfo::Event(s) = info {
         patch.capabilities = Some(Some(json!({"event_types": s.event_types})));
+    }
+    // What a restored (`unavailable`) thermostat card needs.
+    if let EntityInfo::Climate(s) = info {
+        let spec = super::climate::Spec::new(s.clone(), api_version);
+        let capabilities = spec.capabilities(crate::sensor::system_unit(hass));
+        patch.capabilities = Some(Some(Value::Object(capabilities)));
+        patch.supported_features = Some(i64::from(spec.features));
+        patch.translation_key = Some(Some("climate".to_owned()));
     }
 
     // Keep temperature unit options on unit-system change (`sensor.private`).

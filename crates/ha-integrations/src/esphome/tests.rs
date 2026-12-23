@@ -3,6 +3,8 @@
 //! `vectors/config_flow.json`), plus simulated-clock keepalive, reconnect,
 //! Noise handshake/error, and unload cleanup tests.
 
+mod climate;
+
 use super::client::{
     BoxStream, Dial, EXPECTED_DISCONNECT_COOLDOWN, KEEP_ALIVE_INTERVAL, KEEP_ALIVE_TIMEOUT,
 };
@@ -174,6 +176,8 @@ struct FakeNode {
     device_info_pb: Vec<u8>,
     name: String,
     mac_no_colons: String,
+    /// The API minor version its `HelloResponse` claims.
+    api_minor: u32,
     entities: Vec<Packet>,
     initial_states: Vec<Packet>,
     noise_psk: Option<[u8; 32]>,
@@ -301,7 +305,7 @@ impl FakeNode {
                             let mut b = Vec::new();
                             let mut e = Encoder::new(&mut b);
                             e.u32_field(1, 1);
-                            e.u32_field(2, 10);
+                            e.u32_field(2, self.api_minor);
                             e.str_field(3, "esphome v2026.5.0");
                             e.str_field(4, &self.name);
                             if write_srv_packet(&mut io, &mut ciphers, msg::HELLO_RESPONSE, &b).await.is_err() {
@@ -364,7 +368,8 @@ impl FakeNode {
                         | msg::LIGHT_COMMAND_REQUEST
                         | msg::COVER_COMMAND_REQUEST
                         | msg::FAN_COMMAND_REQUEST
-                        | msg::LOCK_COMMAND_REQUEST => {
+                        | msg::LOCK_COMMAND_REQUEST
+                        | msg::CLIMATE_COMMAND_REQUEST => {
                             self.commands.lock().push((mid, payload.clone()));
                             if let Some((rmid, rpb)) = echo_command_state(mid, &payload)
                                 && write_srv_packet(&mut io, &mut ciphers, rmid, &rpb).await.is_err()
@@ -1050,6 +1055,7 @@ fn plaintext_node() -> FakeNode {
         device_info_pb: dev,
         name: "livingroom-node".into(),
         mac_no_colons: "aabbccddee01".into(),
+        api_minor: 10,
         entities,
         initial_states,
         noise_psk: None,
@@ -1198,6 +1204,7 @@ fn encrypted_node() -> FakeNode {
         device_info_pb: dev,
         name: "kitchen-plug".into(),
         mac_no_colons: "aabbccddee02".into(),
+        api_minor: 10,
         entities: vec![
             (msg::LIST_ENTITIES_SENSOR_RESPONSE, power),
             (msg::LIST_ENTITIES_SWITCH_RESPONSE, plug),
@@ -1630,6 +1637,7 @@ fn minimal_node(
         device_info_pb: dev,
         name: name.to_owned(),
         mac_no_colons: mac.replace(':', "").to_lowercase(),
+        api_minor: 10,
         entities: Vec::new(),
         initial_states: Vec::new(),
         noise_psk: psk,
@@ -2328,6 +2336,7 @@ async fn light_nan_mired_bounds_do_not_panic() {
         device_info_pb: dev,
         name: "nan-node".into(),
         mac_no_colons: "aabbccddee21".into(),
+        api_minor: 10,
         entities: vec![(msg::LIST_ENTITIES_LIGHT_RESPONSE, light_info)],
         initial_states: vec![(msg::LIGHT_STATE_RESPONSE, light_state)],
         noise_psk: None,
@@ -2888,6 +2897,7 @@ async fn fix_f32_number_bounds_and_text_sensor_timestamp_and_stale_removal() {
         device_info_pb: dev.clone(),
         name: "edge-node".into(),
         mac_no_colons: "aabbccddee26".into(),
+        api_minor: 10,
         entities: vec![
             (msg::LIST_ENTITIES_NUMBER_RESPONSE, num_info.clone()),
             (msg::LIST_ENTITIES_TEXT_SENSOR_RESPONSE, ts_info.clone()),
@@ -3156,6 +3166,7 @@ async fn subdevice_move_preserves_entity_id_and_migrates_unique_id() {
         device_info_pb: dev,
         name: "move-node".into(),
         mac_no_colons: "aabbccddee27".into(),
+        api_minor: 10,
         entities: vec![s_main],
         initial_states: vec![enc_sensor_state(1001, 20.0, false, 0)],
         noise_psk: None,
@@ -3284,6 +3295,7 @@ async fn overlapping_keys_across_subdevices_stay_independent() {
         device_info_pb: dev,
         name: "dupkey-node".into(),
         mac_no_colons: "aabbccddee28".into(),
+        api_minor: 10,
         entities: vec![make_sensor(0), make_sensor(101)],
         initial_states: vec![
             enc_sensor_state(1001, 21.0, false, 0),

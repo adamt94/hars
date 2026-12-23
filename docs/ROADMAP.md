@@ -976,9 +976,10 @@ integration items below for users.
   plaintext and `Noise_NNpsk0_25519_ChaChaPoly_SHA256` TCP client, user
   config flow (host/port, Noise PSK, API password), sub-devices and areas,
   and the core entity platforms (`sensor`, `text_sensor`, `binary_sensor`,
-  `switch`, `button`, `number`, `select`, `light`, `cover`, `fan`, `lock`, `event`)
+  `switch`, `button`, `number`, `select`, `light`, `cover`, `fan`, `lock`, `event`,
+  `climate`)
   are done (`crates/ha-integrations/src/esphome/`); left: the remaining
-  entity platforms (`climate`, `media_player`, `valve`, `update`,
+  entity platforms (`media_player`, `valve`, `update`,
   `alarm_control_panel`, `camera`, `date`/`time`/`datetime`, `text`),
   user-defined ESPHome services and events, Bluetooth proxy, Assist voice
   satellite, zeroconf/DHCP discovery, and reauth/reconfigure/options flows
