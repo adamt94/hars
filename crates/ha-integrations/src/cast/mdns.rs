@@ -298,6 +298,10 @@ impl Browser {
         if let Some(instance) = self.instance(&name) {
             instance.seen = now;
             instance.refreshed = 0;
+            // What went unanswered is asked for again.
+            if instance.asked >= TRIES {
+                instance.asked = 0;
+            }
             // A goodbye.
             instance.ttl = if ttl == 0 { Duration::ZERO } else { life };
         } else if ttl > 0 && self.instances.len() < MAX_INSTANCES {
@@ -534,6 +538,14 @@ mod tests {
             assert_eq!((&query[4..6], events), (&[0, 2][..], vec![]), "{n}");
         }
         // Then not before its refresh.
+        assert!(browser.next().unwrap() > now + Duration::from_secs(60));
+        // Announced again, it is asked for again.
+        now += Duration::from_secs(30);
+        browser.receive(&only, now);
+        for n in 0..TRIES {
+            now = browser.next().unwrap();
+            assert!(browser.tick(now).0.is_some(), "{n}");
+        }
         assert!(browser.next().unwrap() > now + Duration::from_secs(60));
         // The rest comes late.
         let events = browser.receive(&packet, now);

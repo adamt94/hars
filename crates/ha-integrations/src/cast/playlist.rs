@@ -27,9 +27,10 @@ pub enum Error {
 }
 
 /// `parse_playlist`: fetch it, and find its first item.
-pub async fn fetch(url: &str) -> Result<Item, Error> {
+pub async fn fetch(url: &str, stand_ins: bool) -> Result<Item, Error> {
     let failed = || Error::Bad(format!("Error while fetching playlist {url}"));
     let client = ha_http::Client::builder(crate::USER_AGENT)
+        .loopback_only(stand_ins)
         .danger_accept_any_certificate()
         .build()
         .map_err(|_| failed())?

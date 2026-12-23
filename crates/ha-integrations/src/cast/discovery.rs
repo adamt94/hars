@@ -107,7 +107,7 @@ struct Discovery {
 impl Discovery {
     fn client(&mut self) -> Option<ha_http::Client> {
         if self.client.is_none() {
-            match dial::client() {
+            match dial::client(self.hub.at.stand_ins) {
                 Ok(client) => self.client = Some(client),
                 Err(e) => tracing::error!("cast: {e}"),
             }

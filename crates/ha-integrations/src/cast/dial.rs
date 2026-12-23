@@ -29,8 +29,9 @@ impl Default for Ports {
 const INFO: &str = "/setup/eureka_info?params=device_info,name";
 const MULTIZONE: &str = "/setup/eureka_info?params=multizone";
 
-pub fn client() -> Result<Client, Error> {
+pub fn client(stand_ins: bool) -> Result<Client, Error> {
     Client::builder(crate::USER_AGENT)
+        .loopback_only(stand_ins)
         .danger_accept_any_certificate()
         .build()
         .map(|c| c.with_max_body(256 * 1024))

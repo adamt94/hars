@@ -820,6 +820,39 @@ async fn a_service_and_a_change_of_players_dont_lock_each_other_out() {
     }
 }
 
+/// A device that stops reading: only so many commands wait for it.
+#[tokio::test(start_paused = true)]
+async fn a_stalled_device_doesnt_pile_up_commands() {
+    let setup = setup();
+    let (dial, connections) = dialler();
+    let hub = hub(&setup, dial);
+    hub.add(tv(), false, vec![service(1)]);
+    let mut wire = dialled(&connections, 1).await;
+    greet(&mut wire).await;
+    sleep(Duration::from_millis(1)).await;
+    let play = |n: usize| {
+        let hass = setup.hass.clone();
+        // More than the connection's buffer takes.
+        let url = format!("http://192.0.2.1/{n}{}.mp3", "a".repeat(100_000));
+        let data = json!({"entity_id": "media_player.tv", "media_content_type": "music",
+                          "media_content_id": url});
+        let data = data.as_object().unwrap().clone();
+        async move {
+            let start = Instant::now();
+            let call = hass.call_service("media_player", "play_media", data, None, false, None);
+            assert!(call.await.is_err());
+            start.elapsed()
+        }
+    };
+    let calls: Vec<_> = (0..200).map(|n| tokio::spawn(play(n))).collect();
+    let mut at_once = 0;
+    for call in calls {
+        at_once += usize::from(call.await.unwrap() < Duration::from_secs(1));
+    }
+    assert!(at_once >= 200 - 2 * 32, "{at_once}");
+    hub.stop();
+}
+
 /// A device can't make `hars` keep an endless list of members.
 #[test]
 fn a_groups_members_are_bounded() {

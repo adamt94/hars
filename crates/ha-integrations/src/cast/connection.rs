@@ -90,7 +90,7 @@ pub async fn run(
     name: String,
     cast_type: CastType,
     link: Arc<Link>,
-    mut ops: mpsc::UnboundedReceiver<Op>,
+    mut ops: mpsc::Receiver<Op>,
 ) {
     let mut retries: Vec<Retry> = Vec::new();
     // Where it was last, for when nothing announces it any more.
@@ -184,7 +184,7 @@ async fn drive(
     uuid: Uuid,
     cast_type: CastType,
     mut stream: BoxStream,
-    ops: &mut mpsc::UnboundedReceiver<Op>,
+    ops: &mut mpsc::Receiver<Op>,
 ) -> String {
     let mut session = Session::start(cast_type);
     hub.connected(uuid);
@@ -199,7 +199,7 @@ async fn exchange(
     uuid: Uuid,
     session: &mut Session,
     stream: &mut BoxStream,
-    ops: &mut mpsc::UnboundedReceiver<Op>,
+    ops: &mut mpsc::Receiver<Op>,
 ) -> String {
     let mut buffer: Vec<u8> = Vec::new();
     let mut pinged = Instant::now();

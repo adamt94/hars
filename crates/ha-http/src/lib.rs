@@ -145,6 +145,8 @@ pub struct Client {
     /// Require `https://` and non-private resolved IPs on every hop (initial
     /// URL and every redirect).
     public_https_only: bool,
+    /// [`Builder::loopback_only`].
+    loopback_only: bool,
 }
 
 /// aiohttp's `max_redirects`: the 10th redirect is an error.
@@ -191,6 +193,7 @@ pub struct Builder {
     keepalive: bool,
     credentials: Vec<header::HeaderName>,
     public_https_only: bool,
+    loopback_only: bool,
 }
 
 impl Builder {
@@ -229,6 +232,13 @@ impl Builder {
     /// DNS resolution) on both the initial request and every redirect hop.
     pub fn public_https_only(mut self) -> Self {
         self.public_https_only = true;
+        self
+    }
+
+    /// Only literal loopback addresses, on the initial request and every
+    /// redirect hop: for a debug build whose services are stand-ins.
+    pub fn loopback_only(mut self, only: bool) -> Self {
+        self.loopback_only = only;
         self
     }
 
@@ -271,6 +281,7 @@ impl Builder {
             slots: self.max_connections.map(|n| Arc::new(Semaphore::new(n))),
             credentials: self.credentials,
             public_https_only: self.public_https_only,
+            loopback_only: self.loopback_only,
         })
     }
 }
@@ -292,6 +303,7 @@ impl Client {
             keepalive: false,
             credentials: Vec::new(),
             public_https_only: false,
+            loopback_only: false,
         }
     }
 
@@ -382,6 +394,13 @@ impl Client {
         let mut redirects = 0;
         let mut headers = std::borrow::Cow::Borrowed(headers);
         loop {
+            if self.loopback_only {
+                let host = uri.host().unwrap_or_default();
+                let ip = host.trim_matches(['[', ']']).parse::<std::net::IpAddr>();
+                if !ip.is_ok_and(|ip| ip.is_loopback()) {
+                    return Err(Error::Request(format!("not this machine: {host}")));
+                }
+            }
             if self.public_https_only {
                 if !uri
                     .scheme_str()
@@ -818,6 +837,29 @@ mod tests {
             ("http://does-not-resolve.invalid/", false),
         ] {
             assert_eq!(blocked(&u.parse().unwrap()).await, is, "{u}");
+        }
+    }
+
+    /// Neither the first request nor a redirect leaves this machine.
+    #[tokio::test]
+    async fn loopback_only_stays_on_this_machine() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let here = format!("http://{}/", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            let (mut s, _) = listener.accept().await.unwrap();
+            let mut buf = [0; 2048];
+            let _ = s.read(&mut buf).await;
+            let answer = "HTTP/1.1 302 Found\r\nLocation: http://192.0.2.31/\r\n\
+                          Content-Length: 0\r\nConnection: close\r\n\r\n";
+            let _ = s.write_all(answer.as_bytes()).await;
+        });
+        let client = Client::builder("t").loopback_only(true).build().unwrap();
+        for url in ["http://192.0.2.31/", "http://a-tv.local/", &here] {
+            let refused = client.get(url, &[]).await;
+            assert!(
+                matches!(&refused, Err(Error::Request(e)) if e.starts_with("not this machine")),
+                "{url}: {refused:?}"
+            );
         }
     }
 

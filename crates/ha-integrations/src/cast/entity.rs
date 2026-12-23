@@ -318,7 +318,7 @@ impl Player {
             .iter()
             .any(|end| media_id.ends_with(end))
         {
-            match playlist::fetch(&media_id).await {
+            match playlist::fetch(&media_id, self.hub.at.stand_ins).await {
                 Ok(item) => {
                     if let Some(title) = item.title.filter(|t| !t.is_empty()) {
                         data.insert("metadata".into(), json!({ "title": title }));

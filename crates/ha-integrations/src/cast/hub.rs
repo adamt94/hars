@@ -52,7 +52,7 @@ pub(super) struct Cast {
     /// `supported_features` as the entity's row has it.
     features: u32,
     link: Arc<Link>,
-    ops: mpsc::UnboundedSender<Op>,
+    ops: mpsc::Sender<Op>,
     task: JoinHandle<()>,
 }
 
@@ -83,6 +83,9 @@ impl Cast {
         }
     }
 }
+
+/// The commands that wait for a device that is slow to take them; more fail.
+const COMMANDS: usize = 32;
 
 struct Inner {
     /// False once the entry is stopped: nothing of it writes a state after.
@@ -235,7 +238,7 @@ impl Hub {
         }
         let link = Arc::new(Link::default());
         link.set(services);
-        let (ops, commands) = mpsc::unbounded_channel();
+        let (ops, commands) = mpsc::channel(COMMANDS);
         let task = tokio::spawn(connection::run(
             self.clone(),
             device.uuid,
@@ -296,33 +299,41 @@ impl Hub {
         };
         let _one = self.rows.lock();
         for uuid in rows {
-            let now = self.with(uuid, |cast| {
-                let features = cast.supported_features();
-                let ident = cast.ident.as_ref().filter(|_| cast.features != features)?;
-                Some((ident.entity_id.clone(), features))
-            });
-            let Some((entity_id, features)) = now.flatten() else {
-                continue;
-            };
-            let patch = EntityPatch {
-                supported_features: Some(features.into()),
-                ..Default::default()
-            };
-            // `None`: the row had them, or the entity was renamed meanwhile and
-            // has no such row. Then `follow` hears its new id and writes again.
-            let has_row = |id: &str| {
-                let rows = registry.snapshot();
-                rows.entities.iter().any(|e| e.entity_id == id)
-            };
-            if registry.update_entity(entity_id.as_str(), patch).is_some()
-                || has_row(entity_id.as_str())
-            {
-                let mut inner = self.inner.lock();
-                if let Some(cast) = inner.casts.iter_mut().find(|c| c.uuid == uuid) {
-                    cast.features = features;
+            // Until the row has what the device shows: that can change while
+            // the row is written.
+            while let Some((entity_id, features)) = self.unwritten(uuid) {
+                let patch = EntityPatch {
+                    supported_features: Some(features.into()),
+                    ..Default::default()
+                };
+                // `None`: the row had them, or the entity was renamed meanwhile and
+                // has no such row. Then `follow` hears its new id and writes again.
+                let has_row = |id: &str| {
+                    let rows = registry.snapshot();
+                    rows.entities.iter().any(|e| e.entity_id == id)
+                };
+                if registry.update_entity(entity_id.as_str(), patch).is_some()
+                    || has_row(entity_id.as_str())
+                {
+                    let mut inner = self.inner.lock();
+                    if let Some(cast) = inner.casts.iter_mut().find(|c| c.uuid == uuid) {
+                        cast.features = features;
+                    }
+                } else {
+                    break;
                 }
             }
         }
+    }
+
+    /// The features a device's row doesn't have yet.
+    fn unwritten(&self, uuid: Uuid) -> Option<(ha_core::EntityId, u32)> {
+        self.with(uuid, |cast| {
+            let features = cast.supported_features();
+            let ident = cast.ident.as_ref().filter(|_| cast.features != features)?;
+            Some((ident.entity_id.clone(), features))
+        })
+        .flatten()
     }
 
     /// `CONNECTION_STATUS_CONNECTED`: available, and a speaker sees what
@@ -442,9 +453,14 @@ impl Hub {
         };
         let (reply, result) = oneshot::channel();
         let op = Op { command, reply };
-        let sent = self.with(uuid, |cast| cast.ops.send(op).is_ok());
-        if sent != Some(true) {
-            return Err(ServiceError::Failed("Chromecast is not available.".into()));
+        match self.with(uuid, |cast| cast.ops.try_send(op)) {
+            Some(Ok(())) => {}
+            Some(Err(mpsc::error::TrySendError::Full(_))) => {
+                return Err(failed(format!("Failed to execute {request}.")));
+            }
+            Some(Err(mpsc::error::TrySendError::Closed(_))) | None => {
+                return Err(ServiceError::Failed("Chromecast is not available.".into()));
+            }
         }
         match tokio::time::timeout(Duration::from_secs(seconds.into()), result).await {
             Ok(Ok(Ok(()))) => Ok(()),
