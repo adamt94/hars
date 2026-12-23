@@ -1228,3 +1228,18 @@ both players before the quiet window.
 |---|---|---|---|---|---|---|---|---|
 | Fresh (no `cast` entry) | 12.64 MiB | 16 ms | 8.1 MiB | 8.1 MiB | 0.000 % | 0.00 | 12 | 15s warm-up, 60s quiet |
 | Connected, 2 devices | 12.64 MiB | 7 ms | 10.3 MiB | 10.3 MiB | 0.017 % | 0.47 | 12 | 30s warm-up, 60s quiet |
+
+The x86-64 binary, which CI checks, is larger: with `cast` it was 15.18 MiB
+in CI, over the 15 MiB budget (`main` was at 14.95). Building the code for
+logins, registry edits and YAML files for size makes room. Cross-compiled
+x86-64 musl release:
+
+| build | bytes |
+|---|---|
+| `ha-auth`, `ha-registry` and `libyaml-safer` at `opt-level = 3` | 15,841,320 |
+| `ha-auth` and `ha-registry` at `"s"`, `libyaml-safer` at `"z"` (kept) | 15,593,192 |
+| the same with `axum` at `"s"` | 15,582,824 |
+
+`cargo bench -p ha-integrations --bench hue_register` (Apple silicon), with
+`ha-registry` at 3 and at `"s"`: a start whose 344 rows all match takes 18.3
+and 18.3 ms; making the rows, once when a bridge is added, 33.7 and 34.6 ms.

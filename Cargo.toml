@@ -63,6 +63,17 @@ opt-level = "s"
 [profile.release.package.ha-integrations]
 opt-level = "s"
 
+# Logins, registry edits and YAML files: no state write or push goes through
+# them, so they are built for size.
+[profile.release.package.ha-auth]
+opt-level = "s"
+
+[profile.release.package.ha-registry]
+opt-level = "s"
+
+[profile.release.package.libyaml-safer]
+opt-level = "z"
+
 # Fast-to-build, still-optimised profile for profiling/benchmarks.
 [profile.profiling]
 inherits = "release"
