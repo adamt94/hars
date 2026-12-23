@@ -5326,7 +5326,9 @@ async fn overlapping_cover_and_diagnostic_polls_respect_request_order_and_error_
     fake.sync().await;
 
     // Now deliver the in-flight Shelly.GetStatus reply reporting `closed`: it must NOT
-    // have been suppressed by the failed Cover.GetStatus!
+    // have been suppressed by the failed Cover.GetStatus! Because cover:0 is suspended
+    // after the RPC error, the diagnostic reply updates the shared status cache while
+    // leaving published state unchanged until the next push-coordinator update.
     fake.push_raw_text(
         json!({
             "id": diag_poll_id,
@@ -5341,7 +5343,29 @@ async fn overlapping_cover_and_diagnostic_polls_respect_request_order_and_error_
         .to_string(),
     );
     wait_state_eq(&hass, &rssi_eid, "-65").await;
+    assert_eq!(
+        hass.states()
+            .get(&ha_core::EntityId::parse("cover.blinds").unwrap())
+            .unwrap()
+            .state,
+        "opening",
+        "diagnostic reply must not publish suspended cover state before push-coordinator update"
+    );
+
+    // An unrelated NotifyStatus (with no cover:0 key) triggers the push-coordinator
+    // callback, publishing the cached `closed` state from diag_poll_id without polling.
+    fake.state.lock().last_dropped_cover_poll_id = None;
+    let _ = fake.take_rpcs();
+    let mut sys_delta2 = Map::new();
+    sys_delta2.insert("sys".into(), json!({"uptime": 131}));
+    fake.push_notify_status(sys_delta2);
     wait_state_eq(&hass, "cover.blinds", "closed").await;
+    tokio::time::advance(Duration::from_secs(2)).await;
+    settle_io().await;
+    assert!(
+        fake.take_rpcs().is_empty(),
+        "stopped cover published from cached diagnostic reply must not resume Cover.GetStatus"
+    );
 
     task.abort();
     let _ = task.await;
@@ -9003,12 +9027,27 @@ async fn diagnostic_cover_direction_change_does_not_restart_suspended_cover_poll
         s.status["cover:0"]["state"] = json!("closing");
         s.status["cover:0"]["current_pos"] = json!(45);
     }
-    // t=21 s -> t=60 s: diagnostic Shelly.GetStatus updates RSSI and cover state
-    // to `closing`, but MUST NOT restart suspended Cover.GetStatus polling before
+    // t=21 s -> t=60 s: diagnostic Shelly.GetStatus updates RSSI and writes
+    // `closing` (pos 45) into the shared status cache, but MUST NOT publish
+    // the suspended cover's state or restart Cover.GetStatus polling before
     // the t=80 s push coordinator refresh!
     tokio::time::advance(Duration::from_secs(39)).await;
     wait_state_eq(&hass, &rssi_eid, "-63").await;
-    wait_state_eq(&hass, "cover.diag_blinds", "closing").await;
+    let cover_eid = ha_core::EntityId::parse("cover.diag_blinds").unwrap();
+    assert_eq!(
+        hass.states().get(&cover_eid).unwrap().state,
+        "opening",
+        "diagnostic Shelly.GetStatus must not publish a suspended cover's state early"
+    );
+    assert_eq!(
+        hass.states()
+            .get(&cover_eid)
+            .unwrap()
+            .attributes
+            .get("current_position"),
+        Some(&json!(20)),
+        "suspended cover must retain its pre-diagnostic published position until push coordinator refresh"
+    );
     tokio::time::advance(Duration::from_secs(10)).await;
     settle_io().await;
     assert!(
@@ -9016,31 +9055,58 @@ async fn diagnostic_cover_direction_change_does_not_restart_suspended_cover_poll
         "diagnostic Shelly.GetStatus direction change must not restart suspended Cover.GetStatus before push coordinator update"
     );
 
-    // 4. Advance to t=79 s (across keepalive at t=75 s): still suspended.
-    {
-        let mut s = fake.state.lock();
-        s.drop_cover_get_status_reply = false;
-        s.status["cover:0"]["current_pos"] = json!(35);
-    }
+    // 4. Advance to t=79 s (across keepalive at t=75 s): still suspended and still `opening`.
     tokio::time::advance(Duration::from_secs(9)).await;
     settle_io().await;
+    assert_eq!(
+        hass.states().get(&cover_eid).unwrap().state,
+        "opening",
+        "suspended cover must remain `opening` until the t=80 s push coordinator refresh"
+    );
     assert!(
         fake.take_rpcs().is_empty(),
         "Cover.GetStatus must stay suspended until the t=80 s push coordinator refresh"
     );
 
     // 5. Advance 1 s to t=80 s (push coordinator refresh anchored at t=20 s):
-    // Cover.GetStatus re-arms for the closing cover and updates position to 35.
+    // Keep Cover.GetStatus reply withheld first to prove the push coordinator
+    // refresh itself publishes the cached diagnostic `closing` (pos 45) state
+    // AND re-arms Cover.GetStatus.
+    fake.state.lock().last_dropped_cover_poll_id = None;
     tokio::time::advance(Duration::from_secs(1)).await;
+    wait_state_eq(&hass, "cover.diag_blinds", "closing").await;
+    assert_eq!(
+        hass.states()
+            .get(&cover_eid)
+            .unwrap()
+            .attributes
+            .get("current_position"),
+        Some(&json!(45)),
+        "push coordinator refresh at t=80 s must publish cached diagnostic position (45)"
+    );
+    assert!(
+        wait_until(|| fake.state.lock().last_dropped_cover_poll_id.is_some()).await,
+        "push coordinator refresh at t=80 s must re-arm Cover.GetStatus for the closing cover"
+    );
+    let rearmed_id = fake.state.lock().last_dropped_cover_poll_id.take().unwrap();
+    fake.push_raw_text(
+        json!({
+            "id": rearmed_id,
+            "src": "shellyplus2pm-aa11bb22dd25",
+            "dst": "hars-shelly",
+            "result": {"id": 0, "state": "closing", "pos_control": true, "current_pos": 35},
+        })
+        .to_string(),
+    );
     assert!(
         wait_until(|| {
             hass.states()
-                .get(&ha_core::EntityId::parse("cover.diag_blinds").unwrap())
+                .get(&cover_eid)
                 .and_then(|s| s.attributes.get("current_position").cloned())
                 == Some(json!(35))
         })
         .await,
-        "push coordinator refresh at t=80 s must re-arm Cover.GetStatus and update position to 35"
+        "re-armed Cover.GetStatus reply must update closing cover position to 35"
     );
     assert_eq!(fake.state.lock().ws_connect_count, 1);
 

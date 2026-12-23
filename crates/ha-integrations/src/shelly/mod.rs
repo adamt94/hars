@@ -1221,6 +1221,7 @@ fn handle_poll_response(
     auth: &mut Option<rpc::AuthData>,
     status: &mut Map<String, Value>,
     entities: &mut DeviceEntities,
+    suspended_covers: &[u32],
     poll: PendingPoll,
     frame: Map<String, Value>,
 ) -> PollOutcome {
@@ -1280,7 +1281,7 @@ fn handle_poll_response(
                 entities.resolve_unknown_errors_for_keys(status, &complete_error_keys);
             }
             if cover_touched {
-                entities.write_covers(status);
+                entities.write_covers(status, suspended_covers);
             }
             PollOutcome::Done {
                 poll_id,
@@ -1918,7 +1919,6 @@ async fn run_session(
             cover_schedule_dirty = false;
             fill_moving_covers(entities, status, &mut moving_covers_buf);
             known_moving_covers.retain(|entry| moving_covers_buf.contains(entry));
-            suspended_covers.retain(|cid| moving_covers_buf.iter().any(|(id, _)| id == cid));
             cover_next_due.retain(|(cid, motion, _)| {
                 moving_covers_buf.contains(&(*cid, *motion))
                     && !pending.has_cover(*cid)
@@ -2021,20 +2021,20 @@ async fn run_session(
                         ) {
                             cover_schedule_dirty = true;
                         }
-                        if matches!(
+                        let is_status_push = matches!(
                             notif,
                             Notification::Status(_) | Notification::FullStatus(_)
-                        ) {
+                        );
+                        let needs_suspended_cover_publish =
+                            matches!(notif, Notification::Status(_)) && entities.link.is_available();
+                        if is_status_push {
                             // HA `async_set_updated_data` reschedules the 60 s
                             // coordinator refresh from the status push timestamp
-                            // and notifies listeners (re-arming any suspended
-                            // cover position task if still moving).
+                            // and notifies listeners (publishing any cached cover
+                            // state and re-arming any suspended cover task).
                             push_refresh_anchor = now;
-                            if !suspended_covers.is_empty() {
-                                suspended_covers.clear();
-                                cover_schedule_dirty = true;
-                            }
                         }
+                        let rearm_covers = is_status_push && !suspended_covers.is_empty();
                         match apply_notification_with_pending(
                             status,
                             entities,
@@ -2044,7 +2044,18 @@ async fn run_session(
                             notif,
                         ) {
                             Ok(cover_touched) => {
-                                if cover_touched {
+                                if rearm_covers {
+                                    if needs_suspended_cover_publish {
+                                        for &cid in &suspended_covers {
+                                            let key = smol_str::format_smolstr!("cover:{cid}");
+                                            if !changed_keys.iter().any(|k| k == key.as_str()) {
+                                                entities.write_cover(status, cid);
+                                            }
+                                        }
+                                    }
+                                    suspended_covers.clear();
+                                    cover_schedule_dirty = true;
+                                } else if cover_touched {
                                     cover_schedule_dirty = true;
                                 }
                             }
@@ -2078,6 +2089,7 @@ async fn run_session(
                                 client.auth_mut(),
                                 status,
                                 entities,
+                                &suspended_covers,
                                 poll,
                                 frame,
                             ) {
@@ -2292,11 +2304,17 @@ async fn run_session(
             () = tokio::time::sleep_until(push_refresh_at), if has_push_refresh => {
                 push_coordinator_refresh = None;
                 push_refresh_anchor = Instant::now();
-                if !entities.link.is_available() {
+                let restored_health = !entities.link.is_available();
+                if restored_health {
                     entities.restore_push_healthy(status);
                     cover_schedule_dirty = true;
                 }
                 if !suspended_covers.is_empty() {
+                    if !restored_health {
+                        for &cid in &suspended_covers {
+                            entities.write_cover(status, cid);
+                        }
+                    }
                     suspended_covers.clear();
                     cover_schedule_dirty = true;
                 }

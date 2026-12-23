@@ -2805,16 +2805,34 @@ impl DeviceEntities {
         }
     }
 
-    /// Refresh cover entity states and moving flags directly from `status`
-    /// (used when a diagnostic `Shelly.GetStatus` reply updates `cover:*` so
-    /// displayed cover state and cover-poll scheduling stay in sync).
-    /// Always refreshes cached cover motion/position snapshots while gating
-    /// published availability on `self.link.is_available()`.
-    pub fn write_covers(&self, status: &Map<String, Value>) {
+    /// Refresh cover entity states and moving flags directly from `status`,
+    /// skipping any cover IDs listed in `skip_ids` (used when a diagnostic
+    /// `Shelly.GetStatus` reply updates `cover:*` while a cover's polling task
+    /// is suspended: the diagnostic result stays in the shared cache and is
+    /// published on the next push-coordinator update, matching HA 2026.6.1).
+    /// Always refreshes cached cover motion/position snapshots for written
+    /// covers while gating published availability on `self.link.is_available()`.
+    pub fn write_covers(&self, status: &Map<String, Value>, skip_ids: &[u32]) {
         let available = self.link.is_available();
         let hass = self.components.hass();
         for c in &self.covers {
+            if skip_ids.contains(&c.id) {
+                continue;
+            }
             c.write(hass, status, available);
+        }
+    }
+
+    /// Refresh a single cover entity's state and moving flag from `status`
+    /// (used when a push-coordinator update re-arms a previously suspended
+    /// cover so any diagnostic state cached while suspended is published).
+    pub fn write_cover(&self, status: &Map<String, Value>, cover_id: u32) {
+        let available = self.link.is_available();
+        let hass = self.components.hass();
+        for c in &self.covers {
+            if c.id == cover_id {
+                c.write(hass, status, available);
+            }
         }
     }
 
