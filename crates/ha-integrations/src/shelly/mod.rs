@@ -489,86 +489,147 @@ fn fill_moving_covers(
     });
 }
 
-const MAX_STALE_DIAG_FIELDS: usize = 128;
+const MAX_STALE_OVERLAY_FIELDS: usize = 128;
+const MAX_STALE_OVERLAY_BYTES: usize = 16 * 1024;
+
+struct StaleComponent {
+    key: smol_str::SmolStr,
+    /// `None` marks the whole top-level value stale (non-object scalar);
+    /// `Some(fields)` tracks individual pushed object field names while sharing
+    /// `key` once across all fields for this component.
+    fields: Option<Vec<smol_str::SmolStr>>,
+}
 
 /// Bounded record of component fields updated by live `NotifyStatus` /
 /// `NotifyFullStatus` pushes while an older `Shelly.GetStatus` (diagnostic poll
-/// or reload snapshot) was in flight. Preserves pushed fields at field
-/// granularity so non-overlapping polled fields (such as `switch:0.temperature`)
-/// still update while newer faults, outputs, or `pos_control` revocations are
-/// never rolled back.
+/// or reload snapshot) was in flight. Shares each component key across all its
+/// fields and bounds total retained bytes to `MAX_STALE_OVERLAY_BYTES`.
 #[derive(Default)]
 struct StaleOverlay {
-    all_stale: bool,
-    whole_keys: Vec<smol_str::SmolStr>,
-    fields: Vec<(smol_str::SmolStr, smol_str::SmolStr)>,
+    full_snapshot: bool,
+    overflowed: bool,
+    components: Vec<StaleComponent>,
+    field_count: usize,
+    retained_bytes: usize,
 }
 
 impl StaleOverlay {
-    fn mark_all_stale(&mut self) {
-        self.all_stale = true;
-        self.whole_keys.clear();
-        self.fields.clear();
+    fn mark_full_snapshot(&mut self) {
+        self.full_snapshot = true;
+        self.overflowed = false;
+        self.components.clear();
+        self.field_count = 0;
+        self.retained_bytes = 0;
+    }
+
+    fn mark_overflowed(&mut self) {
+        self.overflowed = true;
+        self.components.clear();
+        self.field_count = 0;
+        self.retained_bytes = 0;
     }
 
     fn is_empty(&self) -> bool {
-        !self.all_stale && self.whole_keys.is_empty() && self.fields.is_empty()
+        !self.full_snapshot && !self.overflowed && self.components.is_empty()
     }
 
-    fn record_status_delta(&mut self, map: &Map<String, Value>, skip_covers: bool) {
-        if self.all_stale {
+    fn try_charge(&mut self, bytes: usize, fields: usize) -> bool {
+        let Some(next_bytes) = self.retained_bytes.checked_add(bytes) else {
+            self.mark_overflowed();
+            return false;
+        };
+        let next_fields = self.field_count.saturating_add(fields);
+        if next_bytes > MAX_STALE_OVERLAY_BYTES || next_fields > MAX_STALE_OVERLAY_FIELDS {
+            self.mark_overflowed();
+            return false;
+        }
+        self.retained_bytes = next_bytes;
+        self.field_count = next_fields;
+        true
+    }
+
+    fn record_status_delta(&mut self, map: &Map<String, Value>) {
+        if self.full_snapshot || self.overflowed {
             return;
         }
         for (k, v) in map {
-            if skip_covers && k.starts_with("cover:") {
-                continue;
-            }
+            let idx = match self
+                .components
+                .iter()
+                .position(|c| c.key.as_str() == k.as_str())
+            {
+                Some(i) => i,
+                None => {
+                    let comp_bytes = std::mem::size_of::<StaleComponent>().saturating_add(k.len());
+                    if !self.try_charge(comp_bytes, 0) {
+                        return;
+                    }
+                    self.components.push(StaleComponent {
+                        key: smol_str::SmolStr::new(k),
+                        fields: Some(Vec::new()),
+                    });
+                    self.components.len() - 1
+                }
+            };
             match v.as_object() {
                 Some(obj) => {
                     for fk in obj.keys() {
-                        if self
-                            .fields
-                            .iter()
-                            .any(|(ck, f)| ck.as_str() == k.as_str() && f.as_str() == fk.as_str())
-                        {
+                        let already_present = match &self.components[idx].fields {
+                            None => true,
+                            Some(fs) => fs.iter().any(|f| f.as_str() == fk.as_str()),
+                        };
+                        if already_present {
                             continue;
                         }
-                        if self.fields.len() + self.whole_keys.len() >= MAX_STALE_DIAG_FIELDS {
-                            self.mark_all_stale();
+                        let field_bytes =
+                            std::mem::size_of::<smol_str::SmolStr>().saturating_add(fk.len());
+                        if !self.try_charge(field_bytes, 1) {
                             return;
                         }
-                        self.fields
-                            .push((smol_str::SmolStr::new(k), smol_str::SmolStr::new(fk)));
+                        if let Some(fs) = self.components[idx].fields.as_mut() {
+                            fs.push(smol_str::SmolStr::new(fk));
+                        }
                     }
                 }
                 None => {
-                    if self.whole_keys.iter().any(|ck| ck.as_str() == k.as_str()) {
-                        continue;
+                    if self.components[idx].fields.is_some() {
+                        if !self.try_charge(0, 1) {
+                            return;
+                        }
+                        self.components[idx].fields = None;
                     }
-                    if self.fields.len() + self.whole_keys.len() >= MAX_STALE_DIAG_FIELDS {
-                        self.mark_all_stale();
-                        return;
-                    }
-                    self.whole_keys.push(smol_str::SmolStr::new(k));
                 }
             }
         }
     }
 
-    /// Preserve recorded pushed fields from `live_status` inside `fresh`
-    /// (replacing stale values in `fresh` while keeping unpushed fields such as
-    /// `switch:0.temperature` intact). When `replace_all_from_live` is `true`
-    /// (reload snapshot), `all_stale` copies all keys from `live_status`; when
-    /// `false` (diagnostic poll), `all_stale` clears `fresh` so `live_status`
-    /// stays untouched.
+    /// Preserve recorded pushed state from `live_status` inside `fresh`.
+    /// - When `full_snapshot` is true (newer `NotifyFullStatus`), older reply
+    ///   keys are discarded: reload replaces `fresh` wholesale with `live_status`,
+    ///   while diagnostic poll clears `fresh` so `live_status` stays untouched.
+    /// - When `overflowed` is true, reload overlays all live keys onto `fresh`
+    ///   and diagnostic poll clears `fresh`.
+    /// - Otherwise, tracked fields are overlaid into `fresh` at field
+    ///   granularity (and on reload, if a partial reply omitted a component
+    ///   that received pushed fields, the component is rebuilt from those
+    ///   tracked pushed fields).
     fn overlay_onto(
         &self,
         live_status: &Map<String, Value>,
         fresh: &mut Map<String, Value>,
-        replace_all_from_live: bool,
+        is_reload: bool,
     ) {
-        if self.all_stale {
-            if replace_all_from_live {
+        if self.full_snapshot {
+            fresh.clear();
+            if is_reload {
+                for (k, v) in live_status {
+                    fresh.insert(k.clone(), v.clone());
+                }
+            }
+            return;
+        }
+        if self.overflowed {
+            if is_reload {
                 for (k, v) in live_status {
                     fresh.insert(k.clone(), v.clone());
                 }
@@ -577,28 +638,53 @@ impl StaleOverlay {
             }
             return;
         }
-        for ck in &self.whole_keys {
-            if replace_all_from_live {
-                if let Some(cur) = live_status.get(ck.as_str()) {
-                    fresh.insert(ck.to_string(), cur.clone());
-                }
-            } else {
-                fresh.remove(ck.as_str());
-            }
-        }
-        for (ck, fk) in &self.fields {
-            let Some(Value::Object(fresh_obj)) = fresh.get_mut(ck.as_str()) else {
-                continue;
-            };
-            match live_status
-                .get(ck.as_str())
-                .and_then(|v| v.get(fk.as_str()))
-            {
-                Some(cur_val) => {
-                    fresh_obj.insert(fk.to_string(), cur_val.clone());
-                }
+        for comp in &self.components {
+            match &comp.fields {
                 None => {
-                    fresh_obj.remove(fk.as_str());
+                    if is_reload {
+                        match live_status.get(comp.key.as_str()) {
+                            Some(cur) => {
+                                fresh.insert(comp.key.to_string(), cur.clone());
+                            }
+                            None => {
+                                fresh.remove(comp.key.as_str());
+                            }
+                        }
+                    } else {
+                        fresh.remove(comp.key.as_str());
+                    }
+                }
+                Some(fields) => {
+                    if let Some(Value::Object(fresh_obj)) = fresh.get_mut(comp.key.as_str()) {
+                        for fk in fields {
+                            match live_status
+                                .get(comp.key.as_str())
+                                .and_then(|v| v.get(fk.as_str()))
+                            {
+                                Some(cur_val) => {
+                                    fresh_obj.insert(fk.to_string(), cur_val.clone());
+                                }
+                                None => {
+                                    fresh_obj.remove(fk.as_str());
+                                }
+                            }
+                        }
+                    } else if is_reload {
+                        let mut rebuilt = Map::new();
+                        if let Some(live_obj) = live_status
+                            .get(comp.key.as_str())
+                            .and_then(Value::as_object)
+                        {
+                            for fk in fields {
+                                if let Some(cur_val) = live_obj.get(fk.as_str()) {
+                                    rebuilt.insert(fk.to_string(), cur_val.clone());
+                                }
+                            }
+                        }
+                        if !rebuilt.is_empty() {
+                            fresh.insert(comp.key.to_string(), Value::Object(rebuilt));
+                        }
+                    }
                 }
             }
         }
@@ -615,9 +701,9 @@ struct PendingPoll {
     /// back newer cover state or restart polling.
     stale_covers_mask: u64,
     stale_covers_all: bool,
-    /// Non-cover component fields updated by live pushes while this diagnostic
-    /// poll was in flight, preserved at field granularity so non-overlapping
-    /// polled readings (e.g. `switch:0.temperature`) still update.
+    /// Component fields updated by live pushes while this diagnostic poll was
+    /// in flight (including cover faults/telemetry), preserved at field
+    /// granularity so non-overlapping polled readings still update.
     overlay: StaleOverlay,
 }
 
@@ -647,7 +733,7 @@ impl PendingPoll {
 
     fn mark_all_stale(&mut self) {
         self.stale_covers_all = true;
-        self.overlay.mark_all_stale();
+        self.overlay.mark_full_snapshot();
     }
 
     fn is_cover_stale(&self, cover_id: u32) -> bool {
@@ -1175,7 +1261,7 @@ fn apply_notification_with_pending(
         }
         Notification::Status(map) => {
             if let Some(poll) = pending.diagnostic.as_mut() {
-                poll.overlay.record_status_delta(map, true);
+                poll.overlay.record_status_delta(map);
             }
             for (k, v) in map {
                 if let Some(id_str) = k.strip_prefix("cover:")
@@ -1253,8 +1339,8 @@ impl rpc::InterleavedHandler for ReloadHandler<'_> {
     fn on_notification(&mut self, notif: Notification) -> Result<(), RpcError> {
         if self.track_status_pushes {
             match &notif {
-                Notification::FullStatus(_) => self.overlay.mark_all_stale(),
-                Notification::Status(map) => self.overlay.record_status_delta(map, false),
+                Notification::FullStatus(_) => self.overlay.mark_full_snapshot(),
+                Notification::Status(map) => self.overlay.record_status_delta(map),
                 Notification::Event(_) => {}
             }
         }
