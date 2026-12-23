@@ -1420,6 +1420,10 @@ impl NodeEntities {
             };
 
             let previous = prev_entities.remove(&pkey);
+            // Not there before this connection, or under another id.
+            let added = previous
+                .as_ref()
+                .is_none_or(|old| old.entity_id() != &meta.entity_id);
             if let Some(old) = &previous {
                 self.unregister_entity(old, old.entity_id() != &meta.entity_id);
             }
@@ -1448,8 +1452,9 @@ impl NodeEntities {
                 ActiveEntity::Button(b) => {
                     b.write_state(None);
                 }
-                // HA writes it as it is added, before the device reports.
-                ActiveEntity::Climate(c) => c.write(),
+                // HA writes it as it is added, before the device reports; after
+                // a reconnect it stays `unavailable` until the next report.
+                ActiveEntity::Climate(c) if added => c.write(),
                 _ => {}
             }
             if let Some(dup) = self.entities.insert(pkey, active) {

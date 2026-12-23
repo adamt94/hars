@@ -1,6 +1,7 @@
 //! `climate` against `vectors/climate.json`: the device's messages, the
 //! commands and the replies are the bytes HA 2026.6.1's run sent and got.
 
+use super::super::reconnect_delay;
 use super::*;
 use ha_core::{EntityId, ServiceError};
 
@@ -186,6 +187,13 @@ async fn replay(name: &str) {
     let gone = v["after_disconnect"].as_object().unwrap();
     states_become(&hass, gone, "after_disconnect").await;
 
+    // Back online, a thermostat shows nothing new until it reports: the towel
+    // rail never does, so it must not pass through `unknown`.
+    node.reject.store(false, Ordering::Release);
+    tokio::time::advance(reconnect_delay(3)).await;
+    let back = v["after_reconnect"].as_object().unwrap();
+    states_become(&hass, back, "after_reconnect").await;
+
     // Entry removal takes the entities out of the component too.
     task.abort();
     let _ = task.await;
@@ -195,17 +203,17 @@ async fn replay(name: &str) {
     }
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn climate_matches_ha_vectors() {
     replay("metric").await;
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn climate_in_fahrenheit_matches_ha_vectors() {
     replay("us_customary").await;
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn climate_on_an_old_api_matches_ha_vectors() {
     replay("legacy_api").await;
 }

@@ -2612,6 +2612,111 @@
      "supported_features": 1
     }
    }
+  },
+  "after_reconnect": {
+   "climate.climate_node_bedroom_ac": {
+    "state": "cool",
+    "attributes": {
+     "hvac_modes": [
+      "off",
+      "heat_cool",
+      "cool",
+      "heat",
+      "fan_only",
+      "dry",
+      "auto"
+     ],
+     "min_temp": 16.0,
+     "max_temp": 30.0,
+     "target_temp_step": 0.5,
+     "min_humidity": 30,
+     "max_humidity": 70,
+     "fan_modes": [
+      "auto",
+      "low",
+      "medium",
+      "high",
+      "quiet",
+      "Turbo"
+     ],
+     "preset_modes": [
+      "none",
+      "home",
+      "away",
+      "eco",
+      "Silent"
+     ],
+     "swing_modes": [
+      "off",
+      "vertical",
+      "horizontal",
+      "both"
+     ],
+     "current_temperature": 23.4,
+     "temperature": 21.0,
+     "current_humidity": 46,
+     "humidity": 50,
+     "fan_mode": "auto",
+     "hvac_action": "cooling",
+     "preset_mode": "none",
+     "swing_mode": "off",
+     "friendly_name": "Climate Node Bedroom AC",
+     "supported_features": 445
+    }
+   },
+   "climate.climate_node_dual_zone": {
+    "state": "heat_cool",
+    "attributes": {
+     "hvac_modes": [
+      "off",
+      "heat_cool"
+     ],
+     "min_temp": 10,
+     "max_temp": 32,
+     "target_temp_step": 1.0,
+     "current_temperature": 22,
+     "target_temp_high": 24,
+     "target_temp_low": 19,
+     "hvac_action": "idle",
+     "friendly_name": "Climate Node Dual Zone",
+     "supported_features": 386
+    }
+   },
+   "climate.climate_node_floor_heating": {
+    "state": "heat",
+    "attributes": {
+     "hvac_modes": [
+      "off",
+      "heat",
+      "cool",
+      "auto",
+      "heat_cool"
+     ],
+     "min_temp": 5.0,
+     "max_temp": 35.0,
+     "target_temp_step": 0.5,
+     "current_temperature": 19.5,
+     "temperature": 20.5,
+     "target_temp_high": 25.0,
+     "target_temp_low": 20.5,
+     "icon": "mdi:heating-coil",
+     "friendly_name": "Climate Node Floor Heating",
+     "supported_features": 387
+    }
+   },
+   "climate.climate_node_towel_rail": {
+    "state": "unavailable",
+    "attributes": {
+     "hvac_modes": [
+      "heat"
+     ],
+     "min_temp": 10,
+     "max_temp": 40,
+     "target_temp_step": 5.0,
+     "friendly_name": "Climate Node Towel Rail",
+     "supported_features": 1
+    }
+   }
   }
  },
  "us_customary": {
@@ -3276,10 +3381,115 @@
      "supported_features": 1
     }
    }
+  },
+  "after_reconnect": {
+   "climate.climate_node_bedroom_ac": {
+    "state": "cool",
+    "attributes": {
+     "hvac_modes": [
+      "off",
+      "heat_cool",
+      "cool",
+      "heat",
+      "fan_only",
+      "dry",
+      "auto"
+     ],
+     "min_temp": 60.8,
+     "max_temp": 86.0,
+     "target_temp_step": 0.5,
+     "min_humidity": 30,
+     "max_humidity": 70,
+     "fan_modes": [
+      "auto",
+      "low",
+      "medium",
+      "high",
+      "quiet",
+      "Turbo"
+     ],
+     "preset_modes": [
+      "none",
+      "home",
+      "away",
+      "eco",
+      "Silent"
+     ],
+     "swing_modes": [
+      "off",
+      "vertical",
+      "horizontal",
+      "both"
+     ],
+     "current_temperature": 74.2,
+     "temperature": 69.8,
+     "current_humidity": 46,
+     "humidity": 50,
+     "fan_mode": "auto",
+     "hvac_action": "cooling",
+     "preset_mode": "none",
+     "swing_mode": "off",
+     "friendly_name": "Climate Node Bedroom AC",
+     "supported_features": 445
+    }
+   },
+   "climate.climate_node_dual_zone": {
+    "state": "heat_cool",
+    "attributes": {
+     "hvac_modes": [
+      "off",
+      "heat_cool"
+     ],
+     "min_temp": 50,
+     "max_temp": 90,
+     "target_temp_step": 1.0,
+     "current_temperature": 71,
+     "target_temp_high": 75,
+     "target_temp_low": 66,
+     "hvac_action": "idle",
+     "friendly_name": "Climate Node Dual Zone",
+     "supported_features": 386
+    }
+   },
+   "climate.climate_node_floor_heating": {
+    "state": "heat",
+    "attributes": {
+     "hvac_modes": [
+      "off",
+      "heat",
+      "cool",
+      "auto",
+      "heat_cool"
+     ],
+     "min_temp": 41.0,
+     "max_temp": 95.0,
+     "target_temp_step": 0.5,
+     "current_temperature": 66.5,
+     "temperature": 69.0,
+     "target_temp_high": 77.0,
+     "target_temp_low": 69.0,
+     "icon": "mdi:heating-coil",
+     "friendly_name": "Climate Node Floor Heating",
+     "supported_features": 387
+    }
+   },
+   "climate.climate_node_towel_rail": {
+    "state": "unavailable",
+    "attributes": {
+     "hvac_modes": [
+      "heat"
+     ],
+     "min_temp": 50,
+     "max_temp": 104,
+     "target_temp_step": 5.0,
+     "friendly_name": "Climate Node Towel Rail",
+     "supported_features": 1
+    }
+   }
   }
  },
  "legacy_api": {
-  "api_minor": 10,
+  "api_minor": 4,
   "units": "metric",
   "device_info": "120b6c65676163792d6e6f64651a1141413a42423a43433a44443a45453a30332208323032342e312e306a0b4c6567616379204e6f6465",
   "entities": [
@@ -3308,13 +3518,13 @@
      "target_temp_step": 0.1,
      "preset_modes": [
       "home",
-      "sleep"
+      "away"
      ],
      "current_temperature": 20.0,
      "target_temp_high": 23.5,
      "target_temp_low": 19.5,
      "hvac_action": "heating",
-     "preset_mode": "sleep",
+     "preset_mode": "home",
      "friendly_name": "Legacy Node Thermostat",
      "supported_features": 402
     }
@@ -3361,7 +3571,7 @@
       "target_temp_step": 0.1,
       "preset_modes": [
        "home",
-       "sleep"
+       "away"
       ]
      },
      "supported_features": 402,
@@ -3370,6 +3580,52 @@
    ]
   },
   "service_calls": [
+   {
+    "call": {
+     "domain": "climate",
+     "service": "set_preset_mode",
+     "data": {
+      "entity_id": "climate.legacy_node_thermostat",
+      "preset_mode": "away"
+     }
+    },
+    "commands": [
+     {
+      "type": "ClimateCommandRequest",
+      "msg_id": 48,
+      "fields": {
+       "key": 15001,
+       "unused_has_legacy_away": true,
+       "unused_legacy_away": true
+      },
+      "payload": "0d993a000050015801",
+      "reply": "0d993a000010011d0000a0412d00009c41350000bc41380140036006"
+     }
+    ],
+    "entity_state": {
+     "state": "heat_cool",
+     "attributes": {
+      "hvac_modes": [
+       "off",
+       "heat_cool"
+      ],
+      "min_temp": 7.0,
+      "max_temp": 28.0,
+      "target_temp_step": 0.1,
+      "preset_modes": [
+       "home",
+       "away"
+      ],
+      "current_temperature": 20.0,
+      "target_temp_high": 23.5,
+      "target_temp_low": 19.5,
+      "hvac_action": "heating",
+      "preset_mode": "away",
+      "friendly_name": "Legacy Node Thermostat",
+      "supported_features": 402
+     }
+    }
+   },
    {
     "call": {
      "domain": "climate",
@@ -3385,11 +3641,10 @@
       "msg_id": 48,
       "fields": {
        "key": 15001,
-       "has_preset": true,
-       "preset": "CLIMATE_PRESET_HOME"
+       "unused_has_legacy_away": true
       },
-      "payload": "0d993a0000900101980101",
-      "reply": "0d993a000010011d0000a0412d00009c41350000bc4140036001"
+      "payload": "0d993a00005001",
+      "reply": "0d993a000010011d0000a0412d00009c41350000bc4140036006"
      }
     ],
     "entity_state": {
@@ -3404,7 +3659,7 @@
       "target_temp_step": 0.1,
       "preset_modes": [
        "home",
-       "sleep"
+       "away"
       ],
       "current_temperature": 20.0,
       "target_temp_high": 23.5,
@@ -3438,7 +3693,7 @@
        "target_temperature_high": 24.0
       },
       "payload": "0d993a000030013d6666924140014d0000c041",
-      "reply": "0d993a000010011d0000a0412d66669241350000c04140036001"
+      "reply": "0d993a000010011d0000a0412d66669241350000c04140036006"
      }
     ],
     "entity_state": {
@@ -3453,7 +3708,7 @@
       "target_temp_step": 0.1,
       "preset_modes": [
        "home",
-       "sleep"
+       "away"
       ],
       "current_temperature": 20.0,
       "target_temp_high": 24.0,
@@ -3493,7 +3748,7 @@
       "target_temp_step": 0.1,
       "preset_modes": [
        "home",
-       "sleep"
+       "away"
       ],
       "current_temperature": 20.0,
       "target_temp_high": 24.0,
@@ -3522,7 +3777,7 @@
        "has_mode": true
       },
       "payload": "0d993a00001001",
-      "reply": "0d993a00001d0000a0412d66669241350000c04140036001"
+      "reply": "0d993a00001d0000a0412d66669241350000c04140036006"
      }
     ],
     "entity_state": {
@@ -3537,7 +3792,7 @@
       "target_temp_step": 0.1,
       "preset_modes": [
        "home",
-       "sleep"
+       "away"
       ],
       "current_temperature": 20.0,
       "target_temp_high": 24.0,
@@ -3567,7 +3822,7 @@
        "mode": "CLIMATE_MODE_HEAT_COOL"
       },
       "payload": "0d993a000010011801",
-      "reply": "0d993a000010011d0000a0412d66669241350000c04140036001"
+      "reply": "0d993a000010011d0000a0412d66669241350000c04140036006"
      }
     ],
     "entity_state": {
@@ -3582,7 +3837,7 @@
       "target_temp_step": 0.1,
       "preset_modes": [
        "home",
-       "sleep"
+       "away"
       ],
       "current_temperature": 20.0,
       "target_temp_high": 24.0,
@@ -3608,8 +3863,33 @@
      "target_temp_step": 0.1,
      "preset_modes": [
       "home",
-      "sleep"
+      "away"
      ],
+     "friendly_name": "Legacy Node Thermostat",
+     "supported_features": 402
+    }
+   }
+  },
+  "after_reconnect": {
+   "climate.legacy_node_thermostat": {
+    "state": "heat_cool",
+    "attributes": {
+     "hvac_modes": [
+      "off",
+      "heat_cool"
+     ],
+     "min_temp": 7.0,
+     "max_temp": 28.0,
+     "target_temp_step": 0.1,
+     "preset_modes": [
+      "home",
+      "away"
+     ],
+     "current_temperature": 20.0,
+     "target_temp_high": 23.5,
+     "target_temp_low": 19.5,
+     "hvac_action": "heating",
+     "preset_mode": "home",
      "friendly_name": "Legacy Node Thermostat",
      "supported_features": 402
     }

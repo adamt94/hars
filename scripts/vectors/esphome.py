@@ -583,7 +583,7 @@ def climate_fixture():
 
 
 def legacy_climate_fixture():
-    """A node whose API predates `feature_flags` (1.13)."""
+    """A node whose API predates `feature_flags` (1.13) and presets (1.5)."""
     device_info = api_pb2.DeviceInfoResponse(
         name="legacy-node",
         mac_address="AA:BB:CC:DD:EE:03",
@@ -1541,6 +1541,11 @@ async def run_climate_scenario(
                 await asyncio.sleep(0.4)
                 await hass.async_block_till_done()
                 out["after_disconnect"] = snapshot_states(hass, entry.entry_id)
+                fake.reject_connections = False
+                await asyncio.wait_for(fake.subscribed_event.wait(), timeout=60)
+                await asyncio.sleep(0.3)
+                await hass.async_block_till_done()
+                out["after_reconnect"] = snapshot_states(hass, entry.entry_id)
                 return out
             finally:
                 await hass.async_stop(force=True)
@@ -1631,6 +1636,7 @@ async def run_climate_scenarios() -> dict:
         ("set_temperature", {"entity_id": dual, "target_temp_low": 61, "target_temp_high": 77}),
     ]
     legacy_calls = [
+        ("set_preset_mode", {"entity_id": legacy, "preset_mode": "away"}),
         ("set_preset_mode", {"entity_id": legacy, "preset_mode": "home"}),
         ("set_temperature", {"entity_id": legacy, "target_temp_low": 18.3, "target_temp_high": 24}),
         ("set_temperature", {"entity_id": legacy, "temperature": 20}),
@@ -1650,7 +1656,7 @@ async def run_climate_scenarios() -> dict:
         ),
         "legacy_api": await run_climate_scenario(
             legacy_climate_fixture,
-            api_minor=10,
+            api_minor=4,
             units="metric",
             updates=[],
             calls=legacy_calls,
