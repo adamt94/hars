@@ -3191,15 +3191,13 @@ impl DeviceEntities {
         // 6. Binary sensors
         self.register_binary_sensors(&hass, &registry, &mut devs, mac, config, status);
         // Preserve live binary-sensor subscriptions for components transiently
-        // omitted from a partial status snapshot (and relay fault sensors whose
-        // non-metering relay is present in status without `errors`/`apower`)
-        // while the component remains declared in config and is not excluded by
-        // config-based removal conditions (e.g., input switched to button mode).
+        // omitted or carrying only a subset of fields in a partial status
+        // snapshot while the component remains declared in config and is not
+        // excluded by config-based removal conditions (e.g., input switched to
+        // button mode).
         let reg_snap = registry.snapshot();
         for bs in prev_binary_sensors {
             if !self.all_ids.contains(&bs.entity_id)
-                && (!status.contains_key(&bs.key)
-                    || matches!(bs.kind, BinSensorValue::ErrorFlag(_)))
                 && !(bs.key.starts_with("input:") && is_momentary_input(config, &bs.key))
                 && component_still_present(config, status, &bs.key)
                 && reg_snap
@@ -3217,13 +3215,14 @@ impl DeviceEntities {
         // 7. Sensors
         self.register_sensors(&hass, &registry, &mut devs, mac, config, status);
         // Preserve live sensor subscriptions for components transiently omitted
-        // from a partial status snapshot while still declared in config or via
-        // their parent meter (e.g. `emdata:0` while `em:0` remains present), so
+        // or carrying only a subset of fields in a partial status snapshot
+        // (e.g. `switch:0` rebuilt from an interleaved `output: true` push
+        // without `apower`, or `emdata:0` while `em:0` remains present) so
         // subsequent NotifyStatus pushes update the same entity ID immediately.
         let reg_snap = registry.snapshot();
         for sensor in prev_sensors {
             if !self.all_ids.contains(&sensor.entity_id)
-                && !status.contains_key(&sensor.key)
+                && !(sensor.key == "wifi" && is_wifi_stations_disabled(config, "wifi"))
                 && component_still_present(config, status, &sensor.key)
                 && reg_snap
                     .entities

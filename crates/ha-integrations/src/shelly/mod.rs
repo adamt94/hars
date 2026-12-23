@@ -510,41 +510,55 @@ struct StaleOverlay {
     overflowed: bool,
     components: Vec<StaleComponent>,
     field_count: usize,
-    retained_bytes: usize,
 }
 
 impl StaleOverlay {
     fn mark_full_snapshot(&mut self) {
         self.full_snapshot = true;
         self.overflowed = false;
-        self.components.clear();
+        self.components = Vec::new();
         self.field_count = 0;
-        self.retained_bytes = 0;
     }
 
     fn mark_overflowed(&mut self) {
         self.overflowed = true;
-        self.components.clear();
+        self.components = Vec::new();
         self.field_count = 0;
-        self.retained_bytes = 0;
     }
 
     fn is_empty(&self) -> bool {
         !self.full_snapshot && !self.overflowed && self.components.is_empty()
     }
 
-    fn try_charge(&mut self, bytes: usize, fields: usize) -> bool {
-        let Some(next_bytes) = self.retained_bytes.checked_add(bytes) else {
-            self.mark_overflowed();
-            return false;
-        };
-        let next_fields = self.field_count.saturating_add(fields);
-        if next_bytes > MAX_STALE_OVERLAY_BYTES || next_fields > MAX_STALE_OVERLAY_FIELDS {
+    /// Exact allocated byte footprint across outer and inner `Vec` capacities
+    /// plus component/field string bytes.
+    fn allocated_bytes(&self) -> usize {
+        let mut total = self
+            .components
+            .capacity()
+            .saturating_mul(std::mem::size_of::<StaleComponent>());
+        for c in &self.components {
+            total = total.saturating_add(c.key.len());
+            if let Some(fs) = &c.fields {
+                total = total.saturating_add(
+                    fs.capacity()
+                        .saturating_mul(std::mem::size_of::<smol_str::SmolStr>()),
+                );
+                for f in fs {
+                    total = total.saturating_add(f.len());
+                }
+            }
+        }
+        total
+    }
+
+    fn check_bounds(&mut self) -> bool {
+        if self.field_count > MAX_STALE_OVERLAY_FIELDS
+            || self.allocated_bytes() > MAX_STALE_OVERLAY_BYTES
+        {
             self.mark_overflowed();
             return false;
         }
-        self.retained_bytes = next_bytes;
-        self.field_count = next_fields;
         true
     }
 
@@ -560,14 +574,17 @@ impl StaleOverlay {
             {
                 Some(i) => i,
                 None => {
-                    let comp_bytes = std::mem::size_of::<StaleComponent>().saturating_add(k.len());
-                    if !self.try_charge(comp_bytes, 0) {
+                    if k.len() > MAX_STALE_OVERLAY_BYTES {
+                        self.mark_overflowed();
                         return;
                     }
                     self.components.push(StaleComponent {
                         key: smol_str::SmolStr::new(k),
                         fields: Some(Vec::new()),
                     });
+                    if !self.check_bounds() {
+                        return;
+                    }
                     self.components.len() - 1
                 }
             };
@@ -581,22 +598,32 @@ impl StaleOverlay {
                         if already_present {
                             continue;
                         }
-                        let field_bytes =
-                            std::mem::size_of::<smol_str::SmolStr>().saturating_add(fk.len());
-                        if !self.try_charge(field_bytes, 1) {
+                        if fk.len() > MAX_STALE_OVERLAY_BYTES
+                            || self.field_count >= MAX_STALE_OVERLAY_FIELDS
+                        {
+                            self.mark_overflowed();
                             return;
                         }
+                        self.field_count += 1;
                         if let Some(fs) = self.components[idx].fields.as_mut() {
                             fs.push(smol_str::SmolStr::new(fk));
+                        }
+                        if !self.check_bounds() {
+                            return;
                         }
                     }
                 }
                 None => {
                     if self.components[idx].fields.is_some() {
-                        if !self.try_charge(0, 1) {
+                        if self.field_count >= MAX_STALE_OVERLAY_FIELDS {
+                            self.mark_overflowed();
                             return;
                         }
+                        self.field_count += 1;
                         self.components[idx].fields = None;
+                        if !self.check_bounds() {
+                            return;
+                        }
                     }
                 }
             }
@@ -753,6 +780,12 @@ struct PendingCoverPoll {
     /// is in flight so a delayed reply cannot restore a revoked `SET_POSITION`
     /// capability.
     pos_control_stale: bool,
+    /// Set when a newer push updates `current_pos` / `slat_pos` while this
+    /// `Cover.GetStatus` is in flight so a delayed in-progress reply with the
+    /// same motion cannot roll back the pushed position (while terminal state
+    /// transitions like `"open"` / `"closed"` still apply their final position).
+    current_pos_stale: bool,
+    slat_pos_stale: bool,
 }
 
 struct CoverAuthRetry {
@@ -912,18 +945,27 @@ impl PendingPolls {
         });
     }
 
-    /// Mark `pos_control` as stale on in-flight `Cover.GetStatus` polls when a
-    /// newer push reports `pos_control`, so a delayed poll reply cannot restore
-    /// a revoked `SET_POSITION` capability.
-    fn mark_cover_pos_control_stale(&mut self, pos_control_mask: u64, pos_control_all: bool) {
-        if !pos_control_all && pos_control_mask == 0 {
-            return;
-        }
+    /// Mark `pos_control`, `current_pos`, or `slat_pos` as stale on in-flight
+    /// `Cover.GetStatus` polls when a newer push reports those fields.
+    fn mark_cover_fields_stale(
+        &mut self,
+        pos_control_mask: u64,
+        pos_control_all: bool,
+        current_pos_mask: u64,
+        current_pos_all: bool,
+        slat_pos_mask: u64,
+        slat_pos_all: bool,
+    ) {
+        let hit = |cid: u32, mask: u64, all: bool| all || (cid < 64 && (mask & (1u64 << cid)) != 0);
         for cp in &mut self.covers {
-            if pos_control_all
-                || (cp.cover_id < 64 && (pos_control_mask & (1u64 << cp.cover_id)) != 0)
-            {
+            if hit(cp.cover_id, pos_control_mask, pos_control_all) {
                 cp.pos_control_stale = true;
+            }
+            if hit(cp.cover_id, current_pos_mask, current_pos_all) {
+                cp.current_pos_stale = true;
+            }
+            if hit(cp.cover_id, slat_pos_mask, slat_pos_all) {
+                cp.slat_pos_stale = true;
             }
         }
     }
@@ -1167,6 +1209,19 @@ fn handle_cover_poll_response(
             if poll.pos_control_stale {
                 cs.remove("pos_control");
             }
+            // When the cover is still reporting the same in-progress motion as
+            // when the poll was sent, strip any position fields that a newer
+            // push already updated so a delayed reply never rolls them back.
+            // Terminal transitions (e.g. `"open"`/`"closed"` at 100/0) still
+            // apply their final position.
+            let same_motion =
+                cs.get("state").and_then(Value::as_str) == Some(poll.expected_state.as_str());
+            if same_motion && poll.current_pos_stale {
+                cs.remove("current_pos");
+            }
+            if same_motion && poll.slat_pos_stale {
+                cs.remove("slat_pos");
+            }
             let key = poll.key.to_string();
             if let Err(err) = rpc::merge_component(status, &key, cs) {
                 return CoverPollOutcome::Error(err);
@@ -1252,12 +1307,18 @@ fn apply_notification_with_pending(
     let mut state_cover_all = false;
     let mut pos_control_mask = 0u64;
     let mut pos_control_all = false;
+    let mut current_pos_mask = 0u64;
+    let mut current_pos_all = false;
+    let mut slat_pos_mask = 0u64;
+    let mut slat_pos_all = false;
 
     match &notif {
         Notification::FullStatus(_) => {
             diag_cover_all = true;
             state_cover_all = true;
             pos_control_all = true;
+            current_pos_all = true;
+            slat_pos_all = true;
         }
         Notification::Status(map) => {
             if let Some(poll) = pending.diagnostic.as_mut() {
@@ -1274,11 +1335,9 @@ fn apply_notification_with_pending(
                     };
                     let has_state = obj.contains_key("state");
                     let has_pos_control = obj.contains_key("pos_control");
-                    if has_state
-                        || has_pos_control
-                        || obj.contains_key("current_pos")
-                        || obj.contains_key("slat_pos")
-                    {
+                    let has_current_pos = obj.contains_key("current_pos");
+                    let has_slat_pos = obj.contains_key("slat_pos");
+                    if has_state || has_pos_control || has_current_pos || has_slat_pos {
                         set_bit(&mut diag_cover_mask, &mut diag_cover_all);
                     }
                     if has_state {
@@ -1286,6 +1345,12 @@ fn apply_notification_with_pending(
                     }
                     if has_pos_control {
                         set_bit(&mut pos_control_mask, &mut pos_control_all);
+                    }
+                    if has_current_pos {
+                        set_bit(&mut current_pos_mask, &mut current_pos_all);
+                    }
+                    if has_slat_pos {
+                        set_bit(&mut slat_pos_mask, &mut slat_pos_all);
                     }
                 }
             }
@@ -1312,7 +1377,14 @@ fn apply_notification_with_pending(
         }
     }
     if check_covers {
-        pending.mark_cover_pos_control_stale(pos_control_mask, pos_control_all);
+        pending.mark_cover_fields_stale(
+            pos_control_mask,
+            pos_control_all,
+            current_pos_mask,
+            current_pos_all,
+            slat_pos_mask,
+            slat_pos_all,
+        );
     }
     let state_touched = state_cover_all || state_cover_mask != 0;
     if check_covers && state_touched {
@@ -1460,6 +1532,8 @@ async fn run_session(
                         deadline: retry.deadline,
                         retried_auth: true,
                         pos_control_stale: false,
+                        current_pos_stale: false,
+                        slat_pos_stale: false,
                     });
                 }
                 Err(_) => return false,
@@ -1840,6 +1914,8 @@ async fn run_session(
                                 deadline: Instant::now() + DEVICE_IO_TIMEOUT,
                                 retried_auth: false,
                                 pos_control_stale: false,
+                                current_pos_stale: false,
+                                slat_pos_stale: false,
                             });
                         }
                         Err(_) => return false,

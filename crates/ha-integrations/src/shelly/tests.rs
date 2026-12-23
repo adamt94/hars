@@ -6755,14 +6755,20 @@ async fn reload_preserves_pushed_switch_output_when_partial_reply_omits_componen
     std::fs::create_dir_all(&dir).unwrap();
     let registry = Registry::new(&hass, &dir, Registries::default());
     let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
-    let components = Components::new(&hass, registry, crate::light::Profiles::default());
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
     let entry = make_test_entry("e-relpart", "Lab Plug", "AA11BB22CC44", fake.port, false);
     entries.add(entry.clone());
 
     let st = Status::new(entries.clone(), "e-relpart");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
     hass.setups_done().await;
+    let power_eid = registry
+        .entity_by_unique_id("sensor", DOMAIN, "AA11BB22CC44-switch:0-power")
+        .expect("power sensor must register initially")
+        .entity_id
+        .clone();
     wait_state_eq(&hass, "switch.lab_plug", "off").await;
+    wait_state_eq(&hass, &power_eid, "0.0").await;
 
     // Reload returns a partial Shelly.GetStatus omitting `switch:0` while
     // a live NotifyStatus pushes `switch:0: {output: true}` right before the reply.
@@ -6796,8 +6802,14 @@ async fn reload_preserves_pushed_switch_output_when_partial_reply_omits_componen
         tokio::task::yield_now().await;
     }
 
-    // switch.lab_plug must remain `on` (available) and accept switch.turn_off.
+    // switch.lab_plug must remain `on` (available) and accept switch.turn_off,
+    // AND the existing Power metering sensor subscription must survive so later
+    // `apower` pushes update it immediately without another reload.
     wait_state_eq(&hass, "switch.lab_plug", "on").await;
+    let mut power_push = Map::new();
+    power_push.insert("switch:0".into(), json!({"apower": 42.5}));
+    fake.push_notify_status(power_push);
+    wait_state_eq(&hass, &power_eid, "42.5").await;
     fake.take_rpcs();
     hass.call_service(
         "switch",
@@ -6988,18 +7000,144 @@ fn stale_overlay_shares_component_keys_and_bounds_retained_bytes() {
     );
     assert_eq!(overlay.components.len(), 1);
     assert_eq!(overlay.field_count, 50);
-    assert!(overlay.retained_bytes <= MAX_STALE_OVERLAY_BYTES);
+    assert!(overlay.allocated_bytes() <= MAX_STALE_OVERLAY_BYTES);
 
-    // Adding enough distinct long keys to exceed MAX_STALE_OVERLAY_BYTES trips
-    // overflow and immediately clears retained storage.
-    let mut huge_delta = Map::new();
-    for i in 0..8u32 {
+    // 128 distinct components with 1 short field each exceed MAX_STALE_OVERLAY_BYTES
+    // once outer + inner Vec spare capacity is accounted for, triggering overflow
+    // and releasing the outer Vec allocation completely (`capacity() == 0`).
+    let mut sparse = StaleOverlay::default();
+    let mut sparse_delta = Map::new();
+    for i in 0..128u32 {
         let mut obj = Map::new();
-        obj.insert("x".into(), json!(1));
-        huge_delta.insert(format!("{i}_{}", "k".repeat(3000)), Value::Object(obj));
+        obj.insert("a".into(), json!(1));
+        sparse_delta.insert(format!("c{i}"), Value::Object(obj));
     }
-    overlay.record_status_delta(&huge_delta);
-    assert!(overlay.overflowed);
-    assert!(overlay.components.is_empty());
-    assert_eq!(overlay.retained_bytes, 0);
+    sparse.record_status_delta(&sparse_delta);
+    assert!(
+        sparse.overflowed,
+        "128 sparse components with inner Vec capacity must exceed the 16 KiB overlay cap"
+    );
+    assert!(sparse.components.is_empty());
+    assert_eq!(
+        sparse.components.capacity(),
+        0,
+        "overflow must release the outer Vec allocation"
+    );
+    assert_eq!(sparse.allocated_bytes(), 0);
+}
+
+#[tokio::test(start_paused = true)]
+async fn delayed_cover_poll_does_not_roll_back_newer_pushed_position() {
+    let info = json!({
+        "name": "Blinds",
+        "id": "shellyplus2pm-aa11bb22dd15",
+        "mac": "AA11BB22DD15",
+        "model": "SNSW-102P16EU",
+        "gen": 2,
+        "fw_id": "20241011-114455/1.4.4-g6d2a586",
+        "ver": "1.4.4",
+        "auth_en": false,
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let config = json!({
+        "sys": {"device": {"name": "Blinds", "mac": "AA11BB22DD15"}},
+        "cover:0": {"id": 0, "name": null},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let status = json!({
+        "sys": {"mac": "AA11BB22DD15"},
+        "cover:0": {"id": 0, "state": "open", "pos_control": true, "current_pos": 20},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-covposrb-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry, crate::light::Profiles::default());
+    let entry = make_test_entry("e-covposrb", "Blinds", "AA11BB22DD15", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-covposrb");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    hass.setups_done().await;
+    wait_state_eq(&hass, "cover.blinds", "open").await;
+
+    // Start cover opening at pos=30 and withhold its immediate Cover.GetStatus reply.
+    fake.state.lock().drop_cover_get_status_reply = true;
+    let mut opening = Map::new();
+    opening.insert(
+        "cover:0".into(),
+        json!({"state": "opening", "current_pos": 30}),
+    );
+    fake.push_notify_status(opening);
+    wait_state_eq(&hass, "cover.blinds", "opening").await;
+    for _ in 0..50 {
+        if fake.state.lock().last_dropped_cover_poll_id.is_some() {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    let old_poll_id = fake.state.lock().last_dropped_cover_poll_id.unwrap();
+
+    // While Cover.GetStatus is pending, a newer push advances current_pos to 45
+    // with unchanged motion (`opening`).
+    let mut pos_push = Map::new();
+    pos_push.insert("cover:0".into(), json!({"current_pos": 45}));
+    fake.push_notify_status(pos_push);
+    let eid = ha_core::EntityId::parse("cover.blinds").unwrap();
+    for _ in 0..100 {
+        if hass
+            .states()
+            .get(&eid)
+            .and_then(|s| s.attributes.get("current_position").cloned())
+            == Some(json!(45))
+        {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(
+        hass.states()
+            .get(&eid)
+            .unwrap()
+            .attributes
+            .get("current_position"),
+        Some(&json!(45))
+    );
+
+    // Deliver the delayed Cover.GetStatus reply carrying the older position (30)
+    // with the same in-progress motion (`opening`): position MUST stay 45.
+    fake.push_raw_text(
+        json!({
+            "id": old_poll_id,
+            "src": "shellyplus2pm-aa11bb22dd15",
+            "dst": "hars-shelly",
+            "result": {"id": 0, "state": "opening", "pos_control": true, "current_pos": 30},
+        })
+        .to_string(),
+    );
+    for _ in 0..40 {
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(
+        hass.states()
+            .get(&eid)
+            .unwrap()
+            .attributes
+            .get("current_position"),
+        Some(&json!(45)),
+        "delayed Cover.GetStatus reply with unchanged motion must not roll back newer pushed position"
+    );
+
+    task.abort();
+    let _ = task.await;
 }
