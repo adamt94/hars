@@ -3247,31 +3247,19 @@ async fn cover_poll_timeout_keeps_session_and_unrelated_entities_alive() {
         "expected first Cover.GetStatus to be sent, got {first_rpcs:?}"
     );
 
-    // Step 2: Advance 10 s to the Cover.GetStatus timeout deadline and let
-    // run_session expire it; no second poll may fire before the 1 s cooldown.
+    // Step 2: Advance 10 s to the Cover.GetStatus timeout deadline (t=11 s) and
+    // verify polling stops after the timeout (matching HA 2026.6.1
+    // `cover.py::RpcShellyCover.update_position`, which exits on RPC failure
+    // rather than looping every second).
     tokio::time::advance(Duration::from_secs(10)).await;
+    settle_io().await;
+    tokio::time::advance(Duration::from_secs(1)).await;
+    settle_io().await;
+    tokio::time::advance(Duration::from_secs(29)).await;
     settle_io().await;
     assert!(
         fake.take_rpcs().is_empty(),
-        "next Cover.GetStatus must wait 1 s after timeout (matching HA cover polling)"
-    );
-
-    // Step 3: Advance 1 s more (the post-timeout cooldown) and observe a SECOND
-    // Cover.GetStatus on the SAME socket, proving the first poll timed out and
-    // cover polling resumed cleanly without disconnecting.
-    tokio::time::advance(Duration::from_secs(1)).await;
-    wait_until(|| {
-        fake.state
-            .lock()
-            .received_rpcs
-            .iter()
-            .any(|r| r["method"] == "Cover.GetStatus")
-    })
-    .await;
-    let second_rpcs = fake.take_rpcs();
-    assert!(
-        second_rpcs.iter().any(|r| r["method"] == "Cover.GetStatus"),
-        "expected a second Cover.GetStatus after first poll timed out and 1 s cooldown elapsed, got {second_rpcs:?}"
+        "Cover.GetStatus must stay suspended after timeout until a coordinator update re-arms it"
     );
     assert_eq!(
         fake.state.lock().ws_connect_count,
@@ -3287,11 +3275,86 @@ async fn cover_poll_timeout_keeps_session_and_unrelated_entities_alive() {
         "unrelated entities must remain available after Cover.GetStatus timeout"
     );
 
+    // NotifyEvent does not invoke ShellyRpcCoordinator.async_set_updated_data,
+    // so it must not re-arm the suspended cover poll.
+    fake.push_notify_event(json!({
+        "ts": 1_700_000_041.0,
+        "events": [{"component": "input:0", "id": 0, "event": "single_push", "ts": 1_700_000_041.0}]
+    }));
+    fake.sync().await;
+    tokio::time::advance(Duration::from_secs(1)).await;
+    settle_io().await;
+    assert!(
+        fake.take_rpcs().is_empty(),
+        "NotifyEvent must not re-arm suspended cover polling"
+    );
+
+    // Step 3 (t=42 s): A NotifyStatus coordinator update re-arms the moving
+    // cover's position task immediately on the same WebSocket (even when the
+    // push updates another component, matching HA's `async_set_updated_data` ->
+    // `RpcShellyCover._update_callback` -> `launch_update_task`).
+    fake.state.lock().last_dropped_cover_poll_id = None;
+    let mut input_delta = Map::new();
+    input_delta.insert("input:0".into(), json!({"state": false}));
+    fake.push_notify_status(input_delta);
+    wait_state_eq(&hass, "binary_sensor.blinds_input_0", "off").await;
+    wait_until(|| fake.state.lock().last_dropped_cover_poll_id.is_some()).await;
+    let err_poll_id = fake.state.lock().last_dropped_cover_poll_id.unwrap();
+    let _ = fake.take_rpcs();
+
+    // Step 4: Fail that re-armed Cover.GetStatus with an RPC error (-104):
+    // polling must again suspend (no 1 s retry loop).
+    fake.push_raw_text(
+        json!({
+            "id": err_poll_id,
+            "src": "shellyplus2pm-aa11bb22cc66",
+            "dst": "hars-shelly",
+            "error": {"code": -104, "message": "cover busy"},
+        })
+        .to_string(),
+    );
+    fake.sync().await;
+    tokio::time::advance(Duration::from_secs(11)).await;
+    settle_io().await;
+    assert!(
+        fake.take_rpcs().is_empty(),
+        "Cover.GetStatus must stay suspended after RPC error until next coordinator update"
+    );
+
+    // Step 5: With polling enabled and no further NotifyStatus, the 60 s
+    // ShellyRpcCoordinator refresh anchored at the t=42 s push fires at t=102 s
+    // and re-arms Cover.GetStatus (still on the same WebSocket).
+    {
+        let mut s = fake.state.lock();
+        s.drop_cover_get_status_reply = false;
+        s.status["cover:0"]["current_pos"] = json!(65);
+    }
+    // t=53 s -> t=98 s (keepalive ping/pong at t=97 s keeps session alive).
+    tokio::time::advance(Duration::from_secs(45)).await;
+    wait_until(|| fake.state.lock().pong_sent_count >= 1).await;
+    // t=98 s -> t=101 s (1 s before the t=102 s coordinator refresh): still suspended.
+    tokio::time::advance(Duration::from_secs(3)).await;
+    settle_io().await;
+    assert!(
+        fake.take_rpcs().is_empty(),
+        "Cover.GetStatus must remain suspended until the 60 s coordinator refresh at t=102 s"
+    );
+    // t=101 s -> t=102 s: coordinator refresh re-arms Cover.GetStatus and updates position.
+    tokio::time::advance(Duration::from_secs(1)).await;
+    wait_until(|| {
+        hass.states()
+            .get(&ha_core::EntityId::parse("cover.blinds").unwrap())
+            .and_then(|s| s.attributes.get("current_position").cloned())
+            == Some(json!(65))
+    })
+    .await;
+    assert_eq!(fake.state.lock().ws_connect_count, 1);
+
     // Push notifications continue arriving on the same WebSocket connection.
     let mut delta = Map::new();
     delta.insert(
         "cover:0".into(),
-        json!({"state": "stopped", "current_pos": 50}),
+        json!({"state": "stopped", "current_pos": 65}),
     );
     fake.push_notify_status(delta);
     wait_state_eq(&hass, "cover.blinds", "open").await;
@@ -5224,12 +5287,15 @@ async fn overlapping_cover_and_diagnostic_polls_respect_request_order_and_error_
     let diag_poll_id = fake.state.lock().last_dropped_poll_id.unwrap();
 
     // Ensure a Cover.GetStatus fires while diag_poll_id is in flight, then fail it with RPC error -104.
-    // Step past any previously-pending cover poll timeout (10 s) and its 1 s cooldown so a fresh
-    // Cover.GetStatus (with id > diag_poll_id) is sent while diag_poll_id is still open.
+    // Let any in-flight cover poll launched at the t=119 s coordinator refresh time out (10 s) so
+    // cover:0 is suspended, then re-arm it via an unrelated NotifyStatus (which does not mark
+    // cover:0 stale on diag_poll_id) so a fresh Cover.GetStatus (with id > diag_poll_id) is sent.
     fake.state.lock().last_dropped_cover_poll_id = None;
     tokio::time::advance(Duration::from_secs(10)).await;
     settle_io().await;
-    tokio::time::advance(Duration::from_secs(2)).await;
+    let mut sys_delta = Map::new();
+    sys_delta.insert("sys".into(), json!({"uptime": 130}));
+    fake.push_notify_status(sys_delta);
     wait_until(|| fake.state.lock().last_dropped_cover_poll_id.is_some()).await;
     let failed_cover_poll_id = fake.state.lock().last_dropped_cover_poll_id.unwrap();
     assert!(

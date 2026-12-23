@@ -1089,13 +1089,19 @@ impl PendingPolls {
     /// Expire timed-out diagnostic polls, cover polls, and foreground commands.
     /// Individual foreground command timeouts fail only that caller's request
     /// without tearing down a healthy WebSocket session (matching `aioshelly`
-    /// and HA). Returns `covers_changed`.
+    /// and HA). Timed-out cover polls suspend polling for that cover until a
+    /// coordinator update re-arms it (matching HA `cover.py::update_position`).
+    /// Returns `covers_changed`.
+    #[allow(clippy::too_many_arguments)]
     fn expire(
         &mut self,
         cfg: &Config,
         status: &Map<String, Value>,
         entities: &DeviceEntities,
         next_poll: &mut Instant,
+        suspended_covers: &mut Vec<(u32, CoverMotion)>,
+        known_moving_covers: &mut Vec<(u32, CoverMotion)>,
+        cover_next_due: &mut Vec<(u32, CoverMotion, Instant)>,
     ) -> bool {
         let now = Instant::now();
         let mut diagnostic_expired = false;
@@ -1124,6 +1130,13 @@ impl PendingPolls {
                     cfg.title,
                     cp.key
                 );
+                suspend_cover_poll(
+                    suspended_covers,
+                    known_moving_covers,
+                    cover_next_due,
+                    cp.cover_id,
+                    cp.expected_state,
+                );
                 covers_changed = true;
                 false
             } else {
@@ -1132,6 +1145,13 @@ impl PendingPolls {
         });
         self.cover_retries.retain(|cr| {
             if now >= cr.deadline {
+                suspend_cover_poll(
+                    suspended_covers,
+                    known_moving_covers,
+                    cover_next_due,
+                    cr.cover_id,
+                    cr.expected_state,
+                );
                 covers_changed = true;
                 false
             } else {
@@ -1676,6 +1696,24 @@ async fn handle_dequeued_command(
     .await
 }
 
+/// Suspend `Cover.GetStatus` polling for `(cover_id, motion)` after an RPC
+/// timeout or error until a push-coordinator update (`NotifyStatus` /
+/// `NotifyFullStatus`, 60 s coordinator refresh, or live reload) re-arms it,
+/// matching HA 2026.6.1 `cover.py::RpcShellyCover.update_position`.
+fn suspend_cover_poll(
+    suspended_covers: &mut Vec<(u32, CoverMotion)>,
+    known_moving_covers: &mut Vec<(u32, CoverMotion)>,
+    cover_next_due: &mut Vec<(u32, CoverMotion, Instant)>,
+    cover_id: u32,
+    motion: CoverMotion,
+) {
+    if !suspended_covers.contains(&(cover_id, motion)) {
+        suspended_covers.push((cover_id, motion));
+    }
+    known_moving_covers.retain(|(id, _)| *id != cover_id);
+    cover_next_due.retain(|(id, _, _)| *id != cover_id);
+}
+
 /// Next 60-second coordinator refresh deadline relative to `anchor`, matching
 /// HA `DataUpdateCoordinator._schedule_refresh()` without waking while healthy.
 fn next_coordinator_refresh(anchor: Instant, now: Instant) -> Instant {
@@ -1701,13 +1739,17 @@ async fn run_session(
     let mut pong_deadline: Option<Instant> = None;
     let mut reload_deadline: Option<Instant> = None;
     let mut push_refresh_anchor = session_start;
-    let mut push_health_recovery: Option<Instant> = None;
+    let mut push_coordinator_refresh: Option<Instant> = None;
     let mut deferred_cmds: std::collections::VecDeque<RpcCommand> =
         std::collections::VecDeque::new();
     let mut poll_enabled = !cfg.pref_disable_polling && entities.has_polling_sensors();
     let mut next_poll = Instant::now() + RPC_SENSORS_POLLING_INTERVAL;
     let mut pending = PendingPolls::default();
     let mut cover_next_due: Vec<(u32, CoverMotion, Instant)> = Vec::new();
+    // Covers whose `Cover.GetStatus` timed out or returned an RPC error;
+    // polling stays suspended until a push-coordinator update re-arms it
+    // (matching HA `cover.py::RpcShellyCover.update_position`).
+    let mut suspended_covers: Vec<(u32, CoverMotion)> = Vec::new();
     // Covers already moving in the initial snapshot just received fresh status
     // from `Shelly.GetStatus`, so they wait one interval; covers that start
     // moving (or reverse direction) during the live session poll
@@ -1721,7 +1763,15 @@ async fn run_session(
 
     loop {
         // Expire any pending poll, command, or queued retry whose original deadline elapsed.
-        if pending.expire(cfg, status, entities, &mut next_poll) {
+        if pending.expire(
+            cfg,
+            status,
+            entities,
+            &mut next_poll,
+            &mut suspended_covers,
+            &mut known_moving_covers,
+            &mut cover_next_due,
+        ) {
             cover_schedule_dirty = true;
         }
 
@@ -1760,10 +1810,24 @@ async fn run_session(
         // preserving each poll's original deadline.
         while let Some(retry) = pending.cover_retries.pop() {
             let Some(remaining) = retry.deadline.checked_duration_since(Instant::now()) else {
+                suspend_cover_poll(
+                    &mut suspended_covers,
+                    &mut known_moving_covers,
+                    &mut cover_next_due,
+                    retry.cover_id,
+                    retry.expected_state,
+                );
                 cover_schedule_dirty = true;
                 continue;
             };
             if remaining.is_zero() {
+                suspend_cover_poll(
+                    &mut suspended_covers,
+                    &mut known_moving_covers,
+                    &mut cover_next_due,
+                    retry.cover_id,
+                    retry.expected_state,
+                );
                 cover_schedule_dirty = true;
                 continue;
             }
@@ -1852,11 +1916,15 @@ async fn run_session(
             cover_schedule_dirty = false;
             fill_moving_covers(entities, status, &mut moving_covers_buf);
             known_moving_covers.retain(|entry| moving_covers_buf.contains(entry));
+            suspended_covers.retain(|entry| moving_covers_buf.contains(entry));
             cover_next_due.retain(|(cid, motion, _)| {
-                moving_covers_buf.contains(&(*cid, *motion)) && !pending.has_cover(*cid)
+                moving_covers_buf.contains(&(*cid, *motion))
+                    && !pending.has_cover(*cid)
+                    && !suspended_covers.contains(&(*cid, *motion))
             });
             for &(cid, motion) in &moving_covers_buf {
                 if !pending.has_cover(cid)
+                    && !suspended_covers.contains(&(cid, motion))
                     && !cover_next_due
                         .iter()
                         .any(|(id, m, _)| *id == cid && *m == motion)
@@ -1899,21 +1967,23 @@ async fn run_session(
             }
         }
         // Mirror HA 2026.6.1 `ShellyRpcCoordinator._async_update_data`: when
-        // push health is marked unhealthy after a command timeout (and polling
-        // is not disabled), arm a wakeup at the coordinator's EXISTING 60-second
+        // push health is marked unhealthy after a command timeout OR a moving
+        // cover's poll task exited after an RPC timeout/error (and polling is
+        // not disabled), arm a wakeup at the coordinator's EXISTING 60-second
         // refresh deadline (anchored at `push_refresh_anchor`) so recovery
         // happens on HA's schedule rather than starting a fresh 60 s wait.
-        // When healthy, the timer stays unarmed (zero idle wakeups).
-        if entities.link.is_available() {
-            push_health_recovery = None;
-        } else if !cfg.pref_disable_polling && push_health_recovery.is_none() {
-            push_health_recovery = Some(next_coordinator_refresh(
+        // When healthy and no covers are suspended, the timer stays unarmed
+        // (zero idle wakeups).
+        if entities.link.is_available() && suspended_covers.is_empty() {
+            push_coordinator_refresh = None;
+        } else if !cfg.pref_disable_polling && push_coordinator_refresh.is_none() {
+            push_coordinator_refresh = Some(next_coordinator_refresh(
                 push_refresh_anchor,
                 Instant::now(),
             ));
         }
-        let has_push_recovery = push_health_recovery.is_some();
-        let push_recovery_at = push_health_recovery.unwrap_or(next_ping);
+        let has_push_refresh = push_coordinator_refresh.is_some();
+        let push_refresh_at = push_coordinator_refresh.unwrap_or(next_ping);
 
         let has_reload = reload_deadline.is_some() && !pending.has_commands();
         let has_reload_gate = reload_deadline.is_some() && pending.has_commands() && !reload_due;
@@ -1938,13 +2008,30 @@ async fn run_session(
                         let now = Instant::now();
                         pong_deadline = None;
                         next_ping = now + WS_HEARTBEAT;
+                        if pending.expire(
+                            cfg,
+                            status,
+                            entities,
+                            &mut next_poll,
+                            &mut suspended_covers,
+                            &mut known_moving_covers,
+                            &mut cover_next_due,
+                        ) {
+                            cover_schedule_dirty = true;
+                        }
                         if matches!(
                             notif,
                             Notification::Status(_) | Notification::FullStatus(_)
                         ) {
                             // HA `async_set_updated_data` reschedules the 60 s
-                            // coordinator refresh from the status push timestamp.
+                            // coordinator refresh from the status push timestamp
+                            // and notifies listeners (re-arming any suspended
+                            // cover position task if still moving).
                             push_refresh_anchor = now;
+                            if !suspended_covers.is_empty() {
+                                suspended_covers.clear();
+                                cover_schedule_dirty = true;
+                            }
                         }
                         match apply_notification_with_pending(
                             status,
@@ -1968,7 +2055,15 @@ async fn run_session(
                     Ok(WsEvent::Response(frame)) => {
                         pong_deadline = None;
                         next_ping = Instant::now() + WS_HEARTBEAT;
-                        if pending.expire(cfg, status, entities, &mut next_poll) {
+                        if pending.expire(
+                            cfg,
+                            status,
+                            entities,
+                            &mut next_poll,
+                            &mut suspended_covers,
+                            &mut known_moving_covers,
+                            &mut cover_next_due,
+                        ) {
                             cover_schedule_dirty = true;
                         }
                         let Some(frame_id) = frame.get("id").and_then(Value::as_u64) else {
@@ -2021,6 +2116,7 @@ async fn run_session(
                             let cover_rpc_id = poll.id;
                             let cover_id = poll.cover_id;
                             let cover_key = poll.key.clone();
+                            let expected_state = poll.expected_state;
                             match handle_cover_poll_response(
                                 client.auth_mut(),
                                 status,
@@ -2044,7 +2140,15 @@ async fn run_session(
                                         known_moving_covers.push((cover_id, motion));
                                     }
                                 }
-                                CoverPollOutcome::Ignored => {}
+                                CoverPollOutcome::Ignored => {
+                                    suspend_cover_poll(
+                                        &mut suspended_covers,
+                                        &mut known_moving_covers,
+                                        &mut cover_next_due,
+                                        cover_id,
+                                        expected_state,
+                                    );
+                                }
                                 CoverPollOutcome::RetryAuth(retry) => {
                                     pending.cover_retries.push(retry);
                                 }
@@ -2121,7 +2225,15 @@ async fn run_session(
                 }
             }
             () = tokio::time::sleep_until(pending_timeout_at), if has_pending_deadline => {
-                if pending.expire(cfg, status, entities, &mut next_poll) {
+                if pending.expire(
+                    cfg,
+                    status,
+                    entities,
+                    &mut next_poll,
+                    &mut suspended_covers,
+                    &mut known_moving_covers,
+                    &mut cover_next_due,
+                ) {
                     cover_schedule_dirty = true;
                 }
             }
@@ -2178,20 +2290,25 @@ async fn run_session(
                     }
                 }
             }
-            () = tokio::time::sleep_until(push_recovery_at), if has_push_recovery => {
-                push_health_recovery = None;
+            () = tokio::time::sleep_until(push_refresh_at), if has_push_refresh => {
+                push_coordinator_refresh = None;
                 push_refresh_anchor = Instant::now();
                 if !entities.link.is_available() {
                     entities.restore_push_healthy(status);
+                    cover_schedule_dirty = true;
+                }
+                if !suspended_covers.is_empty() {
+                    suspended_covers.clear();
                     cover_schedule_dirty = true;
                 }
             }
             () = tokio::time::sleep_until(reload_at), if has_reload_gate => {}
             () = tokio::time::sleep_until(reload_at), if has_reload => {
                 reload_deadline = None;
-                push_health_recovery = None;
+                push_coordinator_refresh = None;
                 pending.clear();
                 cover_next_due.clear();
+                suspended_covers.clear();
                 tracing::info!("shelly {}: reloading device configuration after config_changed", cfg.title);
                 let mut handler = ReloadHandler {
                     status,
@@ -2223,6 +2340,7 @@ async fn run_session(
                         // reload completes (matching HA creating the new
                         // coordinator after initialization finishes).
                         push_refresh_anchor = Instant::now();
+                        suspended_covers.clear();
                         fill_moving_covers(entities, status, &mut known_moving_covers);
                         cover_schedule_dirty = !known_moving_covers.is_empty();
                         poll_enabled = !cfg.pref_disable_polling && entities.has_polling_sensors();
