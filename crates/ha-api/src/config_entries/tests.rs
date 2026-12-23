@@ -38,6 +38,7 @@ fn expected_handlers() -> &'static [&'static str] {
             "matter",
             #[cfg(feature = "mqtt")]
             "mqtt",
+            "shelly",
             "switchbot_cloud",
             "tplink",
         ]
@@ -49,6 +50,7 @@ fn expected_handlers() -> &'static [&'static str] {
             "matter",
             #[cfg(feature = "mqtt")]
             "mqtt",
+            "shelly",
             "switchbot_cloud",
         ]
     }
@@ -1605,7 +1607,7 @@ async fn the_dialog_lists_what_can_be_added() {
     let titles = json!({"type": "frontend/get_translations", "language": "en",
                         "category": "title", "config_flow": true});
     let reply = admin.call(&titles).await;
-    let mut names = json!({"component.esphome.title":"ESPHome","component.hue.title":"Philips Hue","component.lifx.title":"LIFX","component.matter.title":"Matter","component.mqtt.title":"MQTT","component.switchbot_cloud.title":"SwitchBot Cloud"});
+    let mut names = json!({"component.esphome.title":"ESPHome","component.hue.title":"Philips Hue","component.lifx.title":"LIFX","component.matter.title":"Matter","component.mqtt.title":"MQTT","component.shelly.title":"Shelly","component.switchbot_cloud.title":"SwitchBot Cloud"});
     if !expected_handlers().contains(&"mqtt") {
         names
             .as_object_mut()

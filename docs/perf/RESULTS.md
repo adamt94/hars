@@ -1140,3 +1140,43 @@ the bytes. The row measures hars alone, excluding the plugin process.
 
 The window ends before the first five-minute token rotation. Images
 share one rotation timer and each retains its latest decoded frame.
+
+### Shelly Gen2/Gen3/Gen4 local RPC, 2026-12-23
+
+The `shelly` integration (part of #96): short-lived HTTP `GET /shelly`
+probe, persistent WebSocket JSON-RPC (`/rpc`, optional SHA-256 Digest auth),
+user/credentials config flow, `hars import` compatibility (`version: 1,
+minor_version: 3`), main and sub-devices, and seven entity platforms
+(`switch`, `light`, `cover`, `button`, `event`, `binary_sensor`, `sensor`).
+Zero new crates in `Cargo.lock` (reuses `tokio-tungstenite`, `ha-http`, and
+`sha2` already in `ha-integrations`). An install without a `shelly` entry
+runs none of it: no task, socket, or timer.
+
+The cross-compiled Linux arm64 musl release binary grew from 12,706,816 bytes
+(previous entry above) to 13,047,528 bytes (+340,712 bytes, 12.44 MiB), well
+under the 512 KiB per-integration threshold of [rule 10](../PERF.md#rules)
+and the 15 MiB binary budget, so `shelly` stays a module of `ha-integrations`.
+
+While connected and idle, each entry's task sleeps until the next WebSocket
+frame, service command, or 55 s keepalive ping deadline (zero polling while
+idle with default-enabled entities; optional disabled-by-default diagnostic
+sensors poll `Shelly.GetStatus` every 60 s when enabled unless
+`pref_disable_polling` is set, and 1 s cover position polling runs only while
+a cover is actively moving).
+
+Measured in Linux Docker on OrbStack with `PERF_GATE=1` and `scripts/perf.sh`
+using the cross-compiled Linux arm64 musl release binary (`13,047,528` bytes).
+The second configuration connects to a loopback fake Shelly Plus 1PM over
+HTTP `/shelly` + WebSocket `/rpc` (`PERF_CONFIG`); during warm-up,
+`GET /api/states` verified all 9 default-enabled entities (`switch.lab_plug`,
+power/energy sensors, restart button, input/fault binary sensors; 16 total
+registered including disabled-by-default diagnostics), and one 55 s
+keepalive ping/pong occurred during the 60 s quiet window. The 25 s warm-up
+lets the extra verification login's blocking thread exit before counting
+wakeups (thread set unchanged across the quiet window; both runs passed
+`PERF_GATE=1`, excluding the external fake Shelly process).
+
+| Configuration | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
+|---|---|---|---|---|---|---|---|---|
+| Fresh (no `shelly` entry) | 12.44 MiB | 35 ms | 10.4 MiB | 10.4 MiB | 0.000 % | 0.00 | 12 | 15s warm-up, 60s quiet |
+| Connected Shelly Plus 1PM | 12.44 MiB | 9 ms | 11.1 MiB | 11.0 MiB | 0.000 % | 0.07 | 12 | 25s warm-up, 60s quiet |

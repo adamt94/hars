@@ -131,6 +131,7 @@
       "met",
       "mobile_app",
       "mqtt",
+      "shelly",
       "sun",
       "switchbot_cloud",
       "tplink"
@@ -148,6 +149,7 @@
       "met",
       "mobile_app",
       "mqtt",
+      "shelly",
       "sun",
       "switchbot_cloud",
       "tplink"
@@ -3714,6 +3716,7 @@
       "met",
       "mobile_app",
       "mqtt",
+      "shelly",
       "sun",
       "switchbot_cloud",
       "tplink"

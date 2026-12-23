@@ -995,6 +995,7 @@ fn check_entry_versions(entries: &[Map<String, Value>], ha_version: &str) -> any
             d if d == ha_integrations::hue::DOMAIN => 2,
             #[cfg(feature = "mqtt")]
             d if d == ha_integrations::mqtt::DOMAIN => 2,
+            d if d == ha_integrations::shelly::DOMAIN => 3,
             _ => 1,
         };
         let minor = e.get("minor_version").and_then(Value::as_u64).unwrap_or(1);
@@ -1456,6 +1457,18 @@ fn load_entries(config_dir: &Path) -> anyhow::Result<Vec<Map<String, Value>>> {
         .unwrap_or_default())
 }
 
+/// Whether `hars` runs this specific config entry (checks domain plus any
+/// per-entry capability limits such as Shelly Gen2–Gen4 RPC vs Gen1).
+fn entry_supported(domain: &str, entry: &Map<String, Value>) -> bool {
+    if !runs(domain) {
+        return false;
+    }
+    if domain == ha_integrations::shelly::DOMAIN {
+        return ha_integrations::shelly::entry_supported(entry);
+    }
+    true
+}
+
 /// Which integrations the install uses.
 fn entry_reports(entries: &[Map<String, Value>]) -> Vec<EntryReport> {
     let text = |e: &Map<String, Value>, k: &str| {
@@ -1470,7 +1483,7 @@ fn entry_reports(entries: &[Map<String, Value>]) -> Vec<EntryReport> {
             let domain = text(e, "domain");
             EntryReport {
                 entry_id: text(e, "entry_id"),
-                supported: runs(&domain),
+                supported: entry_supported(&domain, e),
                 domain,
                 title: text(e, "title"),
                 disabled: e.get("disabled_by").is_some_and(|v| !v.is_null()),

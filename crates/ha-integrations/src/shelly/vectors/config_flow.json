@@ -1,0 +1,97 @@
+{
+ "unauth_and_duplicate": {
+  "init": {
+   "type": "form",
+   "step_id": "user_manual",
+   "reason": null,
+   "errors": {},
+   "title": null
+  },
+  "submit": {
+   "type": "create_entry",
+   "step_id": null,
+   "reason": null,
+   "errors": null,
+   "title": "Hallway Plug",
+   "data": {
+    "host": "127.0.0.1",
+    "port": "<port>",
+    "sleep_period": 0,
+    "model": "SNSW-001P16EU",
+    "gen": 2
+   },
+   "unique_id": "AA11BB22CC01",
+   "version": 1,
+   "minor_version": 3
+  },
+  "duplicate": {
+   "type": "abort",
+   "step_id": null,
+   "reason": "already_configured",
+   "errors": null,
+   "title": null
+  }
+ },
+ "auth_bad_then_good": {
+  "init": {
+   "type": "form",
+   "step_id": "user_manual",
+   "reason": null,
+   "errors": {},
+   "title": null
+  },
+  "after_host": {
+   "type": "form",
+   "step_id": "credentials",
+   "reason": null,
+   "errors": {},
+   "title": null
+  },
+  "bad_password": {
+   "type": "form",
+   "step_id": "credentials",
+   "reason": null,
+   "errors": {
+    "base": "invalid_auth"
+   },
+   "title": null
+  },
+  "good_password": {
+   "type": "create_entry",
+   "step_id": null,
+   "reason": null,
+   "errors": null,
+   "title": "shelly1pmg3-aa11bb22cc05",
+   "data": {
+    "password": "secret123",
+    "username": "admin",
+    "host": "127.0.0.1",
+    "port": "<port>",
+    "sleep_period": 0,
+    "model": "S3SW-001P16EU",
+    "gen": 3
+   },
+   "unique_id": "AA11BB22CC05",
+   "version": 1,
+   "minor_version": 3
+  }
+ },
+ "cannot_connect": {
+  "init": {
+   "type": "form",
+   "step_id": "user_manual",
+   "reason": null,
+   "errors": {},
+   "title": null
+  },
+  "submit": {
+   "type": "form",
+   "step_id": "user_manual",
+   "reason": null,
+   "errors": {
+    "base": "cannot_connect"
+   },
+   "title": null
+  }
+ }
+}

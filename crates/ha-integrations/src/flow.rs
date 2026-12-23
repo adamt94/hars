@@ -90,6 +90,7 @@ pub const HANDLERS: &[&Handler] = &[
     &crate::matter::config_flow::HANDLER,
     #[cfg(feature = "mqtt")]
     &crate::mqtt::config_flow::HANDLER,
+    &crate::shelly::config_flow::HANDLER,
     &switchbot_cloud::config_flow::HANDLER,
     #[cfg(feature = "tplink")]
     &crate::tplink::config_flow::HANDLER,
@@ -1475,6 +1476,16 @@ impl Manager {
                     )
                 }),
                 crate::esphome::COMPONENTS
+                    .iter()
+                    .copied()
+                    .map(Cow::Borrowed)
+                    .collect(),
+            ),
+            Some(crate::shelly::DOMAIN) => (
+                Running::start_told(entry_id, status, attempted, |status| {
+                    crate::spawn_shelly(&self.components, entry.clone(), status)
+                }),
+                crate::shelly::COMPONENTS
                     .iter()
                     .copied()
                     .map(Cow::Borrowed)

@@ -19,7 +19,7 @@ to choose a message based on a sensor reading. Use `if`, `then` and optional
 
 ### Integrations
 
-- Add **ESPHome, Philips Hue, LIFX, Matter, MQTT and SwitchBot Cloud** in Settings.
+- Add **ESPHome, Philips Hue, LIFX, Matter, MQTT, Shelly (Gen2/3/4) and SwitchBot Cloud** in Settings.
 - Add MQTT brokers with verified TLS in Settings or import a broker with a custom CA certificate.
 - Set an MQTT thermostat's mode, power, temperature and fan speed, and see its current temperature and activity.
 - Control MQTT lights that use the default, JSON or template schema, including brightness, colour, colour temperature and effects.
