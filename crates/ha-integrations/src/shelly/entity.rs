@@ -3363,10 +3363,18 @@ impl DeviceEntities {
         }
         drop(reg_snap);
 
-        // Sweep orphaned registry rows whose component keys disappeared (e.g.
-        // profile switch from switch/light -> cover), matching HA's
-        // `async_remove_orphaned_entities` in light.py, binary_sensor.py, sensor.py.
-        for platform in ["light", "binary_sensor", "sensor"] {
+        // Sweep orphaned registry rows whose authoritatively enumerated static
+        // component keys disappeared (e.g. profile switch or changing component
+        // IDs across reconnects), keeping registry growth strictly bounded
+        // while preserving imported dynamic/virtual components.
+        for platform in [
+            "switch",
+            "cover",
+            "event",
+            "light",
+            "binary_sensor",
+            "sensor",
+        ] {
             remove_orphaned_entities(&hass, &registry, &self.entry_id, platform, config, status);
         }
         // Detach Shelly sub-devices left with no registry entities (counting
@@ -4240,6 +4248,9 @@ fn extract_component_key(unique_id: &str) -> Option<&str> {
 /// preserved rather than deleted.
 fn authoritative_orphan_types(platform: &str) -> &'static [&'static str] {
     match platform {
+        "switch" => &["switch"],
+        "cover" => &["cover"],
+        "event" => &["input"],
         "light" => &["switch", "light", "cct", "rgb", "rgbw", "rgbcct"],
         "binary_sensor" => &[
             "input", "switch", "cover", "light", "cct", "rgb", "rgbw", "rgbcct", "pm1", "em",

@@ -119,6 +119,7 @@ pub async fn get_info(
     }
     let map: Map<String, Value> = serde_json::from_slice(&resp.body)
         .map_err(|e| RpcError::Connect(format!("invalid /shelly JSON: {e}")))?;
+    validate_device_info_bounds(&map)?;
     let Some(mac) = map.get("mac").and_then(Value::as_str) else {
         return Err(RpcError::Connect("missing mac in /shelly response".into()));
     };
@@ -567,14 +568,57 @@ pub fn decode_response_with_auth(
     })
 }
 
-/// Validate that an initial or reloaded `(config, status)` snapshot is complete
-/// (both carry a `sys` object as required by the Shelly Gen2+ RPC contract) and
-/// that both `config` and `status` respect the bounded key/depth/retained-byte
-/// limits before any device or entity registry rows are created.
+/// Maximum retained bytes for `Shelly.GetDeviceInfo` (real devices are < 1 KiB).
+const MAX_DEVICE_INFO_BYTES: usize = 16 * 1024;
+/// Maximum byte length for any device/component metadata string duplicated
+/// across sub-devices and entities (names, hostnames, model/firmware IDs).
+const MAX_METADATA_STR_BYTES: usize = 256;
+
+/// Validate `Shelly.GetDeviceInfo` (or HTTP `/shelly`) bounds and metadata
+/// string lengths before any device or entity registry rows are created.
+pub fn validate_device_info_bounds(info: &Map<String, Value>) -> Result<(), RpcError> {
+    validate_map_bounds(info, 0, MAX_OBJECT_KEYS)?;
+    if map_retained_bytes(info, MAX_DEVICE_INFO_BYTES).is_none() {
+        return Err(RpcError::StatusLimit);
+    }
+    for field in [
+        "mac",
+        "id",
+        "name",
+        "model",
+        "fw_id",
+        "ver",
+        "app",
+        "auth_domain",
+    ] {
+        if let Some(s) = info.get(field).and_then(Value::as_str)
+            && s.len() > MAX_METADATA_STR_BYTES
+        {
+            return Err(RpcError::StatusLimit);
+        }
+    }
+    if let Some(jwt) = info.get("jwt").and_then(Value::as_object) {
+        for field in ["p", "n"] {
+            if let Some(s) = jwt.get(field).and_then(Value::as_str)
+                && s.len() > MAX_METADATA_STR_BYTES
+            {
+                return Err(RpcError::StatusLimit);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Validate that an initial or reloaded `(info, config, status)` snapshot is
+/// complete (carrying `sys` in both `config` and `status`) and respects the
+/// bounded metadata, key, depth, and retained-byte limits before any device or
+/// entity registry rows are created.
 pub fn validate_init_snapshot(
+    info: &Map<String, Value>,
     config: &Map<String, Value>,
     status: &Map<String, Value>,
 ) -> Result<(), RpcError> {
+    validate_device_info_bounds(info)?;
     if config.get("sys").and_then(Value::as_object).is_none()
         || status.get("sys").and_then(Value::as_object).is_none()
     {
@@ -583,7 +627,24 @@ pub fn validate_init_snapshot(
         ));
     }
     validate_status_bounds(config)?;
-    validate_status_bounds(status)
+    validate_status_bounds(status)?;
+    if let Some(name) = config
+        .get("sys")
+        .and_then(|s| s.get("device"))
+        .and_then(|d| d.get("name"))
+        .and_then(Value::as_str)
+        && name.len() > MAX_METADATA_STR_BYTES
+    {
+        return Err(RpcError::StatusLimit);
+    }
+    for v in config.values() {
+        if let Some(name) = v.get("name").and_then(Value::as_str)
+            && name.len() > MAX_METADATA_STR_BYTES
+        {
+            return Err(RpcError::StatusLimit);
+        }
+    }
+    Ok(())
 }
 
 /// Snapshot obtained during `WsRpc::connect_and_init` or a live config reload.
@@ -714,6 +775,7 @@ impl WsRpc {
                 "GetDeviceInfo did not return object".into(),
             ));
         };
+        validate_device_info_bounds(&info)?;
 
         let mac = info
             .get("mac")
@@ -754,7 +816,7 @@ impl WsRpc {
         else {
             return Err(RpcError::Connect("GetStatus did not return object".into()));
         };
-        validate_init_snapshot(&config, &status)?;
+        validate_init_snapshot(&info, &config, &status)?;
 
         Ok((
             client,

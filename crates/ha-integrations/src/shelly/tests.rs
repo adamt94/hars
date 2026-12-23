@@ -9148,3 +9148,336 @@ async fn diagnostic_cover_direction_change_does_not_restart_suspended_cover_poll
     task.abort();
     let _ = task.await;
 }
+
+#[tokio::test(start_paused = true)]
+async fn oversized_device_info_metadata_rejected_on_startup_and_reload() {
+    // Part A: Oversized `id` (hostname) in `GetDeviceInfo` on startup must be
+    // rejected before creating any device or entity registry rows.
+    let (mut bad_info, config, status) = sample_plus_1pm_maps();
+    bad_info.insert("id".into(), json!("x".repeat(4096)));
+    let bad_fake = FakeShelly::start(bad_info, config, status, None).await;
+
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-badmeta-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
+    let entry = make_test_entry(
+        "e-badmeta",
+        "Lab Plug",
+        "AA11BB22CC44",
+        bad_fake.port,
+        false,
+    );
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-badmeta");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    drive_io(hass.setups_done()).await;
+    assert_eq!(
+        entries.runtime("e-badmeta").map(|r| r.state),
+        Some(EntryState::SetupRetry),
+        "oversized GetDeviceInfo metadata must fail setup instead of registering"
+    );
+    let snap = registry.snapshot();
+    assert!(
+        snap.devices.is_empty() && snap.entities.is_empty(),
+        "oversized GetDeviceInfo must not create any device or entity rows"
+    );
+    task.abort();
+    let _ = task.await;
+
+    // Part B: On live reload, an oversized `GetDeviceInfo.id` must be rejected
+    // without storing the oversized hostname in the device registry.
+    let (info, config, status) = sample_plus_1pm_maps();
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let hass2 = Hass::with_clock(clock.clock());
+    let dir2 = std::env::temp_dir().join(format!("hars-shelly-badmeta2-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir2).unwrap();
+    let registry2 = Registry::new(&hass2, &dir2, Registries::default());
+    let entries2 = crate::config_entries::ConfigEntries::load(&hass2, &dir2);
+    let components2 = Components::new(&hass2, registry2.clone(), crate::light::Profiles::default());
+    let entry2 = make_test_entry("e-badmeta2", "Lab Plug", "AA11BB22CC44", fake.port, false);
+    entries2.add(entry2.clone());
+
+    let st2 = Status::new(entries2.clone(), "e-badmeta2");
+    let task2 = tokio::spawn(run(components2, entry2, hass2.setup_guard(), st2));
+    drive_io(hass2.setups_done()).await;
+    wait_state_eq(&hass2, "switch.lab_plug", "off").await;
+    assert_eq!(fake.state.lock().ws_connect_count, 1);
+
+    let big_id = "y".repeat(4096);
+    fake.state.lock().info.insert("id".into(), json!(big_id));
+    fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
+    fake.sync().await;
+    tokio::time::advance(Duration::from_secs(61)).await;
+    wait_state_eq(&hass2, "switch.lab_plug", "unavailable").await;
+
+    let snap2 = registry2.snapshot();
+    assert!(
+        snap2
+            .devices
+            .iter()
+            .all(|d| d.name.as_deref().is_none_or(|n| n.len() <= 256)),
+        "oversized GetDeviceInfo metadata on reload must not be stored in device registry"
+    );
+
+    task2.abort();
+    let _ = task2.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn rotating_switch_cover_event_ids_across_reconnects_stays_bounded_and_preserves_imported_virtual()
+ {
+    let info = json!({
+        "name": "Dual Module",
+        "id": "shellyplus2pm-aa11bb22dd26",
+        "mac": "AA11BB22DD26",
+        "model": "SNSW-102P16EU",
+        "gen": 2,
+        "fw_id": "20241011-114455/1.4.4-g6d2a586",
+        "ver": "1.4.4",
+        "auth_en": false,
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let config0 = json!({
+        "sys": {"device": {"name": "Dual Module", "mac": "AA11BB22DD26"}},
+        "switch:0": {"id": 0, "name": null},
+        "switch:1": {"id": 1, "name": null},
+        "input:0": {"id": 0, "name": null, "type": "button"},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let status0 = json!({
+        "sys": {"mac": "AA11BB22DD26"},
+        "switch:0": {"id": 0, "output": false},
+        "switch:1": {"id": 1, "output": false},
+        "input:0": {"id": 0},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let fake = FakeShelly::start(info, config0, status0, None).await;
+
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-rotreg-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+
+    // Pre-seed an imported virtual/dynamic sensor (`number:200`) which must
+    // survive across reconnects and reloads.
+    registry.get_or_create_entity(
+        "sensor",
+        DOMAIN,
+        "AA11BB22DD26-number:200-value",
+        None,
+        ha_registry::EntityPatch {
+            config_entry_id: Some(Some("e-rotreg".into())),
+            original_name: Some(Some("Virtual Counter".into())),
+            ..Default::default()
+        },
+    );
+
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
+    let entry = make_test_entry("e-rotreg", "Dual Module", "AA11BB22DD26", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-rotreg");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    drive_io(hass.setups_done()).await;
+    assert!(
+        registry
+            .entity_by_unique_id("switch", DOMAIN, "AA11BB22DD26-switch:0")
+            .is_some()
+    );
+    assert!(
+        registry
+            .entity_by_unique_id("event", DOMAIN, "AA11BB22DD26-input:0")
+            .is_some()
+    );
+    let initial_entity_count = registry.snapshot().entities.len();
+    let initial_device_count = registry.snapshot().devices.len();
+
+    // Rotate switch & input IDs across a live reload: switch:0/1 -> switch:2/3,
+    // input:0 -> input:1. Old rows and sub-devices must be swept.
+    let count1 = fake.state.lock().get_status_count;
+    {
+        let mut s = fake.state.lock();
+        s.config = json!({
+            "sys": {"device": {"name": "Dual Module", "mac": "AA11BB22DD26"}},
+            "switch:2": {"id": 2, "name": null},
+            "switch:3": {"id": 3, "name": null},
+            "input:1": {"id": 1, "name": null, "type": "button"},
+        })
+        .as_object()
+        .unwrap()
+        .clone();
+        s.status = json!({
+            "sys": {"mac": "AA11BB22DD26"},
+            "switch:2": {"id": 2, "output": true},
+            "switch:3": {"id": 3, "output": false},
+            "input:1": {"id": 1},
+        })
+        .as_object()
+        .unwrap()
+        .clone();
+    }
+    fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
+    fake.sync().await;
+    tokio::time::advance(Duration::from_secs(61)).await;
+    assert!(wait_until(|| fake.state.lock().get_status_count > count1).await);
+    fake.sync().await;
+    assert!(
+        wait_until(|| {
+            registry
+                .entity_by_unique_id("switch", DOMAIN, "AA11BB22DD26-switch:2")
+                .is_some()
+        })
+        .await
+    );
+
+    assert!(
+        registry
+            .entity_by_unique_id("switch", DOMAIN, "AA11BB22DD26-switch:0")
+            .is_none(),
+        "retired switch:0 row must be swept on reload"
+    );
+    assert!(
+        registry
+            .entity_by_unique_id("switch", DOMAIN, "AA11BB22DD26-switch:1")
+            .is_none(),
+        "retired switch:1 row must be swept on reload"
+    );
+    assert!(
+        registry
+            .entity_by_unique_id("event", DOMAIN, "AA11BB22DD26-input:0")
+            .is_none(),
+        "retired event input:0 row must be swept on reload"
+    );
+    assert_eq!(
+        registry.snapshot().entities.len(),
+        initial_entity_count,
+        "rotating switch/event IDs must not accumulate entity registry rows"
+    );
+    assert_eq!(
+        registry.snapshot().devices.len(),
+        initial_device_count,
+        "rotating switch IDs must not accumulate sub-device registry rows"
+    );
+
+    // Now switch to covers (cover:1, cover:2) + input:2, then rotate covers
+    // (cover:3, cover:4) + input:3 on reconnect: old covers/sub-devices must be
+    // swept while the imported virtual `number:200` row stays preserved.
+    let count2 = fake.state.lock().get_status_count;
+    {
+        let mut s = fake.state.lock();
+        s.config = json!({
+            "sys": {"device": {"name": "Dual Module", "mac": "AA11BB22DD26"}},
+            "cover:1": {"id": 1, "name": null},
+            "cover:2": {"id": 2, "name": null},
+            "input:2": {"id": 2, "name": null, "type": "button"},
+        })
+        .as_object()
+        .unwrap()
+        .clone();
+        s.status = json!({
+            "sys": {"mac": "AA11BB22DD26"},
+            "cover:1": {"id": 1, "state": "open", "pos_control": true, "current_pos": 50},
+            "cover:2": {"id": 2, "state": "closed", "pos_control": true, "current_pos": 0},
+            "input:2": {"id": 2},
+        })
+        .as_object()
+        .unwrap()
+        .clone();
+    }
+    fake.drop_current();
+    assert!(wait_until(|| fake.state.lock().get_status_count > count2).await);
+    assert!(
+        wait_until(|| {
+            registry
+                .entity_by_unique_id("cover", DOMAIN, "AA11BB22DD26-cover:1")
+                .is_some()
+        })
+        .await
+    );
+    assert!(
+        registry
+            .entity_by_unique_id("switch", DOMAIN, "AA11BB22DD26-switch:2")
+            .is_none()
+    );
+
+    let cover_entity_count = registry.snapshot().entities.len();
+    let cover_device_count = registry.snapshot().devices.len();
+
+    let count3 = fake.state.lock().get_status_count;
+    {
+        let mut s = fake.state.lock();
+        s.config = json!({
+            "sys": {"device": {"name": "Dual Module", "mac": "AA11BB22DD26"}},
+            "cover:3": {"id": 3, "name": null},
+            "cover:4": {"id": 4, "name": null},
+            "input:3": {"id": 3, "name": null, "type": "button"},
+        })
+        .as_object()
+        .unwrap()
+        .clone();
+        s.status = json!({
+            "sys": {"mac": "AA11BB22DD26"},
+            "cover:3": {"id": 3, "state": "open", "pos_control": true, "current_pos": 50},
+            "cover:4": {"id": 4, "state": "closed", "pos_control": true, "current_pos": 0},
+            "input:3": {"id": 3},
+        })
+        .as_object()
+        .unwrap()
+        .clone();
+    }
+    fake.drop_current();
+    assert!(wait_until(|| fake.state.lock().get_status_count > count3).await);
+    assert!(
+        wait_until(|| {
+            registry
+                .entity_by_unique_id("cover", DOMAIN, "AA11BB22DD26-cover:3")
+                .is_some()
+        })
+        .await
+    );
+
+    assert!(
+        registry
+            .entity_by_unique_id("cover", DOMAIN, "AA11BB22DD26-cover:1")
+            .is_none(),
+        "retired cover:1 row must be swept on reconnect"
+    );
+    assert!(
+        registry
+            .entity_by_unique_id("event", DOMAIN, "AA11BB22DD26-input:2")
+            .is_none(),
+        "retired event input:2 row must be swept on reconnect"
+    );
+    assert_eq!(
+        registry.snapshot().entities.len(),
+        cover_entity_count,
+        "rotating cover/event IDs must not accumulate entity registry rows"
+    );
+    assert_eq!(
+        registry.snapshot().devices.len(),
+        cover_device_count,
+        "rotating cover IDs must not accumulate sub-device registry rows"
+    );
+    assert!(
+        registry
+            .entity_by_unique_id("sensor", DOMAIN, "AA11BB22DD26-number:200-value")
+            .is_some(),
+        "imported dynamic virtual component row must remain preserved"
+    );
+
+    task.abort();
+    let _ = task.await;
+}

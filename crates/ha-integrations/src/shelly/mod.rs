@@ -2438,6 +2438,7 @@ async fn reload_snapshot(
             "GetDeviceInfo did not return object".into(),
         ));
     };
+    rpc::validate_device_info_bounds(&info)?;
     let mac = info
         .get("mac")
         .and_then(Value::as_str)
@@ -2486,7 +2487,7 @@ async fn reload_snapshot(
             Some(&mut partial_error_components),
         );
     }
-    rpc::validate_init_snapshot(&config, &fresh_status)?;
+    rpc::validate_init_snapshot(&info, &config, &fresh_status)?;
     let snap = InitSnapshot {
         info,
         config,
