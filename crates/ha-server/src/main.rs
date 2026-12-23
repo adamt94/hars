@@ -166,7 +166,13 @@ async fn run(thp_disabled: std::io::Result<bool>) -> anyhow::Result<()> {
         let dir = config_dir.clone();
         tokio::task::spawn_blocking(move || ha_integrations::light::Profiles::load(&dir)).await?
     };
-    let endpoints = endpoints();
+    let mut endpoints = endpoints();
+    // Cast devices fetch what `hars` tells them to play from here.
+    endpoints.cast.local.port = addr
+        .rsplit_once(':')
+        .and_then(|(_, port)| port.parse().ok())
+        .unwrap_or_default();
+    let endpoints = endpoints;
     let mut started = ha_integrations::start(
         &hass,
         registry.clone().into(),
@@ -480,7 +486,8 @@ fn api_config() -> anyhow::Result<ha_api::ApiConfig> {
 /// (never a release) reads `HARS_DEV_SWITCHBOT_HOST` and `HARS_DEV_HUE`,
 /// so a contributor can drive the UI against stand-ins on 127.0.0.1
 /// instead of SwitchBot's API, Hue's discovery service and a bridge, and
-/// LIFX's broadcast and bulbs (`HARS_DEV_LIFX`).
+/// LIFX's broadcast and bulbs (`HARS_DEV_LIFX`), and Google Cast's mDNS and
+/// devices (`HARS_DEV_CAST`).
 /// `HARS_DEV_HUE` is a base URL: discovery is asked at `<base>/discovery`
 /// and every bridge at `<base>/<scheme>/<host>/…`.
 fn endpoints() -> ha_integrations::Endpoints {
@@ -518,6 +525,26 @@ fn endpoints() -> ha_integrations::Endpoints {
             }
         }
         tracing::warn!("debug build: LIFX bulbs and discovery are at stand-ins ({list})");
+    }
+    #[cfg(debug_assertions)]
+    if let Ok(list) = std::env::var("HARS_DEV_CAST") {
+        // `mdns=P,https=Q,http=R`: the ports on 127.0.0.1 of a stand-in for
+        // the mDNS group and for a device's `eureka_info`. No real device
+        // is looked for then.
+        endpoints.cast.stand_ins = true;
+        endpoints.cast.mdns = std::net::SocketAddrV4::new(std::net::Ipv4Addr::LOCALHOST, 9);
+        for (name, port) in list.split(',').filter_map(|i| i.split_once('=')) {
+            let Ok(port) = port.parse() else {
+                continue;
+            };
+            match name {
+                "mdns" => endpoints.cast.mdns.set_port(port),
+                "https" => endpoints.cast.ports.https = port,
+                "http" => endpoints.cast.ports.http = port,
+                _ => {}
+            }
+        }
+        tracing::warn!("debug build: Google Cast devices are at stand-ins ({list})");
     }
     endpoints
 }

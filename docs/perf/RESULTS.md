@@ -1201,3 +1201,45 @@ that sends no updates while idle; the base binary connects but has no
 Idle RSS moved by several MiB between runs of the same binary (file-backed
 pages in a small VM), so these runs show no RSS difference either way. The
 platform adds no timer or task.
+
+### Google Cast, 2026-12-23
+
+The `cast` integration (#97): mDNS discovery and one CastV2 connection (TLS,
+protobuf frames) per device or group. One dependency is now direct
+(`socket2`, already in the tree through `tokio`). An install without a `cast`
+entry runs none of it: no task, socket or timer.
+
+The cross-compiled Linux arm64 musl release binary is 13,254,048 bytes, at
+most 206,520 more than Shelly's entry above (which also covers ESPHome
+climate). That is under the 512 KiB threshold of [rule 10](../PERF.md#rules)
+and the 15 MiB budget, so `cast` stays a module of `ha-integrations`.
+
+While idle, a connection wakes for Cast's heartbeat: a device drops a client
+that stops sending `PING`, and hars asks every 10 s or later, as PyChromecast
+does. The mDNS socket also wakes hars for every mDNS packet on the network,
+which this quiet test network doesn't show.
+
+`PERF_GATE=1 scripts/perf.sh` in `rust:1` on OrbStack, on a Docker network
+with no way out. "Connected" is one entry that found a TV and a group by
+multicast mDNS (`cast-device.py --multicast`, not counted); `/api/states` had
+both players before the quiet window.
+
+| Configuration | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
+|---|---|---|---|---|---|---|---|---|
+| Fresh (no `cast` entry) | 12.64 MiB | 16 ms | 8.1 MiB | 8.1 MiB | 0.000 % | 0.00 | 12 | 15s warm-up, 60s quiet |
+| Connected, 2 devices | 12.64 MiB | 7 ms | 10.3 MiB | 10.3 MiB | 0.017 % | 0.47 | 12 | 30s warm-up, 60s quiet |
+
+The x86-64 binary, which CI checks, is larger: with `cast` it was 15.18 MiB
+in CI, over the 15 MiB budget (`main` was at 14.95). Building the code for
+logins, registry edits and YAML files for size makes room. Cross-compiled
+x86-64 musl release:
+
+| build | bytes |
+|---|---|
+| `ha-auth`, `ha-registry` and `libyaml-safer` at `opt-level = 3` | 15,841,320 |
+| `ha-auth` and `ha-registry` at `"s"`, `libyaml-safer` at `"z"` (kept) | 15,593,192 |
+| the same with `axum` at `"s"` | 15,582,824 |
+
+`cargo bench -p ha-integrations --bench hue_register` (Apple silicon), with
+`ha-registry` at 3 and at `"s"`: a start whose 344 rows all match takes 18.3
+and 18.3 ms; making the rows, once when a bridge is added, 33.7 and 34.6 ms.

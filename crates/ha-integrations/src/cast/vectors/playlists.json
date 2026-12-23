@@ -1,0 +1,135 @@
+[
+ {
+  "name": "a.m3u",
+  "content_type": "audio/x-mpegurl",
+  "body": "234558544d33550a23455854494e463a3132332c20416e20617274697374202d2041207469746c65200a687474703a2f2f3139322e302e322e32302f612e6d70330a687474703a2f2f3139322e302e322e32302f622e6d70330a",
+  "url": "http://192.0.2.20/a.mp3",
+  "title": "An artist - A title"
+ },
+ {
+  "name": "b.m3u",
+  "content_type": "audio/x-mpegurl",
+  "body": "0d0a2320636f6d6d656e740d0a202068747470733a2f2f3139322e302e322e32302f612e6d703320200d0a",
+  "url": "https://192.0.2.20/a.mp3",
+  "title": null
+ },
+ {
+  "name": "c.m3u",
+  "content_type": "audio/x-mpegurl",
+  "body": "23455854494e463a6261640a687474703a2f2f3139322e302e322e32302f612e6d70330a",
+  "url": "http://192.0.2.20/a.mp3",
+  "title": null
+ },
+ {
+  "name": "d.m3u",
+  "content_type": "audio/x-mpegurl",
+  "body": "612e6d70330a",
+  "error": "Invalid item a.mp3 in playlist <base>d.m3u"
+ },
+ {
+  "name": "e.m3u",
+  "content_type": "audio/x-mpegurl",
+  "body": "",
+  "error": "Empty playlist <base>e.m3u"
+ },
+ {
+  "name": "f.m3u8",
+  "content_type": "audio/x-mpegurl",
+  "body": "234558544d33550a234558542d582d56455253494f4e3a330a234558542d582d53545245414d2d494e463a42414e4457494454483d310a6c6f772e6d3375380a",
+  "supported": true
+ },
+ {
+  "name": "g.m3u8",
+  "content_type": "application/vnd.apple.mpegurl",
+  "body": "234558544d33550a6c6f772e6d3375380a",
+  "supported": true
+ },
+ {
+  "name": "h.m3u8",
+  "content_type": "application/vnd.apple.mpegurl; charset=utf-8",
+  "body": "234558544d33550a6c6f772e6d3375380a",
+  "supported": true
+ },
+ {
+  "name": "i.m3u",
+  "content_type": "audio/x-mpegurl; charset=iso-8859-1",
+  "body": "23455854494e463a312c436166e90a687474703a2f2f3139322e302e322e32302f612e6d70330a",
+  "url": "http://192.0.2.20/a.mp3",
+  "title": "Café"
+ },
+ {
+  "name": "j.m3u",
+  "content_type": "audio/x-mpegurl",
+  "body": "23455854494e463a312cff0a687474703a2f2f3139322e302e322e32302f612e6d70330a",
+  "error": "Could not decode playlist <base>j.m3u"
+ },
+ {
+  "name": "a.pls",
+  "content_type": "audio/x-scpls",
+  "body": "5b706c61796c6973745d0a56657273696f6e3d320a4e756d6265724f66456e74726965733d320a46696c65313d687474703a2f2f3139322e302e322e32302f612e6d70330a5469746c65313d41207469746c650a4c656e677468313d2d310a46696c65323d687474703a2f2f3139322e302e322e32302f622e6d70330a",
+  "url": "http://192.0.2.20/a.mp3",
+  "title": "A title"
+ },
+ {
+  "name": "b.pls",
+  "content_type": "audio/x-scpls",
+  "body": "5b706c61796c6973745d0a6e756d6265726f66656e74726965733d310a66696c6531203a20687474703a2f2f3139322e302e322e32302f612e6d70330a76657273696f6e203d20320a",
+  "url": "http://192.0.2.20/a.mp3",
+  "title": null
+ },
+ {
+  "name": "c.pls",
+  "content_type": "audio/x-scpls",
+  "body": "5b706c61796c6973745d0a56657273696f6e3d310a4e756d6265724f66456e74726965733d310a46696c65313d687474703a2f2f3139322e302e322e32302f612e6d70330a",
+  "error": "Invalid playlist <base>c.pls"
+ },
+ {
+  "name": "d.pls",
+  "content_type": "audio/x-scpls",
+  "body": "5b706c61796c6973745d0a56657273696f6e3d320a46696c65313d687474703a2f2f3139322e302e322e32302f612e6d70330a",
+  "error": "Invalid NumberOfEntries in playlist <base>d.pls"
+ },
+ {
+  "name": "e.pls",
+  "content_type": "audio/x-scpls",
+  "body": "5b706c61796c6973745d0a56657273696f6e3d320a4e756d6265724f66456e74726965733d780a",
+  "error": "Invalid NumberOfEntries in playlist <base>e.pls"
+ },
+ {
+  "name": "f.pls",
+  "content_type": "audio/x-scpls",
+  "body": "46696c65313d687474703a2f2f3139322e302e322e32302f612e6d70330a",
+  "error": "Can't parse playlist <base>f.pls"
+ },
+ {
+  "name": "g.pls",
+  "content_type": "audio/x-scpls",
+  "body": "5b706c61796c6973745d0a56657273696f6e3d320a4e756d6265724f66456e74726965733d320a46696c65323d687474703a2f2f3139322e302e322e32302f622e6d70330a",
+  "url": "http://192.0.2.20/b.mp3",
+  "title": null
+ },
+ {
+  "name": "h.pls",
+  "content_type": "audio/x-scpls",
+  "body": "5b706c61796c6973745d0a56657273696f6e3d320a4e756d6265724f66456e74726965733d310a46696c65313d612e6d70330a",
+  "error": "Invalid item a.mp3 in playlist <base>h.pls"
+ },
+ {
+  "name": "i.pls",
+  "content_type": "audio/x-scpls",
+  "body": "5b706c61796c6973745d0a56657273696f6e3d320a4e756d6265724f66456e74726965733d300a",
+  "error": "Empty playlist <base>i.pls"
+ },
+ {
+  "name": "j.pls",
+  "content_type": "audio/x-scpls",
+  "body": "5b6f746865725d0a56657273696f6e3d320a4e756d6265724f66456e74726965733d310a46696c65313d687474703a2f2f3139322e302e322e32302f612e6d70330a",
+  "error": "Invalid playlist <base>j.pls"
+ },
+ {
+  "name": "k.pls",
+  "content_type": "audio/x-scpls",
+  "body": "5b706c61796c6973745d0a56657273696f6e3d320a56657273696f6e3d320a4e756d6265724f66456e74726965733d300a",
+  "error": "Can't parse playlist <base>k.pls"
+ }
+]

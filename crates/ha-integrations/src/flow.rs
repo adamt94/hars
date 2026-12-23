@@ -84,6 +84,7 @@ pub const EXPIRES: Duration = Duration::from_secs(60 * 60);
 
 /// The flow handlers, by domain (`HANDLERS` in `config_entries.py`).
 pub const HANDLERS: &[&Handler] = &[
+    &crate::cast::config_flow::HANDLER,
     &crate::esphome::config_flow::HANDLER,
     &crate::hue::config_flow::HANDLER,
     &crate::lifx::config_flow::HANDLER,
@@ -341,6 +342,9 @@ pub enum Selector {
     },
     /// `BooleanSelector()`.
     Boolean,
+    /// `SelectSelector(options=[], custom_value=True, multiple=True)`: any
+    /// texts, as a list.
+    Texts,
 }
 
 // `Eq` for `Field`: the numbers are a form's constants, never NaN.
@@ -391,6 +395,8 @@ impl Selector {
                 json!({"select": select})
             }
             Self::Boolean => json!({"boolean": {}}),
+            Self::Texts => json!({"select": {
+                "options": [], "custom_value": true, "multiple": true, "sort": false}}),
         };
         field.insert("selector".into(), config);
     }
@@ -404,6 +410,11 @@ impl Selector {
                 _ => Err("expected str".into()),
             },
             Self::Boolean => Ok(Value::Bool(py_bool(value))),
+            Self::Texts => match value {
+                Value::Array(texts) if texts.iter().all(Value::is_string) => Ok(value.clone()),
+                Value::Array(_) => Err("expected str".into()),
+                _ => Err("Value should be a list".into()),
+            },
             Self::Select { options, .. } => {
                 let Some(v) = value.as_str() else {
                     return Err("expected str".into());
@@ -1427,6 +1438,16 @@ impl Manager {
                     .map(Cow::Borrowed)
                     .collect(),
             ),
+            Some(crate::cast::DOMAIN) => (
+                Running::start_told(entry_id, status, attempted, |status| {
+                    crate::spawn_cast(&self.components, entry.clone(), &self.endpoints, status)
+                }),
+                crate::cast::COMPONENTS
+                    .iter()
+                    .copied()
+                    .map(Cow::Borrowed)
+                    .collect(),
+            ),
             #[cfg(feature = "tplink")]
             Some(crate::tplink::DOMAIN) => (
                 Running::start_told(entry_id, status, attempted, |status| {
@@ -1682,6 +1703,7 @@ impl Manager {
                         "number" => self.components.numbers().remove(id),
                         "select" => self.components.selects().remove(id),
                         "light" => self.components.lights().remove(id),
+                        "media_player" => self.components.media_players().remove(id),
                         "scene" => self.components.scenes().remove(id),
                         "switch" => self.components.switches().remove(id),
                         _ => {}

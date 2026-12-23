@@ -28,6 +28,9 @@ use std::sync::Arc;
 /// (HA 2026.6.1): (domain, options flow, `async_unload_entry`).
 /// None of them removes devices, reconfigures or has subentries.
 const HANDLERS: &[(&str, bool, bool)] = &[
+    // HA has an options flow; `hars` doesn't yet, so it offers none. Its
+    // `cast` has no `async_unload_entry`.
+    ("cast", false, false),
     ("esphome", false, true),
     ("hue", true, true),
     ("lifx", false, true),

@@ -2,6 +2,7 @@
 //! started for its config entries (HA's `core.config_entries`).
 
 pub mod button;
+pub mod cast;
 pub mod climate;
 pub mod components;
 pub mod config_entries;
@@ -60,6 +61,7 @@ pub const SUPPORTED: &[&str] = &[
     #[cfg(feature = "tplink")]
     tplink::DOMAIN,
     tuya::DOMAIN,
+    cast::DOMAIN,
     esphome::DOMAIN,
     shelly::DOMAIN,
 ];
@@ -110,6 +112,8 @@ pub struct Endpoints {
     pub hue_bridge: Option<String>,
     /// Where LIFX bulbs are reached, and where discovery broadcasts.
     pub lifx: lifx::Where,
+    /// Where Google Cast devices are found and reached, and `hars` by them.
+    pub cast: cast::Where,
     /// `None`: Tuya's API is at the address its entry names. A base URL:
     /// every Tuya entry talks to it instead (tests).
     pub tuya: Option<String>,
@@ -129,6 +133,7 @@ impl std::fmt::Debug for Endpoints {
             .field("hue_discovery_timeout", &self.hue_discovery_timeout)
             .field("hue_bridge", &self.hue_bridge)
             .field("lifx", &self.lifx)
+            .field("cast", &self.cast)
             .field("tuya", &self.tuya)
             .finish_non_exhaustive()
     }
@@ -142,6 +147,7 @@ impl Default for Endpoints {
             hue_discovery_timeout: std::time::Duration::from_secs(5),
             hue_bridge: None,
             lifx: lifx::Where::default(),
+            cast: cast::Where::default(),
             tuya: None,
             esphome: esphome::client::tcp(),
             #[cfg(feature = "mqtt")]
@@ -235,6 +241,24 @@ pub(crate) fn spawn_lifx(
         components.clone(),
         entry,
         endpoints.lifx.clone(),
+        components.hass().setup_guard(),
+        status,
+    ))
+}
+
+/// Start the `cast` entry: at start-up, or when a config flow has made it.
+/// The component exists before the entry's setup.
+pub(crate) fn spawn_cast(
+    components: &Arc<components::Components>,
+    entry: Map<String, Value>,
+    endpoints: &Endpoints,
+    status: config_entries::Status,
+) -> tokio::task::JoinHandle<()> {
+    let _ = components.media_players();
+    tokio::spawn(cast::run(
+        components.clone(),
+        entry,
+        endpoints.cast.clone(),
         components.hass().setup_guard(),
         status,
     ))
@@ -524,6 +548,18 @@ pub fn start(
             spawn_mqtt(&components, entry, store.cloned(), endpoints, status)
         }));
         running.extend(mqtt::COMPONENTS);
+    }
+    // `single_config_entry`.
+    if let Some(entry) = enabled(cast::DOMAIN).next().cloned() {
+        let entry_id = field(&entry, "entry_id").unwrap_or_default();
+        let status = match store {
+            Some(store) => config_entries::Status::new(store.clone(), &entry_id),
+            None => config_entries::Status::none(),
+        };
+        tasks.push(Running::start(&entry_id, status, |status| {
+            spawn_cast(&components, entry, endpoints, status)
+        }));
+        running.extend(cast::COMPONENTS);
     }
     for entry in enabled(esphome::DOMAIN).cloned().collect::<Vec<_>>() {
         let entry_id = field(&entry, "entry_id").unwrap_or_default();

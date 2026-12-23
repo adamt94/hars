@@ -66,6 +66,7 @@ stable handles, required state, commands and observable proof.
 - [ESPHome](./esphome.md): adding plaintext and Noise-encrypted ESPHome nodes from Settings, live entity states, service calls, disconnect/reconnect, restart persistence, and entry removal.
 - [TP-Link](./tplink.md) for local discovery, P110M authentication and meter readings.
 - [Matter](./matter.md) covers setup, push updates, control and reconnect.
+- [Google Cast](./cast.md): adding it from Settings, what a TV plays, controls, `play_media`, reconnect and deletion, against stand-ins in a debug build.
 - [MQTT](./mqtt.md): adding a broker from Settings (connection test, credentials, advanced options, one broker only) and discovered entities from it.
 
 Not mapped yet:

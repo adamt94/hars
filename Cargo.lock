@@ -1192,6 +1192,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "smol_str",
+ "socket2",
  "tapo",
  "thiserror 2.0.21",
  "tokio",

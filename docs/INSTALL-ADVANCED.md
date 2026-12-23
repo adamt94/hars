@@ -26,7 +26,7 @@
    Docker on macOS and Windows runs in a Linux VM, so the port is published
    instead (`-p 8123:8123`). hars still reaches devices at the addresses
    they were set up with, but network broadcasts don't get out, so it can't
-   find a LIFX bulb that moved to a new IP address.
+   find a LIFX bulb that moved to a new IP address, or Google Cast devices.
 6. Wait until hars answers, print the address, and open it in your browser.
 
 Running it again does the same: that is the upgrade.

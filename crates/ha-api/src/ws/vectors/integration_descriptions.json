@@ -15,6 +15,15 @@
   "helper": {}
  },
  "known": {
+  "cast": {
+   "brand": "google",
+   "description": {
+    "integration_type": "hub",
+    "config_flow": true,
+    "iot_class": "local_polling",
+    "name": "Google Cast"
+   }
+  },
   "esphome": {
    "brand": null,
    "description": {

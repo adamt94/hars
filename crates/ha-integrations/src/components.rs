@@ -41,6 +41,7 @@ pub fn follows(platform: &str) -> bool {
         crate::switchbot_cloud::DOMAIN,
         crate::hue::DOMAIN,
         crate::lifx::DOMAIN,
+        crate::cast::DOMAIN,
     ]
     .contains(&platform)
 }

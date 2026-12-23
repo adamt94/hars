@@ -55,6 +55,10 @@ such setting and always calls SwitchBot). Never point a test at a real
 account. `HARS_DEV_HUE` does the same for Philips Hue: it is a base URL
 where a stand-in answers both as Hue's discovery service
 (`<base>/discovery`) and as every bridge (`<base>/<scheme>/<host>/…`).
+`HARS_DEV_CAST=mdns=P,https=Q,http=R` gives the ports on 127.0.0.1 of Google
+Cast stand-ins
+([`cast-device.py`](.claude/skills/verify-hars/scripts/cast-device.py)), so
+the real devices on your network are left alone.
 
 To see a change working in the real app, as a user would use it,
 [`.claude/skills/verify-hars/`](.claude/skills/verify-hars/SKILL.md) starts
@@ -97,7 +101,7 @@ resource budget gate (`PERF_GATE=1 scripts/perf.sh`, see
   `automation_templates.py`, `automation_reload.py`, `yaml_dump.py`,
   `automation_editor.py`, `entity_registry_ws.py`, `config_flow.py`,
   `hue_flow.py`, `hue_rows.py`, `lifx_flow.py`, `lifx_rows.py`,
-  `lifx_products.py`, `mqtt.py`, `mqtt_flow.py` and
+  `lifx_products.py`, `mqtt.py`, `mqtt_flow.py`, `cast.py` and
   `import_releases.py`, which also runs later releases' code,
   so far); the sets made before that rule have none yet
   and are listed there as a backlog. The rules, a skeleton
