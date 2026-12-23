@@ -308,20 +308,46 @@ async fn handle_conn(
     state.lock().ws_connect_count += 1;
 
     let mut init_status_sent = false;
+    let mut silent_peer_ping_sent = false;
 
     loop {
         if init_status_sent && state.lock().silence_after_init {
-            // Keep the TCP/WS socket open without reading client pings (so no
-            // Pong is sent), while still allowing tests to send a peer Ping or
-            // drop this connection.
-            tokio::select! {
-                Ok(()) = ping_rx.recv() => {
-                    if ws.send(Message::Ping(Vec::new().into())).await.is_err() {
-                        break;
+            // Keep the TCP/WS socket open while withholding all replies and
+            // Pong responses to client Pings. Do NOT poll `ws.next()` before
+            // sending a peer Ping (otherwise tungstenite's auto-Pong for an
+            // earlier client Ping would flush onto the wire during `ws.send`).
+            // Once a peer Ping has been sent, observe the client's Pong reply
+            // without ever writing/flushing back to the socket.
+            if silent_peer_ping_sent {
+                tokio::select! {
+                    msg = ws.next() => {
+                        match msg {
+                            Some(Ok(Message::Pong(_))) => {
+                                state.lock().client_pong_count += 1;
+                            }
+                            Some(Ok(
+                                Message::Ping(_)
+                                | Message::Text(_)
+                                | Message::Binary(_)
+                                | Message::Frame(_),
+                            )) => {}
+                            Some(Ok(Message::Close(_))) | Some(Err(_)) | None => break,
+                        }
+                        continue;
                     }
-                    continue;
+                    _ = drop_rx.recv() => break,
                 }
-                _ = drop_rx.recv() => break,
+            } else {
+                tokio::select! {
+                    Ok(()) = ping_rx.recv() => {
+                        if ws.send(Message::Ping(Vec::new().into())).await.is_err() {
+                            break;
+                        }
+                        silent_peer_ping_sent = true;
+                        continue;
+                    }
+                    _ = drop_rx.recv() => break,
+                }
             }
         }
         tokio::select! {
@@ -2767,7 +2793,15 @@ async fn peer_ping_clears_active_pong_deadline() {
     tokio::time::advance(Duration::from_secs(5)).await;
     let pongs_before = fake.state.lock().client_pong_count;
     fake.send_peer_ping();
-    wait_until(|| fake.state.lock().client_pong_count > pongs_before).await;
+    assert!(
+        wait_until(|| fake.state.lock().client_pong_count > pongs_before).await,
+        "client must observe peer Ping and reply with Pong"
+    );
+    assert_eq!(
+        fake.state.lock().pong_sent_count,
+        0,
+        "fake peer must not have sent a Pong to the client's keepalive Ping"
+    );
 
     // Advance 10 s past the original pong deadline: session must still be healthy
     // and switch still available (no reconnect).
@@ -7121,7 +7155,44 @@ async fn partial_reload_rebuilt_relay_output_marks_active_overtemp_unavailable()
     fake.push_notify_status(fault_push);
     wait_state_eq(&hass, &ot_eid, "on").await;
 
-    // 4. Complete reload with `switch:0` present and no `errors` field clears to `off`.
+    // 4. Partial reload that omits `switch:0` completely (no interleaved push),
+    // followed AFTER reload by an `output`-only NotifyStatus push: overtemp
+    // starts `unavailable` and MUST remain `unavailable` after the `output`
+    // push recreates `switch:0` without `errors`.
+    let count_before_omit = fake.state.lock().get_status_count;
+    {
+        let mut s = fake.state.lock();
+        s.status.remove("switch:0");
+        s.pre_reply_notify = None;
+    }
+    fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
+    fake.sync().await;
+    tokio::time::advance(Duration::from_secs(61)).await;
+    wait_until(|| fake.state.lock().get_status_count > count_before_omit).await;
+    fake.sync().await;
+    wait_state_eq(&hass, &ot_eid, "unavailable").await;
+
+    let mut post_output_push = Map::new();
+    post_output_push.insert("switch:0".into(), json!({"output": true}));
+    fake.push_notify_status(post_output_push);
+    fake.sync().await;
+    wait_state_eq(&hass, "switch.lab_plug", "on").await;
+    assert_eq!(
+        hass.states()
+            .get(&ha_core::EntityId::parse(&ot_eid).unwrap())
+            .unwrap()
+            .state,
+        "unavailable",
+        "post-reload output-only push on omitted component must not clear active overtemp to off"
+    );
+
+    // 5. Explicit `errors` push restores fault state after post-reload delta.
+    let mut fault_push2 = Map::new();
+    fault_push2.insert("switch:0".into(), json!({"errors": ["overtemp"]}));
+    fake.push_notify_status(fault_push2);
+    wait_state_eq(&hass, &ot_eid, "on").await;
+
+    // 6. Complete reload with `switch:0` present and no `errors` field clears to `off`.
     let count_before2 = fake.state.lock().get_status_count;
     fake.state.lock().status.insert(
         "switch:0".into(),

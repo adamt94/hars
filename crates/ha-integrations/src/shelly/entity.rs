@@ -3265,7 +3265,14 @@ impl DeviceEntities {
                     .iter()
                     .any(|r| r.entity_id == bs.entity_id.as_str() && r.disabled_by.is_none())
             {
-                bs.errors_unknown.store(false, Ordering::Release);
+                bs.errors_unknown.store(
+                    matches!(bs.kind, BinSensorValue::ErrorFlag(_))
+                        && (!status.contains_key(&bs.key)
+                            || partial_error_components
+                                .iter()
+                                .any(|k| k.as_str() == bs.key)),
+                    Ordering::Release,
+                );
                 bs.last_written.store(WRITTEN_UNSET, Ordering::Release);
                 self.all_ids.push(bs.entity_id.clone());
                 self.binary_sensors.push(bs);
