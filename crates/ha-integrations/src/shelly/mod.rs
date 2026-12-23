@@ -492,6 +492,32 @@ fn fill_moving_covers(
 const MAX_STALE_OVERLAY_FIELDS: usize = 128;
 const MAX_STALE_OVERLAY_BYTES: usize = 16 * 1024;
 
+/// Cover telemetry/fault fields protected against delayed `Cover.GetStatus`
+/// replies via a zero-allocation `u16` bitmask on `PendingCoverPoll`.
+const COVER_TELEMETRY_FIELDS: &[&str] = &[
+    "apower",
+    "voltage",
+    "current",
+    "pf",
+    "freq",
+    "aenergy",
+    "temperature",
+    "errors",
+];
+
+fn smol_str_heap_bytes(s: &smol_str::SmolStr) -> usize {
+    // `SmolStr` stores up to 23 UTF-8 bytes inline; longer strings allocate an
+    // `Arc<str>` (`ArcInner<str>` = 2 * usize refcounts + bytes, rounded up to
+    // `usize` alignment).
+    if s.len() <= 23 {
+        0
+    } else {
+        let align = std::mem::size_of::<usize>();
+        let header = 2 * align;
+        header.saturating_add(s.len()).next_multiple_of(align)
+    }
+}
+
 struct StaleComponent {
     key: smol_str::SmolStr,
     /// `None` marks the whole top-level value stale (non-object scalar);
@@ -531,21 +557,21 @@ impl StaleOverlay {
     }
 
     /// Exact allocated byte footprint across outer and inner `Vec` capacities
-    /// plus component/field string bytes.
+    /// plus heap-backed `SmolStr` (`Arc<str>` header + bytes + alignment).
     fn allocated_bytes(&self) -> usize {
         let mut total = self
             .components
             .capacity()
             .saturating_mul(std::mem::size_of::<StaleComponent>());
         for c in &self.components {
-            total = total.saturating_add(c.key.len());
+            total = total.saturating_add(smol_str_heap_bytes(&c.key));
             if let Some(fs) = &c.fields {
                 total = total.saturating_add(
                     fs.capacity()
                         .saturating_mul(std::mem::size_of::<smol_str::SmolStr>()),
                 );
                 for f in fs {
-                    total = total.saturating_add(f.len());
+                    total = total.saturating_add(smol_str_heap_bytes(f));
                 }
             }
         }
@@ -786,6 +812,9 @@ struct PendingCoverPoll {
     /// transitions like `"open"` / `"closed"` still apply their final position).
     current_pos_stale: bool,
     slat_pos_stale: bool,
+    /// Bitmask over `COVER_TELEMETRY_FIELDS` for metering/fault fields updated
+    /// by a newer push while this `Cover.GetStatus` is in flight.
+    stale_telemetry_mask: u16,
 }
 
 struct CoverAuthRetry {
@@ -842,6 +871,32 @@ struct PendingPolls {
     cover_retries: Vec<CoverAuthRetry>,
     commands: Vec<PendingCommand>,
     command_retries: Vec<CommandAuthRetry>,
+}
+
+/// Compact bitmask covering cover IDs `0..64` with an overflow flag for `>= 64`.
+#[derive(Default, Clone, Copy)]
+struct CoverFieldMask {
+    bits: u64,
+    all: bool,
+}
+
+impl CoverFieldMask {
+    const ALL: Self = Self { bits: 0, all: true };
+
+    fn set(&mut self, cid_opt: Option<u32>) {
+        match cid_opt {
+            Some(cid) => self.bits |= 1u64 << cid,
+            None => self.all = true,
+        }
+    }
+
+    fn matches(self, cid: u32) -> bool {
+        self.all || (cid < 64 && (self.bits & (1u64 << cid)) != 0)
+    }
+
+    fn is_any(self) -> bool {
+        self.all || self.bits != 0
+    }
 }
 
 impl PendingPolls {
@@ -945,27 +1000,39 @@ impl PendingPolls {
         });
     }
 
-    /// Mark `pos_control`, `current_pos`, or `slat_pos` as stale on in-flight
-    /// `Cover.GetStatus` polls when a newer push reports those fields.
+    /// Mark `pos_control`, `current_pos`, `slat_pos`, or telemetry/fault fields
+    /// as stale on in-flight `Cover.GetStatus` polls when a newer push reports
+    /// them.
     fn mark_cover_fields_stale(
         &mut self,
-        pos_control_mask: u64,
-        pos_control_all: bool,
-        current_pos_mask: u64,
-        current_pos_all: bool,
-        slat_pos_mask: u64,
-        slat_pos_all: bool,
+        pos_control: CoverFieldMask,
+        current_pos: CoverFieldMask,
+        slat_pos: CoverFieldMask,
+        telemetry_all: bool,
     ) {
-        let hit = |cid: u32, mask: u64, all: bool| all || (cid < 64 && (mask & (1u64 << cid)) != 0);
         for cp in &mut self.covers {
-            if hit(cp.cover_id, pos_control_mask, pos_control_all) {
+            if pos_control.matches(cp.cover_id) {
                 cp.pos_control_stale = true;
             }
-            if hit(cp.cover_id, current_pos_mask, current_pos_all) {
+            if current_pos.matches(cp.cover_id) {
                 cp.current_pos_stale = true;
             }
-            if hit(cp.cover_id, slat_pos_mask, slat_pos_all) {
+            if slat_pos.matches(cp.cover_id) {
                 cp.slat_pos_stale = true;
+            }
+            if telemetry_all {
+                cp.stale_telemetry_mask = (1u16 << COVER_TELEMETRY_FIELDS.len()) - 1;
+            }
+        }
+    }
+
+    fn mark_cover_telemetry_stale(&mut self, cover_id: u32, fields_mask: u16) {
+        if fields_mask == 0 {
+            return;
+        }
+        for cp in &mut self.covers {
+            if cp.cover_id == cover_id {
+                cp.stale_telemetry_mask |= fields_mask;
             }
         }
     }
@@ -1222,6 +1289,13 @@ fn handle_cover_poll_response(
             if same_motion && poll.slat_pos_stale {
                 cs.remove("slat_pos");
             }
+            if poll.stale_telemetry_mask != 0 {
+                for (idx, &field) in COVER_TELEMETRY_FIELDS.iter().enumerate() {
+                    if (poll.stale_telemetry_mask & (1u16 << idx)) != 0 {
+                        cs.remove(field);
+                    }
+                }
+            }
             let key = poll.key.to_string();
             if let Err(err) = rpc::merge_component(status, &key, cs) {
                 return CoverPollOutcome::Error(err);
@@ -1301,24 +1375,19 @@ fn apply_notification_with_pending(
 ) -> Result<bool, RpcError> {
     let check_covers = !pending.covers.is_empty() || !pending.cover_retries.is_empty();
     let is_full = matches!(notif, Notification::FullStatus(_));
-    let mut diag_cover_mask = 0u64;
-    let mut diag_cover_all = false;
-    let mut state_cover_mask = 0u64;
-    let mut state_cover_all = false;
-    let mut pos_control_mask = 0u64;
-    let mut pos_control_all = false;
-    let mut current_pos_mask = 0u64;
-    let mut current_pos_all = false;
-    let mut slat_pos_mask = 0u64;
-    let mut slat_pos_all = false;
+    let mut diag_cover = CoverFieldMask::default();
+    let mut state_cover = CoverFieldMask::default();
+    let mut pos_control = CoverFieldMask::default();
+    let mut current_pos = CoverFieldMask::default();
+    let mut slat_pos = CoverFieldMask::default();
 
     match &notif {
         Notification::FullStatus(_) => {
-            diag_cover_all = true;
-            state_cover_all = true;
-            pos_control_all = true;
-            current_pos_all = true;
-            slat_pos_all = true;
+            diag_cover = CoverFieldMask::ALL;
+            state_cover = CoverFieldMask::ALL;
+            pos_control = CoverFieldMask::ALL;
+            current_pos = CoverFieldMask::ALL;
+            slat_pos = CoverFieldMask::ALL;
         }
         Notification::Status(map) => {
             if let Some(poll) = pending.diagnostic.as_mut() {
@@ -1329,28 +1398,35 @@ fn apply_notification_with_pending(
                     && let Some(obj) = v.as_object()
                 {
                     let cid_opt = id_str.parse::<u32>().ok().filter(|&cid| cid < 64);
-                    let set_bit = |mask: &mut u64, all: &mut bool| match cid_opt {
-                        Some(cid) => *mask |= 1u64 << cid,
-                        None => *all = true,
-                    };
                     let has_state = obj.contains_key("state");
                     let has_pos_control = obj.contains_key("pos_control");
                     let has_current_pos = obj.contains_key("current_pos");
                     let has_slat_pos = obj.contains_key("slat_pos");
                     if has_state || has_pos_control || has_current_pos || has_slat_pos {
-                        set_bit(&mut diag_cover_mask, &mut diag_cover_all);
+                        diag_cover.set(cid_opt);
                     }
                     if has_state {
-                        set_bit(&mut state_cover_mask, &mut state_cover_all);
+                        state_cover.set(cid_opt);
                     }
                     if has_pos_control {
-                        set_bit(&mut pos_control_mask, &mut pos_control_all);
+                        pos_control.set(cid_opt);
                     }
                     if has_current_pos {
-                        set_bit(&mut current_pos_mask, &mut current_pos_all);
+                        current_pos.set(cid_opt);
                     }
                     if has_slat_pos {
-                        set_bit(&mut slat_pos_mask, &mut slat_pos_all);
+                        slat_pos.set(cid_opt);
+                    }
+                    if check_covers && let Ok(cid) = id_str.parse::<u32>() {
+                        let mut tmask = 0u16;
+                        for (idx, &field) in COVER_TELEMETRY_FIELDS.iter().enumerate() {
+                            if obj.contains_key(field) {
+                                tmask |= 1u16 << idx;
+                            }
+                        }
+                        if tmask != 0 {
+                            pending.mark_cover_telemetry_stale(cid, tmask);
+                        }
                     }
                 }
             }
@@ -1363,12 +1439,12 @@ fn apply_notification_with_pending(
     if is_full {
         pending.mark_diagnostic_all_stale();
     } else if pending.diagnostic.is_some() {
-        if diag_cover_all {
+        if diag_cover.all {
             if let Some(poll) = pending.diagnostic.as_mut() {
                 poll.mark_all_covers_stale();
             }
-        } else if diag_cover_mask != 0 {
-            let mut m = diag_cover_mask;
+        } else if diag_cover.bits != 0 {
+            let mut m = diag_cover.bits;
             while m != 0 {
                 let cid = m.trailing_zeros();
                 pending.mark_diagnostic_cover_stale(cid, None);
@@ -1377,18 +1453,11 @@ fn apply_notification_with_pending(
         }
     }
     if check_covers {
-        pending.mark_cover_fields_stale(
-            pos_control_mask,
-            pos_control_all,
-            current_pos_mask,
-            current_pos_all,
-            slat_pos_mask,
-            slat_pos_all,
-        );
+        pending.mark_cover_fields_stale(pos_control, current_pos, slat_pos, is_full);
     }
-    let state_touched = state_cover_all || state_cover_mask != 0;
+    let state_touched = state_cover.is_any();
     if check_covers && state_touched {
-        pending.reconcile_covers_for(status, state_cover_mask, state_cover_all);
+        pending.reconcile_covers_for(status, state_cover.bits, state_cover.all);
     }
     Ok(state_touched)
 }
@@ -1534,6 +1603,7 @@ async fn run_session(
                         pos_control_stale: false,
                         current_pos_stale: false,
                         slat_pos_stale: false,
+                        stale_telemetry_mask: 0,
                     });
                 }
                 Err(_) => return false,
@@ -1916,6 +1986,7 @@ async fn run_session(
                                 pos_control_stale: false,
                                 current_pos_stale: false,
                                 slat_pos_stale: false,
+                                stale_telemetry_mask: 0,
                             });
                         }
                         Err(_) => return false,

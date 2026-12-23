@@ -526,7 +526,9 @@ impl CoverEntity {
                     .fetch_and(!cover::feature::SET_POSITION, Ordering::AcqRel);
             }
         }
-        let pos_control = pos_control_opt.unwrap_or(false);
+        let pos_control = pos_control_opt.unwrap_or_else(|| {
+            (self.features.load(Ordering::Acquire) & cover::feature::SET_POSITION) != 0
+        });
         let current_pos = pos_control
             .then(|| {
                 comp.and_then(|s| s.get("current_pos"))
@@ -833,24 +835,26 @@ impl BinarySensorEntity {
         let (code, state) = match comp {
             None => (WRITTEN_UNAVAILABLE, "unavailable"),
             Some(comp) => {
-                let on = match self.kind {
-                    BinSensorValue::BoolSubKey(sk) => {
-                        comp.get(sk).and_then(Value::as_bool).unwrap_or(false)
-                    }
+                // Require an explicit boolean for `BoolSubKey` (e.g. `flood:0.alarm`,
+                // `smoke:0.alarm`, `input:0.state`) and `ExternalPower` so a partial
+                // component snapshot (such as a `mute`-only push) never falsely
+                // clears an active alarm to `off`.
+                let on_opt = match self.kind {
+                    BinSensorValue::BoolSubKey(sk) => comp.get(sk).and_then(Value::as_bool),
                     BinSensorValue::ExternalPower => comp
                         .get("external")
                         .and_then(|e| e.get("present"))
-                        .and_then(Value::as_bool)
-                        .unwrap_or(false),
-                    BinSensorValue::ErrorFlag(flag) => comp
-                        .get("errors")
-                        .and_then(Value::as_array)
-                        .is_some_and(|arr| arr.iter().any(|v| v.as_str() == Some(flag))),
+                        .and_then(Value::as_bool),
+                    BinSensorValue::ErrorFlag(flag) => Some(
+                        comp.get("errors")
+                            .and_then(Value::as_array)
+                            .is_some_and(|arr| arr.iter().any(|v| v.as_str() == Some(flag))),
+                    ),
                 };
-                if on {
-                    (WRITTEN_ON, "on")
-                } else {
-                    (WRITTEN_OFF, "off")
+                match on_opt {
+                    Some(true) => (WRITTEN_ON, "on"),
+                    Some(false) => (WRITTEN_OFF, "off"),
+                    None => (WRITTEN_UNAVAILABLE, "unavailable"),
                 }
             }
         };
@@ -3033,16 +3037,17 @@ impl DeviceEntities {
                 continue;
             };
             let mut features = cover::feature::OPEN | cover::feature::CLOSE | cover::feature::STOP;
-            if status
+            let has_pos_control = match status
                 .get(&key)
                 .and_then(|s| s.get("pos_control"))
                 .and_then(Value::as_bool)
-                == Some(true)
-                || (!status.contains_key(&key)
-                    && prev_covers.iter().any(|c| {
-                        c.key == key && (c.supported_features() & cover::feature::SET_POSITION) != 0
-                    }))
             {
+                Some(pc) => pc,
+                None => prev_covers.iter().any(|c| {
+                    c.key == key && (c.supported_features() & cover::feature::SET_POSITION) != 0
+                }),
+            };
+            if has_pos_control {
                 features |= cover::feature::SET_POSITION;
             }
             if config

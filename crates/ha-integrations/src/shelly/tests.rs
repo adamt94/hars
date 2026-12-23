@@ -39,6 +39,7 @@ struct FakeState {
     get_status_count: usize,
     ws_connect_count: usize,
     pong_sent_count: usize,
+    client_pong_count: usize,
     fail_get_status_rpc: bool,
     non_object_get_status: bool,
     drop_get_status_reply: bool,
@@ -54,12 +55,18 @@ struct FakeState {
     silence_after_init: bool,
 }
 
+#[derive(Clone)]
+enum PushMsg {
+    Text(String),
+    SyncPing,
+}
+
 /// In-process fake Shelly Gen2/Gen3/Gen4 HTTP + WebSocket RPC server on 127.0.0.1.
 struct FakeShelly {
     port: u16,
     state: Arc<Mutex<FakeState>>,
     reject_ws: Arc<AtomicBool>,
-    push_tx: broadcast::Sender<String>,
+    push_tx: broadcast::Sender<PushMsg>,
     ping_tx: broadcast::Sender<()>,
     drop_tx: broadcast::Sender<()>,
     task: tokio::task::JoinHandle<()>,
@@ -89,6 +96,7 @@ impl FakeShelly {
             get_status_count: 0,
             ws_connect_count: 0,
             pong_sent_count: 0,
+            client_pong_count: 0,
             fail_get_status_rpc: false,
             non_object_get_status: false,
             drop_get_status_reply: false,
@@ -104,7 +112,7 @@ impl FakeShelly {
             silence_after_init: false,
         }));
         let reject_ws = Arc::new(AtomicBool::new(false));
-        let (push_tx, _) = broadcast::channel::<String>(32);
+        let (push_tx, _) = broadcast::channel::<PushMsg>(64);
         let (ping_tx, _) = broadcast::channel::<()>(8);
         let (drop_tx, _) = broadcast::channel::<()>(8);
 
@@ -159,7 +167,7 @@ impl FakeShelly {
             "method": "NotifyStatus",
             "params": Value::Object(params),
         });
-        let _ = self.push_tx.send(frame.to_string());
+        let _ = self.push_tx.send(PushMsg::Text(frame.to_string()));
     }
 
     fn push_raw_notify_status(&self, params: Map<String, Value>) {
@@ -173,7 +181,7 @@ impl FakeShelly {
             "method": "NotifyStatus",
             "params": Value::Object(params),
         });
-        let _ = self.push_tx.send(frame.to_string());
+        let _ = self.push_tx.send(PushMsg::Text(frame.to_string()));
     }
 
     fn push_notify_event(&self, events: Value) {
@@ -187,7 +195,7 @@ impl FakeShelly {
             "method": "NotifyEvent",
             "params": {"ts": 1700000200.0, "events": events},
         });
-        let _ = self.push_tx.send(frame.to_string());
+        let _ = self.push_tx.send(PushMsg::Text(frame.to_string()));
     }
 
     fn disconnect(&self) {
@@ -200,11 +208,23 @@ impl FakeShelly {
     }
 
     fn push_raw_text(&self, frame: String) {
-        let _ = self.push_tx.send(frame);
+        let _ = self.push_tx.send(PushMsg::Text(frame));
     }
 
     fn send_peer_ping(&self) {
         let _ = self.ping_tx.send(());
+    }
+
+    /// Deterministic happens-before barrier over the loopback WebSocket: queues
+    /// a `Ping` strictly behind all prior pushed frames on the same FIFO channel
+    /// and waits until the client has processed them and returned its `Pong`.
+    async fn sync(&self) {
+        let before = self.state.lock().client_pong_count;
+        let _ = self.push_tx.send(PushMsg::SyncPing);
+        assert!(
+            wait_until(|| self.state.lock().client_pong_count > before).await,
+            "timed out waiting for client Pong barrier"
+        );
     }
 }
 
@@ -251,8 +271,8 @@ async fn handle_conn(
     mut stream: TcpStream,
     state: Arc<Mutex<FakeState>>,
     reject_ws: Arc<AtomicBool>,
-    push_tx: broadcast::Sender<String>,
-    mut push_rx: broadcast::Receiver<String>,
+    push_tx: broadcast::Sender<PushMsg>,
+    mut push_rx: broadcast::Receiver<PushMsg>,
     mut ping_rx: broadcast::Receiver<()>,
     mut drop_rx: broadcast::Receiver<()>,
 ) {
@@ -315,7 +335,10 @@ async fn handle_conn(
                         state.lock().pong_sent_count += 1;
                         continue;
                     }
-                    Some(Ok(Message::Pong(_))) => continue,
+                    Some(Ok(Message::Pong(_))) => {
+                        state.lock().client_pong_count += 1;
+                        continue;
+                    }
                     _ => break,
                 };
                 let Ok(req) = serde_json::from_str::<Value>(&text) else { continue };
@@ -409,10 +432,10 @@ async fn handle_conn(
                     tokio::spawn(async move {
                         tokio::time::sleep(d).await;
                         for frame_text in pre_frames {
-                            let _ = ptx.send(frame_text);
+                            let _ = ptx.send(PushMsg::Text(frame_text));
                         }
                         if let Some(r) = reply_str {
-                            let _ = ptx.send(r);
+                            let _ = ptx.send(PushMsg::Text(r));
                         }
                     });
                     continue;
@@ -431,9 +454,18 @@ async fn handle_conn(
                     break;
                 }
             }
-            Ok(text) = push_rx.recv() => {
-                if ws.send(Message::text(text)).await.is_err() {
-                    break;
+            Ok(msg) = push_rx.recv() => {
+                match msg {
+                    PushMsg::Text(text) => {
+                        if ws.send(Message::text(text)).await.is_err() {
+                            break;
+                        }
+                    }
+                    PushMsg::SyncPing => {
+                        if ws.send(Message::Ping(Vec::new().into())).await.is_err() {
+                            break;
+                        }
+                    }
                 }
             }
             Ok(()) = ping_rx.recv() => {
@@ -684,13 +716,13 @@ fn assert_states_match(hass: &Hass, expected: &Value) {
 }
 
 async fn wait_for_state(hass: &Hass, entity_id: &str, want: Option<&str>) {
-    for _ in 0..100 {
-        if let Some(st) = state_of(hass, entity_id) {
-            if want.is_none() || want == Some(st.state.as_str()) {
-                return;
-            }
-        }
-        tokio::time::sleep(Duration::from_millis(20)).await;
+    if wait_until(|| {
+        state_of(hass, entity_id)
+            .is_some_and(|st| want.is_none() || want == Some(st.state.as_str()))
+    })
+    .await
+    {
+        return;
     }
     panic!(
         "timed out waiting for {entity_id} (want={want:?}, got={:?})",
@@ -725,14 +757,14 @@ async fn plus_1pm_matches_ha_vectors() {
         let call = svc["call"].as_str().unwrap();
         let (domain, service) = call.split_once('.').unwrap();
         fake.take_rpcs();
-        hass.call_service(
+        drive_io(hass.call_service(
             domain,
             service,
             svc["data"].as_object().unwrap().clone(),
             None,
             false,
             None,
-        )
+        ))
         .await
         .unwrap();
         assert_eq!(
@@ -824,14 +856,14 @@ async fn plus_2pm_switch_light_matches_ha_vectors() {
         let call = svc["call"].as_str().unwrap();
         let (domain, service) = call.split_once('.').unwrap();
         fake.take_rpcs();
-        hass.call_service(
+        drive_io(hass.call_service(
             domain,
             service,
             svc["data"].as_object().unwrap().clone(),
             None,
             false,
             None,
-        )
+        ))
         .await
         .unwrap();
         assert_eq!(
@@ -871,14 +903,14 @@ async fn plus_2pm_cover_matches_ha_vectors() {
         let call = svc["call"].as_str().unwrap();
         let (domain, service) = call.split_once('.').unwrap();
         fake.take_rpcs();
-        hass.call_service(
+        drive_io(hass.call_service(
             domain,
             service,
             svc["data"].as_object().unwrap().clone(),
             None,
             false,
             None,
-        )
+        ))
         .await
         .unwrap();
         assert_eq!(
@@ -918,14 +950,14 @@ async fn lights_and_sensors_matches_ha_vectors() {
         let call = svc["call"].as_str().unwrap();
         let (domain, service) = call.split_once('.').unwrap();
         fake.take_rpcs();
-        hass.call_service(
+        drive_io(hass.call_service(
             domain,
             service,
             svc["data"].as_object().unwrap().clone(),
             None,
             false,
             None,
-        )
+        ))
         .await
         .unwrap();
         assert_eq!(
@@ -969,16 +1001,18 @@ async fn gen3_auth_matches_ha_vectors() {
     assert_states_match(&hass, &v["initial_states"]);
 
     fake.take_rpcs();
-    hass.call_service(
-        "switch",
-        "turn_on",
-        json!({"entity_id": "switch.shelly1pmg3_aa11bb22cc05"})
-            .as_object()
-            .unwrap()
-            .clone(),
-        None,
-        false,
-        None,
+    drive_io(
+        hass.call_service(
+            "switch",
+            "turn_on",
+            json!({"entity_id": "switch.shelly1pmg3_aa11bb22cc05"})
+                .as_object()
+                .unwrap()
+                .clone(),
+            None,
+            false,
+            None,
+        ),
     )
     .await
     .unwrap();
@@ -1379,22 +1413,71 @@ fn make_test_entry(
     .clone()
 }
 
-async fn wait_state_eq(hass: &Hass, entity_id: &str, expected: &str) {
-    let eid = ha_core::EntityId::parse(entity_id).unwrap();
-    for _ in 0..200 {
-        if hass
-            .states()
-            .get(&eid)
-            .is_some_and(|s| s.state.as_str() == expected)
-        {
-            return;
+/// Poll `cond` up to 5 real wall-clock seconds without parking on a Tokio timer
+/// so `#[tokio::test(start_paused = true)]` never auto-advances simulated time
+/// while loopback TCP packets are in kernel flight on Linux CI.
+async fn wait_until(mut cond: impl FnMut() -> bool) -> bool {
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    let mut spins = 0usize;
+    while std::time::Instant::now() < deadline {
+        if cond() {
+            return true;
         }
         tokio::task::yield_now().await;
+        if cond() {
+            return true;
+        }
+        spins += 1;
+        if spins >= 8 {
+            std::thread::sleep(Duration::from_millis(1));
+            tokio::task::yield_now().await;
+        }
     }
-    panic!(
-        "timed out waiting for {entity_id} == {expected}, got {:?}",
-        hass.states().get(&eid).map(|s| s.state.clone())
-    );
+    cond()
+}
+
+/// Drive a loopback-I/O future (`hass.setups_done()`, `drive_io(hass.call_service(...)`)
+/// to completion under `start_paused = true` without letting Tokio auto-advance
+/// the simulated clock while a loopback TCP packet is in kernel flight.
+async fn drive_io<F: std::future::Future>(fut: F) -> F::Output {
+    let mut fut = std::pin::pin!(fut);
+    let mut spins = 0usize;
+    loop {
+        tokio::select! {
+            biased;
+            res = &mut fut => return res,
+            _ = tokio::task::yield_now() => {
+                spins += 1;
+                if spins >= 8 {
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+            }
+        }
+    }
+}
+
+async fn settle_io() {
+    for _ in 0..15 {
+        tokio::task::yield_now().await;
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    tokio::task::yield_now().await;
+}
+
+async fn wait_state_eq(hass: &Hass, entity_id: &str, expected: &str) {
+    let eid = ha_core::EntityId::parse(entity_id).unwrap();
+    if !wait_until(|| {
+        hass.states()
+            .get(&eid)
+            .is_some_and(|s| s.state.as_str() == expected)
+    })
+    .await
+    {
+        panic!(
+            "timed out waiting for {entity_id} == {expected}, got {:?}",
+            hass.states().get(&eid).map(|s| s.state.clone())
+        );
+    }
 }
 
 #[tokio::test(start_paused = true)]
@@ -1415,7 +1498,7 @@ async fn silent_peer_keepalive_pong_timeout_marks_unavailable_and_reconnects_imm
 
     let st = Status::new(entries.clone(), "e-ping");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "switch.lab_plug", "off").await;
     assert_eq!(fake.state.lock().ws_connect_count, 1);
 
@@ -1427,17 +1510,13 @@ async fn silent_peer_keepalive_pong_timeout_marks_unavailable_and_reconnects_imm
     // Advance past WS_HEARTBEAT (55 s) so the keepalive ping is sent and pong_deadline armed,
     // then advance past WS_PONG_TIMEOUT (10 s) so the silent peer times out.
     tokio::time::advance(Duration::from_secs(56)).await;
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
-    }
+    settle_io().await;
     tokio::time::advance(Duration::from_secs(11)).await;
     wait_state_eq(&hass, "switch.lab_plug", "unavailable").await;
 
     // Advance past close timeout (2 s) so the immediate reconnect hits 503 and enters the 60 s backoff.
     tokio::time::advance(Duration::from_secs(3)).await;
-    for _ in 0..50 {
-        tokio::task::yield_now().await;
-    }
+    settle_io().await;
 
     // Now allow reconnect and restore normal peer behavior; after 60 s retry it recovers.
     fake.state.lock().silence_after_init = false;
@@ -1451,12 +1530,7 @@ async fn silent_peer_keepalive_pong_timeout_marks_unavailable_and_reconnects_imm
     let before = fake.state.lock().ws_connect_count;
     fake.state.lock().status["switch:0"]["output"] = json!(false);
     fake.drop_current();
-    for _ in 0..200 {
-        if fake.state.lock().ws_connect_count > before {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().ws_connect_count > before).await;
     assert!(
         fake.state.lock().ws_connect_count > before,
         "established session disconnect should reconnect immediately without waiting 60 s"
@@ -1510,7 +1584,7 @@ async fn notify_status_before_cover_poll_reply_applied_in_receive_order() {
 
     let st = Status::new(entries.clone(), "e-order");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "cover.blinds", "opening").await;
 
     // Queue an older NotifyStatus ("opening" at pos 60) to arrive right BEFORE the
@@ -1569,7 +1643,7 @@ async fn status_cache_key_limit_triggers_resync() {
 
     let st = Status::new(entries.clone(), "e-limit");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "switch.lab_plug", "off").await;
     assert_eq!(fake.state.lock().ws_connect_count, 1);
 
@@ -1580,12 +1654,7 @@ async fn status_cache_key_limit_triggers_resync() {
     }
     fake.push_raw_notify_status(flood);
 
-    for _ in 0..200 {
-        if fake.state.lock().ws_connect_count >= 2 {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().ws_connect_count >= 2).await;
     assert!(
         fake.state.lock().ws_connect_count >= 2,
         "status key overflow should close session and resync"
@@ -1612,22 +1681,24 @@ async fn reconnect_preserves_live_button_and_event_removes_retired_and_drop_unre
 
     let st = Status::new(entries.clone(), "e-live");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "switch.lab_plug", "off").await;
 
     // Press Restart button and fire a momentary input event.
     let btn_eid = ha_core::EntityId::parse("button.lab_plug_restart").unwrap();
     let ev_eid = ha_core::EntityId::parse("event.lab_plug_input").unwrap();
-    hass.call_service(
-        "button",
-        "press",
-        json!({"entity_id": "button.lab_plug_restart"})
-            .as_object()
-            .unwrap()
-            .clone(),
-        None,
-        false,
-        None,
+    drive_io(
+        hass.call_service(
+            "button",
+            "press",
+            json!({"entity_id": "button.lab_plug_restart"})
+                .as_object()
+                .unwrap()
+                .clone(),
+            None,
+            false,
+            None,
+        ),
     )
     .await
     .unwrap();
@@ -1635,17 +1706,13 @@ async fn reconnect_preserves_live_button_and_event_removes_retired_and_drop_unre
     assert_ne!(pressed_at, "unknown");
 
     fake.push_notify_event(json!([{"component": "input:0", "id": 0, "event": "single_push"}]));
-    for _ in 0..100 {
-        if hass
-            .states()
+    wait_until(|| {
+        hass.states()
             .get(&ev_eid)
             .and_then(|s| s.attributes.get("event_type").cloned())
             == Some(json!("single_push"))
-        {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    })
+    .await;
     let event_at = hass.states().get(&ev_eid).unwrap().state.clone();
     assert_ne!(event_at, "unknown");
 
@@ -1657,20 +1724,10 @@ async fn reconnect_preserves_live_button_and_event_removes_retired_and_drop_unre
         s.status.remove("switch:0");
     }
     fake.drop_current();
-    for _ in 0..200 {
-        if fake.state.lock().ws_connect_count > before {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().ws_connect_count > before).await;
     // Wait for retired switch:0 state to be removed.
     let sw_eid = ha_core::EntityId::parse("switch.lab_plug").unwrap();
-    for _ in 0..200 {
-        if hass.states().get(&sw_eid).is_none() {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| hass.states().get(&sw_eid).is_none()).await;
     assert!(
         hass.states().get(&sw_eid).is_none(),
         "retired switch state must be removed on reconnect"
@@ -1712,7 +1769,7 @@ async fn malformed_input_event_id_is_ignored_without_overflow() {
     let mut bus_rx = hass.bus().subscribe();
     let st = Status::new(entries.clone(), "e-ovf");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "switch.lab_plug", "off").await;
 
     // Drain initial events.
@@ -1728,17 +1785,13 @@ async fn malformed_input_event_id_is_ignored_without_overflow() {
     ]));
 
     let ev_eid = ha_core::EntityId::parse("event.lab_plug_input").unwrap();
-    for _ in 0..200 {
-        if hass
-            .states()
+    wait_until(|| {
+        hass.states()
             .get(&ev_eid)
             .and_then(|s| s.attributes.get("event_type").cloned())
             == Some(json!("double_push"))
-        {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    })
+    .await;
 
     let mut clicks = Vec::new();
     while let Ok(ev) = bus_rx.try_recv() {
@@ -1754,32 +1807,25 @@ async fn malformed_input_event_id_is_ignored_without_overflow() {
 
     // Partial reload omitting `input:0` from status (while retaining it in config)
     // must NOT disable `shelly.click` bus events or the input event entity.
+    let count_before = fake.state.lock().get_status_count;
     fake.state.lock().status.remove("input:0");
     fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
-    tokio::time::advance(Duration::from_millis(50)).await;
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
-    }
+    fake.sync().await;
     tokio::time::advance(Duration::from_secs(61)).await;
-    for _ in 0..50 {
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().get_status_count > count_before).await;
+    fake.sync().await;
     while bus_rx.try_recv().is_ok() {}
 
     fake.push_notify_event(json!([
         {"component": "input:0", "id": 0, "event": "long_push"},
     ]));
-    for _ in 0..200 {
-        if hass
-            .states()
+    wait_until(|| {
+        hass.states()
             .get(&ev_eid)
             .and_then(|s| s.attributes.get("event_type").cloned())
             == Some(json!("long_push"))
-        {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    })
+    .await;
     let mut post_reload_clicks = Vec::new();
     while let Ok(ev) = bus_rx.try_recv() {
         if let EventKind::Custom { name, data } = &ev.kind
@@ -1831,15 +1877,13 @@ async fn pref_disable_polling_and_poll_rpc_error_isolation() {
 
         let st = Status::new(entries.clone(), "e-nopoll");
         let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-        hass.setups_done().await;
+        drive_io(hass.setups_done()).await;
         wait_state_eq(&hass, "switch.lab_plug", "off").await;
         let init_calls = fake.state.lock().get_status_count;
         assert_eq!(init_calls, 1);
 
         tokio::time::advance(Duration::from_secs(125)).await;
-        for _ in 0..20 {
-            tokio::task::yield_now().await;
-        }
+        settle_io().await;
         assert_eq!(
             fake.state.lock().get_status_count,
             init_calls,
@@ -1880,7 +1924,7 @@ async fn pref_disable_polling_and_poll_rpc_error_isolation() {
 
         let st = Status::new(entries.clone(), "e-pollerr");
         let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-        hass.setups_done().await;
+        drive_io(hass.setups_done()).await;
         wait_state_eq(&hass, "switch.lab_plug", "off").await;
         let rssi_eid = registry
             .entity_by_unique_id("sensor", DOMAIN, "AA11BB22CC44-wifi-rssi")
@@ -2028,7 +2072,7 @@ async fn pro_3em_emdata_and_energy_unit_conversion() {
 
     let st = Status::new(entries.clone(), "e-3em");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
 
     // total_act (2500 Wh -> 9.0 MJ)
     let total_row = registry
@@ -2112,7 +2156,7 @@ async fn config_changed_reloads_profile_over_open_socket() {
 
     let st = Status::new(entries.clone(), "e-cfgchg");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "light.left", "on").await;
     wait_state_eq(&hass, "switch.right", "off").await;
     assert!(
@@ -2148,18 +2192,13 @@ async fn config_changed_reloads_profile_over_open_socket() {
     fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
     // Let the session read the WS NotifyEvent frame and arm the 60 s reload cooldown.
     tokio::time::advance(Duration::from_millis(50)).await;
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
-    }
+    settle_io().await;
 
     // Emit a second config_changed 40 s later: HA's debouncer coalesces it into
     // the original 60 s window rather than resetting the deadline to t + 100 s.
     tokio::time::advance(Duration::from_secs(40)).await;
     fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
-    tokio::time::advance(Duration::from_millis(50)).await;
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
-    }
+    fake.sync().await;
 
     // Advancing 21 s more (61 s total from first event, only 21 s from second)
     // must trigger the coalesced reload.
@@ -2250,7 +2289,7 @@ async fn config_debug_redacts_password_and_targeted_delta_preserves_uptime() {
 
     let st = Status::new(entries.clone(), "e-delta");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "switch.lab_plug", "off").await;
 
     let uptime_id_str = registry
@@ -2305,7 +2344,7 @@ async fn status_cache_cumulative_bytes_limit_triggers_resync() {
 
     let st = Status::new(entries.clone(), "e-bytes");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "switch.lab_plug", "off").await;
     assert_eq!(fake.state.lock().ws_connect_count, 1);
 
@@ -2319,12 +2358,7 @@ async fn status_cache_cumulative_bytes_limit_triggers_resync() {
         tokio::task::yield_now().await;
     }
 
-    for _ in 0..300 {
-        if fake.state.lock().ws_connect_count >= 2 {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().ws_connect_count >= 2).await;
     assert!(
         fake.state.lock().ws_connect_count >= 2,
         "cumulative status byte overflow across multiple deltas must close session and resync"
@@ -2352,20 +2386,16 @@ async fn in_flight_rpc_respects_active_pong_deadline() {
 
     let st = Status::new(entries.clone(), "e-rpcpd");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "switch.lab_plug", "off").await;
 
     // Arm pong_deadline by advancing past WS_HEARTBEAT (55 s), then burn 6 s of the
     // 10 s pong window (4 s remaining).
     fake.reject_ws.store(true, Ordering::Release);
     tokio::time::advance(Duration::from_secs(56)).await;
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
-    }
+    settle_io().await;
     tokio::time::advance(Duration::from_secs(6)).await;
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
-    }
+    settle_io().await;
 
     // Dispatch an RPC command while only 4 s remain on the active pong deadline.
     // Even though DEVICE_IO_TIMEOUT is 10 s, the command and session must fail at
@@ -2386,9 +2416,7 @@ async fn in_flight_rpc_respects_active_pong_deadline() {
             )
             .await
     });
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
-    }
+    settle_io().await;
 
     tokio::time::advance(Duration::from_secs(5)).await;
     let cmd_res = cmd_task.await.unwrap();
@@ -2419,7 +2447,7 @@ async fn input_mode_change_removes_stale_event_registry_row() {
 
     let st = Status::new(entries.clone(), "e-inrm");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "switch.lab_plug", "off").await;
     assert!(
         registry
@@ -2434,10 +2462,7 @@ async fn input_mode_change_removes_stale_event_registry_row() {
         s.status["input:0"] = json!({"id": 0, "state": true});
     }
     fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
-    tokio::time::advance(Duration::from_millis(50)).await;
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
-    }
+    fake.sync().await;
     tokio::time::advance(Duration::from_secs(61)).await;
 
     wait_state_eq(&hass, "binary_sensor.lab_plug_input_0", "on").await;
@@ -2497,7 +2522,7 @@ async fn uptime_drift_tolerance_suppresses_jitter_and_tracks_reboot() {
 
     let st = Status::new(entries.clone(), "e-upjit");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "switch.lab_plug", "off").await;
 
     let uptime_id = registry
@@ -2613,7 +2638,7 @@ async fn slow_poll_reply_timeout_keeps_push_session_alive() {
 
     let st = Status::new(entries.clone(), "e-slowpoll");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "switch.lab_plug", "off").await;
     let rssi_eid = registry
         .entity_by_unique_id("sensor", DOMAIN, "AA11BB22CC44-wifi-rssi")
@@ -2626,22 +2651,10 @@ async fn slow_poll_reply_timeout_keeps_push_session_alive() {
     fake.state.lock().drop_get_status_reply = true;
     // Let the 55 s keepalive ping/pong complete deterministically before the 60 s poll.
     tokio::time::advance(Duration::from_secs(56)).await;
-    for _ in 0..100 {
-        if fake.state.lock().pong_sent_count >= 1 {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().pong_sent_count >= 1).await;
+    settle_io().await;
     tokio::time::advance(Duration::from_secs(5)).await;
-    for _ in 0..50 {
-        if fake.state.lock().last_dropped_poll_id.is_some() {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().last_dropped_poll_id.is_some()).await;
 
     // 15 s into the 45 s poll timeout, verify BOTH:
     // (a) a device control command (`switch.turn_on`) executes immediately
@@ -2649,16 +2662,18 @@ async fn slow_poll_reply_timeout_keeps_push_session_alive() {
     // (b) push updates still apply immediately while the poll waits to 45 s.
     tokio::time::advance(Duration::from_secs(15)).await;
     fake.take_rpcs();
-    hass.call_service(
-        "switch",
-        "turn_on",
-        json!({"entity_id": "switch.lab_plug"})
-            .as_object()
-            .unwrap()
-            .clone(),
-        None,
-        false,
-        None,
+    drive_io(
+        hass.call_service(
+            "switch",
+            "turn_on",
+            json!({"entity_id": "switch.lab_plug"})
+                .as_object()
+                .unwrap()
+                .clone(),
+            None,
+            false,
+            None,
+        ),
     )
     .await
     .expect("device control must complete immediately while a diagnostic poll is pending");
@@ -2698,27 +2713,15 @@ async fn slow_poll_reply_timeout_keeps_push_session_alive() {
     let count_after_timeout = fake.state.lock().get_status_count;
     let pongs_before = fake.state.lock().pong_sent_count;
     tokio::time::advance(Duration::from_secs(30)).await;
-    for _ in 0..100 {
-        if fake.state.lock().pong_sent_count > pongs_before {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
-    for _ in 0..30 {
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().pong_sent_count > pongs_before).await;
+    settle_io().await;
     assert_eq!(
         fake.state.lock().get_status_count,
         count_after_timeout,
         "next diagnostic poll must wait full 60 s after previous poll timed out"
     );
     tokio::time::advance(Duration::from_secs(31)).await;
-    for _ in 0..50 {
-        if fake.state.lock().get_status_count > count_after_timeout {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().get_status_count > count_after_timeout).await;
     assert!(
         fake.state.lock().get_status_count > count_after_timeout,
         "expected next diagnostic poll 60 s after timeout"
@@ -2746,29 +2749,23 @@ async fn peer_ping_clears_active_pong_deadline() {
 
     let st = Status::new(entries.clone(), "e-peeping");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "switch.lab_plug", "off").await;
     assert_eq!(fake.state.lock().ws_connect_count, 1);
 
     // Advance past WS_HEARTBEAT (55 s) so hars sends Ping and arms the 10 s pong_deadline.
     tokio::time::advance(Duration::from_secs(56)).await;
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
-    }
+    settle_io().await;
 
     // 5 s into the pong window, the peer sends its own Ping frame (proving liveness).
     tokio::time::advance(Duration::from_secs(5)).await;
     fake.send_peer_ping();
-    for _ in 0..30 {
-        tokio::task::yield_now().await;
-    }
+    settle_io().await;
 
     // Advance 10 s past the original pong deadline: session must still be healthy
     // and switch still available (no reconnect).
     tokio::time::advance(Duration::from_secs(10)).await;
-    for _ in 0..30 {
-        tokio::task::yield_now().await;
-    }
+    settle_io().await;
     assert_eq!(fake.state.lock().ws_connect_count, 1);
     assert_eq!(
         hass.states()
@@ -2810,7 +2807,7 @@ async fn interleaved_poll_reply_before_push_does_not_overwrite_newer_state() {
 
     let st = Status::new(entries.clone(), "e-intpoll");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "switch.lab_plug", "off").await;
     let rssi_eid = registry
         .entity_by_unique_id("sensor", DOMAIN, "AA11BB22CC44-wifi-rssi")
@@ -2822,12 +2819,7 @@ async fn interleaved_poll_reply_before_push_does_not_overwrite_newer_state() {
     // Hold the diagnostic poll reply so it is in flight when Switch.Set runs.
     fake.state.lock().drop_get_status_reply = true;
     tokio::time::advance(Duration::from_secs(60)).await;
-    for _ in 0..50 {
-        if fake.state.lock().last_dropped_poll_id.is_some() {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().last_dropped_poll_id.is_some()).await;
     let poll_id = fake
         .state
         .lock()
@@ -2861,16 +2853,18 @@ async fn interleaved_poll_reply_before_push_does_not_overwrite_newer_state() {
         s.pre_switch_set_frames = vec![poll_reply, newer_push];
     }
 
-    hass.call_service(
-        "switch",
-        "turn_on",
-        json!({"entity_id": "switch.lab_plug"})
-            .as_object()
-            .unwrap()
-            .clone(),
-        None,
-        false,
-        None,
+    drive_io(
+        hass.call_service(
+            "switch",
+            "turn_on",
+            json!({"entity_id": "switch.lab_plug"})
+                .as_object()
+                .unwrap()
+                .clone(),
+            None,
+            false,
+            None,
+        ),
     )
     .await
     .unwrap();
@@ -2926,7 +2920,7 @@ async fn late_poll_reply_during_foreground_command_is_rejected_after_deadline() 
 
     let st = Status::new(entries.clone(), "e-latepoll");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "switch.lab_plug", "off").await;
     let rssi_eid = registry
         .entity_by_unique_id("sensor", DOMAIN, "AA11BB22CC44-wifi-rssi")
@@ -2939,22 +2933,10 @@ async fn late_poll_reply_during_foreground_command_is_rejected_after_deadline() 
     // Let the 55 s keepalive ping/pong complete first so pong_deadline is clear.
     fake.state.lock().drop_get_status_reply = true;
     tokio::time::advance(Duration::from_secs(56)).await;
-    for _ in 0..100 {
-        if fake.state.lock().pong_sent_count >= 1 {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().pong_sent_count >= 1).await;
+    settle_io().await;
     tokio::time::advance(Duration::from_secs(4)).await;
-    for _ in 0..50 {
-        if fake.state.lock().last_dropped_poll_id.is_some() {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().last_dropped_poll_id.is_some()).await;
     let poll_id = fake
         .state
         .lock()
@@ -3008,12 +2990,7 @@ async fn late_poll_reply_during_foreground_command_is_rejected_after_deadline() 
 
     // Wait until the fake device has received Switch.Set and started its 3 s delay
     // before advancing the paused clock so the timing is deterministic.
-    for _ in 0..100 {
-        if fake.state.lock().delay_switch_set.is_none() {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().delay_switch_set.is_none()).await;
 
     // Advance 1.5 s past the 45 s poll deadline (t=105.5 s) while Switch.Set is still awaiting:
     // the poll deadline must fire DURING the foreground call and mark rssi unavailable.
@@ -3024,13 +3001,11 @@ async fn late_poll_reply_during_foreground_command_is_rejected_after_deadline() 
     // Switch.Set must succeed, the late poll reply must be rejected (rssi stays unavailable),
     // and the WebSocket session stays alive.
     tokio::time::advance(Duration::from_secs(2)).await;
-    cmd_task
+    drive_io(cmd_task)
         .await
         .unwrap()
         .expect("foreground Switch.Set must still succeed");
-    for _ in 0..30 {
-        tokio::task::yield_now().await;
-    }
+    settle_io().await;
     assert_eq!(
         hass.states()
             .get(&ha_core::EntityId::parse(&rssi_eid).unwrap())
@@ -3091,7 +3066,7 @@ async fn cover_poll_timeout_keeps_session_and_unrelated_entities_alive() {
 
     let st = Status::new(entries.clone(), "e-covto");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "cover.blinds", "opening").await;
     wait_state_eq(&hass, "binary_sensor.blinds_input_0", "on").await;
     assert_eq!(fake.state.lock().ws_connect_count, 1);
@@ -3099,18 +3074,14 @@ async fn cover_poll_timeout_keeps_session_and_unrelated_entities_alive() {
     // Step 1: Advance to the 1 s cover poll tick and verify the FIRST
     // Cover.GetStatus request actually reached the fake device.
     tokio::time::advance(Duration::from_secs(1)).await;
-    for _ in 0..50 {
-        if fake
-            .state
+    wait_until(|| {
+        fake.state
             .lock()
             .received_rpcs
             .iter()
             .any(|r| r["method"] == "Cover.GetStatus")
-        {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    })
+    .await;
     let first_rpcs = fake.take_rpcs();
     assert!(
         first_rpcs.iter().any(|r| r["method"] == "Cover.GetStatus"),
@@ -3120,9 +3091,7 @@ async fn cover_poll_timeout_keeps_session_and_unrelated_entities_alive() {
     // Step 2: Advance 10 s to the Cover.GetStatus timeout deadline and let
     // run_session expire it; no second poll may fire before the 1 s cooldown.
     tokio::time::advance(Duration::from_secs(10)).await;
-    for _ in 0..50 {
-        tokio::task::yield_now().await;
-    }
+    settle_io().await;
     assert!(
         fake.take_rpcs().is_empty(),
         "next Cover.GetStatus must wait 1 s after timeout (matching HA cover polling)"
@@ -3132,18 +3101,14 @@ async fn cover_poll_timeout_keeps_session_and_unrelated_entities_alive() {
     // Cover.GetStatus on the SAME socket, proving the first poll timed out and
     // cover polling resumed cleanly without disconnecting.
     tokio::time::advance(Duration::from_secs(1)).await;
-    for _ in 0..50 {
-        if fake
-            .state
+    wait_until(|| {
+        fake.state
             .lock()
             .received_rpcs
             .iter()
             .any(|r| r["method"] == "Cover.GetStatus")
-        {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    })
+    .await;
     let second_rpcs = fake.take_rpcs();
     assert!(
         second_rpcs.iter().any(|r| r["method"] == "Cover.GetStatus"),
@@ -3221,23 +3186,19 @@ async fn cover_stop_command_runs_while_cover_poll_is_pending() {
 
     let st = Status::new(entries.clone(), "e-covstop");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "cover.blinds", "opening").await;
 
     // Trigger Cover.GetStatus and leave its reply withheld.
     tokio::time::advance(Duration::from_secs(1)).await;
-    for _ in 0..50 {
-        if fake
-            .state
+    wait_until(|| {
+        fake.state
             .lock()
             .received_rpcs
             .iter()
             .any(|r| r["method"] == "Cover.GetStatus")
-        {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    })
+    .await;
     let poll_rpcs = fake.take_rpcs();
     assert!(
         poll_rpcs.iter().any(|r| r["method"] == "Cover.GetStatus"),
@@ -3252,16 +3213,18 @@ async fn cover_stop_command_runs_while_cover_poll_is_pending() {
     // Issue cover.stop_cover immediately while Cover.GetStatus is still pending:
     // it must reach the device and succeed right away without waiting 10 s.
     let before_stop = tokio::time::Instant::now();
-    hass.call_service(
-        "cover",
-        "stop_cover",
-        json!({"entity_id": "cover.blinds"})
-            .as_object()
-            .unwrap()
-            .clone(),
-        None,
-        false,
-        None,
+    drive_io(
+        hass.call_service(
+            "cover",
+            "stop_cover",
+            json!({"entity_id": "cover.blinds"})
+                .as_object()
+                .unwrap()
+                .clone(),
+            None,
+            false,
+            None,
+        ),
     )
     .await
     .expect("cover.stop_cover must not block behind a pending Cover.GetStatus");
@@ -3297,9 +3260,7 @@ async fn cover_stop_command_runs_while_cover_poll_is_pending() {
         .to_string(),
     );
     tokio::time::advance(Duration::from_secs(2)).await;
-    for _ in 0..50 {
-        tokio::task::yield_now().await;
-    }
+    settle_io().await;
     assert_eq!(
         hass.states()
             .get(&ha_core::EntityId::parse("cover.blinds").unwrap())
@@ -3336,7 +3297,7 @@ async fn foreground_rpc_401_retry_preserves_original_timeout() {
 
     let st = Status::new(entries.clone(), "e-fg401");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "switch.lab_plug", "off").await;
 
     // Delay the first Switch.Set reply by 7 s, answer it with a 401 challenge,
@@ -3369,34 +3330,26 @@ async fn foreground_rpc_401_retry_preserves_original_timeout() {
 
     // Wait for the initial Switch.Set request to reach the fake device before
     // advancing time so the 10 s deadline starts at t=0.
-    for _ in 0..50 {
-        if fake
-            .state
+    wait_until(|| {
+        fake.state
             .lock()
             .received_rpcs
             .iter()
             .any(|r| r["method"] == "Switch.Set")
-        {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    })
+    .await;
     assert_eq!(fake.take_rpcs().len(), 1, "expected initial Switch.Set");
 
     // Advance 7.5 s so the 401 challenge arrives and triggers the retry.
     tokio::time::advance(Duration::from_millis(7500)).await;
-    for _ in 0..50 {
-        if fake
-            .state
+    wait_until(|| {
+        fake.state
             .lock()
             .received_rpcs
             .iter()
             .any(|r| r["method"] == "Switch.Set")
-        {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    })
+    .await;
     assert_eq!(
         fake.take_rpcs().len(),
         1,
@@ -3454,7 +3407,7 @@ async fn poll_401_retry_preserves_original_45s_deadline() {
 
     let st = Status::new(entries.clone(), "e-401dl");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "switch.lab_plug", "off").await;
     let rssi_eid = registry
         .entity_by_unique_id("sensor", DOMAIN, "AA11BB22CC44-wifi-rssi")
@@ -3467,22 +3420,10 @@ async fn poll_401_retry_preserves_original_45s_deadline() {
     // Let the 55 s keepalive ping/pong complete first so pong_deadline is clear.
     fake.state.lock().drop_get_status_reply = true;
     tokio::time::advance(Duration::from_secs(56)).await;
-    for _ in 0..100 {
-        if fake.state.lock().pong_sent_count >= 1 {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().pong_sent_count >= 1).await;
+    settle_io().await;
     tokio::time::advance(Duration::from_secs(4)).await;
-    for _ in 0..50 {
-        if fake.state.lock().last_dropped_poll_id.is_some() {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().last_dropped_poll_id.is_some()).await;
     let poll_id = fake
         .state
         .lock()
@@ -3511,12 +3452,7 @@ async fn poll_401_retry_preserves_original_45s_deadline() {
         })
         .to_string(),
     );
-    for _ in 0..100 {
-        if fake.state.lock().get_status_count > count_before_retry {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().get_status_count > count_before_retry).await;
     assert!(
         fake.state.lock().get_status_count > count_before_retry,
         "expected retried Shelly.GetStatus after 401 challenge"
@@ -3580,7 +3516,7 @@ async fn startup_preserves_imported_virtual_sensor_while_removing_retired_static
 
     let st = Status::new(entries.clone(), "e-virt");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "switch.lab_plug", "off").await;
 
     let virtual_row = registry
@@ -3643,7 +3579,7 @@ async fn delayed_cover_poll_during_foreground_rpc_does_not_overwrite_stop_and_re
 
     let st = Status::new(entries.clone(), "e-covrev");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "cover.blinds", "open").await;
     let restart_btn_id = registry
         .entity_by_unique_id("button", DOMAIN, "AA11BB22CC88-reboot")
@@ -3661,12 +3597,7 @@ async fn delayed_cover_poll_during_foreground_rpc_does_not_overwrite_stop_and_re
     );
     fake.push_notify_status(opening);
     wait_state_eq(&hass, "cover.blinds", "opening").await;
-    for _ in 0..50 {
-        if fake.state.lock().last_dropped_cover_poll_id.is_some() {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().last_dropped_cover_poll_id.is_some()).await;
     let old_poll_id = fake
         .state
         .lock()
@@ -3710,16 +3641,18 @@ async fn delayed_cover_poll_during_foreground_rpc_does_not_overwrite_stop_and_re
         s.pre_switch_set_frames = vec![f_stopped, f_closing, f_stale_poll];
     }
 
-    hass.call_service(
-        "button",
-        "press",
-        json!({"entity_id": restart_btn_id})
-            .as_object()
-            .unwrap()
-            .clone(),
-        None,
-        false,
-        None,
+    drive_io(
+        hass.call_service(
+            "button",
+            "press",
+            json!({"entity_id": restart_btn_id})
+                .as_object()
+                .unwrap()
+                .clone(),
+            None,
+            false,
+            None,
+        ),
     )
     .await
     .unwrap();
@@ -3835,7 +3768,7 @@ async fn incomplete_status_snapshot_preserves_imported_entities() {
 
     let st = Status::new(entries.clone(), "e-incomp");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     // With both switch:0 and switch:1 present in `config`, switch:0 stays on its
     // multi-channel sub-device (`switch.lab_plug_output_0`).
     wait_state_eq(&hass, "switch.lab_plug_output_0", "off").await;
@@ -3852,16 +3785,18 @@ async fn incomplete_status_snapshot_preserves_imported_entities() {
 
     // While unavailable on cold start, light commands must not send RPCs.
     fake.take_rpcs();
-    hass.call_service(
-        "light",
-        "turn_on",
-        json!({"entity_id": configured_light.entity_id})
-            .as_object()
-            .unwrap()
-            .clone(),
-        None,
-        false,
-        None,
+    drive_io(
+        hass.call_service(
+            "light",
+            "turn_on",
+            json!({"entity_id": configured_light.entity_id})
+                .as_object()
+                .unwrap()
+                .clone(),
+            None,
+            false,
+            None,
+        ),
     )
     .await
     .unwrap();
@@ -3877,9 +3812,7 @@ async fn incomplete_status_snapshot_preserves_imported_entities() {
     let mut telemetry_only = Map::new();
     telemetry_only.insert("switch:1".into(), json!({"apower": 42.0}));
     fake.push_notify_status(telemetry_only);
-    for _ in 0..40 {
-        tokio::task::yield_now().await;
-    }
+    fake.sync().await;
     assert_eq!(
         hass.states()
             .get(&ha_core::EntityId::parse(&configured_light.entity_id).unwrap())
@@ -3897,16 +3830,18 @@ async fn incomplete_status_snapshot_preserves_imported_entities() {
     wait_state_eq(&hass, &configured_light.entity_id, "on").await;
 
     fake.take_rpcs();
-    hass.call_service(
-        "light",
-        "turn_off",
-        json!({"entity_id": configured_light.entity_id})
-            .as_object()
-            .unwrap()
-            .clone(),
-        None,
-        false,
-        None,
+    drive_io(
+        hass.call_service(
+            "light",
+            "turn_off",
+            json!({"entity_id": configured_light.entity_id})
+                .as_object()
+                .unwrap()
+                .clone(),
+            None,
+            false,
+            None,
+        ),
     )
     .await
     .unwrap();
@@ -3927,14 +3862,9 @@ async fn incomplete_status_snapshot_preserves_imported_entities() {
         std::mem::take(&mut s.status)
     };
     fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
-    tokio::time::advance(Duration::from_millis(50)).await;
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
-    }
+    fake.sync().await;
     tokio::time::advance(Duration::from_secs(61)).await;
-    for _ in 0..50 {
-        tokio::task::yield_now().await;
-    }
+    settle_io().await;
 
     assert!(
         registry
@@ -3999,7 +3929,7 @@ async fn cover_movement_during_foreground_rpc_polls_immediately() {
 
     let st = Status::new(entries.clone(), "e-covfg");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "cover.blinds", "open").await;
     let restart_btn_id = registry
         .entity_by_unique_id("button", DOMAIN, "AA11BB22CC99-reboot")
@@ -4025,18 +3955,14 @@ async fn cover_movement_during_foreground_rpc_polls_immediately() {
             )
             .await
     });
-    for _ in 0..50 {
-        if fake
-            .state
+    wait_until(|| {
+        fake.state
             .lock()
             .received_rpcs
             .iter()
             .any(|r| r["method"] == "Shelly.Reboot")
-        {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    })
+    .await;
     fake.take_rpcs();
     assert!(!cmd_task.is_finished(), "Shelly.Reboot should be held");
 
@@ -4049,18 +3975,14 @@ async fn cover_movement_during_foreground_rpc_polls_immediately() {
     );
     fake.push_notify_status(opening);
     wait_state_eq(&hass, "cover.blinds", "opening").await;
-    for _ in 0..50 {
-        if fake
-            .state
+    wait_until(|| {
+        fake.state
             .lock()
             .received_rpcs
             .iter()
             .any(|r| r["method"] == "Cover.GetStatus")
-        {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    })
+    .await;
     assert!(
         fake.take_rpcs()
             .iter()
@@ -4088,18 +4010,14 @@ async fn cover_movement_during_foreground_rpc_polls_immediately() {
     );
     fake.push_notify_status(closing);
     wait_state_eq(&hass, "cover.blinds", "closing").await;
-    for _ in 0..50 {
-        if fake
-            .state
+    wait_until(|| {
+        fake.state
             .lock()
             .received_rpcs
             .iter()
             .any(|r| r["method"] == "Cover.GetStatus")
-        {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    })
+    .await;
     assert!(
         fake.take_rpcs()
             .iter()
@@ -4110,7 +4028,7 @@ async fn cover_movement_during_foreground_rpc_polls_immediately() {
 
     // Now let the held Shelly.Reboot finish cleanly.
     tokio::time::advance(Duration::from_secs(6)).await;
-    cmd_task.await.unwrap().unwrap();
+    drive_io(cmd_task).await.unwrap().unwrap();
     assert_eq!(fake.state.lock().ws_connect_count, 1);
 
     task.abort();
@@ -4160,7 +4078,7 @@ async fn reload_rejects_mismatched_mac_and_partial_em_preserves_emdata() {
 
     let st = Status::new(entries.clone(), "e-emrel");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     let total_energy = registry
         .entity_by_unique_id("sensor", DOMAIN, "AA11BB22DD01-emdata:0-total_act")
         .expect("emdata:0 total_act sensor should be registered");
@@ -4170,16 +4088,13 @@ async fn reload_rejects_mismatched_mac_and_partial_em_preserves_emdata() {
     // is temporarily omitted from status. Both the `emdata:0` registry row AND
     // its live sensor subscription must survive so a subsequent NotifyStatus
     // push updates the exact same entity ID.
+    let count_before = fake.state.lock().get_status_count;
     fake.state.lock().status.remove("emdata:0");
     fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
-    tokio::time::advance(Duration::from_millis(50)).await;
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
-    }
+    fake.sync().await;
     tokio::time::advance(Duration::from_secs(61)).await;
-    for _ in 0..50 {
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().get_status_count > count_before).await;
+    fake.sync().await;
     assert!(
         registry
             .entity_by_unique_id("sensor", DOMAIN, "AA11BB22DD01-emdata:0-total_act")
@@ -4203,10 +4118,7 @@ async fn reload_rejects_mismatched_mac_and_partial_em_preserves_emdata() {
         s.status["emdata:0"]["total_act"] = json!(8200.0);
     }
     fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
-    tokio::time::advance(Duration::from_millis(50)).await;
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
-    }
+    fake.sync().await;
     tokio::time::advance(Duration::from_secs(61)).await;
     wait_state_eq(&hass, &total_energy.entity_id, "8.2").await;
     assert!(
@@ -4227,14 +4139,9 @@ async fn reload_rejects_mismatched_mac_and_partial_em_preserves_emdata() {
     // without creating entities under the wrong MAC or deleting valid rows.
     fake.state.lock().info["mac"] = json!("DEADBEEF0001");
     fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
-    tokio::time::advance(Duration::from_millis(50)).await;
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
-    }
+    fake.sync().await;
     tokio::time::advance(Duration::from_secs(61)).await;
-    for _ in 0..50 {
-        tokio::task::yield_now().await;
-    }
+    settle_io().await;
     assert!(
         registry
             .entity_by_unique_id("sensor", DOMAIN, "DEADBEEF0001-em:0-total_act_power")
@@ -4294,7 +4201,7 @@ async fn direct_cover_reversal_during_cooldown_polls_immediately_without_duplica
 
     let st = Status::new(entries.clone(), "e-dirrev");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "cover.blinds", "open").await;
 
     // 1. Transition open -> opening: first Cover.GetStatus fires immediately and
@@ -4306,18 +4213,14 @@ async fn direct_cover_reversal_during_cooldown_polls_immediately_without_duplica
     );
     fake.push_notify_status(opening);
     wait_state_eq(&hass, "cover.blinds", "opening").await;
-    for _ in 0..50 {
-        if fake
-            .state
+    wait_until(|| {
+        fake.state
             .lock()
             .received_rpcs
             .iter()
             .any(|r| r["method"] == "Cover.GetStatus")
-        {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    })
+    .await;
     assert_eq!(fake.take_rpcs().len(), 1, "expected first opening poll");
 
     // 2. 100 ms into the 1 s cooldown, reverse DIRECTLY opening -> closing (no
@@ -4332,18 +4235,14 @@ async fn direct_cover_reversal_during_cooldown_polls_immediately_without_duplica
     );
     fake.push_notify_status(closing);
     wait_state_eq(&hass, "cover.blinds", "closing").await;
-    for _ in 0..50 {
-        if fake
-            .state
+    wait_until(|| {
+        fake.state
             .lock()
             .received_rpcs
             .iter()
             .any(|r| r["method"] == "Cover.GetStatus")
-        {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    })
+    .await;
     let rev_rpcs = fake.take_rpcs();
     assert_eq!(
         rev_rpcs.len(),
@@ -4359,9 +4258,7 @@ async fn direct_cover_reversal_during_cooldown_polls_immediately_without_duplica
     // 3. During the next 500 ms cooldown after the closing reply, NO duplicate
     // Cover.GetStatus may fire.
     tokio::time::advance(Duration::from_millis(500)).await;
-    for _ in 0..30 {
-        tokio::task::yield_now().await;
-    }
+    settle_io().await;
     assert!(
         fake.take_rpcs().is_empty(),
         "no duplicate Cover.GetStatus should fire during the 1 s cooldown after reversal reply"
@@ -4387,24 +4284,16 @@ async fn command_queued_during_slow_reload_expires_and_is_not_dispatched_late() 
 
     let st = Status::new(entries.clone(), "e-relcmd");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "switch.lab_plug", "off").await;
 
     // Schedule a config_changed reload whose Shelly.GetConfig reply stalls 12 s
     // (longer than the 10 s command admission deadline).
     fake.state.lock().delay_get_config = Some(Duration::from_secs(12));
     fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
-    tokio::time::advance(Duration::from_millis(50)).await;
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
-    }
+    fake.sync().await;
     tokio::time::advance(Duration::from_secs(61)).await;
-    for _ in 0..100 {
-        if fake.state.lock().delay_get_config.is_none() {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().delay_get_config.is_none()).await;
     assert!(
         fake.state.lock().delay_get_config.is_none(),
         "reload_snapshot must be actively blocked awaiting the delayed Shelly.GetConfig"
@@ -4430,9 +4319,7 @@ async fn command_queued_during_slow_reload_expires_and_is_not_dispatched_late() 
             )
             .await
     });
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
-    }
+    settle_io().await;
     assert!(
         !cmd_task.is_finished(),
         "command should be waiting behind reload_snapshot"
@@ -4454,9 +4341,7 @@ async fn command_queued_during_slow_reload_expires_and_is_not_dispatched_late() 
     // Advance 3 s more so reload_snapshot completes: expired Switch.Set MUST NOT
     // be dispatched late to the device.
     tokio::time::advance(Duration::from_secs(3)).await;
-    for _ in 0..50 {
-        tokio::task::yield_now().await;
-    }
+    settle_io().await;
     let late_rpcs = fake.take_rpcs();
     assert!(
         !late_rpcs.iter().any(|r| r["method"] == "Switch.Set"),
@@ -4523,7 +4408,7 @@ async fn diagnostic_poll_cover_direction_change_reconciles_without_duplicate() {
 
     let st = Status::new(entries.clone(), "e-diagcov");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "cover.blinds", "open").await;
     let rssi_eid = registry
         .entity_by_unique_id("sensor", DOMAIN, "AA11BB22DD03-wifi-rssi")
@@ -4534,12 +4419,7 @@ async fn diagnostic_poll_cover_direction_change_reconciles_without_duplicate() {
 
     // Advance past 55 s ping/pong, then to t=59.5 s (0.5 s before the 60 s diagnostic poll).
     tokio::time::advance(Duration::from_secs(56)).await;
-    for _ in 0..100 {
-        if fake.state.lock().pong_sent_count >= 1 {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().pong_sent_count >= 1).await;
     tokio::time::advance(Duration::from_millis(3500)).await;
 
     // Start cover opening at t=59.5 s -> immediate Cover.GetStatus completes,
@@ -4551,18 +4431,14 @@ async fn diagnostic_poll_cover_direction_change_reconciles_without_duplicate() {
     );
     fake.push_notify_status(opening);
     wait_state_eq(&hass, "cover.blinds", "opening").await;
-    for _ in 0..50 {
-        if fake
-            .state
+    wait_until(|| {
+        fake.state
             .lock()
             .received_rpcs
             .iter()
             .any(|r| r["method"] == "Cover.GetStatus")
-        {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    })
+    .await;
     assert_eq!(fake.take_rpcs().len(), 1);
 
     // Prepare the 60 s diagnostic Shelly.GetStatus reply to report cover:0 as
@@ -4578,18 +4454,14 @@ async fn diagnostic_poll_cover_direction_change_reconciles_without_duplicate() {
 
     // Reconciliation must trigger exactly ONE Cover.GetStatus for `closing`,
     // and NO duplicate immediate Cover.GetStatus during the next 500 ms cooldown.
-    for _ in 0..50 {
-        if fake
-            .state
+    wait_until(|| {
+        fake.state
             .lock()
             .received_rpcs
             .iter()
             .any(|r| r["method"] == "Cover.GetStatus")
-        {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    })
+    .await;
     let diag_rpcs = fake.take_rpcs();
     assert_eq!(
         diag_rpcs.len(),
@@ -4597,9 +4469,7 @@ async fn diagnostic_poll_cover_direction_change_reconciles_without_duplicate() {
         "diagnostic poll direction change must schedule exactly one Cover.GetStatus, got {diag_rpcs:?}"
     );
     tokio::time::advance(Duration::from_millis(500)).await;
-    for _ in 0..30 {
-        tokio::task::yield_now().await;
-    }
+    settle_io().await;
     assert!(
         fake.take_rpcs().is_empty(),
         "no duplicate Cover.GetStatus may fire immediately after the reconciled closing poll"
@@ -4616,21 +4486,14 @@ async fn diagnostic_poll_cover_direction_change_reconciles_without_duplicate() {
     }
     // Let the next 55 s keepalive pong complete, then trigger the 60 s diagnostic poll.
     tokio::time::advance(Duration::from_secs(55)).await;
-    for _ in 0..100 {
-        if fake.state.lock().pong_sent_count >= 2 {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().pong_sent_count >= 2).await;
     fake.take_rpcs();
     tokio::time::advance(Duration::from_secs(6)).await;
     wait_state_eq(&hass, &rssi_eid, "-62").await;
     wait_state_eq(&hass, "cover.blinds", "closed").await;
     fake.take_rpcs();
     tokio::time::advance(Duration::from_secs(2)).await;
-    for _ in 0..30 {
-        tokio::task::yield_now().await;
-    }
+    settle_io().await;
     assert!(
         fake.take_rpcs().is_empty(),
         "cover polling must stop once diagnostic poll reports closed"
@@ -4645,28 +4508,19 @@ async fn diagnostic_poll_cover_direction_change_reconciles_without_duplicate() {
         s.status["wifi"]["rssi"] = json!(-63);
     }
     tokio::time::advance(Duration::from_secs(53)).await;
-    for _ in 0..100 {
-        if fake.state.lock().pong_sent_count >= 3 {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().pong_sent_count >= 3).await;
     fake.take_rpcs();
     tokio::time::advance(Duration::from_secs(6)).await;
     wait_state_eq(&hass, &rssi_eid, "-63").await;
     wait_state_eq(&hass, "cover.blinds", "opening").await;
-    for _ in 0..50 {
-        if fake
-            .state
+    wait_until(|| {
+        fake.state
             .lock()
             .received_rpcs
             .iter()
             .any(|r| r["method"] == "Cover.GetStatus")
-        {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    })
+    .await;
     assert!(
         fake.take_rpcs()
             .iter()
@@ -4696,7 +4550,7 @@ async fn live_wakeup_period_on_startup_is_rejected_with_setup_error() {
 
     let st = Status::new(entries.clone(), "e-livewake");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
 
     assert_eq!(
         entries.runtime("e-livewake").map(|r| r.state),
@@ -4731,7 +4585,7 @@ async fn partial_reload_omitting_relay_marks_active_overtemp_unavailable() {
 
     let st = Status::new(entries.clone(), "e-ovtemp");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     let overtemp_eid = registry
         .entity_by_unique_id("binary_sensor", DOMAIN, "AA11BB22CC44-switch:0-overtemp")
         .expect("overtemp binary sensor should be registered")
@@ -4746,10 +4600,7 @@ async fn partial_reload_omitting_relay_marks_active_overtemp_unavailable() {
     // with live service handlers for subsequent pushes.
     fake.state.lock().status.remove("switch:0");
     fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
-    tokio::time::advance(Duration::from_millis(50)).await;
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
-    }
+    fake.sync().await;
     tokio::time::advance(Duration::from_secs(61)).await;
     wait_state_eq(&hass, &overtemp_eid, "unavailable").await;
     wait_state_eq(&hass, "switch.lab_plug", "unavailable").await;
@@ -4757,29 +4608,33 @@ async fn partial_reload_omitting_relay_marks_active_overtemp_unavailable() {
     // While switch.lab_plug is unavailable, service calls (including toggle and
     // turn_on) must skip the unavailable entity and send NO Switch.Set RPC.
     fake.take_rpcs();
-    hass.call_service(
-        "switch",
-        "toggle",
-        json!({"entity_id": "switch.lab_plug"})
-            .as_object()
-            .unwrap()
-            .clone(),
-        None,
-        false,
-        None,
+    drive_io(
+        hass.call_service(
+            "switch",
+            "toggle",
+            json!({"entity_id": "switch.lab_plug"})
+                .as_object()
+                .unwrap()
+                .clone(),
+            None,
+            false,
+            None,
+        ),
     )
     .await
     .unwrap();
-    hass.call_service(
-        "switch",
-        "turn_on",
-        json!({"entity_id": "switch.lab_plug"})
-            .as_object()
-            .unwrap()
-            .clone(),
-        None,
-        false,
-        None,
+    drive_io(
+        hass.call_service(
+            "switch",
+            "turn_on",
+            json!({"entity_id": "switch.lab_plug"})
+                .as_object()
+                .unwrap()
+                .clone(),
+            None,
+            false,
+            None,
+        ),
     )
     .await
     .unwrap();
@@ -4793,9 +4648,7 @@ async fn partial_reload_omitting_relay_marks_active_overtemp_unavailable() {
     let mut power_only = Map::new();
     power_only.insert("switch:0".into(), json!({"apower": 25.0}));
     fake.push_notify_status(power_only);
-    for _ in 0..40 {
-        tokio::task::yield_now().await;
-    }
+    fake.sync().await;
     assert_eq!(
         hass.states()
             .get(&ha_core::EntityId::parse("switch.lab_plug").unwrap())
@@ -4817,16 +4670,18 @@ async fn partial_reload_omitting_relay_marks_active_overtemp_unavailable() {
     wait_state_eq(&hass, "switch.lab_plug", "on").await;
 
     fake.take_rpcs();
-    hass.call_service(
-        "switch",
-        "turn_off",
-        json!({"entity_id": "switch.lab_plug"})
-            .as_object()
-            .unwrap()
-            .clone(),
-        None,
-        false,
-        None,
+    drive_io(
+        hass.call_service(
+            "switch",
+            "turn_off",
+            json!({"entity_id": "switch.lab_plug"})
+                .as_object()
+                .unwrap()
+                .clone(),
+            None,
+            false,
+            None,
+        ),
     )
     .await
     .expect("preserved switch service handler must work after partial reload recovery");
@@ -4895,7 +4750,7 @@ async fn delayed_diagnostic_poll_does_not_roll_back_newer_cover_state() {
 
     let st = Status::new(entries.clone(), "e-diagst");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "cover.blinds", "opening").await;
     let rssi_eid = registry
         .entity_by_unique_id("sensor", DOMAIN, "AA11BB22DD04-wifi-rssi")
@@ -4907,19 +4762,9 @@ async fn delayed_diagnostic_poll_does_not_roll_back_newer_cover_state() {
     // Hold the 60 s diagnostic Shelly.GetStatus poll reply while cover:0 is opening.
     fake.state.lock().drop_get_status_reply = true;
     tokio::time::advance(Duration::from_secs(56)).await;
-    for _ in 0..100 {
-        if fake.state.lock().pong_sent_count >= 1 {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().pong_sent_count >= 1).await;
     tokio::time::advance(Duration::from_secs(4)).await;
-    for _ in 0..50 {
-        if fake.state.lock().last_dropped_poll_id.is_some() {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().last_dropped_poll_id.is_some()).await;
     let poll_id = fake
         .state
         .lock()
@@ -4955,9 +4800,7 @@ async fn delayed_diagnostic_poll_does_not_roll_back_newer_cover_state() {
     wait_state_eq(&hass, &rssi_eid, "-64").await;
 
     tokio::time::advance(Duration::from_secs(2)).await;
-    for _ in 0..30 {
-        tokio::task::yield_now().await;
-    }
+    settle_io().await;
     assert_eq!(
         hass.states()
             .get(&ha_core::EntityId::parse("cover.blinds").unwrap())
@@ -5019,7 +4862,7 @@ async fn partial_reload_on_two_channel_device_preserves_sub_device_associations(
 
     let st = Status::new(entries.clone(), "e-2chrel");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
 
     let sw0_before = registry
         .entity_by_unique_id("switch", DOMAIN, "AA11BB22DD05-switch:0")
@@ -5037,10 +4880,7 @@ async fn partial_reload_on_two_channel_device_preserves_sub_device_associations(
     // Partial reload omits `switch:1` from status while retaining both channels in config.
     fake.state.lock().status.remove("switch:1");
     fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
-    tokio::time::advance(Duration::from_millis(50)).await;
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
-    }
+    fake.sync().await;
     tokio::time::advance(Duration::from_secs(61)).await;
     wait_state_eq(&hass, &sw1_before.entity_id, "unavailable").await;
 
@@ -5139,7 +4979,7 @@ async fn overlapping_cover_and_diagnostic_polls_respect_request_order_and_error_
 
     let st = Status::new(entries.clone(), "e-ovlp");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "cover.blinds", "open").await;
     let rssi_eid = registry
         .entity_by_unique_id("sensor", DOMAIN, "AA11BB22DD06-wifi-rssi")
@@ -5150,12 +4990,7 @@ async fn overlapping_cover_and_diagnostic_polls_respect_request_order_and_error_
 
     // Advance past 55 s ping/pong to t=59 s.
     tokio::time::advance(Duration::from_secs(56)).await;
-    for _ in 0..100 {
-        if fake.state.lock().pong_sent_count >= 1 {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().pong_sent_count >= 1).await;
     tokio::time::advance(Duration::from_secs(3)).await;
 
     // Part A: Start opening at t=59 s with Cover.GetStatus reply withheld (older id).
@@ -5170,12 +5005,7 @@ async fn overlapping_cover_and_diagnostic_polls_respect_request_order_and_error_
     );
     fake.push_notify_status(opening);
     wait_state_eq(&hass, "cover.blinds", "opening").await;
-    for _ in 0..50 {
-        if fake.state.lock().last_dropped_cover_poll_id.is_some() {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().last_dropped_cover_poll_id.is_some()).await;
     let old_cover_poll_id = fake.state.lock().last_dropped_cover_poll_id.unwrap();
 
     {
@@ -5205,9 +5035,7 @@ async fn overlapping_cover_and_diagnostic_polls_respect_request_order_and_error_
         })
         .to_string(),
     );
-    for _ in 0..40 {
-        tokio::task::yield_now().await;
-    }
+    fake.sync().await;
     assert_eq!(
         hass.states()
             .get(&ha_core::EntityId::parse("cover.blinds").unwrap())
@@ -5226,19 +5054,9 @@ async fn overlapping_cover_and_diagnostic_polls_respect_request_order_and_error_
     fake.state.lock().last_dropped_poll_id = None;
     fake.state.lock().last_dropped_cover_poll_id = None;
     tokio::time::advance(Duration::from_secs(55)).await;
-    for _ in 0..100 {
-        if fake.state.lock().pong_sent_count >= 2 {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().pong_sent_count >= 2).await;
     tokio::time::advance(Duration::from_secs(5)).await;
-    for _ in 0..50 {
-        if fake.state.lock().last_dropped_poll_id.is_some() {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().last_dropped_poll_id.is_some()).await;
     let diag_poll_id = fake.state.lock().last_dropped_poll_id.unwrap();
 
     // Ensure a Cover.GetStatus fires while diag_poll_id is in flight, then fail it with RPC error -104.
@@ -5246,16 +5064,9 @@ async fn overlapping_cover_and_diagnostic_polls_respect_request_order_and_error_
     // Cover.GetStatus (with id > diag_poll_id) is sent while diag_poll_id is still open.
     fake.state.lock().last_dropped_cover_poll_id = None;
     tokio::time::advance(Duration::from_secs(10)).await;
-    for _ in 0..30 {
-        tokio::task::yield_now().await;
-    }
+    settle_io().await;
     tokio::time::advance(Duration::from_secs(2)).await;
-    for _ in 0..50 {
-        if fake.state.lock().last_dropped_cover_poll_id.is_some() {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().last_dropped_cover_poll_id.is_some()).await;
     let failed_cover_poll_id = fake.state.lock().last_dropped_cover_poll_id.unwrap();
     assert!(
         failed_cover_poll_id > diag_poll_id,
@@ -5270,9 +5081,7 @@ async fn overlapping_cover_and_diagnostic_polls_respect_request_order_and_error_
         })
         .to_string(),
     );
-    for _ in 0..30 {
-        tokio::task::yield_now().await;
-    }
+    fake.sync().await;
 
     // Now deliver the in-flight Shelly.GetStatus reply reporting `closed`: it must NOT
     // have been suppressed by the failed Cover.GetStatus!
@@ -5312,7 +5121,7 @@ async fn queued_command_during_partial_reload_is_rejected_for_unavailable_contro
 
     let st = Status::new(entries.clone(), "e-relunav");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "switch.lab_plug", "off").await;
 
     // Pause a reload for 3 s (well inside the 10 s command deadline) and omit
@@ -5323,17 +5132,9 @@ async fn queued_command_during_partial_reload_is_rejected_for_unavailable_contro
         s.status.remove("switch:0");
     }
     fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
-    tokio::time::advance(Duration::from_millis(50)).await;
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
-    }
+    fake.sync().await;
     tokio::time::advance(Duration::from_secs(61)).await;
-    for _ in 0..100 {
-        if fake.state.lock().delay_get_config.is_none() {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().delay_get_config.is_none()).await;
     assert!(
         fake.state.lock().delay_get_config.is_none(),
         "reload_snapshot must be actively blocked awaiting Shelly.GetConfig"
@@ -5357,9 +5158,7 @@ async fn queued_command_during_partial_reload_is_rejected_for_unavailable_contro
             )
             .await
     });
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
-    }
+    settle_io().await;
 
     // Complete the reload (3 s < 10 s deadline); `switch.lab_plug` becomes unavailable.
     tokio::time::advance(Duration::from_secs(4)).await;
@@ -5438,7 +5237,7 @@ async fn older_diagnostic_poll_stopped_does_not_discard_newer_cover_poll() {
 
     let st = Status::new(entries.clone(), "e-olddiag");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "cover.blinds", "open").await;
     let rssi_eid = registry
         .entity_by_unique_id("sensor", DOMAIN, "AA11BB22DD07-wifi-rssi")
@@ -5449,12 +5248,7 @@ async fn older_diagnostic_poll_stopped_does_not_discard_newer_cover_poll() {
 
     // Advance past 55 s keepalive ping/pong to t=59.5 s.
     tokio::time::advance(Duration::from_secs(56)).await;
-    for _ in 0..100 {
-        if fake.state.lock().pong_sent_count >= 1 {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().pong_sent_count >= 1).await;
     tokio::time::advance(Duration::from_millis(3500)).await;
 
     // Start cover opening at t=59.5 s; its immediate Cover.GetStatus replies
@@ -5472,29 +5266,20 @@ async fn older_diagnostic_poll_stopped_does_not_discard_newer_cover_poll() {
     );
     fake.push_notify_status(opening);
     wait_state_eq(&hass, "cover.blinds", "opening").await;
-    for _ in 0..100 {
-        if hass
-            .states()
+    wait_until(|| {
+        hass.states()
             .get(&ha_core::EntityId::parse("cover.blinds").unwrap())
             .and_then(|s| s.attributes.get("current_position").cloned())
             == Some(json!(35))
-        {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    })
+    .await;
 
     // Hold both the t=60.0 s Shelly.GetStatus (`older_diag_id`) and the
     // t=60.5 s Cover.GetStatus (`newer_cover_id > older_diag_id`).
     fake.state.lock().drop_get_status_reply = true;
     fake.state.lock().drop_cover_get_status_reply = true;
     tokio::time::advance(Duration::from_millis(500)).await;
-    for _ in 0..50 {
-        if fake.state.lock().last_dropped_poll_id.is_some() {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().last_dropped_poll_id.is_some()).await;
     let older_diag_id = fake
         .state
         .lock()
@@ -5502,12 +5287,7 @@ async fn older_diagnostic_poll_stopped_does_not_discard_newer_cover_poll() {
         .expect("expected older Shelly.GetStatus poll at t=60.0 s");
 
     tokio::time::advance(Duration::from_millis(600)).await;
-    for _ in 0..50 {
-        if fake.state.lock().last_dropped_cover_poll_id.is_some() {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().last_dropped_cover_poll_id.is_some()).await;
     let newer_cover_id = fake
         .state
         .lock()
@@ -5542,9 +5322,7 @@ async fn older_diagnostic_poll_stopped_does_not_discard_newer_cover_poll() {
     let mut power_only = Map::new();
     power_only.insert("cover:0".into(), json!({"apower": 95.0}));
     fake.push_notify_status(power_only);
-    for _ in 0..40 {
-        tokio::task::yield_now().await;
-    }
+    fake.sync().await;
 
     // 2. Deliver the NEWER Cover.GetStatus SECOND reporting `closing` at 45%.
     // It must NOT have been discarded by either the older diagnostic reply or the
@@ -5572,12 +5350,7 @@ async fn older_diagnostic_poll_stopped_does_not_discard_newer_cover_poll() {
 
     // Confirm movement polling resumed after `closing` (1 s after the reply completed).
     tokio::time::advance(Duration::from_millis(1100)).await;
-    for _ in 0..50 {
-        if fake.state.lock().last_dropped_cover_poll_id.is_some() {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().last_dropped_cover_poll_id.is_some()).await;
     assert!(
         fake.state.lock().last_dropped_cover_poll_id.is_some(),
         "movement polling must resume after newer Cover.GetStatus reports closing"
@@ -5629,16 +5402,14 @@ async fn cold_start_omitted_cover_learns_pos_control_on_push() {
 
     let st = Status::new(entries.clone(), "e-covpos");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "cover.blinds", "unavailable").await;
 
     // Telemetry-only delta without `"state"` keeps the cover unavailable.
     let mut power_only = Map::new();
     power_only.insert("cover:0".into(), json!({"apower": 5.0}));
     fake.push_notify_status(power_only);
-    for _ in 0..40 {
-        tokio::task::yield_now().await;
-    }
+    fake.sync().await;
     assert_eq!(
         hass.states()
             .get(&ha_core::EntityId::parse("cover.blinds").unwrap())
@@ -5676,16 +5447,18 @@ async fn cold_start_omitted_cover_learns_pos_control_on_push() {
     );
 
     fake.take_rpcs();
-    hass.call_service(
-        "cover",
-        "set_cover_position",
-        json!({"entity_id": "cover.blinds", "position": 75})
-            .as_object()
-            .unwrap()
-            .clone(),
-        None,
-        false,
-        None,
+    drive_io(
+        hass.call_service(
+            "cover",
+            "set_cover_position",
+            json!({"entity_id": "cover.blinds", "position": 75})
+                .as_object()
+                .unwrap()
+                .clone(),
+            None,
+            false,
+            None,
+        ),
     )
     .await
     .unwrap();
@@ -5745,7 +5518,7 @@ async fn queued_cover_tilt_command_during_reload_rejected_when_slat_disabled() {
 
     let st = Status::new(entries.clone(), "e-covtilt");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "cover.blinds", "open").await;
 
     // Pause a reload for 3 s (< 10 s command deadline) and disable slat control in the new config.
@@ -5755,17 +5528,9 @@ async fn queued_cover_tilt_command_during_reload_rejected_when_slat_disabled() {
         s.config["cover:0"]["slat"]["enable"] = json!(false);
     }
     fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
-    tokio::time::advance(Duration::from_millis(50)).await;
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
-    }
+    fake.sync().await;
     tokio::time::advance(Duration::from_secs(61)).await;
-    for _ in 0..100 {
-        if fake.state.lock().delay_get_config.is_none() {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().delay_get_config.is_none()).await;
     assert!(
         fake.state.lock().delay_get_config.is_none(),
         "reload_snapshot must be actively blocked awaiting Shelly.GetConfig"
@@ -5789,14 +5554,12 @@ async fn queued_cover_tilt_command_during_reload_rejected_when_slat_disabled() {
             )
             .await
     });
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
-    }
+    settle_io().await;
 
     // Complete reload with slat control disabled; cover.blinds stays `open` (available)
     // but loses SET_TILT_POSITION, so the queued command must fail without emitting an RPC.
     tokio::time::advance(Duration::from_secs(4)).await;
-    for _ in 0..100 {
+    wait_until(|| {
         let features = hass
             .states()
             .get(&ha_core::EntityId::parse("cover.blinds").unwrap())
@@ -5806,14 +5569,12 @@ async fn queued_cover_tilt_command_during_reload_rejected_when_slat_disabled() {
                     .and_then(Value::as_u64)
             })
             .unwrap_or(0) as u32;
-        if (features & crate::cover::feature::SET_TILT_POSITION) == 0 {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+        (features & crate::cover::feature::SET_TILT_POSITION) == 0
+    })
+    .await;
     wait_state_eq(&hass, "cover.blinds", "open").await;
 
-    let res = cmd_task.await.unwrap();
+    let res = drive_io(cmd_task).await.unwrap();
     assert!(
         res.is_err(),
         "queued cover.set_cover_tilt_position must fail after reload disables slat control"
@@ -5876,7 +5637,7 @@ async fn telemetry_only_reload_snapshot_keeps_switch_and_light_registered() {
 
     let st = Status::new(entries.clone(), "e-telrel");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
 
     let sw_eid = registry
         .entity_by_unique_id("switch", DOMAIN, "AA11BB22DD10-switch:0")
@@ -5898,10 +5659,7 @@ async fn telemetry_only_reload_snapshot_keeps_switch_and_light_registered() {
         s.status["switch:1"] = json!({"id": 1, "apower": 18.0});
     }
     fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
-    tokio::time::advance(Duration::from_millis(50)).await;
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
-    }
+    fake.sync().await;
     tokio::time::advance(Duration::from_secs(61)).await;
     wait_state_eq(&hass, &sw_eid, "unavailable").await;
     wait_state_eq(&hass, &lt_eid, "unavailable").await;
@@ -5915,24 +5673,24 @@ async fn telemetry_only_reload_snapshot_keeps_switch_and_light_registered() {
     wait_state_eq(&hass, &lt_eid, "on").await;
 
     fake.take_rpcs();
-    hass.call_service(
+    drive_io(hass.call_service(
         "switch",
         "turn_off",
         json!({"entity_id": sw_eid}).as_object().unwrap().clone(),
         None,
         false,
         None,
-    )
+    ))
     .await
     .unwrap();
-    hass.call_service(
+    drive_io(hass.call_service(
         "light",
         "turn_off",
         json!({"entity_id": lt_eid}).as_object().unwrap().clone(),
         None,
         false,
         None,
-    )
+    ))
     .await
     .unwrap();
     let rpcs = fake.take_rpcs();
@@ -5999,7 +5757,7 @@ async fn delayed_cover_poll_does_not_restore_revoked_pos_control() {
 
     let st = Status::new(entries.clone(), "e-posrev");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "cover.blinds", "open").await;
 
     // Start cover opening and hold its immediate Cover.GetStatus reply.
@@ -6011,19 +5769,14 @@ async fn delayed_cover_poll_does_not_restore_revoked_pos_control() {
     );
     fake.push_notify_status(opening);
     wait_state_eq(&hass, "cover.blinds", "opening").await;
-    for _ in 0..50 {
-        if fake.state.lock().last_dropped_cover_poll_id.is_some() {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().last_dropped_cover_poll_id.is_some()).await;
     let old_poll_id = fake.state.lock().last_dropped_cover_poll_id.unwrap();
 
     // While Cover.GetStatus is pending, a push revokes `pos_control` (without a state change).
     let mut revoke = Map::new();
     revoke.insert("cover:0".into(), json!({"pos_control": false}));
     fake.push_notify_status(revoke);
-    for _ in 0..100 {
+    wait_until(|| {
         let features = hass
             .states()
             .get(&ha_core::EntityId::parse("cover.blinds").unwrap())
@@ -6033,11 +5786,9 @@ async fn delayed_cover_poll_does_not_restore_revoked_pos_control() {
                     .and_then(Value::as_u64)
             })
             .unwrap_or(0) as u32;
-        if (features & crate::cover::feature::SET_POSITION) == 0 {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+        (features & crate::cover::feature::SET_POSITION) == 0
+    })
+    .await;
 
     // Release the older Cover.GetStatus reply carrying `pos_control: true`:
     // it MUST NOT restore SET_POSITION.
@@ -6050,9 +5801,7 @@ async fn delayed_cover_poll_does_not_restore_revoked_pos_control() {
         })
         .to_string(),
     );
-    for _ in 0..40 {
-        tokio::task::yield_now().await;
-    }
+    fake.sync().await;
     let features = hass
         .states()
         .get(&ha_core::EntityId::parse("cover.blinds").unwrap())
@@ -6070,8 +5819,8 @@ async fn delayed_cover_poll_does_not_restore_revoked_pos_control() {
 
     // Calling cover.set_cover_position must NOT send Cover.GoToPosition.
     fake.take_rpcs();
-    let _ = hass
-        .call_service(
+    let _ = drive_io(
+        hass.call_service(
             "cover",
             "set_cover_position",
             json!({"entity_id": "cover.blinds", "position": 60})
@@ -6081,8 +5830,9 @@ async fn delayed_cover_poll_does_not_restore_revoked_pos_control() {
             None,
             false,
             None,
-        )
-        .await;
+        ),
+    )
+    .await;
     let sent = fake.take_rpcs();
     assert!(
         sent.iter()
@@ -6112,7 +5862,7 @@ async fn relay_fault_sensor_registers_from_errors_without_apower() {
 
     let st = Status::new(entries.clone(), "e-noapow");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
 
     let overtemp_eid = registry
         .entity_by_unique_id("binary_sensor", DOMAIN, "AA11BB22CC44-switch:0-overtemp")
@@ -6145,7 +5895,7 @@ async fn oversized_config_snapshot_rejected_before_registry_writes() {
 
     let st = Status::new(entries.clone(), "e-bigcfg");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
 
     assert_eq!(
         entries.runtime("e-bigcfg").map(|r| r.state),
@@ -6205,7 +5955,7 @@ async fn cover_401_retry_aborts_when_pos_control_revoked_before_challenge() {
 
     let st = Status::new(entries.clone(), "e-401pos");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "cover.blinds", "open").await;
     fake.take_rpcs();
 
@@ -6226,8 +5976,8 @@ async fn cover_401_retry_aborts_when_pos_control_revoked_before_challenge() {
         );
     }
 
-    let res = hass
-        .call_service(
+    let res = drive_io(
+        hass.call_service(
             "cover",
             "set_cover_position",
             json!({"entity_id": "cover.blinds", "position": 60})
@@ -6237,8 +5987,9 @@ async fn cover_401_retry_aborts_when_pos_control_revoked_before_challenge() {
             None,
             false,
             None,
-        )
-        .await;
+        ),
+    )
+    .await;
     assert!(
         res.is_err(),
         "401 retry after pos_control revocation must fail instead of resending Cover.GoToPosition"
@@ -6276,7 +6027,7 @@ async fn partial_reload_preserves_relay_fault_sensor_without_errors_or_apower() 
 
     let st = Status::new(entries.clone(), "e-fltrel");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
 
     let overtemp_eid = registry
         .entity_by_unique_id("binary_sensor", DOMAIN, "AA11BB22CC44-switch:0-overtemp")
@@ -6290,10 +6041,7 @@ async fn partial_reload_preserves_relay_fault_sensor_without_errors_or_apower() 
     // when a subsequent `NotifyStatus` pushes `errors: ["overtemp"]`.
     fake.state.lock().status["switch:0"] = json!({"id": 0, "output": true});
     fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
-    tokio::time::advance(Duration::from_millis(50)).await;
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
-    }
+    fake.sync().await;
     tokio::time::advance(Duration::from_secs(61)).await;
     wait_state_eq(&hass, &overtemp_eid, "off").await;
 
@@ -6346,7 +6094,7 @@ async fn delayed_diagnostic_poll_does_not_clear_newer_relay_fault() {
 
     let st = Status::new(entries.clone(), "e-diagflt");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     let overtemp_eid = registry
         .entity_by_unique_id("binary_sensor", DOMAIN, "AA11BB22CC44-switch:0-overtemp")
         .unwrap()
@@ -6369,19 +6117,9 @@ async fn delayed_diagnostic_poll_does_not_clear_newer_relay_fault() {
     // 1. Hold the diagnostic Shelly.GetStatus poll sent at t=60 s.
     fake.state.lock().drop_get_status_reply = true;
     tokio::time::advance(Duration::from_secs(56)).await;
-    for _ in 0..100 {
-        if fake.state.lock().pong_sent_count >= 1 {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().pong_sent_count >= 1).await;
     tokio::time::advance(Duration::from_secs(4)).await;
-    for _ in 0..50 {
-        if fake.state.lock().last_dropped_poll_id.is_some() {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().last_dropped_poll_id.is_some()).await;
     let poll_id = fake
         .state
         .lock()
@@ -6431,9 +6169,7 @@ async fn delayed_diagnostic_poll_does_not_clear_newer_relay_fault() {
     let mut power_push = Map::new();
     power_push.insert("switch:0".into(), json!({"apower": 15.0}));
     fake.push_notify_status(power_push);
-    for _ in 0..40 {
-        tokio::task::yield_now().await;
-    }
+    fake.sync().await;
     assert_eq!(
         hass.states()
             .get(&ha_core::EntityId::parse(&overtemp_eid).unwrap())
@@ -6489,7 +6225,7 @@ async fn reload_snapshot_does_not_restore_revoked_cover_pos_control() {
 
     let st = Status::new(entries.clone(), "e-relpos");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "cover.blinds", "open").await;
 
     // Schedule a reload whose Shelly.GetStatus reply is preceded on the wire by a
@@ -6506,20 +6242,10 @@ async fn reload_snapshot_does_not_restore_revoked_cover_pos_control() {
         .to_string(),
     );
     fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
-    tokio::time::advance(Duration::from_millis(50)).await;
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
-    }
+    fake.sync().await;
     tokio::time::advance(Duration::from_secs(61)).await;
-    for _ in 0..100 {
-        if fake.state.lock().get_status_count > count_before {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
-    for _ in 0..40 {
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().get_status_count > count_before).await;
+    fake.sync().await;
     assert!(
         fake.state.lock().get_status_count > count_before,
         "expected reload Shelly.GetStatus to complete"
@@ -6541,8 +6267,8 @@ async fn reload_snapshot_does_not_restore_revoked_cover_pos_control() {
     );
 
     fake.take_rpcs();
-    let _ = hass
-        .call_service(
+    let _ = drive_io(
+        hass.call_service(
             "cover",
             "set_cover_position",
             json!({"entity_id": "cover.blinds", "position": 30})
@@ -6552,8 +6278,9 @@ async fn reload_snapshot_does_not_restore_revoked_cover_pos_control() {
             None,
             false,
             None,
-        )
-        .await;
+        ),
+    )
+    .await;
     let sent = fake.take_rpcs();
     assert!(
         sent.iter()
@@ -6584,7 +6311,7 @@ async fn partial_reload_input_mode_switch_to_button_removes_obsolete_binary_sens
 
     let st = Status::new(entries.clone(), "e-in2btn");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
 
     let bs_eid = registry
         .entity_by_unique_id("binary_sensor", DOMAIN, "AA11BB22CC44-input:0-input")
@@ -6603,20 +6330,10 @@ async fn partial_reload_input_mode_switch_to_button_removes_obsolete_binary_sens
     }
     let count_before = fake.state.lock().get_status_count;
     fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
-    tokio::time::advance(Duration::from_millis(50)).await;
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
-    }
+    fake.sync().await;
     tokio::time::advance(Duration::from_secs(61)).await;
-    for _ in 0..100 {
-        if fake.state.lock().get_status_count > count_before {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
-    for _ in 0..40 {
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().get_status_count > count_before).await;
+    fake.sync().await;
 
     assert!(
         registry
@@ -6641,9 +6358,7 @@ async fn partial_reload_input_mode_switch_to_button_removes_obsolete_binary_sens
     let mut input_push = Map::new();
     input_push.insert("input:0".into(), json!({"id": 0, "state": true}));
     fake.push_notify_status(input_push);
-    for _ in 0..40 {
-        tokio::task::yield_now().await;
-    }
+    fake.sync().await;
     assert!(
         hass.states()
             .get(&ha_core::EntityId::parse(&bs_eid).unwrap())
@@ -6676,7 +6391,7 @@ async fn reload_full_status_discards_removed_component_from_older_reply() {
 
     let st = Status::new(entries.clone(), "e-relfull");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
 
     let probe_eid = registry
         .entity_by_unique_id(
@@ -6709,20 +6424,10 @@ async fn reload_full_status_discards_removed_component_from_older_reply() {
         );
     }
     fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
-    tokio::time::advance(Duration::from_millis(50)).await;
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
-    }
+    fake.sync().await;
     tokio::time::advance(Duration::from_secs(61)).await;
-    for _ in 0..100 {
-        if fake.state.lock().get_status_count > count_before {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
-    for _ in 0..40 {
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().get_status_count > count_before).await;
+    fake.sync().await;
 
     assert!(
         registry
@@ -6761,7 +6466,7 @@ async fn reload_preserves_pushed_switch_output_when_partial_reply_omits_componen
 
     let st = Status::new(entries.clone(), "e-relpart");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     let power_eid = registry
         .entity_by_unique_id("sensor", DOMAIN, "AA11BB22CC44-switch:0-power")
         .expect("power sensor must register initially")
@@ -6787,20 +6492,10 @@ async fn reload_preserves_pushed_switch_output_when_partial_reply_omits_componen
         );
     }
     fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
-    tokio::time::advance(Duration::from_millis(50)).await;
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
-    }
+    fake.sync().await;
     tokio::time::advance(Duration::from_secs(61)).await;
-    for _ in 0..100 {
-        if fake.state.lock().get_status_count > count_before {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
-    for _ in 0..40 {
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().get_status_count > count_before).await;
+    fake.sync().await;
 
     // switch.lab_plug must remain `on` (available) and accept switch.turn_off,
     // AND the existing Power metering sensor subscription must survive so later
@@ -6811,16 +6506,18 @@ async fn reload_preserves_pushed_switch_output_when_partial_reply_omits_componen
     fake.push_notify_status(power_push);
     wait_state_eq(&hass, &power_eid, "42.5").await;
     fake.take_rpcs();
-    hass.call_service(
-        "switch",
-        "turn_off",
-        json!({"entity_id": "switch.lab_plug"})
-            .as_object()
-            .unwrap()
-            .clone(),
-        None,
-        false,
-        None,
+    drive_io(
+        hass.call_service(
+            "switch",
+            "turn_off",
+            json!({"entity_id": "switch.lab_plug"})
+                .as_object()
+                .unwrap()
+                .clone(),
+            None,
+            false,
+            None,
+        ),
     )
     .await
     .unwrap();
@@ -6901,7 +6598,7 @@ async fn delayed_diagnostic_poll_does_not_clear_newer_cover_fault() {
 
     let st = Status::new(entries.clone(), "e-covflt");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
     let overtemp_eid = registry
         .entity_by_unique_id("binary_sensor", DOMAIN, "AA11BB22DD14-cover:0-overtemp")
         .expect("cover:0 overtemp binary sensor must register")
@@ -6918,19 +6615,9 @@ async fn delayed_diagnostic_poll_does_not_clear_newer_cover_fault() {
     // 1. Hold the diagnostic Shelly.GetStatus poll sent at t=60 s.
     fake.state.lock().drop_get_status_reply = true;
     tokio::time::advance(Duration::from_secs(56)).await;
-    for _ in 0..100 {
-        if fake.state.lock().pong_sent_count >= 1 {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().pong_sent_count >= 1).await;
     tokio::time::advance(Duration::from_secs(4)).await;
-    for _ in 0..50 {
-        if fake.state.lock().last_dropped_poll_id.is_some() {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().last_dropped_poll_id.is_some()).await;
     let poll_id = fake.state.lock().last_dropped_poll_id.unwrap();
 
     // 2. While poll is in flight, push an errors-only fault for stationary cover:0.
@@ -6966,9 +6653,7 @@ async fn delayed_diagnostic_poll_does_not_clear_newer_cover_fault() {
     let mut power = Map::new();
     power.insert("cover:0".into(), json!({"apower": 10.0}));
     fake.push_notify_status(power);
-    for _ in 0..40 {
-        tokio::task::yield_now().await;
-    }
+    fake.sync().await;
     assert_eq!(
         hass.states()
             .get(&ha_core::EntityId::parse(&overtemp_eid).unwrap())
@@ -7024,6 +6709,27 @@ fn stale_overlay_shares_component_keys_and_bounds_retained_bytes() {
         "overflow must release the outer Vec allocation"
     );
     assert_eq!(sparse.allocated_bytes(), 0);
+
+    // Heap-backed `SmolStr` keys (> 23 bytes) charge `Arc<str>` refcount header
+    // + alignment padding beyond raw text length so long keys near the 16 KiB
+    // boundary cannot silently exceed the budget.
+    let mut heap_keys = StaleOverlay::default();
+    let mut fields = Map::new();
+    // 100 fields of 128 bytes each: raw text = 12,800 B, Vec slots = 128 * 24 = 3,072 B
+    // (15,872 B < 16,384 B without Arc headers), but with 16-byte Arc<str> headers
+    // = +1,600 B => 17,472 B > 16,384 B, so it must trip overflow.
+    for i in 0..100u32 {
+        fields.insert(format!("{i:04}_{}", "x".repeat(123)), json!(i));
+    }
+    let mut heap_delta = Map::new();
+    heap_delta.insert("switch:0".into(), Value::Object(fields));
+    heap_keys.record_status_delta(&heap_delta);
+    assert!(
+        heap_keys.overflowed,
+        "heap-backed SmolStr Arc<str> header overhead must be charged against the 16 KiB cap"
+    );
+    assert_eq!(heap_keys.components.capacity(), 0);
+    assert_eq!(heap_keys.allocated_bytes(), 0);
 }
 
 #[tokio::test(start_paused = true)]
@@ -7050,7 +6756,7 @@ async fn delayed_cover_poll_does_not_roll_back_newer_pushed_position() {
     .clone();
     let status = json!({
         "sys": {"mac": "AA11BB22DD15"},
-        "cover:0": {"id": 0, "state": "open", "pos_control": true, "current_pos": 20},
+        "cover:0": {"id": 0, "state": "open", "pos_control": true, "current_pos": 20, "apower": 20.5},
     })
     .as_object()
     .unwrap()
@@ -7062,14 +6768,20 @@ async fn delayed_cover_poll_does_not_roll_back_newer_pushed_position() {
     std::fs::create_dir_all(&dir).unwrap();
     let registry = Registry::new(&hass, &dir, Registries::default());
     let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
-    let components = Components::new(&hass, registry, crate::light::Profiles::default());
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
     let entry = make_test_entry("e-covposrb", "Blinds", "AA11BB22DD15", fake.port, false);
     entries.add(entry.clone());
 
     let st = Status::new(entries.clone(), "e-covposrb");
     let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
-    hass.setups_done().await;
+    drive_io(hass.setups_done()).await;
+    let power_eid = registry
+        .entity_by_unique_id("sensor", DOMAIN, "AA11BB22DD15-cover:0-power")
+        .expect("cover power sensor must register")
+        .entity_id
+        .clone();
     wait_state_eq(&hass, "cover.blinds", "open").await;
+    wait_state_eq(&hass, &power_eid, "20.5").await;
 
     // Start cover opening at pos=30 and withhold its immediate Cover.GetStatus reply.
     fake.state.lock().drop_cover_get_status_reply = true;
@@ -7080,54 +6792,37 @@ async fn delayed_cover_poll_does_not_roll_back_newer_pushed_position() {
     );
     fake.push_notify_status(opening);
     wait_state_eq(&hass, "cover.blinds", "opening").await;
-    for _ in 0..50 {
-        if fake.state.lock().last_dropped_cover_poll_id.is_some() {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
+    wait_until(|| fake.state.lock().last_dropped_cover_poll_id.is_some()).await;
     let old_poll_id = fake.state.lock().last_dropped_cover_poll_id.unwrap();
 
     // While Cover.GetStatus is pending, a newer push advances current_pos to 45
-    // with unchanged motion (`opening`).
+    // AND updates metering apower to 42.5 with unchanged motion (`opening`).
     let mut pos_push = Map::new();
-    pos_push.insert("cover:0".into(), json!({"current_pos": 45}));
+    pos_push.insert("cover:0".into(), json!({"current_pos": 45, "apower": 42.5}));
     fake.push_notify_status(pos_push);
     let eid = ha_core::EntityId::parse("cover.blinds").unwrap();
-    for _ in 0..100 {
-        if hass
-            .states()
+    wait_until(|| {
+        hass.states()
             .get(&eid)
             .and_then(|s| s.attributes.get("current_position").cloned())
             == Some(json!(45))
-        {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
-    assert_eq!(
-        hass.states()
-            .get(&eid)
-            .unwrap()
-            .attributes
-            .get("current_position"),
-        Some(&json!(45))
-    );
+    })
+    .await;
+    wait_state_eq(&hass, &power_eid, "42.5").await;
 
-    // Deliver the delayed Cover.GetStatus reply carrying the older position (30)
-    // with the same in-progress motion (`opening`): position MUST stay 45.
+    // Deliver the delayed Cover.GetStatus reply carrying older position (30)
+    // AND older apower (20.5) with unchanged motion (`opening`): BOTH must keep
+    // the newer pushed values (45 and 42.5).
     fake.push_raw_text(
         json!({
             "id": old_poll_id,
             "src": "shellyplus2pm-aa11bb22dd15",
             "dst": "hars-shelly",
-            "result": {"id": 0, "state": "opening", "pos_control": true, "current_pos": 30},
+            "result": {"id": 0, "state": "opening", "pos_control": true, "current_pos": 30, "apower": 20.5},
         })
         .to_string(),
     );
-    for _ in 0..40 {
-        tokio::task::yield_now().await;
-    }
+    fake.sync().await;
     assert_eq!(
         hass.states()
             .get(&eid)
@@ -7136,6 +6831,199 @@ async fn delayed_cover_poll_does_not_roll_back_newer_pushed_position() {
             .get("current_position"),
         Some(&json!(45)),
         "delayed Cover.GetStatus reply with unchanged motion must not roll back newer pushed position"
+    );
+    assert_eq!(
+        hass.states()
+            .get(&ha_core::EntityId::parse(&power_eid).unwrap())
+            .unwrap()
+            .state,
+        "42.5",
+        "delayed Cover.GetStatus reply must not roll back newer pushed apower telemetry"
+    );
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn partial_reload_mute_only_push_marks_flood_alarm_unavailable() {
+    let (info, mut config, mut status) = sample_plus_1pm_maps();
+    config.insert("flood:0".into(), json!({"id": 0}));
+    status.insert(
+        "flood:0".into(),
+        json!({"id": 0, "alarm": true, "mute": false}),
+    );
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-flood-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
+    let entry = make_test_entry("e-flood", "Lab Plug", "AA11BB22CC44", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-flood");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    drive_io(hass.setups_done()).await;
+    let flood_eid = registry
+        .entity_by_unique_id("binary_sensor", DOMAIN, "AA11BB22CC44-flood:0-flood")
+        .expect("flood alarm binary sensor must register")
+        .entity_id
+        .clone();
+    wait_state_eq(&hass, &flood_eid, "on").await;
+
+    // Reload omits `flood:0` from GetStatus while an interleaved push carries
+    // only `mute: true` (rebuilding `flood:0` without `alarm`). The alarm must
+    // report `unavailable` (never falsely cleared to `off`) and recover on the
+    // next explicit `alarm` push.
+    let count_before = fake.state.lock().get_status_count;
+    {
+        let mut s = fake.state.lock();
+        s.status.remove("flood:0");
+        s.pre_reply_notify = Some(
+            json!({
+                "src": "shellyplus1pm-aa11bb22cc44",
+                "dst": "hars-shelly",
+                "method": "NotifyStatus",
+                "params": {"ts": 1700000400.0, "flood:0": {"mute": true}},
+            })
+            .to_string(),
+        );
+    }
+    fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
+    fake.sync().await;
+    tokio::time::advance(Duration::from_secs(61)).await;
+    wait_until(|| fake.state.lock().get_status_count > count_before).await;
+    wait_state_eq(&hass, &flood_eid, "unavailable").await;
+
+    let mut alarm_push = Map::new();
+    alarm_push.insert("flood:0".into(), json!({"alarm": true}));
+    fake.push_notify_status(alarm_push);
+    wait_state_eq(&hass, &flood_eid, "on").await;
+
+    let mut clear_push = Map::new();
+    clear_push.insert("flood:0".into(), json!({"alarm": false}));
+    fake.push_notify_status(clear_push);
+    wait_state_eq(&hass, &flood_eid, "off").await;
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn partial_reload_rebuilt_cover_without_pos_control_retains_position_control() {
+    let info = json!({
+        "name": "Blinds",
+        "id": "shellyplus2pm-aa11bb22dd16",
+        "mac": "AA11BB22DD16",
+        "model": "SNSW-102P16EU",
+        "gen": 2,
+        "fw_id": "20241011-114455/1.4.4-g6d2a586",
+        "ver": "1.4.4",
+        "auth_en": false,
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let config = json!({
+        "sys": {"device": {"name": "Blinds", "mac": "AA11BB22DD16"}},
+        "cover:0": {"id": 0, "name": null},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let status = json!({
+        "sys": {"mac": "AA11BB22DD16"},
+        "cover:0": {"id": 0, "state": "open", "pos_control": true, "current_pos": 20},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-covreb-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry, crate::light::Profiles::default());
+    let entry = make_test_entry("e-covreb", "Blinds", "AA11BB22DD16", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-covreb");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    drive_io(hass.setups_done()).await;
+    wait_state_eq(&hass, "cover.blinds", "open").await;
+
+    // Reload omits `cover:0` from GetStatus while an interleaved push carries
+    // `state: "open"` and `current_pos: 50` WITHOUT `pos_control`.
+    // The rebuilt cover must retain `SET_POSITION`, render `current_position: 50`,
+    // and accept `cover.set_cover_position`.
+    let count_before = fake.state.lock().get_status_count;
+    {
+        let mut s = fake.state.lock();
+        s.status.remove("cover:0");
+        s.pre_reply_notify = Some(
+            json!({
+                "src": "shellyplus2pm-aa11bb22dd16",
+                "dst": "hars-shelly",
+                "method": "NotifyStatus",
+                "params": {"ts": 1700000500.0, "cover:0": {"state": "open", "current_pos": 50}},
+            })
+            .to_string(),
+        );
+    }
+    fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
+    fake.sync().await;
+    tokio::time::advance(Duration::from_secs(61)).await;
+    wait_until(|| fake.state.lock().get_status_count > count_before).await;
+    fake.sync().await;
+
+    let eid = ha_core::EntityId::parse("cover.blinds").unwrap();
+    let st_after = hass.states().get(&eid).unwrap();
+    assert_eq!(st_after.state, "open");
+    assert_eq!(
+        st_after.attributes.get("current_position"),
+        Some(&json!(50)),
+        "rebuilt cover without pos_control field must keep rendering current_position"
+    );
+    let features = st_after
+        .attributes
+        .get("supported_features")
+        .and_then(Value::as_u64)
+        .unwrap_or(0) as u32;
+    assert_ne!(
+        features & crate::cover::feature::SET_POSITION,
+        0,
+        "rebuilt cover without explicit pos_control: false must retain SET_POSITION"
+    );
+
+    fake.take_rpcs();
+    drive_io(
+        hass.call_service(
+            "cover",
+            "set_cover_position",
+            json!({"entity_id": "cover.blinds", "position": 75})
+                .as_object()
+                .unwrap()
+                .clone(),
+            None,
+            false,
+            None,
+        ),
+    )
+    .await
+    .unwrap();
+    let sent = fake.take_rpcs();
+    assert!(
+        sent.iter().any(|v| {
+            v.get("method").and_then(Value::as_str) == Some("Cover.GoToPosition")
+                && v.pointer("/params/id") == Some(&json!(0))
+                && v.pointer("/params/pos") == Some(&json!(75))
+        }),
+        "rebuilt cover must still dispatch Cover.GoToPosition, got {sent:?}"
     );
 
     task.abort();
