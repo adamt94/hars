@@ -3,18 +3,19 @@
 //! `Noise_NNpsk0_25519_ChaChaPoly_SHA256`), UI config flow (`user`,
 //! `encryption_key`, `authenticate`), device and sub-device registration,
 //! entity platforms (`sensor`, `text_sensor`, `binary_sensor`, `switch`,
-//! `button`, `number`, `select`, `light`, `cover`, `fan`, `lock`, `event`), keepalive
-//! pings, `GetTimeResponse`, and HA's reconnect backoff.
+//! `button`, `number`, `select`, `light`, `cover`, `fan`, `lock`, `event`,
+//! `climate`), keepalive pings, `GetTimeResponse`, and HA's reconnect backoff.
 //!
 //! Not yet: Bluetooth proxy, Assist satellite / voice assistant, Z-Wave /
 //! serial proxies, ESPHome dashboard key lookup, dynamic encryption key
 //! provisioning, user-defined ESPHome services, HA-to-ESPHome state/service
 //! forwarding, log streaming, zeroconf/mDNS-triggered fast reconnect, reauth /
-//! reconfigure / options flows, and the remaining entity platforms (`climate`,
-//! `media_player`, `camera`, `update`, `text`, `date`, `time`,
+//! reconfigure / options flows, and the remaining entity platforms
+//! (`media_player`, `camera`, `update`, `text`, `date`, `time`,
 //! `datetime`, `valve`, `siren`, `water_heater`, `alarm_control_panel`).
 
 pub mod client;
+mod climate;
 pub mod config_flow;
 pub mod entity;
 pub mod frame;
@@ -55,6 +56,7 @@ pub const COMPONENTS: &[&str] = &[
     "cover",
     "fan",
     "lock",
+    "climate",
 ];
 
 /// Bounded outbound command queue per ESPHome device (`PERF.md` rule 5).

@@ -131,8 +131,15 @@ the connection and removes its entities without a restart.
 - **Locks:** lock, unlock (with optional `code` and `code_format` validation),
   open (when `supports_open` is set), `assumed_state`, and `locked`/`unlocked`/
   `locking`/`unlocking`/`jammed`/`unknown` states.
+- **Climate (thermostats and air conditioners):** HVAC modes and action, one
+  target temperature or a low/high pair, current temperature, current and
+  target humidity, presets, fan modes and swing modes, including a device's
+  own custom fan modes and presets, and Fahrenheit homes. On a device with a
+  low and a high target, setting a single temperature changes the low one in
+  `heat` and the high one in `cool`, and is refused in other modes, as Home
+  Assistant does.
 
-Not yet: `climate`, `media_player`, `valve`, `update`, `text`,
+Not yet: `media_player`, `valve`, `update`, `text`,
 `date`/`time`/`datetime`, `alarm_control_panel`, and `camera` entities;
 ESPHome user-defined actions/services and Home Assistant event calls;
 Bluetooth proxy and Assist voice satellite; zeroconf/DHCP discovery; reauth,
@@ -674,7 +681,7 @@ New integrations and features:
 | Planned | What it brings |
 |---|---|
 | MQTT, what remains | Other discovery types, remaining climate controls, vacuum area cleaning, discovered device triggers, additional trigger encodings, custom CA uploads in the UI, client certificates, changing the broker's settings from the UI |
-| ESPHome, what remains | `climate`, `media_player` and other entity types; user-defined services/events; Bluetooth proxy; Assist; reauth/reconfigure |
+| ESPHome, what remains | `media_player` and other entity types; user-defined services/events; Bluetooth proxy; Assist; reauth/reconfigure |
 | Shelly, what remains | Gen1 CoIoT/HTTP devices, sleeping outbound-WS devices, `update`/additional platforms, BLU gateways, zeroconf discovery, reauth/options |
 | Helpers (`input_*`, `template`) | Toggles, numbers, and template entities |
 | To-do lists (`todo`) | Shopping and to-do lists |

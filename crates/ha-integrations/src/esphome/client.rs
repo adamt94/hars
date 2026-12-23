@@ -137,6 +137,7 @@ pub enum Command {
     Cover(proto::CoverCommand),
     Fan(proto::FanCommand),
     Lock(proto::LockCommand),
+    Climate(Box<proto::ClimateCommand>),
 }
 
 impl Command {
@@ -185,6 +186,10 @@ impl Command {
             Self::Lock(cmd) => {
                 cmd.encode(buf);
                 msg::LOCK_COMMAND_REQUEST
+            }
+            Self::Climate(cmd) => {
+                cmd.encode(buf);
+                msg::CLIMATE_COMMAND_REQUEST
             }
         }
     }

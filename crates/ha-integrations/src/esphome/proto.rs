@@ -5,7 +5,7 @@
 //! `Disconnect`, `GetTime`, `DeviceInfo`, `ListEntities`, `SubscribeStates`)
 //! and the supported entity platforms (`sensor`, `text_sensor`,
 //! `binary_sensor`, `switch`, `button`, `number`, `select`, `light`, `cover`,
-//! `fan`, `lock`, `event`).
+//! `fan`, `lock`, `event`, `climate`).
 
 use std::fmt;
 
@@ -42,6 +42,9 @@ pub mod msg {
     pub const FAN_COMMAND_REQUEST: u32 = 31;
     pub const LIGHT_COMMAND_REQUEST: u32 = 32;
     pub const SWITCH_COMMAND_REQUEST: u32 = 33;
+    pub const LIST_ENTITIES_CLIMATE_RESPONSE: u32 = 46;
+    pub const CLIMATE_STATE_RESPONSE: u32 = 47;
+    pub const CLIMATE_COMMAND_REQUEST: u32 = 48;
     pub const GET_TIME_REQUEST: u32 = 36;
     pub const GET_TIME_RESPONSE: u32 = 37;
     pub const LIST_ENTITIES_NUMBER_RESPONSE: u32 = 49;
@@ -975,6 +978,77 @@ impl LockInfo {
     }
 }
 
+/// `ListEntitiesClimateResponse`. The mode lists are the wire's enum values;
+/// ones `aioesphomeapi` doesn't know are left to the platform to drop.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ClimateInfo {
+    pub object_id: String,
+    pub key: u32,
+    pub name: String,
+    pub supports_current_temperature: bool,
+    pub supports_two_point_target_temperature: bool,
+    pub supported_modes: Vec<u32>,
+    pub visual_min_temperature: f32,
+    pub visual_max_temperature: f32,
+    pub visual_target_temperature_step: f32,
+    pub legacy_supports_away: bool,
+    pub supports_action: bool,
+    pub supported_fan_modes: Vec<u32>,
+    pub supported_swing_modes: Vec<u32>,
+    pub supported_custom_fan_modes: Vec<String>,
+    pub supported_presets: Vec<u32>,
+    pub supported_custom_presets: Vec<String>,
+    pub disabled_by_default: bool,
+    pub icon: String,
+    pub entity_category: u32,
+    pub visual_current_temperature_step: f32,
+    pub supports_current_humidity: bool,
+    pub supports_target_humidity: bool,
+    pub visual_min_humidity: f32,
+    pub visual_max_humidity: f32,
+    pub device_id: u32,
+    pub feature_flags: u32,
+}
+
+impl ClimateInfo {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 2) => out.object_id = d.read_string()?,
+                (2, 5) => out.key = d.read_fixed32()?,
+                (3, 2) => out.name = d.read_string()?,
+                (5, 0) => out.supports_current_temperature = d.read_bool()?,
+                (6, 0) => out.supports_two_point_target_temperature = d.read_bool()?,
+                (7, 0 | 2) => d.read_packed_u32(w, &mut out.supported_modes)?,
+                (8, 5) => out.visual_min_temperature = d.read_f32()?,
+                (9, 5) => out.visual_max_temperature = d.read_f32()?,
+                (10, 5) => out.visual_target_temperature_step = d.read_f32()?,
+                (11, 0) => out.legacy_supports_away = d.read_bool()?,
+                (12, 0) => out.supports_action = d.read_bool()?,
+                (13, 0 | 2) => d.read_packed_u32(w, &mut out.supported_fan_modes)?,
+                (14, 0 | 2) => d.read_packed_u32(w, &mut out.supported_swing_modes)?,
+                (15, 2) => out.supported_custom_fan_modes.push(d.read_string()?),
+                (16, 0 | 2) => d.read_packed_u32(w, &mut out.supported_presets)?,
+                (17, 2) => out.supported_custom_presets.push(d.read_string()?),
+                (18, 0) => out.disabled_by_default = d.read_bool()?,
+                (19, 2) => out.icon = d.read_string()?,
+                (20, 0) => out.entity_category = d.read_u32()?,
+                (21, 5) => out.visual_current_temperature_step = d.read_f32()?,
+                (22, 0) => out.supports_current_humidity = d.read_bool()?,
+                (23, 0) => out.supports_target_humidity = d.read_bool()?,
+                (24, 5) => out.visual_min_humidity = d.read_f32()?,
+                (25, 5) => out.visual_max_humidity = d.read_f32()?,
+                (26, 0) => out.device_id = d.read_u32()?,
+                (27, 0) => out.feature_flags = d.read_u32()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum EntityInfo {
     Sensor(SensorInfo),
@@ -989,6 +1063,8 @@ pub enum EntityInfo {
     Cover(CoverInfo),
     Fan(FanInfo),
     Lock(LockInfo),
+    // Boxed: far larger than the others, and most nodes have none.
+    Climate(Box<ClimateInfo>),
 }
 
 impl EntityInfo {
@@ -1012,6 +1088,9 @@ impl EntityInfo {
             msg::LIST_ENTITIES_COVER_RESPONSE => Some(Self::Cover(CoverInfo::decode(data)?)),
             msg::LIST_ENTITIES_FAN_RESPONSE => Some(Self::Fan(FanInfo::decode(data)?)),
             msg::LIST_ENTITIES_LOCK_RESPONSE => Some(Self::Lock(LockInfo::decode(data)?)),
+            msg::LIST_ENTITIES_CLIMATE_RESPONSE => {
+                Some(Self::Climate(Box::new(ClimateInfo::decode(data)?)))
+            }
             _ => None,
         })
     }
@@ -1030,6 +1109,7 @@ impl EntityInfo {
             Self::Cover(i) => i.device_id,
             Self::Fan(i) => i.device_id,
             Self::Lock(i) => i.device_id,
+            Self::Climate(i) => i.device_id,
         }
     }
 
@@ -1047,6 +1127,7 @@ impl EntityInfo {
             Self::Cover(i) => i.key,
             Self::Fan(i) => i.key,
             Self::Lock(i) => i.key,
+            Self::Climate(i) => i.key,
         }
     }
 
@@ -1064,6 +1145,7 @@ impl EntityInfo {
             Self::Cover(i) => &i.object_id,
             Self::Fan(i) => &i.object_id,
             Self::Lock(i) => &i.object_id,
+            Self::Climate(i) => &i.object_id,
         }
     }
 
@@ -1081,6 +1163,7 @@ impl EntityInfo {
             Self::Cover(_) => "cover",
             Self::Fan(_) => "fan",
             Self::Lock(_) => "lock",
+            Self::Climate(_) => "climate",
         }
     }
 
@@ -1099,6 +1182,7 @@ impl EntityInfo {
             Self::Cover(_) => "cover",
             Self::Fan(_) => "fan",
             Self::Lock(_) => "lock",
+            Self::Climate(_) => "climate",
         }
     }
 
@@ -1116,6 +1200,7 @@ impl EntityInfo {
             Self::Cover(i) => &i.name,
             Self::Fan(i) => &i.name,
             Self::Lock(i) => &i.name,
+            Self::Climate(i) => &i.name,
         }
     }
 
@@ -1133,6 +1218,7 @@ impl EntityInfo {
             Self::Cover(i) => &i.icon,
             Self::Fan(i) => &i.icon,
             Self::Lock(i) => &i.icon,
+            Self::Climate(i) => &i.icon,
         }
     }
 
@@ -1150,6 +1236,7 @@ impl EntityInfo {
             Self::Cover(i) => i.disabled_by_default,
             Self::Fan(i) => i.disabled_by_default,
             Self::Lock(i) => i.disabled_by_default,
+            Self::Climate(i) => i.disabled_by_default,
         }
     }
 
@@ -1167,11 +1254,62 @@ impl EntityInfo {
             Self::Cover(i) => i.entity_category,
             Self::Fan(i) => i.entity_category,
             Self::Lock(i) => i.entity_category,
+            Self::Climate(i) => i.entity_category,
         }
     }
 }
 
 // --------------------------------------------------------------- entity states
+
+/// `ClimateStateResponse`; the modes are the wire's enum values.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ClimateState {
+    pub key: u32,
+    pub mode: u32,
+    pub current_temperature: f32,
+    pub target_temperature: f32,
+    pub target_temperature_low: f32,
+    pub target_temperature_high: f32,
+    pub unused_legacy_away: bool,
+    pub action: u32,
+    pub fan_mode: u32,
+    pub swing_mode: u32,
+    pub custom_fan_mode: String,
+    pub preset: u32,
+    pub custom_preset: String,
+    pub current_humidity: f32,
+    pub target_humidity: f32,
+    pub device_id: u32,
+}
+
+impl ClimateState {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 5) => out.key = d.read_fixed32()?,
+                (2, 0) => out.mode = d.read_u32()?,
+                (3, 5) => out.current_temperature = d.read_f32()?,
+                (4, 5) => out.target_temperature = d.read_f32()?,
+                (5, 5) => out.target_temperature_low = d.read_f32()?,
+                (6, 5) => out.target_temperature_high = d.read_f32()?,
+                (7, 0) => out.unused_legacy_away = d.read_bool()?,
+                (8, 0) => out.action = d.read_u32()?,
+                (9, 0) => out.fan_mode = d.read_u32()?,
+                (10, 0) => out.swing_mode = d.read_u32()?,
+                (11, 2) => out.custom_fan_mode = d.read_string()?,
+                (12, 0) => out.preset = d.read_u32()?,
+                (13, 2) => out.custom_preset = d.read_string()?,
+                (14, 5) => out.current_humidity = d.read_f32()?,
+                (15, 5) => out.target_humidity = d.read_f32()?,
+                (16, 0) => out.device_id = d.read_u32()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct SensorState {
@@ -1486,6 +1624,7 @@ pub enum EntityState {
     Cover(CoverState),
     Fan(FanState),
     Lock(LockState),
+    Climate(Box<ClimateState>),
     Event(EventState),
 }
 
@@ -1506,6 +1645,9 @@ impl EntityState {
             msg::COVER_STATE_RESPONSE => Some(Self::Cover(CoverState::decode(data)?)),
             msg::FAN_STATE_RESPONSE => Some(Self::Fan(FanState::decode(data)?)),
             msg::LOCK_STATE_RESPONSE => Some(Self::Lock(LockState::decode(data)?)),
+            msg::CLIMATE_STATE_RESPONSE => {
+                Some(Self::Climate(Box::new(ClimateState::decode(data)?)))
+            }
             msg::EVENT_RESPONSE => Some(Self::Event(EventState::decode(data)?)),
             _ => None,
         })
@@ -1717,5 +1859,76 @@ impl LockCommand {
             enc.str_field(4, code);
         }
         enc.u32_field(5, self.device_id);
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ClimateCommand {
+    pub key: u32,
+    pub device_id: u32,
+    pub mode: Option<u32>,
+    pub target_temperature: Option<f32>,
+    pub target_temperature_low: Option<f32>,
+    pub target_temperature_high: Option<f32>,
+    /// `preset` on an API older than 1.5: away or home.
+    pub legacy_away: Option<bool>,
+    pub fan_mode: Option<u32>,
+    pub swing_mode: Option<u32>,
+    pub custom_fan_mode: Option<String>,
+    pub preset: Option<u32>,
+    pub custom_preset: Option<String>,
+    pub target_humidity: Option<f32>,
+}
+
+impl ClimateCommand {
+    pub fn encode(&self, buf: &mut Vec<u8>) {
+        buf.clear();
+        let mut enc = Encoder::new(buf);
+        enc.fixed32_field(1, self.key);
+        if let Some(mode) = self.mode {
+            enc.bool_field(2, true);
+            enc.u32_field(3, mode);
+        }
+        if let Some(t) = self.target_temperature {
+            enc.bool_field(4, true);
+            enc.f32_field(5, t);
+        }
+        if let Some(t) = self.target_temperature_low {
+            enc.bool_field(6, true);
+            enc.f32_field(7, t);
+        }
+        if let Some(t) = self.target_temperature_high {
+            enc.bool_field(8, true);
+            enc.f32_field(9, t);
+        }
+        if let Some(away) = self.legacy_away {
+            enc.bool_field(10, true);
+            enc.bool_field(11, away);
+        }
+        if let Some(fan) = self.fan_mode {
+            enc.bool_field(12, true);
+            enc.u32_field(13, fan);
+        }
+        if let Some(swing) = self.swing_mode {
+            enc.bool_field(14, true);
+            enc.u32_field(15, swing);
+        }
+        if let Some(fan) = &self.custom_fan_mode {
+            enc.bool_field(16, true);
+            enc.str_field(17, fan);
+        }
+        if let Some(preset) = self.preset {
+            enc.bool_field(18, true);
+            enc.u32_field(19, preset);
+        }
+        if let Some(preset) = &self.custom_preset {
+            enc.bool_field(20, true);
+            enc.str_field(21, preset);
+        }
+        if let Some(humidity) = self.target_humidity {
+            enc.bool_field(22, true);
+            enc.f32_field(23, humidity);
+        }
+        enc.u32_field(24, self.device_id);
     }
 }

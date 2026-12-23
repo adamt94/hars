@@ -4,7 +4,7 @@ A user adds an ESPHome device from **Settings > Devices & services > Add
 integration** by typing its host and port (and its Noise encryption key or API
 password when required). `hars` connects over TCP, creates the device and its
 entities (`sensor`, `text_sensor`, `binary_sensor`, `switch`, `button`,
-`number`, `select`, `light`, `cover`, `fan`, `lock`, `event`), receives pushed state updates, forwards service
+`number`, `select`, `light`, `cover`, `fan`, `lock`, `event`, `climate`), receives pushed state updates, forwards service
 calls back to the device, marks entities `unavailable` (and status binary
 sensors `off`) on disconnect, and keeps the entry working across restarts until
 the user deletes it.
@@ -13,8 +13,8 @@ the user deletes it.
 
 - `esphome-add-ui` adds a plaintext ESPHome node through **Settings > Devices & services > Add integration > ESPHome** and shows its created device.
 - `esphome-add-noise` adds a Noise-encrypted node (`Noise_NNpsk0_25519_ChaChaPoly_SHA256`), rejecting a wrong key with `invalid_psk` and succeeding with the right key.
-- `esphome-entities` populates sensor, text sensor, binary sensor, switch, button, number, select, light, cover, fan, lock and event states and registry rows from `ListEntities` and `SubscribeStates`.
-- `esphome-services` sends protobuf commands to the node on `switch.turn_on`, `button.press`, `number.set_value`, `select.select_option`, `light.turn_on`/`turn_off`, `cover.*`, `fan.*`, and `lock.*`, updating entity states from echoed responses.
+- `esphome-entities` populates sensor, text sensor, binary sensor, switch, button, number, select, light, cover, fan, lock, event and climate states and registry rows from `ListEntities` and `SubscribeStates`.
+- `esphome-services` sends protobuf commands to the node on `switch.turn_on`, `button.press`, `number.set_value`, `select.select_option`, `light.turn_on`/`turn_off`, `cover.*`, `fan.*`, `lock.*` and `climate.*`, updating entity states from echoed responses.
 - `esphome-disconnect` marks non-status entities `unavailable` and `is_status_binary_sensor` as `off` when the TCP connection drops, then recovers on reconnect.
 - `esphome-persist` reconnects and restores live states after `$V stop && $V start`.
 - `esphome-delete` removes the config entry and cleans up its entities without a restart.
@@ -40,6 +40,10 @@ Preconditions:
   Run `$V api GET /api/states/event.study_desk_sub_keypad --until hold`.
   Reconnect and verify that the same timestamp returns.
 - **Call services.** Run `$V api POST /api/services/switch/turn_on '{"entity_id":"<switch_entity>"}'`, `light/turn_on` (with `brightness` and `rgb_color`), `number/set_value`, `select/select_option`, and `button/press`. Verify the fake node received each command and `$V api GET /api/states/<entity> --until <expected>` reflects each echoed state.
+- **Climate.** `climate_fixture` in the same script is a node with four thermostats.
+  Serve it with `FakeESPHomeDevice(..., api_minor=14)`; the default 1.10 predates
+  `feature_flags`, so hars then reads the legacy fields, as Home Assistant does.
+  The `/climate` page has a card per thermostat; click one for mode, preset, fan and swing.
 - **Noise encryption.** Start a Noise-encrypted fake node on `127.0.0.1:<enc_port>`, add it via `/config/integrations/dashboard` (or `POST /api/config/config_entries/flow`), verify a wrong PSK shows the invalid encryption key error and stays on `encryption_key`, and the valid 32-byte base64 PSK creates the entry and connects.
 - **Disconnect & reconnect.** Drop the fake node's active TCP connection while rejecting reconnects briefly; verify `$V api GET /api/states/<sensor_entity> --until '"state":"unavailable"'` and the status binary sensor goes `"off"`. Re-enable connections and verify live states return.
 - **Restart persistence.** Run `$V stop && $V start`, then `$V api GET /api/states/<sensor_entity> --until <expected_value> --save esphome-after-restart`. The entry reconnects automatically and states return.

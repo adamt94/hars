@@ -1180,3 +1180,24 @@ wakeups (thread set unchanged across the quiet window; both runs passed
 |---|---|---|---|---|---|---|---|---|
 | Fresh (no `shelly` entry) | 12.44 MiB | 35 ms | 10.4 MiB | 10.4 MiB | 0.000 % | 0.00 | 12 | 15s warm-up, 60s quiet |
 | Connected Shelly Plus 1PM | 12.44 MiB | 9 ms | 11.1 MiB | 11.0 MiB | 0.000 % | 0.07 | 12 | 25s warm-up, 60s quiet |
+
+### ESPHome climate, 2026-12-23
+
+The Linux arm64 musl release binary, cross-compiled on macOS (Zig as the C
+compiler), grew from 12,707,616 bytes on `3542a5f9` to 12,729,632 (+22,016).
+
+`scripts/perf.sh` with `PERF_GATE=1` in `rust:1` on OrbStack (VM limited to
+1 GiB). "Connected" is one ESPHome entry on a fake node with four thermostats
+that sends no updates while idle; the base binary connects but has no
+`climate` entities. Every run was within budget.
+
+| binary | entry | start→/api/ | idle RSS | idle CPU | wakeups/s | threads | run |
+|---|---|---|---|---|---|---|---|
+| base | none | 6–7 ms | 7.6, 9.3 MiB | 0.000 % | 0.00 | 12 | 15s warm-up, 60s quiet |
+| this change | none | 7 ms | 7.8, 10.2 MiB | 0.000 % | 0.00 | 12 | 15s warm-up, 60s quiet |
+| base | connected | 7 ms | 6.3 MiB | 0.000 % | 0.17 | 12 | 60s warm-up, 60s quiet |
+| this change | connected | 8 ms | 4.4 MiB | 0.017 % | 0.17 | 12 | 60s warm-up, 60s quiet |
+
+Idle RSS moved by several MiB between runs of the same binary (file-backed
+pages in a small VM), so these runs show no RSS difference either way. The
+platform adds no timer or task.
