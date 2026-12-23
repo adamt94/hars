@@ -1169,9 +1169,10 @@ impl PendingPolls {
         if command_timed_out {
             // Mirror HA 2026.6.1 `entity.py::rpc_call`: mark push coordinator
             // unhealthy (`last_update_success = False`) so fresh actions are
-            // filtered out until a status push restores health, while keeping
-            // the WebSocket session and already-dispatched RPCs alive.
-            entities.mark_push_unhealthy();
+            // filtered out until a status push or scheduled coordinator refresh
+            // restores health, while keeping the WebSocket session, already-
+            // dispatched RPCs, and moving-cover polling alive.
+            entities.mark_push_unhealthy(status);
         }
         covers_changed
     }
@@ -1378,6 +1379,7 @@ fn handle_cover_poll_response(
 /// Process a response frame belonging to an in-flight pipelined foreground command.
 fn handle_command_response(
     auth: &mut Option<rpc::AuthData>,
+    status: &Map<String, Value>,
     entities: &DeviceEntities,
     mut cmd: PendingCommand,
     frame: Map<String, Value>,
@@ -1394,7 +1396,7 @@ fn handle_command_response(
                 if let Some(tx) = cmd.reply.take() {
                     let _ = tx.send(Err(RpcCmdError::Communication));
                 }
-                entities.mark_push_unhealthy();
+                entities.mark_push_unhealthy(status);
                 return Ok(None);
             }
             Ok(Some(CommandAuthRetry {
@@ -1642,6 +1644,16 @@ async fn dispatch_queued_command(
     }
 }
 
+/// Next 60-second coordinator refresh deadline relative to `anchor`, matching
+/// HA `DataUpdateCoordinator._schedule_refresh()` without waking while healthy.
+fn next_coordinator_refresh(anchor: Instant, now: Instant) -> Instant {
+    let interval_nanos = RPC_SENSORS_POLLING_INTERVAL.as_nanos();
+    let elapsed_nanos = now.saturating_duration_since(anchor).as_nanos();
+    let periods = (elapsed_nanos / interval_nanos) + 1;
+    let next_nanos = periods.saturating_mul(interval_nanos);
+    anchor + Duration::from_nanos(u64::try_from(next_nanos).unwrap_or(u64::MAX))
+}
+
 /// Drive one live WebSocket session until disconnect or fatal auth failure.
 /// Returns `true` if the device rejected authentication.
 async fn run_session(
@@ -1656,6 +1668,7 @@ async fn run_session(
     let mut next_ping = session_start + WS_HEARTBEAT;
     let mut pong_deadline: Option<Instant> = None;
     let mut reload_deadline: Option<Instant> = None;
+    let mut push_refresh_anchor = session_start;
     let mut push_health_recovery: Option<Instant> = None;
     let mut deferred_cmds: std::collections::VecDeque<RpcCommand> =
         std::collections::VecDeque::new();
@@ -1757,14 +1770,14 @@ async fn run_session(
                 if let Some(tx) = retry.reply.take() {
                     let _ = tx.send(Err(RpcCmdError::Communication));
                 }
-                entities.mark_push_unhealthy();
+                entities.mark_push_unhealthy(status);
                 continue;
             };
             if remaining.is_zero() {
                 if let Some(tx) = retry.reply.take() {
                     let _ = tx.send(Err(RpcCmdError::Communication));
                 }
-                entities.mark_push_unhealthy();
+                entities.mark_push_unhealthy(status);
                 continue;
             }
             if !entities.can_dispatch_action(
@@ -1859,13 +1872,17 @@ async fn run_session(
         }
         // Mirror HA 2026.6.1 `ShellyRpcCoordinator._async_update_data`: when
         // push health is marked unhealthy after a command timeout (and polling
-        // is not disabled), schedule one 60-second recovery check that restores
-        // health on the connected socket without sending an RPC. When healthy,
-        // the timer stays unarmed (zero idle wakeups).
+        // is not disabled), arm a wakeup at the coordinator's EXISTING 60-second
+        // refresh deadline (anchored at `push_refresh_anchor`) so recovery
+        // happens on HA's schedule rather than starting a fresh 60 s wait.
+        // When healthy, the timer stays unarmed (zero idle wakeups).
         if entities.link.is_available() {
             push_health_recovery = None;
         } else if !cfg.pref_disable_polling && push_health_recovery.is_none() {
-            push_health_recovery = Some(Instant::now() + RPC_SENSORS_POLLING_INTERVAL);
+            push_health_recovery = Some(next_coordinator_refresh(
+                push_refresh_anchor,
+                Instant::now(),
+            ));
         }
         let has_push_recovery = push_health_recovery.is_some();
         let push_recovery_at = push_health_recovery.unwrap_or(next_ping);
@@ -1890,8 +1907,17 @@ async fn run_session(
                         next_ping = Instant::now() + WS_HEARTBEAT;
                     }
                     Ok(WsEvent::Notification(notif)) => {
+                        let now = Instant::now();
                         pong_deadline = None;
-                        next_ping = Instant::now() + WS_HEARTBEAT;
+                        next_ping = now + WS_HEARTBEAT;
+                        if matches!(
+                            notif,
+                            Notification::Status(_) | Notification::FullStatus(_)
+                        ) {
+                            // HA `async_set_updated_data` reschedules the 60 s
+                            // coordinator refresh from the status push timestamp.
+                            push_refresh_anchor = now;
+                        }
                         match apply_notification_with_pending(
                             status,
                             entities,
@@ -2001,7 +2027,13 @@ async fn run_session(
                             pending.commands.iter().position(|c| c.id == frame_id)
                         {
                             let cmd = pending.commands.swap_remove(idx);
-                            match handle_command_response(client.auth_mut(), entities, cmd, frame) {
+                            match handle_command_response(
+                                client.auth_mut(),
+                                status,
+                                entities,
+                                cmd,
+                                frame,
+                            ) {
                                 Ok(Some(retry)) => pending.command_retries.push(retry),
                                 Ok(None) => {}
                                 Err(RpcError::InvalidAuth) => return true,
@@ -2126,14 +2158,17 @@ async fn run_session(
             }
             () = tokio::time::sleep_until(push_recovery_at), if has_push_recovery => {
                 push_health_recovery = None;
+                push_refresh_anchor = Instant::now();
                 if !entities.link.is_available() {
                     entities.restore_push_healthy(status);
+                    cover_schedule_dirty = true;
                 }
             }
             () = tokio::time::sleep_until(reload_at), if has_reload_gate => {}
             () = tokio::time::sleep_until(reload_at), if has_reload => {
                 reload_deadline = None;
                 push_health_recovery = None;
+                push_refresh_anchor = Instant::now();
                 pending.clear();
                 cover_next_due.clear();
                 tracing::info!("shelly {}: reloading device configuration after config_changed", cfg.title);

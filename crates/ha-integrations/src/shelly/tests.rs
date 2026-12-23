@@ -7795,51 +7795,151 @@ async fn overlapping_commands_do_not_starve_due_config_reload() {
         "only cmd1 may dispatch Switch.Set; overlapping cmd2 must wait behind due reload and be rejected, got {sent:?}"
     );
 
-    // Part B: Same-wake race — schedule a second reload switching `light.lab_plug`
-    // back to `switch.lab_plug`, advance right up to the reload deadline AND
-    // submit a light command on the same wake (without settling the reload
-    // timer first). The dequeue guard must defer the command until after reload
-    // and reject it without sending `Switch.Set`.
-    fake.state.lock().config["sys"]["ui_data"] = json!({"consumption_types": [""]});
-    fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
-    fake.sync().await;
-    tokio::time::advance(Duration::from_secs(59)).await;
-    fake.take_rpcs();
-
-    let hass_race = hass.clone();
-    let race_cmd = tokio::spawn(async move {
-        hass_race
-            .call_service(
-                "light",
-                "turn_off",
-                json!({"entity_id": "light.lab_plug"})
-                    .as_object()
-                    .unwrap()
-                    .clone(),
-                None,
-                false,
-                None,
-            )
-            .await
-    });
-    // Advance past the 60 s reload deadline immediately without settling so
-    // `cmd_rx.recv()` and `sleep_until(reload_at)` wake together.
-    tokio::time::advance(Duration::from_secs(2)).await;
-    let race_res = drive_io(race_cmd).await.unwrap();
-    assert!(
-        race_res.is_err(),
-        "command waking alongside due reload must be deferred and rejected after light retires"
-    );
-    wait_state_eq(&hass, "switch.lab_plug", "on").await;
-    assert!(
-        fake.take_rpcs()
-            .iter()
-            .all(|v| v.get("method").and_then(Value::as_str) != Some("Switch.Set")),
-        "same-wake command for retiring light must not dispatch Switch.Set"
-    );
-
+    // Part B: Same-wake dequeue guard — hold `run_session` directly so we can
+    // advance simulated time past `reload_deadline` without polling `run_session`
+    // first (leaving `can_accept_cmd == true` from before the deadline), then
+    // enqueue a command onto `cmd_tx` and verify that when `cmd_rx.recv()` wins
+    // the select (detected by `cmd_tx.capacity() == COMMAND_QUEUE` while reload
+    // is still held by `delay_get_config`), the command is held in `deferred_cmds`
+    // with ZERO `Switch.Set` sent and rejected once reload retires the entity.
     task.abort();
     let _ = task.await;
+
+    let mut hit_dequeue_guard = false;
+    for attempt in 0..32 {
+        let (info_b, config_b, status_b) = sample_plus_1pm_maps();
+        let fake_b = FakeShelly::start(info_b, config_b, status_b, None).await;
+        let hass_b = Hass::with_clock(clock.clock());
+        let dir_b = std::env::temp_dir().join(format!(
+            "hars-shelly-deq-{attempt}-{}",
+            rand::random::<u64>()
+        ));
+        std::fs::create_dir_all(&dir_b).unwrap();
+        let reg_b = Registry::new(&hass_b, &dir_b, Registries::default());
+        let comps_b = Components::new(&hass_b, reg_b, crate::light::Profiles::default());
+        let entry_b = make_test_entry("e-deq", "Lab Plug", "AA11BB22CC44", fake_b.port, false);
+        let cfg_b = Config::of(&entry_b).unwrap();
+        let (mut client_b, snap_b) = drive_io(rpc::WsRpc::connect_and_init(
+            &cfg_b.host,
+            cfg_b.port,
+            cfg_b.username.as_deref(),
+            cfg_b.password.as_deref(),
+            cfg_b.unique_id.as_deref(),
+        ))
+        .await
+        .unwrap();
+        let mut entities_b = DeviceEntities::new(comps_b, "e-deq".into(), "Lab Plug".into(), false);
+        let (cmd_tx, mut cmd_rx) = mpsc::channel::<RpcCommand>(COMMAND_QUEUE);
+        entities_b.link.set_connected(cmd_tx.clone());
+        entities_b.on_connect(&cfg_b.host, cfg_b.port, "AA11BB22CC44", &snap_b, &[]);
+        let mut sess_status = snap_b.status;
+
+        let mut sess = std::pin::pin!(run_session(
+            &cfg_b,
+            "AA11BB22CC44",
+            &mut client_b,
+            &mut sess_status,
+            &mut entities_b,
+            &mut cmd_rx,
+        ));
+        let noop_waker = std::task::Waker::noop();
+        let mut noop_cx = std::task::Context::from_waker(noop_waker);
+
+        // Arm the 60 s reload deadline (switching `switch:0` -> `light:0`) and
+        // drive `sess` until it processes `config_changed` and parks in `select!`.
+        fake_b.state.lock().config["sys"]["ui_data"] = json!({"consumption_types": ["light"]});
+        fake_b.state.lock().delay_get_config = Some(Duration::from_secs(2));
+        fake_b.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
+        let pongs0 = fake_b.state.lock().client_pong_count;
+        let _ = fake_b.push_tx.send(PushMsg::SyncPing);
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        while fake_b.state.lock().client_pong_count <= pongs0 {
+            assert!(std::time::Instant::now() < deadline);
+            assert!(sess.as_mut().poll(&mut noop_cx).is_pending());
+            tokio::task::yield_now().await;
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        // Poll once more so `sess` is parked in `tokio::select!` with `can_accept_cmd == true`.
+        assert!(sess.as_mut().poll(&mut noop_cx).is_pending());
+        fake_b.take_rpcs();
+
+        // Advance past the 60 s reload deadline WITHOUT polling `sess`, then
+        // push a command targeting the retiring switch so `cmd_rx.recv()` and
+        // `sleep_until(reload_at)` are both ready on the very next poll of `sess`.
+        tokio::time::advance(Duration::from_secs(61)).await;
+        let (reply_tx, mut reply_rx) = tokio::sync::oneshot::channel();
+        cmd_tx
+            .try_send(RpcCommand {
+                entity_id: ha_core::EntityId::parse("switch.lab_plug").unwrap(),
+                method: "Switch.Set".into(),
+                params: Some(json!({"id": 0, "on": true})),
+                required_feature: 0,
+                deadline: tokio::time::Instant::now() + rpc::DEVICE_IO_TIMEOUT,
+                reply: reply_tx,
+            })
+            .unwrap();
+        assert_eq!(cmd_tx.capacity(), COMMAND_QUEUE - 1);
+
+        // Single poll of `sess` wakes `tokio::select!`.
+        assert!(sess.as_mut().poll(&mut noop_cx).is_pending());
+        if cmd_tx.capacity() == COMMAND_QUEUE {
+            // `cmd_rx.recv()` won the select AFTER `reload_deadline`!
+            hit_dequeue_guard = true;
+            // Command must NOT have been dispatched to the device, and its reply
+            // must stay pending while reload is waiting on `delay_get_config`.
+            assert!(
+                fake_b.take_rpcs().is_empty(),
+                "dequeue guard must not dispatch Switch.Set after reload deadline"
+            );
+            assert!(
+                reply_rx.try_recv().is_err(),
+                "deferred command must remain pending until reload completes"
+            );
+            // Complete reload (advancing past the 2 s GetConfig delay) and drive
+            // `sess` until `reply_rx` resolves to `Err(Communication)` post-reload.
+            let dl2 = std::time::Instant::now() + Duration::from_secs(5);
+            let mut stepped = false;
+            loop {
+                assert!(
+                    std::time::Instant::now() < dl2,
+                    "timed out waiting for deferred command to resolve after reload"
+                );
+                assert!(sess.as_mut().poll(&mut noop_cx).is_pending());
+                if !stepped && fake_b.state.lock().delay_get_config.is_none() {
+                    tokio::time::advance(Duration::from_secs(3)).await;
+                    stepped = true;
+                }
+                if let Ok(res) = reply_rx.try_recv() {
+                    assert!(
+                        res.is_err(),
+                        "deferred command must be rejected once reload retires switch.lab_plug"
+                    );
+                    break;
+                }
+                tokio::task::yield_now().await;
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            assert!(
+                fake_b
+                    .take_rpcs()
+                    .iter()
+                    .all(|v| v.get("method").and_then(Value::as_str) != Some("Switch.Set")),
+                "deferred command for retiring switch must never send Switch.Set"
+            );
+            assert!(
+                hass_b
+                    .states()
+                    .get(&ha_core::EntityId::parse("light.lab_plug").unwrap())
+                    .is_some(),
+                "reload must have created light.lab_plug"
+            );
+            break;
+        }
+    }
+    assert!(
+        hit_dequeue_guard,
+        "expected cmd_rx.recv() to win at least one same-wake select after reload deadline"
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -7897,12 +7997,15 @@ async fn command_timeout_recovers_on_60s_refresh_and_suppresses_unhealthy_writes
         .clone();
     let init_get_status = fake.state.lock().get_status_count;
 
-    // Withhold Cover.Stop reply so the foreground command times out after 10 s
-    // and marks push coordinator health unhealthy while keeping the socket open.
-    fake.state.lock().drop_switch_set_reply = true;
+    // Advance to t=47 s (leaving only 13 s before HA's existing 60 s refresh
+    // at t=60 s; keepalive Pings are answered normally by FakeShelly).
+    tokio::time::advance(Duration::from_secs(47)).await;
+    fake.sync().await;
+
+    // Withhold Cover.GetStatus briefly while dispatching a delayed `Shelly.Reboot`
+    // (15 s > 10 s DEVICE_IO_TIMEOUT) at t=47 s -> times out at t=57 s, just
+    // 3 s before HA's existing 60 s coordinator refresh deadline.
     fake.state.lock().drop_cover_get_status_reply = true;
-    // Use `Shelly.Reboot` or `Cover.Stop` — let's withhold Cover.Stop via
-    // delaying it past 10 s (15 s) so no reply arrives before DEVICE_IO_TIMEOUT.
     fake.state.lock().delay_switch_set = Some(Duration::from_secs(15));
     let hass_cmd = hass.clone();
     let cmd_task = tokio::spawn(async move {
@@ -7925,19 +8028,22 @@ async fn command_timeout_recovers_on_60s_refresh_and_suppresses_unhealthy_writes
         "Shelly.Reboot must reach fake device"
     );
 
-    tokio::time::advance(Duration::from_secs(11)).await;
+    // Advance 10.5 s (t=57.5 s): command times out at t=57 s, marking push
+    // health unavailable while keeping the socket open and cover motion cached.
+    tokio::time::advance(Duration::from_millis(10_500)).await;
     let res = drive_io(cmd_task).await.unwrap();
     assert!(res.is_err(), "delayed Shelly.Reboot must time out at 10 s");
     wait_state_eq(&hass, "cover.blinds", "unavailable").await;
     wait_state_eq(&hass, &ev_eid, "unavailable").await;
     assert_eq!(fake.state.lock().ws_connect_count, 1);
 
-    // While unhealthy:
-    // 1. A `Cover.GetStatus` reply updates the cache (`current_pos: 55`)
-    //    WITHOUT publishing `cover.blinds` as available (`opening`).
+    // While unhealthy (t=57.5 s -> t=59 s):
+    // 1. A `Cover.GetStatus` reply updates the cached position (`30 -> 55`)
+    //    WITHOUT publishing `cover.blinds` as available (`opening`), and keeps
+    //    the moving cover on the polling schedule.
     fake.state.lock().drop_cover_get_status_reply = false;
     fake.state.lock().status["cover:0"]["current_pos"] = json!(55);
-    tokio::time::advance(Duration::from_secs(2)).await;
+    tokio::time::advance(Duration::from_millis(1500)).await;
     fake.sync().await;
     assert_eq!(
         hass.states()
@@ -7975,12 +8081,11 @@ async fn command_timeout_recovers_on_60s_refresh_and_suppresses_unhealthy_writes
         "NotifyEvent must not flip event entity available while push coordinator is unhealthy"
     );
 
-    // 3. With NO status pushes sent (only keepalive Pings answered on the
-    //    healthy socket), the 60 s push-coordinator refresh restores health
-    //    WITHOUT any `Shelly.GetStatus` RPC, publishing the cached cover
-    //    position (55) and recorded event timestamp, and allowing new commands.
-    let pongs_before = fake.state.lock().pong_sent_count;
-    tokio::time::advance(Duration::from_secs(60)).await;
+    // 3. Advance ONLY 2 s more (t=61 s, right past HA's existing 60 s refresh
+    //    deadline — NOT a fresh 60 s wait!): health recovers WITHOUT any
+    //    `Shelly.GetStatus` RPC, publishing cached cover position (55) and the
+    //    recorded event timestamp.
+    tokio::time::advance(Duration::from_secs(2)).await;
     wait_state_eq(&hass, "cover.blinds", "opening").await;
     assert_eq!(
         hass.states()
@@ -7989,7 +8094,7 @@ async fn command_timeout_recovers_on_60s_refresh_and_suppresses_unhealthy_writes
             .attributes
             .get("current_position"),
         Some(&json!(55)),
-        "60 s health recovery must publish cached cover position updated while unhealthy"
+        "existing 60 s refresh recovery must publish cached cover position updated while unhealthy"
     );
     assert_ne!(
         hass.states()
@@ -7997,7 +8102,7 @@ async fn command_timeout_recovers_on_60s_refresh_and_suppresses_unhealthy_writes
             .unwrap()
             .state,
         "unavailable",
-        "60 s health recovery must restore event entity availability"
+        "existing 60 s refresh recovery must restore event entity availability"
     );
     assert_eq!(
         hass.states()
@@ -8006,18 +8111,30 @@ async fn command_timeout_recovers_on_60s_refresh_and_suppresses_unhealthy_writes
             .attributes
             .get("event_type"),
         Some(&json!("single_push")),
-        "60 s health recovery must preserve event recorded while unhealthy"
+        "existing 60 s refresh recovery must preserve event recorded while unhealthy"
     );
     assert_eq!(
         fake.state.lock().get_status_count,
         init_get_status,
-        "60 s push-coordinator health recovery must not send Shelly.GetStatus RPC"
-    );
-    assert!(
-        fake.state.lock().pong_sent_count >= pongs_before,
-        "healthy socket must remain connected through recovery"
+        "push-coordinator health recovery must not send Shelly.GetStatus RPC"
     );
     assert_eq!(fake.state.lock().ws_connect_count, 1);
+
+    // 4. Moving cover stayed on the polling schedule through the timeout and
+    //    recovery: advancing 2 s polls `Cover.GetStatus` again and advances
+    //    `current_position` to 70 without needing any push containing `state`.
+    fake.state.lock().status["cover:0"]["current_pos"] = json!(70);
+    tokio::time::advance(Duration::from_secs(2)).await;
+    assert!(
+        wait_until(|| {
+            hass.states()
+                .get(&ha_core::EntityId::parse("cover.blinds").unwrap())
+                .and_then(|s| s.attributes.get("current_position").cloned())
+                == Some(json!(70))
+        })
+        .await,
+        "moving cover must stay on Cover.GetStatus polling schedule after command-timeout recovery"
+    );
 
     // Follow-up command succeeds on the exact same open WebSocket.
     fake.take_rpcs();
@@ -8035,8 +8152,103 @@ async fn command_timeout_recovers_on_60s_refresh_and_suppresses_unhealthy_writes
         ),
     )
     .await
-    .expect("command must succeed after 60 s push-coordinator health recovery");
+    .expect("command must succeed after existing-schedule push-coordinator recovery");
     assert_eq!(fake.state.lock().ws_connect_count, 1);
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn sub_devices_inherit_main_device_suggested_area() {
+    let info = json!({
+        "name": "Dual Module",
+        "id": "shellyplus2pm-aa11bb22dd21",
+        "mac": "AA11BB22DD21",
+        "model": "SNSW-102P16EU",
+        "gen": 2,
+        "fw_id": "20241011-114455/1.4.4-g6d2a586",
+        "ver": "1.4.4",
+        "auth_en": false,
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let config = json!({
+        "sys": {"device": {"name": "Dual Module", "mac": "AA11BB22DD21"}},
+        "switch:0": {"id": 0, "name": "Left"},
+        "switch:1": {"id": 1, "name": "Right"},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let status = json!({
+        "sys": {"mac": "AA11BB22DD21"},
+        "switch:0": {"id": 0, "output": false},
+        "switch:1": {"id": 1, "output": false},
+    })
+    .as_object()
+    .unwrap()
+    .clone();
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-area-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+
+    // Pre-create an area and assign the main Shelly device to it before setup
+    // (simulating an imported main device or a profile change creating new sub-devices).
+    let area = registry
+        .create_area(ha_registry::NewArea {
+            name: "Utility Room".into(),
+            ..Default::default()
+        })
+        .unwrap();
+    let main_dev = registry.get_or_create_device(ha_registry::DeviceInfo {
+        config_entry_id: "e-area".into(),
+        identifiers: vec![json!([DOMAIN, "AA11BB22DD21"])],
+        connections: vec![json!(["mac", "aa:11:bb:22:dd:21"])],
+        name: Some("Dual Module".into()),
+        ..Default::default()
+    });
+    registry
+        .update_device(
+            &main_dev.id,
+            &ha_registry::DevicePatch {
+                area_id: Some(Some(area.id.clone())),
+                ..Default::default()
+            },
+            &|_| true,
+        )
+        .unwrap();
+
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
+    let entry = make_test_entry("e-area", "Dual Module", "AA11BB22DD21", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-area");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    drive_io(hass.setups_done()).await;
+    let sw0 = registry
+        .entity_by_unique_id("switch", DOMAIN, "AA11BB22DD21-switch:0")
+        .expect("switch:0 must register");
+    wait_state_eq(&hass, &sw0.entity_id, "off").await;
+
+    let snap = registry.snapshot();
+    for ch in ["AA11BB22DD21-switch:0", "AA11BB22DD21-switch:1"] {
+        let sub = snap
+            .devices
+            .iter()
+            .find(|d| d.identifiers.iter().any(|i| *i == json!([DOMAIN, ch])))
+            .unwrap_or_else(|| panic!("expected sub-device {ch} to be registered"));
+        assert_eq!(
+            sub.area_id.as_deref(),
+            Some(area.id.as_str()),
+            "new sub-device {ch} must inherit parent main device's area as suggested_area"
+        );
+    }
 
     task.abort();
     let _ = task.await;

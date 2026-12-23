@@ -2793,15 +2793,13 @@ impl DeviceEntities {
     /// Refresh cover entity states and moving flags directly from `status`
     /// (used when a diagnostic `Shelly.GetStatus` reply updates `cover:*` so
     /// displayed cover state and cover-poll scheduling stay in sync).
-    /// Respects push-coordinator health so a diagnostic poll cannot republish
-    /// an available cover state while `link.is_available()` is false.
+    /// Always refreshes cached cover motion/position snapshots while gating
+    /// published availability on `self.link.is_available()`.
     pub fn write_covers(&self, status: &Map<String, Value>) {
-        if !self.link.is_available() {
-            return;
-        }
+        let available = self.link.is_available();
         let hass = self.components.hass();
         for c in &self.covers {
-            c.write(hass, status, true);
+            c.write(hass, status, available);
         }
     }
 
@@ -3865,9 +3863,10 @@ impl DeviceEntities {
 
     /// Mark push-coordinator entities unavailable after a foreground RPC reply
     /// timeout (`DeviceConnectionError` -> `coordinator.last_update_success = False`
-    /// in HA 2026.6.1 `entity.py::rpc_call`) while keeping the WebSocket session
-    /// and already-dispatched RPCs alive until a status push restores health.
-    pub fn mark_push_unhealthy(&self) {
+    /// in HA 2026.6.1 `entity.py::rpc_call`) while keeping the WebSocket session,
+    /// already-dispatched RPCs, and cached cover motion snapshots alive until a
+    /// status push or scheduled coordinator refresh restores health.
+    pub fn mark_push_unhealthy(&self, status: &Map<String, Value>) {
         self.link.set_available(false);
         let hass = self.components.hass();
         let empty = Map::new();
@@ -3878,7 +3877,9 @@ impl DeviceEntities {
             l.write(hass, &empty, false);
         }
         for c in &self.covers {
-            c.write(hass, &empty, false);
+            // Preserve the cached cover motion/position snapshot from `status`
+            // so moving covers stay on the polling schedule while unavailable.
+            c.write(hass, status, false);
         }
         if let Some(b) = &self.reboot {
             b.write(false, None);
@@ -3933,11 +3934,22 @@ impl DeviceEntities {
     /// are updated exclusively by `write_polling`, matching HA's separate
     /// `ShellyRpcPollingCoordinator`.
     pub fn write_changed_push(&self, status: &Map<String, Value>, changed_keys: &[String]) {
-        if changed_keys.is_empty() || !self.link.is_available() {
+        if changed_keys.is_empty() {
             return;
         }
         let hass = self.components.hass();
         let has_key = |k: &str| changed_keys.iter().any(|c| c == k);
+        if !self.link.is_available() {
+            // Keep cached cover motion/position snapshots updated while
+            // unhealthy (e.g. from Cover.GetStatus) so moving covers stay on
+            // the polling schedule while publishing `unavailable`.
+            for c in &self.covers {
+                if has_key(&c.key) {
+                    c.write(hass, status, false);
+                }
+            }
+            return;
+        }
         for s in &self.switches {
             if has_key(&s.key) {
                 s.write(hass, status, true);

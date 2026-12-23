@@ -230,6 +230,7 @@ pub struct RegisteredDevices {
     pub configuration_url: String,
     pub device_name: String,
     pub mac: String,
+    pub suggested_area: Option<String>,
 }
 
 impl RegisteredDevices {
@@ -267,6 +268,17 @@ impl RegisteredDevices {
             ..Default::default()
         });
 
+        // Mirror HA 2026.6.1 `ShellyRpcCoordinator`: use the main device's
+        // assigned area name as `suggested_area` when creating sub-devices.
+        let suggested_area = main.area_id.as_deref().and_then(|aid| {
+            registry
+                .snapshot()
+                .areas
+                .iter()
+                .find(|a| a.id == aid)
+                .map(|a| a.name.clone())
+        });
+
         Self {
             main,
             sub: HashMap::new(),
@@ -275,6 +287,7 @@ impl RegisteredDevices {
             configuration_url,
             device_name,
             mac,
+            suggested_area,
         }
     }
 
@@ -323,6 +336,7 @@ impl RegisteredDevices {
             model_id: (!self.model.is_empty()).then(|| self.model.clone()),
             configuration_url: Some(self.configuration_url.clone()),
             via_device_id: Some(self.main.id.clone()),
+            suggested_area: self.suggested_area.clone(),
             ..Default::default()
         });
         self.sub.insert(sub_id, dev.clone());
