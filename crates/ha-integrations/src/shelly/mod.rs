@@ -362,7 +362,7 @@ pub async fn run(
 
         let (cmd_tx, mut cmd_rx) = mpsc::channel::<RpcCommand>(COMMAND_QUEUE);
         entities.link.set_connected(cmd_tx);
-        entities.on_connect(&cfg.host, cfg.port, &session_mac, &snap);
+        entities.on_connect(&cfg.host, cfg.port, &session_mac, &snap, &[]);
 
         // Move the live status map out and drop startup `GetDeviceInfo` and
         // `GetConfig` maps immediately so idle sessions retain minimal RAM.
@@ -671,6 +671,7 @@ impl StaleOverlay {
         live_status: &Map<String, Value>,
         fresh: &mut Map<String, Value>,
         is_reload: bool,
+        mut rebuilt_partial: Option<&mut Vec<smol_str::SmolStr>>,
     ) {
         if self.full_snapshot {
             fresh.clear();
@@ -684,6 +685,12 @@ impl StaleOverlay {
         if self.overflowed {
             if is_reload {
                 for (k, v) in live_status {
+                    if !fresh.contains_key(k)
+                        && v.as_object().is_some_and(|o| !o.contains_key("errors"))
+                        && let Some(partial) = rebuilt_partial.as_mut()
+                    {
+                        partial.push(smol_str::SmolStr::new(k));
+                    }
                     fresh.insert(k.clone(), v.clone());
                 }
             } else {
@@ -697,6 +704,12 @@ impl StaleOverlay {
                     if is_reload {
                         match live_status.get(comp.key.as_str()) {
                             Some(cur) => {
+                                if !fresh.contains_key(comp.key.as_str())
+                                    && cur.as_object().is_some_and(|o| !o.contains_key("errors"))
+                                    && let Some(partial) = rebuilt_partial.as_mut()
+                                {
+                                    partial.push(comp.key.clone());
+                                }
                                 fresh.insert(comp.key.to_string(), cur.clone());
                             }
                             None => {
@@ -735,6 +748,11 @@ impl StaleOverlay {
                             }
                         }
                         if !rebuilt.is_empty() {
+                            if !rebuilt.contains_key("errors")
+                                && let Some(partial) = rebuilt_partial.as_mut()
+                            {
+                                partial.push(comp.key.clone());
+                            }
                             fresh.insert(comp.key.to_string(), Value::Object(rebuilt));
                         }
                     }
@@ -1186,8 +1204,18 @@ fn handle_poll_response(
             // still letting unpushed polled fields (e.g. `switch:0.temperature`)
             // update normally.
             if !poll.overlay.is_empty() {
-                poll.overlay.overlay_onto(status, &mut fresh, false);
+                poll.overlay.overlay_onto(status, &mut fresh, false, None);
             }
+            let complete_error_keys: Vec<smol_str::SmolStr> =
+                if entities.has_unknown_error_sensors() {
+                    fresh
+                        .iter()
+                        .filter(|(_, v)| v.is_object())
+                        .map(|(k, _)| smol_str::SmolStr::new(k))
+                        .collect()
+                } else {
+                    Vec::new()
+                };
             let mut cover_touched = false;
             let mut updated_covers_mask = 0u64;
             let mut updated_covers_all = false;
@@ -1208,6 +1236,9 @@ fn handle_poll_response(
                 return PollOutcome::Error(err);
             }
             entities.write_polling(status, true);
+            if !complete_error_keys.is_empty() {
+                entities.resolve_unknown_errors_for_keys(status, &complete_error_keys);
+            }
             if cover_touched {
                 entities.write_covers(status);
             }
@@ -2015,8 +2046,14 @@ async fn run_session(
                 )
                 .await
                 {
-                    Ok(snap) => {
-                        entities.on_connect(&cfg.host, cfg.port, session_mac, &snap);
+                    Ok((snap, partial_error_components)) => {
+                        entities.on_connect(
+                            &cfg.host,
+                            cfg.port,
+                            session_mac,
+                            &snap,
+                            &partial_error_components,
+                        );
                         *status = snap.status;
                         fill_moving_covers(entities, status, &mut known_moving_covers);
                         cover_schedule_dirty = !known_moving_covers.is_empty();
@@ -2037,7 +2074,7 @@ async fn reload_snapshot(
     pong_deadline: &mut Option<Instant>,
     next_ping: &mut Instant,
     handler: &mut ReloadHandler<'_>,
-) -> Result<InitSnapshot, RpcError> {
+) -> Result<(InitSnapshot, Vec<smol_str::SmolStr>), RpcError> {
     let Value::Object(info) = client
         .call_with(
             "Shelly.GetDeviceInfo",
@@ -2092,10 +2129,14 @@ async fn reload_snapshot(
     let Value::Object(mut fresh_status) = status_res? else {
         return Err(RpcError::Connect("GetStatus did not return object".into()));
     };
+    let mut partial_error_components = Vec::new();
     if !handler.overlay.is_empty() {
-        handler
-            .overlay
-            .overlay_onto(handler.status, &mut fresh_status, true);
+        handler.overlay.overlay_onto(
+            handler.status,
+            &mut fresh_status,
+            true,
+            Some(&mut partial_error_components),
+        );
     }
     rpc::validate_init_snapshot(&config, &fresh_status)?;
     let snap = InitSnapshot {
@@ -2108,5 +2149,5 @@ async fn reload_snapshot(
             "device reported unsupported generation, sleep_period, or firmware on reload".into(),
         ));
     }
-    Ok(snap)
+    Ok((snap, partial_error_components))
 }

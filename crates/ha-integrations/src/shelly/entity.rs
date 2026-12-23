@@ -822,6 +822,10 @@ struct BinarySensorEntity {
     friendly_name: String,
     device_class: Option<&'static str>,
     kind: BinSensorValue,
+    /// Set when a partial reload rebuilt `self.key` purely from push deltas
+    /// without an explicit `"errors"` field, so `ErrorFlag` sensors stay
+    /// `"unavailable"` rather than falsely clearing an active fault to `"off"`.
+    errors_unknown: AtomicBool,
     last_written: AtomicU8,
 }
 
@@ -838,18 +842,26 @@ impl BinarySensorEntity {
                 // Require an explicit boolean for `BoolSubKey` (e.g. `flood:0.alarm`,
                 // `smoke:0.alarm`, `input:0.state`) and `ExternalPower` so a partial
                 // component snapshot (such as a `mute`-only push) never falsely
-                // clears an active alarm to `off`.
+                // clears an active alarm to `off`. For `ErrorFlag`, keep reporting
+                // `unavailable` while `errors_unknown` is set (delta-rebuilt
+                // component without `errors`), clearing the flag once `errors` is
+                // reported or a complete component snapshot arrives.
                 let on_opt = match self.kind {
                     BinSensorValue::BoolSubKey(sk) => comp.get(sk).and_then(Value::as_bool),
                     BinSensorValue::ExternalPower => comp
                         .get("external")
                         .and_then(|e| e.get("present"))
                         .and_then(Value::as_bool),
-                    BinSensorValue::ErrorFlag(flag) => Some(
-                        comp.get("errors")
-                            .and_then(Value::as_array)
-                            .is_some_and(|arr| arr.iter().any(|v| v.as_str() == Some(flag))),
-                    ),
+                    BinSensorValue::ErrorFlag(flag) => {
+                        if let Some(arr) = comp.get("errors").and_then(Value::as_array) {
+                            self.errors_unknown.store(false, Ordering::Release);
+                            Some(arr.iter().any(|v| v.as_str() == Some(flag)))
+                        } else if self.errors_unknown.load(Ordering::Acquire) {
+                            None
+                        } else {
+                            Some(false)
+                        }
+                    }
                 };
                 match on_opt {
                     Some(true) => (WRITTEN_ON, "on"),
@@ -2806,14 +2818,52 @@ impl DeviceEntities {
         self.sensors.clear();
     }
 
+    pub fn has_unknown_error_sensors(&self) -> bool {
+        self.binary_sensors
+            .iter()
+            .any(|bs| bs.errors_unknown.load(Ordering::Acquire))
+    }
+
+    /// Clear `errors_unknown` and republish any `ErrorFlag` binary sensors whose
+    /// component received a complete object in a diagnostic `Shelly.GetStatus`
+    /// reply.
+    pub fn resolve_unknown_errors_for_keys(
+        &self,
+        status: &Map<String, Value>,
+        complete_keys: &[smol_str::SmolStr],
+    ) {
+        if complete_keys.is_empty() {
+            return;
+        }
+        let hass = self.components.hass();
+        for bs in &self.binary_sensors {
+            if bs.errors_unknown.load(Ordering::Acquire)
+                && complete_keys.iter().any(|k| k.as_str() == bs.key)
+            {
+                bs.errors_unknown.store(false, Ordering::Release);
+                bs.write(hass, status, true);
+            }
+        }
+    }
+
     /// Set up or refresh all devices and entities from an initial RPC snapshot
     /// or live `config_changed` reload. Uses `stable_mac` (from config entry
     /// `unique_id`, matching HA's `ShellyCoordinatorBase.mac`) so case-only MAC
     /// spelling differences in RPC replies never split entity identity.
-    /// Preserves live button/event state and surviving sensor/binary-sensor
+    /// `partial_error_components` lists component keys rebuilt solely from
+    /// delta fields without `"errors"` during a partial reload, so their
+    /// `ErrorFlag` binary sensors report `"unavailable"` until fault state is
+    /// known. Preserves live button/event state and surviving sensor/binary-sensor
     /// subscriptions for components transiently omitted from a partial snapshot,
     /// and removes/unregisters retired entities.
-    pub fn on_connect(&mut self, host: &str, port: u16, stable_mac: &str, snap: &InitSnapshot) {
+    pub fn on_connect(
+        &mut self,
+        host: &str,
+        port: u16,
+        stable_mac: &str,
+        snap: &InitSnapshot,
+        partial_error_components: &[smol_str::SmolStr],
+    ) {
         let mut prev_reboot = self.reboot.take();
         if let Some(b) = &prev_reboot {
             self.components.buttons().remove(&b.entity_id);
@@ -2849,10 +2899,15 @@ impl DeviceEntities {
             return;
         };
 
+        let mac = stable_mac;
+        // Migrate legacy HA Shelly RPC unique_ids before registering entities
+        // (matching HA 2026.6.1 `async_migrate_rpc_sensor_description_unique_ids`
+        // and `button.py::async_migrate_unique_ids`).
+        migrate_rpc_entity_unique_ids(&registry, &self.entry_id, mac);
+
         let mut devs =
             RegisteredDevices::setup(&registry, &self.entry_id, host, port, stable_mac, snap);
         self.main_device_id = Some(devs.main.id.clone());
-        let mac = stable_mac;
         let config = &snap.config;
         let status = &snap.status;
 
@@ -3210,12 +3265,24 @@ impl DeviceEntities {
                     .iter()
                     .any(|r| r.entity_id == bs.entity_id.as_str() && r.disabled_by.is_none())
             {
+                bs.errors_unknown.store(false, Ordering::Release);
                 bs.last_written.store(WRITTEN_UNSET, Ordering::Release);
                 self.all_ids.push(bs.entity_id.clone());
                 self.binary_sensors.push(bs);
             }
         }
         drop(reg_snap);
+        if !partial_error_components.is_empty() {
+            for bs in &self.binary_sensors {
+                if matches!(bs.kind, BinSensorValue::ErrorFlag(_))
+                    && partial_error_components
+                        .iter()
+                        .any(|k| k.as_str() == bs.key)
+                {
+                    bs.errors_unknown.store(true, Ordering::Release);
+                }
+            }
+        }
 
         // 7. Sensors
         self.register_sensors(&hass, &registry, &mut devs, mac, config, status);
@@ -3580,6 +3647,7 @@ impl DeviceEntities {
             friendly_name: friendly_name(&dev, &row),
             device_class,
             kind,
+            errors_unknown: AtomicBool::new(false),
             last_written: AtomicU8::new(WRITTEN_UNSET),
         });
         self.all_ids.push(eid);
@@ -3752,6 +3820,9 @@ impl DeviceEntities {
             c.write(hass, status, true);
         }
         for bs in &self.binary_sensors {
+            // `NotifyFullStatus` carries a complete device snapshot, so any
+            // delta-rebuilt partial fault state is now authoritative again.
+            bs.errors_unknown.store(false, Ordering::Release);
             bs.write(hass, status, true);
         }
         for s in &self.sensors {
@@ -3918,6 +3989,48 @@ fn config_or_status_keys(
     }
     keys.sort();
     keys
+}
+
+/// Migrate legacy Shelly RPC entity `unique_id`s in place before entity
+/// registration so imported disabled or older HA entries retain their
+/// `entity_id`, custom name, and settings without creating duplicate rows.
+/// Matches HA 2026.6.1 `async_migrate_rpc_sensor_description_unique_ids`
+/// (`-temperature_0` -> `-temperature_tc`, `-humidity_0` -> `-humidity_rh`)
+/// and `button.py::async_migrate_unique_ids` (`{mac}_reboot` -> `{mac}-reboot`).
+fn migrate_rpc_entity_unique_ids(registry: &ha_registry::Registry, entry_id: &str, mac: &str) {
+    let migrations: Vec<(String, String)> = {
+        let snap = registry.snapshot();
+        snap.entities
+            .iter()
+            .filter(|e| e.config_entry_id.as_deref() == Some(entry_id) && e.platform == DOMAIN)
+            .filter_map(|e| {
+                let uid = e.unique_id.as_ref().and_then(Value::as_str)?;
+                if let Some(prefix) = uid.strip_suffix("-temperature_0") {
+                    Some((e.entity_id.clone(), format!("{prefix}-temperature_tc")))
+                } else if let Some(prefix) = uid.strip_suffix("-humidity_0") {
+                    Some((e.entity_id.clone(), format!("{prefix}-humidity_rh")))
+                } else if e.entity_id.starts_with("button.")
+                    && uid.len() == mac.len() + "_reboot".len()
+                    && uid.is_char_boundary(mac.len())
+                    && uid[..mac.len()].eq_ignore_ascii_case(mac)
+                    && &uid[mac.len()..] == "_reboot"
+                {
+                    Some((e.entity_id.clone(), format!("{mac}-reboot")))
+                } else {
+                    None
+                }
+            })
+            .collect()
+    };
+    for (entity_id, new_unique_id) in migrations {
+        let _ = registry.update_entity(
+            &entity_id,
+            ha_registry::EntityPatch {
+                new_unique_id: Some(new_unique_id),
+                ..Default::default()
+            },
+        );
+    }
 }
 
 /// Remove an entity row (and its live state / restore registration) when its

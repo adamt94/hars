@@ -427,10 +427,11 @@ async fn handle_conn(
                     (delay, pre_frames, reply)
                 };
                 if let Some(d) = delay {
+                    let fire_at = tokio::time::Instant::now() + d;
                     let ptx = push_tx.clone();
                     let reply_str = (!reply.is_null()).then(|| reply.to_string());
                     tokio::spawn(async move {
-                        tokio::time::sleep(d).await;
+                        tokio::time::sleep_until(fire_at).await;
                         for frame_text in pre_frames {
                             let _ = ptx.send(PushMsg::Text(frame_text));
                         }
@@ -1441,12 +1442,17 @@ async fn wait_until(mut cond: impl FnMut() -> bool) -> bool {
 /// the simulated clock while a loopback TCP packet is in kernel flight.
 async fn drive_io<F: std::future::Future>(fut: F) -> F::Output {
     let mut fut = std::pin::pin!(fut);
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
     let mut spins = 0usize;
     loop {
         tokio::select! {
             biased;
             res = &mut fut => return res,
             _ = tokio::task::yield_now() => {
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "drive_io timed out after 10 s real wall time"
+                );
                 spins += 1;
                 if spins >= 8 {
                     std::thread::sleep(Duration::from_millis(1));
@@ -2190,9 +2196,9 @@ async fn config_changed_reloads_profile_over_open_socket() {
         .clone();
     }
     fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
-    // Let the session read the WS NotifyEvent frame and arm the 60 s reload cooldown.
-    tokio::time::advance(Duration::from_millis(50)).await;
-    settle_io().await;
+    // Wait until the session has actually read the WS NotifyEvent frame and armed
+    // the 60 s reload cooldown BEFORE advancing simulated time by 40 s.
+    fake.sync().await;
 
     // Emit a second config_changed 40 s later: HA's debouncer coalesces it into
     // the original 60 s window rather than resetting the deadline to t + 100 s.
@@ -2759,8 +2765,9 @@ async fn peer_ping_clears_active_pong_deadline() {
 
     // 5 s into the pong window, the peer sends its own Ping frame (proving liveness).
     tokio::time::advance(Duration::from_secs(5)).await;
+    let pongs_before = fake.state.lock().client_pong_count;
     fake.send_peer_ping();
-    settle_io().await;
+    wait_until(|| fake.state.lock().client_pong_count > pongs_before).await;
 
     // Advance 10 s past the original pong deadline: session must still be healthy
     // and switch still available (no reconnect).
@@ -3005,7 +3012,7 @@ async fn late_poll_reply_during_foreground_command_is_rejected_after_deadline() 
         .await
         .unwrap()
         .expect("foreground Switch.Set must still succeed");
-    settle_io().await;
+    fake.sync().await;
     assert_eq!(
         hass.states()
             .get(&ha_core::EntityId::parse(&rssi_eid).unwrap())
@@ -3259,6 +3266,7 @@ async fn cover_stop_command_runs_while_cover_poll_is_pending() {
         })
         .to_string(),
     );
+    fake.sync().await;
     tokio::time::advance(Duration::from_secs(2)).await;
     settle_io().await;
     assert_eq!(
@@ -3861,9 +3869,11 @@ async fn incomplete_status_snapshot_preserves_imported_entities() {
         let mut s = fake.state.lock();
         std::mem::take(&mut s.status)
     };
+    let count_before = fake.state.lock().get_status_count;
     fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
     fake.sync().await;
     tokio::time::advance(Duration::from_secs(61)).await;
+    wait_until(|| fake.state.lock().get_status_count > count_before).await;
     settle_io().await;
 
     assert!(
@@ -4137,10 +4147,12 @@ async fn reload_rejects_mismatched_mac_and_partial_em_preserves_emdata() {
 
     // 3. Reload where GetDeviceInfo reports a mismatched MAC must be rejected
     // without creating entities under the wrong MAC or deleting valid rows.
+    let connects_before = fake.state.lock().ws_connect_count;
     fake.state.lock().info["mac"] = json!("DEADBEEF0001");
     fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
     fake.sync().await;
     tokio::time::advance(Duration::from_secs(61)).await;
+    wait_until(|| fake.state.lock().ws_connect_count > connects_before).await;
     settle_io().await;
     assert!(
         registry
@@ -7024,6 +7036,272 @@ async fn partial_reload_rebuilt_cover_without_pos_control_retains_position_contr
                 && v.pointer("/params/pos") == Some(&json!(75))
         }),
         "rebuilt cover must still dispatch Cover.GoToPosition, got {sent:?}"
+    );
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn partial_reload_rebuilt_relay_output_marks_active_overtemp_unavailable() {
+    let (info, config, mut status) = sample_plus_1pm_maps();
+    status["switch:0"]["errors"] = json!(["overtemp"]);
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-relot-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
+    let entry = make_test_entry("e-relot", "Lab Plug", "AA11BB22CC44", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-relot");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    drive_io(hass.setups_done()).await;
+
+    let ot_eid = registry
+        .entity_by_unique_id("binary_sensor", DOMAIN, "AA11BB22CC44-switch:0-overtemp")
+        .expect("overtemp binary sensor must register")
+        .entity_id
+        .clone();
+    wait_state_eq(&hass, &ot_eid, "on").await;
+
+    // 1. Reload omits `switch:0` while an interleaved push reports only
+    // `output: true` (rebuilding `switch:0` without `errors`). The active
+    // overtemp sensor must become `unavailable` instead of falsely clearing to `off`.
+    let count_before = fake.state.lock().get_status_count;
+    {
+        let mut s = fake.state.lock();
+        s.status.remove("switch:0");
+        s.pre_reply_notify = Some(
+            json!({
+                "src": "shellyplus1pm-aa11bb22cc44",
+                "dst": "hars-shelly",
+                "method": "NotifyStatus",
+                "params": {"ts": 1700000600.0, "switch:0": {"output": true}},
+            })
+            .to_string(),
+        );
+    }
+    fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
+    fake.sync().await;
+    tokio::time::advance(Duration::from_secs(61)).await;
+    wait_until(|| fake.state.lock().get_status_count > count_before).await;
+    fake.sync().await;
+
+    wait_state_eq(&hass, "switch.lab_plug", "on").await;
+    assert_eq!(
+        hass.states()
+            .get(&ha_core::EntityId::parse(&ot_eid).unwrap())
+            .unwrap()
+            .state,
+        "unavailable",
+        "delta-rebuilt switch:0 without errors must not clear active overtemp to off"
+    );
+
+    // 2. A subsequent power-only push without `errors` keeps overtemp `unavailable`.
+    let mut apower_push = Map::new();
+    apower_push.insert("switch:0".into(), json!({"apower": 30.0}));
+    fake.push_notify_status(apower_push);
+    fake.sync().await;
+    assert_eq!(
+        hass.states()
+            .get(&ha_core::EntityId::parse(&ot_eid).unwrap())
+            .unwrap()
+            .state,
+        "unavailable",
+        "power-only push while errors_unknown must keep overtemp unavailable"
+    );
+
+    // 3. Explicit `errors` push restores accurate fault state.
+    let mut fault_push = Map::new();
+    fault_push.insert("switch:0".into(), json!({"errors": ["overtemp"]}));
+    fake.push_notify_status(fault_push);
+    wait_state_eq(&hass, &ot_eid, "on").await;
+
+    // 4. Complete reload with `switch:0` present and no `errors` field clears to `off`.
+    let count_before2 = fake.state.lock().get_status_count;
+    fake.state.lock().status.insert(
+        "switch:0".into(),
+        json!({"id": 0, "output": true, "apower": 12.0, "voltage": 230.0}),
+    );
+    fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
+    fake.sync().await;
+    tokio::time::advance(Duration::from_secs(61)).await;
+    wait_until(|| fake.state.lock().get_status_count > count_before2).await;
+    fake.sync().await;
+    wait_state_eq(&hass, &ot_eid, "off").await;
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn imported_legacy_temperature_and_humidity_unique_ids_migrate_in_place() {
+    let (info, mut config, mut status) = sample_plus_1pm_maps();
+    config.insert(
+        "temperature:100".into(),
+        json!({"id": 100, "name": "Cellar"}),
+    );
+    config.insert("humidity:100".into(), json!({"id": 100, "name": "Cellar"}));
+    status.insert("temperature:100".into(), json!({"id": 100, "tC": 18.4}));
+    status.insert("humidity:100".into(), json!({"id": 100, "rh": 62.5}));
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-mig-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+
+    // Seed pre-migration HA registry rows carrying legacy `-temperature_0`,
+    // `-humidity_0`, and `_reboot` unique_ids with custom entity_ids, area, and labels.
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let old_temp = registry.get_or_create_entity(
+        "sensor",
+        DOMAIN,
+        "AA11BB22CC44-temperature:100-temperature_0",
+        None,
+        ha_registry::EntityPatch {
+            config_entry_id: Some(Some("e-mig".into())),
+            suggested_object_id: Some(Some("cellar_probe_custom".into())),
+            area_id: Some(Some("cellar".into())),
+            labels: Some(vec!["climate".into()]),
+            original_name: Some(Some("Cellar temperature".into())),
+            original_device_class: Some(Some("temperature".into())),
+            unit_of_measurement: Some(Some("°C".into())),
+            ..Default::default()
+        },
+    );
+    let old_hum = registry.get_or_create_entity(
+        "sensor",
+        DOMAIN,
+        "AA11BB22CC44-humidity:100-humidity_0",
+        None,
+        ha_registry::EntityPatch {
+            config_entry_id: Some(Some("e-mig".into())),
+            suggested_object_id: Some(Some("cellar_rh_custom".into())),
+            area_id: Some(Some("cellar".into())),
+            original_name: Some(Some("Cellar humidity".into())),
+            original_device_class: Some(Some("humidity".into())),
+            unit_of_measurement: Some(Some("%".into())),
+            ..Default::default()
+        },
+    );
+    let old_btn = registry.get_or_create_entity(
+        "button",
+        DOMAIN,
+        "AA11BB22CC44_reboot",
+        None,
+        ha_registry::EntityPatch {
+            config_entry_id: Some(Some("e-mig".into())),
+            suggested_object_id: Some(Some("cellar_restart_custom".into())),
+            area_id: Some(Some("cellar".into())),
+            original_name: Some(Some("Reboot".into())),
+            ..Default::default()
+        },
+    );
+    assert_eq!(old_temp.entity_id, "sensor.cellar_probe_custom");
+    assert_eq!(old_hum.entity_id, "sensor.cellar_rh_custom");
+    assert_eq!(old_btn.entity_id, "button.cellar_restart_custom");
+    // Apply user customizations (`area_id`, `labels`) to the legacy rows before startup.
+    let _ = registry.update_entity(
+        &old_temp.entity_id,
+        ha_registry::EntityPatch {
+            area_id: Some(Some("cellar".into())),
+            labels: Some(vec!["climate".into()]),
+            ..Default::default()
+        },
+    );
+    let _ = registry.update_entity(
+        &old_hum.entity_id,
+        ha_registry::EntityPatch {
+            area_id: Some(Some("cellar".into())),
+            ..Default::default()
+        },
+    );
+    let _ = registry.update_entity(
+        &old_btn.entity_id,
+        ha_registry::EntityPatch {
+            area_id: Some(Some("cellar".into())),
+            ..Default::default()
+        },
+    );
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
+    let entry = make_test_entry("e-mig", "Lab Plug", "AA11BB22CC44", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-mig");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    drive_io(hass.setups_done()).await;
+
+    // Migrated rows keep their exact custom entity_id, area_id, and labels, with ZERO duplicates.
+    let temp_row = registry
+        .entity_by_unique_id(
+            "sensor",
+            DOMAIN,
+            "AA11BB22CC44-temperature:100-temperature_tc",
+        )
+        .expect("temperature_0 row must migrate to temperature_tc");
+    assert_eq!(temp_row.entity_id, "sensor.cellar_probe_custom");
+    assert_eq!(temp_row.area_id.as_deref(), Some("cellar"));
+    assert_eq!(temp_row.labels, vec!["climate".to_owned()]);
+    assert!(
+        registry
+            .entity_by_unique_id(
+                "sensor",
+                DOMAIN,
+                "AA11BB22CC44-temperature:100-temperature_0"
+            )
+            .is_none()
+    );
+
+    let hum_row = registry
+        .entity_by_unique_id("sensor", DOMAIN, "AA11BB22CC44-humidity:100-humidity_rh")
+        .expect("humidity_0 row must migrate to humidity_rh");
+    assert_eq!(hum_row.entity_id, "sensor.cellar_rh_custom");
+    assert_eq!(hum_row.area_id.as_deref(), Some("cellar"));
+    assert!(
+        registry
+            .entity_by_unique_id("sensor", DOMAIN, "AA11BB22CC44-humidity:100-humidity_0")
+            .is_none()
+    );
+
+    let btn_row = registry
+        .entity_by_unique_id("button", DOMAIN, "AA11BB22CC44-reboot")
+        .expect("_reboot row must migrate to -reboot");
+    assert_eq!(btn_row.entity_id, "button.cellar_restart_custom");
+    assert_eq!(btn_row.area_id.as_deref(), Some("cellar"));
+
+    // Live states publish directly onto the preserved custom entity IDs.
+    wait_state_eq(&hass, "sensor.cellar_probe_custom", "18.4").await;
+    wait_state_eq(&hass, "sensor.cellar_rh_custom", "62.5").await;
+
+    let snap = registry.snapshot();
+    assert_eq!(
+        snap.entities
+            .iter()
+            .filter(|e| e
+                .unique_id
+                .as_ref()
+                .and_then(Value::as_str)
+                .is_some_and(|u| u.contains("temperature:100")))
+            .count(),
+        1,
+        "must not create duplicate temperature:100 registry row"
+    );
+    assert_eq!(
+        snap.entities
+            .iter()
+            .filter(|e| e
+                .unique_id
+                .as_ref()
+                .and_then(Value::as_str)
+                .is_some_and(|u| u.contains("humidity:100")))
+            .count(),
+        1,
+        "must not create duplicate humidity:100 registry row"
     );
 
     task.abort();
