@@ -89,6 +89,10 @@ impl Link {
         *self.tx.lock() = None;
     }
 
+    pub fn set_available(&self, available: bool) {
+        self.available.store(available, Ordering::Release);
+    }
+
     pub fn is_available(&self) -> bool {
         self.available.load(Ordering::Acquire)
     }
@@ -3331,6 +3335,7 @@ impl DeviceEntities {
             }
         }
 
+        self.link.set_available(true);
         self.write_all(status, true);
     }
 
@@ -3814,8 +3819,11 @@ impl DeviceEntities {
 
     /// Write all push-coordinator entities from a `NotifyFullStatus` push,
     /// leaving polling-coordinator sensors (`s.polling == true`) managed
-    /// solely by the polling path.
+    /// solely by the polling path. Also restores push-coordinator availability
+    /// if a prior command reply timeout had marked it unhealthy.
     pub fn write_push(&self, status: &Map<String, Value>) {
+        let was_available = self.link.is_available();
+        self.link.set_available(true);
         let hass = self.components.hass();
         for s in &self.switches {
             s.write(hass, status, true);
@@ -3826,10 +3834,83 @@ impl DeviceEntities {
         for c in &self.covers {
             c.write(hass, status, true);
         }
+        if !was_available {
+            if let Some(b) = &self.reboot {
+                b.write(true, None);
+            }
+            for ev in &self.events {
+                ev.write(hass, true);
+            }
+        }
         for bs in &self.binary_sensors {
             // `NotifyFullStatus` carries a complete device snapshot, so any
             // delta-rebuilt partial fault state is now authoritative again.
             bs.errors_unknown.store(false, Ordering::Release);
+            bs.write(hass, status, true);
+        }
+        for s in &self.sensors {
+            if !s.polling {
+                s.write(hass, status, true, false);
+            }
+        }
+    }
+
+    /// Mark push-coordinator entities unavailable after a foreground RPC reply
+    /// timeout (`DeviceConnectionError` -> `coordinator.last_update_success = False`
+    /// in HA 2026.6.1 `entity.py::rpc_call`) while keeping the WebSocket session
+    /// and already-dispatched RPCs alive until a status push restores health.
+    pub fn mark_push_unhealthy(&self) {
+        self.link.set_available(false);
+        let hass = self.components.hass();
+        let empty = Map::new();
+        for s in &self.switches {
+            s.write(hass, &empty, false);
+        }
+        for l in &self.lights {
+            l.write(hass, &empty, false);
+        }
+        for c in &self.covers {
+            c.write(hass, &empty, false);
+        }
+        if let Some(b) = &self.reboot {
+            b.write(false, None);
+        }
+        for ev in &self.events {
+            ev.write(hass, false);
+        }
+        for bs in &self.binary_sensors {
+            bs.write(hass, &empty, false);
+        }
+        for s in &self.sensors {
+            if !s.polling {
+                s.write(hass, &empty, false, false);
+            }
+        }
+    }
+
+    /// Restore push-coordinator health (`last_update_success = True`) when a
+    /// `NotifyStatus` arrives after a foreground command timeout, republishing
+    /// all push-backed entities on the same WebSocket connection without
+    /// clearing `errors_unknown`.
+    pub fn restore_push_healthy(&self, status: &Map<String, Value>) {
+        self.link.set_available(true);
+        let hass = self.components.hass();
+        for s in &self.switches {
+            s.write(hass, status, true);
+        }
+        for l in &self.lights {
+            l.write(hass, status, true);
+        }
+        for c in &self.covers {
+            c.write(hass, status, true);
+        }
+        if let Some(b) = &self.reboot {
+            b.write(true, None);
+        }
+        for ev in &self.events {
+            ev.write(hass, true);
+        }
+        for bs in &self.binary_sensors {
             bs.write(hass, status, true);
         }
         for s in &self.sensors {

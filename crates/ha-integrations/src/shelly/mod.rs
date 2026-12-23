@@ -431,7 +431,11 @@ fn apply_notification(
         }
         Notification::Status(delta) => {
             rpc::merge_dicts_tracked(status, delta, changed_keys)?;
-            entities.write_changed_push(status, changed_keys);
+            if !entities.link.is_available() {
+                entities.restore_push_healthy(status);
+            } else {
+                entities.write_changed_push(status, changed_keys);
+            }
         }
         Notification::Event(events) => {
             // Coalesce subsequent config events into the already-pending
@@ -1135,6 +1139,7 @@ impl PendingPolls {
             }
         });
 
+        let mut command_timed_out = false;
         let mut i = 0;
         while i < self.commands.len() {
             if now >= self.commands[i].deadline {
@@ -1143,6 +1148,7 @@ impl PendingPolls {
                 if let Some(tx) = cmd.reply.take() {
                     let _ = tx.send(Err(RpcCmdError::Communication));
                 }
+                command_timed_out = true;
             } else {
                 i += 1;
             }
@@ -1155,9 +1161,17 @@ impl PendingPolls {
                 if let Some(tx) = cr.reply.take() {
                     let _ = tx.send(Err(RpcCmdError::Communication));
                 }
+                command_timed_out = true;
             } else {
                 j += 1;
             }
+        }
+        if command_timed_out {
+            // Mirror HA 2026.6.1 `entity.py::rpc_call`: mark push coordinator
+            // unhealthy (`last_update_success = False`) so fresh actions are
+            // filtered out until a status push restores health, while keeping
+            // the WebSocket session and already-dispatched RPCs alive.
+            entities.mark_push_unhealthy();
         }
         covers_changed
     }
@@ -1364,6 +1378,7 @@ fn handle_cover_poll_response(
 /// Process a response frame belonging to an in-flight pipelined foreground command.
 fn handle_command_response(
     auth: &mut Option<rpc::AuthData>,
+    entities: &DeviceEntities,
     mut cmd: PendingCommand,
     frame: Map<String, Value>,
 ) -> Result<Option<CommandAuthRetry>, RpcError> {
@@ -1379,6 +1394,7 @@ fn handle_command_response(
                 if let Some(tx) = cmd.reply.take() {
                     let _ = tx.send(Err(RpcCmdError::Communication));
                 }
+                entities.mark_push_unhealthy();
                 return Ok(None);
             }
             Ok(Some(CommandAuthRetry {
@@ -1663,12 +1679,14 @@ async fn run_session(
                 if let Some(tx) = retry.reply.take() {
                     let _ = tx.send(Err(RpcCmdError::Communication));
                 }
+                entities.mark_push_unhealthy();
                 continue;
             };
             if remaining.is_zero() {
                 if let Some(tx) = retry.reply.take() {
                     let _ = tx.send(Err(RpcCmdError::Communication));
                 }
+                entities.mark_push_unhealthy();
                 continue;
             }
             if !entities.can_dispatch_action(
@@ -1740,12 +1758,18 @@ async fn run_session(
 
         let awaiting_pong = pong_deadline.is_some();
         let pong_at = pong_deadline.unwrap_or(next_ping);
+        let reload_due = reload_deadline.is_some_and(|dl| Instant::now() >= dl);
         let has_reload = reload_deadline.is_some() && !pending.has_commands();
+        let has_reload_gate = reload_deadline.is_some() && pending.has_commands() && !reload_due;
         let reload_at = reload_deadline.unwrap_or(next_ping);
         let earliest_pending = pending.earliest_deadline();
         let has_pending_deadline = earliest_pending.is_some();
         let pending_timeout_at = earliest_pending.unwrap_or(next_ping);
-        let can_accept_cmd = pending.command_count() < COMMAND_QUEUE;
+        // Pause admitting new commands once a configuration reload is due so
+        // overlapping callers cannot indefinitely starve the reload; already
+        // in-flight commands finish or expire first, then reload runs and
+        // queued commands are revalidated against the new entity set.
+        let can_accept_cmd = pending.command_count() < COMMAND_QUEUE && !reload_due;
 
         tokio::select! {
             ev = client.next_event() => {
@@ -1866,7 +1890,7 @@ async fn run_session(
                             pending.commands.iter().position(|c| c.id == frame_id)
                         {
                             let cmd = pending.commands.swap_remove(idx);
-                            match handle_command_response(client.auth_mut(), cmd, frame) {
+                            match handle_command_response(client.auth_mut(), entities, cmd, frame) {
                                 Ok(Some(retry)) => pending.command_retries.push(retry),
                                 Ok(None) => {}
                                 Err(RpcError::InvalidAuth) => return true,
@@ -2034,6 +2058,7 @@ async fn run_session(
                     }
                 }
             }
+            () = tokio::time::sleep_until(reload_at), if has_reload_gate => {}
             () = tokio::time::sleep_until(reload_at), if has_reload => {
                 reload_deadline = None;
                 pending.clear();

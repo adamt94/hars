@@ -41,6 +41,7 @@ struct FakeState {
     pong_sent_count: usize,
     client_ping_received_count: usize,
     client_text_received_count: usize,
+    raw_text_sent_count: usize,
     client_pong_count: usize,
     fail_get_status_rpc: bool,
     non_object_get_status: bool,
@@ -100,6 +101,7 @@ impl FakeShelly {
             pong_sent_count: 0,
             client_ping_received_count: 0,
             client_text_received_count: 0,
+            raw_text_sent_count: 0,
             client_pong_count: 0,
             fail_get_status_rpc: false,
             non_object_get_status: false,
@@ -400,6 +402,7 @@ async fn handle_conn(
                                 if write_raw_ws_text(&mut raw, &t).await.is_err() {
                                     break;
                                 }
+                                state.lock().raw_text_sent_count += 1;
                             }
                             PushMsg::SyncPing => {
                                 if raw.write_all(&[0x89, 0x00]).await.is_err() {
@@ -1557,9 +1560,14 @@ async fn drive_io<F: std::future::Future>(fut: F) -> F::Output {
 }
 
 async fn settle_io() {
-    for _ in 0..15 {
+    // Run more than Tokio's current_thread `DEFAULT_EVENT_INTERVAL` (61 ticks)
+    // so the OS I/O driver (`epoll`/`kqueue`) is guaranteed to be polled at
+    // least twice before simulated time advances.
+    for i in 0..128 {
         tokio::task::yield_now().await;
-        std::thread::sleep(Duration::from_millis(1));
+        if i % 8 == 7 {
+            std::thread::sleep(Duration::from_millis(1));
+        }
     }
     tokio::task::yield_now().await;
 }
@@ -7525,6 +7533,10 @@ async fn unrecognized_peer_notification_resets_keepalive_pong_deadline() {
         })
         .to_string(),
     );
+    assert!(
+        wait_until(|| fake.state.lock().raw_text_sent_count >= 1).await,
+        "raw peer must flush unrecognized notification frame before settling"
+    );
     // Confirm the client processed the frame over the raw socket (without any
     // Pong sent by the server to the client's keepalive Ping).
     settle_io().await;
@@ -7598,8 +7610,10 @@ async fn command_reply_timeout_keeps_session_and_other_commands_alive() {
         "fake device must receive the Switch.Set command"
     );
 
-    // Advance past DEVICE_IO_TIMEOUT (10 s): the single command must fail,
-    // while the WebSocket session stays open and entities remain available.
+    // Advance past DEVICE_IO_TIMEOUT (10 s): the single command fails and
+    // push-coordinator health becomes `unavailable` (matching HA 2026.6.1
+    // `entity.py::rpc_call` setting `last_update_success = False`) while the
+    // WebSocket session stays open.
     tokio::time::advance(Duration::from_secs(11)).await;
     let res = drive_io(cmd_task).await.unwrap();
     assert!(res.is_err(), "withheld Switch.Set reply must time out");
@@ -7608,23 +7622,39 @@ async fn command_reply_timeout_keeps_session_and_other_commands_alive() {
         1,
         "single command timeout must NOT tear down a healthy WebSocket session"
     );
-    assert_eq!(
-        hass.states()
-            .get(&ha_core::EntityId::parse("switch.lab_plug").unwrap())
-            .unwrap()
-            .state,
-        "off",
-        "entities must remain available after an isolated command reply timeout"
-    );
+    wait_state_eq(&hass, "switch.lab_plug", "unavailable").await;
 
-    // Subsequent status pushes AND follow-up commands continue working on the
-    // exact same WebSocket connection.
+    // A fresh action attempted BEFORE a status push restores health must be
+    // skipped by service dispatch (no Switch.Set RPC sent).
+    fake.state.lock().drop_switch_set_reply = false;
+    fake.take_rpcs();
+    let _ = drive_io(
+        hass.call_service(
+            "switch",
+            "turn_off",
+            json!({"entity_id": "switch.lab_plug"})
+                .as_object()
+                .unwrap()
+                .clone(),
+            None,
+            false,
+            None,
+        ),
+    )
+    .await;
+    assert!(
+        fake.take_rpcs().is_empty(),
+        "fresh action must be skipped while coordinator is unhealthy after command timeout"
+    );
+    assert_eq!(fake.state.lock().ws_connect_count, 1);
+
+    // A status push on the SAME WebSocket restores coordinator health, and a
+    // follow-up command immediately succeeds on that same connection.
     let mut push = Map::new();
     push.insert("switch:0".into(), json!({"output": true}));
     fake.push_notify_status(push);
     wait_state_eq(&hass, "switch.lab_plug", "on").await;
 
-    fake.state.lock().drop_switch_set_reply = false;
     drive_io(
         hass.call_service(
             "switch",
@@ -7639,8 +7669,121 @@ async fn command_reply_timeout_keeps_session_and_other_commands_alive() {
         ),
     )
     .await
-    .expect("subsequent command must succeed on the same open session");
+    .expect("subsequent command must succeed after status push restores health");
     assert_eq!(fake.state.lock().ws_connect_count, 1);
+    assert!(
+        fake.take_rpcs().iter().any(|v| {
+            v.get("method").and_then(Value::as_str) == Some("Switch.Set")
+                && v.pointer("/params/on") == Some(&json!(false))
+        }),
+        "follow-up command after status recovery must dispatch Switch.Set on the same socket"
+    );
+
+    task.abort();
+    let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn overlapping_commands_do_not_starve_due_config_reload() {
+    let (info, config, status) = sample_plus_1pm_maps();
+    let fake = FakeShelly::start(info, config, status, None).await;
+    let clock = SimulatedClock::new(jiff::Timestamp::from_second(1_700_000_000).unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let dir = std::env::temp_dir().join(format!("hars-shelly-relstarv-{}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let entries = crate::config_entries::ConfigEntries::load(&hass, &dir);
+    let components = Components::new(&hass, registry, crate::light::Profiles::default());
+    let entry = make_test_entry("e-relstarv", "Lab Plug", "AA11BB22CC44", fake.port, false);
+    entries.add(entry.clone());
+
+    let st = Status::new(entries.clone(), "e-relstarv");
+    let task = tokio::spawn(run(components, entry, hass.setup_guard(), st));
+    drive_io(hass.setups_done()).await;
+    wait_state_eq(&hass, "switch.lab_plug", "off").await;
+
+    // Schedule a config reload that reconfigures `switch:0` from switch -> light.
+    fake.state.lock().config["sys"]["ui_data"] = json!({"consumption_types": ["light"]});
+    fake.push_notify_event(json!([{"component": "sys", "event": "config_changed"}]));
+    fake.sync().await;
+
+    // 2 s before the 60 s reload deadline, dispatch `cmd1` whose reply takes 4 s
+    // (finishing at t=62 s, AFTER the reload deadline).
+    tokio::time::advance(Duration::from_secs(58)).await;
+    fake.take_rpcs();
+    fake.state.lock().delay_switch_set = Some(Duration::from_secs(4));
+    let hass1 = hass.clone();
+    let cmd1 = tokio::spawn(async move {
+        hass1
+            .call_service(
+                "switch",
+                "turn_on",
+                json!({"entity_id": "switch.lab_plug"})
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+                None,
+                false,
+                None,
+            )
+            .await
+    });
+    assert!(
+        wait_until(|| fake.state.lock().delay_switch_set.is_none()).await,
+        "first command must reach fake device before reload deadline"
+    );
+
+    // Advance 2.5 s (t=60.5 s): reload is now DUE while `cmd1` is still in flight.
+    // Enqueue overlapping `cmd2` targeting the retiring switch: admission MUST
+    // stay paused so `cmd2` cannot starve the reload or dispatch after reload.
+    tokio::time::advance(Duration::from_millis(2500)).await;
+    settle_io().await;
+    let hass2 = hass.clone();
+    let cmd2 = tokio::spawn(async move {
+        hass2
+            .call_service(
+                "switch",
+                "turn_off",
+                json!({"entity_id": "switch.lab_plug"})
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+                None,
+                false,
+                None,
+            )
+            .await
+    });
+    settle_io().await;
+
+    // Advance 3 s (t=63.5 s): `cmd1` completes at t=62 s, reload executes
+    // immediately (replacing switch.lab_plug with light.lab_plug), and queued
+    // `cmd2` is rejected by post-reload revalidation without emitting Switch.Set.
+    tokio::time::advance(Duration::from_secs(3)).await;
+    drive_io(cmd1)
+        .await
+        .unwrap()
+        .expect("already in-flight cmd1 must finish cleanly before reload");
+    let cmd2_res = drive_io(cmd2).await.unwrap();
+    assert!(
+        cmd2_res.is_err(),
+        "overlapping cmd2 queued after reload became due must be rejected once switch retires"
+    );
+    wait_state_eq(&hass, "light.lab_plug", "on").await;
+    assert!(
+        hass.states()
+            .get(&ha_core::EntityId::parse("switch.lab_plug").unwrap())
+            .is_none(),
+        "old switch entity must be retired by the unstarved reload"
+    );
+    let sent = fake.take_rpcs();
+    assert_eq!(
+        sent.iter()
+            .filter(|v| v.get("method").and_then(Value::as_str) == Some("Switch.Set"))
+            .count(),
+        1,
+        "only cmd1 may dispatch Switch.Set; overlapping cmd2 must wait behind due reload and be rejected, got {sent:?}"
+    );
 
     task.abort();
     let _ = task.await;
