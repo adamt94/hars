@@ -39,6 +39,7 @@ struct FakeState {
     get_status_count: usize,
     ws_connect_count: usize,
     pong_sent_count: usize,
+    client_ping_received_count: usize,
     client_pong_count: usize,
     fail_get_status_rpc: bool,
     non_object_get_status: bool,
@@ -96,6 +97,7 @@ impl FakeShelly {
             get_status_count: 0,
             ws_connect_count: 0,
             pong_sent_count: 0,
+            client_ping_received_count: 0,
             client_pong_count: 0,
             fail_get_status_rpc: false,
             non_object_get_status: false,
@@ -267,6 +269,44 @@ fn verify_auth(st: &FakeState, auth: Option<&Value>) -> bool {
     auth.get("response").and_then(Value::as_str) == Some(expected.as_str())
 }
 
+/// Read one WebSocket frame directly from a raw `TcpStream` without sending any
+/// automatic Pong replies (unlike `tokio-tungstenite`), returning its 4-bit
+/// RFC 6455 opcode (`0x9` = Ping, `0xA` = Pong, `0x8` = Close) or `None` on EOF.
+async fn read_raw_ws_opcode(stream: &mut TcpStream) -> std::io::Result<Option<u8>> {
+    use tokio::io::AsyncReadExt;
+    let mut hdr = [0u8; 2];
+    match stream.read_exact(&mut hdr).await {
+        Ok(_) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(None),
+        Err(e) => return Err(e),
+    }
+    let opcode = hdr[0] & 0x0f;
+    let masked = (hdr[1] & 0x80) != 0;
+    let len7 = (hdr[1] & 0x7f) as usize;
+    let payload_len = match len7 {
+        0..=125 => len7,
+        126 => {
+            let mut ext = [0u8; 2];
+            stream.read_exact(&mut ext).await?;
+            u16::from_be_bytes(ext) as usize
+        }
+        _ => {
+            let mut ext = [0u8; 8];
+            stream.read_exact(&mut ext).await?;
+            u64::from_be_bytes(ext) as usize
+        }
+    };
+    if masked {
+        let mut mask = [0u8; 4];
+        stream.read_exact(&mut mask).await?;
+    }
+    if payload_len > 0 {
+        let mut discard = vec![0u8; payload_len];
+        stream.read_exact(&mut discard).await?;
+    }
+    Ok(Some(opcode))
+}
+
 async fn handle_conn(
     mut stream: TcpStream,
     state: Arc<Mutex<FakeState>>,
@@ -308,47 +348,38 @@ async fn handle_conn(
     state.lock().ws_connect_count += 1;
 
     let mut init_status_sent = false;
-    let mut silent_peer_ping_sent = false;
 
     loop {
         if init_status_sent && state.lock().silence_after_init {
-            // Keep the TCP/WS socket open while withholding all replies and
-            // Pong responses to client Pings. Do NOT poll `ws.next()` before
-            // sending a peer Ping (otherwise tungstenite's auto-Pong for an
-            // earlier client Ping would flush onto the wire during `ws.send`).
-            // Once a peer Ping has been sent, observe the client's Pong reply
-            // without ever writing/flushing back to the socket.
-            if silent_peer_ping_sent {
+            // Switch to the raw `TcpStream` so `tokio-tungstenite` can NEVER
+            // generate or flush an automatic Pong reply to the client's
+            // keepalive Ping. We still observe client Ping (`0x9`) and Pong
+            // (`0xA`) frames and can emit an explicit raw server Ping
+            // (`[0x89, 0x00]`) when requested by a test.
+            let mut raw = ws.into_inner();
+            loop {
                 tokio::select! {
-                    msg = ws.next() => {
-                        match msg {
-                            Some(Ok(Message::Pong(_))) => {
+                    res = read_raw_ws_opcode(&mut raw) => {
+                        match res {
+                            Ok(Some(0x9)) => {
+                                state.lock().client_ping_received_count += 1;
+                            }
+                            Ok(Some(0xA)) => {
                                 state.lock().client_pong_count += 1;
                             }
-                            Some(Ok(
-                                Message::Ping(_)
-                                | Message::Text(_)
-                                | Message::Binary(_)
-                                | Message::Frame(_),
-                            )) => {}
-                            Some(Ok(Message::Close(_))) | Some(Err(_)) | None => break,
+                            Ok(Some(0x8)) | Ok(None) | Err(_) => break,
+                            Ok(Some(_)) => {}
                         }
-                        continue;
                     }
-                    _ = drop_rx.recv() => break,
-                }
-            } else {
-                tokio::select! {
                     Ok(()) = ping_rx.recv() => {
-                        if ws.send(Message::Ping(Vec::new().into())).await.is_err() {
+                        if raw.write_all(&[0x89, 0x00]).await.is_err() {
                             break;
                         }
-                        silent_peer_ping_sent = true;
-                        continue;
                     }
                     _ = drop_rx.recv() => break,
                 }
             }
+            return;
         }
         tokio::select! {
             msg = ws.next() => {
@@ -1539,11 +1570,27 @@ async fn silent_peer_keepalive_pong_timeout_marks_unavailable_and_reconnects_imm
     // Reject the immediate reconnect first so we can observe `unavailable`, then allow reconnect.
     fake.reject_ws.store(true, Ordering::Release);
 
-    // Advance past WS_HEARTBEAT (55 s) so the keepalive ping is sent and pong_deadline armed,
-    // then advance past WS_PONG_TIMEOUT (10 s) so the silent peer times out.
+    // Advance past WS_HEARTBEAT (55 s) so the keepalive ping is sent and the
+    // 27.5 s pong_deadline (`WS_HEARTBEAT / 2`, matching aiohttp) is armed.
     tokio::time::advance(Duration::from_secs(56)).await;
+    assert!(
+        wait_until(|| fake.state.lock().client_ping_received_count >= 1).await,
+        "client must send keepalive Ping after WS_HEARTBEAT"
+    );
+    // At +15 s the peer is still inside HA/aiohttp's 27.5 s pong window, so
+    // entities must stay available (no premature disconnect at 10 s).
+    tokio::time::advance(Duration::from_secs(15)).await;
     settle_io().await;
-    tokio::time::advance(Duration::from_secs(11)).await;
+    assert_eq!(
+        hass.states()
+            .get(&ha_core::EntityId::parse("switch.lab_plug").unwrap())
+            .unwrap()
+            .state,
+        "off",
+        "silent peer must remain available 15 s into the 27.5 s pong window"
+    );
+    // Advancing past 27.5 s (`WS_PONG_TIMEOUT`) times out the silent peer.
+    tokio::time::advance(Duration::from_secs(14)).await;
     wait_state_eq(&hass, "switch.lab_plug", "unavailable").await;
 
     // Advance past close timeout (2 s) so the immediate reconnect hits 503 and enters the 60 s backoff.
@@ -2421,12 +2468,15 @@ async fn in_flight_rpc_respects_active_pong_deadline() {
     drive_io(hass.setups_done()).await;
     wait_state_eq(&hass, "switch.lab_plug", "off").await;
 
-    // Arm pong_deadline by advancing past WS_HEARTBEAT (55 s), then burn 6 s of the
-    // 10 s pong window (4 s remaining).
+    // Arm pong_deadline by advancing past WS_HEARTBEAT (55 s), then burn 23.5 s of the
+    // 27.5 s pong window (4 s remaining).
     fake.reject_ws.store(true, Ordering::Release);
     tokio::time::advance(Duration::from_secs(56)).await;
-    settle_io().await;
-    tokio::time::advance(Duration::from_secs(6)).await;
+    assert!(
+        wait_until(|| fake.state.lock().client_ping_received_count >= 1).await,
+        "client must send keepalive Ping after WS_HEARTBEAT"
+    );
+    tokio::time::advance(Duration::from_millis(23_500)).await;
     settle_io().await;
 
     // Dispatch an RPC command while only 4 s remain on the active pong deadline.
@@ -2785,17 +2835,23 @@ async fn peer_ping_clears_active_pong_deadline() {
     wait_state_eq(&hass, "switch.lab_plug", "off").await;
     assert_eq!(fake.state.lock().ws_connect_count, 1);
 
-    // Advance past WS_HEARTBEAT (55 s) so hars sends Ping and arms the 10 s pong_deadline.
+    // Advance past WS_HEARTBEAT (55 s) so hars sends keepalive Ping and arms the
+    // 27.5 s pong_deadline. Verify the raw silent peer actually received the Ping
+    // (and never sent any Pong).
     tokio::time::advance(Duration::from_secs(56)).await;
-    settle_io().await;
+    assert!(
+        wait_until(|| fake.state.lock().client_ping_received_count >= 1).await,
+        "client must send keepalive Ping before peer sends its own Ping"
+    );
 
-    // 5 s into the pong window, the peer sends its own Ping frame (proving liveness).
-    tokio::time::advance(Duration::from_secs(5)).await;
+    // 15 s into the 27.5 s pong window, the raw peer sends ONLY its own Ping
+    // frame (`[0x89, 0x00]`, no Pong ever sent) proving liveness.
+    tokio::time::advance(Duration::from_secs(15)).await;
     let pongs_before = fake.state.lock().client_pong_count;
     fake.send_peer_ping();
     assert!(
         wait_until(|| fake.state.lock().client_pong_count > pongs_before).await,
-        "client must observe peer Ping and reply with Pong"
+        "client must observe raw peer Ping and reply with Pong"
     );
     assert_eq!(
         fake.state.lock().pong_sent_count,
@@ -2803,9 +2859,9 @@ async fn peer_ping_clears_active_pong_deadline() {
         "fake peer must not have sent a Pong to the client's keepalive Ping"
     );
 
-    // Advance 10 s past the original pong deadline: session must still be healthy
-    // and switch still available (no reconnect).
-    tokio::time::advance(Duration::from_secs(10)).await;
+    // Advance 20 s past the original 27.5 s pong deadline (35 s since keepalive
+    // Ping): session must still be healthy and switch available (no reconnect).
+    tokio::time::advance(Duration::from_secs(20)).await;
     settle_io().await;
     assert_eq!(fake.state.lock().ws_connect_count, 1);
     assert_eq!(

@@ -25,8 +25,10 @@ pub const DEVICE_INIT_TIMEOUT: Duration = Duration::from_secs(30);
 pub const DEVICE_POLL_TIMEOUT: Duration = Duration::from_secs(45);
 /// `aioshelly.const.WS_HEARTBEAT`.
 pub const WS_HEARTBEAT: Duration = Duration::from_secs(55);
-/// Maximum time to wait for a WebSocket pong after sending a keepalive ping.
-pub const WS_PONG_TIMEOUT: Duration = DEVICE_IO_TIMEOUT;
+/// Maximum time to wait for a WebSocket pong after sending a keepalive ping,
+/// matching `aiohttp`'s `_pong_heartbeat = heartbeat / 2.0` (`27.5 s` for
+/// `WS_HEARTBEAT = 55 s`).
+pub const WS_PONG_TIMEOUT: Duration = Duration::from_millis(WS_HEARTBEAT.as_millis() as u64 / 2);
 
 /// Maximum WebSocket frame/message size accepted from a Shelly device (1 MiB).
 const MAX_WS_MESSAGE_BYTES: usize = 1 << 20;
