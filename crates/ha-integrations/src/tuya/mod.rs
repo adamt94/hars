@@ -1513,7 +1513,7 @@ pub async fn run(
             Ok(x) => break x,
             Err(e) if auth_failed(&e) => {
                 tracing::error!(
-                    "tuya: the login was refused ({e}); add Tuya again in Home Assistant and import again"
+                    "tuya: the login was refused ({e}); add Tuya again in Settings > Devices & services"
                 );
                 status.set(EntryState::SetupError, None);
                 return;
@@ -1534,7 +1534,7 @@ pub async fn run(
         }
     };
     // Each device's descriptions, worked out once.
-    let found: Vec<(Dev, Vec<Desc>)> = devices
+    let mut found: Vec<(Dev, Vec<Desc>)> = devices
         .into_iter()
         .map(|d| {
             let descs = descriptions(&d);
@@ -1558,6 +1558,19 @@ pub async fn run(
         // One entry at a time, and none removed meanwhile.
         let _one = crate::switchbot_cloud::SETUP.lock();
         if let Some(registry) = components.registry() {
+            // entity_platform._async_add_entity checks before touching even
+            // the device row. Filter once for both registration and setup.
+            // A restored placeholder is available to the first live account.
+            for (device, descs) in &mut found {
+                descs.retain(|desc| {
+                    let unique_id = format!("tuya.{}{}", device.id, desc.key);
+                    registry
+                        .entity_by_unique_id(desc.domain, DOMAIN, &unique_id)
+                        .and_then(|row| EntityId::parse(&row.entity_id).ok())
+                        .and_then(|id| hass.states().get(&id))
+                        .is_none_or(|state| state.attributes.contains_key("restored"))
+                });
+            }
             let disable_new = entry
                 .get("pref_disable_new_entities")
                 .and_then(Value::as_bool)

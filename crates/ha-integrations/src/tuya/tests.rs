@@ -195,7 +195,11 @@ async fn cloud() -> (String, Arc<Cloud>) {
                     let request = srv.login.lock().pop_front().unwrap();
                     assert_eq!(request[0], method);
                     assert_eq!(request[1], format!("https://apigw.iotbing.com{target}"));
-                    let reply = request[2].to_string();
+                    let reply = if request[2].is_null() {
+                        "not JSON".to_owned()
+                    } else {
+                        request[2].to_string()
+                    };
                     let response = format!(
                         "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}",
                         reply.len()
@@ -891,7 +895,7 @@ async fn login_matches_ha_and_starts_the_entry() {
     let hass = Hass::with_clock(clock.clock());
     let store = ConfigEntries::in_memory(&hass, vec![]);
     let registry = Registry::in_memory(&hass, Default::default());
-    let components = Components::new(&hass, registry, crate::light::Profiles::default());
+    let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
     let manager = Manager::new(
         &hass,
         store.clone(),
@@ -905,55 +909,96 @@ async fn login_matches_ha_and_starts_the_entry() {
     )
     .unwrap();
     let steps: Vec<Value> = serde_json::from_str(include_str!("vectors/config_flow.json")).unwrap();
-    let mut id = String::new();
-    for row in steps {
-        cloud
-            .login
-            .lock()
-            .extend(row["requests"].as_array().unwrap().iter().cloned());
-        let result = match row["input"].as_object() {
-            None => manager.init(DOMAIN, "user").await.unwrap(),
-            Some(answer) => manager
-                .configure(&id, Some(answer.clone().into_iter().collect()))
-                .await
-                .unwrap(),
-        };
-        assert!(cloud.login.lock().is_empty());
-        match result {
-            FlowResult::Form {
-                flow_id,
-                step_id,
-                schema,
-                errors,
-                description_placeholders,
-                ..
-            } => {
-                id = flow_id;
-                assert_eq!(row["step"], step_id.as_ref());
-                assert_eq!(row["schema"], schema_json(schema.as_deref()));
-                assert_eq!(
-                    row["errors"],
-                    json!(errors.map(|pairs| pairs.into_iter().collect::<HashMap<_, _>>()))
-                );
-                assert_eq!(row["placeholders"], json!(description_placeholders));
-                assert!(store.list().unwrap().is_empty());
+    let mut ids = Vec::new();
+    let mut original = Value::Null;
+    for n in 0..2 {
+        let mut id = String::new();
+        for row in &steps {
+            if n == 0 && row["type"] == "create_entry" {
+                // A broken login reply followed by a failed QR refresh
+                // must keep the last scan usable and save no credentials.
+                let login = &row["requests"][0];
+                let mut incomplete = login[2].clone();
+                incomplete["result"]["refresh_token"] = Value::Null;
+                let mut insecure = login[2].clone();
+                insecure["result"]["endpoint"] = json!("http://example.invalid");
+                for bad in [Value::Null, incomplete, insecure] {
+                    let mut request = login.clone();
+                    request[2] = bad;
+                    let mut refresh = steps[3]["requests"][1].clone();
+                    refresh[2] = json!({"success":false});
+                    cloud.login.lock().extend([request, refresh]);
+                    let FlowResult::Form { schema, errors, .. } =
+                        manager.configure(&id, Some(vec![])).await.unwrap()
+                    else {
+                        panic!("bad credentials accepted")
+                    };
+                    assert_eq!(schema_json(schema.as_deref()), steps[3]["schema"]);
+                    assert_eq!(errors.unwrap()[0].1, "login_error");
+                    assert!(store.list().unwrap().is_empty());
+                }
             }
-            FlowResult::CreateEntry {
-                title,
-                entry,
-                runtime,
-                ..
-            } => {
-                assert_eq!(row["title"], title);
-                assert_eq!(row["data"], entry["data"]);
-                assert_eq!(runtime.unwrap().state, EntryState::Loaded);
-                manager
-                    .remove_entry(entry["entry_id"].as_str().unwrap())
+            cloud
+                .login
+                .lock()
+                .extend(row["requests"].as_array().unwrap().iter().cloned());
+            let result = match row["input"].as_object() {
+                None => manager.init(DOMAIN, "user").await.unwrap(),
+                Some(answer) => manager
+                    .configure(&id, Some(answer.clone().into_iter().collect()))
                     .await
-                    .unwrap();
+                    .unwrap(),
+            };
+            assert!(cloud.login.lock().is_empty());
+            match result {
+                FlowResult::Form {
+                    flow_id,
+                    step_id,
+                    schema,
+                    errors,
+                    description_placeholders,
+                    ..
+                } => {
+                    id = flow_id;
+                    assert_eq!(row["step"], step_id.as_ref());
+                    assert_eq!(row["schema"], schema_json(schema.as_deref()));
+                    assert_eq!(
+                        row["errors"],
+                        json!(errors.map(|pairs| pairs.into_iter().collect::<HashMap<_, _>>()))
+                    );
+                    assert_eq!(row["placeholders"], json!(description_placeholders));
+                    assert_eq!(store.list().unwrap().len(), n);
+                }
+                FlowResult::CreateEntry {
+                    title,
+                    entry,
+                    runtime,
+                    ..
+                } => {
+                    assert_eq!(row["title"], title);
+                    assert_eq!(row["data"], entry["data"]);
+                    assert_eq!(runtime.unwrap().state, EntryState::Loaded);
+                    ids.push(entry["entry_id"].as_str().unwrap().to_owned());
+                }
+                _ => panic!("unexpected abort"),
             }
-            _ => panic!("unexpected abort"),
+        }
+        assert_eq!(manager.in_progress(), 0);
+        if n == 0 {
+            original = states(&hass);
+            assert!(!original.as_object().unwrap().is_empty());
         }
     }
-    assert_eq!(manager.in_progress(), 0);
+    // Both accounts list the same devices. Removing the duplicate must
+    // leave the original entry's registry rows and live entities intact.
+    manager.remove_entry(&ids[1]).await.unwrap();
+    assert_eq!(states(&hass), original);
+    let rows = registry.snapshot();
+    assert_eq!(rows.entities.len(), original.as_object().unwrap().len());
+    assert!(
+        rows.entities
+            .iter()
+            .all(|row| row.config_entry_id.as_deref() == Some(ids[0].as_str()))
+    );
+    manager.remove_entry(&ids[0]).await.unwrap();
 }

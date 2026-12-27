@@ -1,5 +1,7 @@
 //! HA 2026.6.1 components/tuya/config_flow.py and tuya_sharing's
 //! LoginControl. The scan is checked only when the user submits the form.
+//! Unlike HA, transport failures and malformed login replies return a
+//! retry form. Never persist incomplete credentials or an HTTP endpoint.
 use super::{
     DOMAIN,
     api::{CLIENT_ID, Token, form_encode},
