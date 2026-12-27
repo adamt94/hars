@@ -156,7 +156,7 @@ pub fn sign(hash_key: &str, headers: &[(&str, &str)], query: &str, body: &str) -
     hex(&mac.finalize().into_bytes())
 }
 
-fn form_encode(s: &str) -> String {
+pub(super) fn form_encode(s: &str) -> String {
     let mut out = String::with_capacity(s.len() * 3 / 2);
     for b in s.bytes() {
         match b {

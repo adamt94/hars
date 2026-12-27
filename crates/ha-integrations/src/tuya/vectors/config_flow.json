@@ -1,0 +1,179 @@
+[
+  {
+    "errors": {},
+    "input": null,
+    "placeholders": {},
+    "requests": [],
+    "schema": [
+      {
+        "default": "",
+        "name": "user_code",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "source": "user",
+    "step": "user",
+    "type": "form"
+  },
+  {
+    "errors": {
+      "base": "login_error"
+    },
+    "input": {
+      "user_code": "bad"
+    },
+    "placeholders": {
+      "code": 1001,
+      "msg": "Expired"
+    },
+    "requests": [
+      [
+        "POST",
+        "https://apigw.iotbing.com/v1.0/m/life/home-assistant/qrcode/tokens?clientid=HA_3y9q4ak7g4ephrvke&usercode=bad&schema=haauthorize",
+        {
+          "code": 1001,
+          "msg": "Expired",
+          "success": false
+        }
+      ]
+    ],
+    "schema": [
+      {
+        "default": "bad",
+        "name": "user_code",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "source": "user",
+    "step": "user",
+    "type": "form"
+  },
+  {
+    "errors": null,
+    "input": {
+      "user_code": "code"
+    },
+    "placeholders": null,
+    "requests": [
+      [
+        "POST",
+        "https://apigw.iotbing.com/v1.0/m/life/home-assistant/qrcode/tokens?clientid=HA_3y9q4ak7g4ephrvke&usercode=code&schema=haauthorize",
+        {
+          "result": {
+            "qrcode": "first"
+          },
+          "success": true
+        }
+      ]
+    ],
+    "schema": [
+      {
+        "name": "QR",
+        "optional": true,
+        "required": false,
+        "selector": {
+          "qr_code": {
+            "data": "tuyaSmart--qrLogin?token=first",
+            "error_correction_level": "quartile",
+            "scale": 5
+          }
+        }
+      }
+    ],
+    "source": "user",
+    "step": "scan",
+    "type": "form"
+  },
+  {
+    "errors": {
+      "base": "login_error"
+    },
+    "input": {
+      "QR": null
+    },
+    "placeholders": {
+      "code": 1001,
+      "msg": "Expired"
+    },
+    "requests": [
+      [
+        "GET",
+        "https://apigw.iotbing.com/v1.0/m/life/home-assistant/qrcode/tokens/first?clientid=HA_3y9q4ak7g4ephrvke&usercode=code",
+        {
+          "code": 1001,
+          "msg": "Expired",
+          "success": false
+        }
+      ],
+      [
+        "POST",
+        "https://apigw.iotbing.com/v1.0/m/life/home-assistant/qrcode/tokens?clientid=HA_3y9q4ak7g4ephrvke&usercode=code&schema=haauthorize",
+        {
+          "result": {
+            "qrcode": "second"
+          },
+          "success": true
+        }
+      ]
+    ],
+    "schema": [
+      {
+        "name": "QR",
+        "optional": true,
+        "required": false,
+        "selector": {
+          "qr_code": {
+            "data": "tuyaSmart--qrLogin?token=second",
+            "error_correction_level": "quartile",
+            "scale": 5
+          }
+        }
+      }
+    ],
+    "source": "user",
+    "step": "scan",
+    "type": "form"
+  },
+  {
+    "data": {
+      "endpoint": "https://example.invalid",
+      "terminal_id": "term",
+      "token_info": {
+        "access_token": "access1",
+        "expire_time": 3600,
+        "refresh_token": "refresh1",
+        "t": 4102444800000,
+        "uid": "uid"
+      },
+      "user_code": "code"
+    },
+    "input": {
+      "QR": "untrusted"
+    },
+    "requests": [
+      [
+        "GET",
+        "https://apigw.iotbing.com/v1.0/m/life/home-assistant/qrcode/tokens/second?clientid=HA_3y9q4ak7g4ephrvke&usercode=code",
+        {
+          "result": {
+            "access_token": "access1",
+            "endpoint": "https://example.invalid",
+            "expire_time": 3600,
+            "refresh_token": "refresh1",
+            "t": 4102444800000,
+            "terminal_id": "term",
+            "uid": "uid",
+            "username": "Example"
+          },
+          "success": true,
+          "t": 4102444800000
+        }
+      ]
+    ],
+    "source": "user",
+    "title": "Example",
+    "type": "create_entry"
+  }
+]

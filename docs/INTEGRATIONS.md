@@ -29,7 +29,7 @@ using it.
 | [Matter](#matter) | `matter` | Local push from Matter Server | The UI, or import |
 | [MQTT](#mqtt) | `mqtt` | Local, pushed by your broker | The UI, or import |
 | [Shelly](#shelly) | `shelly` | Local, pushed over WebSocket JSON-RPC (Gen2/3/4) | The UI, or import |
-| [Tuya](#tuya) | `tuya` | Cloud, pushed over MQTT | Import only |
+| [Tuya](#tuya) | `tuya` | Cloud, pushed over MQTT | UI or import |
 | [Weather](#weather) | `met` | Cloud, fetched about once an hour | Onboarding |
 | [Sun](#sun) | `sun` | None, calculated | On by default |
 | [Companion app](#companion-app) | `mobile_app` | The app calls hars | Log in from the app |
@@ -45,7 +45,7 @@ An integration reaches hars in one of four ways:
 
 - **The UI.** Open **Settings > Devices & services**, choose **Add
   integration**, and pick the integration. Today the list holds ESPHome,
-  Google Cast, Philips Hue, LIFX, Matter, MQTT, Shelly and SwitchBot Cloud. Builds with the `tplink` feature also offer TP-Link Smart Home. hars checks what you type before it saves
+  Google Cast, Philips Hue, LIFX, Matter, MQTT, Shelly, SwitchBot Cloud and Tuya. Builds with the `tplink` feature also offer TP-Link Smart Home. hars checks what you type before it saves
   anything, starts the integration at once, and shows the devices that it
   found. In that last step you can give each device an area, or make a new
   area there, and give it a name. A device that you
@@ -409,6 +409,12 @@ Not yet:
 
 ### Tuya
 
+In **Settings > Devices & services > Add integration**, choose **Tuya**.
+Enter the user code from **Me > Settings > Account and Security** in the
+Smart Life or Tuya Smart app. Scan the QR code with the app and confirm
+the login there before submitting the form. If the scan expires, submit
+the form to request another code. Importing a Home Assistant entry also works.
+
 hars uses the Tuya / Smart Life device-sharing cloud API that Home
 Assistant's integration uses (`tuya-device-sharing-sdk`): the device list
 and specifications at setup, then state pushed over Tuya's MQTT channel,
@@ -426,7 +432,7 @@ saved to the config entry, since Tuya rotates the refresh token.
 
 Not yet:
 
-- The QR-code config flow: an entry only comes from an import.
+- Reauthentication of an existing entry after a refused login.
 - Every other Tuya category, and fan speed, oscillation and direction.
 - Tuya's tap-to-run scenes (HA makes `scene` entities of them).
 - The feeder services `tuya.get_feeder_meal_plan` and
