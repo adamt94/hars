@@ -69,7 +69,11 @@ pub fn state(model: Model, power: u16, c: [u16; 4], effect: Option<&str>) -> Lig
         color_temp_kelvin: Some(k as i64),
         min_color_temp_kelvin: model.min_kelvin,
         max_color_temp_kelvin: model.max_kelvin,
-        hs_color: colour.then(|| (h as f64 / 65535.0 * 360.0, s as f64 / 65535.0 * 100.0)),
+        hs_color: if colour {
+            Some((h as f64 / 65535.0 * 360.0, s as f64 / 65535.0 * 100.0))
+        } else {
+            None
+        },
         effect: effect.map(str::to_owned),
         ..Default::default()
     }
