@@ -174,6 +174,8 @@ pub type Live = Arc<parking_lot::Mutex<bool>>;
 pub type Listener = Box<dyn Fn(Change, &Map<String, Value>) -> bool + Send + Sync>;
 
 pub struct ConfigEntries {
+    // An imported entry can fail before the flow manager is attached.
+    pub(crate) reauth: parking_lot::Mutex<crate::flow::ReauthRequests>,
     #[cfg(feature = "tplink")]
     pub(crate) secret_dir: Option<std::path::PathBuf>,
     hass: Hass,
@@ -274,6 +276,7 @@ impl ConfigEntries {
                 runtime: Default::default(),
                 listeners: Default::default(),
                 revisions: Default::default(),
+                reauth: Default::default(),
             }
         })
     }
@@ -290,6 +293,7 @@ impl ConfigEntries {
             runtime: Default::default(),
             listeners: Default::default(),
             revisions: Default::default(),
+            reauth: Default::default(),
         })
     }
 

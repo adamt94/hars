@@ -16,15 +16,34 @@ pub(crate) const HANDLER: Handler = Handler {
     class: "TuyaConfigFlow",
     version: 1,
     minor_version: 1,
-    steps: &["user", "scan"],
+    steps: &["user", "scan", "reauth", "reauth_user_code"],
     single_config_entry: false,
     new: || Box::<Login>::default(),
 };
 
 #[derive(Default)]
 struct Login {
+    title: Option<String>,
     code: String,
     qr: String,
+}
+
+pub(crate) fn reauth(entry: &Map<String, Value>) -> Box<dyn Flow> {
+    Box::new(Login {
+        title: Some(
+            entry
+                .get("title")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .into(),
+        ),
+        code: entry
+            .get("data")
+            .and_then(|data| data["user_code"].as_str())
+            .unwrap_or_default()
+            .into(),
+        qr: String::new(),
+    })
 }
 
 async fn request(cx: &Cx<'_>, code: &str, qr: Option<&str>) -> Option<Value> {
@@ -134,50 +153,83 @@ impl Flow for Login {
         input: Option<Map<String, Value>>,
     ) -> StepFuture<'a> {
         Box::pin(async move {
-            if step_id == "scan" {
-                if input.is_none() {
-                    return self.scan(None);
-                }
-                let reply = request(cx, &self.code, Some(&self.qr))
-                    .await
-                    .unwrap_or_default();
-                if reply["success"] == true
-                    && let Some(entry) = self.entry(&reply)
-                {
-                    return entry;
-                }
-                // Keep the previous QR if even the replacement request fails.
-                let _ = self.refresh(cx).await;
-                return self.scan(Some(&reply));
+            let mut result = self.advance(cx, step_id, input).await;
+            if let Some(title) = &self.title
+                && let Step::Form {
+                    description_placeholders,
+                    ..
+                } = &mut result
+            {
+                description_placeholders
+                    .get_or_insert_with(Map::new)
+                    .insert("name".into(), json!(title));
             }
-            let error = if let Some(mut answer) = input {
-                if let Some(Value::String(code)) = answer.remove("user_code") {
-                    self.code = code;
-                }
-                match self.refresh(cx).await {
-                    Ok(()) => return self.scan(None),
-                    Err(e) => Some(e),
-                }
-            } else {
-                None
-            };
-            let mut field = Field::required_str("user_code");
-            field.default = Some(DefaultVal::Str(self.code.clone().into()));
-            Step::Form {
-                step_id: "user".into(),
-                schema: Some(vec![field]),
-                errors: Some(if error.is_some() {
-                    vec![("base".into(), "login_error".into())]
-                } else {
-                    vec![]
-                }),
-                description_placeholders: Some(
-                    error
-                        .as_ref()
-                        .map(|e| placeholders(e, json!("0")))
-                        .unwrap_or_default(),
-                ),
-            }
+            result
         })
+    }
+}
+
+impl Login {
+    async fn advance(
+        &mut self,
+        cx: &Cx<'_>,
+        step_id: &str,
+        input: Option<Map<String, Value>>,
+    ) -> Step {
+        if step_id == "reauth" && !self.code.is_empty() {
+            if self.refresh(cx).await.is_ok() {
+                return self.scan(None);
+            }
+            self.code.clear();
+        }
+        if step_id == "scan" {
+            if input.is_none() {
+                return self.scan(None);
+            }
+            let reply = request(cx, &self.code, Some(&self.qr))
+                .await
+                .unwrap_or_default();
+            if reply["success"] == true
+                && let Some(entry) = self.entry(&reply)
+            {
+                return entry;
+            }
+            // Keep the previous QR if even the replacement request fails.
+            let _ = self.refresh(cx).await;
+            return self.scan(Some(&reply));
+        }
+        let error = if let Some(mut answer) = input {
+            if let Some(Value::String(code)) = answer.remove("user_code") {
+                self.code = code;
+            }
+            match self.refresh(cx).await {
+                Ok(()) => return self.scan(None),
+                Err(e) => Some(e),
+            }
+        } else {
+            None
+        };
+        let mut field = Field::required_str("user_code");
+        field.default = Some(DefaultVal::Str(self.code.clone().into()));
+        Step::Form {
+            step_id: if self.title.is_some() {
+                "reauth_user_code"
+            } else {
+                "user"
+            }
+            .into(),
+            schema: Some(vec![field]),
+            errors: Some(if error.is_some() {
+                vec![("base".into(), "login_error".into())]
+            } else {
+                vec![]
+            }),
+            description_placeholders: Some(
+                error
+                    .as_ref()
+                    .map(|e| placeholders(e, json!("0")))
+                    .unwrap_or_default(),
+            ),
+        }
     }
 }

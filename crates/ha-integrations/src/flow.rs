@@ -22,8 +22,8 @@
 //! messages. A field's default is checked like a value sent.
 //!
 //! Where `hars` differs from HA, on purpose:
-//! - Only flows a user starts (source `user`). There is no discovery,
-//!   import, reauth, reconfigure, options or subentry flow yet.
+//! - User flows and Tuya reauthentication are supported. Discovery,
+//!   import, reconfigure, options and subentry flows are still pending.
 //! - A handler must abort when its unique id is configured
 //!   ([`Cx::abort_if_unique_id_configured`]). If one asks for an entry
 //!   anyway the flow aborts with `already_configured`; HA replaces the old
@@ -48,7 +48,7 @@
 //!   start-up started it, and whatever became of the request.
 //! - A flow nobody answers doesn't stay for ever. One left alone for
 //!   [`EXPIRES`] is dropped when the next flow starts, and at most
-//!   [`MAX_FLOWS`] are kept (the one longest untouched goes first). HA
+//!   [`MAX_FLOWS`] are kept (idle user flows go first, oldest first). HA
 //!   keeps every abandoned form until it restarts; `hars` bounds what a
 //!   client that vanished (or an admin's script) can leave in memory.
 //! - Flows and removals work only when the entries and both registries
@@ -839,17 +839,43 @@ impl std::fmt::Display for Unwritable {
     }
 }
 
-/// A flow in progress, as `async_progress` lists it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct InProgress {
-    pub flow_id: String,
-    pub handler: Cow<'static, str>,
-    /// The context's `source`.
-    pub source: &'static str,
-    pub step_id: Cow<'static, str>,
+/// Setup tasks can finish before Manager::new. Hold only the failed entry
+/// ids until then, and never keep a manager alive through its own store.
+#[derive(Default)]
+pub(crate) struct ReauthRequests {
+    manager: std::sync::Weak<Manager>,
+    pending: Vec<String>,
+}
+
+impl ReauthRequests {
+    pub(crate) fn request(&mut self, id: String) {
+        if let Some(manager) = self.manager.upgrade() {
+            tokio::spawn(async move {
+                match manager.begin(crate::tuya::DOMAIN, "reauth", Some(id)).await {
+                    Ok(_) | Err(Error::UnknownFlow) => {}
+                    Err(Error::Busy) => tracing::warn!(
+                        "tuya: reauthentication flow already active or flow limit reached"
+                    ),
+                    Err(_) => tracing::warn!("tuya: could not start reauthentication"),
+                }
+            });
+        } else if !self.pending.contains(&id) {
+            self.pending.push(id);
+        }
+    }
+}
+
+pub type FlowListener = Box<dyn Fn(Value) -> bool + Send + Sync>;
+type Subscribers = Mutex<Vec<(crate::config_entries::Live, FlowListener)>>;
+
+struct Reauth {
+    entry_id: String,
+    context: Value,
+    published: bool,
 }
 
 struct Progress {
+    reauth: Option<Box<Reauth>>,
     flow_id: String,
     domain: Cow<'static, str>,
     version: u32,
@@ -859,8 +885,7 @@ struct Progress {
     /// `cur_step`: the form being shown.
     step_id: Cow<'static, str>,
     schema: Option<Vec<Field>>,
-    /// The context's `source`.
-    source: &'static str,
+
     /// When a request last reached it.
     touched: Instant,
     /// Requests at work on it or waiting their turn. While there are any
@@ -882,6 +907,7 @@ pub struct Manager {
     endpoints: Endpoints,
     /// Empty, with nothing allocated, while no flow is open.
     flows: Mutex<Vec<Progress>>,
+    subscribers: Subscribers,
     /// Domains started here, for `get_config`'s `components`.
     started: Mutex<Vec<Cow<'static, str>>>,
     /// The entries that can be stopped, with their tasks.
@@ -953,7 +979,8 @@ impl Manager {
             tracing::warn!("{unwritable}");
             return Err(unwritable);
         }
-        Ok(Arc::new(Self {
+        let manager = Arc::new(Self {
+            subscribers: Default::default(),
             hass: hass.clone(),
             entries,
             components,
@@ -964,7 +991,15 @@ impl Manager {
             mobile_app,
             plugins: OnceLock::new(),
             lifecycle: tokio::sync::Mutex::new(()),
-        }))
+        });
+        {
+            let mut requests = manager.entries.reauth.lock();
+            requests.manager = Arc::downgrade(&manager);
+            for id in std::mem::take(&mut requests.pending) {
+                requests.request(id);
+            }
+        }
+        Ok(manager)
     }
 
     /// Attach the plugin manager so installed plugins and the built-in
@@ -983,21 +1018,45 @@ impl Manager {
         self.started.lock().clone()
     }
 
-    /// What `config_entries/flow/progress` lists: the flows in progress
-    /// that no user started. A user's own flows (all there are today) are
-    /// passed over where they are, without being copied.
-    pub fn progress(&self) -> Vec<InProgress> {
-        self.flows
-            .lock()
+    /// HA data_entry_flow._async_flow_handler_to_flow_result. Never
+    /// expose form values, QR payloads or credentials in flow progress.
+    fn visible(p: &Progress) -> Option<Value> {
+        let auth = p.reauth.as_ref().filter(|r| r.published)?;
+        Some(json!({"flow_id":p.flow_id,"handler":p.domain,
+            "context":auth.context,"step_id":p.step_id}))
+    }
+
+    pub fn progress(&self) -> Vec<Value> {
+        self.flows.lock().iter().filter_map(Self::visible).collect()
+    }
+
+    /// Serialize the initial snapshot with all subsequent changes.
+    pub fn subscribe_flows(&self, live: crate::config_entries::Live, listener: FlowListener) {
+        let flows = self.flows.lock();
+        let initial = flows
             .iter()
-            .filter(|p| ![SOURCE_USER, SOURCE_RECONFIGURE].contains(&p.source))
-            .map(|p| InProgress {
-                flow_id: p.flow_id.clone(),
-                handler: p.domain.clone(),
-                source: p.source,
-                step_id: p.step_id.clone(),
-            })
-            .collect()
+            .filter_map(Self::visible)
+            .map(|flow| json!({"type":null,"flow_id":flow["flow_id"],"flow":flow}))
+            .collect();
+        if listener(Value::Array(initial)) {
+            self.subscribers.lock().push((live, listener));
+        }
+    }
+
+    pub fn prune_flows(&self) {
+        self.subscribers.lock().retain(|(live, _)| *live.lock());
+    }
+
+    fn notify(&self, event: Value) {
+        self.subscribers
+            .lock()
+            .retain(|(_, send)| send(json!([event])));
+    }
+
+    fn removed(&self, p: &Progress) {
+        if p.reauth.as_ref().is_some_and(|r| r.published) {
+            self.notify(json!({"type":"removed","flow_id":p.flow_id}));
+        }
     }
 
     /// `async_has_entries(domain, include_ignore=False)`.
@@ -1019,9 +1078,18 @@ impl Manager {
         handler: &str,
         source: &'static str,
     ) -> Result<FlowResult, Error> {
+        self.begin(handler, source, None).await
+    }
+
+    async fn begin(
+        self: &Arc<Self>,
+        handler: &str,
+        source: &'static str,
+        entry_id: Option<String>,
+    ) -> Result<FlowResult, Error> {
         // `ulid_now()`.
         let flow_id = ha_core::ContextId::at(self.hass.clock().now()).to_string();
-        let (domain, version, minor_version, step_id, flow_box): (
+        let (domain, version, minor_version, step_id, mut flow_box): (
             Cow<'static, str>,
             u32,
             u32,
@@ -1029,7 +1097,11 @@ impl Manager {
             Box<dyn Flow>,
         ) = if let Some(h) = HANDLERS.iter().find(|h| h.domain == handler) {
             // `_raise_if_step_does_not_exist`, which drops the flow again.
-            let Some(step_id) = h.steps.iter().find(|s| **s == source) else {
+            let Some(step_id) = h
+                .steps
+                .iter()
+                .find(|s| **s == source && (source != "reauth" || entry_id.is_some()))
+            else {
                 return Err(Error::UnknownStep(format!(
                     "Handler {} doesn't support step {source}",
                     h.class
@@ -1084,6 +1156,29 @@ impl Manager {
                 .any(|h| h.domain == domain && h.single_config_entry);
         {
             let mut flows = self.flows.lock();
+            let reauth = if let Some(id) = entry_id {
+                if flows
+                    .iter()
+                    .any(|p| p.reauth.as_ref().is_some_and(|r| r.entry_id == id))
+                {
+                    return Err(Error::Busy);
+                }
+                let entry = self
+                    .entries
+                    .get(&id)
+                    .filter(|e| e.get("domain").and_then(Value::as_str) == Some(handler))
+                    .ok_or(Error::UnknownFlow)?;
+                let context = json!({"source":"reauth","entry_id":id,
+                    "title_placeholders":{"name":entry.get("title")},"unique_id":entry.get("unique_id")});
+                flow_box = crate::tuya::config_flow::reauth(&entry);
+                Some(Box::new(Reauth {
+                    entry_id: id,
+                    context,
+                    published: false,
+                }))
+            } else {
+                None
+            };
             if single && self.has_entry(domain.as_ref()) {
                 return Ok(single_instance(flow_id, domain));
             }
@@ -1091,20 +1186,23 @@ impl Manager {
             // there are still too many: checked here, when a flow starts,
             // so nothing has to wake for it.
             let now = Instant::now();
-            flows.retain(|p| p.busy > 0 || now.duration_since(p.touched) < EXPIRES);
+            flows.retain(|p| {
+                p.reauth.is_some() || p.busy > 0 || now.duration_since(p.touched) < EXPIRES
+            });
             while flows.len() >= MAX_FLOWS {
                 // Never one a request is at work on: its answer would be
                 // lost, and what it asked its device or service would run
                 // on outside the limit.
                 let oldest = (0..flows.len())
                     .filter(|&i| flows[i].busy == 0)
-                    .min_by_key(|&i| flows[i].touched);
+                    .min_by_key(|&i| (flows[i].reauth.is_some(), flows[i].touched));
                 match oldest {
-                    Some(i) => flows.remove(i),
+                    Some(i) => self.removed(&flows.remove(i)),
                     None => return Err(Error::Busy),
                 };
             }
             flows.push(Progress {
+                reauth,
                 flow_id: flow_id.clone(),
                 domain,
                 version,
@@ -1112,7 +1210,6 @@ impl Manager {
                 unique_id: None,
                 step_id,
                 schema: None,
-                source,
                 touched: now,
                 busy: 0,
                 flow: Arc::new(tokio::sync::Mutex::new(flow_box)),
@@ -1141,6 +1238,7 @@ impl Manager {
             .position(|p| p.flow_id == flow_id)
             .ok_or(Error::UnknownFlow)?;
         flows[i].deleted.send_replace(true);
+        self.removed(&flows[i]);
         remove(&mut flows, i);
         Ok(())
     }
@@ -1254,6 +1352,14 @@ impl Manager {
                     p.unique_id = unique_id;
                     p.step_id = step_id.clone();
                     p.schema.clone_from(&schema);
+                    if let Some(auth) = &mut p.reauth
+                        && !auth.published
+                    {
+                        auth.published = true;
+                        self.notify(
+                            json!({"type":"added","flow_id":flow_id,"flow":Self::visible(p)}),
+                        );
+                    }
                     return Ok(FlowResult::Form {
                         flow_id: flow_id.to_owned(),
                         handler: domain,
@@ -1267,6 +1373,7 @@ impl Manager {
                     reason,
                     description_placeholders,
                 } => {
+                    self.removed(&flows[i]);
                     remove(&mut flows, i);
                     return Ok(abort(reason, description_placeholders));
                 }
@@ -1276,8 +1383,20 @@ impl Manager {
                     options,
                 } => (title, data, options),
             };
+            if let Some(auth) = flows[i].reauth.take() {
+                // Completion and removal both hold lifecycle. A cancelled
+                // scan cannot overwrite a different entry or create one.
+                let id = auth.entry_id;
+                remove(&mut flows, i);
+                self.entries.update_data(&id, data);
+                self.notify(json!({"type":"removed","flow_id":flow_id}));
+                let manager = self.clone();
+                tokio::spawn(async move { manager.reload(&id).await });
+                return Ok(abort("reauth_successful".into(), None));
+            }
             // `async_finish_flow`, as far as adding the entry, in one go so
             // two flows can't both add the same account.
+            self.removed(&flows[i]);
             remove(&mut flows, i);
             let single = HANDLERS
                 .iter()
@@ -1625,6 +1744,42 @@ impl Manager {
         }
     }
 
+    // Caller holds SETUP so no other entry can claim a half-unloaded device.
+    fn unload_entities(&self, entry_id: &str, ran: bool) -> Vec<ha_core::EntityId> {
+        let rows: Vec<ha_core::EntityId> = self
+            .components
+            .registries()
+            .entities
+            .iter()
+            .filter(|e| e.config_entry_id.as_deref() == Some(entry_id))
+            .filter_map(|e| ha_core::EntityId::parse(&e.entity_id).ok())
+            .collect();
+        if ran {
+            for id in &rows {
+                match id.domain() {
+                    "button" => self.components.buttons().remove(id),
+                    "climate" => self.components.climates().remove(id),
+                    "fan" => self.components.fans().remove(id),
+                    "humidifier" => self.components.humidifiers().remove(id),
+                    "number" => self.components.numbers().remove(id),
+                    "select" => self.components.selects().remove(id),
+                    "light" => self.components.lights().remove(id),
+                    "media_player" => self.components.media_players().remove(id),
+                    "scene" => self.components.scenes().remove(id),
+                    "switch" => self.components.switches().remove(id),
+                    _ => {}
+                }
+                // `RestoreEntity.async_internal_will_remove_from_hass`:
+                // its last state is kept for when it comes back.
+                self.hass.restore().unregister(&self.hass, id.as_str());
+                self.hass.remove_state(id);
+            }
+        }
+        // Its entities are gone: nothing of it follows the registry.
+        self.components.unfollow(entry_id);
+        rows
+    }
+
     /// `async_reload` of an entry whose data a flow changed: its
     /// integration stops, its entities and states going with it, and
     /// starts again from the entry as it is now. An entry with nothing
@@ -1657,6 +1812,10 @@ impl Manager {
             entry.get("domain").and_then(Value::as_str),
         ) {
             plugins.unload_entry(domain, entry_id).await;
+        }
+        if loaded && entry.get("domain").and_then(Value::as_str) == Some(crate::tuya::DOMAIN) {
+            let _one = switchbot_cloud::SETUP.lock();
+            self.unload_entities(entry_id, true);
         }
         self.entries
             .set_state(entry_id, EntryState::NotLoaded, None);
@@ -1717,37 +1876,7 @@ impl Manager {
             // No other entry is set up while this one's entities, states
             // and rows go.
             let _one = switchbot_cloud::SETUP.lock();
-            let rows: Vec<ha_core::EntityId> = self
-                .components
-                .registries()
-                .entities
-                .iter()
-                .filter(|e| e.config_entry_id.as_deref() == Some(entry_id))
-                .filter_map(|e| ha_core::EntityId::parse(&e.entity_id).ok())
-                .collect();
-            if ran {
-                for id in &rows {
-                    match id.domain() {
-                        "button" => self.components.buttons().remove(id),
-                        "climate" => self.components.climates().remove(id),
-                        "fan" => self.components.fans().remove(id),
-                        "humidifier" => self.components.humidifiers().remove(id),
-                        "number" => self.components.numbers().remove(id),
-                        "select" => self.components.selects().remove(id),
-                        "light" => self.components.lights().remove(id),
-                        "media_player" => self.components.media_players().remove(id),
-                        "scene" => self.components.scenes().remove(id),
-                        "switch" => self.components.switches().remove(id),
-                        _ => {}
-                    }
-                    // `RestoreEntity.async_internal_will_remove_from_hass`:
-                    // its last state is kept for when it comes back.
-                    self.hass.restore().unregister(&self.hass, id.as_str());
-                    self.hass.remove_state(id);
-                }
-            }
-            // Its entities are gone: nothing of it follows the registry.
-            self.components.unfollow(entry_id);
+            let rows = self.unload_entities(entry_id, ran);
             if unloads {
                 self.entries
                     .set_state(entry_id, EntryState::NotLoaded, None);
@@ -1767,7 +1896,21 @@ impl Manager {
                 }
             }
         }
-        self.entries.remove(entry_id);
+        {
+            let mut flows = self.flows.lock();
+            self.entries.remove(entry_id);
+            flows.retain(|p| {
+                if p.reauth
+                    .as_ref()
+                    .is_some_and(|auth| auth.entry_id == entry_id)
+                {
+                    p.deleted.send_replace(true);
+                    self.removed(p);
+                    return false;
+                }
+                true
+            });
+        }
         self.save(false).await;
         #[cfg(feature = "tplink")]
         if entry["domain"] == crate::tplink::DOMAIN {
