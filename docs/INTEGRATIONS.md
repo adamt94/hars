@@ -415,6 +415,12 @@ Smart Life or Tuya Smart app. Scan the QR code with the app and confirm
 the login there before submitting the form. If the scan expires, submit
 the form to request another code. Importing a Home Assistant entry also works.
 
+If Tuya refuses an existing login during setup, open the reauthentication
+flow in **Devices & services**. Scan the new QR code or enter your user
+code again if the saved one is rejected. The flow updates and reloads the
+same entry. It does not create a separate Repairs issue. Shadow mode
+does not request a new QR code automatically.
+
 hars uses the Tuya / Smart Life device-sharing cloud API that Home
 Assistant's integration uses (`tuya-device-sharing-sdk`): the device list
 and specifications at setup, then state pushed over Tuya's MQTT channel,
@@ -432,7 +438,6 @@ saved to the config entry, since Tuya rotates the refresh token.
 
 Not yet:
 
-- Reauthentication of an existing entry after a refused login.
 - Every other Tuya category, and fan speed, oscillation and direction.
 - Tuya's tap-to-run scenes (HA makes `scene` entities of them).
 - The feeder services `tuya.get_feeder_meal_plan` and

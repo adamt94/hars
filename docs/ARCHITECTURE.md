@@ -179,7 +179,7 @@ fields serialised as HA's `voluptuous_serialize` does, and the answer
 checked against them), an abort, or the entry to create. `flow::Manager`
 keeps the flows in progress (an empty, unallocated list while no dialog is
 open; a flow leaves when it is answered or deleted, with no timer; one
-nobody came back to is dropped when another starts an hour later, and 16
+started by a user who never returned is dropped when another starts an hour later, and 16
 are kept at most), and on
 `CreateEntry` adds the entry (`ConfigEntries::add_tracked`), starts its
 integration and waits for the first setup attempt before answering, as
@@ -187,6 +187,14 @@ HA's `async_add` does. The integration's `run` reports where its setup is
 through a `config_entries::Status` (`setup_in_progress`, `loaded`,
 `setup_retry` with HA's reason), and `ConfigEntries` tells
 `config_entries/subscribe` each `added`, `updated` and `removed`.
+
+An authentication failure in Tuya setup starts a flow for that entry.
+`ConfigEntries` queues failed entry IDs until the manager attaches during
+startup. The manager holds at most one reauthentication flow per entry
+within the same 16-flow limit. Admins can list and subscribe to these
+flows over WebSocket. The subscription carries the entry context and step
+without the form credentials. Completing the flow replaces the entry data
+and schedules a reload. Removing the entry cancels its flow.
 
 An entry set up at runtime needs registry rows nobody imported, so
 `switchbot_cloud`'s and `hue`'s set-ups make their devices' and entities'

@@ -10,9 +10,6 @@
 //!   integration runs in `hars` and `not_loaded` otherwise (or when
 //!   disabled): HA says `setup_retry` while met.no can't be reached, for
 //!   one.
-//! - Every flow is one a user started (`hars` has no discovery or reauth),
-//!   and those the two flow commands leave out, as HA does: the progress
-//!   list and the flow subscription are empty.
 //! - `switchbot_cloud` never gets a webhook id (its module says why), so
 //!   the `updated` HA sends for that change of the entry's data is not
 //!   sent.
@@ -45,6 +42,7 @@ const HANDLERS: &[(&str, bool, bool)] = &[
     ("sun", false, true),
     ("switchbot_cloud", false, true),
     ("tplink", false, true),
+    ("tuya", false, true),
 ];
 
 pub(super) fn dispatch(
@@ -68,10 +66,6 @@ pub(super) fn dispatch(
                 .flows
                 .iter()
                 .flat_map(|f| f.progress())
-                .map(|f| {
-                    json!({"flow_id": f.flow_id, "handler": f.handler,
-                           "context": {"source": f.source}, "step_id": f.step_id})
-                })
                 .collect();
             conn.out.result(id, Value::Array(flows));
         }),
@@ -80,11 +74,23 @@ pub(super) fn dispatch(
                 conn.out.error(json!(id), "unauthorized", "Unauthorized");
                 return;
             }
-            // The flows in progress (none a user didn't start), then the
-            // result, as HA sends them.
-            conn.out.event(id, &json!([]));
+            if let Some(manager) = &conn.shared.config.flows {
+                let live = Arc::new(parking_lot::Mutex::new(true));
+                let active = live.clone();
+                let out = conn.out.clone();
+                manager.subscribe_flows(
+                    live.clone(),
+                    Box::new(move |event| {
+                        let guard = active.lock();
+                        *guard && out.event(id, &event)
+                    }),
+                );
+                conn.subs.insert(id, Subscription::Entries(live));
+            } else {
+                conn.out.event(id, &json!([]));
+                conn.subs.insert(id, Subscription::Idle);
+            }
             conn.out.result(id, Value::Null);
-            conn.subs.insert(id, Subscription::Idle);
         }),
         _ => return None,
     })

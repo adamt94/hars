@@ -991,6 +991,13 @@ async fn login_matches_ha_and_starts_the_entry() {
     }
     // Both accounts list the same devices. Removing the duplicate must
     // leave the original entry's registry rows and live entities intact.
+    assert!(
+        registry
+            .snapshot()
+            .devices
+            .iter()
+            .all(|device| ids.iter().all(|id| device.config_entries.contains(id)))
+    );
     manager.remove_entry(&ids[1]).await.unwrap();
     assert_eq!(states(&hass), original);
     let rows = registry.snapshot();
@@ -1001,4 +1008,151 @@ async fn login_matches_ha_and_starts_the_entry() {
             .all(|row| row.config_entry_id.as_deref() == Some(ids[0].as_str()))
     );
     manager.remove_entry(&ids[0]).await.unwrap();
+}
+
+#[tokio::test]
+async fn refused_login_reauthenticates_only_the_failed_entry() {
+    use crate::flow::{FlowResult, Manager, schema_json};
+    for (fixture, cancel) in [
+        (include_str!("vectors/reauth.json"), false),
+        (include_str!("vectors/reauth_fallback.json"), false),
+        (include_str!("vectors/reauth.json"), true),
+    ] {
+        let steps: Vec<Value> = serde_json::from_str(fixture).unwrap();
+        let (base, cloud) = cloud().await;
+        cloud.once.lock().insert(
+            "GET /v1.0/m/life/users/homes".into(),
+            VecDeque::from([json!({"error":{"code":-9999999,"msg":"sign invalid"}})]),
+        );
+        cloud.login.lock().extend(
+            steps
+                .iter()
+                .flat_map(|row| row["requests"].as_array().unwrap().iter().cloned()),
+        );
+        let clock = ha_core::SimulatedClock::new("2026-06-01T00:00:00Z".parse().unwrap());
+        let hass = Hass::with_clock(clock.clock());
+        let mut failed = entry(&hass, false);
+        failed.get_mut("data").unwrap()["user_code"] = steps[0]["input"]["user_code"].clone();
+        let mut other = failed.clone();
+        other.insert("entry_id".into(), json!("other"));
+        let store = ConfigEntries::in_memory(&hass, vec![other.clone(), failed.clone()]);
+        let components = Components::new(
+            &hass,
+            Registry::in_memory(&hass, Default::default()),
+            crate::light::Profiles::default(),
+        );
+        let endpoints = crate::Endpoints {
+            tuya: Some(base),
+            ..Default::default()
+        };
+        let task = crate::Running::start("tuya1", Status::new(store.clone(), "tuya1"), |status| {
+            crate::spawn_tuya(&components, failed, &endpoints, Some(store.clone()), status)
+        });
+        // Exercise both orderings at startup.
+        if !cancel {
+            until("failure before manager", || task.task.is_finished()).await;
+        }
+        let manager = Manager::new(
+            &hass,
+            store.clone(),
+            components,
+            endpoints,
+            vec![task],
+            None,
+        )
+        .unwrap();
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let received = events.clone();
+        manager.subscribe_flows(
+            Arc::new(Mutex::new(true)),
+            Box::new(move |v| {
+                received.lock().push(v);
+                true
+            }),
+        );
+        until("QR form", || !manager.progress().is_empty()).await;
+        let progress = manager.progress();
+        assert_eq!(progress.len(), 1);
+        let id = progress[0]["flow_id"].as_str().unwrap();
+        assert_eq!(
+            progress[0],
+            json!({"flow_id":id,"handler":"tuya","context":steps[0]["context"],"step_id":steps[0]["step"]})
+        );
+        assert_eq!(
+            *events.lock(),
+            vec![
+                json!([]),
+                json!([{"type":"added","flow_id":id,"flow":progress[0]}])
+            ]
+        );
+        assert_eq!(
+            store.runtime("tuya1").unwrap().state,
+            EntryState::SetupError
+        );
+        // A client connecting after startup gets a snapshot. Once it
+        // unsubscribes, completion cannot deliver a second event.
+        let active = Arc::new(Mutex::new(true));
+        let initial = json!([{"type":null,"flow_id":id,"flow":progress[0]}]);
+        manager.subscribe_flows(
+            active.clone(),
+            Box::new(move |value| {
+                assert_eq!(value, initial);
+                true
+            }),
+        );
+        *active.lock() = false;
+        manager.prune_flows();
+        if cancel {
+            manager.remove_entry("tuya1").await.unwrap();
+            assert!(matches!(
+                manager.configure(id, Some(vec![])).await,
+                Err(crate::flow::Error::UnknownFlow)
+            ));
+            assert!(store.get("tuya1").is_none());
+        } else {
+            for (i, row) in steps.iter().enumerate() {
+                let input = (i != 0).then(|| {
+                    row["input"]
+                        .as_object()
+                        .unwrap()
+                        .clone()
+                        .into_iter()
+                        .collect()
+                });
+                match manager.configure(id, input).await.unwrap() {
+                    FlowResult::Form {
+                        step_id,
+                        schema,
+                        description_placeholders,
+                        ..
+                    } => {
+                        assert_eq!(step_id.as_ref(), row["step"]);
+                        assert_eq!(schema_json(schema.as_deref()), row["schema"]);
+                        assert_eq!(json!(description_placeholders), row["placeholders"]);
+                    }
+                    FlowResult::Abort { reason, .. } => {
+                        assert_eq!(reason.as_ref(), row["reason"]);
+                        assert_eq!(store.get("tuya1").unwrap()["data"], row["data"]);
+                    }
+                    _ => panic!("created duplicate"),
+                }
+            }
+            assert!(cloud.login.lock().is_empty());
+            until("reloaded", || {
+                store.runtime("tuya1").unwrap().state == EntryState::Loaded
+            })
+            .await;
+            assert_eq!(states(&hass), vector("setup")["states"]);
+            manager.reload("tuya1").await;
+            until("live reload", || {
+                store.runtime("tuya1").unwrap().state == EntryState::Loaded
+            })
+            .await;
+            assert_eq!(states(&hass), vector("setup")["states"]);
+            manager.remove_entry("tuya1").await.unwrap();
+        }
+        assert!(manager.progress().is_empty());
+        assert_eq!(events.lock()[2], json!([{"type":"removed","flow_id":id}]));
+        assert_eq!(store.list().unwrap(), vec![other]);
+    }
 }

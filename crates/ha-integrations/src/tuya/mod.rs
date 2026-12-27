@@ -10,7 +10,6 @@
 //! skipped.
 //!
 //! Where `hars` differs from HA, on purpose:
-//! - Reauthentication after a refused login is still pending.
 //! - A device renamed in the Smart Life app (`nameUpdate`) keeps its old
 //!   name until the entry is set up again; HA renames it at once.
 //! - A device paired to (`bindUser`) or removed from (`delete`) the Smart
@@ -1308,7 +1307,7 @@ fn register(
     registry: &Registry,
     entry_id: &str,
     disable_new: bool,
-    found: &[(Dev, Vec<Desc>)],
+    found: &mut [(Dev, Vec<Desc>)],
 ) {
     // Nothing is registered when the stores can't be written (an install
     // imported from an older Home Assistant).
@@ -1327,6 +1326,16 @@ fn register(
             model_id: Some(d.product_id.clone()),
             name: Some(d.name.clone()),
             ..Default::default()
+        });
+        // coordinator.register_device links every account before
+        // entity_platform._async_add_entity skips already live entities.
+        descs.retain(|desc| {
+            let unique_id = format!("tuya.{}{}", d.id, desc.key);
+            registry
+                .entity_by_unique_id(desc.domain, DOMAIN, &unique_id)
+                .and_then(|row| EntityId::parse(&row.entity_id).ok())
+                .and_then(|id| hass.states().get(&id))
+                .is_none_or(|state| state.attributes.contains_key("restored"))
         });
         for x in descs {
             let unique_id = format!("tuya.{}{}", d.id, x.key);
@@ -1512,10 +1521,15 @@ pub async fn run(
         match fetch(&api).await {
             Ok(x) => break x,
             Err(e) if auth_failed(&e) => {
-                tracing::error!(
-                    "tuya: the login was refused ({e}); add Tuya again in Settings > Devices & services"
+                status.set(
+                    EntryState::SetupError,
+                    Some("Authentication failed. Please re-authenticate".into()),
                 );
-                status.set(EntryState::SetupError, None);
+                if let Some(store) = &store
+                    && !hass.is_shadow()
+                {
+                    store.reauth.lock().request(entry_id);
+                }
                 return;
             }
             Err(e) => {
@@ -1558,24 +1572,11 @@ pub async fn run(
         // One entry at a time, and none removed meanwhile.
         let _one = crate::switchbot_cloud::SETUP.lock();
         if let Some(registry) = components.registry() {
-            // entity_platform._async_add_entity checks before touching even
-            // the device row. Filter once for both registration and setup.
-            // A restored placeholder is available to the first live account.
-            for (device, descs) in &mut found {
-                descs.retain(|desc| {
-                    let unique_id = format!("tuya.{}{}", device.id, desc.key);
-                    registry
-                        .entity_by_unique_id(desc.domain, DOMAIN, &unique_id)
-                        .and_then(|row| EntityId::parse(&row.entity_id).ok())
-                        .and_then(|id| hass.states().get(&id))
-                        .is_none_or(|state| state.attributes.contains_key("restored"))
-                });
-            }
             let disable_new = entry
                 .get("pref_disable_new_entities")
                 .and_then(Value::as_bool)
                 == Some(true);
-            register(&hass, registry, &entry_id, disable_new, &found);
+            register(&hass, registry, &entry_id, disable_new, &mut found);
         }
         let registries = components.registries();
         let names = crate::naming::Names::new(&hass, &registries, DOMAIN);

@@ -642,6 +642,9 @@ impl Conn {
                 if let Some(entries) = &self.shared.config.config_entries {
                     entries.prune();
                 }
+                if let Some(manager) = &self.shared.config.flows {
+                    manager.prune_flows();
+                }
             }
             Some(Subscription::Idle) => reply(&self.out),
             Some(Subscription::Push(channel)) => {
