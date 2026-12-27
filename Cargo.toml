@@ -59,6 +59,10 @@ opt-level = "z"
 [profile.release.package.rustls]
 opt-level = "s"
 
+# Build server startup, CLI and import code for size (docs/perf/RESULTS.md).
+[profile.release.package.ha-server]
+opt-level = "s"
+
 # Keep device protocol implementations within the release binary budget.
 [profile.release.package.ha-integrations]
 opt-level = "s"

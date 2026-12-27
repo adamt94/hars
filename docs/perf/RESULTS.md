@@ -1243,3 +1243,27 @@ x86-64 musl release:
 `cargo bench -p ha-integrations --bench hue_register` (Apple silicon), with
 `ha-registry` at 3 and at `"s"`: a start whose 344 rows all match takes 18.3
 and 18.3 ms; making the rows, once when a bridge is added, 33.7 and 34.6 ms.
+
+### Tuya reauthentication, 2026-12-27
+
+The Docker job on `a12453d` measured 15,762,016 bytes, 33,376 over
+the 15 MiB limit. Building `ha-server` for size covers the CLI, import
+and startup code. Other packages keep their existing profiles.
+
+Locked release builds of the same source with Rust 1.101.0, in bytes.
+The x86-64 musl builds used Zig 0.14.1 for C and rust-lld for linking
+on macOS. Compare those builds with each other, since the Alpine CI
+toolchain produces different absolute sizes.
+
+| ha-server opt-level | Linux x86-64 musl cross-build | macOS arm64 |
+|---|---:|---:|
+| 3 | 15,555,808 | 12,095,952 |
+| s (kept) | 14,607,904 | 11,253,504 |
+| z | 14,535,904 | unmeasured |
+
+The `s` setting saved 947,904 bytes in the cross-build, leaving room
+without disabling loop vectorization as `z` does. On macOS, median time
+from launch to a 401 on `/api/` was 13.23 ms at 3 and 13.06 ms at
+`s` (one warmup, five fresh config directories per build, 2 ms between
+connection attempts). All twelve runs exited cleanly on SIGTERM.
+These startup samples do not measure throughput under load.
