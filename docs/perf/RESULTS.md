@@ -1246,26 +1246,43 @@ and 18.3 ms; making the rows, once when a bridge is added, 33.7 and 34.6 ms.
 
 ### Tuya reauthentication, 2026-12-27
 
-The Docker job on `a12453d` measured 15,762,016 bytes, 33,376 over
-the 15 MiB limit. Building `ha-server` for size covers the CLI, imports,
-startup and HTTP connection handling. The call to `axum::serve` compiles
-generic code from axum and hyper in this crate for REST requests and
-WebSocket upgrades. Other packages keep their existing profiles.
+Docker CI measured 15,762,016 bytes on `a12453d`, 33,376 over the
+15 MiB limit. Compiling the whole server crate at `s` reduced a local
+cross-build but grew the Docker binary to 18,219,872 bytes on `2ec237d`.
+The server stays at 3. Instead, build logging (`tracing-subscriber`) and
+TLS protocol handling (`rustls`) at `z`, and outbound HTTP (`ha-http`)
+and certificate verification (`rustls-webpki`) at `s`. The cryptographic
+primitives in `ring` keep their existing settings.
 
-Locked release builds of the same source with Rust 1.101.0, in bytes.
-The x86-64 musl builds used Zig 0.14.1 for C and rust-lld for linking
-on macOS. Compare those builds with each other, since the Alpine CI
-toolchain produces different absolute sizes.
+Locked release builds of the same reauthentication code with Rust 1.101.0,
+in bytes. The x86-64 musl cross-build used Zig 0.14.1 for C and rust-lld
+on macOS. Only the Docker job determines compliance with the limit.
 
-| ha-server opt-level | Linux x86-64 musl cross-build | macOS arm64 |
+| Release settings | Linux x86-64 musl cross-build | macOS arm64 |
 |---|---:|---:|
-| 3 | 15,555,808 | 12,095,952 |
-| s (kept) | 14,607,904 | 11,253,504 |
-| z | 14,535,904 | unmeasured |
+| Original | 15,555,808 | 12,095,952 |
+| Server at `s` (rejected) | 14,607,904 | 11,253,504 |
+| Logging, HTTP and TLS | 15,465,696 | 11,981,360 |
 
-The `s` setting saved 947,904 bytes in the cross-build, leaving room
-without disabling loop vectorization as `z` does. On macOS, median time
-from launch to a 401 on `/api/` was 13.23 ms at 3 and 13.06 ms at
-`s` (one warmup, five fresh config directories per build, 2 ms between
-connection attempts). All twelve runs exited cleanly on SIGTERM.
-These startup samples do not measure throughput under load.
+On macOS, median time to a 401 on `/api/` was 8.82 ms originally and
+13.33 ms after tuning in separate five-run batches. Alternating build
+order for 20 trials per build after two warmups gave 12.64 and 12.86 ms
+(fresh config directories, 2 ms retry interval, clean SIGTERM exits).
+Sequential keep-alive requests averaged 60.33 and 60.50 µs respectively
+(median of six batches of 2,000 after 100 warmups, Python loopback client).
+These requests do not measure outbound TLS throughput.
+
+Criterion against `main` at `93ede51` on macOS arm64, 20 samples,
+1 s warmup and 2 s measurement target, using the `ha-integrations`
+`hue_register`, `mqtt` and `switchbot` benches with `--baseline main`.
+Hue registration for 97 devices and 344 entities regressed 23.3% for
+matching rows and 12.6% for new rows. A 30-sample repeat measured
+15.24 vs 12.60 ms and 25.45 vs 22.56 ms respectively. MQTT fan,
+climate and light_template_raw regressed 1.27%, 1.17% and 1.39%.
+Criterion flagged no other regressions. This comparison includes the
+reauthentication changes and does not isolate individual compiler flags.
+
+The tradeoff for saving 90,112 bytes in the musl cross-build is about
+3 ms at Hue setup and under 1.4% on the affected MQTT workloads.
+Building all integrations at `z` instead slowed MQTT sensor reports by
+28%. The narrower settings leave integration and registry code at `s`.

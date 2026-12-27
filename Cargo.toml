@@ -54,14 +54,19 @@ opt-level = "z"
 [profile.release.package.regex-syntax]
 opt-level = "z"
 
+# Log filtering and formatting.
+[profile.release.package.tracing-subscriber]
+opt-level = "z"
+
+[profile.release.package.ha-http]
+opt-level = "s"
+
 # Build the outbound HTTPS and MQTT TLS protocol code for size. The ring
 # cryptographic primitives keep the release profile's speed optimisations.
 [profile.release.package.rustls]
-opt-level = "s"
+opt-level = "z"
 
-# Build startup, CLI, import and HTTP connection handling for size.
-# ha-server instantiates axum::serve here (docs/perf/RESULTS.md).
-[profile.release.package.ha-server]
+[profile.release.package.rustls-webpki]
 opt-level = "s"
 
 # Keep device protocol implementations within the release binary budget.
