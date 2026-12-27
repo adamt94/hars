@@ -59,7 +59,8 @@ opt-level = "z"
 [profile.release.package.rustls]
 opt-level = "s"
 
-# Build server startup, CLI and import code for size (docs/perf/RESULTS.md).
+# Build startup, CLI, import and HTTP connection handling for size.
+# ha-server instantiates axum::serve here (docs/perf/RESULTS.md).
 [profile.release.package.ha-server]
 opt-level = "s"
 
