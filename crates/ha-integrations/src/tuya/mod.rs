@@ -1309,15 +1309,26 @@ fn register(
     disable_new: bool,
     found: &mut [(Dev, Vec<Desc>)],
 ) {
-    // Nothing is registered when the stores can't be written (an install
-    // imported from an older Home Assistant).
-    if registry.read_only().is_some() {
-        return;
-    }
+    let writable = registry.read_only().is_none();
     for (d, descs) in found {
         if descs.is_empty() {
             continue;
         }
+        // Even with a read-only import, only one account may publish a
+        // given entity or handle commands for it.
+        descs.retain(|desc| {
+            let unique_id = format!("tuya.{}{}", d.id, desc.key);
+            registry
+                .entity_by_unique_id(desc.domain, DOMAIN, &unique_id)
+                .and_then(|row| EntityId::parse(&row.entity_id).ok())
+                .and_then(|id| hass.states().get(&id))
+                .is_none_or(|state| state.attributes.contains_key("restored"))
+        });
+        if !writable {
+            continue;
+        }
+        // As in coordinator.register_device, link every account that
+        // listed the device even when another owns all its entities.
         let device = registry.get_or_create_device(DeviceInfo {
             config_entry_id: entry_id.to_owned(),
             identifiers: vec![json!([DOMAIN, d.id])],
@@ -1326,16 +1337,6 @@ fn register(
             model_id: Some(d.product_id.clone()),
             name: Some(d.name.clone()),
             ..Default::default()
-        });
-        // coordinator.register_device links every account before
-        // entity_platform._async_add_entity skips already live entities.
-        descs.retain(|desc| {
-            let unique_id = format!("tuya.{}{}", d.id, desc.key);
-            registry
-                .entity_by_unique_id(desc.domain, DOMAIN, &unique_id)
-                .and_then(|row| EntityId::parse(&row.entity_id).ok())
-                .and_then(|id| hass.states().get(&id))
-                .is_none_or(|state| state.attributes.contains_key("restored"))
         });
         for x in descs {
             let unique_id = format!("tuya.{}{}", d.id, x.key);
@@ -1521,6 +1522,7 @@ pub async fn run(
         match fetch(&api).await {
             Ok(x) => break x,
             Err(e) if auth_failed(&e) => {
+                tracing::warn!("tuya: authentication failed during setup, please re-authenticate");
                 status.set(
                     EntryState::SetupError,
                     Some("Authentication failed. Please re-authenticate".into()),

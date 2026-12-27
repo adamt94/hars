@@ -39,6 +39,10 @@ struct Seen {
 
 #[derive(Default)]
 struct Cloud {
+    // A scan result can arrive after the user has deleted the entry.
+    scan_started: tokio::sync::Notify,
+    release_scan: tokio::sync::Notify,
+    hold_scan: Mutex<bool>,
     login: Mutex<VecDeque<Value>>,
     /// The refresh token the fake last handed out: requests are keyed on it.
     refresh: Mutex<String>,
@@ -204,7 +208,14 @@ async fn cloud() -> (String, Arc<Cloud>) {
                         "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}",
                         reply.len()
                     );
-                    s.write_all(response.as_bytes()).await.unwrap();
+                    if method == "GET" && *srv.hold_scan.lock() {
+                        srv.scan_started.notify_one();
+                        srv.release_scan.notified().await;
+                        // Cancellation can have closed the client socket.
+                        let _ = s.write_all(response.as_bytes()).await;
+                    } else {
+                        s.write_all(response.as_bytes()).await.unwrap();
+                    }
                     return;
                 }
                 let rid = headers.get("x-requestid").cloned().unwrap_or_default();
@@ -1103,11 +1114,27 @@ async fn refused_login_reauthenticates_only_the_failed_entry() {
         *active.lock() = false;
         manager.prune_flows();
         if cancel {
+            // Idle dialogs can be opened again. Prefer evicting them
+            // over the pending scan when the bounded list fills.
+            for _ in 0..crate::flow::MAX_FLOWS {
+                manager.init(DOMAIN, "user").await.unwrap();
+            }
+            assert_eq!(manager.progress(), progress);
+            *cloud.hold_scan.lock() = true;
+            let scan = {
+                let manager = manager.clone();
+                let id = id.to_owned();
+                tokio::spawn(async move { manager.configure(&id, Some(vec![])).await })
+            };
+            cloud.scan_started.notified().await;
             manager.remove_entry("tuya1").await.unwrap();
+            cloud.release_scan.notify_one();
             assert!(matches!(
-                manager.configure(id, Some(vec![])).await,
+                scan.await.unwrap(),
                 Err(crate::flow::Error::UnknownFlow)
             ));
+            assert_eq!(manager.tasks(), 0);
+            assert_eq!(events.lock().len(), 3);
             assert!(store.get("tuya1").is_none());
         } else {
             for (i, row) in steps.iter().enumerate() {
@@ -1155,4 +1182,52 @@ async fn refused_login_reauthenticates_only_the_failed_entry() {
         assert_eq!(events.lock()[2], json!([{"type":"removed","flow_id":id}]));
         assert_eq!(store.list().unwrap(), vec![other]);
     }
+}
+
+#[tokio::test]
+async fn read_only_registry_keeps_shared_devices_on_the_first_account() {
+    let (base, _cloud) = cloud().await;
+    let clock = ha_core::SimulatedClock::new("2026-06-01T00:00:00Z".parse().unwrap());
+    let first = start_on(Hass::with_clock(clock.clock()), &base, false);
+    until("first account", || {
+        entry_state(&first) == Some(EntryState::Loaded)
+    })
+    .await;
+    let mut rows = (*first.registry.snapshot()).clone();
+    rows.device_file.minor = ha_registry::STORES
+        .iter()
+        .find(|s| s.0 == ha_registry::DEVICE_KEY)
+        .unwrap()
+        .2
+        - 1;
+    let registry = Registry::new(
+        &first.hass,
+        &std::env::temp_dir().join("hars-tuya-read-only"),
+        rows,
+    );
+    assert!(registry.read_only().is_some());
+    let components = Components::new(&first.hass, registry, crate::light::Profiles::default());
+    let mut second = entry(&first.hass, false);
+    second.insert("entry_id".into(), json!("second"));
+    let store = ConfigEntries::in_memory(&first.hass, vec![second.clone()]);
+    let task = crate::spawn_tuya(
+        &components,
+        second,
+        &crate::Endpoints {
+            tuya: Some(base),
+            ..Default::default()
+        },
+        Some(store.clone()),
+        Status::new(store.clone(), "second"),
+    );
+    until("second account", || {
+        store
+            .runtime("second")
+            .is_some_and(|r| r.state == EntryState::Loaded)
+    })
+    .await;
+    // No remaining entities means no second MQTT subscription task.
+    assert!(task.is_finished());
+    task.await.unwrap();
+    assert_eq!(states(&first.hass), vector("setup")["states"]);
 }

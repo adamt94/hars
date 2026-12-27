@@ -48,7 +48,7 @@
 //!   start-up started it, and whatever became of the request.
 //! - A flow nobody answers doesn't stay for ever. One left alone for
 //!   [`EXPIRES`] is dropped when the next flow starts, and at most
-//!   [`MAX_FLOWS`] are kept (the one longest untouched goes first). HA
+//!   [`MAX_FLOWS`] are kept (idle user flows go first, oldest first). HA
 //!   keeps every abandoned form until it restarts; `hars` bounds what a
 //!   client that vanished (or an admin's script) can leave in memory.
 //! - Flows and removals work only when the entries and both registries
@@ -851,7 +851,13 @@ impl ReauthRequests {
     pub(crate) fn request(&mut self, id: String) {
         if let Some(manager) = self.manager.upgrade() {
             tokio::spawn(async move {
-                let _ = manager.begin(crate::tuya::DOMAIN, "reauth", Some(id)).await;
+                match manager.begin(crate::tuya::DOMAIN, "reauth", Some(id)).await {
+                    Ok(_) | Err(Error::UnknownFlow) => {}
+                    Err(Error::Busy) => tracing::warn!(
+                        "tuya: reauthentication flow already active or flow limit reached"
+                    ),
+                    Err(_) => tracing::warn!("tuya: could not start reauthentication"),
+                }
             });
         } else if !self.pending.contains(&id) {
             self.pending.push(id);
@@ -1189,7 +1195,7 @@ impl Manager {
                 // on outside the limit.
                 let oldest = (0..flows.len())
                     .filter(|&i| flows[i].busy == 0)
-                    .min_by_key(|&i| flows[i].touched);
+                    .min_by_key(|&i| (flows[i].reauth.is_some(), flows[i].touched));
                 match oldest {
                     Some(i) => self.removed(&flows.remove(i)),
                     None => return Err(Error::Busy),
