@@ -1,6 +1,6 @@
 //! The `tuya` integration (`components/tuya` at HA 2026.6.1, on
 //! `tuya-device-sharing-sdk` 0.2.8 and `tuya-device-handlers` 0.0.22), for
-//! an imported Smart Life / Tuya entry: the cloud's device list, then state
+//! a Smart Life / Tuya entry: the cloud's device list, then state
 //! pushed over Tuya's MQTT channel, and commands sent to the cloud.
 //!
 //! Covered: the dehumidifier (`cs`) and pet feeder (`cwwsq`) categories,
@@ -10,8 +10,7 @@
 //! skipped.
 //!
 //! Where `hars` differs from HA, on purpose:
-//! - There is no config flow (the QR-code login): an entry only arrives by
-//!   import.
+//! - Reauthentication after a refused login is still pending.
 //! - A device renamed in the Smart Life app (`nameUpdate`) keeps its old
 //!   name until the entry is set up again; HA renames it at once.
 //! - A device paired to (`bindUser`) or removed from (`delete`) the Smart
@@ -22,6 +21,7 @@
 //!   are not sent.
 
 pub mod api;
+pub(crate) mod config_flow;
 pub mod mqtt;
 
 #[cfg(test)]

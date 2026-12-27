@@ -121,6 +121,15 @@
     "iot_class": "local_polling",
     "name": "TP-Link Smart Home"
    }
+  },
+  "tuya": {
+   "brand": null,
+   "description": {
+    "name": "Tuya",
+    "integration_type": "hub",
+    "config_flow": true,
+    "iot_class": "cloud_push"
+   }
   }
  },
  "helpers_known": [],

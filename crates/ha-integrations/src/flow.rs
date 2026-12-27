@@ -95,6 +95,7 @@ pub const HANDLERS: &[&Handler] = &[
     &switchbot_cloud::config_flow::HANDLER,
     #[cfg(feature = "tplink")]
     &crate::tplink::config_flow::HANDLER,
+    &crate::tuya::config_flow::HANDLER,
 ];
 
 /// `SOURCE_USER`.
@@ -323,6 +324,11 @@ pub enum Kind {
 /// A selector, with the config HA serializes for it and its check.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Selector {
+    QrCode {
+        data: String,
+        scale: u8,
+        error_correction_level: &'static str,
+    },
     /// `TextSelector(type=text)`, or `type=password`.
     Text { password: bool },
     /// `NumberSelector(mode=box, …)`, and `vol.Coerce(int)` after it when
@@ -355,6 +361,12 @@ impl Selector {
     /// `vol.Coerce(int)` after it.
     fn json(&self, field: &mut Map<String, Value>) {
         let config = match self {
+            Self::QrCode {
+                data,
+                scale,
+                error_correction_level,
+            } => json!({"qr_code": {
+                "data":data, "scale":scale, "error_correction_level":error_correction_level}}),
             Self::Text { password } => json!({"text": {
                 "type": if *password { "password" } else { "text" },
                 "multiline": false, "multiple": false}}),
@@ -405,6 +417,10 @@ impl Selector {
     /// value the step gets, or voluptuous's message.
     fn check(&self, value: &Value) -> Result<Value, String> {
         match self {
+            Self::QrCode { data, .. } => match value {
+                Value::String(_) | Value::Null => Ok(json!(data)),
+                _ => Err("expected str".into()),
+            },
             Self::Text { .. } => match value {
                 Value::String(_) => Ok(value.clone()),
                 _ => Err("expected str".into()),
@@ -1408,6 +1424,22 @@ impl Manager {
         let status = Status::new(self.entries.clone(), entry_id);
         let domain = entry.get("domain").and_then(Value::as_str);
         let (running, domains): (Running, Vec<Cow<'static, str>>) = match domain {
+            Some(crate::tuya::DOMAIN) => (
+                Running::start_told(entry_id, status, attempted, |status| {
+                    crate::spawn_tuya(
+                        &self.components,
+                        entry.clone(),
+                        &self.endpoints,
+                        Some(self.entries.clone()),
+                        status,
+                    )
+                }),
+                crate::tuya::COMPONENTS
+                    .iter()
+                    .copied()
+                    .map(Cow::Borrowed)
+                    .collect(),
+            ),
             Some(switchbot_cloud::DOMAIN) => (
                 Running::start_told(entry_id, status, attempted, |status| {
                     crate::spawn_switchbot(&self.components, entry.clone(), &self.endpoints, status)

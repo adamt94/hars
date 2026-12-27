@@ -39,6 +39,7 @@ struct Seen {
 
 #[derive(Default)]
 struct Cloud {
+    login: Mutex<VecDeque<Value>>,
     /// The refresh token the fake last handed out: requests are keyed on it.
     refresh: Mutex<String>,
     seen: Mutex<Vec<Seen>>,
@@ -190,6 +191,18 @@ async fn cloud() -> (String, Arc<Cloud>) {
                     .map(|(k, v)| (k.to_lowercase(), v.trim().to_owned()))
                     .collect();
                 let path = target.split('?').next().unwrap().to_owned();
+                if path.starts_with("/v1.0/m/life/home-assistant/qrcode/tokens") {
+                    let request = srv.login.lock().pop_front().unwrap();
+                    assert_eq!(request[0], method);
+                    assert_eq!(request[1], format!("https://apigw.iotbing.com{target}"));
+                    let reply = request[2].to_string();
+                    let response = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}",
+                        reply.len()
+                    );
+                    s.write_all(response.as_bytes()).await.unwrap();
+                    return;
+                }
                 let rid = headers.get("x-requestid").cloned().unwrap_or_default();
                 let refresh = srv.refresh.lock().clone();
                 let hash_key = hex(&md5::Md5::digest(format!("{rid}{refresh}").as_bytes()));
@@ -868,4 +881,79 @@ fn strings_are_shown_as_python_shows_them() {
     assert_eq!(list(&[r#"a'b"c"#]), r#"['a\'b"c']"#);
     assert_eq!(list(&["a\\b\n"]), r"['a\\b\n']");
     assert_eq!(list(&[]), "[]");
+}
+
+#[tokio::test]
+async fn login_matches_ha_and_starts_the_entry() {
+    use crate::flow::{FlowResult, Manager, schema_json};
+    let (base, cloud) = cloud().await;
+    let clock = ha_core::SimulatedClock::new("2026-06-01T00:00:00Z".parse().unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let store = ConfigEntries::in_memory(&hass, vec![]);
+    let registry = Registry::in_memory(&hass, Default::default());
+    let components = Components::new(&hass, registry, crate::light::Profiles::default());
+    let manager = Manager::new(
+        &hass,
+        store.clone(),
+        components,
+        crate::Endpoints {
+            tuya: Some(base),
+            ..Default::default()
+        },
+        vec![],
+        None,
+    )
+    .unwrap();
+    let steps: Vec<Value> = serde_json::from_str(include_str!("vectors/config_flow.json")).unwrap();
+    let mut id = String::new();
+    for row in steps {
+        cloud
+            .login
+            .lock()
+            .extend(row["requests"].as_array().unwrap().iter().cloned());
+        let result = match row["input"].as_object() {
+            None => manager.init(DOMAIN, "user").await.unwrap(),
+            Some(answer) => manager
+                .configure(&id, Some(answer.clone().into_iter().collect()))
+                .await
+                .unwrap(),
+        };
+        assert!(cloud.login.lock().is_empty());
+        match result {
+            FlowResult::Form {
+                flow_id,
+                step_id,
+                schema,
+                errors,
+                description_placeholders,
+                ..
+            } => {
+                id = flow_id;
+                assert_eq!(row["step"], step_id.as_ref());
+                assert_eq!(row["schema"], schema_json(schema.as_deref()));
+                assert_eq!(
+                    row["errors"],
+                    json!(errors.map(|pairs| pairs.into_iter().collect::<HashMap<_, _>>()))
+                );
+                assert_eq!(row["placeholders"], json!(description_placeholders));
+                assert!(store.list().unwrap().is_empty());
+            }
+            FlowResult::CreateEntry {
+                title,
+                entry,
+                runtime,
+                ..
+            } => {
+                assert_eq!(row["title"], title);
+                assert_eq!(row["data"], entry["data"]);
+                assert_eq!(runtime.unwrap().state, EntryState::Loaded);
+                manager
+                    .remove_entry(entry["entry_id"].as_str().unwrap())
+                    .await
+                    .unwrap();
+            }
+            _ => panic!("unexpected abort"),
+        }
+    }
+    assert_eq!(manager.in_progress(), 0);
 }

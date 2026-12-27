@@ -98,4 +98,5 @@ pub(crate) const DESCRIPTIONS: &[(&str, &str, bool)] = &[
     ("shelly", r#"{"integration_type":"device","config_flow":true,"iot_class":"local_push","name":"Shelly"}"#, false),
     ("switchbot_cloud", r#"{"integration_type":"hub","config_flow":true,"iot_class":"cloud_polling","name":"SwitchBot Cloud"}"#, false),
     ("tplink", r#"{"integration_type":"device","config_flow":true,"iot_class":"local_polling","name":"TP-Link Smart Home"}"#, false),
+    ("tuya", r#"{"name":"Tuya","integration_type":"hub","config_flow":true,"iot_class":"cloud_push"}"#, false),
 ];

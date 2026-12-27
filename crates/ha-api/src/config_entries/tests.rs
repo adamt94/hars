@@ -42,6 +42,7 @@ fn expected_handlers() -> &'static [&'static str] {
             "shelly",
             "switchbot_cloud",
             "tplink",
+            "tuya",
         ]
     } else {
         &[
@@ -54,6 +55,7 @@ fn expected_handlers() -> &'static [&'static str] {
             "mqtt",
             "shelly",
             "switchbot_cloud",
+            "tuya",
         ]
     }
 }
@@ -1610,6 +1612,7 @@ async fn the_dialog_lists_what_can_be_added() {
                         "category": "title", "config_flow": true});
     let reply = admin.call(&titles).await;
     let mut names = json!({"component.cast.title":"Google Cast","component.esphome.title":"ESPHome","component.hue.title":"Philips Hue","component.lifx.title":"LIFX","component.matter.title":"Matter","component.mqtt.title":"MQTT","component.shelly.title":"Shelly","component.switchbot_cloud.title":"SwitchBot Cloud"});
+    names["component.tuya.title"] = ha["known"]["tuya"]["description"]["name"].clone();
     if !expected_handlers().contains(&"mqtt") {
         names
             .as_object_mut()

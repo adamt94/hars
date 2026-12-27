@@ -135,7 +135,8 @@
       "shelly",
       "sun",
       "switchbot_cloud",
-      "tplink"
+      "tplink",
+      "tuya"
      ],
      "has_more": true
     },
@@ -154,7 +155,8 @@
       "shelly",
       "sun",
       "switchbot_cloud",
-      "tplink"
+      "tplink",
+      "tuya"
      ],
      "has_more": true
     },
@@ -3722,7 +3724,8 @@
       "shelly",
       "sun",
       "switchbot_cloud",
-      "tplink"
+      "tplink",
+      "tuya"
      ],
      "has_more": true,
      "events": []
