@@ -203,6 +203,8 @@ struct EntityMeta {
     entity_id: EntityId,
     friendly_name: String,
     icon: Option<String>,
+    /// The user's device class, over the entity's own.
+    device_class: Option<String>,
 }
 
 struct EventEntry {
@@ -1854,6 +1856,7 @@ impl NodeEntities {
             entity_id,
             friendly_name,
             icon,
+            device_class: row.and_then(|r| r.device_class.clone()),
         })
     }
 
@@ -1990,6 +1993,7 @@ impl NodeEntities {
                     meta.entity_id,
                     meta.friendly_name,
                     meta.icon,
+                    meta.device_class,
                     &s,
                     api_version,
                     (self.hass.clone(), self.components.served_at()),

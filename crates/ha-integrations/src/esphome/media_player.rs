@@ -84,6 +84,7 @@ pub(super) struct MediaPlayerHandle {
     pub entity_id: EntityId,
     friendly_name: String,
     icon: Option<String>,
+    device_class: Option<String>,
     key: u32,
     device_id: u32,
     features: u32,
@@ -99,6 +100,7 @@ impl MediaPlayerHandle {
         entity_id: EntityId,
         friendly_name: String,
         icon: Option<String>,
+        device_class: Option<String>,
         info: &MediaPlayerInfo,
         api_version: (u32, u32),
         (hass, local): (Hass, own_url::Local),
@@ -108,6 +110,7 @@ impl MediaPlayerHandle {
             entity_id,
             friendly_name,
             icon,
+            device_class,
             key: info.key,
             device_id: info.device_id,
             features: features(info, api_version),
@@ -138,7 +141,10 @@ impl MediaPlayerHandle {
         } else {
             "unknown"
         };
-        a.insert("device_class".into(), json!("speaker"));
+        a.insert(
+            "device_class".into(),
+            json!(self.device_class.as_deref().unwrap_or("speaker")),
+        );
         if let Some(icon) = &self.icon {
             a.insert("icon".into(), json!(icon));
         }

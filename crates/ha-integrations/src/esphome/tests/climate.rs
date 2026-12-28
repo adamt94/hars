@@ -5,6 +5,7 @@
 use super::super::reconnect_delay;
 use super::*;
 use ha_core::{EntityId, ServiceError};
+use ha_registry::EntityPatch;
 
 /// A platform's vectors, and the id of its state.
 struct Platform(&'static str, u32);
@@ -291,4 +292,42 @@ async fn media_the_node_cannot_play_is_refused() {
     assert_eq!(sent.len(), 1);
     let url = longest.as_bytes();
     assert!(sent[0].1.windows(url.len()).any(|part| part == url));
+}
+
+/// The device class the user chose stays in the state.
+#[tokio::test(start_paused = true)]
+async fn the_users_device_class_is_shown() {
+    let vectors: Value = serde_json::from_str(MEDIA_PLAYER.0).unwrap();
+    let v = &vectors["current"];
+    let hass = Hass::new();
+    let registry = Registry::in_memory(&hass, Registries::default());
+    let eid = EntityId::parse("media_player.patio_chime").unwrap();
+    let mut node = minimal_node("node", "Node", "AA:BB:CC:DD:EE:FF", false, None, "");
+    node.device_info_pb = bytes(&v["device_info"]);
+    node.entities = packets(&v["entities"]);
+    let shown = || {
+        let state = hass.states().get(&eid)?;
+        Some(state.attributes["device_class"].clone())
+    };
+    for class in ["speaker", "receiver"] {
+        let entry = json!({"entry_id": "esp", "domain": DOMAIN, "title": "Node", "version": 1,
+                           "minor_version": 1, "data": {"host": "127.0.0.1", "port": 6053}});
+        let task = tokio::spawn(run(
+            Components::new(&hass, registry.clone(), Profiles::default()),
+            entry.as_object().unwrap().clone(),
+            None,
+            FakeNode::dialer(HashMap::from([(6053, node.clone())])),
+            hass.setup_guard(),
+            Status::none(),
+        ));
+        yield_until(|| shown().is_some_and(|c| c == class)).await;
+        assert_eq!(shown().unwrap(), class);
+        task.abort();
+        let _ = task.await;
+        let chosen = EntityPatch {
+            device_class: Some(Some("receiver".into())),
+            ..Default::default()
+        };
+        registry.update_entity(eid.as_str(), chosen);
+    }
 }
