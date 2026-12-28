@@ -10,13 +10,15 @@
 //! and returned/consumed energy, voltage including 3-phase, current, frequency,
 //! temperature, humidity, illuminance, battery, Wi-Fi RSSI, uptime).
 //!
-//! Not yet: Gen1 CoIoT/HTTP devices, sleepy/battery outbound WebSocket server
+//! Imported online single-relay Gen1 switches use HTTP and CoIoT (entity/gen1.rs).
+//! Not yet: other Gen1 devices, sleepy/battery outbound WebSocket server
 //! (`/api/shelly/ws`), virtual/dynamic components, BLU TRV gateways, Shelly
 //! scripts, `update`/`climate`/`media_player`/`valve`/`text`/`number`/`select`
 //! platforms, zeroconf/BLE discovery and provisioning, reauth/reconfigure/options
 //! flows.
 
 pub mod block;
+pub(crate) mod coap;
 pub mod coiot;
 pub mod config_flow;
 mod entity;
@@ -167,9 +169,8 @@ impl Config {
 }
 
 /// Whether hars supports running this `shelly` config entry.
-/// Only online (non-sleeping, `sleep_period == 0`) Gen2/Gen3/Gen4 local RPC
-/// devices are supported yet; Gen1 CoIoT/HTTP entries and sleeping outbound-WS
-/// battery devices (`sleep_period > 0`) are not supported yet.
+/// Online Gen2–4 RPC devices and imported Gen1 single-relay models.
+/// The relay appliance mode is only available from the live device.
 pub fn entry_supported(entry: &Map<String, Value>) -> bool {
     let data = entry.get("data");
     let generation = data
@@ -180,6 +181,9 @@ pub fn entry_supported(entry: &Map<String, Value>) -> bool {
         .and_then(|d| d.get("sleep_period"))
         .and_then(Value::as_u64)
         .unwrap_or(0);
+    if generation == 1 {
+        return Config::of(entry).is_ok_and(|cfg| entity::gen1::supported(&cfg, entry));
+    }
     (2..=4).contains(&generation) && sleep_period == 0
 }
 
@@ -229,15 +233,18 @@ pub async fn run(
         }
     };
 
+    if entity::gen1::supported(&cfg, &entry) {
+        return entity::gen1::run(components, cfg, ready, status).await;
+    }
     if !(2..=4).contains(&cfg.generation) {
         tracing::warn!(
-            "Shelly entry {} is generation {}; only Gen2/Gen3/Gen4 RPC devices are supported yet",
+            "Shelly entry {} is generation {}; unsupported model or generation",
             cfg.title,
             cfg.generation
         );
         status.set(
             EntryState::SetupError,
-            Some("Only Shelly Gen2/Gen3/Gen4 RPC devices are supported".into()),
+            Some("Unsupported Shelly model or generation".into()),
         );
         ready.done();
         return;

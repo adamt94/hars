@@ -1344,3 +1344,21 @@ Every run was within budget.
 
 Idle RSS moves by several MiB between runs of one binary in that small VM, so
 these runs show no RSS difference either way.
+
+### Shelly Gen1 relay import, 2026-12-28
+
+Ubuntu 24.04 aarch64 in a three-vCPU Linux VM, rustc 1.101.0,
+`cargo build --release --locked`. Both the `da9f3ffb` baseline and the rebuilt
+Gen1 relay binary measured 13,726,256 bytes on disk.
+No new dependency. Online Gen1 entries share one UDP socket, receive task
+and 64 KiB datagram buffer. Dropping the last subscription stops the task.
+
+`PERF_CONFIG` contained one synthetic Shelly 1PM entry. A separate loopback
+mock served the HTTP and CoIoT data in `shelly/vectors/gen1.json`, replying
+to one status request and pushing the same report every 15 seconds. The
+`scripts/perf.sh` run checked that `switch.test_relay` was on after warm-up.
+No further requests arrived during the measurement. `PERF_GATE=1` passed.
+
+| binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
+|---|---|---|---|---|---|---|---|
+| 13.09 MiB | 16 ms | 12.8 MiB | 11.2 MiB | 0.000 % | 0.07 | 5 | 15s warm-up, 60s quiet |
