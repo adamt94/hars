@@ -3,8 +3,8 @@
 //! a Smart Life / Tuya entry: the cloud's device list, then state
 //! pushed over Tuya's MQTT channel, and commands sent to the cloud.
 //!
-//! Covered: the dehumidifier (`cs`) and pet feeder (`cwwsq`) categories,
-//! with HA's entity descriptions for them. Their entities go to the shared
+//! Covers dehumidifiers (`cs`), pet feeders (`cwwsq`), and the switch and
+//! select controls of plugs and strips (`cz`, `pc`). Entities go to the shared
 //! `humidifier`, `fan`, `number`, `select` and `switch` components; sensors
 //! and binary sensors only write states. Other categories are logged and
 //! skipped.
@@ -133,6 +133,16 @@ impl Dev {
     }
     /// `find_dpcode(..., prefer_function=True)`.
     fn spec(&self, code: &str) -> Option<&Spec> {
+        // For socket selects, keep the same typed definition for discovery,
+        // registry options and command validation, including status fallback.
+        if matches!(code, "relay_status" | "light_mode") {
+            return [self.function.get(code), self.status_range.get(code)]
+                .into_iter()
+                .flatten()
+                .find(|s| {
+                    matches!(s.kind.as_str(), "Enum" | "enum") && s.values["range"].is_array()
+                });
+        }
         self.function
             .get(code)
             .or_else(|| self.status_range.get(code))
@@ -263,6 +273,57 @@ fn descriptions(d: &Dev) -> Vec<Desc> {
         }
     };
     match d.category.as_str() {
+        "cz" | "pc" => {
+            // HA aliases CZ to PC in switch.py, and both to KG in select.py.
+            let mut switch = |code, key, name| {
+                if [d.function.get(code), d.status_range.get(code)]
+                    .into_iter()
+                    .flatten()
+                    .any(|s| matches!(s.kind.as_str(), "Boolean" | "bool"))
+                {
+                    let x = desc("switch", code, Kind::Switch { code }).named(key, name);
+                    out.push(match key {
+                        "child_lock" => x.cat("config"),
+                        "indexed_usb" => x,
+                        _ => x.class("outlet"),
+                    });
+                }
+            };
+            switch("child_lock", "child_lock", "Child lock");
+            for (code, name) in [
+                ("switch_1", "Socket 1"),
+                ("switch_2", "Socket 2"),
+                ("switch_3", "Socket 3"),
+                ("switch_4", "Socket 4"),
+                ("switch_5", "Socket 5"),
+                ("switch_6", "Socket 6"),
+            ] {
+                switch(code, "indexed_socket", name);
+            }
+            for (code, name) in [
+                ("switch_usb1", "USB 1"),
+                ("switch_usb2", "USB 2"),
+                ("switch_usb3", "USB 3"),
+                ("switch_usb4", "USB 4"),
+                ("switch_usb5", "USB 5"),
+                ("switch_usb6", "USB 6"),
+            ] {
+                switch(code, "indexed_usb", name);
+            }
+            switch("switch", "socket", "Socket");
+            for (code, name) in [
+                ("relay_status", "Power-on behavior"),
+                ("light_mode", "Indicator light mode"),
+            ] {
+                if d.spec(code).is_some() {
+                    out.push(
+                        desc("select", code, Kind::Select { code })
+                            .named(code, name)
+                            .cat("config"),
+                    );
+                }
+            }
+        }
         "cs" => {
             // `humidifier.get_default_definition`: any of its codes.
             let switch = ["switch", "switch_spray"];

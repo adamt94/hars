@@ -10,7 +10,7 @@ temporary config directory, with the SDK's endpoint pointed at a fake Tuya
 cloud on 127.0.0.1. The fake answers as the cloud does: it derives each
 request's key from its `X-requestId` and the refresh token it last gave
 out, checks the signature, decrypts the query and body, and encrypts its
-replies. Its devices (a `cs` dehumidifier and a `cwwsq` pet feeder) are the
+replies. Its devices (a dehumidifier, feeder, plug and power strip) are the
 input, crates/ha-integrations/src/tuya/vectors/cloud.json, which the Rust
 tests serve from their own fake. The MQTT client is replaced by a stand-in
 that records what the SDK would subscribe to and lets the script hand
@@ -67,12 +67,18 @@ PUSHES = [
     # By code: the tank empties, the feeder starts feeding.
     {"protocol": 4, "data": {"devId": "dev_dehumidifier", "status": [{"dpId": 20, "t": 2, "value": 0}]}},
     {"protocol": 4, "data": {"devId": "dev_feeder", "status": [{"code": "feed_state", "value": "feeding"}]}},
+    {"protocol": 4, "data": {"devId": "dev_pc", "status": [{"code": "switch_6", "value": True}]}},
     # Offline, then back.
     {"protocol": 20, "data": {"bizCode": "offline", "bizData": {"devId": "dev_feeder"}}},
     {"protocol": 20, "data": {"bizCode": "online", "bizData": {"devId": "dev_feeder"}}},
 ]
 
 SERVICES = [
+    ("switch", "turn_on", {"entity_id": "switch.plug_socket"}),
+    ("switch", "turn_off", {"entity_id": "switch.strip_socket_6"}),
+    ("switch", "turn_off", {"entity_id": "switch.strip_usb_6"}),
+    ("select", "select_option", {"entity_id": "select.plug_power_on_behavior", "option": "on"}),
+    ("select", "select_option", {"entity_id": "select.strip_indicator_light_mode", "option": "pos"}),
     ("humidifier", "turn_off", {"entity_id": "humidifier.dry"}),
     ("humidifier", "set_humidity", {"entity_id": "humidifier.dry", "humidity": 60}),
     ("humidifier", "set_humidity", {"entity_id": "humidifier.dry", "humidity": 80}),
@@ -406,6 +412,7 @@ async def main():
 
     await hass.async_stop()
     server.shutdown()
+    server.server_close()
     OUT.mkdir(parents=True, exist_ok=True)
     for name, data in (("crypto", crypto), ("setup", setup), ("pushes", pushes), ("services", services)):
         (OUT / f"{name}.json").write_text(json.dumps(scrub(data), indent=1, sort_keys=True, ensure_ascii=False) + "\n")

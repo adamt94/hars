@@ -91,6 +91,74 @@
    "time_zone": "+00:00",
    "update_time": 1700000000,
    "uuid": "fake-uuid-cwwsq"
+  },
+  {
+   "active_time": 1700000000,
+   "asset_id": "1",
+   "category": "cz",
+   "create_time": 1700000000,
+   "icon": "",
+   "id": "dev_cz",
+   "ip": "192.0.2.60",
+   "local_key": "fake-local-key",
+   "name": "Plug",
+   "online": true,
+   "product_id": "fakepidcz",
+   "product_name": "Plug model",
+   "status": [
+    {
+     "code": "switch",
+     "value": false
+    },
+    {
+     "code": "relay_status",
+     "value": "last"
+    }
+   ],
+   "sub": false,
+   "time_zone": "+00:00",
+   "update_time": 1700000000,
+   "uuid": "fake-uuid-cz"
+  },
+  {
+   "active_time": 1700000000,
+   "asset_id": "1",
+   "category": "pc",
+   "create_time": 1700000000,
+   "icon": "",
+   "id": "dev_pc",
+   "ip": "192.0.2.60",
+   "local_key": "fake-local-key",
+   "name": "Strip",
+   "online": true,
+   "product_id": "fakepidpc",
+   "product_name": "Strip model",
+   "status": [
+    {
+     "code": "switch_1",
+     "value": true
+    },
+    {
+     "code": "switch_6",
+     "value": false
+    },
+    {
+     "code": "switch_usb6",
+     "value": true
+    },
+    {
+     "code": "child_lock",
+     "value": false
+    },
+    {
+     "code": "light_mode",
+     "value": "relay"
+    }
+   ],
+   "sub": false,
+   "time_zone": "+00:00",
+   "update_time": 1700000000,
+   "uuid": "fake-uuid-pc"
   }
  ],
  "homes": [
@@ -123,6 +191,48 @@
   ]
  },
  "specifications": {
+  "dev_cz": {
+   "category": "cz",
+   "functions": [
+    {
+     "code": "switch",
+     "desc": "",
+     "name": "switch",
+     "type": "Boolean",
+     "values": "{}"
+    },
+    {
+     "code": "relay_status",
+     "desc": "",
+     "name": "relay_status",
+     "type": "String",
+     "values": "{}"
+    },
+    {
+     "code": "switch_usb1",
+     "desc": "",
+     "name": "switch_usb1",
+     "type": "Integer",
+     "values": "{\"min\":0,\"max\":2,\"scale\":0,\"step\":1}"
+    }
+   ],
+   "status": [
+    {
+     "code": "switch",
+     "desc": "",
+     "name": "switch",
+     "type": "Boolean",
+     "values": "{}"
+    },
+    {
+     "code": "relay_status",
+     "desc": "",
+     "name": "relay_status",
+     "type": "enum",
+     "values": "{\"range\": [\"off\", \"on\", \"last\"]}"
+    }
+   ]
+  },
   "dev_dehumidifier": {
    "category": "cs",
    "functions": [
@@ -269,9 +379,111 @@
      "values": "{\"unit\":\"\",\"min\":0,\"max\":20,\"scale\":0,\"step\":1}"
     }
    ]
+  },
+  "dev_pc": {
+   "category": "pc",
+   "functions": [
+    {
+     "code": "switch_1",
+     "desc": "",
+     "name": "switch_1",
+     "type": "Boolean",
+     "values": "{}"
+    },
+    {
+     "code": "switch_6",
+     "desc": "",
+     "name": "switch_6",
+     "type": "Boolean",
+     "values": "{}"
+    },
+    {
+     "code": "switch_usb6",
+     "desc": "",
+     "name": "switch_usb6",
+     "type": "bool",
+     "values": "{}"
+    },
+    {
+     "code": "child_lock",
+     "desc": "",
+     "name": "child_lock",
+     "type": "Boolean",
+     "values": "{}"
+    },
+    {
+     "code": "light_mode",
+     "desc": "",
+     "name": "light_mode",
+     "type": "Enum",
+     "values": "{\"range\": [\"relay\", \"pos\", \"none\"]}"
+    }
+   ],
+   "status": [
+    {
+     "code": "switch_1",
+     "desc": "",
+     "name": "switch_1",
+     "type": "Boolean",
+     "values": "{}"
+    },
+    {
+     "code": "switch_6",
+     "desc": "",
+     "name": "switch_6",
+     "type": "Boolean",
+     "values": "{}"
+    },
+    {
+     "code": "switch_usb6",
+     "desc": "",
+     "name": "switch_usb6",
+     "type": "bool",
+     "values": "{}"
+    },
+    {
+     "code": "child_lock",
+     "desc": "",
+     "name": "child_lock",
+     "type": "Boolean",
+     "values": "{}"
+    },
+    {
+     "code": "light_mode",
+     "desc": "",
+     "name": "light_mode",
+     "type": "Enum",
+     "values": "{\"range\": [\"relay\", \"pos\", \"none\"]}"
+    }
+   ]
   }
  },
  "status": {
+  "dev_cz": {
+   "dpStatusRelationDTOS": [
+    {
+     "dpId": 1,
+     "enumMappingMap": {},
+     "statusCode": "switch",
+     "statusFormat": "{\"switch\": \"$\"}",
+     "supportLocal": true,
+     "valueConvert": "default",
+     "valueDesc": "{}",
+     "valueType": "Boolean"
+    },
+    {
+     "dpId": 2,
+     "enumMappingMap": {},
+     "statusCode": "relay_status",
+     "statusFormat": "{\"relay_status\": \"$\"}",
+     "supportLocal": true,
+     "valueConvert": "default",
+     "valueDesc": "{\"range\": [\"off\", \"on\", \"last\"]}",
+     "valueType": "Enum"
+    }
+   ],
+   "productKey": "fakepidcz"
+  },
   "dev_dehumidifier": {
    "dpStatusRelationDTOS": [
     {
@@ -371,6 +583,61 @@
     }
    ],
    "productKey": "fakepidcwwsq"
+  },
+  "dev_pc": {
+   "dpStatusRelationDTOS": [
+    {
+     "dpId": 1,
+     "enumMappingMap": {},
+     "statusCode": "switch_1",
+     "statusFormat": "{\"switch_1\": \"$\"}",
+     "supportLocal": true,
+     "valueConvert": "default",
+     "valueDesc": "{}",
+     "valueType": "Boolean"
+    },
+    {
+     "dpId": 2,
+     "enumMappingMap": {},
+     "statusCode": "switch_6",
+     "statusFormat": "{\"switch_6\": \"$\"}",
+     "supportLocal": true,
+     "valueConvert": "default",
+     "valueDesc": "{}",
+     "valueType": "Boolean"
+    },
+    {
+     "dpId": 3,
+     "enumMappingMap": {},
+     "statusCode": "switch_usb6",
+     "statusFormat": "{\"switch_usb6\": \"$\"}",
+     "supportLocal": true,
+     "valueConvert": "default",
+     "valueDesc": "{}",
+     "valueType": "Boolean"
+    },
+    {
+     "dpId": 4,
+     "enumMappingMap": {},
+     "statusCode": "child_lock",
+     "statusFormat": "{\"child_lock\": \"$\"}",
+     "supportLocal": true,
+     "valueConvert": "default",
+     "valueDesc": "{}",
+     "valueType": "Boolean"
+    },
+    {
+     "dpId": 5,
+     "enumMappingMap": {},
+     "statusCode": "light_mode",
+     "statusFormat": "{\"light_mode\": \"$\"}",
+     "supportLocal": true,
+     "valueConvert": "default",
+     "valueDesc": "{\"range\": [\"relay\", \"pos\", \"none\"]}",
+     "valueType": "Enum"
+    }
+   ],
+   "productKey": "fakepidpc"
   }
  }
 }
