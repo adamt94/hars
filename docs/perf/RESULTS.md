@@ -1298,3 +1298,22 @@ A separate 10 s sample using macOS proc_pid_rusage v2 recorded zero
 package idle and interrupt wakeups for each initialized process.
 These samples exclude a DTLS session, Docker layers and hars. Connected
 wakeups and the Linux perf.sh row remain unmeasured.
+
+### Packed relocations, 2026-12-28
+
+The image's binary is a static PIE, so it carries an entry for every pointer
+in its data. `-z pack-relative-relocs` stores those as RELR bitmaps instead
+of 24 bytes each; musl's start-up code has applied them since 1.2.4 (Rust's
+musl target ships 1.2.5). Nothing else in the binary changes.
+
+Cross-compiled x86-64 musl release of one source tree (`main` at `29482249`
+with the ESPHome actions change), linked with rust-lld, in bytes:
+
+| link | binary | relocations |
+|---|---:|---:|
+| as before | 15,610,344 | 709,872 (`.rela.dyn`) |
+| `-z pack-relative-relocs` (kept, x86-64 image) | 14,909,928 | 8,320 (`.relr.dyn`) |
+
+The image links with GNU ld, and CI's `docker` job runs that binary: its
+smoke test and resource row are the check that it starts. `-C
+force-unwind-tables=no` was tried too and saved nothing.
