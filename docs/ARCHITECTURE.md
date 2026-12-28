@@ -613,6 +613,10 @@ and to the diagram above in the same pull request.
   The optional `tplink` feature of
   `ha-server` enables the Kasa and Tapo clients in `ha-integrations`. Their
   protocol dependencies and polling tasks are absent from default builds.
+  The optional `homekit` feature enables `ha_integrations::hap` (the HomeKit
+  Accessory Protocol: handshake, session, accessory database) and
+  `homekit_controller`, which runs on it. Each entry is one task with one
+  connection.
   See [PERF.md](PERF.md#rules). Third-party integrations run out-of-process over NDJSON JSON-RPC
   (`ha_integrations::plugin`, [ADR 0011](adr/0011-plugin-system.md)): static
   binaries over `stdio` or sidecar containers over Unix sockets, managed via

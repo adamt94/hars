@@ -1,0 +1,897 @@
+//! A pairing's entities: their registry rows, their states, and the
+//! services' calls on them (`HKDevice` and `HomeKitEntity`).
+
+use super::kinds::{Press, Read, kind::*};
+use super::plan::{Light, Part, Plan, What};
+use super::{ACCESSORY_ID, DOMAIN};
+use crate::climate::Temp;
+use crate::components::Components;
+use crate::context::Recent;
+use crate::hap::client::{Client, News};
+use crate::hap::model::{Accessory, Id, Uuid};
+use crate::light::{self, BoxFuture, ColorMode, LightState, Params, TurnOff};
+use crate::num;
+use crate::sensor::units::{self, Units};
+use ha_core::{Clock, Context, EntityId, Hass, ServiceError};
+use ha_registry::{DeviceInfo, EntityPatch, Registries, Registry};
+use parking_lot::Mutex;
+use serde_json::{Map, Value, json};
+use std::sync::Arc;
+
+/// `MAX_POLL_FAILURES_TO_DECLARE_UNAVAILABLE`.
+const MOST_FAILURES: u8 = 3;
+
+/// A pairing's place among the devices: `<pairing>:aid:<accessory>`.
+fn device_id(pairing: &str, aid: u64) -> String {
+    format!("{pairing}:aid:{aid}")
+}
+
+// ---- what an entity shows ----
+
+fn value(parts: &[Part], kind: Uuid) -> &Value {
+    let own = parts.iter().rev().find(|p| p.own && p.it.kind == kind);
+    own.map_or(&Value::Null, |p| &p.it.value)
+}
+
+/// Python's truth of an `is_on`; none is unknown.
+fn on(v: &Value) -> Option<bool> {
+    match v {
+        Value::Null => None,
+        Value::Bool(on) => Some(*on),
+        v => Some(v.as_f64() != Some(0.0)),
+    }
+}
+
+fn is(v: &Value, number: i64) -> bool {
+    v.as_f64() == Some(number as f64) || (number == 1 && *v == json!(true))
+}
+
+impl Plan {
+    fn value(&self, kind: Uuid) -> &Value {
+        value(&self.parts, kind)
+    }
+
+    /// The characteristic of an entity that is of a single one.
+    fn single(&self) -> &Value {
+        let part = self.parts.iter().find(|p| Some(p.it.iid) == self.iid);
+        part.map_or(&Value::Null, |p| &p.it.value)
+    }
+
+    fn is_on(&self) -> Option<bool> {
+        match &self.what {
+            What::Switch(kind) => on(self.value(*kind)),
+            What::Valve => on(self.value(ACTIVE)),
+            What::CharacteristicSwitch(_) => Some(is(self.single(), 1)),
+            What::Light(_) => on(self.value(ON)),
+            What::Binary("motion", kind) => Some(*self.value(*kind) == json!(true)),
+            What::Binary(_, kind) => Some(is(self.value(*kind), 1)),
+            What::Button(_) | What::Sensor { .. } => None,
+        }
+    }
+
+    fn units(&self) -> Units<'static> {
+        match &self.what {
+            What::Sensor { kind, .. } => Units {
+                class: kind.class.and_then(units::class),
+                native: kind.unit,
+                suggested: None,
+            },
+            _ => Units {
+                class: None,
+                native: None,
+                suggested: None,
+            },
+        }
+    }
+
+    /// `native_value`, as the sensor component writes it in `unit`.
+    fn reading(&self, unit: Option<&str>) -> Option<String> {
+        let What::Sensor { kind, service } = &self.what else {
+            return None;
+        };
+        let v = match service {
+            true => self.value(kind.kind),
+            false => self.single(),
+        };
+        let number = v.as_i64();
+        Some(match kind.read {
+            Read::Number => {
+                let v = match number {
+                    Some(int) => Temp::Int(int),
+                    None => Temp::Float(v.as_f64()?),
+                };
+                self.units().state(v, unit)
+            }
+            Read::Listed(all) => (*all.get(usize::try_from(number?).ok()?)?).to_owned(),
+            Read::Flags(all) => {
+                let set = |(bit, _): &&(i64, &str)| *bit == 0 || number.unwrap_or(0) & bit != 0;
+                all.iter().find(set)?.1.to_owned()
+            }
+        })
+    }
+
+    /// `HomeKitBatterySensor.icon`.
+    fn icon(&self, available: bool) -> Option<String> {
+        let What::Sensor { kind, .. } = &self.what else {
+            return None;
+        };
+        if kind.kind != BATTERY_LEVEL {
+            return None;
+        }
+        let level = self.value(BATTERY_LEVEL).as_f64().filter(|_| available);
+        let Some(level) = level else {
+            return Some("mdi:battery-unknown".into());
+        };
+        let charging = is(self.value(CHARGING_STATE), 1);
+        let tens = |by: f64| num::round_int(level / by - 0.01) * by as i64;
+        Some(if charging && level > 10.0 {
+            format!("mdi:battery-charging-{}", tens(20.0))
+        } else if charging {
+            "mdi:battery-outline".into()
+        } else if is(self.value(STATUS_LO_BATT), 1) {
+            "mdi:battery-alert".into()
+        } else if level < 95.0 {
+            format!("mdi:battery-{}", tens(10.0).max(10))
+        } else {
+            "mdi:battery".into()
+        })
+    }
+
+    fn light(&self, of: &Light) -> LightState {
+        let number = |kind| self.value(kind).as_f64();
+        let kelvin = number(COLOR_TEMPERATURE).and_then(|m| light::color::mired_to_kelvin(m).ok());
+        LightState {
+            on: self.is_on() == Some(true),
+            color_mode: Some(of.mode),
+            brightness: number(BRIGHTNESS).map(|b| (b * 255.0 / 100.0) as i64),
+            color_temp_kelvin: kelvin,
+            min_color_temp_kelvin: of.min_kelvin,
+            max_color_temp_kelvin: of.max_kelvin,
+            hs_color: number(HUE).zip(number(SATURATION)),
+            ..Default::default()
+        }
+    }
+
+    fn light_attributes(&self, of: &Light, available: bool) -> Map<String, Value> {
+        let mut a = light::attributes(&of.capabilities, &self.light(of), available);
+        // A brightness is as it comes of the percentage, and a colour as
+        // the accessory has it.
+        if let Some(shown) = a.get_mut("brightness").filter(|v| !v.is_null())
+            && let Some(percent) = self.value(BRIGHTNESS).as_f64()
+        {
+            *shown = json!(percent * 255.0 / 100.0);
+        }
+        if of.mode == ColorMode::Hs
+            && let Some(shown) = a.get_mut("hs_color").filter(|v| !v.is_null())
+        {
+            let round = |kind| match self.value(kind) {
+                v if v.is_i64() => v.clone(),
+                v => v.as_f64().map_or(Value::Null, |v| num::round(v, 3).into()),
+            };
+            *shown = json!([round(HUE), round(SATURATION)]);
+        }
+        a
+    }
+
+    /// `extra_state_attributes`.
+    fn extra(&self, a: &mut Map<String, Value>) {
+        let mut add = |key: &str, v: &Value, of: fn(&Value) -> Value| {
+            if !v.is_null() {
+                a.insert(key.to_owned(), of(v));
+            }
+        };
+        match self.what {
+            What::Switch(ON) => add("outlet_in_use", self.value(OUTLET_IN_USE), Value::clone),
+            What::Valve => {
+                add("in_use", self.value(IN_USE), |v| is(v, 1).into());
+                add("is_configured", self.value(IS_CONFIGURED), |v| {
+                    is(v, 1).into()
+                });
+                add(
+                    "remaining_duration",
+                    self.value(REMAINING_DURATION),
+                    Value::clone,
+                );
+            }
+            _ => {}
+        }
+    }
+}
+
+// ---- the registry ----
+
+/// The devices' and entities' rows, as Home Assistant's set-up makes them
+/// on every start (`async_process_entity_map` and the platforms). Rows that
+/// exist are changed only where its values differ, so an imported install's
+/// come out as they went in. Nothing is made when the registry can't be
+/// written.
+pub(super) fn register(
+    hass: &Hass,
+    registry: &Registry,
+    entry_id: &str,
+    pairing: &str,
+    all: &[Accessory],
+    plans: &[Plan],
+    disable_new: bool,
+) {
+    if registry.read_only().is_some() {
+        return;
+    }
+    reap(registry, entry_id, all);
+    // Accessory 1, which the others are behind, comes first.
+    let mut order: Vec<&Accessory> = all.iter().collect();
+    order.sort_by_key(|a| a.aid);
+    let mut devices = std::collections::HashMap::new();
+    for accessory in order {
+        let device = registry.get_or_create_device(DeviceInfo {
+            config_entry_id: entry_id.to_owned(),
+            identifiers: vec![json!([ACCESSORY_ID, device_id(pairing, accessory.aid)])],
+            manufacturer: Some(accessory.info(MANUFACTURER)),
+            model: Some(accessory.info(MODEL)),
+            name: Some(accessory.info(NAME)),
+            sw_version: Some(accessory.info(FIRMWARE_REVISION)),
+            hw_version: Some(accessory.info(HARDWARE_REVISION)),
+            serial_number: Some(accessory.info(SERIAL_NUMBER)),
+            via_device: (accessory.aid != 1).then(|| json!([ACCESSORY_ID, device_id(pairing, 1)])),
+            ..Default::default()
+        });
+        devices.insert(accessory.aid, device);
+    }
+    for plan in plans {
+        let device = &devices[&plan.aid];
+        let platform = plan.what.platform();
+        let old = registry.entity_by_unique_id(platform, DOMAIN, &plan.unique_id);
+        let set = |id: &str, patch: EntityPatch| _ = registry.update_entity(id, patch);
+        let text = |s: Option<&str>| Some(s.map(str::to_owned));
+        let mut patch = EntityPatch {
+            config_entry_id: text(Some(entry_id)),
+            device_id: text(Some(&device.id)),
+            entity_category: text(plan.what.category()),
+            has_entity_name: Some(false),
+            object_id_base: text(Some(&plan.name)),
+            original_device_class: text(plan.what.device_class()),
+            original_icon: Some(plan.icon(true)),
+            original_name: text(Some(&plan.name)),
+            supported_features: Some(0),
+            translation_key: text(plan.what.translation_key()),
+            unit_of_measurement: Some(None),
+            pref_disable_new: disable_new,
+            ..Default::default()
+        };
+        let capabilities = match &plan.what {
+            What::Light(of) => plan.light_attributes(of, false),
+            what => what.capabilities(),
+        };
+        patch.capabilities =
+            Some((!capabilities.is_empty()).then_some(Value::Object(capabilities)));
+        let sensor = matches!(plan.what, What::Sensor { .. });
+        if sensor {
+            // The sensor component settles the unit, which may first keep
+            // the old one in the row's options.
+            let settled = plan.units().when_registered(hass, old.as_deref());
+            match (&old, settled.options) {
+                (Some(row), Some(options)) => {
+                    let options = EntityPatch {
+                        options: Some(options),
+                        ..Default::default()
+                    };
+                    set(&row.entity_id, options);
+                }
+                (_, first) => patch.options = first,
+            }
+            patch.unit_of_measurement = Some(settled.unit);
+        }
+        let row = registry.get_or_create_entity(platform, DOMAIN, &plan.unique_id, None, patch);
+        if row.disabled_by.is_some() {
+            continue;
+        }
+        if device.disabled_by.is_some() {
+            let disabled = EntityPatch {
+                disabled_by: text(Some("device")),
+                ..Default::default()
+            };
+            set(&row.entity_id, disabled);
+        } else if sensor
+            && let unit = plan.units().shown(hass, Some(&row))
+            && let Some(precision) = plan.units().precision(None, unit.as_deref())
+            && let Some(options) = crate::sensor::with_precision(&row, precision)
+        {
+            let options = EntityPatch {
+                options: Some(options),
+                ..Default::default()
+            };
+            set(&row.entity_id, options);
+        }
+    }
+}
+
+/// `async_reap_stale_entity_registry_entries`: rows of what the accessory
+/// no longer has go.
+fn reap(registry: &Registry, entry_id: &str, all: &[Accessory]) {
+    let exists = |aid: u64, sid: Option<u64>, cid: Option<u64>| {
+        let mut accessories = all.iter().filter(|a| a.aid == aid);
+        let Some(sid) = sid else {
+            return accessories.next().is_some();
+        };
+        let mut services = accessories
+            .flat_map(|a| &a.services)
+            .filter(|s| s.iid == sid);
+        let Some(cid) = cid else {
+            return services.next().is_some();
+        };
+        // The button that puts a Bluetooth accessory on a Thread network
+        // is not for one that is reached over IP.
+        let known = |iid, kind| iid == cid && kind != THREAD_CONTROL_POINT;
+        services.any(|s| s.characteristics.iter().any(|c| known(c.iid, c.kind)))
+    };
+    let snapshot = registry.snapshot();
+    let stale = snapshot.entities.iter().filter(|e| {
+        let ours = e.config_entry_id.as_deref() == Some(entry_id);
+        let id = e.unique_id.as_ref().and_then(Value::as_str);
+        let Some(id) = id.filter(|_| ours) else {
+            return false;
+        };
+        // One that is not of the scheme stays.
+        let parts: Option<Vec<u64>> = id.split('_').skip(1).map(|n| n.parse().ok()).collect();
+        match parts.as_deref() {
+            Some(&[aid]) => !exists(aid, None, None),
+            Some(&[aid, sid]) => !exists(aid, Some(sid), None),
+            Some(&[aid, sid, cid]) => !exists(aid, Some(sid), Some(cid)),
+            _ => false,
+        }
+    });
+    for row in stale {
+        registry.remove_entity(&row.entity_id);
+    }
+}
+
+/// An entity's id, and what the registry says of it.
+#[derive(Debug, Clone, PartialEq)]
+struct Ident {
+    entity_id: EntityId,
+    friendly: String,
+    class: Option<String>,
+    icon: Option<String>,
+    /// The unit a sensor is shown in.
+    unit: Option<String>,
+}
+
+/// `None` for a disabled entity.
+fn ident(
+    hass: &Hass,
+    names: &crate::naming::Names<'_>,
+    registries: &Registries,
+    pairing: &str,
+    plan: &Plan,
+) -> Option<Ident> {
+    let platform = plan.what.platform();
+    let row = registries.entities.iter().find(|e| {
+        e.platform == DOMAIN
+            && e.unique_id.as_ref().and_then(Value::as_str) == Some(&plan.unique_id)
+            && e.entity_id.split('.').next() == Some(platform)
+    });
+    let identifier = json!([ACCESSORY_ID, device_id(pairing, plan.aid)]);
+    let device = registries
+        .devices
+        .iter()
+        .find(|d| d.identifiers.contains(&identifier));
+    if row.is_none() && device.is_some_and(|d| d.disabled_by.is_some()) {
+        return None;
+    }
+    // `_async_get_full_entity_name`: the device's name as it is now, then
+    // the entity's without it.
+    let device = device.and_then(|d| d.display_name()).unwrap_or_default();
+    let own = ha_registry::strip_prefix(&plan.name, device);
+    let own = own.unwrap_or_else(|| plan.name.clone());
+    let full = [device, &own].map(str::to_owned).into_iter();
+    let full: Vec<String> = full.filter(|n| !n.is_empty()).collect();
+    let (entity_id, friendly) =
+        names.entity(platform, &plan.unique_id, "", &full.join(" "), None)?;
+    Some(Ident {
+        entity_id,
+        friendly,
+        class: row
+            .and_then(|r| r.device_class.clone())
+            .or_else(|| plan.what.device_class().map(str::to_owned)),
+        icon: row.and_then(|r| r.icon.clone()),
+        unit: plan.units().shown(hass, row.map(|r| &**r)),
+    })
+}
+
+// ---- the entities ----
+
+/// An entity that runs.
+struct Item {
+    plan: Plan,
+    ident: Ident,
+    /// A button's last press.
+    pressed: Option<String>,
+    recent: Recent,
+}
+
+struct Now {
+    /// False once the entry is stopped: nothing of it writes a state after.
+    alive: bool,
+    available: bool,
+    failures: u8,
+    items: Vec<Item>,
+}
+
+pub(super) struct Hub {
+    hass: Hass,
+    components: Arc<Components>,
+    pairing: String,
+    client: Arc<Client>,
+    now: Mutex<Now>,
+    /// Where each characteristic is, in order: the item, and which of its
+    /// parts.
+    places: Vec<(Id, u32, u32)>,
+    /// The connection is there again.
+    pub connected: tokio::sync::Notify,
+}
+
+impl Hub {
+    /// The entities of accessories whose rows are registered, written once
+    /// and open to the services.
+    pub fn start(
+        components: &Arc<Components>,
+        client: Arc<Client>,
+        pairing: &str,
+        plans: Vec<Plan>,
+        disable_new: bool,
+    ) -> Arc<Self> {
+        let hass = components.hass();
+        let registries = components.registries();
+        let names = crate::naming::Names::new(hass, &registries, DOMAIN);
+        let mut items: Vec<Item> = Vec::new();
+        for mut plan in plans {
+            let Some(ident) = ident(hass, &names, &registries, pairing, &plan) else {
+                continue;
+            };
+            let has_row = registries
+                .entities
+                .iter()
+                .any(|e| e.entity_id == ident.entity_id.as_str());
+            if disable_new && !has_row {
+                continue;
+            }
+            let pressed = match plan.what {
+                What::Button(_) => crate::button::restore(hass, &ident.entity_id),
+                _ => None,
+            };
+            plan.parts.shrink_to_fit();
+            items.push(Item {
+                plan,
+                ident,
+                pressed,
+                recent: Recent::default(),
+            });
+        }
+        let mut places: Vec<(Id, u32, u32)> = Vec::new();
+        for (i, item) in items.iter().enumerate() {
+            for (part, p) in item.plan.parts.iter().enumerate() {
+                if p.followed() {
+                    let id = (item.plan.aid, p.it.iid);
+                    places.push((id, i as u32, part as u32));
+                }
+            }
+        }
+        places.sort_unstable();
+        places.shrink_to_fit();
+        items.shrink_to_fit();
+        let hub = Arc::new(Self {
+            hass: hass.clone(),
+            components: components.clone(),
+            pairing: pairing.to_owned(),
+            now: Mutex::new(Now {
+                alive: true,
+                available: client.connected(),
+                failures: 0,
+                items,
+            }),
+            client,
+            places,
+            connected: tokio::sync::Notify::new(),
+        });
+        {
+            let mut now = hub.now.lock();
+            for i in 0..now.items.len() {
+                hub.serve(i, &now.items[i]);
+                hub.write(&mut now, i);
+            }
+        }
+        hub
+    }
+
+    pub fn entities(&self) -> usize {
+        self.now.lock().items.len()
+    }
+
+    /// The characteristics to ask for, or to be told of.
+    pub fn ids(&self, wanted: impl Fn(&Part) -> bool) -> Vec<Id> {
+        let now = self.now.lock();
+        let part = |i: &u32, part: &u32| &now.items[*i as usize].plan.parts[*part as usize];
+        let wanted = self.places.iter().filter(|(_, i, p)| wanted(part(i, p)));
+        let mut ids: Vec<Id> = wanted.map(|(id, ..)| *id).collect();
+        ids.dedup();
+        ids
+    }
+
+    /// The entry is stopped (Home Assistant's unload): its entities go with
+    /// their states and their place as service targets.
+    pub fn stop(&self) {
+        let mut now = self.now.lock();
+        now.alive = false;
+        for item in &now.items {
+            self.dismiss(item);
+        }
+    }
+
+    /// Open an entity to its component's services.
+    fn serve(self: &Arc<Self>, i: usize, item: &Item) {
+        let entity = || {
+            Arc::new(Entity {
+                hub: self.clone(),
+                i,
+                id: item.ident.entity_id.clone(),
+            })
+        };
+        let c = &self.components;
+        match item.plan.what.platform() {
+            "button" => c.buttons().add(entity()),
+            "light" => c.lights().add(entity()),
+            "switch" => c.switches().add(entity()),
+            _ => {}
+        }
+    }
+
+    fn dismiss(&self, item: &Item) {
+        let (c, id) = (&self.components, &item.ident.entity_id);
+        match item.plan.what.platform() {
+            "button" => {
+                c.buttons().remove(id);
+                self.hass.restore().unregister(&self.hass, id.as_str());
+            }
+            "light" => c.lights().remove(id),
+            "switch" => c.switches().remove(id),
+            _ => {}
+        }
+        self.hass.remove_state(id);
+    }
+
+    /// Write an entity's state as it is now.
+    fn write(&self, now: &mut Now, i: usize) {
+        if !now.alive {
+            return;
+        }
+        let available = now.available;
+        let item = &mut now.items[i];
+        let available = item.available(available);
+        let (plan, ident) = (&item.plan, &item.ident);
+        let mut a = match &plan.what {
+            What::Light(of) => plan.light_attributes(of, available),
+            what => what.capabilities(),
+        };
+        if available {
+            plan.extra(&mut a);
+        }
+        let state = match &plan.what {
+            _ if !available => Some("unavailable".to_owned()),
+            What::Button(_) => item.pressed.clone(),
+            What::Sensor { .. } => plan.reading(ident.unit.as_deref()),
+            _ => plan
+                .is_on()
+                .map(|on| if on { "on" } else { "off" }.to_owned()),
+        };
+        if let Some(unit) = &ident.unit {
+            a.insert("unit_of_measurement".into(), json!(unit));
+        }
+        if let Some(class) = &ident.class {
+            a.insert("device_class".into(), json!(class));
+        }
+        if let Some(icon) = ident.icon.clone().or_else(|| plan.icon(available)) {
+            a.insert("icon".into(), json!(icon));
+        }
+        a.insert("friendly_name".into(), json!(ident.friendly));
+        if matches!(plan.what, What::Light(_)) {
+            a.insert("supported_features".into(), json!(0));
+        }
+        let state = state.unwrap_or_else(|| "unknown".into());
+        let context = item.recent.get(self.hass.clock());
+        let id = ident.entity_id.clone();
+        self.hass.set_state_with_context(id, state, a, context);
+    }
+
+    /// `async_set_available_state`.
+    fn set_available(&self, now: &mut Now, available: bool) -> bool {
+        let changed = now.available != available
+            && (available || self.hass.core_state() != ha_core::CoreState::Stopping);
+        if changed {
+            now.available = available;
+        }
+        changed
+    }
+
+    /// `process_new_events`: what the accessory says, asked or not. It is
+    /// there, then.
+    pub fn news(&self, news: News) {
+        let changes = match news {
+            News::Connected => {
+                self.connected.notify_one();
+                Vec::new()
+            }
+            News::Changes(changes) => changes,
+        };
+        let mut now = self.now.lock();
+        let mut write = Vec::new();
+        if self.set_available(&mut now, true) {
+            write.extend(0..now.items.len());
+        }
+        for (id, said) in &changes {
+            let from = self.places.partition_point(|(of, ..)| of < id);
+            let places = self.places[from..].iter().take_while(|(of, ..)| of == id);
+            for (_, i, part) in places {
+                let part = &mut now.items[*i as usize].plan.parts[*part as usize];
+                if part.it.change(said) {
+                    write.push(*i as usize);
+                }
+            }
+        }
+        write.sort_unstable();
+        write.dedup();
+        for i in write {
+            self.write(&mut now, i);
+        }
+    }
+
+    /// A poll came to nothing. After a few, so has the accessory.
+    pub fn failed(&self) {
+        let mut now = self.now.lock();
+        now.failures = now.failures.saturating_add(1);
+        if now.failures >= MOST_FAILURES && self.set_available(&mut now, false) {
+            for i in 0..now.items.len() {
+                self.write(&mut now, i);
+            }
+        }
+    }
+
+    pub fn polled(&self, changes: Vec<(Id, Map<String, Value>)>) {
+        self.now.lock().failures = 0;
+        self.news(News::Changes(changes));
+    }
+
+    /// `Entity._async_registry_updated`: ids, names and icons as the
+    /// registry has them now. A row that is gone or disabled changes
+    /// nothing until the entry is set up again.
+    fn follow(self: &Arc<Self>) {
+        let registries = self.components.registries();
+        let names = crate::naming::Names::new(&self.hass, &registries, DOMAIN);
+        let mut now = self.now.lock();
+        if !now.alive {
+            return;
+        }
+        for i in 0..now.items.len() {
+            let item = &now.items[i];
+            let id = Some(item.plan.unique_id.as_str());
+            let of_row = |e: &Arc<ha_registry::Entity>| {
+                e.platform == DOMAIN && e.unique_id.as_ref().and_then(Value::as_str) == id
+            };
+            if !registries.entities.iter().any(of_row) {
+                continue;
+            }
+            let fresh = ident(&self.hass, &names, &registries, &self.pairing, &item.plan);
+            let Some(fresh) = fresh.filter(|fresh| *fresh != item.ident) else {
+                continue;
+            };
+            let moved = fresh.entity_id != item.ident.entity_id;
+            if moved {
+                self.dismiss(item);
+            }
+            now.items[i].ident = fresh;
+            if moved {
+                let item = &mut now.items[i];
+                if matches!(item.plan.what, What::Button(_))
+                    && let Some(last) = crate::button::restored(&self.hass, &item.ident.entity_id)
+                {
+                    item.pressed = last;
+                }
+                self.serve(i, &now.items[i]);
+            }
+            self.write(&mut now, i);
+        }
+    }
+}
+
+impl Item {
+    /// `HomeKitEntity.available`.
+    fn available(&self, connected: bool) -> bool {
+        let reached = |p: &Part| !p.own || !p.followed() || p.it.available();
+        connected && self.plan.parts.iter().all(reached)
+    }
+}
+
+/// What `Components` holds for an entry: not the hub, which goes with its
+/// entry's task.
+pub(super) struct Follow(pub std::sync::Weak<Hub>);
+
+impl crate::components::Follower for Follow {
+    fn registry_changed(&self, _: &Components) {
+        if let Some(hub) = self.0.upgrade() {
+            hub.follow();
+        }
+    }
+}
+
+/// An entity, as its component knows it: by the id it had when it was
+/// handed over (one whose id changes is handed over again).
+struct Entity {
+    hub: Arc<Hub>,
+    i: usize,
+    id: EntityId,
+}
+
+impl Entity {
+    fn with<T>(&self, of: impl FnOnce(&Item) -> T) -> T {
+        of(&self.hub.now.lock().items[self.i])
+    }
+
+    fn is_available(&self) -> bool {
+        let now = self.hub.now.lock();
+        now.items[self.i].available(now.available)
+    }
+
+    fn remember(&self, clock: &Clock, context: &Context) {
+        self.hub.now.lock().items[self.i].recent = Recent::new(clock, context.clone());
+    }
+
+    /// `async_put_characteristics`. What the accessory took is shown at
+    /// once: it doesn't tell the one who asked.
+    async fn put(&self, values: Vec<(Uuid, Value)>) -> Result<(), ServiceError> {
+        let values: Result<Vec<(Id, Value, bool)>, ServiceError> = self.with(|item| {
+            let one = |(kind, value): &(Uuid, Value)| {
+                let mut parts = item.plan.parts.iter().rev();
+                let part = parts.find(|p| p.own && p.it.kind == *kind);
+                let part = part.ok_or_else(|| {
+                    ServiceError::Unknown(format!("It has no characteristic {kind:?}"))
+                })?;
+                let value = part.it.convert(value.clone());
+                Ok(((item.plan.aid, part.it.iid), value, part.it.readable))
+            };
+            values.iter().map(one).collect()
+        });
+        let values = values?;
+        let sent: Vec<(Id, Value)> = values.iter().map(|(id, v, _)| (*id, v.clone())).collect();
+        let refused = self.hub.client.write(&sent).await;
+        let refused = refused.map_err(|e| ServiceError::Unknown(e.to_string()))?;
+        let taken = values
+            .into_iter()
+            .filter(|(id, _, readable)| *readable && !refused.contains(id));
+        let said = |value| Map::from_iter([("value".to_owned(), value)]);
+        let taken: Vec<_> = taken.map(|(id, value, _)| (id, said(value))).collect();
+        if !taken.is_empty() {
+            self.hub.news(News::Changes(taken));
+        }
+        Ok(())
+    }
+}
+
+impl crate::switch::Switch for Entity {
+    fn entity_id(&self) -> &EntityId {
+        &self.id
+    }
+
+    fn available(&self) -> bool {
+        self.is_available()
+    }
+
+    fn set_context(&self, clock: &Clock, context: &Context) {
+        self.remember(clock, context);
+    }
+
+    fn is_on(&self) -> bool {
+        self.with(|item| item.plan.is_on()) == Some(true)
+    }
+
+    fn turn(&self, on: bool) -> BoxFuture<'_> {
+        let kind = self.with(|item| match &item.plan.what {
+            What::Switch(kind) => *kind,
+            What::CharacteristicSwitch(of) => of.kind,
+            _ => ACTIVE,
+        });
+        Box::pin(self.put(vec![(kind, i64::from(on).into())]))
+    }
+}
+
+impl crate::button::Button for Entity {
+    fn entity_id(&self) -> &EntityId {
+        &self.id
+    }
+
+    fn available(&self) -> bool {
+        self.is_available()
+    }
+
+    fn press(&self, at: String, context: &Context) -> BoxFuture<'_> {
+        let mut now = self.hub.now.lock();
+        now.items[self.i].pressed = Some(at);
+        now.items[self.i].recent = Recent::new(self.hub.hass.clock(), context.clone());
+        self.hub.write(&mut now, self.i);
+        let puts = match now.items[self.i].plan.what {
+            What::Button(of) => match of.press {
+                Press::True => vec![(of.kind, 1.into())],
+                Press::Text(text) => vec![(of.kind, text.into())],
+                Press::FalseThenTrue => vec![(of.kind, 0.into()), (of.kind, 1.into())],
+            },
+            _ => Vec::new(),
+        };
+        drop(now);
+        Box::pin(async move {
+            for put in puts {
+                self.put(vec![put]).await?;
+            }
+            Ok(())
+        })
+    }
+}
+
+impl light::Light for Entity {
+    fn entity_id(&self) -> &EntityId {
+        &self.id
+    }
+
+    fn capabilities(&self) -> light::Capabilities {
+        self.with(|item| match &item.plan.what {
+            What::Light(of) => of.capabilities.clone(),
+            _ => Default::default(),
+        })
+    }
+
+    fn state(&self) -> LightState {
+        self.with(|item| match &item.plan.what {
+            What::Light(of) => item.plan.light(of),
+            _ => Default::default(),
+        })
+    }
+
+    fn available(&self) -> bool {
+        self.is_available()
+    }
+
+    fn set_context(&self, clock: &Clock, context: &Context) {
+        self.remember(clock, context);
+    }
+
+    fn turn_on(&self, p: Params) -> BoxFuture<'_> {
+        let mut puts = Vec::new();
+        if let Some(brightness) = p.brightness {
+            let percent = brightness * 100 / 255;
+            puts.push((BRIGHTNESS, percent.into()));
+        }
+        let mut color = p.hs_color;
+        if let Some(kelvin) = p.color_temp_kelvin {
+            let tunable = self.with(|item| {
+                let mut parts = item.plan.parts.iter();
+                parts.any(|p| p.own && p.it.kind == COLOR_TEMPERATURE)
+            });
+            if tunable {
+                if let Ok(mired) = light::color::kelvin_to_mired(kelvin as f64) {
+                    puts.push((COLOR_TEMPERATURE, mired.into()));
+                }
+            } else {
+                // Some do temperatures with colours: they may not have
+                // both characteristics.
+                color = color.or(Some(light::color::temperature_to_hs(kelvin as f64)));
+            }
+        }
+        if let Some((hue, saturation)) = color {
+            puts.push((HUE, hue.into()));
+            puts.push((SATURATION, saturation.into()));
+        }
+        puts.push((ON, 1.into()));
+        Box::pin(self.put(puts))
+    }
+
+    fn turn_off(&self, _: TurnOff) -> BoxFuture<'_> {
+        Box::pin(self.put(vec![(ON, 0.into())]))
+    }
+}

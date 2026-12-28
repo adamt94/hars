@@ -29,6 +29,8 @@ const HANDLERS: &[(&str, bool, bool)] = &[
     // `cast` has no `async_unload_entry`.
     ("cast", false, false),
     ("esphome", true, true),
+    #[cfg(feature = "homekit")]
+    ("homekit_controller", false, true),
     ("hue", true, true),
     ("lifx", false, true),
     ("matter", false, true),

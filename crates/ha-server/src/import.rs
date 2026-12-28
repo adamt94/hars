@@ -1468,6 +1468,10 @@ fn entry_supported(domain: &str, entry: &Map<String, Value>) -> bool {
     if domain == ha_integrations::shelly::DOMAIN {
         return ha_integrations::shelly::entry_supported(entry);
     }
+    #[cfg(feature = "homekit")]
+    if domain == ha_integrations::homekit_controller::DOMAIN {
+        return ha_integrations::homekit_controller::entry_supported(entry);
+    }
     #[cfg(feature = "tplink")]
     if domain == ha_integrations::tplink::DOMAIN {
         return ha_integrations::tplink::entry_supported(entry);

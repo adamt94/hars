@@ -1839,6 +1839,17 @@ impl Manager {
                     .map(Cow::Borrowed)
                     .collect(),
             ),
+            #[cfg(feature = "homekit")]
+            Some(crate::homekit_controller::DOMAIN) => (
+                Running::start_told(entry_id, status, attempted, |status| {
+                    crate::homekit_controller::spawn(&self.components, entry.clone(), status)
+                }),
+                crate::homekit_controller::COMPONENTS
+                    .iter()
+                    .copied()
+                    .map(Cow::Borrowed)
+                    .collect(),
+            ),
             #[cfg(feature = "tplink")]
             Some(crate::tplink::DOMAIN) => (
                 Running::start_told(entry_id, status, attempted, |status| {
@@ -2151,6 +2162,10 @@ impl Manager {
             self.end_reauth(&mut flows, entry_id);
         }
         self.save(false).await;
+        #[cfg(feature = "homekit")]
+        if entry["domain"] == crate::homekit_controller::DOMAIN && !self.hass.is_shadow() {
+            crate::homekit_controller::unpair(&entry).await;
+        }
         #[cfg(feature = "tplink")]
         if entry["domain"] == crate::tplink::DOMAIN {
             crate::tplink::tpap::forget(&self.entries, &entry).await;

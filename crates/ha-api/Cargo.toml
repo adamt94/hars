@@ -39,4 +39,5 @@ tower = { version = "0.5.3", features = ["util"] }
 
 [features]
 default = ["mqtt"]
+homekit = ["ha-integrations/homekit"]
 mqtt = ["ha-integrations/mqtt", "ha-automation/mqtt"]

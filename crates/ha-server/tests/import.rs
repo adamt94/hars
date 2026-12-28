@@ -4144,3 +4144,67 @@ fn tplink_config_entries_import_version_1_5_and_refuse_newer() {
         "{stderr}"
     );
 }
+
+/// HA 2026.6.1's `homekit_controller` entries come over with the keys they
+/// hold; the report names the accessories `hars` can't reach.
+#[cfg(feature = "homekit")]
+#[test]
+fn homekit_config_entries_keep_their_pairings() {
+    let make_entry = |id: &str, title: &str, connection: &str| {
+        json!({
+            "created_at": "2026-06-01T00:00:00.000000+00:00",
+            "data": {
+                "AccessoryPairingID": "02:00:5E:10:00:01",
+                "AccessoryLTPK": "00".repeat(32),
+                "iOSPairingId": "00000000-0000-4000-8000-000000000001",
+                "iOSDeviceLTSK": "a5".repeat(32),
+                "iOSDeviceLTPK": "00".repeat(32),
+                "AccessoryIP": "192.0.2.56",
+                "AccessoryPort": 51826,
+                "Connection": connection,
+            },
+            "disabled_by": null,
+            "discovery_keys": {},
+            "domain": "homekit_controller",
+            "entry_id": id,
+            "minor_version": 1,
+            "modified_at": "2026-06-01T00:00:00.000000+00:00",
+            "options": {},
+            "pref_disable_new_entities": false,
+            "pref_disable_polling": false,
+            "source": "zeroconf",
+            "subentries": [],
+            "title": title,
+            "unique_id": format!("02:00:5e:10:00:{}", id.len()),
+            "version": 1
+        })
+    };
+    let src = temp("homekit");
+    let dest = temp("homekit-dest");
+    release("2026.6.1", &src, &[]);
+    let plug = make_entry("PLUG", "Hall Plug", "IP");
+    edit_store(&src, "core.config_entries", |s| {
+        let entries = s["data"]["entries"].as_array_mut().unwrap();
+        entries.push(plug.clone());
+        entries.push(make_entry("RADIO", "Hall Sensor", "BLE"));
+    });
+    let out = hars(&dest, &["import", src.to_str().unwrap()]);
+    assert!(out.status.success(), "{out:?}");
+    let report = read_json(&dest.join("import-report.json"));
+    let supported = |id: &str| {
+        let entries = report["config_entries"].as_array().unwrap();
+        entries.iter().find(|e| e["entry_id"] == id).unwrap()["supported"].clone()
+    };
+    assert_eq!(supported("PLUG"), true);
+    assert_eq!(supported("RADIO"), false);
+    let stored = read_json(&dest.join(".storage/core.config_entries"));
+    let entries = stored["data"]["entries"].as_array().unwrap();
+    assert!(entries.contains(&plug));
+    // The keys are in no report.
+    for text in [
+        report.to_string(),
+        String::from_utf8_lossy(&out.stdout).into(),
+    ] {
+        assert!(!text.contains(&"a5".repeat(32)), "{text}");
+    }
+}

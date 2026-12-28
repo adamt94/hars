@@ -12,6 +12,10 @@ pub mod esphome;
 mod event;
 pub mod fan;
 pub mod flow;
+#[cfg(feature = "homekit")]
+mod hap;
+#[cfg(feature = "homekit")]
+pub mod homekit_controller;
 pub mod hue;
 pub mod humidifier;
 pub mod image;
@@ -60,6 +64,8 @@ pub const SUPPORTED: &[&str] = &[
     matter::DOMAIN,
     #[cfg(feature = "mqtt")]
     mqtt::DOMAIN,
+    #[cfg(feature = "homekit")]
+    homekit_controller::DOMAIN,
     #[cfg(feature = "tplink")]
     tplink::DOMAIN,
     tuya::DOMAIN,
@@ -521,6 +527,21 @@ pub fn start(
             matter::spawn(&components, entry, status)
         }));
         running.extend(matter::COMPONENTS);
+    }
+    #[cfg(feature = "homekit")]
+    for entry in enabled(homekit_controller::DOMAIN)
+        .cloned()
+        .collect::<Vec<_>>()
+    {
+        let entry_id = field(&entry, "entry_id").unwrap_or_default();
+        let status = match store {
+            Some(store) => config_entries::Status::new(store.clone(), &entry_id),
+            None => config_entries::Status::none(),
+        };
+        tasks.push(Running::start(&entry_id, status, |status| {
+            homekit_controller::spawn(&components, entry, status)
+        }));
+        running.extend(homekit_controller::COMPONENTS);
     }
     #[cfg(feature = "tplink")]
     for entry in enabled(tplink::DOMAIN).cloned().collect::<Vec<_>>() {

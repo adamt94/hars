@@ -77,5 +77,6 @@ default-features = false
 
 [features]
 default = ["mqtt"]
+homekit = []
 mqtt = ["dep:ha-mqtt"]
 tplink = ["dep:tapo", "dep:aes", "dep:cbc", "dep:rsa", "dep:rand10"]

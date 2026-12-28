@@ -170,10 +170,8 @@ pub enum DeviceRefusal {
     Disable,
     /// A new name, for a device with an entity that can't take it: one
     /// of the integration named, whose running entities keep the name
-    /// they started with, or one named the old way (`None`) with no name
-    /// of its own and one that starts with the device's, which HA
-    /// rewrites.
-    Rename(Option<String>),
+    /// they started with.
+    Rename(String),
 }
 
 /// Why an entity did not get another id (`async_update_entity`'s
@@ -749,21 +747,8 @@ impl Registry {
             {
                 let old_name = d.display_name().map(str::to_owned);
                 let cant = tx.r.entities.iter().find_map(|e| {
-                    (e.device_id.as_deref() == Some(device_id)).then_some(())?;
-                    // `async_device_modified` gives a legacy-named entity
-                    // with no name of its own whose name starts with the
-                    // device's a name made from the new one.
-                    let named = !e.has_entity_name
-                        && e.name.is_none()
-                        && e.original_name
-                            .as_deref()
-                            .zip(old_name.as_deref())
-                            .and_then(|(own, device)| strip_prefix(own, device))
-                            .is_some();
-                    if named {
-                        return Some(None);
-                    }
-                    (!follows(&e.platform)).then(|| Some(e.platform.clone()))
+                    let cant = e.device_id.as_deref() == Some(device_id) && !follows(&e.platform);
+                    cant.then(|| e.platform.clone())
                 });
                 if let Some(platform) = cant {
                     return Err(DeviceRefusal::Rename(platform));
@@ -791,7 +776,7 @@ impl Registry {
             let touched = renamed.as_ref().is_some_and(|old_name| {
                 tx.r.entities
                     .iter()
-                    .any(|e| renames(e, device_id, old_name.as_deref(), d.display_name()))
+                    .any(|e| renames(e, device_id, old_name.as_deref(), d.display_name(), true))
             });
             if (touched || !stale.is_empty()) && self.unwritable(crate::ENTITY_KEY) {
                 return Err(DeviceRefusal::Unwritable(crate::ENTITY_KEY));
@@ -803,7 +788,7 @@ impl Registry {
                 json!({"action": "update", "device_id": device.id, "changes": changes}),
             );
             if let Some(old_name) = renamed {
-                device_renamed(tx, &device, old_name.as_deref(), &now);
+                device_renamed(tx, &device, old_name.as_deref(), true, &now);
             }
             let enable = EntityPatch {
                 disabled_by: Some(None),
@@ -1608,7 +1593,7 @@ impl Registry {
                 json!({"action": "update", "device_id": device.id, "changes": changes})
             });
             if renamed {
-                device_renamed(tx, &device, old_name.as_deref(), &now);
+                device_renamed(tx, &device, old_name.as_deref(), false, &now);
             }
             if !is_new && enabled {
                 // `async_device_modified`: entities the device's disable
@@ -1733,32 +1718,56 @@ fn update_row(
 
 /// `async_device_modified` for a `name` change: each legacy-named entity's
 /// unprefixed name (not stored) is recomputed; where it differs,
-/// `modified_at` is bumped and `update` fires with empty `changes`.
-fn device_renamed(tx: &mut Tx, device: &Device, old_name: Option<&str>, now: &str) {
+/// `modified_at` is bumped and `update` fires with empty `changes`. When
+/// it was the user who named the device, one that has no name of the
+/// user's, and one of its own that starts with the device's, gets a name
+/// made of the new one.
+fn device_renamed(tx: &mut Tx, device: &Device, old_name: Option<&str>, by_user: bool, now: &str) {
     let new_name = device.display_name();
     let mut touched = Vec::new();
     for e in tx.r.entities.iter_mut() {
-        if !renames(e, &device.id, old_name, new_name) {
+        if !renames(e, &device.id, old_name, new_name, by_user) {
             continue;
         }
         let mut row = (**e).clone();
         row.modified_at = Some(now.to_owned());
-        touched.push(row.entity_id.clone());
+        let own = row.original_name.as_deref().zip(old_name);
+        let own = own.and_then(|(own, device)| strip_prefix(own, device));
+        let mut changes = json!({});
+        if by_user
+            && row.name.is_none()
+            && let (Some(own), Some(new)) = (own, new_name)
+        {
+            row.name = Some(match own.is_empty() {
+                true => new.to_owned(),
+                false => format!("{new} {own}"),
+            });
+            changes = json!({"name": null});
+        }
+        touched.push((row.entity_id.clone(), changes));
         *e = Arc::new(row);
     }
-    for entity_id in touched {
-        tx.entity_event(json!({"action": "update", "entity_id": entity_id, "changes": {}}));
+    for (entity_id, changes) in touched {
+        tx.entity_event(json!({"action": "update", "entity_id": entity_id, "changes": changes}));
     }
 }
 
 /// Whether a device named `new_name` (from `old_name`) changes the
-/// unprefixed name of entity `e`, one of the old way's on it.
-fn renames(e: &Entity, device_id: &str, old_name: Option<&str>, new_name: Option<&str>) -> bool {
+/// unprefixed name of entity `e`, one of the old way's on it, or gives it
+/// a name.
+fn renames(
+    e: &Entity,
+    device_id: &str,
+    old_name: Option<&str>,
+    new_name: Option<&str>,
+    by_user: bool,
+) -> bool {
     let unprefixed = |name: Option<&str>, device: Option<&str>| strip_prefix(name?, device?);
     let name = e.original_name.as_deref();
     e.device_id.as_deref() == Some(device_id)
         && !e.has_entity_name
-        && unprefixed(name, old_name) != unprefixed(name, new_name)
+        && (unprefixed(name, old_name) != unprefixed(name, new_name)
+            || by_user && e.name.is_none() && unprefixed(name, old_name).is_some())
 }
 
 fn find_unique<'a>(

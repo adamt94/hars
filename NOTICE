@@ -20,7 +20,7 @@ Home Assistant Core 2026.6.1
   hars reproduces the behaviour, storage formats, HTTP and WebSocket API,
   and service schemas of Home Assistant's core and of these components:
   api, auth, automation, brands, button, cast, climate, config, esphome, frontend,
-  history, hue, humidifier, lifx, light, logbook, lovelace, media_player, met,
+  history, homekit_controller, hue, humidifier, lifx, light, logbook, lovelace, media_player, met,
   mobile_app, mqtt, notify,
   onboarding, person, recorder, scene, shelly, sun, switch, switchbot_cloud,
   system_log, tplink, tuya, weather, websocket_api, and zone. The translations, icons, manifests, and
@@ -46,6 +46,14 @@ PyMetno 0.13.0
   https://github.com/Danielhiversen/pyMetno
   MIT License. Copyright (c) 2018 Daniel Høyer Iversen.
   The forecast parser in crates/ha-integrations/src/met is a port.
+
+aiohomekit 3.2.20
+  https://github.com/Jc2k/aiohomekit
+  Apache License 2.0. Copyright 2019 aiohomekit team.
+  The HomeKit Accessory Protocol client in crates/ha-integrations/src/hap is
+  a port, and its characteristics.txt is generated from aiohomekit's table.
+  The accessories in crates/ha-integrations/src/homekit_controller/vectors
+  are from Home Assistant's own tests of the integration.
 
 aiolifx 1.2.1
   https://github.com/aiolifx/aiolifx
