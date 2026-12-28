@@ -400,6 +400,7 @@ def steps_for(name):
             call("fan.turn_on", "fan.hall_fan", percentage=51),
             call("fan.toggle", "fan.hall_fan"),
             call("fan.turn_on", "fan.hall_fan", reject=-1008),
+            call("fan.set_percentage", "fan.hall_fan", percentage=75, reject=-1008),
             call("switch.turn_on", "switch.hall_fan_fan_sleep_mode"),
             call("light.turn_off", "light.hall_lamp")],
         "plug": [

@@ -826,10 +826,14 @@ impl crate::fan::Fan for Entity {
         Box::pin(self.call("async_turn_off", self.set(Arg::Int(0))))
     }
     fn set_percentage(&self, percentage: u8) -> BoxFuture<'_> {
-        Box::pin(self.call(
-            "async_set_percentage",
-            self.set(Arg::Int(percentage.div_ceil(25).into())),
-        ))
+        // HA wraps turn_on and turn_off in async_refresh_after, but
+        // percentage changes leave the next poll to report the speed.
+        let command = self.set(Arg::Int(percentage.div_ceil(25).into()));
+        Box::pin(async move {
+            self.send(command)
+                .await
+                .map_err(|e| ServiceError::Unknown(e.to_string()))
+        })
     }
 }
 

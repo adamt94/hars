@@ -83,6 +83,7 @@ pub(crate) fn spawn(
 ) -> tokio::task::JoinHandle<()> {
     let _ = (
         components.buttons(),
+        components.fans(),
         components.lights(),
         components.numbers(),
         components.selects(),

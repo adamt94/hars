@@ -1880,6 +1880,35 @@
   },
   {
    "call": [
+    "fan",
+    "set_percentage",
+    {
+     "entity_id": "fan.hall_fan",
+     "percentage": 75
+    }
+   ],
+   "error": {
+    "type": "DeviceError",
+    "message": "Error querying device: 127.0.0.1: PARAMS_ERROR(-1008) for method: control_child (error_code=PARAMS_ERROR)"
+   },
+   "reject": -1008,
+   "log": [
+    [
+     [
+      "802200005E005325000000"
+     ],
+     "set_device_info",
+     {
+      "device_on": true,
+      "fan_speed_level": 3
+     }
+    ]
+   ],
+   "replies": {},
+   "states": {}
+  },
+  {
+   "call": [
     "switch",
     "turn_on",
     {

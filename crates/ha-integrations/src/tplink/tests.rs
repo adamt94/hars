@@ -171,7 +171,6 @@ fn bench() -> Bench {
     });
     let registry = Registry::in_memory(&hass, Registries::default());
     let components = Components::new(&hass, Lookup::from(registry.clone()), Default::default());
-    components.fans();
     components.lights();
     components.switches();
     components.buttons();
@@ -371,7 +370,7 @@ fn error(
                 e["translation_placeholders"]
             ])
         }
-        // A button's: the library's own.
+        // Buttons and fan percentage changes pass through the library error.
         "DeviceError" | "KasaException" => json!("DeviceError"),
         kind => json!(kind),
     });
@@ -1756,4 +1755,60 @@ async fn ks240_fan_loss_and_recovery_do_not_affect_the_light() {
     let call = json!(["fan","turn_off",{"entity_id":"fan.hall_fan"}]);
     let _ = bench.call(&call).await;
     assert!(fake.log.lock().is_empty());
+}
+
+#[tokio::test]
+async fn a_plug_entry_registers_fan_services_without_a_fan() {
+    let v = device("plug");
+    let server = Server::start(&v).await;
+    let entry = Entry::start(&v, server.port, finder(&[]).await, |_| {});
+    entry.loaded().await;
+    assert!(
+        entry
+            .bench
+            .hass
+            .services()
+            .has_service("fan", "set_percentage")
+    );
+    assert!(
+        entry
+            .bench
+            .states()
+            .keys()
+            .all(|id| !id.starts_with("fan."))
+    );
+    entry.task.abort();
+    server.off();
+}
+
+#[tokio::test(start_paused = true)]
+async fn percentage_changes_wait_for_the_next_poll() {
+    let v = vectors(include_str!("vectors/ks240.json"));
+    let bench = bench();
+    let fake = Fake::new(&v["replies"]);
+    let hub = bench
+        .start(&fake, v["entry"]["unique_id"].as_str().unwrap())
+        .await
+        .unwrap();
+    for service in ["set_percentage", "increase_speed", "decrease_speed"] {
+        let mut data = json!({"entity_id":"fan.hall_fan"});
+        if service == "set_percentage" {
+            data["percentage"] = json!(75);
+        }
+        bench.call(&json!(["fan", service, data])).await.unwrap();
+        assert!(
+            tokio::time::timeout(Duration::from_millis(1), hub.refresh_soon.notified())
+                .await
+                .is_err()
+        );
+    }
+    assert_eq!(fake.log.lock().len(), 3);
+    bench
+        .call(&json!(["fan","turn_off",{"entity_id":"fan.hall_fan"}]))
+        .await
+        .unwrap();
+    tokio::time::timeout(Duration::from_millis(1), hub.refresh_soon.notified())
+        .await
+        .unwrap();
+    hub.stop();
 }
