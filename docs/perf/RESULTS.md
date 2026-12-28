@@ -1286,3 +1286,15 @@ The tradeoff for saving 90,112 bytes in the musl cross-build is about
 3 ms at Hue setup and under 1.4% on the affected MQTT workloads.
 Building all integrations at `z` instead slowed MQTT sensor reports by
 28%. The narrower settings leave integration and registry code at `s`.
+
+### Samsung washer plugin, 2026-12-28
+
+macOS, CPython 3.14.4, initialized without a device. Sampled each process
+with `ps -o rss,time,%cpu,state` after 15 s and again after 60 s idle.
+Stdio RSS went from 27,280 to 14,720 KiB, Unix socket from 20,304 to
+14,752 KiB. CPU time stayed at 0.08 s and 0.07 s respectively (0.0%
+at both samples). Installed runtime packages took 15,780 KiB by du -sk.
+A separate 10 s sample using macOS proc_pid_rusage v2 recorded zero
+package idle and interrupt wakeups for each initialized process.
+These samples exclude a DTLS session, Docker layers and hars. Connected
+wakeups and the Linux perf.sh row remain unmeasured.

@@ -1,0 +1,35 @@
+- id: samsung_washer_overnight
+  alias: Start armed washer
+  triggers:
+    - trigger: time
+      at: "03:00:00"
+  conditions:
+    - condition: state
+      entity_id: sensor.washer_sequence
+      state: armed
+  actions:
+    - action: button.press
+      target:
+        entity_id: button.washer_overnight
+- id: samsung_washer_attention
+  alias: Check washer
+  triggers:
+    - trigger: state
+      entity_id: sensor.washer_sequence
+      to: attention
+    - trigger: state
+      entity_id: sensor.washer_sequence
+      to: unavailable
+  conditions:
+    - condition: template
+      value_template: >-
+        {{ trigger.to_state.state == 'attention' or
+           (trigger.from_state and trigger.from_state.state in ['armed','select','start','running','returning']) }}
+  actions:
+    - action: notify.send_message
+      target:
+        entity_id: notify.replace_with_your_phone
+      data:
+        message: >-
+          Washer {{ trigger.from_state.state if trigger.from_state else 'recovery' }} to {{ trigger.to_state.state }}.
+          {{ state_attr('sensor.washer_sequence', 'reason') or 'Connection lost. Check panel.' }}

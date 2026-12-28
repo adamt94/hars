@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "domain": "samsung_washer",
+  "name": "Samsung washer",
+  "version": "0.1.0",
+  "iot_class": "local_push",
+  "config_flow": true,
+  "documentation": "https://github.com/adamt94/hars/tree/main/plugins/samsung_washer",
+  "description": "Owner-authorized local washer monitoring and one-shot cycles",
+  "transport": {
+    "type": "unix_socket"
+  },
+  "capabilities": {
+    "entity_domains": [
+      "sensor",
+      "binary_sensor",
+      "button",
+      "select",
+      "number"
+    ],
+    "config_entry_version": 1
+  }
+}
