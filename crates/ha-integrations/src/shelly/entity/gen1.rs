@@ -14,7 +14,7 @@ use ha_registry::DeviceInfo;
 use std::time::Duration;
 use tokio::time::{Instant, timeout, timeout_at};
 
-fn model_name(model: &str) -> Option<&'static str> {
+pub(in crate::shelly) fn model_name(model: &str) -> Option<&'static str> {
     Some(match model {
         "SHSW-1" => "Shelly 1",
         "SHSW-L" => "Shelly 1L",
@@ -57,9 +57,26 @@ pub(in crate::shelly) struct Session {
     firmware: String,
 }
 
-async fn connect(components: &Components, cfg: &Config) -> Result<Session, RpcError> {
-    let mac = cfg.unique_id.as_deref().ok_or_else(error)?;
-    let ip = tokio::net::lookup_host((cfg.host.as_str(), 80))
+impl Session {
+    pub(in crate::shelly) fn name(&self) -> Option<&str> {
+        self.settings["name"]
+            .as_str()
+            .filter(|n| !n.is_empty())
+            .or_else(|| self.settings["device"]["hostname"].as_str())
+    }
+
+    pub(in crate::shelly) fn model(&self) -> &str {
+        &self.model
+    }
+}
+
+pub(in crate::shelly) async fn connect(
+    components: &Components,
+    host: &str,
+    mac: &str,
+    credentials: Option<(&str, &str)>,
+) -> Result<Session, RpcError> {
+    let ip = tokio::net::lookup_host((host, 80))
         .await
         .map_err(|_| error())?
         .find_map(|addr| match addr.ip() {
@@ -71,7 +88,6 @@ async fn connect(components: &Components, cfg: &Config) -> Result<Session, RpcEr
     if rpc::info_gen(&info) != 1 || !info.get("auth").is_some_and(Value::is_boolean) {
         return Err(error());
     }
-    let credentials = cfg.username.as_deref().zip(cfg.password.as_deref());
     if rpc::info_auth(&info) && credentials.is_none() {
         return Err(RpcError::InvalidAuth);
     }
@@ -216,11 +232,7 @@ impl Relay {
         let hass = components.hass();
         let registry = components.registry().ok_or_else(error)?;
         let mac = cfg.unique_id.as_deref().ok_or_else(error)?;
-        let name = s.settings["name"]
-            .as_str()
-            .filter(|n| !n.is_empty())
-            .or_else(|| s.settings["device"]["hostname"].as_str())
-            .unwrap_or(&cfg.title);
+        let name = s.name().unwrap_or(&cfg.title);
         let dev = registry.get_or_create_device(DeviceInfo {
             config_entry_id: cfg.entry_id.clone(),
             identifiers: vec![json!([DOMAIN, mac])],
@@ -542,7 +554,17 @@ pub(in crate::shelly) async fn run(
     let mut ready = Some(ready);
     let mut delay = 5;
     loop {
-        let result = match timeout(rpc::DEVICE_INIT_TIMEOUT, connect(&components, &cfg)).await {
+        let result = match timeout(
+            rpc::DEVICE_INIT_TIMEOUT,
+            connect(
+                &components,
+                &cfg.host,
+                cfg.unique_id.as_deref().unwrap_or_default(),
+                cfg.username.as_deref().zip(cfg.password.as_deref()),
+            ),
+        )
+        .await
+        {
             Ok(Ok(session)) => {
                 delay = 5;
                 serve(components.clone(), &cfg, session, &mut ready, &status).await

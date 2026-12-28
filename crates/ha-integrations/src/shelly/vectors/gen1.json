@@ -105,6 +105,29 @@
    ]
   ]
  },
+ "credentials": {
+  "username": "",
+  "password": ""
+ },
+ "submit": {
+  "type": "create_entry",
+  "step_id": null,
+  "reason": null,
+  "errors": null,
+  "title": "Test Relay",
+  "data": {
+   "username": "test-user",
+   "password": "test-pass",
+   "host": "127.0.0.1",
+   "port": 80,
+   "sleep_period": 0,
+   "model": "SHSW-PM",
+   "gen": 1
+  },
+  "unique_id": "020000ABCDEF",
+  "version": 1,
+  "minor_version": 3
+ },
  "registries": {
   "devices": [
    {

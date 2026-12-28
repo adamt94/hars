@@ -11,7 +11,7 @@ from unittest.mock import AsyncMock, patch
 
 from aioshelly.block_device import BlockDevice, COAP
 from aioshelly.block_device.coap import CoapType
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.components.shelly.config_flow import ShellyConfigFlow
 
 base = runpy.run_path(str(Path(__file__).with_name("shelly.py")))
 
@@ -79,25 +79,22 @@ async def main():
                 ),
                 patch.object(BlockDevice, "initialize", initialize),
             ):
-                entry = ConfigEntry(
-                    version=1,
-                    minor_version=3,
-                    domain="shelly",
-                    title=settings["name"],
-                    data={
-                        "host": "127.0.0.1",
-                        "port": 80,
-                        "sleep_period": 0,
-                        "model": info["type"],
-                        "gen": 1,
-                    },
-                    options={},
-                    source="user",
-                    unique_id=mac,
-                    discovery_keys={},
-                    subentries_data=(),
-                )
-                await hass.config_entries.async_add(entry)
+                with (
+                    patch.object(ShellyConfigFlow, "_async_get_info", return_value={**info, "auth": True}),
+                    patch("homeassistant.components.shelly.config_flow.async_discover_devices", return_value=[]),
+                    patch("homeassistant.components.shelly.config_flow.async_discovered_service_info", return_value=[]),
+                    patch("homeassistant.components.shelly.config_flow.get_coap_context", return_value=coap),
+                ):
+                    flow = hass.config_entries.flow
+                    start = await flow.async_init("shelly", context={"source": "user"})
+                    form = await flow.async_configure(
+                        start["flow_id"], {"host": "127.0.0.1", "port": 80}
+                    )
+                    credentials = {str(k): k.default() for k in form["data_schema"].schema}
+                    result = await flow.async_configure(
+                        start["flow_id"], {"username": "test-user", "password": "test-pass"}
+                    )
+                    entry = result["result"]
                 await hass.async_block_till_done()
                 out = dict(
                     info=info,
@@ -106,6 +103,8 @@ async def main():
                     description=description,
                     initial=initial,
                     push=push,
+                    credentials=credentials,
+                    submit=base["clean_flow_result"](result),
                 )
                 out["registries"] = base["snapshot_registries"](hass, entry.entry_id, 0)
                 out["states"] = base["snapshot_states"](hass, entry.entry_id)

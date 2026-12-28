@@ -990,9 +990,9 @@ integration items below for users.
   `hars import` compatibility (`version: 1, minor_version: 3`), main and
   sub-devices, and the core entity platforms (`switch`, `light`, `cover`,
   `button`, `event`, `binary_sensor`, `sensor`) are done
-  (`crates/ha-integrations/src/shelly/`). Gen1 imports support online single-relay
+  (`crates/ha-integrations/src/shelly/`). Gen1 setup and import support online single-relay
   switches and plugs over HTTP and CoIoT on the default IPv4 interface.
-  Left: Gen1 setup flow, other models, light mode and additional sensors,
+  Left ([#156](https://github.com/adamt94/hars/issues/156)): other Gen1 models, light mode and additional sensors,
   sleeping outbound-WS devices, `update`/remaining entity platforms, BLU
   gateways, zeroconf discovery, and reauth/options flows
 - Google Cast ([#97](https://github.com/adamt94/hars/issues/97)): a CastV2
