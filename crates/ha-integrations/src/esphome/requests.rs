@@ -241,17 +241,17 @@ impl Requests {
         // The state, and which changes are older than it: of those the node
         // isn't told any more. (Locked as a write does it: the states, then
         // the bus and what is followed.)
-        let state = self.hass.states().get_then(&entity_id, |state| {
+        let mut answer = None;
+        self.hass.states().get_then(&entity_id, |state| {
+            answer =
+                state.and_then(|state| encode_state(&request.entity_id, &request.attribute, state));
             let Some(changes) = &self.changes else {
                 return;
             };
             let since = changes.counts.queued.load(Ordering::Relaxed);
             let mut followed = self.followed.write();
-            // Without the attribute there is no answer, and they stay.
-            let attribute = &request.attribute;
-            let answered =
-                state.is_some_and(|s| attribute.is_empty() || s.attributes.contains_key(attribute));
-            for f in followed.iter_mut().filter(|_| answered) {
+            // Without an answer (no such attribute, or too long) they stay.
+            for f in followed.iter_mut().filter(|_| answer.is_some()) {
                 if f.entity_id == entity_id && f.attribute == request.attribute {
                     f.since = since;
                 }
@@ -263,8 +263,8 @@ impl Requests {
                     since,
                 });
             }
-        })?;
-        encode_state(&request.entity_id, &request.attribute, &state)
+        });
+        answer
     }
 
     /// The next change of a state the node follows, as messages. Never, if

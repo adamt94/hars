@@ -3,7 +3,8 @@
 
 use super::super::logs;
 use super::*;
-use crate::flow::{SOURCE_REAUTH, SOURCE_USER};
+use crate::flow::{Error, SOURCE_REAUTH, SOURCE_USER};
+use tracing_subscriber::layer::{Context, Layer, SubscriberExt};
 
 /// The devices of the vector script, by the port the vectors name.
 fn devices() -> HashMap<u16, FakeNode> {
@@ -151,10 +152,9 @@ async fn flows_of_an_entry_match_ha_vectors() {
                 let context = &shown[0]["context"];
                 assert_eq!(context["source"], SOURCE_REAUTH);
                 assert_eq!(context["entry_id"], "e0");
-                assert_eq!(
-                    context["title_placeholders"], v["title_placeholders"][i],
-                    "{name} {i}"
-                );
+                for key in ["title_placeholders", "unique_id"] {
+                    assert_eq!(context[key], v["contexts"][i][key], "{name} {i}: {key}");
+                }
             } else {
                 assert_eq!(shown, Vec::<Value>::new(), "{name} {i}");
             }
@@ -172,6 +172,75 @@ async fn flows_of_an_entry_match_ha_vectors() {
             }
         }
     }
+}
+
+/// An entry removed while its form is open: the answer isn't said to have
+/// worked.
+#[tokio::test]
+async fn an_answer_for_a_removed_entry_is_refused() {
+    let hass = Hass::new();
+    let vectors = vectors();
+    let entry = stored(&vectors["options_new"]["entries"][0], "e0");
+    let (flows, _) = manager(&hass, devices(), vec![entry]);
+    let options = flows.init_options("e0").await.unwrap();
+    let reconfigure = flows.init_reconfigure(DOMAIN, "e0".into()).await.unwrap();
+    assert!(flows.remove_entry("e0").await.is_some());
+    let answers = [
+        (
+            options,
+            json!({"allow_service_calls": true, "subscribe_logs": true}),
+        ),
+        (reconfigure, json!({"host": "127.0.0.1", "port": 6051})),
+    ];
+    for (form, answer) in answers {
+        let (_, id, _) = reply(form);
+        let answer = answer.as_object().unwrap().clone();
+        let result = flows.configure(&id, Some(answer.into_iter().collect()));
+        assert_eq!(result.await.unwrap_err(), Error::UnknownEntry);
+    }
+    assert_eq!(flows.in_progress(), 0);
+}
+
+/// Hue's flow has a step of an options flow's name, but no options.
+#[tokio::test]
+async fn only_an_integration_with_options_gets_its_flow() {
+    let hass = Hass::new();
+    let entry = json!({"entry_id": "h0", "domain": "hue", "title": "Hue", "data": {},
+                       "options": {"ignore_availability": ["a"]}});
+    let entry = entry.as_object().unwrap().clone();
+    let (flows, entries) = manager(&hass, devices(), vec![entry.clone()]);
+    assert_eq!(
+        flows.init_options("h0").await.unwrap_err(),
+        Error::UnknownHandler
+    );
+    let reconfigure = flows.init_reconfigure("hue", "h0".into()).await;
+    assert!(matches!(reconfigure, Err(Error::UnknownStep(_))));
+    assert_eq!(entries.get("h0").unwrap()["options"], entry["options"]);
+}
+
+/// What a stopped connection asked for is not asked of the user after the
+/// entry's reload.
+#[tokio::test]
+async fn a_reload_takes_back_a_request_for_a_key() {
+    let hass = Hass::new();
+    let vectors = vectors();
+    let mut entry = stored(&vectors["reauth_key"]["entries"][0], "e0");
+    entry["data"]["noise_psk"] = json!(TEST_PSK);
+    let nodes = devices();
+    let node = nodes[&6052].clone();
+    let (flows, entries) = manager(&hass, nodes, Vec::new());
+    flows.run_entry(entry);
+    let connected = |times: usize| {
+        let sent = node.sent.lock();
+        let last = |(mid, _): &&Packet| *mid == msg::SUBSCRIBE_HOME_ASSISTANT_STATES_REQUEST;
+        sent.iter().filter(last).count() == times
+    };
+    yield_until(|| connected(1)).await;
+    entries.reauth.lock().request("e0".into());
+    flows.reload("e0").await;
+    yield_until(|| connected(2)).await;
+    assert!(connected(2));
+    assert_eq!(flows.in_progress(), 0);
 }
 
 /// A Bluetooth option an imported entry has isn't on the form, and stays.
@@ -251,7 +320,7 @@ async fn a_refused_key_asks_the_user_and_the_answer_connects() {
 
 /// Another node with a key at the entry's address is none of its business,
 /// and a shadow asks nobody.
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_strange_node_or_a_shadow_asks_for_no_key() {
     let vectors = vectors();
     for shadow in [false, true] {
@@ -272,9 +341,7 @@ async fn a_strange_node_or_a_shadow_asks_for_no_key() {
             state == Some(crate::config_entries::EntryState::Loaded)
         })
         .await;
-        for _ in 0..200 {
-            tokio::task::yield_now().await;
-        }
+        // The clock moves on only once every task waits.
         tokio::time::sleep(Duration::from_millis(50)).await;
         assert_eq!(flows.in_progress(), 0, "shadow: {shadow}");
     }
@@ -285,21 +352,59 @@ fn log_lines_match_ha_vectors() {
     let vectors: Vec<(String, Vec<String>)> =
         serde_json::from_str(include_str!("../vectors/logs.json")).unwrap();
     for (message, lines) in vectors {
-        assert_eq!(logs::lines(&message), lines, "{message:?}");
+        assert_eq!(log_lines(&message), lines, "{message:?}");
     }
 }
 
-/// The node's log is asked for only with the option, and before its
-/// entities, as it may tell of them.
+fn log_lines(message: &str) -> Vec<String> {
+    let text = logs::without_colours(message);
+    logs::lines(&text).map(|line| line.to_string()).collect()
+}
+
+/// A prefix as long as a packet isn't repeated on each of its lines.
+#[test]
+fn a_huge_log_prefix_is_not_repeated() {
+    let message = format!("[{}]:{}", "x".repeat(32_000), "\n x".repeat(10_000));
+    let lines = log_lines(&message);
+    assert_eq!(lines.len(), 10_001);
+    assert_eq!(lines[10_000], " x");
+}
+
+/// The levels and messages of the log.
+#[derive(Clone, Default)]
+struct Logged(Arc<Mutex<Vec<(tracing::Level, String)>>>);
+
+impl<S: tracing::Subscriber> Layer<S> for Logged {
+    fn on_event(&self, event: &tracing::Event<'_>, _: Context<'_, S>) {
+        struct Message(String);
+        impl tracing::field::Visit for Message {
+            fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+                if field.name() == "message" {
+                    self.0 = format!("{value:?}");
+                }
+            }
+        }
+        let mut message = Message(String::new());
+        event.record(&mut message);
+        self.0.lock().push((*event.metadata().level(), message.0));
+    }
+}
+
+/// The node's log is asked for only with the option, before its entities, as
+/// it may tell of them, and goes to that of hars.
 #[tokio::test(start_paused = true)]
 async fn the_log_is_subscribed_to_with_the_option() {
+    let logged = Logged::default();
+    let subscriber = tracing_subscriber::registry().with(logged.clone());
+    let _logging = tracing::subscriber::set_default(subscriber);
     for wanted in [false, true] {
         let mut node = devices().remove(&6051).unwrap();
         let mut line = Vec::new();
         let mut e = Encoder::new(&mut line);
-        e.u32_field(1, 1);
-        e.str_field(3, "[E][app:1]: Oh no");
-        node.initial_states = vec![(msg::SUBSCRIBE_LOGS_RESPONSE, line)];
+        e.u32_field(1, 2);
+        e.str_field(3, "[W][app:1]: Oh\n  no");
+        // Among its entities: asked for after them, it would be missed.
+        node.entities = vec![(msg::SUBSCRIBE_LOGS_RESPONSE, line)];
         let info: Value = serde_json::from_str(include_str!("../vectors/actions.json")).unwrap();
         let info = &info["calls"]["device_info"];
         let options = json!({"subscribe_logs": wanted});
@@ -311,6 +416,13 @@ async fn the_log_is_subscribed_to_with_the_option() {
             .filter(|(mid, _)| *mid == msg::SUBSCRIBE_LOGS_REQUEST)
             .count();
         assert_eq!(asked, usize::from(wanted));
+        let warned: Vec<String> = std::mem::take(&mut *logged.0.lock())
+            .into_iter()
+            .filter(|(level, _)| *level == tracing::Level::WARN)
+            .map(|(_, message)| message)
+            .collect();
+        let lines = ["Node: [W][app:1]: Oh", "Node: [W][app:1]:   no"];
+        assert_eq!(warned, lines[..if wanted { 2 } else { 0 }]);
         assert_eq!(rig.node.connects.load(Ordering::Acquire), 1);
     }
 }

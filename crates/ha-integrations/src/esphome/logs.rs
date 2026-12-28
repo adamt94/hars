@@ -3,7 +3,13 @@
 
 use super::proto::{DecodeError, Decoder};
 use std::borrow::Cow;
+use std::fmt;
 use tracing::Level;
+
+/// The longest `[level][component:line]:` to repeat on the lines that go on
+/// from the first. ESPHome's are far shorter; one near the size of a packet
+/// would make hundreds of MB of its lines.
+const MAX_PREFIX: usize = 256;
 
 /// `LOGGER_TO_LOG_LEVEL`: the most detailed level to ask a node for.
 pub fn wanted_level() -> u32 {
@@ -29,9 +35,18 @@ pub fn on_log(title: &str, data: &[u8]) -> Result<(), DecodeError> {
             _ => d.skip(w)?,
         }
     }
+    // `LOG_LEVEL_TO_LOGGER`.
+    let wanted = match level {
+        1 => tracing::enabled!(Level::ERROR),
+        2 => tracing::enabled!(Level::WARN),
+        3 | 4 => tracing::enabled!(Level::INFO),
+        _ => tracing::enabled!(Level::DEBUG),
+    };
+    if !wanted {
+        return Ok(());
+    }
     let text = String::from_utf8_lossy(message);
-    for line in lines(&text) {
-        // `LOG_LEVEL_TO_LOGGER`.
+    for line in lines(&without_colours(&text)) {
         match level {
             1 => tracing::error!("{title}: {line}"),
             2 => tracing::warn!("{title}: {line}"),
@@ -42,32 +57,47 @@ pub fn on_log(title: &str, data: &[u8]) -> Result<(), DecodeError> {
     Ok(())
 }
 
-/// `parse_log_message` with `strip_ansi_escapes`: the lines of a message
-/// without colours. One that goes on from the line before starts with its
-/// `[level][component:line]:` too.
-pub fn lines(text: &str) -> Vec<String> {
-    let text = without_colours(text);
+/// A line of a message, after the prefix it takes from one before.
+pub struct Line<'a> {
+    prefix: &'a str,
+    line: &'a str,
+}
+
+impl fmt::Display for Line<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if !self.prefix.is_empty() {
+            write!(f, "{} ", self.prefix)?;
+        }
+        f.write_str(self.line)
+    }
+}
+
+/// `parse_log_message`: the lines of a message without colours. One that
+/// goes on from the line before starts with its `[level][component:line]:`
+/// too.
+pub fn lines(text: &str) -> impl Iterator<Item = Line<'_>> {
     let mut prefix = "";
-    let text = text.strip_suffix('\n').unwrap_or(&text);
-    let mut out = Vec::new();
-    for (i, line) in text.split('\n').enumerate() {
+    let text = text.strip_suffix('\n').unwrap_or(text);
+    text.split('\n').enumerate().map(move |(i, line)| {
         let goes_on = line.starts_with(char::is_whitespace);
         if !goes_on && !line.is_empty() {
-            prefix = line.find("]:").map_or("", |end| &line[..end + 2]);
+            let end = line.find("]:").map_or(0, |end| end + 2);
+            prefix = if end > MAX_PREFIX { "" } else { &line[..end] };
         }
-        out.push(if i > 0 && line.trim().is_empty() {
-            String::new()
-        } else if i > 0 && goes_on && !prefix.is_empty() {
-            format!("{prefix} {line}")
-        } else {
-            line.to_owned()
-        });
-    }
-    out
+        let blank = i > 0 && line.trim().is_empty();
+        Line {
+            prefix: if i > 0 && goes_on && !blank {
+                prefix
+            } else {
+                ""
+            },
+            line: if blank { "" } else { line },
+        }
+    })
 }
 
 /// `ANSI_ESCAPE.sub("", text)`.
-fn without_colours(text: &str) -> Cow<'_, str> {
+pub fn without_colours(text: &str) -> Cow<'_, str> {
     let control = |c: char| c == '\x1b' || ('\u{80}'..='\u{9f}').contains(&c);
     if !text.contains(control) {
         return text.into();

@@ -23,7 +23,7 @@
 //!
 //! Where `hars` differs from HA, on purpose:
 //! - User flows are supported, and the flows of an existing entry
-//!   ([`flow_of_entry`]): reauthentication (`tuya`, `esphome`), reconfigure
+//!   ([`OF_ENTRY`]): reauthentication (`tuya`, `esphome`), reconfigure
 //!   and options (`esphome`). Discovery, import and subentry flows, and
 //!   steps that are menus, are still pending.
 //! - A handler must abort when its unique id is configured
@@ -111,14 +111,20 @@ pub const SOURCE_REAUTH: &str = "reauth";
 const SOURCE_OPTIONS: &str = "options";
 const OPTIONS_STEP: &str = "init";
 
-/// A flow for an entry that exists, of an integration whose [`Handler`]
-/// has the step.
-fn flow_of_entry(domain: &str, source: &str, entry: &Map<String, Value>) -> Box<dyn Flow> {
-    match domain {
-        crate::tuya::DOMAIN => crate::tuya::config_flow::reauth(entry),
-        _ => crate::esphome::config_flow::of_entry(source, entry),
-    }
-}
+type OfEntry = fn(&str, &Map<String, Value>) -> Box<dyn Flow>;
+
+/// The integrations with flows for an entry that exists: from which
+/// sources, and how one is made.
+const OF_ENTRY: &[(&str, &[&str], OfEntry)] = &[
+    (
+        crate::esphome::DOMAIN,
+        &[SOURCE_REAUTH, SOURCE_RECONFIGURE, SOURCE_OPTIONS],
+        crate::esphome::config_flow::of_entry,
+    ),
+    (crate::tuya::DOMAIN, &[SOURCE_REAUTH], |_, entry| {
+        crate::tuya::config_flow::reauth(entry)
+    }),
+];
 
 /// The step a flow from `source` starts at.
 fn first_step(source: &str) -> &str {
@@ -128,17 +134,17 @@ fn first_step(source: &str) -> &str {
     }
 }
 
-/// Whether an integration's entries have flows from `source`
-/// (`supports_reconfigure`).
-fn supports(domain: &str, source: &str) -> bool {
-    HANDLERS
-        .iter()
-        .any(|h| h.domain == domain && h.steps.contains(&first_step(source)))
+/// How a flow from `source` for an entry of the integration is made, if it
+/// has any.
+fn of_entry(domain: &str, source: &str) -> Option<OfEntry> {
+    let mut all = OF_ENTRY.iter();
+    let (_, _, new) = all.find(|(d, sources, _)| *d == domain && sources.contains(&source))?;
+    Some(*new)
 }
 
 /// `supports_reconfigure`.
 pub fn supports_reconfigure(domain: &str) -> bool {
-    supports(domain, SOURCE_RECONFIGURE)
+    of_entry(domain, SOURCE_RECONFIGURE).is_some()
 }
 
 pub type StepFuture<'a> = Pin<Box<dyn Future<Output = Step> + Send + 'a>>;
@@ -913,8 +919,10 @@ impl std::fmt::Display for Unwritable {
     }
 }
 
-/// Setup tasks can finish before Manager::new. Hold only the failed entry
-/// ids until then, and never keep a manager alive through its own store.
+/// The entries whose login was refused, until their flow starts. Setup tasks
+/// can finish before Manager::new, so they wait for it here, and never keep a
+/// manager alive through its own store. Stopping an entry's task takes its
+/// request back ([`Manager::end_reauth`]).
 #[derive(Default)]
 pub(crate) struct ReauthRequests {
     manager: std::sync::Weak<Manager>,
@@ -923,6 +931,9 @@ pub(crate) struct ReauthRequests {
 
 impl ReauthRequests {
     pub(crate) fn request(&mut self, id: String) {
+        if !self.pending.contains(&id) {
+            self.pending.push(id.clone());
+        }
         if let Some(manager) = self.manager.upgrade() {
             tokio::spawn(async move {
                 let Some(entry) = manager.entries.get(&id) else {
@@ -931,6 +942,7 @@ impl ReauthRequests {
                 let domain = entry.get("domain").and_then(Value::as_str);
                 let domain = domain.unwrap_or_default();
                 match manager.begin(domain, SOURCE_REAUTH, Some(id)).await {
+                    // Taken back, or the entry is gone.
                     Ok(_) | Err(Error::UnknownFlow | Error::UnknownEntry) => {}
                     Err(Error::Busy) => tracing::warn!(
                         "{domain}: reauthentication flow already active or flow limit reached"
@@ -938,9 +950,13 @@ impl ReauthRequests {
                     Err(_) => tracing::warn!("{domain}: could not start reauthentication"),
                 }
             });
-        } else if !self.pending.contains(&id) {
-            self.pending.push(id);
         }
+    }
+
+    /// Whether a request still stands, which is then answered.
+    fn take(&mut self, id: &str) -> bool {
+        let i = self.pending.iter().position(|p| p == id);
+        i.map(|i| self.pending.swap_remove(i)).is_some()
     }
 }
 
@@ -1087,7 +1103,7 @@ impl Manager {
         {
             let mut requests = manager.entries.reauth.lock();
             requests.manager = Arc::downgrade(&manager);
-            for id in std::mem::take(&mut requests.pending) {
+            for id in requests.pending.clone() {
                 requests.request(id);
             }
         }
@@ -1189,6 +1205,7 @@ impl Manager {
     pub async fn init_reauth(self: &Arc<Self>, entry_id: &str) -> Result<FlowResult, Error> {
         let entry = self.entries.get(entry_id).ok_or(Error::UnknownEntry)?;
         let domain = entry["domain"].as_str().unwrap_or_default();
+        self.entries.reauth.lock().pending.push(entry_id.to_owned());
         self.begin(domain, SOURCE_REAUTH, Some(entry_id.to_owned()))
             .await
     }
@@ -1207,7 +1224,7 @@ impl Manager {
         let entry = self.entries.get(entry_id).ok_or(Error::UnknownEntry)?;
         let domain = entry.get("domain").and_then(Value::as_str);
         let domain = domain.unwrap_or_default();
-        if !supports(domain, SOURCE_OPTIONS) {
+        if of_entry(domain, SOURCE_OPTIONS).is_none() {
             return Err(Error::UnknownHandler);
         }
         self.begin(domain, SOURCE_OPTIONS, Some(entry_id.to_owned()))
@@ -1230,9 +1247,12 @@ impl Manager {
             Box<dyn Flow>,
         ) = if let Some(h) = HANDLERS.iter().find(|h| h.domain == handler) {
             // `_raise_if_step_does_not_exist`, which drops the flow again.
-            let Some(step_id) = h.steps.iter().find(|s| {
-                **s == first_step(source) && (source == SOURCE_USER || entry_id.is_some())
-            }) else {
+            let has = match entry_id {
+                None => source == SOURCE_USER,
+                Some(_) => of_entry(h.domain, source).is_some(),
+            };
+            let step_id = h.steps.iter().find(|s| has && **s == first_step(source));
+            let Some(step_id) = step_id else {
                 return Err(Error::UnknownStep(format!(
                     "Handler {} doesn't support step {source}",
                     h.class
@@ -1288,6 +1308,9 @@ impl Manager {
         {
             let mut flows = self.flows.lock();
             let of = if let Some(id) = entry_id {
+                if source == SOURCE_REAUTH && !self.entries.reauth.lock().take(&id) {
+                    return Err(Error::UnknownFlow);
+                }
                 // `async_get_active_flows`: one at a time, and none while
                 // the user reconfigures the entry.
                 if source == SOURCE_REAUTH
@@ -1304,7 +1327,9 @@ impl Manager {
                     .ok_or(Error::UnknownEntry)?;
                 let context = json!({"source":source,"entry_id":id,
                     "title_placeholders":{"name":entry.get("title")},"unique_id":entry.get("unique_id")});
-                flow_box = flow_of_entry(domain.as_ref(), source, &entry);
+                if let Some(new) = of_entry(domain.as_ref(), source) {
+                    flow_box = new(source, &entry);
+                }
                 Some(Box::new(Of {
                     entry_id: id,
                     source,
@@ -1363,6 +1388,15 @@ impl Manager {
     ) -> Result<FlowResult, Error> {
         self.step(flow_id, input.map_or(Input::Show, Input::Answer))
             .await
+    }
+
+    /// Whether a flow in progress is an options flow, which HA has a manager
+    /// of its own for: neither finds the other's.
+    pub fn is_options(&self, flow_id: &str) -> Option<bool> {
+        let flows = self.flows.lock();
+        let p = flows.iter().find(|p| p.flow_id == flow_id)?;
+        let of = p.of.as_ref();
+        Some(of.is_some_and(|of| of.source == SOURCE_OPTIONS))
     }
 
     /// `async_abort`: the dialog closed.
@@ -1496,6 +1530,10 @@ impl Manager {
                         if let Some(name) = flow.title_name() {
                             of.context["title_placeholders"]["name"] = Value::String(name);
                         }
+                        // `async_set_unique_id` writes it to the context.
+                        if let Some(id) = &p.unique_id {
+                            of.context["unique_id"] = json!(id);
+                        }
                         if of.source == SOURCE_REAUTH && !of.published {
                             of.published = true;
                             self.notify(
@@ -1534,7 +1572,7 @@ impl Manager {
                 remove(&mut flows, i);
                 drop(flows);
                 let of = of.expect("just seen");
-                return Ok(self.finish_of_entry(*of, flow_id, data));
+                return self.finish_of_entry(*of, flow_id, data);
             }
             // `async_finish_flow`, as far as adding the entry, in one go so
             // two flows can't both add the same account.
@@ -1672,13 +1710,15 @@ impl Manager {
     /// The end of a flow for an entry: its new options
     /// (`OptionsFlowWithReload`), or its new data
     /// (`async_update_reload_and_abort`, which reloads it in any case).
+    /// The entry may have been removed since the flow started.
     fn finish_of_entry(
         self: &Arc<Self>,
         of: Of,
         flow_id: &str,
         data: Map<String, Value>,
-    ) -> FlowResult {
+    ) -> Result<FlowResult, Error> {
         let id = of.entry_id;
+        let entry = self.entries.get(&id).ok_or(Error::UnknownEntry)?;
         let (reload, result) = if of.source == SOURCE_OPTIONS {
             let changed = self.entries.update(&id, |entry| {
                 let changed = entry.get("options").and_then(Value::as_object) != Some(&data);
@@ -1692,13 +1732,10 @@ impl Manager {
             (changed, result)
         } else {
             self.entries.update_data(&id, data);
-            let domain = self.entries.get(&id).and_then(|e| {
-                let domain = e.get("domain")?.as_str()?;
-                Some(Cow::Owned(domain.to_owned()))
-            });
+            let domain = entry.get("domain").and_then(Value::as_str);
             let result = FlowResult::Abort {
                 flow_id: flow_id.to_owned(),
-                handler: domain.unwrap_or_default(),
+                handler: Cow::Owned(domain.unwrap_or_default().to_owned()),
                 reason: Cow::Borrowed(if of.source == SOURCE_REAUTH {
                     "reauth_successful"
                 } else {
@@ -1713,11 +1750,13 @@ impl Manager {
             let manager = self.clone();
             tokio::spawn(async move { manager.reload(&id).await });
         }
-        result
+        Ok(result)
     }
 
-    /// `_abort_reauth_flows`: the entry is reloaded or removed.
+    /// `_abort_reauth_flows`: the entry is reloaded or removed. Its task has
+    /// ended, so that it asks for nothing after this.
     fn end_reauth(&self, flows: &mut Vec<Progress>, entry_id: &str) {
+        self.entries.reauth.lock().take(entry_id);
         flows.retain(|p| {
             let ends = p.is_reauth(Some(entry_id));
             if ends {
@@ -1990,13 +2029,13 @@ impl Manager {
         let Some(entry) = self.entries.get(entry_id) else {
             return;
         };
-        self.end_reauth(&mut self.flows.lock(), entry_id);
         let task = {
             let mut tasks = self.tasks.lock();
             let i = tasks.iter().position(|r| r.entry_id == entry_id);
             i.map(|i| tasks.swap_remove(i).task)
         };
         let Some(task) = task else {
+            self.end_reauth(&mut self.flows.lock(), entry_id);
             return;
         };
         let loaded = self
@@ -2009,6 +2048,7 @@ impl Manager {
         }
         task.abort();
         let _ = task.await;
+        self.end_reauth(&mut self.flows.lock(), entry_id);
         if let (Some(plugins), Some(domain)) = (
             self.plugins.get(),
             entry.get("domain").and_then(Value::as_str),

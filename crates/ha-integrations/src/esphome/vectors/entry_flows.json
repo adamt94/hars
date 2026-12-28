@@ -66,12 +66,18 @@
     "description_placeholders": null
    }
   ],
-  "title_placeholders": [
+  "contexts": [
    {
-    "name": "Old Title (enc-node)"
+    "title_placeholders": {
+     "name": "Old Title (enc-node)"
+    },
+    "unique_id": "aa:bb:cc:dd:ee:12"
    },
    {
-    "name": "Old Title (enc-node)"
+    "title_placeholders": {
+     "name": "Old Title (enc-node)"
+    },
+    "unique_id": "aa:bb:cc:dd:ee:12"
    },
    null
   ],
@@ -157,12 +163,18 @@
     "description_placeholders": null
    }
   ],
-  "title_placeholders": [
+  "contexts": [
    {
-    "name": "Pw Node (pw-node)"
+    "title_placeholders": {
+     "name": "Pw Node (pw-node)"
+    },
+    "unique_id": "aa:bb:cc:dd:ee:13"
    },
    {
-    "name": "Pw Node (pw-node)"
+    "title_placeholders": {
+     "name": "Pw Node (pw-node)"
+    },
+    "unique_id": "aa:bb:cc:dd:ee:13"
    },
    null
   ],
@@ -178,6 +190,109 @@
     "options": {},
     "title": "Old Title",
     "unique_id": "aa:bb:cc:dd:ee:13"
+   }
+  ]
+ },
+ "reauth_password_other_device": {
+  "source": "reauth",
+  "entries": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_pw>",
+     "password": "old",
+     "noise_psk": "",
+     "device_name": "plain-node"
+    },
+    "options": {},
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:11"
+   }
+  ],
+  "answers": [
+   {
+    "password": "wrong"
+   },
+   {
+    "password": "secret-password"
+   }
+  ],
+  "replies": [
+   {
+    "type": "form",
+    "data_schema": [
+     {
+      "type": "string",
+      "name": "password",
+      "required": true
+     }
+    ],
+    "errors": {},
+    "description_placeholders": {
+     "name": "Pw Node (pw-node)"
+    },
+    "last_step": null,
+    "preview": null,
+    "step_id": "authenticate"
+   },
+   {
+    "type": "form",
+    "data_schema": [
+     {
+      "type": "string",
+      "name": "password",
+      "required": true
+     }
+    ],
+    "errors": {
+     "base": "invalid_auth"
+    },
+    "description_placeholders": {
+     "name": "Pw Node (pw-node)"
+    },
+    "last_step": null,
+    "preview": null,
+    "step_id": "authenticate"
+   },
+   {
+    "type": "abort",
+    "reason": "reauth_unique_id_changed",
+    "description_placeholders": {
+     "name": "plain-node",
+     "host": "127.0.0.1",
+     "expected_mac": "aa:bb:cc:dd:ee:11",
+     "unexpected_mac": "aa:bb:cc:dd:ee:13",
+     "unexpected_device_name": "pw-node"
+    }
+   }
+  ],
+  "contexts": [
+   {
+    "title_placeholders": {
+     "name": "Pw Node (pw-node)"
+    },
+    "unique_id": "aa:bb:cc:dd:ee:13"
+   },
+   {
+    "title_placeholders": {
+     "name": "Pw Node (pw-node)"
+    },
+    "unique_id": "aa:bb:cc:dd:ee:13"
+   },
+   null
+  ],
+  "after": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_pw>",
+     "password": "old",
+     "noise_psk": "",
+     "device_name": "plain-node"
+    },
+    "options": {},
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:11"
    }
   ]
  },
@@ -205,7 +320,7 @@
     "description_placeholders": null
    }
   ],
-  "title_placeholders": [
+  "contexts": [
    null
   ],
   "after": [
@@ -260,9 +375,12 @@
     "description_placeholders": null
    }
   ],
-  "title_placeholders": [
+  "contexts": [
    {
-    "name": "Plain Node (plain-node)"
+    "title_placeholders": {
+     "name": "Plain Node (plain-node)"
+    },
+    "unique_id": "aa:bb:cc:dd:ee:11"
    },
    null
   ],
@@ -311,7 +429,7 @@
     }
    }
   ],
-  "title_placeholders": [
+  "contexts": [
    null
   ],
   "after": [
@@ -380,9 +498,12 @@
     }
    }
   ],
-  "title_placeholders": [
+  "contexts": [
    {
-    "name": "Old Title (plain-node)"
+    "title_placeholders": {
+     "name": "Old Title (plain-node)"
+    },
+    "unique_id": "aa:bb:cc:dd:ee:11"
    },
    null
   ],
@@ -462,9 +583,12 @@
     }
    }
   ],
-  "title_placeholders": [
+  "contexts": [
    {
-    "name": "Old Title (plain-node)"
+    "title_placeholders": {
+     "name": "Old Title (plain-node)"
+    },
+    "unique_id": "aa:bb:cc:dd:ee:11"
    },
    null
   ],
@@ -549,8 +673,11 @@
     "description_placeholders": null
    }
   ],
-  "title_placeholders": [
-   null,
+  "contexts": [
+   {
+    "title_placeholders": null,
+    "unique_id": null
+   },
    null
   ],
   "after": [
@@ -664,10 +791,19 @@
     "description_placeholders": null
    }
   ],
-  "title_placeholders": [
-   null,
-   null,
-   null,
+  "contexts": [
+   {
+    "title_placeholders": null,
+    "unique_id": null
+   },
+   {
+    "title_placeholders": null,
+    "unique_id": null
+   },
+   {
+    "title_placeholders": null,
+    "unique_id": null
+   },
    null
   ],
   "after": [
@@ -757,10 +893,16 @@
     "description_placeholders": null
    }
   ],
-  "title_placeholders": [
-   null,
+  "contexts": [
    {
-    "name": "Pw Node (pw-node)"
+    "title_placeholders": null,
+    "unique_id": null
+   },
+   {
+    "title_placeholders": {
+     "name": "Pw Node (pw-node)"
+    },
+    "unique_id": "aa:bb:cc:dd:ee:13"
    },
    null
   ],
@@ -837,8 +979,11 @@
     }
    }
   ],
-  "title_placeholders": [
-   null,
+  "contexts": [
+   {
+    "title_placeholders": null,
+    "unique_id": null
+   },
    null
   ],
   "after": [
@@ -924,8 +1069,11 @@
     }
    }
   ],
-  "title_placeholders": [
-   null,
+  "contexts": [
+   {
+    "title_placeholders": null,
+    "unique_id": null
+   },
    null
   ],
   "after": [
@@ -1024,8 +1172,11 @@
     }
    }
   ],
-  "title_placeholders": [
-   null,
+  "contexts": [
+   {
+    "title_placeholders": null,
+    "unique_id": null
+   },
    null
   ],
   "after": [
@@ -1109,8 +1260,11 @@
     "title": ""
    }
   ],
-  "title_placeholders": [
-   null,
+  "contexts": [
+   {
+    "title_placeholders": null,
+    "unique_id": null
+   },
    null
   ],
   "after": [
@@ -1183,8 +1337,11 @@
     "title": ""
    }
   ],
-  "title_placeholders": [
-   null,
+  "contexts": [
+   {
+    "title_placeholders": null,
+    "unique_id": null
+   },
    null
   ],
   "after": [
@@ -1260,8 +1417,11 @@
     "title": ""
    }
   ],
-  "title_placeholders": [
-   null,
+  "contexts": [
+   {
+    "title_placeholders": null,
+    "unique_id": null
+   },
    null
   ],
   "after": [

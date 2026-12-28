@@ -2508,19 +2508,13 @@ async def run_entry_flow_scenarios() -> dict:
                 if source == "options"
                 else hass.config_entries.flow
             )
-            steps, titles = [], []
+            steps, contexts = [], []
 
             def record(result):
                 steps.append(reply(result))
-                titles.append(
-                    next(
-                        (
-                            f["context"].get("title_placeholders")
-                            for f in manager.async_progress()
-                        ),
-                        None,
-                    )
-                )
+                shown = [f["context"] for f in manager.async_progress()]
+                keys = ("title_placeholders", "unique_id")
+                contexts.append({k: shown[0].get(k) for k in keys} if shown else None)
 
             if source == "options":
                 result = await manager.async_init(entries[0].entry_id)
@@ -2550,7 +2544,7 @@ async def run_entry_flow_scenarios() -> dict:
                 "entries": clean([entry, *others]),
                 "answers": clean(list(answers)),
                 "replies": steps,
-                "title_placeholders": titles,
+                "contexts": contexts,
                 "after": clean(
                     [
                         {
@@ -2577,6 +2571,14 @@ async def run_entry_flow_scenarios() -> dict:
             "reauth_password",
             "reauth",
             stored("pw", "13", "pw-node", password="old"),
+            {"password": "wrong"},
+            {"password": "secret-password"},
+        )
+        # Another device answers, and asks for a password too.
+        await scenario(
+            "reauth_password_other_device",
+            "reauth",
+            stored("pw", "11", "plain-node", password="old"),
             {"password": "wrong"},
             {"password": "secret-password"},
         )

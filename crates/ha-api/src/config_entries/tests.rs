@@ -1809,6 +1809,12 @@ async fn options_and_reconfigure_flows_are_served() {
     let flow_id = form["flow_id"].as_str().unwrap().to_owned();
     let flow = || format!("{}/{flow_id}", super::OPTIONS);
     assert_eq!(send("GET", flow(), "user", Value::Null).await.0, 401);
+    // Neither kind of flow is found at the other's address.
+    for method in ["GET", "POST", "DELETE"] {
+        let other = format!("{}/{flow_id}", super::FLOW);
+        let answer = json!({"allow_service_calls": true, "subscribe_logs": false});
+        assert_eq!(send(method, other, "admin", answer).await.0, 404);
+    }
     assert_eq!(send("GET", flow(), "admin", Value::Null).await, (200, form));
     // Not one that is waiting for the user on the integrations page.
     let mut socket = Socket::open(&home, "admin").await;
@@ -1833,6 +1839,14 @@ async fn options_and_reconfigure_flows_are_served() {
     assert_eq!(form["handler"], "esphome");
     assert_eq!(form["step_id"], "user");
     assert_eq!(form["data_schema"][1]["default"], 1);
+    let flow_id = form["flow_id"].as_str().unwrap();
+    for method in ["GET", "POST", "DELETE"] {
+        let other = format!("{}/{flow_id}", super::OPTIONS);
+        let answer = json!({"host": "127.0.0.1", "port": 1});
+        assert_eq!(send(method, other, "admin", answer).await.0, 404);
+    }
+    let own = format!("{}/{flow_id}", super::FLOW);
+    assert_eq!(send("DELETE", own, "admin", Value::Null).await.0, 200);
     let (status, _) = send("POST", super::FLOW.into(), "admin", init("gone")).await;
     assert_eq!(status, 500);
 
