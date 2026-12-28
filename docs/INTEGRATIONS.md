@@ -506,25 +506,36 @@ and specifications at setup, then state pushed over Tuya's MQTT channel,
 renewed every two hours. Commands go to the cloud. The refreshed token is
 saved to the config entry, since Tuya rotates the refresh token.
 
-- **Dehumidifier (`cs`):** a `humidifier` (power, target and current
-  humidity, modes when the device has them), a `fan` (on and off), the
-  countdown and target-humidity selects, the ionizer, child lock and filter
-  reset switches, temperature and humidity sensors, and the fault bitmap's
-  problem binary sensors.
-- **Pet feeder (`cwwsq`):** the feed and voice-times numbers, the slow-feed
-  switch, battery and last-amount sensors, and feeding and charging binary
-  sensors.
+Every device category Home Assistant 2026.6.1 has entities for gets the same
+ones here, with its ids, names, units and icons:
+
+- **Lights:** power, brightness, colour temperature and colour.
+- **Climate:** thermostats, air conditioners, heaters and water heaters, with
+  mode, target temperature and humidity, preset, fan and swing.
+- **Covers:** blinds, curtains and garage doors, with position and tilt.
+- **Fans, humidifiers and dehumidifiers,** with speed, oscillation, direction
+  and modes where the device has them.
+- **Vacuums:** start, stop, pause, dock, locate, fan speed and `send_command`.
+- **Switches, selects, numbers and buttons:** sockets, child locks, timers
+  and settings.
+- **Sensors and binary sensors:** climate, air quality, energy, batteries,
+  contacts, motion, leaks and faults.
+- **Events:** wireless buttons and doorbell messages.
+
+A device in a category Home Assistant doesn't know is listed without entities.
+A unit you pick for a sensor or number shows once the entry is reloaded.
 
 Not yet:
 
-- Every other Tuya category, and fan speed, oscillation and direction.
-- Tuya's tap-to-run scenes (HA makes `scene` entities of them).
+- Cameras, sirens, valves, alarm panels and Tuya's tap-to-run scenes.
 - The feeder services `tuya.get_feeder_meal_plan` and
   `tuya.set_feeder_meal_plan`.
 - A device renamed in the Smart Life app keeps its old name until the entry
   is set up again; one paired to or removed from the account likewise only
   comes or goes then.
-- Value conversions other than the SDK's `default` in local-format pushes.
+- Your own quirks in `tuya_quirks`. Those that come with Home Assistant are
+  built in.
+- Local control (the custom integrations `localtuya` and `tuya_local`).
 
 ### Weather
 

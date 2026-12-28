@@ -1,0 +1,986 @@
+[binary_sensor co2bj]
+co2_state||Safety|c=safety|o=alarm
+temper_alarm||Tamper|c=tamper|e=d
+[binary_sensor cobj]
+co_state||Safety|c=safety|o=1
+co_status||Safety|c=safety|o=alarm
+temper_alarm||Tamper|c=tamper|e=d
+[binary_sensor cs]
+fault_water_full|tankfull|Tank full|c=problem|e=d|d=fault|b=water_full
+tankfull|=|Tank full|c=problem|e=d|d=fault|b=tankfull
+fault_FULL|tankfull|Tank full|c=problem|e=d|d=fault|b=FULL
+defrost|=|=|c=problem|e=d|d=fault|b=defrost
+fault_COIL|coil_freeze|Coil freeze/defrost|c=problem|e=d|d=fault|b=COIL
+wet|=|=|c=problem|e=d|d=fault|b=wet
+fault_Cleaning|filter_cleaning|=|c=problem|e=d|d=fault|b=Cleaning
+fault_E1|temp_error|Temperature error|c=problem|e=d|d=fault|b=E1
+fault_CL|low_temp|Low temperature|c=problem|e=d|d=fault|b=CL
+fault_CH|high_temp|High temperature|c=problem|e=d|d=fault|b=CH
+fault_LO|low_humidity|=|c=problem|e=d|d=fault|b=LO
+fault_MOTOR|motor_fault|=|c=problem|e=d|d=fault|b=MOTOR
+[binary_sensor cwwsq]
+feed_state|feeding|=|o=feeding
+charge_state||Charging|c=battery_charging|e=d
+[binary_sensor dgnbj]
+gas_sensor_state||Gas|c=gas|o=alarm
+ch4_sensor_state|methane|=|c=gas|o=alarm
+voc_state|voc|VOCs|c=safety|o=alarm
+pm25_state|pm25|PM2.5|c=safety|o=alarm
+co_state|carbon_monoxide|=|c=safety|o=alarm
+co2_state|carbon_dioxide|=|c=safety|o=alarm
+ch2o_state|formaldehyde|=|c=safety|o=alarm
+doorcontact_state||Door|c=door
+watersensor_state||Moisture|c=moisture|o=alarm
+pressure_state|pressure|=|o=alarm
+smoke_sensor_state||Smoke|c=smoke|o=alarm
+temper_alarm||Tamper|c=tamper|e=d
+[binary_sensor hps]
+presence_state||Occupancy|c=occupancy|o=large_move,peaceful,presence,small_move
+[binary_sensor jqbj]
+ch2o_state||Safety|c=safety|o=alarm
+temper_alarm||Tamper|c=tamper|e=d
+[binary_sensor jwbj]
+ch4_sensor_state||Gas|c=gas|o=alarm
+temper_alarm||Tamper|c=tamper|e=d
+[binary_sensor ldcg]
+temper_alarm||Tamper|c=tamper|e=d
+temper_alarm||Tamper|c=tamper|e=d
+[binary_sensor mc]
+status||Door|c=door|o=open,opened
+[binary_sensor mcs]
+doorcontact_state||Door|c=door
+switch||Door|c=door
+temper_alarm||Tamper|c=tamper|e=d
+[binary_sensor mk]
+closed_opened_kit||Lock|c=lock|o=AQAB
+[binary_sensor msp]
+fault_full_fault|bag_full|=|c=problem|e=d|d=fault|b=full_fault
+fault_box_out|cover_off|=|c=problem|e=d|d=fault|b=box_out
+[binary_sensor pir]
+pir||Motion|c=motion|o=pir
+temper_alarm||Tamper|c=tamper|e=d
+[binary_sensor pm2.5]
+pm25_state||Safety|c=safety|o=alarm
+temper_alarm||Tamper|c=tamper|e=d
+[binary_sensor qxj wsdcg]
+temper_alarm||Tamper|c=tamper|e=d
+[binary_sensor rqbj]
+gas_sensor_status||Gas|c=gas|o=alarm
+gas_sensor_state||Gas|c=gas|o=1
+temper_alarm||Tamper|c=tamper|e=d
+[binary_sensor sgbj]
+charge_state||Charging|c=battery_charging
+temper_alarm||Tamper|c=tamper|e=d
+[binary_sensor sj]
+watersensor_state||Moisture|c=moisture|o=1,alarm
+temper_alarm||Tamper|c=tamper|e=d
+[binary_sensor sos]
+sos_state||Safety|c=safety
+temper_alarm||Tamper|c=tamper|e=d
+[binary_sensor voc]
+voc_state||Safety|c=safety|o=alarm
+temper_alarm||Tamper|c=tamper|e=d
+[binary_sensor wg2]
+master_state||Problem|c=problem|e=d|o=alarm
+charge_state||Charging|c=battery_charging|e=d
+[binary_sensor wk]
+valve_state|valve|=|o=open
+[binary_sensor wkf]
+window_state||Window|c=window|o=opened
+[binary_sensor ylcg]
+pressure_state|||o=alarm
+temper_alarm||Tamper|c=tamper|e=d
+[binary_sensor ywbj]
+smoke_sensor_status||Smoke|c=smoke|o=alarm
+smoke_sensor_state||Smoke|c=smoke|o=1,alarm
+temper_alarm||Tamper|c=tamper|e=d
+[binary_sensor zd]
+shock_state_vibration||Vibration|c=vibration|d=shock_state|o=vibration
+shock_state_drop|drop|=|d=shock_state|o=drop
+shock_state_tilt|tilt|=|d=shock_state|o=tilt
+[climate dbl qn rs wkf]
+|||m=heat
+[climate kt]
+|||m=cool
+[climate wk]
+|||m=heat_cool
+[cover ckmkzq]
+switch_1|indexed_door|Door 1|c=garage|t=doorcontact_state|w=inverted
+switch_2|indexed_door|Door 2|c=garage|t=doorcontact_state_2|w=inverted
+switch_3|indexed_door|Door 3|c=garage|t=doorcontact_state_3|w=inverted
+[cover cl]
+control|curtain|=|c=curtain|t=situation_set,control|n=percent_state,percent_control|z=percent_control
+control_2|indexed_curtain|Curtain 2|c=curtain|n=percent_state_2|z=percent_control_2
+control_3|indexed_curtain|Curtain 3|c=curtain|n=percent_state_3|z=percent_control_3
+mach_operate|curtain|=|c=curtain|n=position|z=position|q=special
+switch_1|blind|=|c=blind|n=percent_control|z=percent_control
+[cover clkg]
+control|curtain|=|c=curtain|n=percent_control|z=percent_control|y=control_back
+control_2|indexed_curtain|Curtain 2|c=curtain|n=percent_control_2|z=percent_control_2|y=control_back
+[cover jdcljqr]
+control|curtain|=|c=curtain|n=percent_state|z=percent_control
+[fan cs fs fsd fskg kj ks]
+
+[humidifier cs]
+switch|||c=dehumidifier|d=switch,switch_spray|n=humidity_indoor|z=dehumidify_set_value
+[humidifier jsq]
+switch|||c=humidifier|d=switch,switch_spray|n=humidity_current|z=humidity_set
+[light bzyd]
+switch_led|||m=work_mode|r=colour_data
+[light clkg cz kg pc]
+switch_backlight|backlight|=|e=c
+[light cwwsq msp]
+light|=|=|e=c
+[light dc fwd gyd tyd tyndj]
+switch_led|||b=bright_value|m=work_mode|k=temp_value|r=colour_data
+[light dd]
+switch_led|||b=bright_value|m=work_mode|k=temp_value|r=colour_data|v
+[light dj]
+switch_led|||b=bright_value_v2,bright_value|m=work_mode|k=temp_value_v2,temp_value|r=colour_data_v2,colour_data
+switch_1|indexed_light|Light 1|b=bright_value_1
+[light dsd]
+switch_led|||b=bright_value|m=work_mode
+[light fs]
+light|||b=bright_value|m=work_mode|k=temp_value
+switch_led|indexed_light|Light 2|b=bright_value_1
+[light fsd]
+switch_led|||b=bright_value|m=work_mode|k=temp_value|r=colour_data
+light
+[light hxd]
+switch_led|light|=|b=bright_value_v2,bright_value|h=brightness_max_1|l=brightness_min_1
+[light jsq]
+switch_led|||b=bright_value|m=work_mode|r=colour_data_hsv
+[light kj ks kt qn]
+light|backlight|=|e=c
+[light mbd qjdcz]
+switch_led|||b=bright_value|m=work_mode|r=colour_data
+[light dghsxj sp]
+floodlight_switch||Floodlight|b=floodlight_lightness
+basic_indicator||Indicator light|e=c
+[light sz]
+light|=|=|b=bright_value
+[light tgkg]
+switch_led_1|indexed_light|Light 1|b=bright_value_1|h=brightness_max_1|l=brightness_min_1
+switch_led_2|indexed_light|Light 2|b=bright_value_2|h=brightness_max_2|l=brightness_min_2
+switch_led_3|indexed_light|Light 3|b=bright_value_3|h=brightness_max_3|l=brightness_min_3
+[light tdq tgq]
+switch_led|light|=|b=bright_value_v2,bright_value|h=brightness_max_1|l=brightness_min_1
+switch_led_1|indexed_light|Light 1|b=bright_value_1
+switch_led_2|indexed_light|Light 2|b=bright_value_2
+[light xdd]
+switch_led|||b=bright_value|m=work_mode|k=temp_value|r=colour_data
+switch_night_light|night_light|=
+[light ykq]
+switch_controller|||b=bright_controller|m=work_mode|k=temp_controller
+[number bh]
+temp_set|temperature|=|c=temperature|e=c
+temp_set_f|temperature|=|c=temperature|e=c
+temp_boiling_c|temperature_after_boiling|=|c=temperature|e=c
+temp_boiling_f|temperature_after_boiling|=|c=temperature|e=c
+warm_time|heat_preservation_time|=|e=c
+[number bzyd sd]
+volume_set|volume|=|e=c
+[number co2bj]
+alarm_time|alarm_duration|=|c=duration|e=c|u=s
+[number cwwsq]
+manual_feed|feed|=
+voice_times|=|=
+[number dgnbj sgbj]
+alarm_time|time|=|e=c
+[number fs]
+temp|temperature|=|c=temperature
+[number hps]
+sensitivity|=|=|e=c
+near_detection|=|=|c=distance|e=c
+far_detection|=|=|c=distance|e=c
+target_dis_closest|=|Closest target distance|c=distance
+[number jsq]
+temp_set|temperature|=|c=temperature
+temp_set_f|temperature|=|c=temperature
+[number kfj]
+water_set|water_level|=|e=c
+temp_set|temperature|=|c=temperature|e=c
+warm_time|heat_preservation_time|=|e=c
+powder_set|powder|=|e=c
+[number mal wg2]
+delay_set|arm_delay|=|c=duration|e=c
+alarm_delay_time|alarm_delay|=|c=duration|e=c
+alarm_time|siren_duration|=|c=duration|e=c
+[number msp]
+delay_clean_time|=|=|c=duration|e=c
+[number mzj]
+cook_temperature|=|Cooking temperature|e=c
+cook_time|=|Cooking time|e=c|u=min
+cloud_recipe_number|cloud_recipe|=|e=c
+[number swtz]
+cook_temperature|=|Cooking temperature|e=c
+cook_temperature_2|indexed_cook_temperature|Cooking temperature 2|e=c
+[number sfkzq]
+countdown|irrigation_duration|=|c=duration|e=c
+countdown_1|indexed_irrigation_duration|Irrigation duration 1|c=duration|e=c
+countdown_2|indexed_irrigation_duration|Irrigation duration 2|c=duration|e=c
+countdown_3|indexed_irrigation_duration|Irrigation duration 3|c=duration|e=c
+countdown_4|indexed_irrigation_duration|Irrigation duration 4|c=duration|e=c
+countdown_5|indexed_irrigation_duration|Irrigation duration 5|c=duration|e=c
+countdown_6|indexed_irrigation_duration|Irrigation duration 6|c=duration|e=c
+countdown_7|indexed_irrigation_duration|Irrigation duration 7|c=duration|e=c
+countdown_8|indexed_irrigation_duration|Irrigation duration 8|c=duration|e=c
+[number dghsxj sp]
+basic_device_volume|volume|=|e=c
+ipc_bright|video_brightness|=|e=c
+ipc_contrast|video_contrast|=|e=c
+ipc_sharp|video_sharpness|=|e=c
+[number szjqr]
+arm_down_percent|move_down|=|e=c|u=%
+arm_up_percent|move_up|=|e=c|u=%
+click_sustain_time|down_delay|=|e=c
+[number tgkg]
+brightness_min_1|indexed_minimum_brightness|Minimum brightness 1|e=c
+brightness_max_1|indexed_maximum_brightness|Maximum brightness 1|e=c
+brightness_min_2|indexed_minimum_brightness|Minimum brightness 2|e=c
+brightness_max_2|indexed_maximum_brightness|Maximum brightness 2|e=c
+brightness_min_3|indexed_minimum_brightness|Minimum brightness 3|e=c
+brightness_max_3|indexed_maximum_brightness|Maximum brightness 3|e=c
+[number tgq]
+brightness_min_1|indexed_minimum_brightness|Minimum brightness 1|e=c
+brightness_max_1|indexed_maximum_brightness|Maximum brightness 1|e=c
+brightness_min_2|indexed_minimum_brightness|Minimum brightness 2|e=c
+brightness_max_2|indexed_maximum_brightness|Maximum brightness 2|e=c
+[number wk]
+temp_correction|=|Temperature correction|e=c
+[number xnyjcn]
+backup_reserve|battery_backup_reserve|=|e=c
+output_power_limit|inverter_output_power_limit|=|c=power|e=c
+[number ywcgq]
+max_set|alarm_maximum|=|e=c
+mini_set|alarm_minimum|=|e=c
+installation_height|=|=|c=distance|e=c
+liquid_depth_max|maximum_liquid_depth|=|c=distance|e=c
+[number zd]
+sensitivity|=|=|e=c
+[number znrb]
+temp_set|temperature|=|c=temperature
+[select bh]
+temp_setting_quick_c|quick_heat_temperature|=|e=c
+work_type|kettle_work_mode|Work mode|e=c
+[select cl]
+control_back_mode|curtain_motor_mode|Motor mode|e=c
+mode|curtain_mode|Mode|e=c
+[select co2bj dgnbj]
+alarm_volume|volume|=|e=c
+[select cs]
+countdown_set|countdown|=|e=c
+dehumidify_set_enum|target_humidity|=|e=c
+[select cwjwq]
+work_mode|odor_elimination_mode|=|e=c
+[select dr]
+level|blanket_level|Level|i=mdi:thermometer-lines
+level_1|indexed_blanket_level|Level 1|i=mdi:thermometer-lines
+level_2|indexed_blanket_level|Level 2|i=mdi:thermometer-lines
+[select fs]
+fan_vertical|vertical_fan_angle|Vertical swing flap angle|e=c
+fan_horizontal|horizontal_fan_angle|Horizontal swing flap angle|e=c
+countdown|=|=|e=c
+countdown_set|countdown|=|e=c
+[select jsq]
+spray_mode|humidifier_spray_mode|Spray mode|e=c
+level|humidifier_level|Spraying level|e=c
+moodlighting|humidifier_moodlighting|Moodlighting|e=c
+countdown|=|=|e=c
+countdown_set|countdown|=|e=c
+[select kfj]
+cup_number|cups|=
+concentration_set|concentration|=|e=c
+material|=|=|e=c
+mode|=|=
+[select cz kg pc tdq]
+relay_status|=|Power-on behavior|e=c
+light_mode|=|Indicator light mode|e=c
+[select kj]
+countdown|=|=|e=c
+countdown_set|countdown|=|e=c
+[select qn]
+level|temperature_level|=
+[select sd]
+cistern|vacuum_cistern|Water tank adjustment|e=c
+collection_mode|vacuum_collection|Dust collection mode|e=c
+mode|vacuum_mode|Mode|e=c
+[select sfkzq]
+weather_delay|=|=|e=c
+[select sgbj]
+alarm_state|siren_mode|=|e=c
+alarm_volume|volume|=|e=c
+bright_state|brightness|=|e=c
+[select sjz]
+level|desk_level|Level|e=c
+up_down|desk_up_down|Up/Down|e=c
+[select dghsxj sp]
+ipc_work_mode|=|IPC mode|e=c
+decibel_sensitivity|=|Sound detection sensitivity|e=c
+record_mode|=|=|e=c
+basic_nightvision|=|Night vision|e=c
+basic_anti_flicker|=|Anti-flicker|e=c
+motion_sensitivity|=|Motion detection sensitivity|e=c
+[select szjqr]
+mode|fingerbot_mode|Mode|e=c
+[select tgkg]
+relay_status|=|Power-on behavior|e=c
+light_mode|=|Indicator light mode|e=c
+led_type_1|indexed_led_type|Light 1 source type|e=c
+led_type_2|indexed_led_type|Light 2 source type|e=c
+led_type_3|indexed_led_type|Light 3 source type|e=c
+[select tgq]
+led_type_1|indexed_led_type|Light 1 source type|e=c
+led_type_2|indexed_led_type|Light 2 source type|e=c
+[select xnyjcn]
+work_mode|inverter_work_mode|=|e=c
+[sensor aqcz]
+cur_current|current|=|c=current|x|s=m|g=A
+cur_power|power|=|c=power|x|s=m
+cur_voltage|voltage|=|c=voltage|x|s=m|g=V
+[sensor bh]
+temp_current|current_temperature|=|c=temperature|s=m
+temp_current_f|current_temperature|=|c=temperature|s=m
+status|=|=
+[sensor cl]
+time_total|last_operation_duration|=|e=d
+[sensor co2bj]
+humidity_value|humidity|=|c=humidity|s=m
+temp_current|temperature|=|c=temperature|s=m
+co2_value|carbon_dioxide|=|c=carbon_dioxide|s=m|g=ppm
+ch2o_value|formaldehyde|=|s=m
+voc_value|voc|Volatile organic compounds|c=volatile_organic_compounds|s=m
+pm25_value|pm25|PM2.5|c=pm25|s=m|g=μg/m³
+pm10|=|PM10|c=pm10|s=m
+battery_percentage|battery|=|c=battery|e=d|s=m|u=%
+battery|=|=|c=battery|e=d|s=m|u=%
+battery_state|=|=|e=d
+battery_value|battery|=|c=battery|e=d|s=m
+va_battery|battery|=|c=battery|e=d|s=m
+[sensor cobj]
+co_value|carbon_monoxide|=|c=carbon_monoxide|s=m|g=ppm
+battery_percentage|battery|=|c=battery|e=d|s=m|u=%
+battery|=|=|c=battery|e=d|s=m|u=%
+battery_state|=|=|e=d
+battery_value|battery|=|c=battery|e=d|s=m
+va_battery|battery|=|c=battery|e=d|s=m
+[sensor cs]
+temp_indoor|temperature|=|c=temperature|s=m
+humidity_indoor|humidity|=|c=humidity|s=m
+[sensor cwjwq]
+work_state_e|odor_elimination_status|Status
+battery_percentage|battery|=|c=battery|e=d|s=m|u=%
+battery|=|=|c=battery|e=d|s=m|u=%
+battery_state|=|=|e=d
+battery_value|battery|=|c=battery|e=d|s=m
+va_battery|battery|=|c=battery|e=d|s=m
+[sensor cwwsq]
+battery_percentage|battery|=|c=battery|e=d|s=m|u=%
+battery|=|=|c=battery|e=d|s=m|u=%
+battery_state|=|=|e=d
+battery_value|battery|=|c=battery|e=d|s=m
+va_battery|battery|=|c=battery|e=d|s=m
+feed_report|last_amount|=|s=m
+[sensor cwysj]
+uv_runtime|=|UV runtime|c=duration|x|s=m
+pump_time|=|Water pump duration|c=duration|s=m
+filter_life|filter_duration|=|c=duration|s=m
+water_time|=|Water usage duration|c=duration|x|s=m
+water_level|water_level_state|Water level
+[sensor dgnbj]
+gas_sensor_value|gas|=|s=m
+ch4_sensor_value|gas|=|s=m
+voc_value|voc|Volatile organic compounds|c=volatile_organic_compounds|s=m
+pm25_value|pm25|PM2.5|c=pm25|s=m|g=μg/m³
+co_value|carbon_monoxide|=|c=carbon_monoxide|s=m|g=ppm
+co2_value|carbon_dioxide|=|c=carbon_dioxide|s=m|g=ppm
+ec_current||Conductivity|c=conductivity|s=m
+ch2o_value|formaldehyde|=|s=m
+bright_state|luminosity|=
+bright_value|illuminance|=|c=illuminance|s=m
+temp_current|temperature|=|c=temperature|s=m
+humidity_value|humidity|=|c=humidity|s=m
+orp_current|oxydo_reduction_potential|=|s=m
+ph_current||pH|c=ph|s=m
+smoke_sensor_value|smoke_amount|=|e=d|s=m
+battery_percentage|battery|=|c=battery|e=d|s=m|u=%
+battery|=|=|c=battery|e=d|s=m|u=%
+battery_state|=|=|e=d
+battery_value|battery|=|c=battery|e=d|s=m
+va_battery|battery|=|c=battery|e=d|s=m
+[sensor dlq]
+total_forward_energy|total_energy|=|c=energy|s=i
+add_ele|total_energy|=|c=energy|s=i|u=kWh
+forward_energy_total|total_energy|=|c=energy|s=i
+reverse_energy_total|total_production|=|c=energy|s=i
+cur_neutral|total_production|=|c=energy|s=i
+supply_frequency|=|=|c=frequency|e=d|s=m
+phase_aelectriccurrent|phase_a_current|Phase A current|c=current|d=phase_a|s=m|w=current
+phase_apower|phase_a_power|Phase A power|c=power|d=phase_a|s=m|w=power
+phase_avoltage|phase_a_voltage|Phase A voltage|c=voltage|d=phase_a|s=m|w=voltage
+phase_belectriccurrent|phase_b_current|Phase B current|c=current|d=phase_b|s=m|w=current
+phase_bpower|phase_b_power|Phase B power|c=power|d=phase_b|s=m|w=power
+phase_bvoltage|phase_b_voltage|Phase B voltage|c=voltage|d=phase_b|s=m|w=voltage
+phase_celectriccurrent|phase_c_current|Phase C current|c=current|d=phase_c|s=m|w=current
+phase_cpower|phase_c_power|Phase C power|c=power|d=phase_c|s=m|w=power
+phase_cvoltage|phase_c_voltage|Phase C voltage|c=voltage|d=phase_c|s=m|w=voltage
+cur_current|current|=|c=current|x|s=m|g=A
+cur_power|power|=|c=power|x|s=m
+cur_voltage|voltage|=|c=voltage|x|s=m|g=V
+[sensor fs]
+temp_current|temperature|=|c=temperature|s=m
+[sensor ggq mc mcs pir sgbj sj sos szjqr tyndj wg2 wk wkf wxkg zd]
+battery_percentage|battery|=|c=battery|e=d|s=m|u=%
+battery|=|=|c=battery|e=d|s=m|u=%
+battery_state|=|=|e=d
+battery_value|battery|=|c=battery|e=d|s=m
+va_battery|battery|=|c=battery|e=d|s=m
+[sensor hjjcy]
+air_quality_index|=|=
+temp_current|temperature|=|c=temperature|s=m
+humidity_value|humidity|=|c=humidity|s=m
+co2_value|carbon_dioxide|=|c=carbon_dioxide|s=m|g=ppm
+ch2o_value|formaldehyde|=|s=m
+voc_value|voc|Volatile organic compounds|c=volatile_organic_compounds|s=m
+pm25_value|pm25|PM2.5|c=pm25|s=m|g=μg/m³
+pm10|=|PM10|c=pm10|s=m|g=μg/m³
+battery_percentage|battery|=|c=battery|e=d|s=m|u=%
+battery|=|=|c=battery|e=d|s=m|u=%
+battery_state|=|=|e=d
+battery_value|battery|=|c=battery|e=d|s=m
+va_battery|battery|=|c=battery|e=d|s=m
+[sensor jqbj]
+co2_value|carbon_dioxide|=|c=carbon_dioxide|s=m|g=ppm
+voc_value|voc|Volatile organic compounds|c=volatile_organic_compounds|s=m
+pm25_value|pm25|PM2.5|c=pm25|s=m|g=μg/m³
+va_humidity|humidity|=|c=humidity|s=m
+va_temperature|temperature|=|c=temperature|s=m
+ch2o_value|formaldehyde|=|s=m
+battery_percentage|battery|=|c=battery|e=d|s=m|u=%
+battery|=|=|c=battery|e=d|s=m|u=%
+battery_state|=|=|e=d
+battery_value|battery|=|c=battery|e=d|s=m
+va_battery|battery|=|c=battery|e=d|s=m
+[sensor jsq]
+humidity_current|humidity|=|c=humidity|s=m
+temp_current|temperature|=|c=temperature|s=m
+temp_current_f|temperature|=|c=temperature|s=m
+level_current|water_level|=|e=d
+[sensor jwbj]
+ch4_sensor_value|methane|=|s=m
+battery_percentage|battery|=|c=battery|e=d|s=m|u=%
+battery|=|=|c=battery|e=d|s=m|u=%
+battery_state|=|=|e=d
+battery_value|battery|=|c=battery|e=d|s=m
+va_battery|battery|=|c=battery|e=d|s=m
+[sensor cz kg pc]
+cur_current|current|=|c=current|s=m|g=A
+cur_power|power|=|c=power|s=m
+cur_voltage|voltage|=|c=voltage|s=m|g=V
+add_ele|total_energy|=|c=energy|s=i|u=kWh|g=kWh
+pro_add_ele|total_production|=|c=energy|s=i
+[sensor kj]
+filter|filter_utilization|=|e=d
+pm25|=|PM2.5|c=pm25|s=m|g=μg/m³
+temp|temperature|=|c=temperature|s=m
+humidity|=|=|c=humidity|s=m
+tvoc|total_volatile_organic_compound|=|c=volatile_organic_compounds|s=m
+eco2|concentration_carbon_dioxide|Concentration of carbon dioxide|c=carbon_dioxide|s=m|g=ppm
+total_time|total_operating_time|=|e=d|s=i
+total_pm|total_absorption_particles|Total absorption of particles|e=d|s=i
+air_quality|=|=
+[sensor ldcg]
+bright_state|luminosity|=
+bright_value|illuminance|=|c=illuminance|s=m
+temp_current|temperature|=|c=temperature|s=m
+humidity_value|humidity|=|c=humidity|s=m
+co2_value|carbon_dioxide|=|c=carbon_dioxide|s=m|g=ppm
+battery_percentage|battery|=|c=battery|e=d|s=m|u=%
+battery|=|=|c=battery|e=d|s=m|u=%
+battery_state|=|=|e=d
+battery_value|battery|=|c=battery|e=d|s=m
+va_battery|battery|=|c=battery|e=d|s=m
+[sensor msp]
+cat_weight|=|=|c=weight|s=m
+excretion_time_day|=|Excretion duration|c=duration|s=m
+excretion_times_day|=|Excretion times (day)
+status|cat_litter_box_status|Status
+[sensor mzj]
+temp_current|current_temperature|=|c=temperature|s=m
+status|sous_vide_status|Status
+remain_time|remaining_time|=|u=min
+[sensor pm2.5]
+pm25_value|pm25|PM2.5|c=pm25|s=m|g=μg/m³
+ch2o_value|formaldehyde|=|s=m
+voc_value|voc|Volatile organic compounds|c=volatile_organic_compounds|s=m
+temp_current|temperature|=|c=temperature|s=m
+co2_value|carbon_dioxide|=|c=carbon_dioxide|s=m|g=ppm
+humidity_value|humidity|=|c=humidity|s=m
+pm1|=|PM1|c=pm1|s=m|g=μg/m³
+pm10|=|PM10|c=pm10|s=m|g=μg/m³
+battery_percentage|battery|=|c=battery|e=d|s=m|u=%
+battery|=|=|c=battery|e=d|s=m|u=%
+battery_state|=|=|e=d
+battery_value|battery|=|c=battery|e=d|s=m
+va_battery|battery|=|c=battery|e=d|s=m
+[sensor qn]
+work_power|power|=|c=power|s=m
+[sensor qxj]
+va_temperature|temperature|=|c=temperature|s=m
+temp_current|temperature|=|c=temperature|s=m
+temp_current_external|temperature_external|Probe temperature|c=temperature|s=m
+temp_current_external_1|indexed_temperature_external|Probe temperature channel 1|c=temperature|s=m
+temp_current_external_2|indexed_temperature_external|Probe temperature channel 2|c=temperature|s=m
+temp_current_external_3|indexed_temperature_external|Probe temperature channel 3|c=temperature|s=m
+va_humidity|humidity|=|c=humidity|s=m
+humidity_value|humidity|=|c=humidity|s=m
+humidity_outdoor|=|Outdoor humidity|c=humidity|s=m
+humidity_outdoor_1|indexed_humidity_outdoor|Outdoor humidity channel 1|c=humidity|s=m
+humidity_outdoor_2|indexed_humidity_outdoor|Outdoor humidity channel 2|c=humidity|s=m
+humidity_outdoor_3|indexed_humidity_outdoor|Outdoor humidity channel 3|c=humidity|s=m
+atmospheric_pressture|air_pressure|=|c=pressure|s=m
+bright_value|illuminance|=|c=illuminance|s=m
+windspeed_avg||Wind speed|c=wind_speed|s=m
+rain_24h|precipitation_today|Total precipitation today|c=precipitation|s=i
+rain_rate|precipitation_intensity|=|c=precipitation_intensity|s=m
+uv_index|=|UV index|s=m
+wind_direct|wind_direction|=|c=wind_direction|s=m|w=wind
+dew_point_temp|dew_point_temperature|Dew point|c=temperature|s=m
+feellike_temp|feels_like_temperature|Feels like|c=temperature|s=m
+heat_index|heat_index_temperature|Heat index|c=temperature|s=m
+windchill_index|wind_chill_index_temperature|Wind chill index|c=temperature|s=m
+battery_percentage|battery|=|c=battery|e=d|s=m|u=%
+battery|=|=|c=battery|e=d|s=m|u=%
+battery_state|=|=|e=d
+battery_value|battery|=|c=battery|e=d|s=m
+va_battery|battery|=|c=battery|e=d|s=m
+[sensor rqbj]
+gas_sensor_value|gas|=|s=m
+battery_percentage|battery|=|c=battery|e=d|s=m|u=%
+battery|=|=|c=battery|e=d|s=m|u=%
+battery_state|=|=|e=d
+battery_value|battery|=|c=battery|e=d|s=m
+va_battery|battery|=|c=battery|e=d|s=m
+[sensor sd]
+clean_area|cleaning_area|=|s=m
+clean_time|cleaning_time|=|s=m
+total_clean_area|total_cleaning_area|=|s=i
+total_clean_time|total_cleaning_time|=|s=i
+total_clean_count|total_cleaning_times|=|s=i
+duster_cloth|duster_cloth_life|Duster cloth lifetime|s=m
+edge_brush|side_brush_life|Side brush lifetime|s=m
+filter|filter_life|Filter lifetime|s=m
+roll_brush|rolling_brush_life|Rolling brush lifetime|s=m
+electricity_left|battery|=|c=battery|e=d|s=m
+[sensor sfkzq]
+time_use|total_watering_time|=|e=d|s=i
+use_time_one|last_watering_time|=|c=duration|e=d
+work_state|irrigation_status|Status|e=d
+battery_percentage|battery|=|c=battery|e=d|s=m|u=%
+battery|=|=|c=battery|e=d|s=m|u=%
+battery_state|=|=|e=d
+battery_value|battery|=|c=battery|e=d|s=m
+va_battery|battery|=|c=battery|e=d|s=m
+[sensor dghsxj sp]
+sensor_temperature|temperature|=|c=temperature|s=m
+sensor_humidity|humidity|=|c=humidity|s=m
+wireless_electricity|battery|=|c=battery|e=d|s=m
+[sensor swtz]
+temp_current|temperature|=|c=temperature|s=m
+temp_current_2|indexed_temperature|Temperature|c=temperature|s=m
+battery_percentage|battery|=|c=battery|e=d|s=m|u=%
+battery|=|=|c=battery|e=d|s=m|u=%
+battery_state|=|=|e=d
+battery_value|battery|=|c=battery|e=d|s=m
+va_battery|battery|=|c=battery|e=d|s=m
+[sensor sz]
+temp_current|temperature|=|c=temperature|s=m
+humidity_current|humidity|=|c=humidity|s=m
+[sensor szjcy]
+tds_in|total_dissolved_solids|=|s=m
+temp_current|temperature|=|c=temperature|s=m
+battery_percentage|battery|=|c=battery|e=d|s=m|u=%
+battery|=|=|c=battery|e=d|s=m|u=%
+battery_state|=|=|e=d
+battery_value|battery|=|c=battery|e=d|s=m
+va_battery|battery|=|c=battery|e=d|s=m
+[sensor tdq]
+cur_current|current|=|c=current|s=m|g=A
+cur_power|power|=|c=power|s=m
+cur_voltage|voltage|=|c=voltage|s=m|g=V
+add_ele|total_energy|=|c=energy|s=i
+va_temperature|temperature|=|c=temperature|s=m
+temp_current|temperature|=|c=temperature|s=m
+va_humidity|humidity|=|c=humidity|s=m
+humidity_value|humidity|=|c=humidity|s=m
+bright_value|illuminance|=|c=illuminance|s=m
+battery_percentage|battery|=|c=battery|e=d|s=m|u=%
+battery|=|=|c=battery|e=d|s=m|u=%
+battery_state|=|=|e=d
+battery_value|battery|=|c=battery|e=d|s=m
+va_battery|battery|=|c=battery|e=d|s=m
+[sensor voc]
+co2_value|carbon_dioxide|=|c=carbon_dioxide|s=m|g=ppm
+pm25_value|pm25|PM2.5|c=pm25|s=m|g=μg/m³
+ch2o_value|formaldehyde|=|s=m
+humidity_value|humidity|=|c=humidity|s=m
+temp_current|temperature|=|c=temperature|s=m
+voc_value|voc|Volatile organic compounds|c=volatile_organic_compounds|s=m
+battery_percentage|battery|=|c=battery|e=d|s=m|u=%
+battery|=|=|c=battery|e=d|s=m|u=%
+battery_state|=|=|e=d
+battery_value|battery|=|c=battery|e=d|s=m
+va_battery|battery|=|c=battery|e=d|s=m
+[sensor wkcz]
+humidity_value|humidity|=|c=humidity|s=m
+temp_current|temperature|=|c=temperature|s=m
+cur_current|current|=|c=current|x|s=m|g=A
+cur_power|power|=|c=power|x|s=m
+cur_voltage|voltage|=|c=voltage|x|s=m|g=V
+[sensor wnykq]
+va_temperature|temperature|=|c=temperature|s=m
+va_humidity|humidity|=|c=humidity|s=m
+cur_current|current|=|c=current|e=d|x|s=m|g=A
+cur_power|power|=|c=power|e=d|x|s=m
+cur_voltage|voltage|=|c=voltage|e=d|x|s=m|g=V
+[sensor wsdcg]
+va_temperature|temperature|=|c=temperature|s=m
+temp_current|temperature|=|c=temperature|s=m
+va_humidity|humidity|=|c=humidity|s=m
+humidity_value|humidity|=|c=humidity|s=m
+bright_value|illuminance|=|c=illuminance|s=m
+battery_percentage|battery|=|c=battery|e=d|s=m|u=%
+battery|=|=|c=battery|e=d|s=m|u=%
+battery_state|=|=|e=d
+battery_value|battery|=|c=battery|e=d|s=m
+va_battery|battery|=|c=battery|e=d|s=m
+[sensor xnyjcn]
+current_soc|battery_soc|Battery SOC|c=battery|e=d|s=m
+pv_power_total|total_pv_power|Total PV power|c=power|s=m
+pv_power_channel_1|pv_channel_power|PV channel 1 power|c=power|s=m
+pv_power_channel_2|pv_channel_power|PV channel 2 power|c=power|s=m
+battery_power|=|=|c=power|s=m
+inverter_output_power|=|=|c=power|s=m
+cumulative_energy_generated_pv|lifetime_pv_energy|Lifetime PV energy|c=energy|s=i
+cumulative_energy_output_inv|lifetime_inverter_output_energy|=|c=energy|s=i
+cumulative_energy_discharged|lifetime_battery_discharge_energy|=|c=energy|s=i
+cumulative_energy_charged|lifetime_battery_charge_energy|=|c=energy|s=i
+cuml_e_export_offgrid1|lifetime_offgrid_port_energy|Lifetime off-grid port energy|c=energy|s=i
+[sensor ylcg]
+pressure_value|||c=pressure|s=m
+battery_percentage|battery|=|c=battery|e=d|s=m|u=%
+battery|=|=|c=battery|e=d|s=m|u=%
+battery_state|=|=|e=d
+battery_value|battery|=|c=battery|e=d|s=m
+va_battery|battery|=|c=battery|e=d|s=m
+[sensor ywbj]
+smoke_sensor_value|smoke_amount|=|e=d|s=m
+battery_percentage|battery|=|c=battery|e=d|s=m|u=%
+battery|=|=|c=battery|e=d|s=m|u=%
+battery_state|=|=|e=d
+battery_value|battery|=|c=battery|e=d|s=m
+va_battery|battery|=|c=battery|e=d|s=m
+[sensor ywcgq]
+liquid_state|=|=
+liquid_depth|depth|=|c=distance|s=m
+liquid_level_percent|liquid_level|=|s=m
+[sensor zndb]
+forward_energy_total|total_energy|=|c=energy|s=i
+reverse_energy_total|total_production|=|c=energy|s=i
+power_total|total_power|=|c=power|s=m
+total_powerpower|total_power|=|c=power|d=total_power|s=m
+supply_frequency|=|=|c=frequency|e=d|s=m
+phase_aelectriccurrent|phase_a_current|Phase A current|c=current|d=phase_a|s=m|w=current
+phase_apower|phase_a_power|Phase A power|c=power|d=phase_a|s=m|w=power
+phase_avoltage|phase_a_voltage|Phase A voltage|c=voltage|d=phase_a|s=m|w=voltage
+phase_belectriccurrent|phase_b_current|Phase B current|c=current|d=phase_b|s=m|w=current
+phase_bpower|phase_b_power|Phase B power|c=power|d=phase_b|s=m|w=power
+phase_bvoltage|phase_b_voltage|Phase B voltage|c=voltage|d=phase_b|s=m|w=voltage
+phase_celectriccurrent|phase_c_current|Phase C current|c=current|d=phase_c|s=m|w=current
+phase_cpower|phase_c_power|Phase C power|c=power|d=phase_c|s=m|w=power
+phase_cvoltage|phase_c_voltage|Phase C voltage|c=voltage|d=phase_c|s=m|w=voltage
+[sensor znnbq]
+reverse_energy_total|total_energy|=|c=energy|s=i
+power_total|power|=|c=power|s=m|u=W|g=W|p=0
+temp_current|temperature|=|c=temperature|s=m
+[sensor znrb]
+compressor_strength|=|=|s=m
+temp_around|outside_temperature|=|c=temperature|s=m
+temp_coiler|coil_temperature|=|c=temperature|s=m
+temp_current|temperature|=|c=temperature|s=m
+temp_effluent|flow_temperature|=|c=temperature|s=m
+temp_venting|heat_exchanger_temperature|=|c=temperature|s=m
+[sensor zwjcy]
+temp_current|temperature|=|c=temperature|s=m
+humidity|=|=|c=humidity|s=m
+battery_percentage|battery|=|c=battery|e=d|s=m|u=%
+battery|=|=|c=battery|e=d|s=m|u=%
+battery_state|=|=|e=d
+battery_value|battery|=|c=battery|e=d|s=m
+va_battery|battery|=|c=battery|e=d|s=m
+[switch bh]
+start|=|=
+warm|heat_preservation|=|e=c
+[switch bzyd]
+switch
+child_lock|=|=|e=c|i=mdi:account-lock
+switch_music|music|=|e=c|i=mdi:music
+snooze|=|=|e=c|i=mdi:alarm-snooze
+[switch cjkg]
+switch_1|indexed_switch|Switch 1
+switch_2|indexed_switch|Switch 2
+switch_3|indexed_switch|Switch 3
+switch_4|indexed_switch|Switch 4
+[switch cl]
+control_back|reverse|=|e=c
+opposite|reverse|=|e=c
+[switch cn]
+disinfection|=|=
+water|=|=
+[switch cs]
+anion|ionizer|=|e=c|i=mdi:atom
+child_lock|=|=|e=c|i=mdi:account-lock
+filter_reset|=|=|e=c|i=mdi:filter
+[switch cwjwq qccdz szjqr zndb znjxs]
+switch|=|=
+[switch cwwsq]
+slow_feed|=|=|e=c
+[switch cwysj]
+filter_reset|=|=|e=c
+pump_reset|water_pump_reset|=|e=c
+switch|power|=
+water_reset|reset_of_water_usage_days|=|e=c
+uv|uv_sterilization|UV sterilization|e=c
+[switch dj]
+switch|plug|=
+[switch dlq]
+child_lock|=|=|e=c
+switch|=|=
+[switch dr]
+switch||Power|c=switch|i=mdi:power
+switch_1||Side A Power|c=switch|i=mdi:alpha-a
+switch_2||Side B Power|c=switch|i=mdi:alpha-b
+preheat||Preheat|c=switch|i=mdi:radiator
+preheat_1||Side A Preheat|c=switch|i=mdi:radiator
+preheat_2||Side B Preheat|c=switch|i=mdi:radiator
+[switch fs]
+anion|=|=|e=c
+humidifier|humidification|=|e=c
+oxygen|oxygen_bar|=|e=c
+fan_cool|natural_wind|=|e=c
+fan_beep|sound|=|e=c
+child_lock|=|=|e=c
+[switch fsd]
+fan_beep|sound|=|e=c
+[switch ggq]
+switch_1|indexed_switch|Switch 1
+switch_2|indexed_switch|Switch 2
+switch_3|indexed_switch|Switch 3
+switch_4|indexed_switch|Switch 4
+switch_5|indexed_switch|Switch 5
+switch_6|indexed_switch|Switch 6
+switch_7|indexed_switch|Switch 7
+switch_8|indexed_switch|Switch 8
+[switch hxd]
+switch_1|radio|=
+switch_2|indexed_alarm|Alarm 1|e=c
+switch_3|indexed_alarm|Alarm 2|e=c
+switch_4|indexed_alarm|Alarm 3|e=c
+switch_5|indexed_alarm|Alarm 4|e=c
+switch_6|sleep_aid|=
+[switch jsq]
+switch_sound|voice|=|e=c
+sleep|=|=|e=c
+sterilization|=|=|e=c
+[switch kg]
+child_lock|=|=|e=c
+switch_1|indexed_switch|Switch 1|c=outlet
+switch_2|indexed_switch|Switch 2|c=outlet
+switch_3|indexed_switch|Switch 3|c=outlet
+switch_4|indexed_switch|Switch 4|c=outlet
+switch_5|indexed_switch|Switch 5|c=outlet
+switch_6|indexed_switch|Switch 6|c=outlet
+switch_7|indexed_switch|Switch 7|c=outlet
+switch_8|indexed_switch|Switch 8|c=outlet
+switch_usb1|indexed_usb|USB 1
+switch_usb2|indexed_usb|USB 2
+switch_usb3|indexed_usb|USB 3
+switch_usb4|indexed_usb|USB 4
+switch_usb5|indexed_usb|USB 5
+switch_usb6|indexed_usb|USB 6
+switch|=|=|c=outlet
+[switch kj]
+anion|ionizer|=|e=c
+filter_reset|filter_cartridge_reset|=|e=c
+lock|child_lock|=|e=c
+switch|power|=
+wet|humidification|=|e=c
+uv|uv_sterilization|UV sterilization|e=c
+[switch kt qn]
+anion|ionizer|=|e=c
+lock|child_lock|=|e=c
+[switch ks]
+anion|ionizer|=
+[switch mal]
+switch_alarm_sound|arm_beep|=|e=c
+switch_alarm_light|siren|=|e=c
+[switch msp]
+auto_clean|=|=|e=c
+[switch mzj]
+switch|=|=|e=c
+start|=|=|e=c
+[switch cz pc]
+child_lock|=|=|e=c
+switch_1|indexed_socket|Socket 1|c=outlet
+switch_2|indexed_socket|Socket 2|c=outlet
+switch_3|indexed_socket|Socket 3|c=outlet
+switch_4|indexed_socket|Socket 4|c=outlet
+switch_5|indexed_socket|Socket 5|c=outlet
+switch_6|indexed_socket|Socket 6|c=outlet
+switch_usb1|indexed_usb|USB 1
+switch_usb2|indexed_usb|USB 2
+switch_usb3|indexed_usb|USB 3
+switch_usb4|indexed_usb|USB 4
+switch_usb5|indexed_usb|USB 5
+switch_usb6|indexed_usb|USB 6
+switch|socket|=|c=outlet
+[switch qjdcz]
+switch_1|switch|=
+[switch qxj wsdcg]
+switch|=|=|c=outlet
+[switch sd]
+switch_disturb|do_not_disturb|=|e=c
+voice_switch|mute_voice|=|e=c
+[switch sgbj wg2 ywbj]
+muffling|mute|=|e=c
+[switch sjz]
+child_lock|=|=|e=c
+[switch dghsxj sp]
+wireless_batterylock|battery_lock|=|e=c
+cry_detection_switch|cry_detection|=|e=c
+decibel_switch|sound_detection|=|e=c
+record_switch|video_recording|=|e=c
+motion_record|motion_recording|=|e=c
+basic_private|privacy_mode|=|e=c
+basic_flip|flip|=|e=c
+basic_osd|time_watermark|=|e=c
+basic_wdr|wide_dynamic_range|=|e=c
+motion_tracking|=|=|e=c
+motion_switch|motion_alarm|=|e=c
+motion_area_switch|motion_detection_zone|Use motion detection zone|e=c
+ipc_auto_siren|auto_siren|Auto-trigger siren|e=c
+[switch sz]
+switch|power|=
+pump|=|=
+[switch tdq]
+switch_1|indexed_switch|Switch 1|c=outlet
+switch_2|indexed_switch|Switch 2|c=outlet
+switch_3|indexed_switch|Switch 3|c=outlet
+switch_4|indexed_switch|Switch 4|c=outlet
+switch_5|indexed_switch|Switch 5|c=outlet
+switch_6|indexed_switch|Switch 6|c=outlet
+child_lock|=|=|e=c
+[switch tyndj]
+switch_save_energy|energy_saving|=|e=c
+[switch wk]
+child_lock|=|=|e=c
+frost|frost_protection|=|e=c
+[switch wkcz]
+switch_1|indexed_switch|Switch 1|c=outlet
+switch_2|indexed_switch|Switch 2|c=outlet
+[switch wkf]
+child_lock|=|=|e=c
+window_check|open_window_detection|=|e=c
+[switch wnykq]
+switch
+[switch xdd]
+do_not_disturb|=|=|e=c
+[switch xnyjcn]
+feedin_power_limit_enable|output_power_limit|=|e=c
+[switch xxj]
+switch|power|=
+switch_spray|spray|=
+switch_voice|voice|=|e=c
+[switch znrb]
+child_lock|=|=|e=c|i=mdi:account-lock
+switch|=|=
+[vacuum sd]
+
+[event sp]
+alarm_message|doorbell_message|=|c=doorbell|w=string
+doorbell_pic|doorbell_picture|=|c=doorbell|w=raw
+[event wxkg]
+switch_mode1|numbered_button|Button 1|c=button|w=enum
+switch_mode2|numbered_button|Button 2|c=button|w=enum
+switch_mode3|numbered_button|Button 3|c=button|w=enum
+switch_mode4|numbered_button|Button 4|c=button|w=enum
+switch_mode5|numbered_button|Button 5|c=button|w=enum
+switch_mode6|numbered_button|Button 6|c=button|w=enum
+switch_mode7|numbered_button|Button 7|c=button|w=enum
+switch_mode8|numbered_button|Button 8|c=button|w=enum
+switch_mode9|numbered_button|Button 9|c=button|w=enum
+[button hxd]
+switch_usb6|snooze|=
+[button msp]
+factory_reset|=|=|e=d|x
+manual_clean|=|=|e=c
+[button sd]
+reset_duster_cloth|=|=|e=c
+reset_edge_brush|=|=|e=c
+reset_filter|=|=|e=c
+reset_map|=|=|e=c
+reset_roll_brush|=|=|e=c
+[button sp]
+device_restart||Restart|c=restart|e=c
+[units battery]
+%|% RH|pct|percent
+[units carbon_dioxide]
+ppm
+ppb
+[units carbon_monoxide]
+ppm
+ppb
+[units conductivity]
+μS/cm|us
+[units current]
+A|a|ampere
+mA|ma|milliampere
+[units energy]
+Wh|watthour|wh
+kWh|kW.h|kW·h|kilowatt-hour|kwh
+[units humidity]
+%|% RH|pct|percent
+[units illuminance]
+lx|lux
+[units ph]
+|ph
+[units pm1]
+μg/m³|ug/m3|ug/m³|µg/m3|μg/m3
+mg/m³|mg/m3
+[units pm10]
+μg/m³|ug/m3|ug/m³|µg/m3|μg/m3
+mg/m³|mg/m3
+[units pm25]
+μg/m³|ug/m3|ug/m³|µg/m3|μg/m3
+mg/m³|mg/m3
+[units power]
+W|watt
+kW|kilowatt
+[units precipitation_intensity]
+mm/h|mm
+[units pressure]
+bar
+mbar|millibar
+hPa|hectopascal|hpa
+inHg|inhg
+psi
+Pa
+[units temperature]
+°C|c|celsius|°c|℃
+°F|f|fahrenheit|°f|℉
+[units volatile_organic_compounds]
+μg/m³|ug/m3|ug/m³|µg/m3|μg/m3
+mg/m³|mg/m3
+[units voltage]
+V|volt
+mV|millivolt|mv

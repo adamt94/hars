@@ -39,6 +39,8 @@ struct Seen {
 
 #[derive(Default)]
 struct Cloud {
+    /// What it answers with: `cloud.json`, unless set.
+    data: std::sync::OnceLock<Value>,
     // A scan result can arrive after the user has deleted the entry.
     scan_started: tokio::sync::Notify,
     release_scan: tokio::sync::Notify,
@@ -105,7 +107,7 @@ impl Cloud {
         {
             return v;
         }
-        let cloud = vector("cloud");
+        let cloud = self.data.get_or_init(|| vector("cloud"));
         let devices: Vec<String> = cloud["devices"]
             .as_array()
             .unwrap()
@@ -319,9 +321,13 @@ fn start(base: &str, expired: bool) -> Running {
 }
 
 fn start_on(hass: Hass, base: &str, expired: bool) -> Running {
+    let registry = Registry::in_memory(&hass, Default::default());
+    start_with(hass, registry, base, expired)
+}
+
+fn start_with(hass: Hass, registry: Arc<Registry>, base: &str, expired: bool) -> Running {
     let entry = entry(&hass, expired);
     let store = ConfigEntries::in_memory(&hass, vec![entry.clone()]);
-    let registry = Registry::in_memory(&hass, Default::default());
     let components = Components::new(&hass, registry.clone(), crate::light::Profiles::default());
     let endpoints = crate::Endpoints {
         tuya: Some(base.to_owned()),
@@ -666,32 +672,6 @@ async fn the_same_command_is_sent_once_unless_it_failed() {
     assert_eq!(posts, 2);
 }
 
-#[test]
-fn temperature_units_are_normalised() {
-    let d = Dev::default();
-    assert_eq!(temperature_unit(&d, Some("℃")), Some("°C"));
-    assert_eq!(temperature_unit(&d, Some("F")), Some("°F"));
-    assert_eq!(temperature_unit(&d, Some("")), None);
-    let mut d = Dev::default();
-    d.status.insert("temp_unit_convert".into(), json!("f"));
-    assert_eq!(temperature_unit(&d, None), Some("°F"));
-    assert!((convert_temp(68.0, "°F", "°C") - 20.0).abs() < 1e-9);
-}
-
-#[test]
-fn values_are_scaled_back_as_python_rounds() {
-    let spec = |scale: i64| Spec {
-        kind: "Integer".into(),
-        values: json!({"scale": scale}),
-        report_type: None,
-    };
-    // `round(value * 10**scale)`: halves go to the even neighbour.
-    assert_eq!(spec(0).unscaled(2.5), 2);
-    assert_eq!(spec(0).unscaled(3.5), 4);
-    assert_eq!(spec(1).unscaled(0.25), 2);
-    assert_eq!(spec(1).unscaled(2.0), 20);
-}
-
 #[tokio::test]
 async fn a_mode_out_of_range_is_not_sent() {
     let (base, cloud) = cloud().await;
@@ -813,34 +793,6 @@ async fn a_cancelled_call_still_keeps_the_refreshed_token() {
     assert_eq!(api.token().refresh_token, "refresh2");
 }
 
-#[test]
-fn a_push_writes_only_what_it_reported() {
-    let mut devices = HashMap::new();
-    devices.insert("d".to_owned(), Dev::default());
-    let msg = json!({"protocol": 4, "data": {"devId": "d",
-        "status": [{"code": "humidity_indoor", "value": 50}]}});
-    let (id, updated) = on_message(&mut devices, &msg).unwrap();
-    assert_eq!(id, "d");
-    let updated = updated.unwrap();
-    assert_eq!(updated, vec!["humidity_indoor".to_owned()]);
-    let switch = desc("switch", "child_lock", Kind::Switch { code: "child_lock" });
-    let sensor = desc(
-        "sensor",
-        "humidity",
-        Kind::Sensor {
-            code: "humidity_indoor",
-        },
-    );
-    let fan = desc("fan", "switch", Kind::Fan { switch: "switch" });
-    assert!(switch.skips(&updated));
-    assert!(!sensor.skips(&updated));
-    // `TuyaEntity._process_device_update`: always written.
-    assert!(!fan.skips(&updated));
-    // Online and offline carry no codes: everything is written.
-    let msg = json!({"protocol": 20, "data": {"bizCode": "offline", "bizData": {"devId": "d"}}});
-    assert_eq!(on_message(&mut devices, &msg), Some(("d".to_owned(), None)));
-}
-
 #[tokio::test]
 async fn a_cancelled_call_still_sends_its_command() {
     let (base, cloud) = cloud().await;
@@ -890,7 +842,7 @@ async fn a_cancelled_call_still_sends_its_command() {
 
 #[test]
 fn strings_are_shown_as_python_shows_them() {
-    let list = |v: &[&str]| py_list(&v.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>());
+    let list = |v: &[&str]| py_list(&v.iter().map(|s| (*s).into()).collect::<Vec<_>>());
     assert_eq!(list(&["auto", "sleep"]), "['auto', 'sleep']");
     assert_eq!(list(&["kid's mode"]), r#"["kid's mode"]"#);
     assert_eq!(list(&[r#"a'b"c"#]), r#"['a\'b"c']"#);
@@ -1230,4 +1182,230 @@ async fn read_only_registry_keeps_shared_devices_on_the_first_account() {
     assert!(task.is_finished());
     task.await.unwrap();
     assert_eq!(states(&first.hass), vector("setup")["states"]);
+}
+
+/// `devices.json`, or the file of all of HA's test devices that
+/// `scripts/vectors/tuya_devices.py --all` wrote.
+fn devices() -> Value {
+    match std::env::var("HARS_TUYA_DEVICES") {
+        Ok(path) => serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap(),
+        Err(_) => serde_json::from_str(include_str!("vectors/devices.json")).unwrap(),
+    }
+}
+
+/// Every state, with the time of a press or an event as the vectors have it.
+fn timeless(hass: &Hass) -> Value {
+    let mut out = states(hass);
+    for (id, state) in out.as_object_mut().unwrap() {
+        let timed = id.starts_with("button.") || id.starts_with("event.");
+        if timed && state["state"].as_str().unwrap().starts_with("20") {
+            state["state"] = json!("<time>");
+        }
+    }
+    out
+}
+
+/// Panics with what differs, item by item.
+fn same(what: &str, got: &Value, want: &Value) {
+    let mut all = Vec::new();
+    fn walk(at: String, got: &Value, want: &Value, all: &mut Vec<String>) {
+        match (got, want) {
+            (Value::Object(g), Value::Object(w)) => {
+                let keys: std::collections::BTreeSet<&String> = g.keys().chain(w.keys()).collect();
+                for k in keys {
+                    match (g.get(k), w.get(k)) {
+                        (Some(g), Some(w)) => walk(format!("{at}/{k}"), g, w, all),
+                        (g, w) => all.push(format!("{at}/{k}: {g:?} against {w:?}")),
+                    }
+                }
+            }
+            _ if got != want => all.push(format!("{at}: {got} against {want}")),
+            _ => {}
+        }
+    }
+    walk(String::new(), got, want, &mut all);
+    let (n, first) = (all.len(), all.iter().take(60).cloned().collect::<Vec<_>>());
+    assert!(
+        all.is_empty(),
+        "{what}: {n} differences\n{}",
+        first.join("\n")
+    );
+}
+
+/// An object, with the entries of another over its own.
+fn over(base: &Value, changed: &Value) -> Value {
+    let mut out = base.as_object().unwrap().clone();
+    out.extend(changed.as_object().unwrap().clone());
+    Value::Object(out)
+}
+
+/// The registry's rows by unique id, with the fields the vectors keep.
+fn rows(registry: &Registry, want: &Value) -> Value {
+    let fields = want.as_object().unwrap().values().next().unwrap();
+    let fields = fields.as_object().unwrap();
+    let rows = serde_json::to_value(&registry.snapshot().entities).unwrap();
+    let rows = rows.as_array().unwrap().iter().map(|row| {
+        let domain = row["entity_id"]
+            .as_str()
+            .unwrap()
+            .split('.')
+            .next()
+            .unwrap();
+        let id = format!("{domain} {}", row["unique_id"].as_str().unwrap());
+        let kept = fields.keys().map(|k| (k.clone(), row[k].clone()));
+        (id, Value::Object(kept.collect()))
+    });
+    Value::Object(rows.collect())
+}
+
+fn check_setup(r: &Running, want: [Value; 3]) {
+    let [entities, devices, states] = want;
+    same("entities", &rows(&r.registry, &entities), &entities);
+    let got = serde_json::to_value(&r.registry.snapshot().devices).unwrap();
+    let mut got: Map<String, Value> = got
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| {
+            let kept =
+                ["manufacturer", "model", "model_id", "name"].map(|k| (k.to_owned(), d[k].clone()));
+            let id = d["identifiers"][0][1].as_str().unwrap().to_owned();
+            (id, Value::Object(kept.into_iter().collect()))
+        })
+        .collect();
+    // HA has entities for these that hars has not.
+    got.retain(|id, d| {
+        devices.get(id).is_some() || !d["model"].as_str().unwrap().ends_with(" (unsupported)")
+    });
+    same("devices", &got.into(), &devices);
+    same("states", &timeless(&r.hass), &states);
+}
+
+#[tokio::test]
+async fn devices_match_ha() {
+    let want = devices();
+    let (base, cloud) = cloud().await;
+    cloud.data.set(want["cloud"].clone()).unwrap();
+    let (tx, rx) = tokio::sync::mpsc::channel(8);
+    let (url, mut topics) = broker(rx).await;
+    *cloud.broker.lock() = url;
+    let clock = ha_core::SimulatedClock::new("2026-06-01T00:00:00Z".parse().unwrap());
+    let r = start_on(Hass::with_clock(clock.clock()), &base, false);
+    until("loaded", || entry_state(&r) == Some(EntryState::Loaded)).await;
+    let metric = &want["metric"];
+    check_setup(
+        &r,
+        ["entities", "devices", "states"].map(|k| metric[k].clone()),
+    );
+
+    let pushed = over(&metric["states"], &want["pushed"]);
+    topics.recv().await.unwrap();
+    for message in want["pushes"].as_array().unwrap() {
+        tx.send(Some(message.clone())).await.unwrap();
+    }
+    for _ in 0..200 {
+        if timeless(&r.hass) == pushed {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    same("pushed", &timeless(&r.hass), &pushed);
+
+    let mut got = Map::new();
+    let mut expected = Map::new();
+    let mut recent = Vec::new();
+    for step in want["services"].as_array().unwrap() {
+        let call = &step["call"];
+        let (domain, service) = (call[0].as_str().unwrap(), call[1].as_str().unwrap());
+        cloud.take();
+        // The SDK's filter lets the same command through after 10 s.
+        let command = step["sent"].to_string();
+        if recent.contains(&command) {
+            tokio::time::pause();
+            tokio::time::advance(Duration::from_secs(11)).await;
+            tokio::time::resume();
+            recent.clear();
+        }
+        recent.push(command);
+        let data = call[2].as_object().cloned().unwrap();
+        let result = r
+            .hass
+            .call_service(domain, service, data, None, false, None)
+            .await;
+        let sent = cloud
+            .take()
+            .into_iter()
+            .filter(|s| s.path.ends_with("/commands"));
+        let sent: Vec<Value> = sent.map(|s| s.body.unwrap()["commands"].clone()).collect();
+        let error = result.err().map(|e| e.to_string());
+        got.insert(call.to_string(), json!({"sent": sent, "error": error}));
+        let error = step["error"].get("message");
+        expected.insert(
+            call.to_string(),
+            json!({"sent": step["sent"], "error": error}),
+        );
+    }
+    same("services", &got.into(), &expected.into());
+}
+
+#[tokio::test]
+async fn devices_match_ha_in_fahrenheit() {
+    let want = devices();
+    let (base, cloud) = cloud().await;
+    cloud.data.set(want["cloud"].clone()).unwrap();
+    let hass = Hass::new();
+    let mut config = (*hass.config()).clone();
+    config.unit_system_v2 = "us_customary".into();
+    hass.set_config(config);
+    let r = start_on(hass, &base, false);
+    until("loaded", || entry_state(&r) == Some(EntryState::Loaded)).await;
+    let (metric, us) = (&want["metric"], &want["us_customary"]);
+    check_setup(
+        &r,
+        ["entities", "devices", "states"].map(|k| over(&metric[k], &us[k])),
+    );
+}
+
+/// The next start: what the user chose for an entity is kept, and a device
+/// that left the account goes (`cleanup_device_registry`).
+#[tokio::test]
+async fn a_restart_keeps_the_users_choices_and_drops_gone_devices() {
+    let mut account = devices()["cloud"].clone();
+    let (base, cloud) = cloud().await;
+    cloud.data.set(account.clone()).unwrap();
+    let r = loaded(&base, &cloud).await;
+    let options = json!({"sensor": {"unit_of_measurement": "°F"}});
+    let choices = EntityPatch {
+        options: Some(options),
+        device_class: Some(Some("door".into())),
+        ..Default::default()
+    };
+    r.registry.update_entity("sensor.aqi_temperature", choices);
+    let rows = (*r.registry.snapshot()).clone();
+    let was = states(&r.hass)["sensor.aqi_temperature"].clone();
+    drop(r);
+
+    let devices = account["devices"].as_array_mut().unwrap();
+    let kept = devices.len() - 1;
+    devices.retain(|d| d["name"] != "Smogo");
+    assert_eq!(devices.len(), kept);
+    let (base, cloud) = self::cloud().await;
+    cloud.data.set(account).unwrap();
+    let hass = Hass::new();
+    let registry = Registry::in_memory(&hass, rows);
+    let r = start_with(hass, registry, &base, false);
+    until("loaded", || entry_state(&r) == Some(EntryState::Loaded)).await;
+    let celsius: f64 = was["state"].as_str().unwrap().parse().unwrap();
+    let now = states(&r.hass)["sensor.aqi_temperature"].clone();
+    let fahrenheit: f64 = now["state"].as_str().unwrap().parse().unwrap();
+    assert!((fahrenheit - (celsius * 1.8 + 32.0)).abs() < 1e-9);
+    assert_eq!(now["attributes"]["unit_of_measurement"], "°F");
+    assert_eq!(now["attributes"]["device_class"], "door");
+    let rows = r.registry.snapshot();
+    assert_eq!(rows.devices.len(), kept);
+    assert!(
+        rows.devices
+            .iter()
+            .all(|d| d.name.as_deref() != Some("Smogo"))
+    );
 }

@@ -1397,3 +1397,24 @@ With both devices polling every five seconds as in HA, the connected
 run also exceeded the fresh-install limit of one wakeup per second.
 The same two plugs switched off through the service API, reported off
 across a server restart and switched back on.
+
+### Every Tuya category, 2026-12-28
+
+HA's 902 entity descriptions are one 35 KB text in the binary, read only while
+a Tuya entry is set up. After set-up a running device keeps its last values and
+what its entities read; its specifications are dropped. Still one task and one
+MQTT connection for an entry, and no polling. A push wakes only its device's
+entities.
+
+Cross-compiled x86-64 musl release with packed relocations: 15,028,584 bytes on
+`57feb2fb`, 15,174,312 with this change (+145,728).
+
+macOS aarch64 release build, 25 s after start and again after 60 s idle, with
+`tuya.py --serve` and the 61 devices of `devices.json` (253 enabled entities).
+`ps` counts CPU in hundredths of a second. This isn't the `scripts/perf.sh`
+gate, which CI runs.
+
+| entry | RSS | CPU used in the 60 s |
+|---|---|---|
+| none | 5.8, then 4.9 MiB | 0.00 s |
+| Tuya, 61 devices | 7.0, then 6.5 MiB | 0.00 s |

@@ -15,6 +15,8 @@
 //! US-customary install (`hue/vectors/us_customary.json`,
 //! `hue/vectors/imported/` and `switchbot_cloud/vectors/us_customary.json`).
 
+pub(crate) mod units;
+
 use ha_core::Hass;
 use ha_registry::Entity;
 use serde_json::{Map, Value, json};
