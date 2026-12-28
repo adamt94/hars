@@ -370,7 +370,7 @@ fn error(
                 e["translation_placeholders"]
             ])
         }
-        // A button's: the library's own.
+        // Buttons and fan percentage changes pass through the library error.
         "DeviceError" | "KasaException" => json!("DeviceError"),
         kind => json!(kind),
     });
@@ -434,7 +434,7 @@ macro_rules! devices {
 }
 
 devices! {
-    plug strip wall dimmer bulb light_strip klap_plug
+    ks240 plug strip wall dimmer bulb light_strip klap_plug
     tapo_plug tapo_strip tapo_dimmer tapo_bulb tapo_light_strip
     off_bulb unnamed_strip unnamed_plug early_meter old_meter plain_strip
 }
@@ -515,6 +515,7 @@ async fn a_wall_switch_with_parts_is_one_device() {
     let device = &rows.devices[0];
     assert_eq!(device.name.as_deref(), Some("Hall"));
     assert_eq!(device.identifiers.len(), 3);
+    assert_eq!(bench.state("fan.hall_fan"), None); // No speed reported.
     let light = "light.hall_lamp";
     assert_eq!(bench.state(light).as_deref(), Some("on"));
     let restart = |id: &str| {
@@ -1727,4 +1728,87 @@ async fn an_explicit_login_repairs_an_aes_entry_after_a_klap_upgrade() {
     entry.task.abort();
     server.off();
     old.off();
+}
+
+#[tokio::test(start_paused = true)]
+async fn ks240_fan_loss_and_recovery_do_not_affect_the_light() {
+    let v = vectors(include_str!("vectors/ks240.json"));
+    let bench = bench();
+    let fake = Fake::new(&v["replies"]);
+    let hub = bench
+        .start(&fake, v["entry"]["unique_id"].as_str().unwrap())
+        .await
+        .unwrap();
+    let before = bench.states();
+    let mut replies = v["replies"].clone();
+    let fan = &mut replies["get_child_device_list"]["child_device_list"][0];
+    fan.as_object_mut().unwrap().remove("fan_speed_level");
+    fake.change(&replies, false);
+    assert_eq!(hub.refresh(false).await, Refreshed::Ok);
+    assert_eq!(bench.state("fan.hall_fan").as_deref(), Some("unavailable"));
+    assert_eq!(bench.states()["light.hall_lamp"], before["light.hall_lamp"]);
+    fake.change(&v["replies"], false);
+    assert_eq!(hub.refresh(false).await, Refreshed::Ok);
+    assert_eq!(bench.states(), before);
+    hub.stop();
+    assert!(bench.states().is_empty());
+    let call = json!(["fan","turn_off",{"entity_id":"fan.hall_fan"}]);
+    let _ = bench.call(&call).await;
+    assert!(fake.log.lock().is_empty());
+}
+
+#[tokio::test]
+async fn a_plug_entry_registers_fan_services_without_a_fan() {
+    let v = device("plug");
+    let server = Server::start(&v).await;
+    let entry = Entry::start(&v, server.port, finder(&[]).await, |_| {});
+    entry.loaded().await;
+    assert!(
+        entry
+            .bench
+            .hass
+            .services()
+            .has_service("fan", "set_percentage")
+    );
+    assert!(
+        entry
+            .bench
+            .states()
+            .keys()
+            .all(|id| !id.starts_with("fan."))
+    );
+    entry.task.abort();
+    server.off();
+}
+
+#[tokio::test(start_paused = true)]
+async fn percentage_changes_wait_for_the_next_poll() {
+    let v = vectors(include_str!("vectors/ks240.json"));
+    let bench = bench();
+    let fake = Fake::new(&v["replies"]);
+    let hub = bench
+        .start(&fake, v["entry"]["unique_id"].as_str().unwrap())
+        .await
+        .unwrap();
+    for service in ["set_percentage", "increase_speed", "decrease_speed"] {
+        let mut data = json!({"entity_id":"fan.hall_fan"});
+        if service == "set_percentage" {
+            data["percentage"] = json!(75);
+        }
+        bench.call(&json!(["fan", service, data])).await.unwrap();
+        assert!(
+            tokio::time::timeout(Duration::from_millis(1), hub.refresh_soon.notified())
+                .await
+                .is_err()
+        );
+    }
+    assert_eq!(fake.log.lock().len(), 3);
+    bench
+        .call(&json!(["fan","turn_off",{"entity_id":"fan.hall_fan"}]))
+        .await
+        .unwrap();
+    tokio::time::timeout(Duration::from_millis(1), hub.refresh_soon.notified())
+        .await
+        .unwrap();
+    hub.stop();
 }

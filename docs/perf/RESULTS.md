@@ -1435,3 +1435,19 @@ the login against `crypto.json`. Both switches reported on after warm-up
 and passed the off, restart and on service check. The optional build
 remains over 15 MiB and the two polling devices exceeded the fresh-install
 limit of one wakeup per second.
+
+### Optional TP-Link KS240 fan, 2026-12-28
+
+On the Linux aarch64 guest, the release binary with `--features tplink`
+measured 17,724,792 bytes both at `b44867ea` and with fan support. The
+fan uses the switch's existing five-second refresh.
+
+| build and config | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
+|---|---|---|---|---|---|---|---|---|
+| tplink, KS240 | 16.90 MiB | 21 ms | 14.8 MiB | 13.3 MiB | 0.050 % | 1.13 | 5 | 15s warm-up, 60s quiet |
+
+The optional binary and connected run exceeded the default fresh-install
+limits of 15 MiB and one wakeup per second. A loopback KLAP stand-in
+served the replies in `ks240.json`. Both entities reported on after
+warm-up. Through the API the fan went from 50% to off, stayed off across
+a restart and reported 75% after a 51% request. The light stayed on.

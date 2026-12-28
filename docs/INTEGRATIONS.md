@@ -258,11 +258,15 @@ doesn't have it: build with
 `cargo build --release --locked -p ha-server --features tplink`, and keep the
 feature when you upgrade.
 
-hars runs plugs, power strips, wall switches, dimmers, bulbs and light strips,
+hars runs plugs, power strips, wall switches, fans, dimmers, bulbs and light strips,
 over the old Kasa protocol (TCP port 9999), KLAP or SMART AES (HTTP). Each gives the
 entities it has in Home Assistant 2026.6.1: `switch`, `light`, `sensor`
 (power, energy, voltage, current, signal), `binary_sensor`, `button`,
-`number` and `select`. A power strip's sockets are devices of their own.
+`number`, `select` and `fan`. A power strip's sockets are devices of their own.
+The KS240 has separate `fan` and `light` entities on one device. Turning
+the fan on without a speed selects full speed. Positive percentages round
+up to 25%, 50%, 75% or 100%. Zero turns the fan off. The device keeps
+the parent name even if Home Assistant named it after the fan or light.
 A device is asked every 5 seconds, a Kasa strip's sockets for their energy
 every minute. If a socket meter fails, the switches keep working. Home
 Assistant includes the last reading in the strip total. hars marks the
@@ -297,11 +301,10 @@ a KLAP device again with the new password and every waiting KLAP entry tries it.
 Not yet in hars:
 
 - AES and KLAP over HTTPS.
-- Cameras, hubs and their sensors, vacuums, chimes and thermostats, and the
-  fan half of the KS240.
+- Cameras, hubs and their sensors, vacuums, chimes and thermostats.
 - The built-in effects of light strips, and the `tplink.random_effect` and
   `tplink.sequence_effect` services. A bulb's own effects work.
-- The firmware version and update entities.
+- Firmware installation. Home Assistant 2026.6.1 has no TP-Link `update` platform.
 
 Imported entities of these stay in the registry and have no state.
 

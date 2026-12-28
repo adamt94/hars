@@ -505,8 +505,9 @@ ids, addresses, names and coordinates replaced with fake ones
       config flow, rediscovery at a new address, and import with HA's
       credential hashes, entity ids and devices.
 - [x] `tplink`: SMART AES over HTTP with v1 and v2 logins and import.
+- [x] `tplink`: KS240 four-speed fan and separate dimmer.
 - [ ] `tplink`: AES and KLAP over HTTPS; cameras, hubs and
-      their children, vacuums, chimes, thermostats, the KS240's fan; light
+      their children, vacuums, chimes, thermostats; light
       strips' built-in effects and the `tplink.*_effect` services; firmware
       entities; HA's re-authentication and reconfigure flows; discovery that
       offers new devices by itself. No physical device of these has been
