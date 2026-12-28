@@ -1,0 +1,10 @@
+{
+  "title": "Sonos",
+  "config": {
+    "step": {"confirm": {"title": "Sonos", "description": "Search for Sonos speakers on this network?"}},
+    "abort": {
+      "no_devices_found": "No Sonos speakers found.",
+      "single_instance_allowed": "Sonos is already configured."
+    }
+  }
+}

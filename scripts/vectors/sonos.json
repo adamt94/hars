@@ -1,0 +1,126 @@
+{
+  "ids": [
+    "RINCON_TEST",
+    "RINCON_TEST-bass",
+    "RINCON_TEST-battery",
+    "RINCON_TEST-cross_fade",
+    "RINCON_TEST-dialog_level",
+    "RINCON_TEST-loudness",
+    "RINCON_TEST-night_mode",
+    "RINCON_TEST-treble"
+  ],
+  "volume": 0.37,
+  "states": [
+    [
+      "STOPPED",
+      null,
+      "idle"
+    ],
+    [
+      "STOPPED",
+      "Example",
+      "paused"
+    ],
+    [
+      "PAUSED_PLAYBACK",
+      null,
+      "idle"
+    ],
+    [
+      "PAUSED_PLAYBACK",
+      "Example",
+      "paused"
+    ],
+    [
+      "PLAYING",
+      null,
+      "playing"
+    ],
+    [
+      "PLAYING",
+      "Example",
+      "playing"
+    ],
+    [
+      "TRANSITIONING",
+      null,
+      "playing"
+    ],
+    [
+      "TRANSITIONING",
+      "Example",
+      "playing"
+    ],
+    [
+      "NO_MEDIA_PRESENT",
+      null,
+      "idle"
+    ],
+    [
+      "NO_MEDIA_PRESENT",
+      "Example",
+      "idle"
+    ]
+  ],
+  "sources": {
+    "Sonos Amp": [
+      "Line-in",
+      "TV"
+    ],
+    "Sonos Beam": [
+      "TV"
+    ],
+    "Sonos Arc Ultra": [
+      "TV"
+    ],
+    "Sonos Move": [],
+    "Play:5": [
+      "Line-in"
+    ],
+    "Port": [
+      "Line-in"
+    ]
+  },
+  "tracks": [
+    [
+      "TV",
+      "paused",
+      "TV",
+      "TV",
+      null,
+      null
+    ],
+    [
+      "LINE_IN",
+      "paused",
+      "Line-in",
+      "Line-in",
+      null,
+      null
+    ],
+    [
+      "AIRPLAY",
+      "paused",
+      "Example",
+      "AirPlay",
+      1,
+      2
+    ],
+    [
+      "SPOTIFY_CONNECT",
+      "paused",
+      "Example",
+      "Spotify Connect",
+      1,
+      2
+    ],
+    [
+      "LIBRARY",
+      "paused",
+      "Example",
+      null,
+      1,
+      2
+    ]
+  ]
+}
