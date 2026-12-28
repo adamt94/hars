@@ -57,3 +57,86 @@ class SubscriptionTest(unittest.TestCase):
                 },
             )
             self.assertEqual((state, attrs["media_title"]), ("playing", "Track"))
+
+
+class TopologyTest(unittest.TestCase):
+    """Real SoCo group cache and XML parser, with no network access."""
+
+    def setUp(self):
+        from sonos_plugin import Host, Household
+
+        self.a, self.b = SoCo("192.0.2.21"), SoCo("192.0.2.22")
+        for room in (self.a, self.b):
+            room._household_id = "Sonos_test_group"
+        a = '<ZoneGroupMember UUID="RINCON_A" Location="http://192.0.2.21:1400/xml/device_description.xml" ZoneName="A"/>'
+        b = '<ZoneGroupMember UUID="RINCON_B" Location="http://192.0.2.22:1400/xml/device_description.xml" ZoneName="B"/>'
+        self.joined = f'<ZoneGroups><ZoneGroup Coordinator="RINCON_B" ID="b">{a}{b}</ZoneGroup></ZoneGroups>'
+        self.separate = f'<ZoneGroups><ZoneGroup Coordinator="RINCON_A" ID="a">{a}</ZoneGroup><ZoneGroup Coordinator="RINCON_B" ID="b">{b}</ZoneGroup></ZoneGroups>'
+        topology = self.a.zone_group_state
+        self.enterContext(patch.object(topology, "poll", return_value=None))
+        self.read = self.enterContext(
+            patch.object(self.a.zoneGroupTopology, "GetZoneGroupState")
+        )
+        self.other = self.enterContext(
+            patch.object(self.b.zoneGroupTopology, "GetZoneGroupState")
+        )
+        self.house = Household(Host(lambda: None), None, "entry")
+        self.house.events.drain()
+        topology.process_payload(self.joined, "event", self.a.ip_address)
+        self.house.rooms = {r.uid: r for r in (self.a, self.b)}
+        self.house.subscriptions = {self.a: [], self.b: []}
+        self.house.ids = {self.a.uid: "media_player.a", self.b.uid: "media_player.b"}
+        self.house.entities = {uid: (uid, "") for uid in self.house.rooms}
+        self.house.refresh = Mock()
+
+    def test_other_speakers_late_event_cannot_redirect_playback(self):
+        self.read.return_value = {"ZoneGroupState": self.joined}
+
+        def leave():
+            self.read.return_value = {"ZoneGroupState": self.separate}
+            self.house.events.schedule(self.a, "ZoneGroupTopology", self.separate)
+
+        with patch.object(self.a, "unjoin", side_effect=leave):
+            self.house.call({"unique_id": self.a.uid, "service": "unjoin", "data": {}})
+        self.assertEqual(self.a.group.coordinator, self.a)
+        self.house.events.schedule(self.b, "ZoneGroupTopology", self.joined)
+        self.house.update()
+        self.assertEqual(self.a.group.coordinator, self.b)
+        uri = "https://audio.invalid/item"
+        with (
+            patch.object(self.a, "play_uri") as local,
+            patch.object(self.b, "play_uri") as other,
+        ):
+            self.house.call(
+                {
+                    "unique_id": self.a.uid,
+                    "service": "play_media",
+                    "data": {"media_content_type": "music", "media_content_id": uri},
+                }
+            )
+            local.assert_called_once_with(uri)
+            other.assert_not_called()
+
+    def test_old_matching_snapshot_cannot_confirm_new_join(self):
+        self.read.return_value = self.other.return_value = {
+            "ZoneGroupState": self.separate
+        }
+        self.house.events.schedule(self.b, "ZoneGroupTopology", self.joined)
+
+        def timeout(predicate, timeout):
+            self.assertFalse(predicate())
+            return False
+
+        with (
+            patch.object(self.a, "join") as join,
+            patch.object(self.house.events.lock, "wait_for", side_effect=timeout),
+            self.assertRaises(TimeoutError),
+        ):
+            self.house.call(
+                {
+                    "unique_id": self.b.uid,
+                    "service": "join",
+                    "data": {"group_members": ["media_player.a"]},
+                }
+            )
+        join.assert_called_once_with(self.b)

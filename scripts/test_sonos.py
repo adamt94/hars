@@ -40,6 +40,9 @@ class Room:
         self.get_battery_info = Mock(return_value={"Level": 72})
         for service in plugin.SERVICES:
             setattr(self, service, Mock())
+        self.zoneGroupTopology.GetZoneGroupState.return_value = {
+            "ZoneGroupState": "current"
+        }
 
     def topology(self, *args):
         self.zone_group_state.processed_count += 1
@@ -137,10 +140,16 @@ class SonosTest(unittest.TestCase):
         # Deliver the NOTIFY only once the worker has started to wait.
         def notify(predicate, timeout):
             self.assertFalse(predicate())
+            for player in self.rooms:
+                player.zoneGroupTopology.GetZoneGroupState.return_value = {
+                    "ZoneGroupState": "notify"
+                }
             self.house.events.schedule(self.room, "ZoneGroupTopology", "notify")
             return predicate()
 
         def apply(payload, *args):
+            if payload == "current":
+                return
             self.assertEqual(payload, "notify")
             if leader is None:
                 for player in self.rooms:
@@ -150,7 +159,11 @@ class SonosTest(unittest.TestCase):
                     coordinator=leader, members=self.rooms
                 )
 
-        self.room.zone_group_state.process_payload.side_effect = apply
+        for player in self.rooms:
+            player.zoneGroupTopology.GetZoneGroupState.return_value = {
+                "ZoneGroupState": "current"
+            }
+            player.zone_group_state.process_payload.side_effect = apply
         return patch.object(self.house.events.lock, "wait_for", side_effect=notify)
 
     def test_groups_use_registry_ids_and_coordinator(self):
@@ -431,3 +444,24 @@ class SonosTest(unittest.TestCase):
         self.calls.clear()
         self.house.refresh(self.room, {})
         self.assertFalse(self.calls)
+
+    def test_large_household_fallback_and_local_volume(self):
+        error = ValueError()
+        error.error_code = "501"
+        self.room.zoneGroupTopology.GetZoneGroupState.side_effect = error
+        self.call("volume_set", volume_level=0.42)
+        self.assertEqual(self.room.volume, 42)
+        self.room.zoneGroupTopology.GetZoneGroupState.assert_not_called()
+        lease = Mock()
+
+        def subscribe(service, event_queue, **kwargs):
+            event_queue.put(NS(variables={"zone_group_state": "fresh"}))
+            return lease
+
+        self.host.subscribe = subscribe
+        self.call("media_play")
+        self.room.zone_group_state.process_payload.assert_called_once_with(
+            "fresh", "poll", self.room.ip_address
+        )
+        lease.unsubscribe.assert_called_once()
+        self.room.play.assert_called_once()

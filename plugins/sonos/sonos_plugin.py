@@ -60,7 +60,13 @@ class Events:
                 value = previous | value
             self.pending[room, kind] = value
 
-    def topology(self, deadline):
+    def discard_topology(self):
+        with self.lock:
+            key = (None, "ZoneGroupTopology")
+            if key in self.pending:
+                self.pending[key] = None
+
+    def wait_topology(self, deadline):
         key = (None, "ZoneGroupTopology")
         with self.lock:
             remaining = deadline - time.monotonic()
@@ -68,9 +74,7 @@ class Events:
                 lambda: self.pending.get(key) is not None, remaining
             ):
                 raise TimeoutError("Sonos did not confirm group change")
-            snapshot = self.pending[key]
             self.pending[key] = None
-            return snapshot
 
     def drain(self):
         with self.lock:
@@ -86,7 +90,6 @@ class Household:
         self.events = Events(host.inbox)
         self.household_id = None
         self.transport = {}
-        self.uncertain = False
         self.rooms = {}
         self.entities = {}
         self.ids = {}
@@ -282,19 +285,44 @@ class Household:
         if sender in self.subscriptions and payload:
             sender.zone_group_state.process_payload(payload, "event", sender.ip_address)
 
+    def sync_group(self, room):
+        # Notifications from different players have no shared sequence number.
+        # SoCo skips its own poll while subscribed. Never use a cached leader
+        # to route a command or decide whether a group change has completed.
+        service = room.zoneGroupTopology
+        try:
+            xml = service.GetZoneGroupState()["ZoneGroupState"]
+        except DEVICE_ERRORS as exc:
+            if getattr(exc, "error_code", None) != "501":
+                raise
+            # Large households can exceed the SOAP response limit. Request
+            # an initial snapshot on a separate, short-lived subscription.
+            events = queue.Queue()
+            sub = self.host.subscribe(
+                service, event_queue=events, requested_timeout=60, auto_renew=False
+            )
+            try:
+                xml = events.get(timeout=1).variables["zone_group_state"]
+            finally:
+                sub.unsubscribe(strict=False)
+        if not xml:
+            raise ValueError("Missing Sonos topology")
+        room.zone_group_state.process_payload(xml, "poll", room.ip_address)
+
     def regroup(self, room, members):
         deadline = time.monotonic() + 20
 
         def change(member, leader):
             if time.monotonic() >= deadline:
                 raise TimeoutError("Sonos grouping timed out")
-            self.uncertain = True
+            self.events.discard_topology()
             if leader == member:
                 member.unjoin()
             else:
                 member.join(leader)
             while True:
-                self.apply_topology(*self.events.topology(deadline))
+                self.events.wait_topology(deadline)
+                self.sync_group(member)
                 group = member.group
                 if (
                     group
@@ -307,7 +335,6 @@ class Household:
                         )
                     )
                 ):
-                    self.uncertain = False
                     return
 
         if members is None:
@@ -317,8 +344,10 @@ class Household:
         if room.group.coordinator != room:
             change(room, room)
         for member in members:
-            if member != room and member.group.coordinator != room:
-                change(member, room)
+            if member != room:
+                self.sync_group(member)
+                if member.group.coordinator != room:
+                    change(member, room)
 
     def call(self, params):
         owner, field = self.entities[params["unique_id"]]
@@ -327,12 +356,12 @@ class Household:
         if room not in self.subscriptions:
             raise ValueError("Unavailable")
         try:
-            if self.uncertain:
-                # A lost NOTIFY or SOAP timeout leaves routing ambiguous.
-                # SoCo's group getter skips polling while a lease is active.
-                xml = room.zoneGroupTopology.GetZoneGroupState()["ZoneGroupState"]
-                room.zone_group_state.process_payload(xml, "poll", room.ip_address)
-                self.uncertain = False
+            if field == "cross_fade" or (
+                not field
+                and service
+                not in {"volume_set", "volume_mute", "volume_up", "volume_down"}
+            ):
+                self.sync_group(room)
             if not field and service in ("join", "unjoin"):
                 by_id = {self.ids[r.uid]: r for r in self.subscriptions}
                 members = (
