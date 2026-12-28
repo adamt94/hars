@@ -147,13 +147,17 @@ impl Device {
             .map_err(|e| RpcError::Connect(e.to_string()))?
             .with_timeouts(DEVICE_IO_TIMEOUT, DEVICE_IO_TIMEOUT)
             .with_max_body(super::rpc::MAX_STATUS_BYTES);
-        let response = match client.get(&url, &self.headers).await {
-            Err(ha_http::Error::Request(_) | ha_http::Error::Timeout(_)) => {
-                client.get(&url, &self.headers).await
-            }
+        // BlockDevice.http_request retries connection failures once. A
+        // truncated body after headers must never replay a command.
+        let send = || client.request_with_status(ha_http::Method::GET, &url, &self.headers, None);
+        let response = match send().await {
+            Err((None, ha_http::Error::Request(_) | ha_http::Error::Timeout(_))) => send().await,
             result => result,
         }
-        .map_err(|_| RpcError::Connect("Shelly HTTP request failed".into()))?;
+        .map_err(|(status, _)| match status {
+            Some(ha_http::StatusCode::UNAUTHORIZED) => RpcError::InvalidAuth,
+            _ => RpcError::Connect("Shelly HTTP request failed".into()),
+        })?;
         if response.status == ha_http::StatusCode::UNAUTHORIZED {
             return Err(RpcError::InvalidAuth);
         }
@@ -161,9 +165,7 @@ impl Device {
             return Err(RpcError::Connect(format!("HTTP {}", response.status)));
         }
         let data: Value = serde_json::from_slice(&response.body).map_err(|_| invalid())?;
-        if !data.is_object() {
-            return Err(invalid());
-        }
+        super::rpc::validate_status_bounds(data.as_object().ok_or_else(invalid)?)?;
         Ok(data)
     }
 

@@ -102,7 +102,7 @@ async fn respond(listener: &TcpListener, request: &Value, auth: bool, status: u1
         .unwrap();
 }
 
-#[tokio::test(start_paused = true)]
+#[tokio::test]
 async fn http_matches_block_device_and_relay_uses_actual_result() {
     let v = vectors();
     let (device, listener) = mock_device(true).await;
@@ -141,7 +141,7 @@ async fn http_matches_block_device_and_relay_uses_actual_result() {
     tokio::join!(client, server);
 }
 
-#[tokio::test(start_paused = true)]
+#[tokio::test]
 async fn retries_a_dropped_connection_but_never_retries_unauthorized() {
     let (device, listener) = mock_device(false).await;
     let server = async {
@@ -154,4 +154,47 @@ async fn retries_a_dropped_connection_but_never_retries_unauthorized() {
         Device::new(Ipv4Addr::LOCALHOST, Some(("bad:user", ""))),
         Err(RpcError::InvalidAuth)
     ));
+}
+
+#[tokio::test]
+async fn truncated_reboot_response_does_not_replay_the_command() {
+    let (device, listener) = mock_device(false).await;
+    let server = async {
+        let (stream, _) = listener.accept().await.unwrap();
+        let mut reader = BufReader::new(stream);
+        let mut line = String::new();
+        reader.read_line(&mut line).await.unwrap();
+        assert_eq!(line, "GET /reboot HTTP/1.1\r\n");
+        while !line.ends_with("\r\n\r\n") {
+            assert_ne!(reader.read_line(&mut line).await.unwrap(), 0);
+        }
+        reader
+            .get_mut()
+            .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 20\r\n\r\n{")
+            .await
+            .unwrap();
+        drop(reader);
+        listener.accept().await.unwrap();
+    };
+    tokio::select! {
+        _ = server => panic!("reboot was sent twice"),
+        result = device.reboot() => assert!(matches!(result, Err(RpcError::Connect(_)))),
+    }
+}
+
+#[tokio::test]
+async fn dense_status_is_rejected_before_retention() {
+    let (device, listener) = mock_device(false).await;
+    let server = async {
+        respond(
+            &listener,
+            &vectors()["http"][1],
+            false,
+            200,
+            json!({"dense":vec![0; 20000]}),
+        )
+        .await;
+    };
+    let (response, ()) = tokio::join!(device.status(), server);
+    assert!(matches!(response, Err(RpcError::StatusLimit)));
 }
