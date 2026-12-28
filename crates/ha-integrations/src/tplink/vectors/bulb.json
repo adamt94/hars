@@ -1,0 +1,3138 @@
+{
+ "name": "bulb",
+ "protocol": "xor",
+ "replies": {
+  "system.get_sysinfo": {
+   "err_code": 0,
+   "alias": "Reading Lamp",
+   "model": "KL130(EU)",
+   "dev_name": "Smart Wi-Fi LED Bulb with Color Changing",
+   "deviceId": "8006000000005E005305",
+   "hwId": "00",
+   "oemId": "00",
+   "hw_ver": "1.0",
+   "sw_ver": "1.0.5 Build 230801 Rel.095702",
+   "mic_type": "IOT.SMARTBULB",
+   "rssi": -52,
+   "updating": 0,
+   "active_mode": "none",
+   "mic_mac": "00005E005305",
+   "light_state": {
+    "on_off": 1,
+    "mode": "normal",
+    "hue": 0,
+    "saturation": 0,
+    "color_temp": 3000,
+    "brightness": 65
+   },
+   "preferred_state": [
+    {
+     "index": 0,
+     "hue": 0,
+     "saturation": 0,
+     "color_temp": 2700,
+     "brightness": 50
+    },
+    {
+     "index": 1,
+     "hue": 240,
+     "saturation": 75,
+     "color_temp": 0,
+     "brightness": 100
+    }
+   ],
+   "is_dimmable": 1,
+   "ctrl_protocols": {
+    "name": "Linkie",
+    "version": "1.0"
+   },
+   "is_color": 1,
+   "is_variable_color_temp": 1
+  },
+  "time.get_time": {
+   "err_code": 0,
+   "year": 2026,
+   "month": 6,
+   "mday": 14,
+   "hour": 9,
+   "min": 26,
+   "sec": 53
+  },
+  "time.get_timezone": {
+   "err_code": 0,
+   "index": 39
+  },
+  "smartlife.iot.common.cloud.get_info": {
+   "err_code": 0,
+   "username": "",
+   "server": "devs.example.com",
+   "binded": 1,
+   "cld_connection": 0,
+   "illegalType": 0,
+   "stopConnect": 0,
+   "tcspStatus": 1,
+   "fwDlPage": "",
+   "tcspInfo": "",
+   "fwNotifyType": 0
+  },
+  "smartlife.iot.smartbulb.lightingservice.get_light_state": {
+   "err_code": 0,
+   "on_off": 1,
+   "mode": "normal",
+   "hue": 0,
+   "saturation": 0,
+   "color_temp": 3000,
+   "brightness": 65
+  },
+  "smartlife.iot.common.emeter.get_realtime": {
+   "err_code": 0,
+   "power_mw": 8300
+  },
+  "smartlife.iot.common.emeter.get_daystat": {
+   "err_code": 0,
+   "day_list": [
+    {
+     "year": 2026,
+     "month": 6,
+     "day": 13,
+     "energy_wh": 999
+    },
+    {
+     "year": 2026,
+     "month": 6,
+     "day": 14,
+     "energy_wh": 40
+    }
+   ]
+  },
+  "smartlife.iot.common.emeter.get_monthstat": {
+   "err_code": 0,
+   "month_list": [
+    {
+     "year": 2026,
+     "month": 6,
+     "energy_wh": 510
+    }
+   ]
+  }
+ },
+ "entry": {
+  "unique_id": "00:00:5e:00:53:05",
+  "before": {
+   "host": "127.0.0.1",
+   "alias": null,
+   "model": null,
+   "port": 19999,
+   "uses_http": false,
+   "connection_parameters": {
+    "device_family": "IOT.SMARTBULB",
+    "encryption_type": "XOR",
+    "https": false
+   }
+  },
+  "data": {
+   "host": "127.0.0.1",
+   "alias": "Reading Lamp",
+   "model": "KL130",
+   "port": 19999,
+   "uses_http": false,
+   "connection_parameters": {
+    "device_family": "IOT.SMARTBULB",
+    "encryption_type": "XOR",
+    "https": false
+   }
+  }
+ },
+ "devices": [
+  {
+   "identifiers": [
+    [
+     "tplink",
+     "00:00:5e:00:53:05"
+    ]
+   ],
+   "connections": [
+    [
+     "mac",
+     "00:00:5e:00:53:05"
+    ]
+   ],
+   "name": "Reading Lamp",
+   "manufacturer": "TP-Link",
+   "model": "KL130",
+   "model_id": null,
+   "sw_version": "1.0.5 Build 230801 Rel.095702",
+   "hw_version": "1.0",
+   "serial_number": null,
+   "configuration_url": null,
+   "via_device": null
+  }
+ ],
+ "entities": [
+  {
+   "entity_id": "binary_sensor.reading_lamp_cloud_connection",
+   "unique_id": "00:00:5e:00:53:05_cloud_connection",
+   "device": "00:00:5e:00:53:05",
+   "original_name": "Cloud connection",
+   "original_icon": null,
+   "original_device_class": "connectivity",
+   "has_entity_name": true,
+   "object_id_base": "Cloud connection",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "cloud_connection",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "button.reading_lamp_restart",
+   "unique_id": "00:00:5e:00:53:05_reboot",
+   "device": "00:00:5e:00:53:05",
+   "original_name": "Restart",
+   "original_icon": null,
+   "original_device_class": "restart",
+   "has_entity_name": true,
+   "object_id_base": "Restart",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "reboot",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "light.reading_lamp",
+   "unique_id": "00005E005305",
+   "device": "00:00:5e:00:53:05",
+   "original_name": null,
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": null,
+   "capabilities": {
+    "min_color_temp_kelvin": 2500,
+    "max_color_temp_kelvin": 9000,
+    "supported_color_modes": [
+     "color_temp",
+     "hs"
+    ]
+   },
+   "supported_features": 32,
+   "translation_key": null,
+   "unit_of_measurement": null,
+   "entity_category": null,
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "select.reading_lamp_light_preset",
+   "unique_id": "00:00:5e:00:53:05_light_preset",
+   "device": "00:00:5e:00:53:05",
+   "original_name": "Light preset",
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": "Light preset",
+   "capabilities": {
+    "options": [
+     "Not set",
+     "Light preset 1",
+     "Light preset 2"
+    ]
+   },
+   "supported_features": 0,
+   "translation_key": "light_preset",
+   "unit_of_measurement": null,
+   "entity_category": "config",
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.reading_lamp_current_consumption",
+   "unique_id": "00:00:5e:00:53:05_current_power_w",
+   "device": "00:00:5e:00:53:05",
+   "original_name": "Current consumption",
+   "original_icon": null,
+   "original_device_class": "power",
+   "has_entity_name": true,
+   "object_id_base": "Current consumption",
+   "capabilities": {
+    "state_class": "measurement"
+   },
+   "supported_features": 0,
+   "translation_key": "current_consumption",
+   "unit_of_measurement": "W",
+   "entity_category": null,
+   "disabled_by": null,
+   "options": {
+    "sensor": {
+     "suggested_display_precision": 1
+    }
+   }
+  },
+  {
+   "entity_id": "sensor.reading_lamp_signal_strength",
+   "unique_id": "00:00:5e:00:53:05_rssi",
+   "device": "00:00:5e:00:53:05",
+   "original_name": "Signal strength",
+   "original_icon": null,
+   "original_device_class": "signal_strength",
+   "has_entity_name": true,
+   "object_id_base": "Signal strength",
+   "capabilities": {
+    "state_class": "measurement"
+   },
+   "supported_features": 0,
+   "translation_key": "rssi",
+   "unit_of_measurement": "dBm",
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.reading_lamp_this_month_s_consumption",
+   "unique_id": "00:00:5e:00:53:05_consumption_this_month",
+   "device": "00:00:5e:00:53:05",
+   "original_name": "This month's consumption",
+   "original_icon": null,
+   "original_device_class": "energy",
+   "has_entity_name": true,
+   "object_id_base": "This month's consumption",
+   "capabilities": {
+    "state_class": "total_increasing"
+   },
+   "supported_features": 0,
+   "translation_key": "consumption_this_month",
+   "unit_of_measurement": "kWh",
+   "entity_category": "diagnostic",
+   "disabled_by": null,
+   "options": {
+    "sensor": {
+     "suggested_display_precision": 3
+    }
+   }
+  },
+  {
+   "entity_id": "sensor.reading_lamp_today_s_consumption",
+   "unique_id": "00:00:5e:00:53:05_today_energy_kwh",
+   "device": "00:00:5e:00:53:05",
+   "original_name": "Today's consumption",
+   "original_icon": null,
+   "original_device_class": "energy",
+   "has_entity_name": true,
+   "object_id_base": "Today's consumption",
+   "capabilities": {
+    "state_class": "total_increasing"
+   },
+   "supported_features": 0,
+   "translation_key": "consumption_today",
+   "unit_of_measurement": "kWh",
+   "entity_category": "diagnostic",
+   "disabled_by": null,
+   "options": {
+    "sensor": {
+     "suggested_display_precision": 3
+    }
+   }
+  }
+ ],
+ "first_states": {
+  "binary_sensor.reading_lamp_cloud_connection": {
+   "state": "off",
+   "attributes": {
+    "device_class": "connectivity",
+    "friendly_name": "Reading Lamp Cloud connection"
+   }
+  },
+  "light.reading_lamp": {
+   "state": "on",
+   "attributes": {
+    "min_color_temp_kelvin": 2500,
+    "max_color_temp_kelvin": 9000,
+    "supported_color_modes": [
+     "color_temp",
+     "hs"
+    ],
+    "color_mode": "color_temp",
+    "brightness": 166,
+    "color_temp_kelvin": 3000,
+    "hs_color": [
+     27.825,
+     56.895
+    ],
+    "rgb_color": [
+     255,
+     177,
+     110
+    ],
+    "xy_color": [
+     0.496,
+     0.383
+    ],
+    "friendly_name": "Reading Lamp",
+    "supported_features": 32
+   }
+  },
+  "select.reading_lamp_light_preset": {
+   "state": "Not set",
+   "attributes": {
+    "options": [
+     "Not set",
+     "Light preset 1",
+     "Light preset 2"
+    ],
+    "friendly_name": "Reading Lamp Light preset"
+   }
+  },
+  "sensor.reading_lamp_current_consumption": {
+   "state": "8.3",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "W",
+    "device_class": "power",
+    "friendly_name": "Reading Lamp Current consumption"
+   }
+  },
+  "sensor.reading_lamp_this_month_s_consumption": {
+   "state": "0.51",
+   "attributes": {
+    "state_class": "total_increasing",
+    "unit_of_measurement": "kWh",
+    "device_class": "energy",
+    "friendly_name": "Reading Lamp This month's consumption"
+   }
+  },
+  "sensor.reading_lamp_today_s_consumption": {
+   "state": "0.04",
+   "attributes": {
+    "state_class": "total_increasing",
+    "unit_of_measurement": "kWh",
+    "device_class": "energy",
+    "friendly_name": "Reading Lamp Today's consumption"
+   }
+  }
+ },
+ "states": {
+  "binary_sensor.reading_lamp_cloud_connection": {
+   "state": "off",
+   "attributes": {
+    "device_class": "connectivity",
+    "friendly_name": "Reading Lamp Cloud connection"
+   }
+  },
+  "button.reading_lamp_restart": {
+   "state": "unknown",
+   "attributes": {
+    "device_class": "restart",
+    "friendly_name": "Reading Lamp Restart"
+   }
+  },
+  "light.reading_lamp": {
+   "state": "on",
+   "attributes": {
+    "min_color_temp_kelvin": 2500,
+    "max_color_temp_kelvin": 9000,
+    "supported_color_modes": [
+     "color_temp",
+     "hs"
+    ],
+    "color_mode": "color_temp",
+    "brightness": 166,
+    "color_temp_kelvin": 3000,
+    "hs_color": [
+     27.825,
+     56.895
+    ],
+    "rgb_color": [
+     255,
+     177,
+     110
+    ],
+    "xy_color": [
+     0.496,
+     0.383
+    ],
+    "friendly_name": "Reading Lamp",
+    "supported_features": 32
+   }
+  },
+  "select.reading_lamp_light_preset": {
+   "state": "Not set",
+   "attributes": {
+    "options": [
+     "Not set",
+     "Light preset 1",
+     "Light preset 2"
+    ],
+    "friendly_name": "Reading Lamp Light preset"
+   }
+  },
+  "sensor.reading_lamp_current_consumption": {
+   "state": "8.3",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "W",
+    "device_class": "power",
+    "friendly_name": "Reading Lamp Current consumption"
+   }
+  },
+  "sensor.reading_lamp_signal_strength": {
+   "state": "-52",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "dBm",
+    "device_class": "signal_strength",
+    "friendly_name": "Reading Lamp Signal strength"
+   }
+  },
+  "sensor.reading_lamp_this_month_s_consumption": {
+   "state": "0.51",
+   "attributes": {
+    "state_class": "total_increasing",
+    "unit_of_measurement": "kWh",
+    "device_class": "energy",
+    "friendly_name": "Reading Lamp This month's consumption"
+   }
+  },
+  "sensor.reading_lamp_today_s_consumption": {
+   "state": "0.04",
+   "attributes": {
+    "state_class": "total_increasing",
+    "unit_of_measurement": "kWh",
+    "device_class": "energy",
+    "friendly_name": "Reading Lamp Today's consumption"
+   }
+  }
+ },
+ "steps": [
+  {
+   "call": [
+    "light",
+    "turn_off",
+    {
+     "entity_id": "light.reading_lamp"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.smartbulb.lightingservice.transition_light_state",
+     {
+      "on_off": 0,
+      "ignore_default": 1
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Reading Lamp",
+     "model": "KL130(EU)",
+     "dev_name": "Smart Wi-Fi LED Bulb with Color Changing",
+     "deviceId": "8006000000005E005305",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTBULB",
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "mic_mac": "00005E005305",
+     "light_state": {
+      "on_off": 0,
+      "dft_on_state": {
+       "mode": "normal",
+       "hue": 0,
+       "saturation": 0,
+       "color_temp": 3000,
+       "brightness": 65
+      }
+     },
+     "preferred_state": [
+      {
+       "index": 0,
+       "hue": 0,
+       "saturation": 0,
+       "color_temp": 2700,
+       "brightness": 50
+      },
+      {
+       "index": 1,
+       "hue": 240,
+       "saturation": 75,
+       "color_temp": 0,
+       "brightness": 100
+      }
+     ],
+     "is_dimmable": 1,
+     "ctrl_protocols": {
+      "name": "Linkie",
+      "version": "1.0"
+     },
+     "is_color": 1,
+     "is_variable_color_temp": 1
+    },
+    "smartlife.iot.smartbulb.lightingservice.get_light_state": {
+     "on_off": 0,
+     "dft_on_state": {
+      "mode": "normal",
+      "hue": 0,
+      "saturation": 0,
+      "color_temp": 3000,
+      "brightness": 65
+     }
+    }
+   },
+   "states": {
+    "light.reading_lamp": {
+     "state": "off",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 9000,
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "color_mode": null,
+      "brightness": null,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "friendly_name": "Reading Lamp",
+      "supported_features": 32
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.reading_lamp"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.smartbulb.lightingservice.transition_light_state",
+     {
+      "on_off": 1,
+      "ignore_default": 0
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Reading Lamp",
+     "model": "KL130(EU)",
+     "dev_name": "Smart Wi-Fi LED Bulb with Color Changing",
+     "deviceId": "8006000000005E005305",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTBULB",
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "mic_mac": "00005E005305",
+     "light_state": {
+      "on_off": 1,
+      "mode": "normal",
+      "hue": 0,
+      "saturation": 0,
+      "color_temp": 3000,
+      "brightness": 65
+     },
+     "preferred_state": [
+      {
+       "index": 0,
+       "hue": 0,
+       "saturation": 0,
+       "color_temp": 2700,
+       "brightness": 50
+      },
+      {
+       "index": 1,
+       "hue": 240,
+       "saturation": 75,
+       "color_temp": 0,
+       "brightness": 100
+      }
+     ],
+     "is_dimmable": 1,
+     "ctrl_protocols": {
+      "name": "Linkie",
+      "version": "1.0"
+     },
+     "is_color": 1,
+     "is_variable_color_temp": 1
+    },
+    "smartlife.iot.smartbulb.lightingservice.get_light_state": {
+     "on_off": 1,
+     "mode": "normal",
+     "hue": 0,
+     "saturation": 0,
+     "color_temp": 3000,
+     "brightness": 65
+    }
+   },
+   "states": {
+    "light.reading_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 9000,
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "color_mode": "color_temp",
+      "brightness": 166,
+      "color_temp_kelvin": 3000,
+      "hs_color": [
+       27.825,
+       56.895
+      ],
+      "rgb_color": [
+       255,
+       177,
+       110
+      ],
+      "xy_color": [
+       0.496,
+       0.383
+      ],
+      "friendly_name": "Reading Lamp",
+      "supported_features": 32
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.reading_lamp",
+     "brightness": 128
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.smartbulb.lightingservice.transition_light_state",
+     {
+      "brightness": 50,
+      "on_off": 1,
+      "ignore_default": 1
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Reading Lamp",
+     "model": "KL130(EU)",
+     "dev_name": "Smart Wi-Fi LED Bulb with Color Changing",
+     "deviceId": "8006000000005E005305",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTBULB",
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "mic_mac": "00005E005305",
+     "light_state": {
+      "on_off": 1,
+      "mode": "normal",
+      "hue": 0,
+      "saturation": 0,
+      "color_temp": 3000,
+      "brightness": 50
+     },
+     "preferred_state": [
+      {
+       "index": 0,
+       "hue": 0,
+       "saturation": 0,
+       "color_temp": 2700,
+       "brightness": 50
+      },
+      {
+       "index": 1,
+       "hue": 240,
+       "saturation": 75,
+       "color_temp": 0,
+       "brightness": 100
+      }
+     ],
+     "is_dimmable": 1,
+     "ctrl_protocols": {
+      "name": "Linkie",
+      "version": "1.0"
+     },
+     "is_color": 1,
+     "is_variable_color_temp": 1
+    },
+    "smartlife.iot.smartbulb.lightingservice.get_light_state": {
+     "on_off": 1,
+     "mode": "normal",
+     "hue": 0,
+     "saturation": 0,
+     "color_temp": 3000,
+     "brightness": 50
+    }
+   },
+   "states": {
+    "light.reading_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 9000,
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "color_mode": "color_temp",
+      "brightness": 128,
+      "color_temp_kelvin": 3000,
+      "hs_color": [
+       27.825,
+       56.895
+      ],
+      "rgb_color": [
+       255,
+       177,
+       110
+      ],
+      "xy_color": [
+       0.496,
+       0.383
+      ],
+      "friendly_name": "Reading Lamp",
+      "supported_features": 32
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.reading_lamp",
+     "brightness": 1
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.smartbulb.lightingservice.transition_light_state",
+     {
+      "on_off": 0,
+      "ignore_default": 1
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Reading Lamp",
+     "model": "KL130(EU)",
+     "dev_name": "Smart Wi-Fi LED Bulb with Color Changing",
+     "deviceId": "8006000000005E005305",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTBULB",
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "mic_mac": "00005E005305",
+     "light_state": {
+      "on_off": 0,
+      "dft_on_state": {
+       "mode": "normal",
+       "hue": 0,
+       "saturation": 0,
+       "color_temp": 3000,
+       "brightness": 50
+      }
+     },
+     "preferred_state": [
+      {
+       "index": 0,
+       "hue": 0,
+       "saturation": 0,
+       "color_temp": 2700,
+       "brightness": 50
+      },
+      {
+       "index": 1,
+       "hue": 240,
+       "saturation": 75,
+       "color_temp": 0,
+       "brightness": 100
+      }
+     ],
+     "is_dimmable": 1,
+     "ctrl_protocols": {
+      "name": "Linkie",
+      "version": "1.0"
+     },
+     "is_color": 1,
+     "is_variable_color_temp": 1
+    },
+    "smartlife.iot.smartbulb.lightingservice.get_light_state": {
+     "on_off": 0,
+     "dft_on_state": {
+      "mode": "normal",
+      "hue": 0,
+      "saturation": 0,
+      "color_temp": 3000,
+      "brightness": 50
+     }
+    }
+   },
+   "states": {
+    "light.reading_lamp": {
+     "state": "off",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 9000,
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "color_mode": null,
+      "brightness": null,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "friendly_name": "Reading Lamp",
+      "supported_features": 32
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.reading_lamp",
+     "brightness": 255,
+     "transition": 2.5
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.smartbulb.lightingservice.transition_light_state",
+     {
+      "brightness": 100,
+      "on_off": 1,
+      "transition_period": 2500,
+      "ignore_default": 1
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Reading Lamp",
+     "model": "KL130(EU)",
+     "dev_name": "Smart Wi-Fi LED Bulb with Color Changing",
+     "deviceId": "8006000000005E005305",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTBULB",
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "mic_mac": "00005E005305",
+     "light_state": {
+      "on_off": 1,
+      "mode": "normal",
+      "hue": 0,
+      "saturation": 0,
+      "color_temp": 3000,
+      "brightness": 100
+     },
+     "preferred_state": [
+      {
+       "index": 0,
+       "hue": 0,
+       "saturation": 0,
+       "color_temp": 2700,
+       "brightness": 50
+      },
+      {
+       "index": 1,
+       "hue": 240,
+       "saturation": 75,
+       "color_temp": 0,
+       "brightness": 100
+      }
+     ],
+     "is_dimmable": 1,
+     "ctrl_protocols": {
+      "name": "Linkie",
+      "version": "1.0"
+     },
+     "is_color": 1,
+     "is_variable_color_temp": 1
+    },
+    "smartlife.iot.smartbulb.lightingservice.get_light_state": {
+     "on_off": 1,
+     "mode": "normal",
+     "hue": 0,
+     "saturation": 0,
+     "color_temp": 3000,
+     "brightness": 100
+    }
+   },
+   "states": {
+    "light.reading_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 9000,
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "color_mode": "color_temp",
+      "brightness": 255,
+      "color_temp_kelvin": 3000,
+      "hs_color": [
+       27.825,
+       56.895
+      ],
+      "rgb_color": [
+       255,
+       177,
+       110
+      ],
+      "xy_color": [
+       0.496,
+       0.383
+      ],
+      "friendly_name": "Reading Lamp",
+      "supported_features": 32
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.reading_lamp",
+     "transition": 0
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.smartbulb.lightingservice.transition_light_state",
+     {
+      "on_off": 1,
+      "transition_period": 0,
+      "ignore_default": 0
+     }
+    ]
+   ],
+   "replies": {},
+   "states": {}
+  },
+  {
+   "call": [
+    "light",
+    "turn_off",
+    {
+     "entity_id": "light.reading_lamp",
+     "transition": 1
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.smartbulb.lightingservice.transition_light_state",
+     {
+      "on_off": 0,
+      "transition_period": 1000,
+      "ignore_default": 1
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Reading Lamp",
+     "model": "KL130(EU)",
+     "dev_name": "Smart Wi-Fi LED Bulb with Color Changing",
+     "deviceId": "8006000000005E005305",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTBULB",
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "mic_mac": "00005E005305",
+     "light_state": {
+      "on_off": 0,
+      "dft_on_state": {
+       "mode": "normal",
+       "hue": 0,
+       "saturation": 0,
+       "color_temp": 3000,
+       "brightness": 100
+      }
+     },
+     "preferred_state": [
+      {
+       "index": 0,
+       "hue": 0,
+       "saturation": 0,
+       "color_temp": 2700,
+       "brightness": 50
+      },
+      {
+       "index": 1,
+       "hue": 240,
+       "saturation": 75,
+       "color_temp": 0,
+       "brightness": 100
+      }
+     ],
+     "is_dimmable": 1,
+     "ctrl_protocols": {
+      "name": "Linkie",
+      "version": "1.0"
+     },
+     "is_color": 1,
+     "is_variable_color_temp": 1
+    },
+    "smartlife.iot.smartbulb.lightingservice.get_light_state": {
+     "on_off": 0,
+     "dft_on_state": {
+      "mode": "normal",
+      "hue": 0,
+      "saturation": 0,
+      "color_temp": 3000,
+      "brightness": 100
+     }
+    }
+   },
+   "states": {
+    "light.reading_lamp": {
+     "state": "off",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 9000,
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "color_mode": null,
+      "brightness": null,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "friendly_name": "Reading Lamp",
+      "supported_features": 32
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.reading_lamp",
+     "brightness_pct": 40
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.smartbulb.lightingservice.transition_light_state",
+     {
+      "brightness": 40,
+      "on_off": 1,
+      "ignore_default": 1
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Reading Lamp",
+     "model": "KL130(EU)",
+     "dev_name": "Smart Wi-Fi LED Bulb with Color Changing",
+     "deviceId": "8006000000005E005305",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTBULB",
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "mic_mac": "00005E005305",
+     "light_state": {
+      "on_off": 1,
+      "mode": "normal",
+      "hue": 0,
+      "saturation": 0,
+      "color_temp": 3000,
+      "brightness": 40
+     },
+     "preferred_state": [
+      {
+       "index": 0,
+       "hue": 0,
+       "saturation": 0,
+       "color_temp": 2700,
+       "brightness": 50
+      },
+      {
+       "index": 1,
+       "hue": 240,
+       "saturation": 75,
+       "color_temp": 0,
+       "brightness": 100
+      }
+     ],
+     "is_dimmable": 1,
+     "ctrl_protocols": {
+      "name": "Linkie",
+      "version": "1.0"
+     },
+     "is_color": 1,
+     "is_variable_color_temp": 1
+    },
+    "smartlife.iot.smartbulb.lightingservice.get_light_state": {
+     "on_off": 1,
+     "mode": "normal",
+     "hue": 0,
+     "saturation": 0,
+     "color_temp": 3000,
+     "brightness": 40
+    }
+   },
+   "states": {
+    "light.reading_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 9000,
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "color_mode": "color_temp",
+      "brightness": 102,
+      "color_temp_kelvin": 3000,
+      "hs_color": [
+       27.825,
+       56.895
+      ],
+      "rgb_color": [
+       255,
+       177,
+       110
+      ],
+      "xy_color": [
+       0.496,
+       0.383
+      ],
+      "friendly_name": "Reading Lamp",
+      "supported_features": 32
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "toggle",
+    {
+     "entity_id": "light.reading_lamp"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.smartbulb.lightingservice.transition_light_state",
+     {
+      "on_off": 0,
+      "ignore_default": 1
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Reading Lamp",
+     "model": "KL130(EU)",
+     "dev_name": "Smart Wi-Fi LED Bulb with Color Changing",
+     "deviceId": "8006000000005E005305",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTBULB",
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "mic_mac": "00005E005305",
+     "light_state": {
+      "on_off": 0,
+      "dft_on_state": {
+       "mode": "normal",
+       "hue": 0,
+       "saturation": 0,
+       "color_temp": 3000,
+       "brightness": 40
+      }
+     },
+     "preferred_state": [
+      {
+       "index": 0,
+       "hue": 0,
+       "saturation": 0,
+       "color_temp": 2700,
+       "brightness": 50
+      },
+      {
+       "index": 1,
+       "hue": 240,
+       "saturation": 75,
+       "color_temp": 0,
+       "brightness": 100
+      }
+     ],
+     "is_dimmable": 1,
+     "ctrl_protocols": {
+      "name": "Linkie",
+      "version": "1.0"
+     },
+     "is_color": 1,
+     "is_variable_color_temp": 1
+    },
+    "smartlife.iot.smartbulb.lightingservice.get_light_state": {
+     "on_off": 0,
+     "dft_on_state": {
+      "mode": "normal",
+      "hue": 0,
+      "saturation": 0,
+      "color_temp": 3000,
+      "brightness": 40
+     }
+    }
+   },
+   "states": {
+    "light.reading_lamp": {
+     "state": "off",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 9000,
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "color_mode": null,
+      "brightness": null,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "friendly_name": "Reading Lamp",
+      "supported_features": 32
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "toggle",
+    {
+     "entity_id": "light.reading_lamp"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.smartbulb.lightingservice.transition_light_state",
+     {
+      "on_off": 1,
+      "ignore_default": 0
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Reading Lamp",
+     "model": "KL130(EU)",
+     "dev_name": "Smart Wi-Fi LED Bulb with Color Changing",
+     "deviceId": "8006000000005E005305",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTBULB",
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "mic_mac": "00005E005305",
+     "light_state": {
+      "on_off": 1,
+      "mode": "normal",
+      "hue": 0,
+      "saturation": 0,
+      "color_temp": 3000,
+      "brightness": 40
+     },
+     "preferred_state": [
+      {
+       "index": 0,
+       "hue": 0,
+       "saturation": 0,
+       "color_temp": 2700,
+       "brightness": 50
+      },
+      {
+       "index": 1,
+       "hue": 240,
+       "saturation": 75,
+       "color_temp": 0,
+       "brightness": 100
+      }
+     ],
+     "is_dimmable": 1,
+     "ctrl_protocols": {
+      "name": "Linkie",
+      "version": "1.0"
+     },
+     "is_color": 1,
+     "is_variable_color_temp": 1
+    },
+    "smartlife.iot.smartbulb.lightingservice.get_light_state": {
+     "on_off": 1,
+     "mode": "normal",
+     "hue": 0,
+     "saturation": 0,
+     "color_temp": 3000,
+     "brightness": 40
+    }
+   },
+   "states": {
+    "light.reading_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 9000,
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "color_mode": "color_temp",
+      "brightness": 102,
+      "color_temp_kelvin": 3000,
+      "hs_color": [
+       27.825,
+       56.895
+      ],
+      "rgb_color": [
+       255,
+       177,
+       110
+      ],
+      "xy_color": [
+       0.496,
+       0.383
+      ],
+      "friendly_name": "Reading Lamp",
+      "supported_features": 32
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.reading_lamp",
+     "color_temp_kelvin": 4000
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.smartbulb.lightingservice.transition_light_state",
+     {
+      "color_temp": 4000,
+      "on_off": 1,
+      "ignore_default": 1
+     }
+    ],
+    [
+     [],
+     "smartlife.iot.smartbulb.lightingservice.transition_light_state",
+     {
+      "on_off": 1,
+      "ignore_default": 0
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Reading Lamp",
+     "model": "KL130(EU)",
+     "dev_name": "Smart Wi-Fi LED Bulb with Color Changing",
+     "deviceId": "8006000000005E005305",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTBULB",
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "mic_mac": "00005E005305",
+     "light_state": {
+      "on_off": 1,
+      "mode": "normal",
+      "hue": 0,
+      "saturation": 0,
+      "color_temp": 4000,
+      "brightness": 40
+     },
+     "preferred_state": [
+      {
+       "index": 0,
+       "hue": 0,
+       "saturation": 0,
+       "color_temp": 2700,
+       "brightness": 50
+      },
+      {
+       "index": 1,
+       "hue": 240,
+       "saturation": 75,
+       "color_temp": 0,
+       "brightness": 100
+      }
+     ],
+     "is_dimmable": 1,
+     "ctrl_protocols": {
+      "name": "Linkie",
+      "version": "1.0"
+     },
+     "is_color": 1,
+     "is_variable_color_temp": 1
+    },
+    "smartlife.iot.smartbulb.lightingservice.get_light_state": {
+     "on_off": 1,
+     "mode": "normal",
+     "hue": 0,
+     "saturation": 0,
+     "color_temp": 4000,
+     "brightness": 40
+    }
+   },
+   "states": {
+    "light.reading_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 9000,
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "color_mode": "color_temp",
+      "brightness": 102,
+      "color_temp_kelvin": 4000,
+      "hs_color": [
+       26.812,
+       34.87
+      ],
+      "rgb_color": [
+       255,
+       206,
+       166
+      ],
+      "xy_color": [
+       0.42,
+       0.365
+      ],
+      "friendly_name": "Reading Lamp",
+      "supported_features": 32
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.reading_lamp",
+     "color_temp_kelvin": 9500
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.smartbulb.lightingservice.transition_light_state",
+     {
+      "color_temp": 9000,
+      "on_off": 1,
+      "ignore_default": 1
+     }
+    ],
+    [
+     [],
+     "smartlife.iot.smartbulb.lightingservice.transition_light_state",
+     {
+      "on_off": 1,
+      "ignore_default": 0
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Reading Lamp",
+     "model": "KL130(EU)",
+     "dev_name": "Smart Wi-Fi LED Bulb with Color Changing",
+     "deviceId": "8006000000005E005305",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTBULB",
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "mic_mac": "00005E005305",
+     "light_state": {
+      "on_off": 1,
+      "mode": "normal",
+      "hue": 0,
+      "saturation": 0,
+      "color_temp": 9000,
+      "brightness": 40
+     },
+     "preferred_state": [
+      {
+       "index": 0,
+       "hue": 0,
+       "saturation": 0,
+       "color_temp": 2700,
+       "brightness": 50
+      },
+      {
+       "index": 1,
+       "hue": 240,
+       "saturation": 75,
+       "color_temp": 0,
+       "brightness": 100
+      }
+     ],
+     "is_dimmable": 1,
+     "ctrl_protocols": {
+      "name": "Linkie",
+      "version": "1.0"
+     },
+     "is_color": 1,
+     "is_variable_color_temp": 1
+    },
+    "smartlife.iot.smartbulb.lightingservice.get_light_state": {
+     "on_off": 1,
+     "mode": "normal",
+     "hue": 0,
+     "saturation": 0,
+     "color_temp": 9000,
+     "brightness": 40
+    }
+   },
+   "states": {
+    "light.reading_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 9000,
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "color_mode": "color_temp",
+      "brightness": 102,
+      "color_temp_kelvin": 9000,
+      "hs_color": [
+       222.461,
+       17.81
+      ],
+      "rgb_color": [
+       210,
+       223,
+       255
+      ],
+      "xy_color": [
+       0.285,
+       0.293
+      ],
+      "friendly_name": "Reading Lamp",
+      "supported_features": 32
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.reading_lamp",
+     "color_temp_kelvin": 1500,
+     "brightness": 77
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.smartbulb.lightingservice.transition_light_state",
+     {
+      "color_temp": 2500,
+      "brightness": 30,
+      "on_off": 1,
+      "ignore_default": 1
+     }
+    ],
+    [
+     [],
+     "smartlife.iot.smartbulb.lightingservice.transition_light_state",
+     {
+      "brightness": 30,
+      "on_off": 1,
+      "ignore_default": 1
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Reading Lamp",
+     "model": "KL130(EU)",
+     "dev_name": "Smart Wi-Fi LED Bulb with Color Changing",
+     "deviceId": "8006000000005E005305",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTBULB",
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "mic_mac": "00005E005305",
+     "light_state": {
+      "on_off": 1,
+      "mode": "normal",
+      "hue": 0,
+      "saturation": 0,
+      "color_temp": 2500,
+      "brightness": 30
+     },
+     "preferred_state": [
+      {
+       "index": 0,
+       "hue": 0,
+       "saturation": 0,
+       "color_temp": 2700,
+       "brightness": 50
+      },
+      {
+       "index": 1,
+       "hue": 240,
+       "saturation": 75,
+       "color_temp": 0,
+       "brightness": 100
+      }
+     ],
+     "is_dimmable": 1,
+     "ctrl_protocols": {
+      "name": "Linkie",
+      "version": "1.0"
+     },
+     "is_color": 1,
+     "is_variable_color_temp": 1
+    },
+    "smartlife.iot.smartbulb.lightingservice.get_light_state": {
+     "on_off": 1,
+     "mode": "normal",
+     "hue": 0,
+     "saturation": 0,
+     "color_temp": 2500,
+     "brightness": 30
+    }
+   },
+   "states": {
+    "light.reading_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 9000,
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "color_mode": "color_temp",
+      "brightness": 76,
+      "color_temp_kelvin": 2500,
+      "hs_color": [
+       28.874,
+       72.522
+      ],
+      "rgb_color": [
+       255,
+       159,
+       70
+      ],
+      "xy_color": [
+       0.546,
+       0.389
+      ],
+      "friendly_name": "Reading Lamp",
+      "supported_features": 32
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.reading_lamp",
+     "hs_color": [
+      210.7,
+      55.4
+     ]
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.smartbulb.lightingservice.transition_light_state",
+     {
+      "hue": 210,
+      "saturation": 55,
+      "color_temp": 0,
+      "on_off": 1,
+      "ignore_default": 1
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Reading Lamp",
+     "model": "KL130(EU)",
+     "dev_name": "Smart Wi-Fi LED Bulb with Color Changing",
+     "deviceId": "8006000000005E005305",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTBULB",
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "mic_mac": "00005E005305",
+     "light_state": {
+      "on_off": 1,
+      "mode": "normal",
+      "hue": 210,
+      "saturation": 55,
+      "color_temp": 0,
+      "brightness": 30
+     },
+     "preferred_state": [
+      {
+       "index": 0,
+       "hue": 0,
+       "saturation": 0,
+       "color_temp": 2700,
+       "brightness": 50
+      },
+      {
+       "index": 1,
+       "hue": 240,
+       "saturation": 75,
+       "color_temp": 0,
+       "brightness": 100
+      }
+     ],
+     "is_dimmable": 1,
+     "ctrl_protocols": {
+      "name": "Linkie",
+      "version": "1.0"
+     },
+     "is_color": 1,
+     "is_variable_color_temp": 1
+    },
+    "smartlife.iot.smartbulb.lightingservice.get_light_state": {
+     "on_off": 1,
+     "mode": "normal",
+     "hue": 210,
+     "saturation": 55,
+     "color_temp": 0,
+     "brightness": 30
+    }
+   },
+   "states": {
+    "light.reading_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 9000,
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "color_mode": "hs",
+      "brightness": 76,
+      "color_temp_kelvin": null,
+      "hs_color": [
+       210,
+       55
+      ],
+      "rgb_color": [
+       115,
+       185,
+       255
+      ],
+      "xy_color": [
+       0.196,
+       0.235
+      ],
+      "friendly_name": "Reading Lamp",
+      "supported_features": 32
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.reading_lamp",
+     "hs_color": [
+      0,
+      100
+     ],
+     "brightness": 200
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.smartbulb.lightingservice.transition_light_state",
+     {
+      "hue": 0,
+      "saturation": 100,
+      "color_temp": 0,
+      "brightness": 78,
+      "on_off": 1,
+      "ignore_default": 1
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Reading Lamp",
+     "model": "KL130(EU)",
+     "dev_name": "Smart Wi-Fi LED Bulb with Color Changing",
+     "deviceId": "8006000000005E005305",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTBULB",
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "mic_mac": "00005E005305",
+     "light_state": {
+      "on_off": 1,
+      "mode": "normal",
+      "hue": 0,
+      "saturation": 100,
+      "color_temp": 0,
+      "brightness": 78
+     },
+     "preferred_state": [
+      {
+       "index": 0,
+       "hue": 0,
+       "saturation": 0,
+       "color_temp": 2700,
+       "brightness": 50
+      },
+      {
+       "index": 1,
+       "hue": 240,
+       "saturation": 75,
+       "color_temp": 0,
+       "brightness": 100
+      }
+     ],
+     "is_dimmable": 1,
+     "ctrl_protocols": {
+      "name": "Linkie",
+      "version": "1.0"
+     },
+     "is_color": 1,
+     "is_variable_color_temp": 1
+    },
+    "smartlife.iot.smartbulb.lightingservice.get_light_state": {
+     "on_off": 1,
+     "mode": "normal",
+     "hue": 0,
+     "saturation": 100,
+     "color_temp": 0,
+     "brightness": 78
+    }
+   },
+   "states": {
+    "light.reading_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 9000,
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "color_mode": "hs",
+      "brightness": 199,
+      "color_temp_kelvin": null,
+      "hs_color": [
+       0,
+       100
+      ],
+      "rgb_color": [
+       255,
+       0,
+       0
+      ],
+      "xy_color": [
+       0.701,
+       0.299
+      ],
+      "friendly_name": "Reading Lamp",
+      "supported_features": 32
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.reading_lamp",
+     "hs_color": [
+      300,
+      20
+     ],
+     "transition": 1.5
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.smartbulb.lightingservice.transition_light_state",
+     {
+      "hue": 300,
+      "saturation": 20,
+      "color_temp": 0,
+      "transition_period": 1500,
+      "on_off": 1,
+      "ignore_default": 1
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Reading Lamp",
+     "model": "KL130(EU)",
+     "dev_name": "Smart Wi-Fi LED Bulb with Color Changing",
+     "deviceId": "8006000000005E005305",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTBULB",
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "mic_mac": "00005E005305",
+     "light_state": {
+      "on_off": 1,
+      "mode": "normal",
+      "hue": 300,
+      "saturation": 20,
+      "color_temp": 0,
+      "brightness": 78
+     },
+     "preferred_state": [
+      {
+       "index": 0,
+       "hue": 0,
+       "saturation": 0,
+       "color_temp": 2700,
+       "brightness": 50
+      },
+      {
+       "index": 1,
+       "hue": 240,
+       "saturation": 75,
+       "color_temp": 0,
+       "brightness": 100
+      }
+     ],
+     "is_dimmable": 1,
+     "ctrl_protocols": {
+      "name": "Linkie",
+      "version": "1.0"
+     },
+     "is_color": 1,
+     "is_variable_color_temp": 1
+    },
+    "smartlife.iot.smartbulb.lightingservice.get_light_state": {
+     "on_off": 1,
+     "mode": "normal",
+     "hue": 300,
+     "saturation": 20,
+     "color_temp": 0,
+     "brightness": 78
+    }
+   },
+   "states": {
+    "light.reading_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 9000,
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "color_mode": "hs",
+      "brightness": 199,
+      "color_temp_kelvin": null,
+      "hs_color": [
+       300,
+       20
+      ],
+      "rgb_color": [
+       255,
+       204,
+       255
+      ],
+      "xy_color": [
+       0.343,
+       0.274
+      ],
+      "friendly_name": "Reading Lamp",
+      "supported_features": 32
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.reading_lamp",
+     "rgb_color": [
+      255,
+      128,
+      0
+     ]
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.smartbulb.lightingservice.transition_light_state",
+     {
+      "hue": 30,
+      "saturation": 100,
+      "color_temp": 0,
+      "on_off": 1,
+      "ignore_default": 1
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Reading Lamp",
+     "model": "KL130(EU)",
+     "dev_name": "Smart Wi-Fi LED Bulb with Color Changing",
+     "deviceId": "8006000000005E005305",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTBULB",
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "mic_mac": "00005E005305",
+     "light_state": {
+      "on_off": 1,
+      "mode": "normal",
+      "hue": 30,
+      "saturation": 100,
+      "color_temp": 0,
+      "brightness": 78
+     },
+     "preferred_state": [
+      {
+       "index": 0,
+       "hue": 0,
+       "saturation": 0,
+       "color_temp": 2700,
+       "brightness": 50
+      },
+      {
+       "index": 1,
+       "hue": 240,
+       "saturation": 75,
+       "color_temp": 0,
+       "brightness": 100
+      }
+     ],
+     "is_dimmable": 1,
+     "ctrl_protocols": {
+      "name": "Linkie",
+      "version": "1.0"
+     },
+     "is_color": 1,
+     "is_variable_color_temp": 1
+    },
+    "smartlife.iot.smartbulb.lightingservice.get_light_state": {
+     "on_off": 1,
+     "mode": "normal",
+     "hue": 30,
+     "saturation": 100,
+     "color_temp": 0,
+     "brightness": 78
+    }
+   },
+   "states": {
+    "light.reading_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 9000,
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "color_mode": "hs",
+      "brightness": 199,
+      "color_temp_kelvin": null,
+      "hs_color": [
+       30,
+       100
+      ],
+      "rgb_color": [
+       255,
+       128,
+       0
+      ],
+      "xy_color": [
+       0.611,
+       0.375
+      ],
+      "friendly_name": "Reading Lamp",
+      "supported_features": 32
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_off",
+    {
+     "entity_id": "light.reading_lamp"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.smartbulb.lightingservice.transition_light_state",
+     {
+      "on_off": 0,
+      "ignore_default": 1
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Reading Lamp",
+     "model": "KL130(EU)",
+     "dev_name": "Smart Wi-Fi LED Bulb with Color Changing",
+     "deviceId": "8006000000005E005305",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTBULB",
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "mic_mac": "00005E005305",
+     "light_state": {
+      "on_off": 0,
+      "dft_on_state": {
+       "mode": "normal",
+       "hue": 30,
+       "saturation": 100,
+       "color_temp": 0,
+       "brightness": 78
+      }
+     },
+     "preferred_state": [
+      {
+       "index": 0,
+       "hue": 0,
+       "saturation": 0,
+       "color_temp": 2700,
+       "brightness": 50
+      },
+      {
+       "index": 1,
+       "hue": 240,
+       "saturation": 75,
+       "color_temp": 0,
+       "brightness": 100
+      }
+     ],
+     "is_dimmable": 1,
+     "ctrl_protocols": {
+      "name": "Linkie",
+      "version": "1.0"
+     },
+     "is_color": 1,
+     "is_variable_color_temp": 1
+    },
+    "smartlife.iot.smartbulb.lightingservice.get_light_state": {
+     "on_off": 0,
+     "dft_on_state": {
+      "mode": "normal",
+      "hue": 30,
+      "saturation": 100,
+      "color_temp": 0,
+      "brightness": 78
+     }
+    }
+   },
+   "states": {
+    "light.reading_lamp": {
+     "state": "off",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 9000,
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "color_mode": null,
+      "brightness": null,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "friendly_name": "Reading Lamp",
+      "supported_features": 32
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.reading_lamp",
+     "color_temp_kelvin": 3000,
+     "transition": 4
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.smartbulb.lightingservice.transition_light_state",
+     {
+      "color_temp": 3000,
+      "transition_period": 4000,
+      "on_off": 1,
+      "ignore_default": 1
+     }
+    ],
+    [
+     [],
+     "smartlife.iot.smartbulb.lightingservice.transition_light_state",
+     {
+      "on_off": 1,
+      "transition_period": 4000,
+      "ignore_default": 0
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Reading Lamp",
+     "model": "KL130(EU)",
+     "dev_name": "Smart Wi-Fi LED Bulb with Color Changing",
+     "deviceId": "8006000000005E005305",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTBULB",
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "mic_mac": "00005E005305",
+     "light_state": {
+      "on_off": 1,
+      "mode": "normal",
+      "hue": 30,
+      "saturation": 100,
+      "color_temp": 3000,
+      "brightness": 78
+     },
+     "preferred_state": [
+      {
+       "index": 0,
+       "hue": 0,
+       "saturation": 0,
+       "color_temp": 2700,
+       "brightness": 50
+      },
+      {
+       "index": 1,
+       "hue": 240,
+       "saturation": 75,
+       "color_temp": 0,
+       "brightness": 100
+      }
+     ],
+     "is_dimmable": 1,
+     "ctrl_protocols": {
+      "name": "Linkie",
+      "version": "1.0"
+     },
+     "is_color": 1,
+     "is_variable_color_temp": 1
+    },
+    "smartlife.iot.smartbulb.lightingservice.get_light_state": {
+     "on_off": 1,
+     "mode": "normal",
+     "hue": 30,
+     "saturation": 100,
+     "color_temp": 3000,
+     "brightness": 78
+    }
+   },
+   "states": {
+    "light.reading_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 9000,
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "color_mode": "color_temp",
+      "brightness": 199,
+      "color_temp_kelvin": 3000,
+      "hs_color": [
+       27.825,
+       56.895
+      ],
+      "rgb_color": [
+       255,
+       177,
+       110
+      ],
+      "xy_color": [
+       0.496,
+       0.383
+      ],
+      "friendly_name": "Reading Lamp",
+      "supported_features": 32
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_off",
+    {
+     "entity_id": "light.reading_lamp"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.smartbulb.lightingservice.transition_light_state",
+     {
+      "on_off": 0,
+      "ignore_default": 1
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Reading Lamp",
+     "model": "KL130(EU)",
+     "dev_name": "Smart Wi-Fi LED Bulb with Color Changing",
+     "deviceId": "8006000000005E005305",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTBULB",
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "mic_mac": "00005E005305",
+     "light_state": {
+      "on_off": 0,
+      "dft_on_state": {
+       "mode": "normal",
+       "hue": 30,
+       "saturation": 100,
+       "color_temp": 3000,
+       "brightness": 78
+      }
+     },
+     "preferred_state": [
+      {
+       "index": 0,
+       "hue": 0,
+       "saturation": 0,
+       "color_temp": 2700,
+       "brightness": 50
+      },
+      {
+       "index": 1,
+       "hue": 240,
+       "saturation": 75,
+       "color_temp": 0,
+       "brightness": 100
+      }
+     ],
+     "is_dimmable": 1,
+     "ctrl_protocols": {
+      "name": "Linkie",
+      "version": "1.0"
+     },
+     "is_color": 1,
+     "is_variable_color_temp": 1
+    },
+    "smartlife.iot.smartbulb.lightingservice.get_light_state": {
+     "on_off": 0,
+     "dft_on_state": {
+      "mode": "normal",
+      "hue": 30,
+      "saturation": 100,
+      "color_temp": 3000,
+      "brightness": 78
+     }
+    }
+   },
+   "states": {
+    "light.reading_lamp": {
+     "state": "off",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 9000,
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "color_mode": null,
+      "brightness": null,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "friendly_name": "Reading Lamp",
+      "supported_features": 32
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.reading_lamp",
+     "hs_color": [
+      33,
+      44
+     ]
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.smartbulb.lightingservice.transition_light_state",
+     {
+      "hue": 33,
+      "saturation": 44,
+      "color_temp": 0,
+      "on_off": 1,
+      "ignore_default": 1
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Reading Lamp",
+     "model": "KL130(EU)",
+     "dev_name": "Smart Wi-Fi LED Bulb with Color Changing",
+     "deviceId": "8006000000005E005305",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTBULB",
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "mic_mac": "00005E005305",
+     "light_state": {
+      "on_off": 1,
+      "mode": "normal",
+      "hue": 33,
+      "saturation": 44,
+      "color_temp": 0,
+      "brightness": 78
+     },
+     "preferred_state": [
+      {
+       "index": 0,
+       "hue": 0,
+       "saturation": 0,
+       "color_temp": 2700,
+       "brightness": 50
+      },
+      {
+       "index": 1,
+       "hue": 240,
+       "saturation": 75,
+       "color_temp": 0,
+       "brightness": 100
+      }
+     ],
+     "is_dimmable": 1,
+     "ctrl_protocols": {
+      "name": "Linkie",
+      "version": "1.0"
+     },
+     "is_color": 1,
+     "is_variable_color_temp": 1
+    },
+    "smartlife.iot.smartbulb.lightingservice.get_light_state": {
+     "on_off": 1,
+     "mode": "normal",
+     "hue": 33,
+     "saturation": 44,
+     "color_temp": 0,
+     "brightness": 78
+    }
+   },
+   "states": {
+    "light.reading_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 9000,
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "color_mode": "hs",
+      "brightness": 199,
+      "color_temp_kelvin": null,
+      "hs_color": [
+       33,
+       44
+      ],
+      "rgb_color": [
+       255,
+       205,
+       143
+      ],
+      "xy_color": [
+       0.441,
+       0.387
+      ],
+      "friendly_name": "Reading Lamp",
+      "supported_features": 32
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "select",
+    "select_option",
+    {
+     "entity_id": "select.reading_lamp_light_preset",
+     "option": "Light preset 2"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.smartbulb.lightingservice.transition_light_state",
+     {
+      "brightness": 100,
+      "hue": 240,
+      "saturation": 75,
+      "color_temp": 0,
+      "index": 1,
+      "on_off": 1,
+      "ignore_default": 1
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Reading Lamp",
+     "model": "KL130(EU)",
+     "dev_name": "Smart Wi-Fi LED Bulb with Color Changing",
+     "deviceId": "8006000000005E005305",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTBULB",
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "mic_mac": "00005E005305",
+     "light_state": {
+      "on_off": 1,
+      "mode": "normal",
+      "hue": 240,
+      "saturation": 75,
+      "color_temp": 0,
+      "brightness": 100
+     },
+     "preferred_state": [
+      {
+       "index": 0,
+       "hue": 0,
+       "saturation": 0,
+       "color_temp": 2700,
+       "brightness": 50
+      },
+      {
+       "index": 1,
+       "hue": 240,
+       "saturation": 75,
+       "color_temp": 0,
+       "brightness": 100
+      }
+     ],
+     "is_dimmable": 1,
+     "ctrl_protocols": {
+      "name": "Linkie",
+      "version": "1.0"
+     },
+     "is_color": 1,
+     "is_variable_color_temp": 1
+    },
+    "smartlife.iot.smartbulb.lightingservice.get_light_state": {
+     "on_off": 1,
+     "mode": "normal",
+     "hue": 240,
+     "saturation": 75,
+     "color_temp": 0,
+     "brightness": 100
+    }
+   },
+   "states": {
+    "light.reading_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 9000,
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "color_mode": "hs",
+      "brightness": 255,
+      "color_temp_kelvin": null,
+      "hs_color": [
+       240,
+       75
+      ],
+      "rgb_color": [
+       64,
+       64,
+       255
+      ],
+      "xy_color": [
+       0.158,
+       0.075
+      ],
+      "friendly_name": "Reading Lamp",
+      "supported_features": 32
+     }
+    },
+    "select.reading_lamp_light_preset": {
+     "state": "Light preset 2",
+     "attributes": {
+      "options": [
+       "Not set",
+       "Light preset 1",
+       "Light preset 2"
+      ],
+      "friendly_name": "Reading Lamp Light preset"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "select",
+    "select_option",
+    {
+     "entity_id": "select.reading_lamp_light_preset",
+     "option": "Light preset 1"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.smartbulb.lightingservice.transition_light_state",
+     {
+      "brightness": 50,
+      "hue": 0,
+      "saturation": 0,
+      "color_temp": 2700,
+      "index": 0,
+      "on_off": 1,
+      "ignore_default": 1
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Reading Lamp",
+     "model": "KL130(EU)",
+     "dev_name": "Smart Wi-Fi LED Bulb with Color Changing",
+     "deviceId": "8006000000005E005305",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTBULB",
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "mic_mac": "00005E005305",
+     "light_state": {
+      "on_off": 1,
+      "mode": "normal",
+      "hue": 0,
+      "saturation": 0,
+      "color_temp": 2700,
+      "brightness": 50
+     },
+     "preferred_state": [
+      {
+       "index": 0,
+       "hue": 0,
+       "saturation": 0,
+       "color_temp": 2700,
+       "brightness": 50
+      },
+      {
+       "index": 1,
+       "hue": 240,
+       "saturation": 75,
+       "color_temp": 0,
+       "brightness": 100
+      }
+     ],
+     "is_dimmable": 1,
+     "ctrl_protocols": {
+      "name": "Linkie",
+      "version": "1.0"
+     },
+     "is_color": 1,
+     "is_variable_color_temp": 1
+    },
+    "smartlife.iot.smartbulb.lightingservice.get_light_state": {
+     "on_off": 1,
+     "mode": "normal",
+     "hue": 0,
+     "saturation": 0,
+     "color_temp": 2700,
+     "brightness": 50
+    }
+   },
+   "states": {
+    "light.reading_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 9000,
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "color_mode": "color_temp",
+      "brightness": 128,
+      "color_temp_kelvin": 2700,
+      "hs_color": [
+       28.395,
+       65.723
+      ],
+      "rgb_color": [
+       255,
+       167,
+       87
+      ],
+      "xy_color": [
+       0.525,
+       0.388
+      ],
+      "friendly_name": "Reading Lamp",
+      "supported_features": 32
+     }
+    },
+    "select.reading_lamp_light_preset": {
+     "state": "Light preset 1",
+     "attributes": {
+      "options": [
+       "Not set",
+       "Light preset 1",
+       "Light preset 2"
+      ],
+      "friendly_name": "Reading Lamp Light preset"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "select",
+    "select_option",
+    {
+     "entity_id": "select.reading_lamp_light_preset",
+     "option": "Not set"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.smartbulb.lightingservice.transition_light_state",
+     {
+      "brightness": 100,
+      "hue": 0,
+      "saturation": 0,
+      "on_off": 1,
+      "ignore_default": 1
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Reading Lamp",
+     "model": "KL130(EU)",
+     "dev_name": "Smart Wi-Fi LED Bulb with Color Changing",
+     "deviceId": "8006000000005E005305",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTBULB",
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "mic_mac": "00005E005305",
+     "light_state": {
+      "on_off": 1,
+      "mode": "normal",
+      "hue": 0,
+      "saturation": 0,
+      "color_temp": 2700,
+      "brightness": 100
+     },
+     "preferred_state": [
+      {
+       "index": 0,
+       "hue": 0,
+       "saturation": 0,
+       "color_temp": 2700,
+       "brightness": 50
+      },
+      {
+       "index": 1,
+       "hue": 240,
+       "saturation": 75,
+       "color_temp": 0,
+       "brightness": 100
+      }
+     ],
+     "is_dimmable": 1,
+     "ctrl_protocols": {
+      "name": "Linkie",
+      "version": "1.0"
+     },
+     "is_color": 1,
+     "is_variable_color_temp": 1
+    },
+    "smartlife.iot.smartbulb.lightingservice.get_light_state": {
+     "on_off": 1,
+     "mode": "normal",
+     "hue": 0,
+     "saturation": 0,
+     "color_temp": 2700,
+     "brightness": 100
+    }
+   },
+   "states": {
+    "light.reading_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 9000,
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "color_mode": "color_temp",
+      "brightness": 255,
+      "color_temp_kelvin": 2700,
+      "hs_color": [
+       28.395,
+       65.723
+      ],
+      "rgb_color": [
+       255,
+       167,
+       87
+      ],
+      "xy_color": [
+       0.525,
+       0.388
+      ],
+      "friendly_name": "Reading Lamp",
+      "supported_features": 32
+     }
+    },
+    "select.reading_lamp_light_preset": {
+     "state": "Not set",
+     "attributes": {
+      "options": [
+       "Not set",
+       "Light preset 1",
+       "Light preset 2"
+      ],
+      "friendly_name": "Reading Lamp Light preset"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_off",
+    {
+     "entity_id": "light.reading_lamp"
+    }
+   ],
+   "error": {
+    "type": "HomeAssistantError",
+    "message": "Unable to communicate with the device async_turn_off: Error on smartlife.iot.smartbulb.lightingservice transition_light_state: {'err_code': -3, 'err_msg': 'rejected'}",
+    "translation_key": "device_error",
+    "translation_domain": "tplink",
+    "translation_placeholders": {
+     "func": "async_turn_off",
+     "exc": "Error on smartlife.iot.smartbulb.lightingservice transition_light_state: {'err_code': -3, 'err_msg': 'rejected'}"
+    }
+   },
+   "reject": -3,
+   "log": [
+    [
+     [],
+     "smartlife.iot.smartbulb.lightingservice.transition_light_state",
+     {
+      "on_off": 0,
+      "ignore_default": 1
+     }
+    ]
+   ],
+   "replies": {},
+   "states": {}
+  }
+ ]
+}

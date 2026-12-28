@@ -1,0 +1,386 @@
+[
+ {
+  "name": "kasa",
+  "device": "plug",
+  "away": false,
+  "discovered": [],
+  "configured": true,
+  "inputs": [
+   {
+    "host": "127.0.0.1:PORT"
+   }
+  ],
+  "replies": [
+   {
+    "type": "form",
+    "step_id": "user",
+    "errors": {},
+    "description_placeholders": {},
+    "data_schema": [
+     {
+      "type": "string",
+      "name": "host",
+      "required": false,
+      "optional": true,
+      "default": ""
+     }
+    ]
+   },
+   {
+    "type": "create_entry",
+    "title": "Desk Plug HS110",
+    "data": {
+     "host": "127.0.0.1",
+     "alias": "Desk Plug",
+     "model": "HS110",
+     "connection_parameters": {
+      "device_family": "IOT.SMARTPLUGSWITCH",
+      "encryption_type": "XOR",
+      "https": false
+     },
+     "uses_http": false,
+     "port": 19999
+    },
+    "unique_id": "00:00:5e:00:53:01",
+    "version": [
+     1,
+     5
+    ]
+   },
+   {
+    "type": "form",
+    "step_id": "user",
+    "errors": {},
+    "description_placeholders": {},
+    "data_schema": [
+     {
+      "type": "string",
+      "name": "host",
+      "required": false,
+      "optional": true,
+      "default": ""
+     }
+    ]
+   },
+   {
+    "type": "abort",
+    "reason": "already_configured"
+   }
+  ]
+ },
+ {
+  "name": "kasa_bulb",
+  "device": "bulb",
+  "away": false,
+  "discovered": [],
+  "configured": false,
+  "inputs": [
+   {
+    "host": "127.0.0.1:PORT"
+   }
+  ],
+  "replies": [
+   {
+    "type": "form",
+    "step_id": "user",
+    "errors": {},
+    "description_placeholders": {},
+    "data_schema": [
+     {
+      "type": "string",
+      "name": "host",
+      "required": false,
+      "optional": true,
+      "default": ""
+     }
+    ]
+   },
+   {
+    "type": "create_entry",
+    "title": "Reading Lamp KL130",
+    "data": {
+     "host": "127.0.0.1",
+     "alias": "Reading Lamp",
+     "model": "KL130",
+     "connection_parameters": {
+      "device_family": "IOT.SMARTBULB",
+      "encryption_type": "XOR",
+      "https": false
+     },
+     "uses_http": false,
+     "port": 19999
+    },
+    "unique_id": "00:00:5e:00:53:05",
+    "version": [
+     1,
+     5
+    ]
+   }
+  ]
+ },
+ {
+  "name": "tapo",
+  "device": "tapo_plug",
+  "away": false,
+  "discovered": [],
+  "configured": false,
+  "inputs": [
+   {
+    "host": "127.0.0.1:PORT"
+   },
+   {
+    "username": "user@example.com",
+    "password": "wrong"
+   },
+   {
+    "username": "user@example.com",
+    "password": "correct horse"
+   }
+  ],
+  "replies": [
+   {
+    "type": "form",
+    "step_id": "user",
+    "errors": {},
+    "description_placeholders": {},
+    "data_schema": [
+     {
+      "type": "string",
+      "name": "host",
+      "required": false,
+      "optional": true,
+      "default": ""
+     }
+    ]
+   },
+   {
+    "type": "form",
+    "step_id": "user_auth_confirm",
+    "errors": {},
+    "description_placeholders": {
+     "host": "127.0.0.1"
+    },
+    "data_schema": [
+     {
+      "type": "string",
+      "name": "username",
+      "required": true
+     },
+     {
+      "type": "string",
+      "name": "password",
+      "required": true
+     }
+    ]
+   },
+   {
+    "type": "form",
+    "step_id": "user_auth_confirm",
+    "errors": {
+     "base": "cannot_connect"
+    },
+    "description_placeholders": {
+     "host": "127.0.0.1",
+     "error": "try_connect_all failed"
+    },
+    "data_schema": [
+     {
+      "type": "string",
+      "name": "username",
+      "required": true
+     },
+     {
+      "type": "string",
+      "name": "password",
+      "required": true
+     }
+    ]
+   },
+   {
+    "type": "create_entry",
+    "title": "Washer P115",
+    "data": {
+     "host": "127.0.0.1",
+     "alias": "Washer",
+     "model": "P115",
+     "connection_parameters": {
+      "device_family": "SMART.TAPOPLUG",
+      "encryption_type": "KLAP",
+      "login_version": 2,
+      "https": false
+     },
+     "uses_http": true,
+     "credentials_hash": "sRf1IrDDJQ25lUR8N/5WPKeaDNjriSyAJC63Rtfj9/U=",
+     "port": 19999
+    },
+    "unique_id": "00:00:5e:00:53:10",
+    "version": [
+     1,
+     5
+    ]
+   }
+  ]
+ },
+ {
+  "name": "kasa_klap",
+  "device": "klap_plug",
+  "away": false,
+  "discovered": [],
+  "configured": false,
+  "inputs": [
+   {
+    "host": "127.0.0.1:PORT"
+   },
+   {
+    "username": "user@example.com",
+    "password": "correct horse"
+   }
+  ],
+  "replies": [
+   {
+    "type": "form",
+    "step_id": "user",
+    "errors": {},
+    "description_placeholders": {},
+    "data_schema": [
+     {
+      "type": "string",
+      "name": "host",
+      "required": false,
+      "optional": true,
+      "default": ""
+     }
+    ]
+   },
+   {
+    "type": "form",
+    "step_id": "user_auth_confirm",
+    "errors": {},
+    "description_placeholders": {
+     "host": "127.0.0.1"
+    },
+    "data_schema": [
+     {
+      "type": "string",
+      "name": "username",
+      "required": true
+     },
+     {
+      "type": "string",
+      "name": "password",
+      "required": true
+     }
+    ]
+   },
+   {
+    "type": "create_entry",
+    "title": "Fan Plug EP10",
+    "data": {
+     "host": "127.0.0.1",
+     "alias": "Fan Plug",
+     "model": "EP10",
+     "connection_parameters": {
+      "device_family": "IOT.SMARTPLUGSWITCH",
+      "encryption_type": "KLAP",
+      "login_version": 2,
+      "https": false
+     },
+     "uses_http": true,
+     "credentials_hash": "QfcjTtpWePW54gIBJJRbzQ==",
+     "port": 19999
+    },
+    "unique_id": "00:00:5e:00:53:08",
+    "version": [
+     1,
+     5
+    ]
+   }
+  ]
+ },
+ {
+  "name": "nothing_found",
+  "device": "plug",
+  "away": false,
+  "discovered": [],
+  "configured": false,
+  "inputs": [
+   {
+    "host": ""
+   }
+  ],
+  "replies": [
+   {
+    "type": "form",
+    "step_id": "user",
+    "errors": {},
+    "description_placeholders": {},
+    "data_schema": [
+     {
+      "type": "string",
+      "name": "host",
+      "required": false,
+      "optional": true,
+      "default": ""
+     }
+    ]
+   },
+   {
+    "type": "abort",
+    "reason": "no_devices_found"
+   }
+  ]
+ },
+ {
+  "name": "pick",
+  "device": "plug",
+  "away": false,
+  "discovered": [
+   "strip",
+   "tapo_plug"
+  ],
+  "configured": false,
+  "inputs": [
+   {
+    "host": ""
+   }
+  ],
+  "replies": [
+   {
+    "type": "form",
+    "step_id": "user",
+    "errors": {},
+    "description_placeholders": {},
+    "data_schema": [
+     {
+      "type": "string",
+      "name": "host",
+      "required": false,
+      "optional": true,
+      "default": ""
+     }
+    ]
+   },
+   {
+    "type": "form",
+    "step_id": "pick_device",
+    "data_schema": [
+     {
+      "type": "select",
+      "options": [
+       [
+        "00:00:5e:00:53:02",
+        "Bench Strip HS300 (192.0.2.7) 00:00:5e:00:53:02"
+       ],
+       [
+        "00:00:5e:00:53:10",
+        "5310 P115 (192.0.2.7) 00:00:5e:00:53:10"
+       ]
+      ],
+      "name": "device",
+      "required": true
+     }
+    ]
+   }
+  ]
+ }
+]

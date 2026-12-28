@@ -1,0 +1,1582 @@
+{
+ "name": "tapo_dimmer",
+ "protocol": "klap2",
+ "replies": {
+  "component_nego": {
+   "component_list": [
+    {
+     "id": "device",
+     "ver_code": 2
+    },
+    {
+     "id": "firmware",
+     "ver_code": 2
+    },
+    {
+     "id": "time",
+     "ver_code": 1
+    },
+    {
+     "id": "cloud_connect",
+     "ver_code": 1
+    },
+    {
+     "id": "wireless",
+     "ver_code": 1
+    },
+    {
+     "id": "iot_cloud",
+     "ver_code": 1
+    },
+    {
+     "id": "led",
+     "ver_code": 1
+    },
+    {
+     "id": "brightness",
+     "ver_code": 1
+    },
+    {
+     "id": "on_off_gradually",
+     "ver_code": 2
+    },
+    {
+     "id": "preset",
+     "ver_code": 3
+    },
+    {
+     "id": "dimmer_calibration",
+     "ver_code": 1
+    },
+    {
+     "id": "overheat_protection",
+     "ver_code": 1
+    }
+   ]
+  },
+  "get_device_info": {
+   "device_id": "802200005E0053130000",
+   "fw_ver": "1.3.0 Build 230905 Rel.152200",
+   "hw_ver": "1.0",
+   "type": "SMART.KASASWITCH",
+   "model": "KS225",
+   "mac": "00-00-5E-00-53-13",
+   "hw_id": "00",
+   "fw_id": "00",
+   "oem_id": "00",
+   "ip": "127.0.0.1",
+   "time_diff": 60,
+   "region": "Europe/London",
+   "lang": "en_US",
+   "specs": "",
+   "ssid": "RXhhbXBsZSBXaUZp",
+   "rssi": -47,
+   "signal_level": 2,
+   "nickname": "RGVuIERpbW1lcg==",
+   "avatar": "plug",
+   "has_set_location_info": false,
+   "device_on": false,
+   "on_time": 0,
+   "overheated": false,
+   "brightness": 5,
+   "overheat_status": "normal"
+  },
+  "get_connect_cloud_state": {
+   "status": 0
+  },
+  "get_device_time": {
+   "region": "Europe/London",
+   "time_diff": 60,
+   "timestamp": 1781425613
+  },
+  "get_auto_update_info": {
+   "enable": true,
+   "random_range": 120,
+   "time": 180
+  },
+  "get_latest_fw": {
+   "fw_size": 0,
+   "fw_ver": "1.3.0 Build 230905 Rel.152200",
+   "hw_id": "",
+   "need_to_upgrade": false,
+   "oem_id": "",
+   "release_date": "",
+   "release_note": "",
+   "type": 0
+  },
+  "get_device_usage": {
+   "time_usage": {
+    "past30": 9,
+    "past7": 5,
+    "today": 1
+   }
+  },
+  "get_led_info": {
+   "led_rule": "always",
+   "led_status": true,
+   "night_mode": {
+    "end_time": 420,
+    "night_mode_type": "sunrise_sunset",
+    "start_time": 1140,
+    "sunrise_offset": 0,
+    "sunset_offset": 0
+   }
+  },
+  "get_on_off_gradually_info": {
+   "on_state": {
+    "duration": 1,
+    "enable": true,
+    "max_duration": 60
+   },
+   "off_state": {
+    "duration": 5,
+    "enable": false,
+    "max_duration": 60
+   }
+  },
+  "get_preset_rules": {
+   "brightness": [
+    100,
+    75,
+    50
+   ]
+  }
+ },
+ "entry": {
+  "unique_id": "00:00:5e:00:53:13",
+  "before": {
+   "host": "127.0.0.1",
+   "alias": null,
+   "model": null,
+   "port": 19999,
+   "uses_http": true,
+   "connection_parameters": {
+    "device_family": "SMART.KASASWITCH",
+    "encryption_type": "KLAP",
+    "https": false,
+    "login_version": 2,
+    "http_port": 19999
+   },
+   "credentials_hash": "sRf1IrDDJQ25lUR8N/5WPKeaDNjriSyAJC63Rtfj9/U="
+  },
+  "data": {
+   "host": "127.0.0.1",
+   "alias": "Den Dimmer",
+   "model": "KS225",
+   "port": 19999,
+   "uses_http": true,
+   "connection_parameters": {
+    "device_family": "SMART.KASASWITCH",
+    "encryption_type": "KLAP",
+    "https": false,
+    "login_version": 2,
+    "http_port": 19999
+   },
+   "credentials_hash": "sRf1IrDDJQ25lUR8N/5WPKeaDNjriSyAJC63Rtfj9/U="
+  }
+ },
+ "devices": [
+  {
+   "identifiers": [
+    [
+     "tplink",
+     "802200005E0053130000"
+    ]
+   ],
+   "connections": [
+    [
+     "mac",
+     "00:00:5e:00:53:13"
+    ]
+   ],
+   "name": "Den Dimmer",
+   "manufacturer": "TP-Link",
+   "model": "KS225",
+   "model_id": null,
+   "sw_version": "1.3.0 Build 230905 Rel.152200",
+   "hw_version": "1.0",
+   "serial_number": null,
+   "configuration_url": null,
+   "via_device": null
+  }
+ ],
+ "entities": [
+  {
+   "entity_id": "binary_sensor.den_dimmer_cloud_connection",
+   "unique_id": "802200005E0053130000_cloud_connection",
+   "device": "802200005E0053130000",
+   "original_name": "Cloud connection",
+   "original_icon": null,
+   "original_device_class": "connectivity",
+   "has_entity_name": true,
+   "object_id_base": "Cloud connection",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "cloud_connection",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "binary_sensor.den_dimmer_overheated",
+   "unique_id": "802200005E0053130000_overheated",
+   "device": "802200005E0053130000",
+   "original_name": "Overheated",
+   "original_icon": null,
+   "original_device_class": "problem",
+   "has_entity_name": true,
+   "object_id_base": "Overheated",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "overheated",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "button.den_dimmer_restart",
+   "unique_id": "802200005E0053130000_reboot",
+   "device": "802200005E0053130000",
+   "original_name": "Restart",
+   "original_icon": null,
+   "original_device_class": "restart",
+   "has_entity_name": true,
+   "object_id_base": "Restart",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "reboot",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "light.den_dimmer",
+   "unique_id": "00005E005313",
+   "device": "802200005E0053130000",
+   "original_name": null,
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": null,
+   "capabilities": {
+    "supported_color_modes": [
+     "brightness"
+    ]
+   },
+   "supported_features": 32,
+   "translation_key": null,
+   "unit_of_measurement": null,
+   "entity_category": null,
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "number.den_dimmer_smooth_off",
+   "unique_id": "802200005E0053130000_smooth_transition_off",
+   "device": "802200005E0053130000",
+   "original_name": "Smooth off",
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": "Smooth off",
+   "capabilities": {
+    "min": 0,
+    "max": 60,
+    "step": 1.0,
+    "mode": "box"
+   },
+   "supported_features": 0,
+   "translation_key": "smooth_transition_off",
+   "unit_of_measurement": null,
+   "entity_category": "config",
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "number.den_dimmer_smooth_on",
+   "unique_id": "802200005E0053130000_smooth_transition_on",
+   "device": "802200005E0053130000",
+   "original_name": "Smooth on",
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": "Smooth on",
+   "capabilities": {
+    "min": 0,
+    "max": 60,
+    "step": 1.0,
+    "mode": "box"
+   },
+   "supported_features": 0,
+   "translation_key": "smooth_transition_on",
+   "unit_of_measurement": null,
+   "entity_category": "config",
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "select.den_dimmer_light_preset",
+   "unique_id": "802200005E0053130000_light_preset",
+   "device": "802200005E0053130000",
+   "original_name": "Light preset",
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": "Light preset",
+   "capabilities": {
+    "options": [
+     "Not set",
+     "Brightness preset 1",
+     "Brightness preset 2",
+     "Brightness preset 3"
+    ]
+   },
+   "supported_features": 0,
+   "translation_key": "light_preset",
+   "unit_of_measurement": null,
+   "entity_category": "config",
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.den_dimmer_device_time",
+   "unique_id": "802200005E0053130000_device_time",
+   "device": "802200005E0053130000",
+   "original_name": "Device time",
+   "original_icon": null,
+   "original_device_class": "timestamp",
+   "has_entity_name": true,
+   "object_id_base": "Device time",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "device_time",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.den_dimmer_on_since",
+   "unique_id": "802200005E0053130000_on_since",
+   "device": "802200005E0053130000",
+   "original_name": "On since",
+   "original_icon": null,
+   "original_device_class": "timestamp",
+   "has_entity_name": true,
+   "object_id_base": "On since",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "on_since",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.den_dimmer_signal_level",
+   "unique_id": "802200005E0053130000_signal_level",
+   "device": "802200005E0053130000",
+   "original_name": "Signal level",
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": "Signal level",
+   "capabilities": {
+    "state_class": "measurement"
+   },
+   "supported_features": 0,
+   "translation_key": "signal_level",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.den_dimmer_signal_strength",
+   "unique_id": "802200005E0053130000_rssi",
+   "device": "802200005E0053130000",
+   "original_name": "Signal strength",
+   "original_icon": null,
+   "original_device_class": "signal_strength",
+   "has_entity_name": true,
+   "object_id_base": "Signal strength",
+   "capabilities": {
+    "state_class": "measurement"
+   },
+   "supported_features": 0,
+   "translation_key": "rssi",
+   "unit_of_measurement": "dBm",
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.den_dimmer_ssid",
+   "unique_id": "802200005E0053130000_ssid",
+   "device": "802200005E0053130000",
+   "original_name": "SSID",
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": "SSID",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "ssid",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "switch.den_dimmer_auto_update_enabled",
+   "unique_id": "802200005E0053130000_auto_update_enabled",
+   "device": "802200005E0053130000",
+   "original_name": "Auto-update enabled",
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": "Auto-update enabled",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "auto_update_enabled",
+   "unit_of_measurement": null,
+   "entity_category": "config",
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "switch.den_dimmer_led",
+   "unique_id": "802200005E0053130000_led",
+   "device": "802200005E0053130000",
+   "original_name": "LED",
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": "LED",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "led",
+   "unit_of_measurement": null,
+   "entity_category": "config",
+   "disabled_by": null,
+   "options": {}
+  }
+ ],
+ "first_states": {
+  "binary_sensor.den_dimmer_cloud_connection": {
+   "state": "on",
+   "attributes": {
+    "device_class": "connectivity",
+    "friendly_name": "Den Dimmer Cloud connection"
+   }
+  },
+  "binary_sensor.den_dimmer_overheated": {
+   "state": "off",
+   "attributes": {
+    "device_class": "problem",
+    "friendly_name": "Den Dimmer Overheated"
+   }
+  },
+  "light.den_dimmer": {
+   "state": "off",
+   "attributes": {
+    "supported_color_modes": [
+     "brightness"
+    ],
+    "color_mode": null,
+    "brightness": null,
+    "friendly_name": "Den Dimmer",
+    "supported_features": 32
+   }
+  },
+  "number.den_dimmer_smooth_off": {
+   "state": "0",
+   "attributes": {
+    "min": 0,
+    "max": 60,
+    "step": 1.0,
+    "mode": "box",
+    "friendly_name": "Den Dimmer Smooth off"
+   }
+  },
+  "number.den_dimmer_smooth_on": {
+   "state": "1",
+   "attributes": {
+    "min": 0,
+    "max": 60,
+    "step": 1.0,
+    "mode": "box",
+    "friendly_name": "Den Dimmer Smooth on"
+   }
+  },
+  "select.den_dimmer_light_preset": {
+   "state": "Not set",
+   "attributes": {
+    "options": [
+     "Not set",
+     "Brightness preset 1",
+     "Brightness preset 2",
+     "Brightness preset 3"
+    ],
+    "friendly_name": "Den Dimmer Light preset"
+   }
+  },
+  "sensor.den_dimmer_signal_level": {
+   "state": "2",
+   "attributes": {
+    "state_class": "measurement",
+    "friendly_name": "Den Dimmer Signal level"
+   }
+  },
+  "switch.den_dimmer_auto_update_enabled": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Den Dimmer Auto-update enabled"
+   }
+  },
+  "switch.den_dimmer_led": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Den Dimmer LED"
+   }
+  }
+ },
+ "states": {
+  "binary_sensor.den_dimmer_cloud_connection": {
+   "state": "on",
+   "attributes": {
+    "device_class": "connectivity",
+    "friendly_name": "Den Dimmer Cloud connection"
+   }
+  },
+  "binary_sensor.den_dimmer_overheated": {
+   "state": "off",
+   "attributes": {
+    "device_class": "problem",
+    "friendly_name": "Den Dimmer Overheated"
+   }
+  },
+  "button.den_dimmer_restart": {
+   "state": "unknown",
+   "attributes": {
+    "device_class": "restart",
+    "friendly_name": "Den Dimmer Restart"
+   }
+  },
+  "light.den_dimmer": {
+   "state": "off",
+   "attributes": {
+    "supported_color_modes": [
+     "brightness"
+    ],
+    "color_mode": null,
+    "brightness": null,
+    "friendly_name": "Den Dimmer",
+    "supported_features": 32
+   }
+  },
+  "number.den_dimmer_smooth_off": {
+   "state": "0",
+   "attributes": {
+    "min": 0,
+    "max": 60,
+    "step": 1.0,
+    "mode": "box",
+    "friendly_name": "Den Dimmer Smooth off"
+   }
+  },
+  "number.den_dimmer_smooth_on": {
+   "state": "1",
+   "attributes": {
+    "min": 0,
+    "max": 60,
+    "step": 1.0,
+    "mode": "box",
+    "friendly_name": "Den Dimmer Smooth on"
+   }
+  },
+  "select.den_dimmer_light_preset": {
+   "state": "Not set",
+   "attributes": {
+    "options": [
+     "Not set",
+     "Brightness preset 1",
+     "Brightness preset 2",
+     "Brightness preset 3"
+    ],
+    "friendly_name": "Den Dimmer Light preset"
+   }
+  },
+  "sensor.den_dimmer_device_time": {
+   "state": "2026-06-14T08:26:53+00:00",
+   "attributes": {
+    "device_class": "timestamp",
+    "friendly_name": "Den Dimmer Device time"
+   }
+  },
+  "sensor.den_dimmer_on_since": {
+   "state": "unknown",
+   "attributes": {
+    "device_class": "timestamp",
+    "friendly_name": "Den Dimmer On since"
+   }
+  },
+  "sensor.den_dimmer_signal_level": {
+   "state": "2",
+   "attributes": {
+    "state_class": "measurement",
+    "friendly_name": "Den Dimmer Signal level"
+   }
+  },
+  "sensor.den_dimmer_signal_strength": {
+   "state": "-47",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "dBm",
+    "device_class": "signal_strength",
+    "friendly_name": "Den Dimmer Signal strength"
+   }
+  },
+  "sensor.den_dimmer_ssid": {
+   "state": "Example WiFi",
+   "attributes": {
+    "friendly_name": "Den Dimmer SSID"
+   }
+  },
+  "switch.den_dimmer_auto_update_enabled": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Den Dimmer Auto-update enabled"
+   }
+  },
+  "switch.den_dimmer_led": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Den Dimmer LED"
+   }
+  }
+ },
+ "steps": [
+  {
+   "call": [
+    "light",
+    "turn_off",
+    {
+     "entity_id": "light.den_dimmer"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "device_on": false
+     }
+    ]
+   ],
+   "replies": {},
+   "states": {}
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.den_dimmer"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "transition": 1,
+      "device_on": true
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053130000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.KASASWITCH",
+     "model": "KS225",
+     "mac": "00-00-5E-00-53-13",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "RGVuIERpbW1lcg==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 5,
+     "overheat_status": "normal"
+    }
+   },
+   "states": {
+    "light.den_dimmer": {
+     "state": "on",
+     "attributes": {
+      "supported_color_modes": [
+       "brightness"
+      ],
+      "color_mode": "brightness",
+      "brightness": 13,
+      "friendly_name": "Den Dimmer",
+      "supported_features": 32
+     }
+    },
+    "sensor.den_dimmer_on_since": {
+     "state": "2026-06-14T08:26:52+00:00",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Den Dimmer On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.den_dimmer",
+     "brightness": 128
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "brightness": 50
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053130000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.KASASWITCH",
+     "model": "KS225",
+     "mac": "00-00-5E-00-53-13",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "RGVuIERpbW1lcg==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 50,
+     "overheat_status": "normal"
+    }
+   },
+   "states": {
+    "light.den_dimmer": {
+     "state": "on",
+     "attributes": {
+      "supported_color_modes": [
+       "brightness"
+      ],
+      "color_mode": "brightness",
+      "brightness": 128,
+      "friendly_name": "Den Dimmer",
+      "supported_features": 32
+     }
+    },
+    "select.den_dimmer_light_preset": {
+     "state": "Brightness preset 3",
+     "attributes": {
+      "options": [
+       "Not set",
+       "Brightness preset 1",
+       "Brightness preset 2",
+       "Brightness preset 3"
+      ],
+      "friendly_name": "Den Dimmer Light preset"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.den_dimmer",
+     "brightness": 1
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "device_on": false
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053130000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.KASASWITCH",
+     "model": "KS225",
+     "mac": "00-00-5E-00-53-13",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "RGVuIERpbW1lcg==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": false,
+     "on_time": 0,
+     "overheated": false,
+     "brightness": 50,
+     "overheat_status": "normal"
+    }
+   },
+   "states": {
+    "light.den_dimmer": {
+     "state": "off",
+     "attributes": {
+      "supported_color_modes": [
+       "brightness"
+      ],
+      "color_mode": null,
+      "brightness": null,
+      "friendly_name": "Den Dimmer",
+      "supported_features": 32
+     }
+    },
+    "sensor.den_dimmer_on_since": {
+     "state": "unknown",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Den Dimmer On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.den_dimmer",
+     "brightness": 255,
+     "transition": 2.5
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "brightness": 100
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053130000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.KASASWITCH",
+     "model": "KS225",
+     "mac": "00-00-5E-00-53-13",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "RGVuIERpbW1lcg==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 100,
+     "overheat_status": "normal"
+    }
+   },
+   "states": {
+    "light.den_dimmer": {
+     "state": "on",
+     "attributes": {
+      "supported_color_modes": [
+       "brightness"
+      ],
+      "color_mode": "brightness",
+      "brightness": 255,
+      "friendly_name": "Den Dimmer",
+      "supported_features": 32
+     }
+    },
+    "select.den_dimmer_light_preset": {
+     "state": "Brightness preset 1",
+     "attributes": {
+      "options": [
+       "Not set",
+       "Brightness preset 1",
+       "Brightness preset 2",
+       "Brightness preset 3"
+      ],
+      "friendly_name": "Den Dimmer Light preset"
+     }
+    },
+    "sensor.den_dimmer_on_since": {
+     "state": "2026-06-14T08:26:52+00:00",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Den Dimmer On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.den_dimmer",
+     "transition": 0
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "transition": 0,
+      "device_on": true
+     }
+    ]
+   ],
+   "replies": {},
+   "states": {}
+  },
+  {
+   "call": [
+    "light",
+    "turn_off",
+    {
+     "entity_id": "light.den_dimmer",
+     "transition": 1
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "transition": 1000,
+      "device_on": false
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053130000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.KASASWITCH",
+     "model": "KS225",
+     "mac": "00-00-5E-00-53-13",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "RGVuIERpbW1lcg==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": false,
+     "on_time": 0,
+     "overheated": false,
+     "brightness": 100,
+     "overheat_status": "normal"
+    }
+   },
+   "states": {
+    "light.den_dimmer": {
+     "state": "off",
+     "attributes": {
+      "supported_color_modes": [
+       "brightness"
+      ],
+      "color_mode": null,
+      "brightness": null,
+      "friendly_name": "Den Dimmer",
+      "supported_features": 32
+     }
+    },
+    "sensor.den_dimmer_on_since": {
+     "state": "unknown",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Den Dimmer On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.den_dimmer",
+     "brightness_pct": 40
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "brightness": 40
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053130000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.KASASWITCH",
+     "model": "KS225",
+     "mac": "00-00-5E-00-53-13",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "RGVuIERpbW1lcg==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 40,
+     "overheat_status": "normal"
+    }
+   },
+   "states": {
+    "light.den_dimmer": {
+     "state": "on",
+     "attributes": {
+      "supported_color_modes": [
+       "brightness"
+      ],
+      "color_mode": "brightness",
+      "brightness": 102,
+      "friendly_name": "Den Dimmer",
+      "supported_features": 32
+     }
+    },
+    "select.den_dimmer_light_preset": {
+     "state": "Not set",
+     "attributes": {
+      "options": [
+       "Not set",
+       "Brightness preset 1",
+       "Brightness preset 2",
+       "Brightness preset 3"
+      ],
+      "friendly_name": "Den Dimmer Light preset"
+     }
+    },
+    "sensor.den_dimmer_on_since": {
+     "state": "2026-06-14T08:26:52+00:00",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Den Dimmer On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "toggle",
+    {
+     "entity_id": "light.den_dimmer"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "device_on": false
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053130000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.KASASWITCH",
+     "model": "KS225",
+     "mac": "00-00-5E-00-53-13",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "RGVuIERpbW1lcg==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": false,
+     "on_time": 0,
+     "overheated": false,
+     "brightness": 40,
+     "overheat_status": "normal"
+    }
+   },
+   "states": {
+    "light.den_dimmer": {
+     "state": "off",
+     "attributes": {
+      "supported_color_modes": [
+       "brightness"
+      ],
+      "color_mode": null,
+      "brightness": null,
+      "friendly_name": "Den Dimmer",
+      "supported_features": 32
+     }
+    },
+    "sensor.den_dimmer_on_since": {
+     "state": "unknown",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Den Dimmer On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "toggle",
+    {
+     "entity_id": "light.den_dimmer"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "transition": 1,
+      "device_on": true
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053130000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.KASASWITCH",
+     "model": "KS225",
+     "mac": "00-00-5E-00-53-13",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "RGVuIERpbW1lcg==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 40,
+     "overheat_status": "normal"
+    }
+   },
+   "states": {
+    "light.den_dimmer": {
+     "state": "on",
+     "attributes": {
+      "supported_color_modes": [
+       "brightness"
+      ],
+      "color_mode": "brightness",
+      "brightness": 102,
+      "friendly_name": "Den Dimmer",
+      "supported_features": 32
+     }
+    },
+    "sensor.den_dimmer_on_since": {
+     "state": "2026-06-14T08:26:52+00:00",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Den Dimmer On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "select",
+    "select_option",
+    {
+     "entity_id": "select.den_dimmer_light_preset",
+     "option": "Brightness preset 2"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "brightness": 75,
+      "device_on": true
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053130000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.KASASWITCH",
+     "model": "KS225",
+     "mac": "00-00-5E-00-53-13",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "RGVuIERpbW1lcg==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 75,
+     "overheat_status": "normal"
+    }
+   },
+   "states": {
+    "light.den_dimmer": {
+     "state": "on",
+     "attributes": {
+      "supported_color_modes": [
+       "brightness"
+      ],
+      "color_mode": "brightness",
+      "brightness": 191,
+      "friendly_name": "Den Dimmer",
+      "supported_features": 32
+     }
+    },
+    "select.den_dimmer_light_preset": {
+     "state": "Brightness preset 2",
+     "attributes": {
+      "options": [
+       "Not set",
+       "Brightness preset 1",
+       "Brightness preset 2",
+       "Brightness preset 3"
+      ],
+      "friendly_name": "Den Dimmer Light preset"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "select",
+    "select_option",
+    {
+     "entity_id": "select.den_dimmer_light_preset",
+     "option": "Not set"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "brightness": 100,
+      "device_on": true
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053130000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.KASASWITCH",
+     "model": "KS225",
+     "mac": "00-00-5E-00-53-13",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "RGVuIERpbW1lcg==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 100,
+     "overheat_status": "normal"
+    }
+   },
+   "states": {
+    "light.den_dimmer": {
+     "state": "on",
+     "attributes": {
+      "supported_color_modes": [
+       "brightness"
+      ],
+      "color_mode": "brightness",
+      "brightness": 255,
+      "friendly_name": "Den Dimmer",
+      "supported_features": 32
+     }
+    },
+    "select.den_dimmer_light_preset": {
+     "state": "Brightness preset 1",
+     "attributes": {
+      "options": [
+       "Not set",
+       "Brightness preset 1",
+       "Brightness preset 2",
+       "Brightness preset 3"
+      ],
+      "friendly_name": "Den Dimmer Light preset"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "number",
+    "set_value",
+    {
+     "entity_id": "number.den_dimmer_smooth_on",
+     "value": 0
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_on_off_gradually_info",
+     {
+      "on_state": {
+       "enable": false,
+       "duration": 1
+      }
+     }
+    ]
+   ],
+   "replies": {
+    "get_on_off_gradually_info": {
+     "on_state": {
+      "duration": 1,
+      "enable": false,
+      "max_duration": 60
+     },
+     "off_state": {
+      "duration": 5,
+      "enable": false,
+      "max_duration": 60
+     }
+    }
+   },
+   "states": {
+    "number.den_dimmer_smooth_on": {
+     "state": "0",
+     "attributes": {
+      "min": 0,
+      "max": 60,
+      "step": 1.0,
+      "mode": "box",
+      "friendly_name": "Den Dimmer Smooth on"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "number",
+    "set_value",
+    {
+     "entity_id": "number.den_dimmer_smooth_on",
+     "value": 9
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_on_off_gradually_info",
+     {
+      "on_state": {
+       "enable": true,
+       "duration": 9
+      }
+     }
+    ]
+   ],
+   "replies": {
+    "get_on_off_gradually_info": {
+     "on_state": {
+      "duration": 9,
+      "enable": true,
+      "max_duration": 60
+     },
+     "off_state": {
+      "duration": 5,
+      "enable": false,
+      "max_duration": 60
+     }
+    }
+   },
+   "states": {
+    "number.den_dimmer_smooth_on": {
+     "state": "9",
+     "attributes": {
+      "min": 0,
+      "max": 60,
+      "step": 1.0,
+      "mode": "box",
+      "friendly_name": "Den Dimmer Smooth on"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "number",
+    "set_value",
+    {
+     "entity_id": "number.den_dimmer_smooth_off",
+     "value": 30
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_on_off_gradually_info",
+     {
+      "off_state": {
+       "enable": true,
+       "duration": 30
+      }
+     }
+    ]
+   ],
+   "replies": {
+    "get_on_off_gradually_info": {
+     "on_state": {
+      "duration": 9,
+      "enable": true,
+      "max_duration": 60
+     },
+     "off_state": {
+      "duration": 30,
+      "enable": true,
+      "max_duration": 60
+     }
+    }
+   },
+   "states": {
+    "number.den_dimmer_smooth_off": {
+     "state": "30",
+     "attributes": {
+      "min": 0,
+      "max": 60,
+      "step": 1.0,
+      "mode": "box",
+      "friendly_name": "Den Dimmer Smooth off"
+     }
+    }
+   }
+  }
+ ]
+}

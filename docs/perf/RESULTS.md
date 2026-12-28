@@ -1374,3 +1374,26 @@ also tested through the config flow API in separate temporary configs.
 | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
 |---|---|---|---|---|---|---|---|
 | 13.15 MiB | 25 ms | 12.9 MiB | 11.3 MiB | 0.017 % | 0.07 | 5 | 15s warm-up, 60s quiet |
+
+### Optional TP-Link Kasa and Tapo devices, 2026-12-28
+
+Ubuntu 24.04 aarch64, three vCPUs, Rust 1.101.0. With
+`cargo build --release --locked -p ha-server --features tplink`, the P110M
+build at `57feb2fb` measured 17,003,256 bytes and the expanded build
+17,266,040 (+262,784). The feature remains opt-in. The default build
+passed the fresh-install gate.
+
+| build and config | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
+|---|---|---|---|---|---|---|---|---|
+| default, fresh | 13.15 MiB | 7 ms | 12.9 MiB | 11.3 MiB | 0.000 % | 0.00 | 5 | 15s warm-up, 60s quiet |
+| tplink, fresh before pagination bounds | 16.47 MiB | 8 ms | 13.8 MiB | 12.1 MiB | 0.000 % | 0.00 | 5 | 15s warm-up, 60s quiet |
+| tplink, two connected plugs | 16.47 MiB | 15 ms | 14.9 MiB | 13.4 MiB | 0.017 % | 2.02 | 5 | 15s warm-up, 60s quiet |
+
+For the connected run, `PERF_CONFIG` held the entries from `plug.json`
+and `tapo_plug.json`, with ports from the loopback `tplink-device.py`
+stand-in. Both switches reported on after warm-up. The optional binary
+exceeds the 15 MiB default limit both before and after this change.
+With both devices polling every five seconds as in HA, the connected
+run also exceeded the fresh-install limit of one wakeup per second.
+The same two plugs switched off through the service API, reported off
+across a server restart and switched back on.

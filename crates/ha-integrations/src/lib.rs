@@ -39,7 +39,7 @@ pub mod sun;
 pub mod switch;
 pub mod switchbot_cloud;
 #[cfg(feature = "tplink")]
-mod tplink;
+pub mod tplink;
 pub mod tuya;
 pub mod vacuum;
 pub mod weather;
@@ -124,6 +124,10 @@ pub struct Endpoints {
     /// by the config flow's test and by the entry's client.
     #[cfg(feature = "mqtt")]
     pub mqtt: mqtt::client::Dial,
+    /// Where TP-Link devices are looked for, and the account of the last
+    /// login to one (in memory only).
+    #[cfg(feature = "tplink")]
+    pub tplink: Arc<tplink::Shared>,
 }
 
 impl std::fmt::Debug for Endpoints {
@@ -153,6 +157,8 @@ impl Default for Endpoints {
             esphome: esphome::client::tcp(),
             #[cfg(feature = "mqtt")]
             mqtt: mqtt::client::tcp(),
+            #[cfg(feature = "tplink")]
+            tplink: Arc::default(),
         }
     }
 }
@@ -523,7 +529,7 @@ pub fn start(
             None => config_entries::Status::none(),
         };
         tasks.push(Running::start(&entry_id, status, |status| {
-            tplink::spawn(&components, entry, status)
+            tplink::spawn(&components, entry, &endpoints.tplink, status)
         }));
         running.extend(tplink::COMPONENTS);
     }

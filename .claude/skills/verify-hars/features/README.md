@@ -65,7 +65,7 @@ stable handles, required state, commands and observable proof.
 - [Import from Home Assistant](./import.md): `hars import` of an HA 2026.6–2026.11 config folder, dry run first.
 - [ESPHome](./esphome.md): adding plaintext and Noise-encrypted ESPHome nodes from Settings, live entity states, service calls, disconnect/reconnect, restart persistence, and entry removal.
 - Tuya QR login runs offline with `cargo test --locked -p ha-integrations login_matches_ha_and_starts_the_entry`. It checks the user code form, rejected code, replacement QR, saved credentials and entry setup against `scripts/vectors/tuya_flow.py`. Use `cargo test --locked -p ha-api the_dialog_lists_what_can_be_added` for the Settings picker. Run `cargo test --locked -p ha-integrations refused_login_reauthenticates_only_the_failed_entry` for reauthentication, entry removal and reload. Never scan a real account's QR.
-- [TP-Link](./tplink.md) for local discovery, P110M authentication and meter readings.
+- [TP-Link](./tplink.md) for local discovery, P110M authentication and meter readings, and Kasa and Tapo stand-ins.
 - [Matter](./matter.md) covers setup, push updates, control and reconnect.
 - [Google Cast](./cast.md): adding it from Settings, what a TV plays, controls, `play_media`, reconnect and deletion, against stand-ins in a debug build.
 - [MQTT](./mqtt.md): adding a broker from Settings (connection test, credentials, advanced options, one broker only) and discovered entities from it.

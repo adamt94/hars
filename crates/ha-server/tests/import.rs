@@ -4065,3 +4065,82 @@ fn shelly_config_entry_imports_version_1_3_and_refuses_newer() {
         );
     }
 }
+
+/// HA 2026.6.1's `tplink` entries come over as they are, the hash of the
+/// account too; the report names the devices `hars` doesn't run.
+#[cfg(feature = "tplink")]
+#[test]
+fn tplink_config_entries_import_version_1_5_and_refuse_newer() {
+    let make_entry = |id: &str, title: &str, family: &str, encryption: &str, minor: u64| {
+        json!({
+            "created_at": "2026-06-01T00:00:00.000000+00:00",
+            "data": {
+                "host": "192.0.2.55",
+                "alias": title,
+                "model": "P115",
+                "connection_parameters": {"device_family": family, "encryption_type": encryption,
+                                          "https": false, "login_version": 2, "http_port": 80},
+                "uses_http": true,
+                "credentials_hash": "bm90IGEgcmVhbCBoYXNo",
+            },
+            "disabled_by": null,
+            "discovery_keys": {},
+            "domain": "tplink",
+            "entry_id": id,
+            "minor_version": minor,
+            "modified_at": "2026-06-01T00:00:00.000000+00:00",
+            "options": {},
+            "pref_disable_new_entities": false,
+            "pref_disable_polling": false,
+            "source": "user",
+            "subentries": [],
+            "title": title,
+            "unique_id": "00:00:5e:00:53:10",
+            "version": 1
+        })
+    };
+    let src = temp("tplink-1.5");
+    let dest = temp("tplink-1.5-dest");
+    release("2026.6.1", &src, &[]);
+    let plug = make_entry("PLUG", "Hall Plug", "SMART.TAPOPLUG", "KLAP", 5);
+    edit_store(&src, "core.config_entries", |s| {
+        let entries = s["data"]["entries"].as_array_mut().unwrap();
+        entries.push(plug.clone());
+        entries.push(make_entry("HUB", "Hall Hub", "SMART.TAPOHUB", "KLAP", 5));
+        entries.push(make_entry("AES", "Hall Lamp", "SMART.TAPOBULB", "AES", 3));
+    });
+    let out = hars(&dest, &["import", src.to_str().unwrap()]);
+    assert!(out.status.success(), "{out:?}");
+    let report = read_json(&dest.join("import-report.json"));
+    let supported = |id: &str| {
+        let entries = report["config_entries"].as_array().unwrap();
+        entries.iter().find(|e| e["entry_id"] == id).unwrap()["supported"].clone()
+    };
+    assert_eq!(supported("PLUG"), true);
+    assert_eq!(supported("HUB"), false);
+    assert_eq!(supported("AES"), false);
+    let stored = read_json(&dest.join(".storage/core.config_entries"));
+    let entries = stored["data"]["entries"].as_array().unwrap();
+    assert!(entries.contains(&plug), "{entries:?}");
+    for text in [
+        report.to_string(),
+        String::from_utf8_lossy(&out.stdout).into_owned(),
+    ] {
+        assert!(!text.contains("bm90IGEgcmVhbCBoYXNo"), "{text}");
+    }
+
+    let src = temp("tplink-1.6");
+    let dest = temp("tplink-1.6-dest");
+    release("2026.6.1", &src, &[]);
+    edit_store(&src, "core.config_entries", |s| {
+        let entries = s["data"]["entries"].as_array_mut().unwrap();
+        entries.push(make_entry("PLUG", "Hall Plug", "SMART.TAPOPLUG", "KLAP", 6));
+    });
+    let out = hars(&dest, &["import", src.to_str().unwrap()]);
+    assert!(!out.status.success());
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("the tplink integration's config entry"),
+        "{stderr}"
+    );
+}

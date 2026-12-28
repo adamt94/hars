@@ -1,0 +1,1047 @@
+{
+ "name": "plug",
+ "protocol": "xor",
+ "replies": {
+  "system.get_sysinfo": {
+   "err_code": 0,
+   "alias": "Desk Plug",
+   "model": "HS110(EU)",
+   "mac": "00:00:5E:00:53:01",
+   "dev_name": "Smart Wi-Fi Plug With Energy Monitoring",
+   "deviceId": "8006000000005E005301",
+   "hwId": "00",
+   "oemId": "00",
+   "hw_ver": "1.0",
+   "sw_ver": "1.0.5 Build 230801 Rel.095702",
+   "mic_type": "IOT.SMARTPLUGSWITCH",
+   "feature": "TIM:ENE",
+   "relay_state": 1,
+   "on_time": 3600,
+   "led_off": 0,
+   "rssi": -52,
+   "updating": 0,
+   "active_mode": "none"
+  },
+  "time.get_time": {
+   "err_code": 0,
+   "year": 2026,
+   "month": 6,
+   "mday": 14,
+   "hour": 9,
+   "min": 26,
+   "sec": 53
+  },
+  "time.get_timezone": {
+   "err_code": 0,
+   "index": 39
+  },
+  "cnCloud.get_info": {
+   "err_code": 0,
+   "username": "",
+   "server": "devs.example.com",
+   "binded": 1,
+   "cld_connection": 1,
+   "illegalType": 0,
+   "stopConnect": 0,
+   "tcspStatus": 1,
+   "fwDlPage": "",
+   "tcspInfo": "",
+   "fwNotifyType": 0
+  },
+  "emeter.get_realtime": {
+   "err_code": 0,
+   "power_mw": 12345,
+   "voltage_mv": 230456,
+   "current_ma": 81,
+   "total_wh": 98765
+  },
+  "emeter.get_daystat": {
+   "err_code": 0,
+   "day_list": [
+    {
+     "year": 2026,
+     "month": 6,
+     "day": 13,
+     "energy_wh": 999
+    },
+    {
+     "year": 2026,
+     "month": 6,
+     "day": 14,
+     "energy_wh": 321
+    }
+   ]
+  },
+  "emeter.get_monthstat": {
+   "err_code": 0,
+   "month_list": [
+    {
+     "year": 2026,
+     "month": 6,
+     "energy_wh": 4567
+    }
+   ]
+  }
+ },
+ "entry": {
+  "unique_id": "00:00:5e:00:53:01",
+  "before": {
+   "host": "127.0.0.1",
+   "alias": null,
+   "model": null,
+   "port": 19999,
+   "uses_http": false,
+   "connection_parameters": {
+    "device_family": "IOT.SMARTPLUGSWITCH",
+    "encryption_type": "XOR",
+    "https": false
+   }
+  },
+  "data": {
+   "host": "127.0.0.1",
+   "alias": "Desk Plug",
+   "model": "HS110",
+   "port": 19999,
+   "uses_http": false,
+   "connection_parameters": {
+    "device_family": "IOT.SMARTPLUGSWITCH",
+    "encryption_type": "XOR",
+    "https": false
+   }
+  }
+ },
+ "devices": [
+  {
+   "identifiers": [
+    [
+     "tplink",
+     "00:00:5E:00:53:01"
+    ]
+   ],
+   "connections": [
+    [
+     "mac",
+     "00:00:5e:00:53:01"
+    ]
+   ],
+   "name": "Desk Plug",
+   "manufacturer": "TP-Link",
+   "model": "HS110",
+   "model_id": null,
+   "sw_version": "1.0.5 Build 230801 Rel.095702",
+   "hw_version": "1.0",
+   "serial_number": null,
+   "configuration_url": null,
+   "via_device": null
+  }
+ ],
+ "entities": [
+  {
+   "entity_id": "binary_sensor.desk_plug_cloud_connection",
+   "unique_id": "00:00:5E:00:53:01_cloud_connection",
+   "device": "00:00:5E:00:53:01",
+   "original_name": "Cloud connection",
+   "original_icon": null,
+   "original_device_class": "connectivity",
+   "has_entity_name": true,
+   "object_id_base": "Cloud connection",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "cloud_connection",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "button.desk_plug_restart",
+   "unique_id": "00:00:5E:00:53:01_reboot",
+   "device": "00:00:5E:00:53:01",
+   "original_name": "Restart",
+   "original_icon": null,
+   "original_device_class": "restart",
+   "has_entity_name": true,
+   "object_id_base": "Restart",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "reboot",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.desk_plug_current",
+   "unique_id": "00:00:5E:00:53:01_current_a",
+   "device": "00:00:5E:00:53:01",
+   "original_name": "Current",
+   "original_icon": null,
+   "original_device_class": "current",
+   "has_entity_name": true,
+   "object_id_base": "Current",
+   "capabilities": {
+    "state_class": "measurement"
+   },
+   "supported_features": 0,
+   "translation_key": "current",
+   "unit_of_measurement": "A",
+   "entity_category": null,
+   "disabled_by": null,
+   "options": {
+    "sensor": {
+     "suggested_display_precision": 2
+    }
+   }
+  },
+  {
+   "entity_id": "sensor.desk_plug_current_consumption",
+   "unique_id": "00:00:5E:00:53:01_current_power_w",
+   "device": "00:00:5E:00:53:01",
+   "original_name": "Current consumption",
+   "original_icon": null,
+   "original_device_class": "power",
+   "has_entity_name": true,
+   "object_id_base": "Current consumption",
+   "capabilities": {
+    "state_class": "measurement"
+   },
+   "supported_features": 0,
+   "translation_key": "current_consumption",
+   "unit_of_measurement": "W",
+   "entity_category": null,
+   "disabled_by": null,
+   "options": {
+    "sensor": {
+     "suggested_display_precision": 1
+    }
+   }
+  },
+  {
+   "entity_id": "sensor.desk_plug_on_since",
+   "unique_id": "00:00:5E:00:53:01_on_since",
+   "device": "00:00:5E:00:53:01",
+   "original_name": "On since",
+   "original_icon": null,
+   "original_device_class": "timestamp",
+   "has_entity_name": true,
+   "object_id_base": "On since",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "on_since",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.desk_plug_signal_strength",
+   "unique_id": "00:00:5E:00:53:01_rssi",
+   "device": "00:00:5E:00:53:01",
+   "original_name": "Signal strength",
+   "original_icon": null,
+   "original_device_class": "signal_strength",
+   "has_entity_name": true,
+   "object_id_base": "Signal strength",
+   "capabilities": {
+    "state_class": "measurement"
+   },
+   "supported_features": 0,
+   "translation_key": "rssi",
+   "unit_of_measurement": "dBm",
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.desk_plug_this_month_s_consumption",
+   "unique_id": "00:00:5E:00:53:01_consumption_this_month",
+   "device": "00:00:5E:00:53:01",
+   "original_name": "This month's consumption",
+   "original_icon": null,
+   "original_device_class": "energy",
+   "has_entity_name": true,
+   "object_id_base": "This month's consumption",
+   "capabilities": {
+    "state_class": "total_increasing"
+   },
+   "supported_features": 0,
+   "translation_key": "consumption_this_month",
+   "unit_of_measurement": "kWh",
+   "entity_category": "diagnostic",
+   "disabled_by": null,
+   "options": {
+    "sensor": {
+     "suggested_display_precision": 3
+    }
+   }
+  },
+  {
+   "entity_id": "sensor.desk_plug_today_s_consumption",
+   "unique_id": "00:00:5E:00:53:01_today_energy_kwh",
+   "device": "00:00:5E:00:53:01",
+   "original_name": "Today's consumption",
+   "original_icon": null,
+   "original_device_class": "energy",
+   "has_entity_name": true,
+   "object_id_base": "Today's consumption",
+   "capabilities": {
+    "state_class": "total_increasing"
+   },
+   "supported_features": 0,
+   "translation_key": "consumption_today",
+   "unit_of_measurement": "kWh",
+   "entity_category": "diagnostic",
+   "disabled_by": null,
+   "options": {
+    "sensor": {
+     "suggested_display_precision": 3
+    }
+   }
+  },
+  {
+   "entity_id": "sensor.desk_plug_total_consumption",
+   "unique_id": "00:00:5E:00:53:01_total_energy_kwh",
+   "device": "00:00:5E:00:53:01",
+   "original_name": "Total consumption",
+   "original_icon": null,
+   "original_device_class": "energy",
+   "has_entity_name": true,
+   "object_id_base": "Total consumption",
+   "capabilities": {
+    "state_class": "total_increasing"
+   },
+   "supported_features": 0,
+   "translation_key": "consumption_total",
+   "unit_of_measurement": "kWh",
+   "entity_category": "diagnostic",
+   "disabled_by": null,
+   "options": {
+    "sensor": {
+     "suggested_display_precision": 3
+    }
+   }
+  },
+  {
+   "entity_id": "sensor.desk_plug_voltage",
+   "unique_id": "00:00:5E:00:53:01_voltage",
+   "device": "00:00:5E:00:53:01",
+   "original_name": "Voltage",
+   "original_icon": null,
+   "original_device_class": "voltage",
+   "has_entity_name": true,
+   "object_id_base": "Voltage",
+   "capabilities": {
+    "state_class": "measurement"
+   },
+   "supported_features": 0,
+   "translation_key": "voltage",
+   "unit_of_measurement": "V",
+   "entity_category": null,
+   "disabled_by": null,
+   "options": {
+    "sensor": {
+     "suggested_display_precision": 1
+    }
+   }
+  },
+  {
+   "entity_id": "switch.desk_plug",
+   "unique_id": "00:00:5E:00:53:01",
+   "device": "00:00:5E:00:53:01",
+   "original_name": null,
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": null,
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": null,
+   "unit_of_measurement": null,
+   "entity_category": null,
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "switch.desk_plug_led",
+   "unique_id": "00:00:5E:00:53:01_led",
+   "device": "00:00:5E:00:53:01",
+   "original_name": "LED",
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": "LED",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "led",
+   "unit_of_measurement": null,
+   "entity_category": "config",
+   "disabled_by": null,
+   "options": {}
+  }
+ ],
+ "first_states": {
+  "binary_sensor.desk_plug_cloud_connection": {
+   "state": "on",
+   "attributes": {
+    "device_class": "connectivity",
+    "friendly_name": "Desk Plug Cloud connection"
+   }
+  },
+  "sensor.desk_plug_current": {
+   "state": "0.08",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "A",
+    "device_class": "current",
+    "friendly_name": "Desk Plug Current"
+   }
+  },
+  "sensor.desk_plug_current_consumption": {
+   "state": "12.3",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "W",
+    "device_class": "power",
+    "friendly_name": "Desk Plug Current consumption"
+   }
+  },
+  "sensor.desk_plug_this_month_s_consumption": {
+   "state": "4.567",
+   "attributes": {
+    "state_class": "total_increasing",
+    "unit_of_measurement": "kWh",
+    "device_class": "energy",
+    "friendly_name": "Desk Plug This month's consumption"
+   }
+  },
+  "sensor.desk_plug_today_s_consumption": {
+   "state": "0.321",
+   "attributes": {
+    "state_class": "total_increasing",
+    "unit_of_measurement": "kWh",
+    "device_class": "energy",
+    "friendly_name": "Desk Plug Today's consumption"
+   }
+  },
+  "sensor.desk_plug_total_consumption": {
+   "state": "98.765",
+   "attributes": {
+    "state_class": "total_increasing",
+    "unit_of_measurement": "kWh",
+    "device_class": "energy",
+    "friendly_name": "Desk Plug Total consumption"
+   }
+  },
+  "sensor.desk_plug_voltage": {
+   "state": "230.5",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "V",
+    "device_class": "voltage",
+    "friendly_name": "Desk Plug Voltage"
+   }
+  },
+  "switch.desk_plug": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Desk Plug"
+   }
+  },
+  "switch.desk_plug_led": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Desk Plug LED"
+   }
+  }
+ },
+ "states": {
+  "binary_sensor.desk_plug_cloud_connection": {
+   "state": "on",
+   "attributes": {
+    "device_class": "connectivity",
+    "friendly_name": "Desk Plug Cloud connection"
+   }
+  },
+  "button.desk_plug_restart": {
+   "state": "unknown",
+   "attributes": {
+    "device_class": "restart",
+    "friendly_name": "Desk Plug Restart"
+   }
+  },
+  "sensor.desk_plug_current": {
+   "state": "0.08",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "A",
+    "device_class": "current",
+    "friendly_name": "Desk Plug Current"
+   }
+  },
+  "sensor.desk_plug_current_consumption": {
+   "state": "12.3",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "W",
+    "device_class": "power",
+    "friendly_name": "Desk Plug Current consumption"
+   }
+  },
+  "sensor.desk_plug_on_since": {
+   "state": "2026-06-14T07:26:53+00:00",
+   "attributes": {
+    "device_class": "timestamp",
+    "friendly_name": "Desk Plug On since"
+   }
+  },
+  "sensor.desk_plug_signal_strength": {
+   "state": "-52",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "dBm",
+    "device_class": "signal_strength",
+    "friendly_name": "Desk Plug Signal strength"
+   }
+  },
+  "sensor.desk_plug_this_month_s_consumption": {
+   "state": "4.567",
+   "attributes": {
+    "state_class": "total_increasing",
+    "unit_of_measurement": "kWh",
+    "device_class": "energy",
+    "friendly_name": "Desk Plug This month's consumption"
+   }
+  },
+  "sensor.desk_plug_today_s_consumption": {
+   "state": "0.321",
+   "attributes": {
+    "state_class": "total_increasing",
+    "unit_of_measurement": "kWh",
+    "device_class": "energy",
+    "friendly_name": "Desk Plug Today's consumption"
+   }
+  },
+  "sensor.desk_plug_total_consumption": {
+   "state": "98.765",
+   "attributes": {
+    "state_class": "total_increasing",
+    "unit_of_measurement": "kWh",
+    "device_class": "energy",
+    "friendly_name": "Desk Plug Total consumption"
+   }
+  },
+  "sensor.desk_plug_voltage": {
+   "state": "230.5",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "V",
+    "device_class": "voltage",
+    "friendly_name": "Desk Plug Voltage"
+   }
+  },
+  "switch.desk_plug": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Desk Plug"
+   }
+  },
+  "switch.desk_plug_led": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Desk Plug LED"
+   }
+  }
+ },
+ "steps": [
+  {
+   "call": [
+    "switch",
+    "turn_off",
+    {
+     "entity_id": "switch.desk_plug"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "system.set_relay_state",
+     {
+      "state": 0
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Desk Plug",
+     "model": "HS110(EU)",
+     "mac": "00:00:5E:00:53:01",
+     "dev_name": "Smart Wi-Fi Plug With Energy Monitoring",
+     "deviceId": "8006000000005E005301",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTPLUGSWITCH",
+     "feature": "TIM:ENE",
+     "relay_state": 0,
+     "on_time": 0,
+     "led_off": 0,
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none"
+    }
+   },
+   "states": {
+    "sensor.desk_plug_on_since": {
+     "state": "unknown",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Desk Plug On since"
+     }
+    },
+    "switch.desk_plug": {
+     "state": "off",
+     "attributes": {
+      "friendly_name": "Desk Plug"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "switch",
+    "turn_on",
+    {
+     "entity_id": "switch.desk_plug"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "system.set_relay_state",
+     {
+      "state": 1
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Desk Plug",
+     "model": "HS110(EU)",
+     "mac": "00:00:5E:00:53:01",
+     "dev_name": "Smart Wi-Fi Plug With Energy Monitoring",
+     "deviceId": "8006000000005E005301",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTPLUGSWITCH",
+     "feature": "TIM:ENE",
+     "relay_state": 1,
+     "on_time": 1,
+     "led_off": 0,
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none"
+    }
+   },
+   "states": {
+    "sensor.desk_plug_on_since": {
+     "state": "2026-06-14T08:26:52+00:00",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Desk Plug On since"
+     }
+    },
+    "switch.desk_plug": {
+     "state": "on",
+     "attributes": {
+      "friendly_name": "Desk Plug"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "switch",
+    "turn_off",
+    {
+     "entity_id": "switch.desk_plug_led"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "system.set_led_off",
+     {
+      "off": 1
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Desk Plug",
+     "model": "HS110(EU)",
+     "mac": "00:00:5E:00:53:01",
+     "dev_name": "Smart Wi-Fi Plug With Energy Monitoring",
+     "deviceId": "8006000000005E005301",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTPLUGSWITCH",
+     "feature": "TIM:ENE",
+     "relay_state": 1,
+     "on_time": 1,
+     "led_off": 1,
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none"
+    }
+   },
+   "states": {
+    "switch.desk_plug_led": {
+     "state": "off",
+     "attributes": {
+      "friendly_name": "Desk Plug LED"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "switch",
+    "turn_on",
+    {
+     "entity_id": "switch.desk_plug_led"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "system.set_led_off",
+     {
+      "off": 0
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Desk Plug",
+     "model": "HS110(EU)",
+     "mac": "00:00:5E:00:53:01",
+     "dev_name": "Smart Wi-Fi Plug With Energy Monitoring",
+     "deviceId": "8006000000005E005301",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTPLUGSWITCH",
+     "feature": "TIM:ENE",
+     "relay_state": 1,
+     "on_time": 1,
+     "led_off": 0,
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none"
+    }
+   },
+   "states": {
+    "switch.desk_plug_led": {
+     "state": "on",
+     "attributes": {
+      "friendly_name": "Desk Plug LED"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "button",
+    "press",
+    {
+     "entity_id": "button.desk_plug_restart"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "system.reboot",
+     {
+      "delay": 1
+     }
+    ]
+   ],
+   "replies": {},
+   "states": {
+    "button.desk_plug_restart": {
+     "state": "<now>",
+     "attributes": {
+      "device_class": "restart",
+      "friendly_name": "Desk Plug Restart"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "switch",
+    "turn_off",
+    {
+     "entity_id": "switch.desk_plug"
+    }
+   ],
+   "error": {
+    "type": "HomeAssistantError",
+    "message": "Unable to communicate with the device async_turn_off: Error on system set_relay_state: {'err_code': -3, 'err_msg': 'rejected'}",
+    "translation_key": "device_error",
+    "translation_domain": "tplink",
+    "translation_placeholders": {
+     "func": "async_turn_off",
+     "exc": "Error on system set_relay_state: {'err_code': -3, 'err_msg': 'rejected'}"
+    }
+   },
+   "reject": -3,
+   "log": [
+    [
+     [],
+     "system.set_relay_state",
+     {
+      "state": 0
+     }
+    ]
+   ],
+   "replies": {},
+   "states": {}
+  },
+  {
+   "call": [
+    "button",
+    "press",
+    {
+     "entity_id": "button.desk_plug_restart"
+    }
+   ],
+   "error": {
+    "type": "KasaException",
+    "message": "Error on system reboot: {'err_code': -3, 'err_msg': 'rejected'}"
+   },
+   "reject": -3,
+   "log": [
+    [
+     [],
+     "system.reboot",
+     {
+      "delay": 1
+     }
+    ]
+   ],
+   "replies": {},
+   "states": {}
+  },
+  {
+   "set": {
+    "emeter.get_realtime": {
+     "power_mw": 7349,
+     "voltage_mv": 229949,
+     "current_ma": 45,
+     "total_wh": 98770
+    },
+    "system.get_sysinfo": {
+     "rssi": -60,
+     "relay_state": 0,
+     "on_time": 0
+    },
+    "cnCloud.get_info": {
+     "cld_connection": 0
+    }
+   },
+   "log": [],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Desk Plug",
+     "model": "HS110(EU)",
+     "mac": "00:00:5E:00:53:01",
+     "dev_name": "Smart Wi-Fi Plug With Energy Monitoring",
+     "deviceId": "8006000000005E005301",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTPLUGSWITCH",
+     "feature": "TIM:ENE",
+     "relay_state": 0,
+     "on_time": 0,
+     "led_off": 0,
+     "rssi": -60,
+     "updating": 0,
+     "active_mode": "none"
+    },
+    "cnCloud.get_info": {
+     "err_code": 0,
+     "username": "",
+     "server": "devs.example.com",
+     "binded": 1,
+     "cld_connection": 0,
+     "illegalType": 0,
+     "stopConnect": 0,
+     "tcspStatus": 1,
+     "fwDlPage": "",
+     "tcspInfo": "",
+     "fwNotifyType": 0
+    },
+    "emeter.get_realtime": {
+     "err_code": 0,
+     "power_mw": 7349,
+     "voltage_mv": 229949,
+     "current_ma": 45,
+     "total_wh": 98770
+    }
+   },
+   "states": {
+    "binary_sensor.desk_plug_cloud_connection": {
+     "state": "off",
+     "attributes": {
+      "device_class": "connectivity",
+      "friendly_name": "Desk Plug Cloud connection"
+     }
+    },
+    "sensor.desk_plug_current": {
+     "state": "0.04",
+     "attributes": {
+      "state_class": "measurement",
+      "unit_of_measurement": "A",
+      "device_class": "current",
+      "friendly_name": "Desk Plug Current"
+     }
+    },
+    "sensor.desk_plug_current_consumption": {
+     "state": "7.3",
+     "attributes": {
+      "state_class": "measurement",
+      "unit_of_measurement": "W",
+      "device_class": "power",
+      "friendly_name": "Desk Plug Current consumption"
+     }
+    },
+    "sensor.desk_plug_on_since": {
+     "state": "unknown",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Desk Plug On since"
+     }
+    },
+    "sensor.desk_plug_signal_strength": {
+     "state": "-60",
+     "attributes": {
+      "state_class": "measurement",
+      "unit_of_measurement": "dBm",
+      "device_class": "signal_strength",
+      "friendly_name": "Desk Plug Signal strength"
+     }
+    },
+    "sensor.desk_plug_total_consumption": {
+     "state": "98.77",
+     "attributes": {
+      "state_class": "total_increasing",
+      "unit_of_measurement": "kWh",
+      "device_class": "energy",
+      "friendly_name": "Desk Plug Total consumption"
+     }
+    },
+    "sensor.desk_plug_voltage": {
+     "state": "229.9",
+     "attributes": {
+      "state_class": "measurement",
+      "unit_of_measurement": "V",
+      "device_class": "voltage",
+      "friendly_name": "Desk Plug Voltage"
+     }
+    },
+    "switch.desk_plug": {
+     "state": "off",
+     "attributes": {
+      "friendly_name": "Desk Plug"
+     }
+    }
+   }
+  },
+  {
+   "set": {
+    "emeter.get_daystat": {
+     "day_list": []
+    },
+    "emeter.get_monthstat": {
+     "month_list": []
+    }
+   },
+   "log": [],
+   "replies": {
+    "emeter.get_daystat": {
+     "err_code": 0,
+     "day_list": []
+    },
+    "emeter.get_monthstat": {
+     "err_code": 0,
+     "month_list": []
+    }
+   },
+   "states": {
+    "sensor.desk_plug_this_month_s_consumption": {
+     "state": "0.0",
+     "attributes": {
+      "state_class": "total_increasing",
+      "unit_of_measurement": "kWh",
+      "device_class": "energy",
+      "friendly_name": "Desk Plug This month's consumption"
+     }
+    },
+    "sensor.desk_plug_today_s_consumption": {
+     "state": "0.0",
+     "attributes": {
+      "state_class": "total_increasing",
+      "unit_of_measurement": "kWh",
+      "device_class": "energy",
+      "friendly_name": "Desk Plug Today's consumption"
+     }
+    }
+   }
+  },
+  {
+   "set": {
+    "system.get_sysinfo": {
+     "alias": "Renamed Plug"
+    }
+   },
+   "log": [],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Renamed Plug",
+     "model": "HS110(EU)",
+     "mac": "00:00:5E:00:53:01",
+     "dev_name": "Smart Wi-Fi Plug With Energy Monitoring",
+     "deviceId": "8006000000005E005301",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTPLUGSWITCH",
+     "feature": "TIM:ENE",
+     "relay_state": 0,
+     "on_time": 0,
+     "led_off": 0,
+     "rssi": -60,
+     "updating": 0,
+     "active_mode": "none"
+    }
+   },
+   "states": {}
+  }
+ ]
+}

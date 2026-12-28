@@ -23,7 +23,7 @@ using it.
 | [ESPHome](#esphome) | `esphome` | Local, pushed over TCP (plaintext or Noise) | The UI, or import |
 | [Google Cast](#google-cast) | `cast` | Local, found by mDNS, pushed over TLS | The UI, or import |
 | [Philips Hue](#philips-hue) | `hue` | Local, pushed by the bridge | The UI, or import |
-| [TP-Link Smart Home](#tp-link-smart-home) | `tplink` | Local, polled every 5 s | The UI with the `tplink` build feature |
+| [TP-Link Smart Home](#tp-link-smart-home) | `tplink` | Local, polled every 5 s | The UI, or import, with the `tplink` build feature |
 | [LIFX](#lifx) | `lifx` | Local, polled every 10 s | The UI, or import |
 | [SwitchBot Cloud](#switchbot-cloud) | `switchbot_cloud` | Cloud, polled every 600 s | The UI, or import |
 | [Matter](#matter) | `matter` | Local push from Matter Server | The UI, or import |
@@ -253,26 +253,60 @@ Not yet:
 
 ### TP-Link Smart Home
 
-Build with `cargo build --release --locked -p ha-server --features tplink`.
-Keep that feature enabled when upgrading. It adds a native Rust client for
-Tapo P110M plugs including firmware that uses TPAP. Home Assistant 2026.6.1's
-python-kasa 0.10.2 cannot authenticate that protocol.
+Kasa and Tapo devices, controlled on your own network. The default binary
+doesn't have it: build with
+`cargo build --release --locked -p ha-server --features tplink`, and keep the
+feature when you upgrade.
 
-In **Settings > Devices & services > Add integration**, choose **TP-Link
-Smart Home**. Leave the host empty to discover plugs on the local subnet,
-or enter a private IPv4 address. Allow UDP port 20002 for discovery in
-either case. Choose the plug and enter the case-sensitive TP-Link ID
-and password used in Tapo. Use a trusted connection to hars for setup.
-The switch controls the relay. Sensors show current power in W and today's
-and this month's consumption in kWh. Discovery runs during setup and
-after a connection failure. No discovery listener runs while idle.
+hars runs plugs, power strips, wall switches, dimmers, bulbs and light strips,
+over the old Kasa protocol (TCP port 9999) and KLAP (HTTP). Each gives the
+entities it has in Home Assistant 2026.6.1: `switch`, `light`, `sensor`
+(power, energy, voltage, current, signal), `binary_sensor`, `button`,
+`number` and `select`. A power strip's sockets are devices of their own.
+A device is asked every 5 seconds, a Kasa strip's sockets for their energy
+every minute. If a socket meter fails, the switches keep working. Home
+Assistant includes the last reading in the strip total. hars marks the
+total unavailable until all sockets report again.
 
-TPAP needs the account credentials again after a restart. Each entry
-references a separate plaintext file under `.storage/tplink.*` (mode
-0600 on Unix). Protect the config directory and its backups. Removing
-the entry removes its file. To change credentials, remove and add the
-plug again. Existing HA credential hashes, other TP-Link models, Matter
-commissioning and cloud control are outside this implementation.
+To add a device, open **Settings > Devices & services > Add integration**
+and choose **TP-Link Smart Home**. Type the device's address, or leave the
+host empty to search your network. Newer devices ask for your TP-Link ID and
+password (capital letters count). hars checks them against the device, not the
+cloud, and stores a hash of them in the entry, as Home Assistant does. The hash opens
+your other TP-Link devices too, so protect the config directory and its
+backups.
+
+`hars import` brings Home Assistant's `tplink` entries over with their entity
+ids and credential hashes: nothing has to be added again. The import report
+names the devices that hars doesn't run.
+
+If a device doesn't answer, hars looks for it on the network at once and then
+every 15 minutes, and follows it to a new address. That search is the only
+broadcast; nothing listens while the devices answer. If you change your
+TP-Link password, Home Assistant asks for the new one; in hars, add
+any of the devices again with the new password and every entry that waits for one
+takes it.
+
+Not yet in hars:
+
+- Devices that speak AES or KLAP over HTTPS (Tapo devices on old firmware;
+  an update usually brings them KLAP).
+- Cameras, hubs and their sensors, vacuums, chimes and thermostats, and the
+  fan half of the KS240.
+- The built-in effects of light strips, and the `tplink.random_effect` and
+  `tplink.sequence_effect` services. A bulb's own effects work.
+- The firmware version and update entities.
+
+Imported entities of these stay in the registry and have no state.
+
+**The Tapo P110M with TPAP firmware.** python-kasa 0.10.2, which Home
+Assistant 2026.6.1 uses, can't log in to that protocol; hars can. Search for
+the plug or enter its private IPv4 address (UDP port 20002 must be allowed),
+and log in with your TP-Link ID and password. It gets a switch, its power in
+W, and today's and this month's energy in kWh. TPAP needs the account again
+after a restart, so it is kept in a plaintext file under `.storage/tplink.*`
+(mode 0600 on Unix), which goes with the entry. To change the credentials,
+remove the plug and add it again.
 
 ### LIFX
 

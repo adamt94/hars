@@ -57,6 +57,17 @@ harness = false
 name = "mqtt_allocations"
 required-features = ["mqtt"]
 
+[dependencies.aes]
+version = "0.9.2"
+optional = true
+default-features = false
+
+[dependencies.cbc]
+version = "0.2.1"
+optional = true
+default-features = false
+features = ["alloc", "block-padding"]
+
 [dependencies.tapo]
 version = "0.13.0"
 optional = true
@@ -65,4 +76,4 @@ default-features = false
 [features]
 default = ["mqtt"]
 mqtt = ["dep:ha-mqtt"]
-tplink = ["dep:tapo"]
+tplink = ["dep:tapo", "dep:aes", "dep:cbc"]

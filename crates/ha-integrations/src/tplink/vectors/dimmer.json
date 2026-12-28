@@ -1,0 +1,1005 @@
+{
+ "name": "dimmer",
+ "protocol": "xor",
+ "replies": {
+  "system.get_sysinfo": {
+   "err_code": 0,
+   "alias": "Stair Dimmer",
+   "model": "HS220(US)",
+   "mac": "00:00:5E:00:53:04",
+   "dev_name": "Smart Wi-Fi Dimmer",
+   "deviceId": "8006000000005E005304",
+   "hwId": "00",
+   "oemId": "00",
+   "hw_ver": "1.0",
+   "sw_ver": "1.0.5 Build 230801 Rel.095702",
+   "mic_type": "IOT.SMARTPLUGSWITCH",
+   "feature": "TIM",
+   "relay_state": 1,
+   "on_time": 3600,
+   "led_off": 0,
+   "rssi": -52,
+   "updating": 0,
+   "active_mode": "none",
+   "brightness": 42,
+   "preferred_state": [
+    {
+     "index": 0,
+     "brightness": 100
+    },
+    {
+     "index": 1,
+     "brightness": 25
+    }
+   ]
+  },
+  "time.get_time": {
+   "err_code": 0,
+   "year": 2026,
+   "month": 6,
+   "mday": 14,
+   "hour": 9,
+   "min": 26,
+   "sec": 53
+  },
+  "time.get_timezone": {
+   "err_code": 0,
+   "index": 39
+  },
+  "cnCloud.get_info": {
+   "err_code": 0,
+   "username": "",
+   "server": "devs.example.com",
+   "binded": 1,
+   "cld_connection": 1,
+   "illegalType": 0,
+   "stopConnect": 0,
+   "tcspStatus": 1,
+   "fwDlPage": "",
+   "tcspInfo": "",
+   "fwNotifyType": 0
+  },
+  "smartlife.iot.dimmer.get_dimmer_parameters": {
+   "err_code": 0,
+   "minThreshold": 0,
+   "fadeOnTime": 1000,
+   "fadeOffTime": 1000,
+   "gentleOnTime": 3000,
+   "gentleOffTime": 10000,
+   "rampRate": 30,
+   "bulb_type": 1
+  },
+  "smartlife.iot.dimmer.get_default_behavior": {
+   "err_code": 0,
+   "hard_on": {
+    "mode": "last_status"
+   },
+   "soft_on": {
+    "mode": "last_status"
+   },
+   "long_press": {
+    "mode": "instant_on_off"
+   },
+   "double_click": {
+    "mode": "gentle_on_off"
+   }
+  }
+ },
+ "entry": {
+  "unique_id": "00:00:5e:00:53:04",
+  "before": {
+   "host": "127.0.0.1",
+   "alias": null,
+   "model": null,
+   "port": 19999,
+   "uses_http": false,
+   "connection_parameters": {
+    "device_family": "IOT.SMARTPLUGSWITCH",
+    "encryption_type": "XOR",
+    "https": false
+   }
+  },
+  "data": {
+   "host": "127.0.0.1",
+   "alias": "Stair Dimmer",
+   "model": "HS220",
+   "port": 19999,
+   "uses_http": false,
+   "connection_parameters": {
+    "device_family": "IOT.SMARTPLUGSWITCH",
+    "encryption_type": "XOR",
+    "https": false
+   }
+  }
+ },
+ "devices": [
+  {
+   "identifiers": [
+    [
+     "tplink",
+     "00:00:5E:00:53:04"
+    ]
+   ],
+   "connections": [
+    [
+     "mac",
+     "00:00:5e:00:53:04"
+    ]
+   ],
+   "name": "Stair Dimmer",
+   "manufacturer": "TP-Link",
+   "model": "HS220",
+   "model_id": null,
+   "sw_version": "1.0.5 Build 230801 Rel.095702",
+   "hw_version": "1.0",
+   "serial_number": null,
+   "configuration_url": null,
+   "via_device": null
+  }
+ ],
+ "entities": [
+  {
+   "entity_id": "binary_sensor.stair_dimmer_cloud_connection",
+   "unique_id": "00:00:5E:00:53:04_cloud_connection",
+   "device": "00:00:5E:00:53:04",
+   "original_name": "Cloud connection",
+   "original_icon": null,
+   "original_device_class": "connectivity",
+   "has_entity_name": true,
+   "object_id_base": "Cloud connection",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "cloud_connection",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "button.stair_dimmer_restart",
+   "unique_id": "00:00:5E:00:53:04_reboot",
+   "device": "00:00:5E:00:53:04",
+   "original_name": "Restart",
+   "original_icon": null,
+   "original_device_class": "restart",
+   "has_entity_name": true,
+   "object_id_base": "Restart",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "reboot",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "light.stair_dimmer",
+   "unique_id": "00:00:5E:00:53:04",
+   "device": "00:00:5E:00:53:04",
+   "original_name": null,
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": null,
+   "capabilities": {
+    "supported_color_modes": [
+     "brightness"
+    ]
+   },
+   "supported_features": 32,
+   "translation_key": null,
+   "unit_of_measurement": null,
+   "entity_category": null,
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.stair_dimmer_on_since",
+   "unique_id": "00:00:5E:00:53:04_on_since",
+   "device": "00:00:5E:00:53:04",
+   "original_name": "On since",
+   "original_icon": null,
+   "original_device_class": "timestamp",
+   "has_entity_name": true,
+   "object_id_base": "On since",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "on_since",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.stair_dimmer_signal_strength",
+   "unique_id": "00:00:5E:00:53:04_rssi",
+   "device": "00:00:5E:00:53:04",
+   "original_name": "Signal strength",
+   "original_icon": null,
+   "original_device_class": "signal_strength",
+   "has_entity_name": true,
+   "object_id_base": "Signal strength",
+   "capabilities": {
+    "state_class": "measurement"
+   },
+   "supported_features": 0,
+   "translation_key": "rssi",
+   "unit_of_measurement": "dBm",
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "switch.stair_dimmer_led",
+   "unique_id": "00:00:5E:00:53:04_led",
+   "device": "00:00:5E:00:53:04",
+   "original_name": "LED",
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": "LED",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "led",
+   "unit_of_measurement": null,
+   "entity_category": "config",
+   "disabled_by": null,
+   "options": {}
+  }
+ ],
+ "first_states": {
+  "binary_sensor.stair_dimmer_cloud_connection": {
+   "state": "on",
+   "attributes": {
+    "device_class": "connectivity",
+    "friendly_name": "Stair Dimmer Cloud connection"
+   }
+  },
+  "light.stair_dimmer": {
+   "state": "on",
+   "attributes": {
+    "supported_color_modes": [
+     "brightness"
+    ],
+    "color_mode": "brightness",
+    "brightness": 107,
+    "friendly_name": "Stair Dimmer",
+    "supported_features": 32
+   }
+  },
+  "switch.stair_dimmer_led": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Stair Dimmer LED"
+   }
+  }
+ },
+ "states": {
+  "binary_sensor.stair_dimmer_cloud_connection": {
+   "state": "on",
+   "attributes": {
+    "device_class": "connectivity",
+    "friendly_name": "Stair Dimmer Cloud connection"
+   }
+  },
+  "button.stair_dimmer_restart": {
+   "state": "unknown",
+   "attributes": {
+    "device_class": "restart",
+    "friendly_name": "Stair Dimmer Restart"
+   }
+  },
+  "light.stair_dimmer": {
+   "state": "on",
+   "attributes": {
+    "supported_color_modes": [
+     "brightness"
+    ],
+    "color_mode": "brightness",
+    "brightness": 107,
+    "friendly_name": "Stair Dimmer",
+    "supported_features": 32
+   }
+  },
+  "sensor.stair_dimmer_on_since": {
+   "state": "2026-06-14T07:26:53+00:00",
+   "attributes": {
+    "device_class": "timestamp",
+    "friendly_name": "Stair Dimmer On since"
+   }
+  },
+  "sensor.stair_dimmer_signal_strength": {
+   "state": "-52",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "dBm",
+    "device_class": "signal_strength",
+    "friendly_name": "Stair Dimmer Signal strength"
+   }
+  },
+  "switch.stair_dimmer_led": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Stair Dimmer LED"
+   }
+  }
+ },
+ "steps": [
+  {
+   "call": [
+    "light",
+    "turn_off",
+    {
+     "entity_id": "light.stair_dimmer"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "system.set_relay_state",
+     {
+      "state": 0
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Stair Dimmer",
+     "model": "HS220(US)",
+     "mac": "00:00:5E:00:53:04",
+     "dev_name": "Smart Wi-Fi Dimmer",
+     "deviceId": "8006000000005E005304",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTPLUGSWITCH",
+     "feature": "TIM",
+     "relay_state": 0,
+     "on_time": 0,
+     "led_off": 0,
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "brightness": 42,
+     "preferred_state": [
+      {
+       "index": 0,
+       "brightness": 100
+      },
+      {
+       "index": 1,
+       "brightness": 25
+      }
+     ]
+    }
+   },
+   "states": {
+    "light.stair_dimmer": {
+     "state": "off",
+     "attributes": {
+      "supported_color_modes": [
+       "brightness"
+      ],
+      "color_mode": null,
+      "brightness": null,
+      "friendly_name": "Stair Dimmer",
+      "supported_features": 32
+     }
+    },
+    "sensor.stair_dimmer_on_since": {
+     "state": "unknown",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Stair Dimmer On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.stair_dimmer"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.dimmer.set_dimmer_transition",
+     {
+      "brightness": 42,
+      "duration": 1
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Stair Dimmer",
+     "model": "HS220(US)",
+     "mac": "00:00:5E:00:53:04",
+     "dev_name": "Smart Wi-Fi Dimmer",
+     "deviceId": "8006000000005E005304",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTPLUGSWITCH",
+     "feature": "TIM",
+     "relay_state": 1,
+     "on_time": 0,
+     "led_off": 0,
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "brightness": 42,
+     "preferred_state": [
+      {
+       "index": 0,
+       "brightness": 100
+      },
+      {
+       "index": 1,
+       "brightness": 25
+      }
+     ]
+    }
+   },
+   "states": {
+    "light.stair_dimmer": {
+     "state": "on",
+     "attributes": {
+      "supported_color_modes": [
+       "brightness"
+      ],
+      "color_mode": "brightness",
+      "brightness": 107,
+      "friendly_name": "Stair Dimmer",
+      "supported_features": 32
+     }
+    },
+    "sensor.stair_dimmer_on_since": {
+     "state": "2026-06-14T08:26:53+00:00",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Stair Dimmer On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.stair_dimmer",
+     "brightness": 128
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.dimmer.set_dimmer_transition",
+     {
+      "brightness": 50,
+      "duration": 1
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Stair Dimmer",
+     "model": "HS220(US)",
+     "mac": "00:00:5E:00:53:04",
+     "dev_name": "Smart Wi-Fi Dimmer",
+     "deviceId": "8006000000005E005304",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTPLUGSWITCH",
+     "feature": "TIM",
+     "relay_state": 1,
+     "on_time": 0,
+     "led_off": 0,
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "brightness": 50,
+     "preferred_state": [
+      {
+       "index": 0,
+       "brightness": 100
+      },
+      {
+       "index": 1,
+       "brightness": 25
+      }
+     ]
+    }
+   },
+   "states": {
+    "light.stair_dimmer": {
+     "state": "on",
+     "attributes": {
+      "supported_color_modes": [
+       "brightness"
+      ],
+      "color_mode": "brightness",
+      "brightness": 128,
+      "friendly_name": "Stair Dimmer",
+      "supported_features": 32
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.stair_dimmer",
+     "brightness": 1
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.dimmer.set_dimmer_transition",
+     {
+      "brightness": 0,
+      "duration": 1
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Stair Dimmer",
+     "model": "HS220(US)",
+     "mac": "00:00:5E:00:53:04",
+     "dev_name": "Smart Wi-Fi Dimmer",
+     "deviceId": "8006000000005E005304",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTPLUGSWITCH",
+     "feature": "TIM",
+     "relay_state": 0,
+     "on_time": 0,
+     "led_off": 0,
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "brightness": 50,
+     "preferred_state": [
+      {
+       "index": 0,
+       "brightness": 100
+      },
+      {
+       "index": 1,
+       "brightness": 25
+      }
+     ]
+    }
+   },
+   "states": {
+    "light.stair_dimmer": {
+     "state": "off",
+     "attributes": {
+      "supported_color_modes": [
+       "brightness"
+      ],
+      "color_mode": null,
+      "brightness": null,
+      "friendly_name": "Stair Dimmer",
+      "supported_features": 32
+     }
+    },
+    "sensor.stair_dimmer_on_since": {
+     "state": "unknown",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Stair Dimmer On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.stair_dimmer",
+     "brightness": 255,
+     "transition": 2.5
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.dimmer.set_dimmer_transition",
+     {
+      "brightness": 100,
+      "duration": 2500
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Stair Dimmer",
+     "model": "HS220(US)",
+     "mac": "00:00:5E:00:53:04",
+     "dev_name": "Smart Wi-Fi Dimmer",
+     "deviceId": "8006000000005E005304",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTPLUGSWITCH",
+     "feature": "TIM",
+     "relay_state": 1,
+     "on_time": 0,
+     "led_off": 0,
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "brightness": 100,
+     "preferred_state": [
+      {
+       "index": 0,
+       "brightness": 100
+      },
+      {
+       "index": 1,
+       "brightness": 25
+      }
+     ]
+    }
+   },
+   "states": {
+    "light.stair_dimmer": {
+     "state": "on",
+     "attributes": {
+      "supported_color_modes": [
+       "brightness"
+      ],
+      "color_mode": "brightness",
+      "brightness": 255,
+      "friendly_name": "Stair Dimmer",
+      "supported_features": 32
+     }
+    },
+    "sensor.stair_dimmer_on_since": {
+     "state": "2026-06-14T08:26:53+00:00",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Stair Dimmer On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.stair_dimmer",
+     "transition": 0
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.dimmer.set_dimmer_transition",
+     {
+      "brightness": 100,
+      "duration": 1
+     }
+    ]
+   ],
+   "replies": {},
+   "states": {}
+  },
+  {
+   "call": [
+    "light",
+    "turn_off",
+    {
+     "entity_id": "light.stair_dimmer",
+     "transition": 1
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.dimmer.set_dimmer_transition",
+     {
+      "brightness": 0,
+      "duration": 1000
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Stair Dimmer",
+     "model": "HS220(US)",
+     "mac": "00:00:5E:00:53:04",
+     "dev_name": "Smart Wi-Fi Dimmer",
+     "deviceId": "8006000000005E005304",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTPLUGSWITCH",
+     "feature": "TIM",
+     "relay_state": 0,
+     "on_time": 0,
+     "led_off": 0,
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "brightness": 100,
+     "preferred_state": [
+      {
+       "index": 0,
+       "brightness": 100
+      },
+      {
+       "index": 1,
+       "brightness": 25
+      }
+     ]
+    }
+   },
+   "states": {
+    "light.stair_dimmer": {
+     "state": "off",
+     "attributes": {
+      "supported_color_modes": [
+       "brightness"
+      ],
+      "color_mode": null,
+      "brightness": null,
+      "friendly_name": "Stair Dimmer",
+      "supported_features": 32
+     }
+    },
+    "sensor.stair_dimmer_on_since": {
+     "state": "unknown",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Stair Dimmer On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.stair_dimmer",
+     "brightness_pct": 40
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.dimmer.set_dimmer_transition",
+     {
+      "brightness": 40,
+      "duration": 1
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Stair Dimmer",
+     "model": "HS220(US)",
+     "mac": "00:00:5E:00:53:04",
+     "dev_name": "Smart Wi-Fi Dimmer",
+     "deviceId": "8006000000005E005304",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTPLUGSWITCH",
+     "feature": "TIM",
+     "relay_state": 1,
+     "on_time": 0,
+     "led_off": 0,
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "brightness": 40,
+     "preferred_state": [
+      {
+       "index": 0,
+       "brightness": 100
+      },
+      {
+       "index": 1,
+       "brightness": 25
+      }
+     ]
+    }
+   },
+   "states": {
+    "light.stair_dimmer": {
+     "state": "on",
+     "attributes": {
+      "supported_color_modes": [
+       "brightness"
+      ],
+      "color_mode": "brightness",
+      "brightness": 102,
+      "friendly_name": "Stair Dimmer",
+      "supported_features": 32
+     }
+    },
+    "sensor.stair_dimmer_on_since": {
+     "state": "2026-06-14T08:26:53+00:00",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Stair Dimmer On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "toggle",
+    {
+     "entity_id": "light.stair_dimmer"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "system.set_relay_state",
+     {
+      "state": 0
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Stair Dimmer",
+     "model": "HS220(US)",
+     "mac": "00:00:5E:00:53:04",
+     "dev_name": "Smart Wi-Fi Dimmer",
+     "deviceId": "8006000000005E005304",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTPLUGSWITCH",
+     "feature": "TIM",
+     "relay_state": 0,
+     "on_time": 0,
+     "led_off": 0,
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "brightness": 40,
+     "preferred_state": [
+      {
+       "index": 0,
+       "brightness": 100
+      },
+      {
+       "index": 1,
+       "brightness": 25
+      }
+     ]
+    }
+   },
+   "states": {
+    "light.stair_dimmer": {
+     "state": "off",
+     "attributes": {
+      "supported_color_modes": [
+       "brightness"
+      ],
+      "color_mode": null,
+      "brightness": null,
+      "friendly_name": "Stair Dimmer",
+      "supported_features": 32
+     }
+    },
+    "sensor.stair_dimmer_on_since": {
+     "state": "unknown",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Stair Dimmer On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "toggle",
+    {
+     "entity_id": "light.stair_dimmer"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.dimmer.set_dimmer_transition",
+     {
+      "brightness": 40,
+      "duration": 1
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Stair Dimmer",
+     "model": "HS220(US)",
+     "mac": "00:00:5E:00:53:04",
+     "dev_name": "Smart Wi-Fi Dimmer",
+     "deviceId": "8006000000005E005304",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTPLUGSWITCH",
+     "feature": "TIM",
+     "relay_state": 1,
+     "on_time": 0,
+     "led_off": 0,
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "brightness": 40,
+     "preferred_state": [
+      {
+       "index": 0,
+       "brightness": 100
+      },
+      {
+       "index": 1,
+       "brightness": 25
+      }
+     ]
+    }
+   },
+   "states": {
+    "light.stair_dimmer": {
+     "state": "on",
+     "attributes": {
+      "supported_color_modes": [
+       "brightness"
+      ],
+      "color_mode": "brightness",
+      "brightness": 102,
+      "friendly_name": "Stair Dimmer",
+      "supported_features": 32
+     }
+    },
+    "sensor.stair_dimmer_on_since": {
+     "state": "2026-06-14T08:26:53+00:00",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Stair Dimmer On since"
+     }
+    }
+   }
+  }
+ ]
+}

@@ -15,5 +15,6 @@ step cargo clippy --all-targets --locked
 step cargo check --locked -p ha-server --no-default-features
 step cargo test --workspace --locked
 step cargo test --locked -p ha-integrations --features tplink tplink
+step cargo test --locked -p ha-server --features tplink --test import tplink
 step python3 -m unittest discover -s scripts
 printf '\nAll checks passed.\n'

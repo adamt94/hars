@@ -1,0 +1,466 @@
+{
+ "name": "wall",
+ "protocol": "xor",
+ "replies": {
+  "system.get_sysinfo": {
+   "err_code": 0,
+   "alias": "Porch Switch",
+   "model": "KS200M(US)",
+   "mac": "00:00:5E:00:53:03",
+   "dev_name": "Smart Light Switch with PIR",
+   "deviceId": "8006000000005E005303",
+   "hwId": "00",
+   "oemId": "00",
+   "hw_ver": "1.0",
+   "sw_ver": "1.0.5 Build 230801 Rel.095702",
+   "mic_type": "IOT.SMARTPLUGSWITCH",
+   "feature": "TIM",
+   "relay_state": 1,
+   "on_time": 3600,
+   "led_off": 0,
+   "rssi": -52,
+   "updating": 0,
+   "active_mode": "none"
+  },
+  "time.get_time": {
+   "err_code": 0,
+   "year": 2026,
+   "month": 6,
+   "mday": 14,
+   "hour": 9,
+   "min": 26,
+   "sec": 53
+  },
+  "time.get_timezone": {
+   "err_code": 0,
+   "index": 39
+  },
+  "cnCloud.get_info": {
+   "err_code": 0,
+   "username": "",
+   "server": "devs.example.com",
+   "binded": 1,
+   "cld_connection": 1,
+   "illegalType": 0,
+   "stopConnect": 0,
+   "tcspStatus": 1,
+   "fwDlPage": "",
+   "tcspInfo": "",
+   "fwNotifyType": 0
+  },
+  "smartlife.iot.PIR.get_config": {
+   "err_code": 0,
+   "enable": 1,
+   "version": "1.0",
+   "trigger_index": 2,
+   "cold_time": 60000,
+   "min_adc": 0,
+   "max_adc": 4095,
+   "array": [
+    80,
+    50,
+    20,
+    0
+   ]
+  },
+  "smartlife.iot.PIR.get_adc_value": {
+   "err_code": 0,
+   "value": 2107
+  }
+ },
+ "entry": {
+  "unique_id": "00:00:5e:00:53:03",
+  "before": {
+   "host": "127.0.0.1",
+   "alias": null,
+   "model": null,
+   "port": 19999,
+   "uses_http": false,
+   "connection_parameters": {
+    "device_family": "IOT.SMARTPLUGSWITCH",
+    "encryption_type": "XOR",
+    "https": false
+   }
+  },
+  "data": {
+   "host": "127.0.0.1",
+   "alias": "Porch Switch",
+   "model": "KS200M",
+   "port": 19999,
+   "uses_http": false,
+   "connection_parameters": {
+    "device_family": "IOT.SMARTPLUGSWITCH",
+    "encryption_type": "XOR",
+    "https": false
+   }
+  }
+ },
+ "devices": [
+  {
+   "identifiers": [
+    [
+     "tplink",
+     "00:00:5E:00:53:03"
+    ]
+   ],
+   "connections": [
+    [
+     "mac",
+     "00:00:5e:00:53:03"
+    ]
+   ],
+   "name": "Porch Switch",
+   "manufacturer": "TP-Link",
+   "model": "KS200M",
+   "model_id": null,
+   "sw_version": "1.0.5 Build 230801 Rel.095702",
+   "hw_version": "1.0",
+   "serial_number": null,
+   "configuration_url": null,
+   "via_device": null
+  }
+ ],
+ "entities": [
+  {
+   "entity_id": "binary_sensor.porch_switch_cloud_connection",
+   "unique_id": "00:00:5E:00:53:03_cloud_connection",
+   "device": "00:00:5E:00:53:03",
+   "original_name": "Cloud connection",
+   "original_icon": null,
+   "original_device_class": "connectivity",
+   "has_entity_name": true,
+   "object_id_base": "Cloud connection",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "cloud_connection",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "button.porch_switch_restart",
+   "unique_id": "00:00:5E:00:53:03_reboot",
+   "device": "00:00:5E:00:53:03",
+   "original_name": "Restart",
+   "original_icon": null,
+   "original_device_class": "restart",
+   "has_entity_name": true,
+   "object_id_base": "Restart",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "reboot",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.porch_switch_on_since",
+   "unique_id": "00:00:5E:00:53:03_on_since",
+   "device": "00:00:5E:00:53:03",
+   "original_name": "On since",
+   "original_icon": null,
+   "original_device_class": "timestamp",
+   "has_entity_name": true,
+   "object_id_base": "On since",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "on_since",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.porch_switch_signal_strength",
+   "unique_id": "00:00:5E:00:53:03_rssi",
+   "device": "00:00:5E:00:53:03",
+   "original_name": "Signal strength",
+   "original_icon": null,
+   "original_device_class": "signal_strength",
+   "has_entity_name": true,
+   "object_id_base": "Signal strength",
+   "capabilities": {
+    "state_class": "measurement"
+   },
+   "supported_features": 0,
+   "translation_key": "rssi",
+   "unit_of_measurement": "dBm",
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "switch.porch_switch",
+   "unique_id": "00:00:5E:00:53:03",
+   "device": "00:00:5E:00:53:03",
+   "original_name": null,
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": null,
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": null,
+   "unit_of_measurement": null,
+   "entity_category": null,
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "switch.porch_switch_led",
+   "unique_id": "00:00:5E:00:53:03_led",
+   "device": "00:00:5E:00:53:03",
+   "original_name": "LED",
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": "LED",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "led",
+   "unit_of_measurement": null,
+   "entity_category": "config",
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "switch.porch_switch_motion_sensor",
+   "unique_id": "00:00:5E:00:53:03_pir_enabled",
+   "device": "00:00:5E:00:53:03",
+   "original_name": "Motion sensor",
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": "Motion sensor",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "pir_enabled",
+   "unit_of_measurement": null,
+   "entity_category": "config",
+   "disabled_by": null,
+   "options": {}
+  }
+ ],
+ "first_states": {
+  "binary_sensor.porch_switch_cloud_connection": {
+   "state": "on",
+   "attributes": {
+    "device_class": "connectivity",
+    "friendly_name": "Porch Switch Cloud connection"
+   }
+  },
+  "switch.porch_switch": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Porch Switch"
+   }
+  },
+  "switch.porch_switch_led": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Porch Switch LED"
+   }
+  },
+  "switch.porch_switch_motion_sensor": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Porch Switch Motion sensor"
+   }
+  }
+ },
+ "states": {
+  "binary_sensor.porch_switch_cloud_connection": {
+   "state": "on",
+   "attributes": {
+    "device_class": "connectivity",
+    "friendly_name": "Porch Switch Cloud connection"
+   }
+  },
+  "button.porch_switch_restart": {
+   "state": "unknown",
+   "attributes": {
+    "device_class": "restart",
+    "friendly_name": "Porch Switch Restart"
+   }
+  },
+  "sensor.porch_switch_on_since": {
+   "state": "2026-06-14T07:26:53+00:00",
+   "attributes": {
+    "device_class": "timestamp",
+    "friendly_name": "Porch Switch On since"
+   }
+  },
+  "sensor.porch_switch_signal_strength": {
+   "state": "-52",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "dBm",
+    "device_class": "signal_strength",
+    "friendly_name": "Porch Switch Signal strength"
+   }
+  },
+  "switch.porch_switch": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Porch Switch"
+   }
+  },
+  "switch.porch_switch_led": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Porch Switch LED"
+   }
+  },
+  "switch.porch_switch_motion_sensor": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Porch Switch Motion sensor"
+   }
+  }
+ },
+ "steps": [
+  {
+   "call": [
+    "switch",
+    "turn_off",
+    {
+     "entity_id": "switch.porch_switch"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "system.set_relay_state",
+     {
+      "state": 0
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Porch Switch",
+     "model": "KS200M(US)",
+     "mac": "00:00:5E:00:53:03",
+     "dev_name": "Smart Light Switch with PIR",
+     "deviceId": "8006000000005E005303",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTPLUGSWITCH",
+     "feature": "TIM",
+     "relay_state": 0,
+     "on_time": 0,
+     "led_off": 0,
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none"
+    }
+   },
+   "states": {
+    "sensor.porch_switch_on_since": {
+     "state": "unknown",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Porch Switch On since"
+     }
+    },
+    "switch.porch_switch": {
+     "state": "off",
+     "attributes": {
+      "friendly_name": "Porch Switch"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "switch",
+    "turn_off",
+    {
+     "entity_id": "switch.porch_switch_motion_sensor"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.PIR.set_enable",
+     {
+      "enable": 0
+     }
+    ]
+   ],
+   "replies": {
+    "smartlife.iot.PIR.get_config": {
+     "err_code": 0,
+     "enable": 0,
+     "version": "1.0",
+     "trigger_index": 2,
+     "cold_time": 60000,
+     "min_adc": 0,
+     "max_adc": 4095,
+     "array": [
+      80,
+      50,
+      20,
+      0
+     ]
+    }
+   },
+   "states": {
+    "switch.porch_switch_motion_sensor": {
+     "state": "off",
+     "attributes": {
+      "friendly_name": "Porch Switch Motion sensor"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "switch",
+    "turn_on",
+    {
+     "entity_id": "switch.porch_switch_motion_sensor"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "smartlife.iot.PIR.set_enable",
+     {
+      "enable": 1
+     }
+    ]
+   ],
+   "replies": {
+    "smartlife.iot.PIR.get_config": {
+     "err_code": 0,
+     "enable": 1,
+     "version": "1.0",
+     "trigger_index": 2,
+     "cold_time": 60000,
+     "min_adc": 0,
+     "max_adc": 4095,
+     "array": [
+      80,
+      50,
+      20,
+      0
+     ]
+    }
+   },
+   "states": {
+    "switch.porch_switch_motion_sensor": {
+     "state": "on",
+     "attributes": {
+      "friendly_name": "Porch Switch Motion sensor"
+     }
+    }
+   }
+  }
+ ]
+}

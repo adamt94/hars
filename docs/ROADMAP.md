@@ -496,6 +496,17 @@ ids, addresses, names and coordinates replaced with fake ones
 ### M4: Integrations (binary and RSS cost recorded in `docs/perf/RESULTS.md` as each lands)
 - [x] Optional `tplink` feature for the Tapo P110M. Local discovery, TPAP
       login, relay control and power, daily and monthly energy readings.
+- [x] `tplink` (same feature): Kasa and Tapo plugs, power strips, wall
+      switches, dimmers, bulbs and light strips over the local XOR and KLAP
+      protocols, with every row and state checked against HA 2026.6.1; the
+      config flow, rediscovery at a new address, and import with HA's
+      credential hashes, entity ids and devices.
+- [ ] `tplink`: the AES transport and KLAP over HTTPS; cameras, hubs and
+      their children, vacuums, chimes, thermostats, the KS240's fan; light
+      strips' built-in effects and the `tplink.*_effect` services; firmware
+      entities; HA's re-authentication and reconfigure flows; discovery that
+      offers new devices by itself. No physical device of these has been
+      tried.
 - [x] `sun` (solar elevation/azimuth + `sensor.sun_next_*`, HA-matched maths:
       a port of astral 2.2 that matches HA to the microsecond on 231 event
       times), `person`, `zone.home`; started from `core.config_entries`
