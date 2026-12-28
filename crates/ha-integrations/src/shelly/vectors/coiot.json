@@ -79,5 +79,175 @@
     "power": null
    }
   }
+ ],
+ "http": [
+  [
+   "get",
+   "/settings"
+  ],
+  [
+   "get",
+   "/status"
+  ],
+  [
+   "get",
+   "/cit/d"
+  ],
+  [
+   "get",
+   "/relay/1?turn=on"
+  ],
+  [
+   "get",
+   "/relay/0?turn=off"
+  ],
+  [
+   "get",
+   "/reboot"
+  ]
+ ],
+ "description": {
+  "blk": [
+   {
+    "I": 1,
+    "D": "relay_0"
+   },
+   {
+    "I": 2,
+    "D": "relay_1"
+   }
+  ],
+  "sen": [
+   {
+    "I": 112,
+    "L": 1,
+    "D": "output",
+    "T": "S"
+   },
+   {
+    "I": 212,
+    "L": 2,
+    "D": "output",
+    "T": "S"
+   },
+   {
+    "I": 111,
+    "L": [
+     1,
+     2
+    ],
+    "D": "power",
+    "T": "P"
+   },
+   {
+    "I": 121,
+    "L": 1,
+    "D": "temperature",
+    "T": "T",
+    "U": "F"
+   },
+   {
+    "I": 122,
+    "L": 1,
+    "D": "temperature",
+    "T": "T",
+    "U": "C"
+   }
+  ]
+ },
+ "blocks": [
+  [
+   "relay_0",
+   {
+    "output": 112,
+    "power": 111,
+    "temperature": 122
+   }
+  ],
+  [
+   "relay_1",
+   {
+    "output": 212,
+    "power": 111
+   }
+  ]
+ ],
+ "legacy_request": "d",
+ "firmware": [
+  [
+   "SHSW-25",
+   "20201123",
+   false
+  ],
+  [
+   "SHSW-25",
+   "20201124",
+   true
+  ],
+  [
+   "SHSW-25",
+   "20210710",
+   true
+  ],
+  [
+   "SHSW-44",
+   "20201123",
+   false
+  ],
+  [
+   "SHSW-44",
+   "20201124",
+   false
+  ],
+  [
+   "SHSW-44",
+   "20210710",
+   false
+  ],
+  [
+   "SHDM-2",
+   "20201123",
+   false
+  ],
+  [
+   "SHDM-2",
+   "20201124",
+   false
+  ],
+  [
+   "SHDM-2",
+   "20210710",
+   true
+  ],
+  [
+   "SHSEN-1",
+   "20201123",
+   false
+  ],
+  [
+   "SHSEN-1",
+   "20201124",
+   false
+  ],
+  [
+   "SHSEN-1",
+   "20210710",
+   false
+  ],
+  [
+   "unknown",
+   "20201123",
+   false
+  ],
+  [
+   "unknown",
+   "20201124",
+   true
+  ],
+  [
+   "unknown",
+   "20210710",
+   true
+  ]
  ]
 }
