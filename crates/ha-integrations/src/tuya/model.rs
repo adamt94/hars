@@ -109,8 +109,8 @@ fn nested(v: Option<&Value>) -> Value {
 }
 
 /// A specification's `functions` or `status`.
-pub(super) fn specs(list: Option<&Value>) -> Specs {
-    let list = list.and_then(Value::as_array).into_iter().flatten();
+pub(super) fn specs(list: &[Value]) -> Specs {
+    let list = list.iter();
     list.filter_map(|f| {
         let spec = Spec {
             kind: Kind::parse(f.get("type")?.as_str()?)?,

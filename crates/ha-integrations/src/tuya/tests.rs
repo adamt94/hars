@@ -1409,3 +1409,161 @@ async fn a_restart_keeps_the_users_choices_and_drops_gone_devices() {
             .all(|d| d.name.as_deref() != Some("Smogo"))
     );
 }
+
+/// A reload takes every entity's handler away: a command after it goes to
+/// the cloud once.
+#[tokio::test]
+async fn a_reloaded_entry_sends_a_command_once() {
+    let (base, cloud) = cloud().await;
+    cloud.data.set(devices()["cloud"].clone()).unwrap();
+    let hass = Hass::new();
+    let entry = entry(&hass, false);
+    let store = ConfigEntries::in_memory(&hass, vec![entry.clone()]);
+    let registry = Registry::in_memory(&hass, Default::default());
+    let components = Components::new(&hass, registry, crate::light::Profiles::default());
+    let endpoints = crate::Endpoints {
+        tuya: Some(base),
+        ..Default::default()
+    };
+    let task = crate::Running::start("tuya1", Status::new(store.clone(), "tuya1"), |status| {
+        crate::spawn_tuya(&components, entry, &endpoints, Some(store.clone()), status)
+    });
+    let tasks = vec![task];
+    let manager =
+        crate::flow::Manager::new(&hass, store.clone(), components, endpoints, tasks, None)
+            .unwrap();
+    let is_loaded = || {
+        let runtime = store.runtime("tuya1");
+        runtime.is_some_and(|r| r.state == EntryState::Loaded)
+    };
+    until("loaded", is_loaded).await;
+    manager.reload("tuya1").await;
+    until("reloaded", is_loaded).await;
+    for (domain, service, id) in [
+        ("button", "press", "button.v20_reset_filter"),
+        ("cover", "open_cover", "cover.kitchen_blinds_blind"),
+        ("vacuum", "start", "vacuum.v20"),
+    ] {
+        assert!(states(&hass).get(id).is_some(), "{id}");
+        cloud.take();
+        let data = json!({"entity_id": id}).as_object().cloned().unwrap();
+        hass.call_service(domain, service, data, None, false, None)
+            .await
+            .unwrap();
+        let sent = cloud.take();
+        let sent = sent.iter().filter(|s| s.path.ends_with("/commands"));
+        assert_eq!(sent.count(), 1, "{id}");
+    }
+    manager.remove_entry("tuya1").await.unwrap();
+}
+
+/// A reply without a list the SDK needs fails set-up, as in HA, and the
+/// account's devices stay.
+#[tokio::test]
+async fn a_malformed_reply_keeps_the_devices() {
+    let (base, cloud) = cloud().await;
+    let r = loaded(&base, &cloud).await;
+    let rows = (*r.registry.snapshot()).clone();
+    drop(r);
+    let id = vector("cloud")["devices"][0]["id"].clone();
+    let id = id.as_str().unwrap();
+    for (path, result) in [
+        ("/v1.0/m/life/users/homes".to_owned(), Value::Null),
+        ("/v1.0/m/life/users/homes".to_owned(), json!([{}])),
+        ("/v1.0/m/life/ha/home/devices".to_owned(), Value::Null),
+        ("/v1.0/m/life/ha/home/devices".to_owned(), json!({})),
+        ("/v1.0/m/life/ha/home/devices".to_owned(), json!([{}])),
+        (format!("/v1.1/m/life/{id}/specifications"), json!({})),
+        (format!("/v1.0/m/life/devices/{id}/status"), json!({})),
+        (format!("/v1.0/m/life/ha/{id}/dp-report-types"), Value::Null),
+    ] {
+        let once = VecDeque::from([result]);
+        cloud.once.lock().insert(format!("GET {path}"), once);
+        let hass = Hass::new();
+        let registry = Registry::in_memory(&hass, rows.clone());
+        let r = start_with(hass, registry, &base, false);
+        until(&path, || entry_state(&r) == Some(EntryState::SetupRetry)).await;
+        let now = r.registry.snapshot();
+        assert_eq!(now.devices.len(), rows.devices.len(), "{path}");
+        assert_eq!(now.entities.len(), rows.entities.len(), "{path}");
+    }
+}
+
+/// `EntityPlatform._async_add_entity`: on a device the user disabled, a new
+/// entity is disabled by it.
+#[tokio::test]
+async fn entities_of_a_disabled_device_do_not_run() {
+    let (base, cloud) = cloud().await;
+    let r = loaded(&base, &cloud).await;
+    let mut rows = (*r.registry.snapshot()).clone();
+    assert!(!states(&r.hass).as_object().unwrap().is_empty());
+    drop(r);
+    let was = rows.entities.len();
+    // One entity of a device is left, so that the others are new.
+    for device in &mut rows.devices {
+        let device = Arc::make_mut(device);
+        device.disabled_by = Some("user".into());
+        let mut first = true;
+        let id = device.id.clone();
+        rows.entities
+            .retain(|e| e.device_id.as_deref() != Some(id.as_str()) || std::mem::take(&mut first));
+    }
+    assert!(rows.entities.len() < was);
+    let hass = Hass::new();
+    let registry = Registry::in_memory(&hass, rows);
+    let r = start_with(hass, registry, &base, false);
+    until("loaded", || entry_state(&r) == Some(EntryState::Loaded)).await;
+    let now = r.registry.snapshot();
+    assert_eq!(now.entities.len(), was);
+    for e in &now.entities {
+        assert_eq!(e.disabled_by.as_deref(), Some("device"), "{}", e.entity_id);
+    }
+    assert_eq!(states(&r.hass), json!({}));
+}
+
+/// With a registry hars can't write, an entity HA would add as disabled is
+/// not there at all.
+#[tokio::test]
+async fn read_only_registry_leaves_out_entities_that_start_disabled() {
+    let want = devices();
+    let rows = |disabled: bool| {
+        let rows = want["metric"]["entities"].as_object().unwrap().values();
+        let mut ids: Vec<String> = rows
+            .filter(|e| e["disabled_by"].is_null() != disabled)
+            .map(|e| e["entity_id"].as_str().unwrap().to_owned())
+            .collect();
+        ids.sort();
+        ids
+    };
+    assert!(rows(true).contains(&"button.poopy_nano_2_factory_reset".to_owned()));
+    for disable_new in [false, true] {
+        let (base, cloud) = cloud().await;
+        cloud.data.set(want["cloud"].clone()).unwrap();
+        let hass = Hass::new();
+        let mut newer = ha_registry::Registries::default();
+        newer.device_file.minor = 999;
+        let dir = std::env::temp_dir().join("hars-tuya-read-only-new");
+        let registry = Registry::new(&hass, &dir, newer);
+        assert!(registry.read_only().is_some());
+        let components = Components::new(&hass, registry, crate::light::Profiles::default());
+        let mut entry = entry(&hass, false);
+        entry.insert("pref_disable_new_entities".into(), json!(disable_new));
+        let store = ConfigEntries::in_memory(&hass, vec![entry.clone()]);
+        let endpoints = crate::Endpoints {
+            tuya: Some(base),
+            ..Default::default()
+        };
+        let status = Status::new(store.clone(), "tuya1");
+        let task = crate::spawn_tuya(&components, entry, &endpoints, Some(store.clone()), status);
+        until("loaded", || {
+            store
+                .runtime("tuya1")
+                .is_some_and(|r| r.state == EntryState::Loaded)
+        })
+        .await;
+        let got: Vec<String> = states(&hass).as_object().unwrap().keys().cloned().collect();
+        let shown = if disable_new { Vec::new() } else { rows(false) };
+        assert_eq!(got, shown);
+        task.abort();
+    }
+}

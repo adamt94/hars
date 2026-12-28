@@ -220,19 +220,30 @@ fn py_repr(s: &str) -> String {
     out
 }
 
+/// A list the SDK goes through as it is. Without it set-up fails, as in HA:
+/// taken as empty, it would remove the account's devices.
+fn list<'a>(v: &'a Value, what: &str) -> Result<&'a [Value], ApiError> {
+    let list = v.as_array().map(Vec::as_slice);
+    list.ok_or_else(|| ApiError::Other(format!("Tuya's reply has no list of {what}")))
+}
+
+/// An id the SDK can't do without.
+fn id_of(v: &Value, key: &str) -> Result<String, ApiError> {
+    Some(text(v, key))
+        .filter(|id| !id.is_empty())
+        .ok_or_else(|| ApiError::Other(format!("Tuya's reply has no {key}")))
+}
+
 /// `Manager.update_device_cache` (SDK 0.2.8): every home's devices with
 /// their specifications, push format and report types. Also the home ids,
 /// for the owner topic.
 async fn fetch(api: &Arc<Api>) -> Result<(Vec<String>, Vec<Dev>), ApiError> {
     let homes = api.get("/v1.0/m/life/users/homes", None).await?;
-    let home_ids: Vec<String> = homes["result"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .map(|h| text(h, "ownerId"))
-        .filter(|h| !h.is_empty())
-        .collect();
-    let mut devices = Vec::new();
+    let home_ids = list(&homes["result"], "homes")?
+        .iter()
+        .map(|h| id_of(h, "ownerId"))
+        .collect::<Result<Vec<String>, _>>()?;
+    let mut devices: Vec<Dev> = Vec::new();
     for home in &home_ids {
         let r = api
             .get(
@@ -240,9 +251,9 @@ async fn fetch(api: &Arc<Api>) -> Result<(Vec<String>, Vec<Dev>), ApiError> {
                 Some(json!({"homeId": home})),
             )
             .await?;
-        for item in r["result"].as_array().into_iter().flatten() {
+        for item in list(&r["result"], "devices")? {
             let mut d = Dev {
-                id: text(item, "id"),
+                id: id_of(item, "id")?,
                 name: text(item, "name"),
                 category: text(item, "category"),
                 product_name: text(item, "product_name"),
@@ -265,34 +276,26 @@ async fn fetch(api: &Arc<Api>) -> Result<(Vec<String>, Vec<Dev>), ApiError> {
             let spec = api
                 .get(&format!("/v1.1/m/life/{}/specifications", d.id), None)
                 .await?;
-            d.function = model::specs(spec["result"].get("functions"));
-            d.status_range = model::specs(spec["result"].get("status"));
-            // `update_device_strategy_info`: local-format pushes only when
-            // every data point supports them, and the device lists some.
+            d.function = model::specs(list(&spec["result"]["functions"], "functions")?);
+            d.status_range = model::specs(list(&spec["result"]["status"], "statuses")?);
+            // `update_device_strategy_info`: local-format pushes unless a
+            // data point does not support them. A device may list none and
+            // get them all from its quirk.
             let rel = api
                 .get(&format!("/v1.0/m/life/devices/{}/status", d.id), None)
                 .await?;
-            let mut local = true;
-            for x in rel["result"]["dpStatusRelationDTOS"]
-                .as_array()
-                .into_iter()
-                .flatten()
-            {
-                if x.get("supportLocal").and_then(Value::as_bool) != Some(true) {
-                    local = false;
-                    break;
-                }
-                d.local.extend(Local::parse(x));
-            }
-            d.support_local = local && !d.local.is_empty();
-            if !d.support_local {
-                d.local.clear();
+            let relations = list(&rel["result"]["dpStatusRelationDTOS"], "data points")?;
+            d.support_local = relations
+                .iter()
+                .all(|x| x.get("supportLocal").and_then(Value::as_bool) == Some(true));
+            if d.support_local {
+                d.local.extend(relations.iter().filter_map(Local::parse));
             }
             // `update_device_report_type`.
             let types = api
                 .get(&format!("/v1.0/m/life/ha/{}/dp-report-types", d.id), None)
                 .await?;
-            for t in types["result"].as_array().into_iter().flatten() {
+            for t in list(&types["result"], "report types")? {
                 if let Some(spec) = t
                     .get("dp_code")
                     .and_then(Value::as_str)
@@ -303,7 +306,11 @@ async fn fetch(api: &Arc<Api>) -> Result<(Vec<String>, Vec<Dev>), ApiError> {
                 }
             }
             d.fix();
-            devices.push(d);
+            // One that is in two homes is still one device.
+            match devices.iter_mut().find(|x| x.id == d.id) {
+                Some(same) => *same = d,
+                None => devices.push(d),
+            }
         }
     }
     Ok((home_ids, devices))
@@ -372,7 +379,7 @@ fn register(
             ..Default::default()
         });
         for plan in plans {
-            register_entity(hass, registry, (entry_id, &device.id, disable_new), d, plan);
+            register_entity(hass, registry, (entry_id, &device, disable_new), d, plan);
         }
     }
 }
@@ -380,7 +387,7 @@ fn register(
 fn register_entity(
     hass: &Hass,
     registry: &Registry,
-    (entry_id, device_id, disable_new): (&str, &str, bool),
+    (entry_id, device, disable_new): (&str, &ha_registry::Device, bool),
     d: &Dev,
     plan: &mut Plan,
 ) {
@@ -417,7 +424,7 @@ fn register_entity(
             (!capabilities.is_empty() || platform == "fan").then_some(Value::Object(capabilities)),
         ),
         config_entry_id: text(Some(entry_id)),
-        device_id: text(Some(device_id)),
+        device_id: text(Some(&device.id)),
         entity_category: text(plan.row.entity_category()),
         has_entity_name: Some(true),
         object_id_base: Some(plan.name()),
@@ -432,7 +439,18 @@ fn register_entity(
         ..Default::default()
     };
     let disabled = plan.row.has("x").then(|| "integration".to_owned());
-    let row = registry.get_or_create_entity(platform, DOMAIN, &unique_id, disabled, patch);
+    let mut row = registry.get_or_create_entity(platform, DOMAIN, &unique_id, disabled, patch);
+    // Nothing of a device the user disabled runs.
+    if device.disabled_by.is_some() && row.disabled_by.is_none() {
+        let disabled = EntityPatch {
+            disabled_by: Some(Some("device".into())),
+            ..Default::default()
+        };
+        registry.update_entity(&row.entity_id, disabled);
+        if let Some(updated) = registry.entity_by_unique_id(platform, DOMAIN, &unique_id) {
+            row = updated;
+        }
+    }
     plan.body.settle(hass, Some(&row));
     // HA only writes the suggested precision of a sensor that runs.
     if let Body::Sensor(sensor) = &plan.body
@@ -638,11 +656,11 @@ pub async fn run(
     {
         // One entry at a time, and none removed meanwhile.
         let _one = crate::switchbot_cloud::SETUP.lock();
+        let disable_new = entry
+            .get("pref_disable_new_entities")
+            .and_then(Value::as_bool)
+            == Some(true);
         if let Some(registry) = components.registry() {
-            let disable_new = entry
-                .get("pref_disable_new_entities")
-                .and_then(Value::as_bool)
-                == Some(true);
             register(&hass, registry, &entry_id, disable_new, &mut found);
         }
         let registries = components.registries();
@@ -658,15 +676,25 @@ pub async fn run(
             .collect();
         for (d, plans) in found {
             let mut ready = Vec::new();
+            let of_device = json!([DOMAIN, d.id]);
+            let device_disabled = registries
+                .devices
+                .iter()
+                .any(|r| r.disabled_by.is_some() && r.identifiers.contains(&of_device));
             for mut plan in plans {
                 let unique_id = plan.unique_id(&d);
+                let row = rows.get(&(plan.row.platform, unique_id.as_str())).copied();
+                // A registry that can't be written has no row to say that
+                // an entity starts disabled.
+                if device_disabled || (row.is_none() && (disable_new || plan.row.has("x"))) {
+                    continue;
+                }
                 let name = plan.name();
                 let platform = plan.row.platform;
                 let names = names.entity(platform, &unique_id, &d.id, &d.name, name.as_deref());
                 let Some(names) = names else {
                     continue;
                 };
-                let row = rows.get(&(platform, unique_id.as_str())).copied();
                 plan.body.settle(&hass, row);
                 ready.push((plan, names, row));
             }

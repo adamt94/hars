@@ -47,6 +47,9 @@ LEFT_OUT = ("alarm_control_panel", "camera", "scene", "siren", "valve", "sun", "
 # Codes to take as reported in parts (`sum`): no fixture has one.
 SUMMED = {"zndb_z95s7p3z54xbsjnl": "forward_energy_total"}
 
+# The data points of a device that lists none, from its quirk.
+QUIRK_POINTS = {"p6sqiuesvhmhvv4f": {101: (True, False), 102: ("low", "none of these")}}
+
 # Its lamp says it is saturated past 100 %, and HA then gives negative
 # amounts of red and green: hars keeps to a colour.
 NOT_A_COLOUR = "bzyd_45idzfufidgee7ir"
@@ -110,7 +113,11 @@ def cloud_of(fixtures, names):
              "enumMappingMap": s["config_item"]["enumMappingMap"],
              **{k: as_text(s["config_item"][k]) for k in ("statusFormat", "valueDesc")}}
             for dp, s in (f.get("local_strategy") or {}).items()
-        ] or [{"supportLocal": False}]
+        ]
+        # Some fixtures lack the data points. One with no codes either has
+        # them from its quirk; the others are taken to push codes.
+        if not relations and (f["status_range"] or not f.get("support_local")):
+            relations = [{"supportLocal": False}]
         cloud["devices"].append({
             "id": dev, "name": unidecode(f["name"]), "category": f["category"], "product_id": f["product_id"],
             "product_name": f["product_name"], "online": True, "sub": f.get("sub"),
@@ -139,6 +146,13 @@ def pushes(cloud):
         now = {s["code"]: s["value"] for s in d["status"]}
         relations = cloud["status"][d["id"]]["dpStatusRelationDTOS"]
         local = {r["statusCode"]: r for r in relations if r["supportLocal"]}
+        if not relations:
+            # What QUIRK_POINTS has: two values of each, the last one out of its range if it has one.
+            points = QUIRK_POINTS.get(d["product_id"], {})
+            for values in zip(*points.values()):
+                status = [{"dpId": dp, "value": v} for dp, v in zip(points, values)]
+                out.append({"protocol": 4, "data": {"devId": d["id"], "status": status}})
+            continue
         for right in (True, False):
             status = []
             for code, s in kinds.items():
@@ -180,6 +194,10 @@ def pushes(cloud):
             for t, value in ((5, 120), (5, 130), (6, 30)):
                 item = {"dpId": local[code]["dpId"], "t": t, "value": value}
                 out.append({"protocol": 4, "data": {"devId": d["id"], "status": [item]}})
+            # Twice in one message: the last value, at the last time given.
+            for reports in (((7, 10), (8, 20)), ((8, 40),), ((9, 50), (0, 60)), ((9, 70),)):
+                status = [{"dpId": local[code]["dpId"], "t": t, "value": value} for t, value in reports]
+                out.append({"protocol": 4, "data": {"devId": d["id"], "status": status}})
     return out
 
 

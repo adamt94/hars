@@ -235,12 +235,15 @@ impl Ent {
             Body::Switch(x) => x.code,
             _ => return true,
         };
-        let Some((_, at)) = updated.iter().find(|(c, _)| c == code) else {
+        let reports = || updated.iter().filter(|(c, _)| c == code);
+        if reports().next().is_none() {
             return false;
-        };
+        }
+        // Reported twice in a message, a code has the later one's time.
+        let at = reports().rev().find_map(|(_, at)| *at);
         let live = self.device.live.lock();
         match (&self.body, &mut *self.last.lock()) {
-            (Body::Sensor(x), _) => x.counts(&live.status, *at),
+            (Body::Sensor(x), _) => x.counts(&live.status, at),
             (Body::Event(x), Last::Event(last)) => match x.read(&live.status) {
                 Some((kind, a)) => last.trigger(&self.shared.hass, &x.types, &kind, a),
                 None => false,
