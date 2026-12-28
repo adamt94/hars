@@ -1418,3 +1418,20 @@ gate, which CI runs.
 |---|---|---|
 | none | 5.8, then 4.9 MiB | 0.00 s |
 | Tuya, 61 devices | 7.0, then 6.5 MiB | 0.00 s |
+
+### Optional TP-Link SMART AES, 2026-12-28
+
+On the same Linux aarch64 guest and release profile as the Kasa run,
+adding SMART AES took the optional binary from 17,266,040 bytes at
+`43e14298` to 17,528,184 (+262,144). The default feature set is unchanged.
+
+| build and config | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
+|---|---|---|---|---|---|---|---|---|
+| tplink, XOR and AES plugs | 16.72 MiB | 15 ms | 15.1 MiB | 13.6 MiB | 0.033 % | 1.97 | 5 | 15s warm-up, 60s quiet |
+
+The same loopback plugs used XOR and AES login v2 this time. The
+Python stand-in used cryptography to wrap the session key and checked
+the login against `crypto.json`. Both switches reported on after warm-up
+and passed the off, restart and on service check. The optional build
+remains over 15 MiB and the two polling devices exceeded the fresh-install
+limit of one wakeup per second.

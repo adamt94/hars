@@ -4118,7 +4118,7 @@ fn tplink_config_entries_import_version_1_5_and_refuse_newer() {
     };
     assert_eq!(supported("PLUG"), true);
     assert_eq!(supported("HUB"), false);
-    assert_eq!(supported("AES"), false);
+    assert_eq!(supported("AES"), true);
     let stored = read_json(&dest.join(".storage/core.config_entries"));
     let entries = stored["data"]["entries"].as_array().unwrap();
     assert!(entries.contains(&plug), "{entries:?}");

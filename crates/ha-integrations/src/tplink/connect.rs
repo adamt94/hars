@@ -109,6 +109,10 @@ impl Params {
         out
     }
 
+    pub fn aes(&self) -> bool {
+        self.encryption == Encryption::Aes
+    }
+
     pub fn uses_http(&self) -> bool {
         self.encryption != Encryption::Xor
     }
@@ -132,6 +136,9 @@ impl Params {
 
     /// The hash of an account for this device's transport.
     pub fn auth(&self, account: &Credentials) -> Vec<u8> {
+        if self.aes() {
+            return super::wire::login_params(account, self.login_version == Some(2));
+        }
         self.version().auth(&account.username, &account.password)
     }
 
@@ -156,6 +163,10 @@ impl Params {
             }
             _ if self.https => none(&format!("{} over HTTPS", self.encryption.name())),
             (Encryption::Xor, false) => Ok(Link::xor(host, port.unwrap_or(XOR_PORT))),
+            (Encryption::Aes, true) if matches!(self.login_version, None | Some(1 | 2)) => {
+                let port = port.or(self.http_port).unwrap_or(HTTP_PORT);
+                Ok(Link::aes(host, port, auth, self.login_version == Some(2)))
+            }
             (Encryption::Klap, _) => {
                 let port = port.or(self.http_port).unwrap_or(HTTP_PORT);
                 Ok(Link::klap(host, port, self.version(), auth))
@@ -335,6 +346,10 @@ impl Shared {
         self.account.send_if_modified(|account| account.is_some());
     }
 
+    pub fn entry_repaired(&self) {
+        self.account.send_modify(|_| {});
+    }
+
     /// Hears of accounts set from now on.
     pub fn accounts(&self) -> watch::Receiver<Option<Credentials>> {
         self.account.subscribe()
@@ -342,6 +357,11 @@ impl Shared {
 
     /// The hashes to try for an entry: the account's, then its own.
     pub fn auths(&self, params: &Params, hash: Option<&str>) -> Vec<Option<Vec<u8>>> {
+        // AES cannot authenticate a device before sending the login.
+        // Never offer it an account supplied for a different device.
+        if params.aes() {
+            return vec![hash.and_then(decode_hash)];
+        }
         let account = self.account().map(|a| params.auth(&a));
         let mut all: Vec<_> = account
             .into_iter()

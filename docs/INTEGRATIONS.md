@@ -259,7 +259,7 @@ doesn't have it: build with
 feature when you upgrade.
 
 hars runs plugs, power strips, wall switches, dimmers, bulbs and light strips,
-over the old Kasa protocol (TCP port 9999) and KLAP (HTTP). Each gives the
+over the old Kasa protocol (TCP port 9999), KLAP or SMART AES (HTTP). Each gives the
 entities it has in Home Assistant 2026.6.1: `switch`, `light`, `sensor`
 (power, energy, voltage, current, signal), `binary_sensor`, `button`,
 `number` and `select`. A power strip's sockets are devices of their own.
@@ -272,25 +272,31 @@ To add a device, open **Settings > Devices & services > Add integration**
 and choose **TP-Link Smart Home**. Type the device's address, or leave the
 host empty to search your network. Newer devices ask for your TP-Link ID and
 password (capital letters count). hars checks them against the device, not the
-cloud, and stores a hash of them in the entry, as Home Assistant does. The hash opens
+cloud, and stores the same login data as Home Assistant. KLAP hashes open
 your other TP-Link devices too, so protect the config directory and its
 backups.
+
+**Older AES devices.** Use a trusted LAN and reserve the device's IP
+address. AES login v1 stores a recoverable password in `credentials_hash`.
+Both login versions send reusable credentials before the device proves
+its identity. Allow discovery on UDP 20002 during setup. Check the device
+address before entering credentials. hars asks separately for each AES
+device and does not follow address changes automatically. If the address
+or password changes, add that device again by address.
 
 `hars import` brings Home Assistant's `tplink` entries over with their entity
 ids and credential hashes: nothing has to be added again. The import report
 names the devices that hars doesn't run.
 
-If a device doesn't answer, hars looks for it on the network at once and then
+If a KLAP or XOR device doesn't answer, hars looks for it on the network at once and then
 every 15 minutes, and follows it to a new address. That search is the only
 broadcast; nothing listens while the devices answer. If you change your
 TP-Link password, Home Assistant asks for the new one; in hars, add
-any of the devices again with the new password and every entry that waits for one
-takes it.
+a KLAP device again with the new password and every waiting KLAP entry tries it.
 
 Not yet in hars:
 
-- Devices that speak AES or KLAP over HTTPS (Tapo devices on old firmware;
-  an update usually brings them KLAP).
+- AES and KLAP over HTTPS.
 - Cameras, hubs and their sensors, vacuums, chimes and thermostats, and the
   fan half of the KS240.
 - The built-in effects of light strips, and the `tplink.random_effect` and

@@ -679,6 +679,16 @@ fn bytes_are_python_kasas() {
     assert_eq!(xor(text), frame[4..]);
     assert_eq!(unxor(&frame[4..]), text);
     assert_eq!(frame[..4], (text.len() as u32).to_be_bytes());
+    for case in v["aes"].as_array().unwrap() {
+        let login = super::wire::login_params(
+            &super::wire::Credentials {
+                username: USER.into(),
+                password: PASSWORD.into(),
+            },
+            case["version"] == 2,
+        );
+        assert_eq!(B64.encode(login), case["credentials_hash"]);
+    }
     for case in v["klap"].as_array().unwrap() {
         let version = match case["version"] == "v1" {
             true => Version::V1,
@@ -809,8 +819,8 @@ impl Server {
         let result = json!({"error_code": 0, "result": {
             "device_type": info.get("type").unwrap_or(&info["mic_type"]), "device_model": info["model"],
             "mac": info["mac"].as_str().unwrap().replace(':', "-"),
-            "mgt_encrypt_schm": {"is_support_https": false, "encrypt_type": "KLAP", "http_port": self.port,
-                                 "lv": if self.protocol == "klap1" { 1 } else { 2 }}}});
+            "mgt_encrypt_schm": {"is_support_https": false, "encrypt_type": if self.protocol.starts_with("aes") {"AES"} else {"KLAP"}, "http_port": self.port,
+                                 "lv": if self.protocol.ends_with('1') { 1 } else { 2 }}}});
         [&[2][..], &[0; 15], result.to_string().as_bytes()].concat()
     }
 
@@ -825,6 +835,62 @@ impl Server {
             stream.write_u32(reply.len() as u32).await.unwrap();
             stream.write_all(&xor(&reply)).await.unwrap();
         }
+    }
+
+    fn aes(&self, path: &str, cookie: bool, body: &[u8]) -> Vec<u8> {
+        use aes::cipher::{BlockModeDecrypt, BlockModeEncrypt, KeyIvInit, block_padding::Pkcs7};
+        use base64::{Engine, engine::general_purpose::STANDARD as B64};
+        use rsa::pkcs8::DecodePublicKey;
+        let request: Value = serde_json::from_slice(body).unwrap();
+        let secret: [u8; 32] =
+            std::array::from_fn(|i| if i < 16 { i as u8 } else { (i + 84) as u8 });
+        let (key, iv) = secret.split_at(16);
+        let result = if request["method"] == "handshake" {
+            assert_eq!(path, "/app");
+            let pem = request["params"]["key"].as_str().unwrap();
+            let der = B64.decode(pem.lines().nth(1).unwrap()).unwrap();
+            let public = rsa::PublicKey::from_public_key_der(&der).unwrap();
+            let wrapped = public
+                .encrypt(&mut rand10::rng(), rsa::Pkcs1v15Encrypt, &secret)
+                .unwrap();
+            json!({"key":B64.encode(wrapped)})
+        } else {
+            assert!(cookie);
+            assert_eq!(request["method"], "securePassthrough");
+            let bytes = B64
+                .decode(request["params"]["request"].as_str().unwrap())
+                .unwrap();
+            let clear = cbc::Decryptor::<aes::Aes128>::new_from_slices(key, iv)
+                .unwrap()
+                .decrypt_padded_vec::<Pkcs7>(&bytes)
+                .unwrap();
+            let query: Value = serde_json::from_slice(&clear).unwrap();
+            let reply = if query["method"] == "login_device" {
+                assert_eq!(path, "/app");
+                let vectors = vectors(include_str!("vectors/crypto.json"));
+                let index = usize::from(self.protocol == "aes2");
+                let hash = &vectors["aes"][index]["credentials_hash"];
+                if B64.encode(query["params"].to_string()) == *hash {
+                    *self.logins.lock() += 1;
+                    json!({"error_code":0,"result":{"token":"a+b"}})
+                } else {
+                    json!({"error_code":-1501})
+                }
+            } else {
+                assert_eq!(path, "/app?token=a%2Bb");
+                if std::mem::take(&mut *self.expire.lock()) {
+                    return br#"{"error_code":9999}"#.to_vec();
+                }
+                self.fake.answer(&query)
+            };
+            let encrypted = cbc::Encryptor::<aes::Aes128>::new_from_slices(key, iv)
+                .unwrap()
+                .encrypt_padded_vec::<Pkcs7>(reply.to_string().as_bytes());
+            json!({"response":B64.encode(encrypted)})
+        };
+        json!({"error_code":0,"result":result})
+            .to_string()
+            .into_bytes()
     }
 
     async fn klap(&self, stream: tokio::net::TcpStream) {
@@ -868,33 +934,37 @@ impl Server {
             let mut body = vec![0; size];
             stream.read_exact(&mut body).await.unwrap();
             let refused = || (403, Vec::new());
-            let (status, reply) = match path.split_once("?seq=") {
-                None if path == "/app/handshake1" => {
-                    local = body;
-                    let proof = version.handshake1(&local, &remote, &self.auth);
-                    (200, [&remote[..], &proof].concat())
-                }
-                None if body == version.handshake2(&local, &remote, &self.auth) && cookie => {
-                    *self.logins.lock() += 1;
-                    session = Some(Session::new(&local, &remote, &self.auth));
-                    (200, Vec::new())
-                }
-                Some((_, seq)) if cookie && !std::mem::take(&mut *self.expire.lock()) => {
-                    match &mut session {
-                        Some(session) => {
-                            session.seq = seq.parse().unwrap();
-                            let request = session.decrypt(&body).unwrap();
-                            let request = serde_json::from_slice(&request).unwrap();
-                            let Ok(reply) = self.fake.exchange(&request) else {
-                                return;
-                            };
-                            session.seq = session.seq.wrapping_sub(1);
-                            (200, session.encrypt(&reply))
-                        }
-                        None => refused(),
+            let (status, reply) = if self.protocol.starts_with("aes") {
+                (200, self.aes(&path, cookie, &body))
+            } else {
+                match path.split_once("?seq=") {
+                    None if path == "/app/handshake1" => {
+                        local = body;
+                        let proof = version.handshake1(&local, &remote, &self.auth);
+                        (200, [&remote[..], &proof].concat())
                     }
+                    None if body == version.handshake2(&local, &remote, &self.auth) && cookie => {
+                        *self.logins.lock() += 1;
+                        session = Some(Session::new(&local, &remote, &self.auth));
+                        (200, Vec::new())
+                    }
+                    Some((_, seq)) if cookie && !std::mem::take(&mut *self.expire.lock()) => {
+                        match &mut session {
+                            Some(session) => {
+                                session.seq = seq.parse().unwrap();
+                                let request = session.decrypt(&body).unwrap();
+                                let request = serde_json::from_slice(&request).unwrap();
+                                let Ok(reply) = self.fake.exchange(&request) else {
+                                    return;
+                                };
+                                session.seq = session.seq.wrapping_sub(1);
+                                (200, session.encrypt(&reply))
+                            }
+                            None => refused(),
+                        }
+                    }
+                    _ => refused(),
                 }
-                _ => refused(),
             };
             let head = format!(
                 "HTTP/1.1 {status} X\r\nContent-Length: {}\r\nSet-Cookie: TP_SESSIONID=abc;TIMEOUT=18446744073709551615\r\n\r\n",
@@ -933,6 +1003,20 @@ fn device(name: &str) -> Value {
         "tapo_plug" => include_str!("vectors/tapo_plug.json"),
         name => panic!("{name}"),
     })
+}
+
+fn aes_device(protocol: &str) -> Value {
+    let mut v = device("tapo_plug");
+    v["protocol"] = json!(protocol);
+    let vectors = vectors(include_str!("vectors/crypto.json"));
+    let case = &vectors["aes"][usize::from(protocol == "aes2")];
+    for stage in ["before", "data"] {
+        let d = &mut v["entry"][stage];
+        d["connection_parameters"]["encryption_type"] = json!("AES");
+        d["connection_parameters"]["login_version"] = case["version"].clone();
+        d["credentials_hash"] = case["credentials_hash"].clone();
+    }
+    v
 }
 
 /// Until `done`, for some seconds of real time.
@@ -1007,8 +1091,14 @@ async fn entries_run_over_each_protocol() {
         ("plug", "desk_plug"),
         ("klap_plug", "fan_plug"),
         ("tapo_plug", "washer"),
+        ("aes1", "washer"),
+        ("aes2", "washer"),
     ] {
-        let v = device(name);
+        let v = if name.starts_with("aes") {
+            aes_device(name)
+        } else {
+            device(name)
+        };
         let server = Server::start(&v).await;
         let entry = Entry::start(&v, server.port, finder(&[]).await, |_| {});
         entry.loaded().await;
@@ -1364,7 +1454,8 @@ fn an_import_says_which_devices_hars_runs() {
         ("SMART.TAPOBULB", "KLAP"),
     ] {
         assert!(entry(family, encryption, false), "{family}");
-        assert!(!entry(family, "AES", false), "{family} AES");
+        assert_eq!(entry(family, "AES", false), family.starts_with("SMART."));
+        assert!(!entry(family, "AES", true));
         assert!(!entry(family, encryption, true), "{family} https");
     }
     for family in ["SMART.TAPOHUB", "SMART.IPCAMERA", "SMART.TAPOROBOVAC"] {
@@ -1436,4 +1527,66 @@ async fn strip_meter_failure_preserves_switches_and_recovers() {
         assert_eq!(bench.states(), before);
     }
     hub.stop();
+}
+
+#[tokio::test]
+async fn aes_login_is_specific_to_the_selected_device() {
+    let v = aes_device("aes2");
+    let server = Server::start(&v).await;
+    let shared = finder(&[&server]).await;
+    shared.set_account(super::wire::Credentials {
+        username: USER.into(),
+        password: PASSWORD.into(),
+    });
+    let entry = Entry::start(&v, server.port, shared.clone(), |data| {
+        data.as_object_mut().unwrap().remove("credentials_hash");
+    });
+    until("waiting for explicit login", || {
+        entry.state() == EntryState::SetupError
+    })
+    .await;
+    assert_eq!(*server.logins.lock(), 0);
+    let flows = Manager::new(
+        &entry.bench.hass,
+        entry.entries.clone(),
+        entry.bench.components.clone(),
+        crate::Endpoints {
+            tplink: shared,
+            ..Default::default()
+        },
+        vec![],
+        None,
+    )
+    .unwrap();
+    let FlowResult::Form { flow_id, .. } = flows.init("tplink", SOURCE_USER).await.unwrap() else {
+        panic!("no form")
+    };
+    let answer = async |input: Value| {
+        flows
+            .configure(
+                &flow_id,
+                Some(input.as_object().unwrap().clone().into_iter().collect()),
+            )
+            .await
+            .unwrap()
+    };
+    let form = answer(json!({"host":format!("127.0.0.1:{}",server.port)})).await;
+    assert!(
+        matches!(&form,FlowResult::Form{step_id,..} if step_id=="user_auth_confirm"),
+        "{form:?}"
+    );
+    let wrong = answer(json!({"username":USER,"password":"wrong"})).await;
+    assert!(
+        matches!(wrong,FlowResult::Form{errors:Some(errors),..} if errors[0].1=="invalid_auth")
+    );
+    let result = answer(json!({"username":USER,"password":PASSWORD})).await;
+    assert!(matches!(result,FlowResult::Abort{reason,..} if reason=="already_configured"));
+    entry.loaded().await;
+    assert_eq!(
+        entry.data()["credentials_hash"],
+        v["entry"]["data"]["credentials_hash"]
+    );
+    assert_eq!(*server.logins.lock(), 2);
+    entry.task.abort();
+    server.off();
 }

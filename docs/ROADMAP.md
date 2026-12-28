@@ -504,7 +504,8 @@ ids, addresses, names and coordinates replaced with fake ones
       protocols, with every row and state checked against HA 2026.6.1; the
       config flow, rediscovery at a new address, and import with HA's
       credential hashes, entity ids and devices.
-- [ ] `tplink`: the AES transport and KLAP over HTTPS; cameras, hubs and
+- [x] `tplink`: SMART AES over HTTP with v1 and v2 logins and import.
+- [ ] `tplink`: AES and KLAP over HTTPS; cameras, hubs and
       their children, vacuums, chimes, thermostats, the KS240's fan; light
       strips' built-in effects and the `tplink.*_effect` services; firmware
       entities; HA's re-authentication and reconfigure flows; discovery that

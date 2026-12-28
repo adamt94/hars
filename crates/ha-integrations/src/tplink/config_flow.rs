@@ -149,7 +149,15 @@ impl Setup {
         let devs = conn.devices(cx.hass.clock().now());
         let dev: &Dev = &devs[0];
         cx.set_unique_id(&ha_registry::format_mac(&dev.mac));
-        if let Some(abort) = cx.abort_if_unique_id_configured_updating("host", &self.host) {
+        let existing_aes = cx
+            .configured()
+            .is_some_and(|e| e["data"]["connection_parameters"]["encryption_type"] == "AES");
+        if existing_aes != params.aes() && cx.configured().is_some() {
+            return Step::abort("already_configured");
+        }
+        if !params.aes()
+            && let Some(abort) = cx.abort_if_unique_id_configured_updating("host", &self.host)
+        {
             return abort;
         }
         let mut data = Map::new();
@@ -163,6 +171,14 @@ impl Setup {
         }
         if let Some(port) = self.port {
             data.insert("port".into(), json!(port));
+        }
+        if existing_aes
+            && cx
+                .abort_if_unique_id_configured_updating_map(data.clone())
+                .is_some()
+        {
+            cx.endpoints.tplink.entry_repaired();
+            return Step::abort("already_configured");
         }
         let title = match &dev.alias {
             Some(alias) => format!("{alias} {}", dev.model),
@@ -224,7 +240,7 @@ impl Setup {
                 None => self.auth(None),
             };
         };
-        if found.tpap() {
+        if found.tpap() || found.params.aes() {
             return self.auth(None);
         }
         match self.connect(cx, &found, account.as_ref()).await {
@@ -253,7 +269,7 @@ impl Setup {
         (self.host, self.port) = (found.host.clone(), found.port);
         self.found = Some(found.clone());
         cx.set_unique_id(mac);
-        if found.tpap() {
+        if found.tpap() || found.params.aes() {
             return self.auth(None);
         }
         // Discovery identified this device by MAC. An offline entry can
@@ -285,7 +301,9 @@ impl Setup {
             },
         };
         // Last: an entry that hears of it finds its new address.
-        cx.endpoints.tplink.set_account(account);
+        if !self.found.as_ref().is_some_and(|f| f.params.aes()) {
+            cx.endpoints.tplink.set_account(account);
+        }
         step
     }
 

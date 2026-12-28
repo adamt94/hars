@@ -354,6 +354,10 @@ fn moved(data: &Map<String, Value>, found: &Found) -> bool {
 /// The entry's data for where a device was found.
 fn follow(data: &Map<String, Value>, found: &Found) -> Map<String, Value> {
     let old = Target::of(data);
+    // A discovery datagram must never redirect an AES login.
+    if old.as_ref().is_some_and(|old| old.params.aes()) || found.params.aes() {
+        return data.clone();
+    }
     let mut changes = vec![("host", json!(found.host))];
     if let Some(port) = found.port {
         changes.push(("port", json!(port)));

@@ -17,9 +17,9 @@ const DAY: Duration = Duration::from_secs(86_400);
 /// Queries sent together: a device's replies are limited in size.
 const BATCH: usize = 5;
 /// Codes of a session that ended or a device too busy: ask again.
-const AGAIN: [i64; 6] = [1002, 1112, -1001, 9999, -40401, -40413];
+pub(super) const AGAIN: [i64; 6] = [1002, 1112, -1001, 9999, -40401, -40413];
 /// Codes of credentials that don't fit.
-const AUTH: [i64; 6] = [-1501, 1111, -1005, 1100, 1003, -40412];
+pub(super) const AUTH: [i64; 6] = [-1501, 1111, -1005, 1100, 1003, -40412];
 
 /// A query sent on updates, and its last reply.
 struct Poll {
