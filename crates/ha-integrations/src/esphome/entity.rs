@@ -199,12 +199,12 @@ impl Link {
     }
 }
 
-struct EntityMeta {
-    entity_id: EntityId,
-    friendly_name: String,
-    icon: Option<String>,
+pub(super) struct EntityMeta {
+    pub entity_id: EntityId,
+    pub friendly_name: String,
+    pub icon: Option<String>,
     /// The user's device class, over the entity's own.
-    device_class: Option<String>,
+    pub device_class: Option<String>,
 }
 
 struct EventEntry {
@@ -1336,7 +1336,7 @@ impl ActiveEntity {
             Self::Fan(e) => &e.entity_id,
             Self::Lock(e) => &e.entity_id,
             Self::Climate(e) => &e.entity_id,
-            Self::MediaPlayer(e) => &e.entity_id,
+            Self::MediaPlayer(e) => &e.meta.entity_id,
         }
     }
 }
@@ -1990,10 +1990,7 @@ impl NodeEntities {
             ))),
             EntityInfo::MediaPlayer(s) => {
                 ActiveEntity::MediaPlayer(Arc::new(MediaPlayerHandle::new(
-                    meta.entity_id,
-                    meta.friendly_name,
-                    meta.icon,
-                    meta.device_class,
+                    meta,
                     &s,
                     api_version,
                     (self.hass.clone(), self.components.served_at()),
@@ -2033,7 +2030,9 @@ impl NodeEntities {
             ActiveEntity::Fan(f) => self.components.fans().remove(&f.entity_id),
             ActiveEntity::Lock(l) => self.components.locks().remove(&l.entity_id),
             ActiveEntity::Climate(c) => self.components.climates().remove(&c.entity_id),
-            ActiveEntity::MediaPlayer(m) => self.components.media_players().remove(&m.entity_id),
+            ActiveEntity::MediaPlayer(m) => {
+                self.components.media_players().remove(&m.meta.entity_id)
+            }
             ActiveEntity::Event(_)
             | ActiveEntity::Sensor(_)
             | ActiveEntity::TextSensor(_)

@@ -5,7 +5,7 @@
 //! `bypass_proxy`.
 
 use super::client::Command;
-use super::entity::{Link, fix_f32};
+use super::entity::{EntityMeta, Link, fix_f32};
 use super::proto::{MediaPlayerCommand, MediaPlayerInfo, MediaPlayerState};
 use crate::light::BoxFuture;
 use crate::media_player::{MediaPlayer, MediaPlayerState as State, PlayMedia, feature};
@@ -81,10 +81,7 @@ fn state_of(wire: u32) -> Option<(State, &'static str)> {
 }
 
 pub(super) struct MediaPlayerHandle {
-    pub entity_id: EntityId,
-    friendly_name: String,
-    icon: Option<String>,
-    device_class: Option<String>,
+    pub meta: EntityMeta,
     key: u32,
     device_id: u32,
     features: u32,
@@ -97,20 +94,14 @@ pub(super) struct MediaPlayerHandle {
 
 impl MediaPlayerHandle {
     pub fn new(
-        entity_id: EntityId,
-        friendly_name: String,
-        icon: Option<String>,
-        device_class: Option<String>,
+        meta: EntityMeta,
         info: &MediaPlayerInfo,
         api_version: (u32, u32),
         (hass, local): (Hass, own_url::Local),
         link: Arc<Link>,
     ) -> Self {
         Self {
-            entity_id,
-            friendly_name,
-            icon,
-            device_class,
+            meta,
             key: info.key,
             device_id: info.device_id,
             features: features(info, api_version),
@@ -143,14 +134,14 @@ impl MediaPlayerHandle {
         };
         a.insert(
             "device_class".into(),
-            json!(self.device_class.as_deref().unwrap_or("speaker")),
+            json!(self.meta.device_class.as_deref().unwrap_or("speaker")),
         );
-        if let Some(icon) = &self.icon {
+        if let Some(icon) = &self.meta.icon {
             a.insert("icon".into(), json!(icon));
         }
-        a.insert("friendly_name".into(), json!(self.friendly_name));
+        a.insert("friendly_name".into(), json!(self.meta.friendly_name));
         a.insert("supported_features".into(), json!(self.features));
-        self.hass.set_state(self.entity_id.clone(), state, a);
+        self.hass.set_state(self.meta.entity_id.clone(), state, a);
     }
 
     fn send<'a>(&self, command: MediaPlayerCommand) -> BoxFuture<'a> {
@@ -182,7 +173,7 @@ impl MediaPlayerHandle {
 
 impl MediaPlayer for MediaPlayerHandle {
     fn entity_id(&self) -> &EntityId {
-        &self.entity_id
+        &self.meta.entity_id
     }
 
     fn available(&self) -> bool {
