@@ -8,8 +8,9 @@ use super::models::{Device, Service};
 use super::session::{Command, Failure, Session};
 use super::status::{CastStatus, CastType, MediaStatus, PlayerState};
 use super::uuid::Uuid;
-use super::{DOMAIN, Where, register, url};
+use super::{DOMAIN, Where, register};
 use crate::components::Components;
+use crate::own_url;
 use ha_core::{Hass, ServiceError};
 use ha_registry::EntityPatch;
 use parking_lot::Mutex;
@@ -423,9 +424,12 @@ impl Hub {
             url.filter(|url| id.starts_with(url.as_str()))
                 .map(|url| format!(" from {kind} ({url})"))
         };
-        let from = from(url::internal(self.hass(), self.at.local), "internal_url")
-            .or_else(|| from(url::external(self.hass()), "external_url"))
-            .unwrap_or_default();
+        let from = from(
+            own_url::internal(self.hass(), self.at.local),
+            "internal_url",
+        )
+        .or_else(|| from(own_url::external(self.hass()), "external_url"))
+        .unwrap_or_default();
         tracing::error!(
             "Failed to cast media {id}{from}. Please make sure the URL is: Reachable from the \
              cast device and either a publicly resolvable hostname or an IP address"

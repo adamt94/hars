@@ -410,7 +410,8 @@ impl FakeNode {
                         | msg::COVER_COMMAND_REQUEST
                         | msg::FAN_COMMAND_REQUEST
                         | msg::LOCK_COMMAND_REQUEST
-                        | msg::CLIMATE_COMMAND_REQUEST => {
+                        | msg::CLIMATE_COMMAND_REQUEST
+                        | msg::MEDIA_PLAYER_COMMAND_REQUEST => {
                             self.commands.lock().push((mid, payload.clone()));
                             if let Some((rmid, rpb)) = echo_command_state(mid, &payload)
                                 && write_srv_packet(&mut io, &mut ciphers, rmid, &rpb).await.is_err()

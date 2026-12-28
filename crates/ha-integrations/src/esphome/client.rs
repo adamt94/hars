@@ -142,6 +142,7 @@ pub enum Command {
     Fan(proto::FanCommand),
     Lock(proto::LockCommand),
     Climate(Box<proto::ClimateCommand>),
+    MediaPlayer(proto::MediaPlayerCommand),
     /// An encoded message and its id.
     Packet(u32, Vec<u8>),
 }
@@ -196,6 +197,10 @@ impl Command {
             Self::Climate(cmd) => {
                 cmd.encode(buf);
                 msg::CLIMATE_COMMAND_REQUEST
+            }
+            Self::MediaPlayer(cmd) => {
+                cmd.encode(buf);
+                msg::MEDIA_PLAYER_COMMAND_REQUEST
             }
             Self::Packet(mid, payload) => {
                 buf.clear();

@@ -1307,6 +1307,12 @@ impl Manager {
                 .any(|h| h.domain == domain && h.single_config_entry);
         {
             let mut flows = self.flows.lock();
+            // Forms nobody came back to go: checked here, when a flow starts,
+            // so nothing has to wake for it.
+            let now = Instant::now();
+            flows.retain(|p| {
+                p.is_reauth(None) || p.busy > 0 || now.duration_since(p.touched) < EXPIRES
+            });
             let of = if let Some(id) = entry_id {
                 if source == SOURCE_REAUTH && !self.entries.reauth.lock().take(&id) {
                     return Err(Error::UnknownFlow);
@@ -1342,13 +1348,7 @@ impl Manager {
             if single && self.has_entry(domain.as_ref()) {
                 return Ok(single_instance(flow_id, domain));
             }
-            // Forms nobody came back to, and the longest untouched if
-            // there are still too many: checked here, when a flow starts,
-            // so nothing has to wake for it.
-            let now = Instant::now();
-            flows.retain(|p| {
-                p.is_reauth(None) || p.busy > 0 || now.duration_since(p.touched) < EXPIRES
-            });
+            // And the longest untouched if there are still too many.
             while flows.len() >= MAX_FLOWS {
                 // Never one a request is at work on: its answer would be
                 // lost, and what it asked its device or service would run

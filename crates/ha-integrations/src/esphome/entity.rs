@@ -1,11 +1,12 @@
 //! Runtime ESPHome entities for one device connection, mirroring
 //! `components/esphome/{entity,sensor,binary_sensor,switch,button,number,select,light,cover,fan,lock,event}.py`
-//! (`climate.py` is [`super::climate`]).
+//! (`climate.py` is [`super::climate`], `media_player.py` [`super::media_player`]).
 
 use super::actions::Actions;
 use super::client::{Command, Listing};
 use super::climate::{ClimateHandle, Spec};
 use super::frame::MAX_PAYLOAD;
+use super::media_player::MediaPlayerHandle;
 use super::proto::{self, ActionResponse, DeviceInfoResponse, EntityInfo, EntityState};
 use super::register::{self, RegisteredDevices};
 use crate::button::Button;
@@ -44,6 +45,7 @@ enum PlatformKey {
     Fan(u32, u32),
     Lock(u32, u32),
     Climate(u32, u32),
+    MediaPlayer(u32, u32),
 }
 
 impl PlatformKey {
@@ -62,7 +64,8 @@ impl PlatformKey {
             | (Cover(d1, k1), Cover(d2, k2))
             | (Fan(d1, k1), Fan(d2, k2))
             | (Lock(d1, k1), Lock(d2, k2))
-            | (Climate(d1, k1), Climate(d2, k2)) => k1 == k2 && d1 != d2,
+            | (Climate(d1, k1), Climate(d2, k2))
+            | (MediaPlayer(d1, k1), MediaPlayer(d2, k2)) => k1 == k2 && d1 != d2,
             _ => false,
         }
     }
@@ -91,7 +94,7 @@ impl Node {
 pub(super) const MAX_UNANSWERED: usize = 64;
 
 /// Shared connection state held by command entities (`Switch`, `Button`,
-/// `Number`, `Select`, `Light`, `Cover`, `Fan`, `Lock`, `Climate`) and the
+/// `Number`, `Select`, `Light`, `Cover`, `Fan`, `Lock`, `Climate`, `MediaPlayer`) and the
 /// node's actions, so they can check availability and queue commands on the
 /// active session.
 #[derive(Default)]
@@ -1305,6 +1308,7 @@ enum ActiveEntity {
     Fan(Arc<FanHandle>),
     Lock(Arc<LockHandle>),
     Climate(Arc<ClimateHandle>),
+    MediaPlayer(Arc<MediaPlayerHandle>),
 }
 
 impl ActiveEntity {
@@ -1323,6 +1327,7 @@ impl ActiveEntity {
             Self::Fan(e) => &e.entity_id,
             Self::Lock(e) => &e.entity_id,
             Self::Climate(e) => &e.entity_id,
+            Self::MediaPlayer(e) => &e.entity_id,
         }
     }
 }
@@ -1546,6 +1551,7 @@ impl NodeEntities {
                 // HA writes it as it is added, before the device reports; after
                 // a reconnect it stays `unavailable` until the next report.
                 ActiveEntity::Climate(c) if added => c.write(),
+                ActiveEntity::MediaPlayer(m) if added => m.write(),
                 _ => {}
             }
             if let Some(dup) = self.entities.insert(pkey, active) {
@@ -1573,6 +1579,7 @@ impl NodeEntities {
                 "fan",
                 "lock",
                 "climate",
+                "media_player",
             ];
             let stale_ids: Vec<String> = reg
                 .snapshot()
@@ -1656,6 +1663,10 @@ impl NodeEntities {
                 ActiveEntity::Climate(c) => {
                     *c.last.lock() = None;
                     c.write();
+                }
+                ActiveEntity::MediaPlayer(m) => {
+                    *m.last.lock() = None;
+                    m.write();
                 }
             }
         }
@@ -1767,6 +1778,15 @@ impl NodeEntities {
                 {
                     *c.last.lock() = Some(st);
                     c.write();
+                }
+            }
+            EntityState::MediaPlayer(st) => {
+                if let Some(ActiveEntity::MediaPlayer(m)) = self
+                    .entities
+                    .get(&PlatformKey::MediaPlayer(st.device_id, st.key))
+                {
+                    *m.last.lock() = Some(st);
+                    m.write();
                 }
             }
         }
@@ -1958,6 +1978,17 @@ impl NodeEntities {
                 self.hass.clone(),
                 self.link.clone(),
             ))),
+            EntityInfo::MediaPlayer(s) => {
+                ActiveEntity::MediaPlayer(Arc::new(MediaPlayerHandle::new(
+                    meta.entity_id,
+                    meta.friendly_name,
+                    meta.icon,
+                    &s,
+                    api_version,
+                    (self.hass.clone(), self.components.served_at()),
+                    self.link.clone(),
+                )))
+            }
         }
     }
 
@@ -1972,6 +2003,7 @@ impl NodeEntities {
             ActiveEntity::Fan(f) => self.components.fans().add(f.clone()),
             ActiveEntity::Lock(l) => self.components.locks().add(l.clone()),
             ActiveEntity::Climate(c) => self.components.climates().add(c.clone()),
+            ActiveEntity::MediaPlayer(m) => self.components.media_players().add(m.clone()),
             ActiveEntity::Event(_)
             | ActiveEntity::Sensor(_)
             | ActiveEntity::TextSensor(_)
@@ -1990,6 +2022,7 @@ impl NodeEntities {
             ActiveEntity::Fan(f) => self.components.fans().remove(&f.entity_id),
             ActiveEntity::Lock(l) => self.components.locks().remove(&l.entity_id),
             ActiveEntity::Climate(c) => self.components.climates().remove(&c.entity_id),
+            ActiveEntity::MediaPlayer(m) => self.components.media_players().remove(&m.entity_id),
             ActiveEntity::Event(_)
             | ActiveEntity::Sensor(_)
             | ActiveEntity::TextSensor(_)
@@ -2038,6 +2071,7 @@ fn platform_key(info: &EntityInfo) -> PlatformKey {
         EntityInfo::Fan(_) => PlatformKey::Fan(d, k),
         EntityInfo::Lock(_) => PlatformKey::Lock(d, k),
         EntityInfo::Climate(_) => PlatformKey::Climate(d, k),
+        EntityInfo::MediaPlayer(_) => PlatformKey::MediaPlayer(d, k),
     }
 }
 
