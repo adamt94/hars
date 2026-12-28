@@ -3,6 +3,7 @@
 import json
 from types import SimpleNamespace as NS
 
+from homeassistant.components.sonos.media import SonosMedia
 from homeassistant.components.sonos.media_player import SonosMediaPlayerEntity
 from homeassistant.components.sonos.number import SonosLevelEntity
 from homeassistant.components.sonos.sensor import SonosBatteryEntity
@@ -44,4 +45,29 @@ for model in (
 ):
     speaker.model_name = model
     results["sources"][model] = player.source_list
+results["tracks"] = []
+for source in ("TV", "LINE_IN", "AIRPLAY", "SPOTIFY_CONNECT", "LIBRARY"):
+    speaker.soco.get_current_track_info = lambda: {
+        "uri": "https://audio.invalid/track",
+        "playlist_position": "2",
+        "title": " Example ",
+        "position": "0:00:01",
+        "duration": "0:03:12",
+    }
+    speaker.soco.music_source_from_uri = lambda uri, source=source: source
+    speaker.media = SonosMedia(
+        NS(loop=NS(call_soon_threadsafe=lambda *args: None)), speaker.soco
+    )
+    speaker.media.playback_status = "STOPPED"
+    speaker.media.set_basic_track_info()
+    results["tracks"].append(
+        [
+            source,
+            player.state,
+            player.media_title,
+            player.source,
+            player.media_position,
+            speaker.media.queue_position,
+        ]
+    )
 print(json.dumps(results, indent=2))

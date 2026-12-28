@@ -35,21 +35,27 @@ Bridged container networks may block discovery and callbacks.
 - Use `media_player.join` with the intended leader as target and a list of
   Sonos entity IDs in `group_members`. Use `media_player.unjoin` on the room
   to separate. Stereo satellites are hidden.
-- Use `media_player.select_source` for TV, Line-in or an exact favorite name.
+- Use `media_player.select_source` for TV, Line-in or an exact, unique favorite or Sonos playlist name.
   The source list contains physical inputs. Use `media_player.play_media`
   with type `favorite_item_id` and a Sonos favorite ID, or supply an absolute
   HTTP(S) media URL accessible to the speaker. URL enqueue modes are
   `replace`, `add`, `next` and `play`. Queueable favorites replace the queue.
 - UPnP events trigger state reads. Portable battery levels also refresh every
-  15 minutes. Subscription failures trigger rediscovery with backoff. If a
+  15 minutes. Rediscovery stays with the same household during a session. Subscription failures trigger rediscovery with backoff. If a
   firewall silently drops callbacks, fix connectivity and reload the entry.
 - Media browsing, announcements, streaming-service share links, multiple
   households and manual network interface selection are outside this plugin.
+  This version supports standard media player queue operations. It does not
+  register the custom Sonos play_queue, remove_from_queue or get_queue actions.
+  Media URLs and artwork are visible in entity state. Avoid URLs containing
+  credentials or private access tokens.
 
 ## Verification
 
 Run `python3 -m unittest discover -s scripts -p test_sonos.py` from the
-repository root. To regenerate the fixture, use an environment with HA
+repository root. Also run `python -m unittest discover -s plugins/sonos`
+with the plugin interpreter to check rejected subscriptions and renewals.
+To regenerate the fixture, use an environment with HA
 2026.6.1 and its Sonos, SSDP, Plex and Spotify requirements and run
 `python -I scripts/vectors/sonos.py > scripts/vectors/sonos.json`.
 

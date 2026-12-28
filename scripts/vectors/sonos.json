@@ -80,5 +80,47 @@
     "Port": [
       "Line-in"
     ]
-  }
+  },
+  "tracks": [
+    [
+      "TV",
+      "paused",
+      "TV",
+      "TV",
+      null,
+      null
+    ],
+    [
+      "LINE_IN",
+      "paused",
+      "Line-in",
+      "Line-in",
+      null,
+      null
+    ],
+    [
+      "AIRPLAY",
+      "paused",
+      "Example",
+      "AirPlay",
+      1,
+      2
+    ],
+    [
+      "SPOTIFY_CONNECT",
+      "paused",
+      "Example",
+      "Spotify Connect",
+      1,
+      2
+    ],
+    [
+      "LIBRARY",
+      "paused",
+      "Example",
+      null,
+      1,
+      2
+    ]
+  ]
 }

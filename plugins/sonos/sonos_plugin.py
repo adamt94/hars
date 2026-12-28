@@ -7,6 +7,7 @@ import queue
 import sys
 import threading
 import time
+from collections import deque
 
 from speaker import FEATURES, SWITCHES, command, playback
 
@@ -36,7 +37,11 @@ class Events:
     def put(self, event):
         service = event.service
         self.schedule(
-            service.soco, service.service_type, event.variables.get("zone_group_state")
+            service.soco,
+            service.service_type,
+            event.variables
+            if service.service_type in ("AVTransport", "RenderingControl")
+            else event.variables.get("zone_group_state"),
         )
 
     def schedule(self, room, kind, value=None):
@@ -45,7 +50,9 @@ class Events:
                 self.inbox.put(self)
             # Notifications from different players describe the same topology.
             # A later event for an existing key must also move to the end.
-            self.pending.pop((room, kind), None)
+            previous = self.pending.pop((room, kind), None)
+            if kind == "RenderingControl" and previous and value:
+                value = previous | value
             self.pending[room, kind] = value
 
     def drain(self):
@@ -60,6 +67,8 @@ class Household:
         self.entry = entry
         self.discover = discover
         self.events = Events(host.inbox)
+        self.household_id = None
+        self.transport = {}
         self.rooms = {}
         self.entities = {}
         self.ids = {}
@@ -96,6 +105,7 @@ class Household:
             self.last[uid] = state, attrs
 
     def disconnect(self, room):
+        self.transport.pop(room, None)
         for sub in self.subscriptions.pop(room, []):
             sub.unsubscribe(strict=False)
         for uid, (owner, _) in self.entities.items():
@@ -128,9 +138,14 @@ class Household:
         )
         subs = self.subscriptions[room] = []
         for name in SERVICES:
-            sub = getattr(room, name).subscribe(
-                requested_timeout=600, auto_renew=True, event_queue=self.events
+            sub = self.host.subscribe(
+                getattr(room, name),
+                requested_timeout=600,
+                auto_renew=True,
+                event_queue=self.events,
             )
+            if not sub.is_subscribed:
+                raise ConnectionError("Rejected Sonos subscription")
             subs.append(sub)
             sub.auto_renew_fail = lambda exc: self.events.schedule(room, "lost")
         self.battery(room)
@@ -181,7 +196,7 @@ class Household:
         group = room.group
         leader = group.coordinator
         if leader not in media:
-            media[leader] = playback(leader)
+            media[leader] = playback(leader, self.transport.get(leader))
         state, attrs = media[leader]
         members = [self.ids[leader.uid]] + sorted(
             self.ids[m.uid]
@@ -241,7 +256,20 @@ class Household:
         try:
             if not field:
                 by_id = {self.ids[r.uid]: r for r in self.subscriptions}
-                command(room, service, data, by_id)
+                try:
+                    command(room, service, data, by_id)
+                except DEVICE_ERRORS as exc:
+                    if service not in {
+                        "media_play",
+                        "media_pause",
+                        "media_stop",
+                        "media_next_track",
+                        "media_previous_track",
+                        "media_seek",
+                        "shuffle_set",
+                        "repeat_set",
+                    } or getattr(exc, "error_code", None) not in {"701", "711", "712"}:
+                        raise
             elif field in SWITCHES and service in ("turn_on", "turn_off"):
                 target, attr = self.control(room, field)
                 setattr(target, attr, service == "turn_on")
@@ -267,6 +295,34 @@ class Household:
         due = [t for t in (self.retry, self.battery_due) if t is not None]
         return max(0, min(due) - time.monotonic()) if due else None
 
+    def rendering(self, room, values):
+        # Relative volume changes often generate many notifications per second.
+        # Only use complete master values, otherwise read back the room.
+        if (
+            not values
+            or not values.keys() <= {"volume", "mute"}
+            or room.uid not in self.last
+        ):
+            return False
+        state, attrs = self.last[room.uid]
+        if state == "unavailable":
+            return False
+        attrs = attrs.copy()
+        for key, channels in values.items():
+            if not isinstance(channels, dict) or "Master" not in channels:
+                return False
+            raw = str(channels["Master"])
+            if not raw.isdecimal() or len(raw) > 3:
+                return False
+            if key == "volume" and int(raw) <= 100:
+                attrs["volume_level"] = int(raw) / 100
+            elif key == "mute" and raw in ("0", "1"):
+                attrs["is_volume_muted"] = raw == "1"
+            else:
+                return False
+        self.publish(room.uid, state, **attrs)
+        return True
+
     def update(self):
         changes = self.events.drain()
         now = time.monotonic()
@@ -281,7 +337,12 @@ class Household:
         dirty = set()
         for (room, kind), payload in changes.items():
             if kind == "discover":
-                found = self.discover()
+                found = self.discover(household_id=self.household_id or "Sonos")
+                if found:
+                    self.household_id = (
+                        self.household_id or next(iter(found)).household_id
+                    )
+                    found = {r for r in found if r.household_id == self.household_id}
                 if found:
                     self.reconcile(found)
                 else:
@@ -306,10 +367,12 @@ class Household:
                 self.battery(room)
                 continue
             elif kind == "AVTransport":
+                self.transport[room] = payload
                 dirty.update(room.group.members)
                 continue
             elif kind == "RenderingControl":
-                dirty.add(room)
+                if not self.rendering(room, payload):
+                    dirty.add(room)
                 continue
             dirty.update(self.subscriptions)
         media = {}
@@ -324,7 +387,8 @@ class Household:
 
 
 class Host:
-    def __init__(self, discover):
+    def __init__(self, discover, subscribe=None):
+        self.subscribe = subscribe or (lambda service, **kw: service.subscribe(**kw))
         self.discover = discover
         self.inbox = queue.Queue()
         self.replies = queue.Queue()
@@ -395,13 +459,62 @@ class Host:
             raise ValueError("Unknown request")
         return {}
 
+    @staticmethod
+    def is_unjoin(item):
+        return (
+            isinstance(item, tuple)
+            and item[1].get("method") == "entity.call"
+            and item[1]["params"].get("service") == "unjoin"
+        )
+
+    def unjoin_order(self, first, deferred):
+        # The host dispatches a multi-target call concurrently. Detach members
+        # before their coordinator so they don't inherit a playing queue.
+        batch = [first]
+        deadline = time.monotonic() + 0.1
+        while True:
+            try:
+                item = self.inbox.get(timeout=max(0, deadline - time.monotonic()))
+            except queue.Empty:
+                break
+            if isinstance(item, Events):
+                deferred.append(item)
+                continue
+            if not self.is_unjoin(item):
+                deferred.append(item)
+                break
+            batch.append(item)
+            if time.monotonic() >= deadline:
+                break
+
+        def leader(item):
+            room = self.house.rooms.get(item[1]["params"]["unique_id"])
+            return bool(room and room.group and room.group.coordinator == room)
+
+        try:
+            return sorted(batch, key=leader)
+        except DEVICE_ERRORS:
+            return batch
+
     def run(self):
         threading.Thread(target=self.read, daemon=True).start()
+        deferred = deque()
+        batch = deque()
         try:
             while True:
                 timeout = self.house.timeout() if self.house else None
                 try:
-                    item = self.inbox.get(timeout=timeout)
+                    if batch:
+                        item = batch.popleft()
+                    else:
+                        item = (
+                            deferred.popleft()
+                            if deferred
+                            else self.inbox.get(timeout=timeout)
+                        )
+                        if self.house and self.is_unjoin(item):
+                            batch.extend(self.unjoin_order(item, deferred))
+                            item = batch.popleft()
                 except queue.Empty:
                     item = self.house.events
                 if item is None:
@@ -449,4 +562,9 @@ if __name__ == "__main__":
 
     logging.disable(logging.CRITICAL)  # Never log raw SOAP metadata or media URLs.
     soco.config.REQUEST_TIMEOUT = 3
-    Host(lambda: soco.discover(timeout=3)).run()
+    from subscriptions import Subscription
+
+    def subscribe(service, event_queue, **kwargs):
+        return Subscription(service, event_queue).subscribe(**kwargs)
+
+    Host(lambda **kw: soco.discover(timeout=3, **kw), subscribe).run()
