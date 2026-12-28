@@ -16,6 +16,7 @@
 //! platforms, zeroconf/BLE discovery and provisioning, reauth/reconfigure/options
 //! flows.
 
+pub mod block;
 pub mod coiot;
 pub mod config_flow;
 mod entity;

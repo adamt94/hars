@@ -480,17 +480,34 @@ impl Client {
         headers: &[(header::HeaderName, String)],
         body: Option<Bytes>,
     ) -> Result<Response, Error> {
+        self.request_with_status(method, url, headers, body)
+            .await
+            .map_err(|(_, error)| error)
+    }
+
+    /// Like `request`, preserving the final HTTP status on body errors.
+    /// Callers deciding whether to retry can tell if the device answered.
+    pub async fn request_with_status(
+        &self,
+        method: Method,
+        url: &str,
+        headers: &[(header::HeaderName, String)],
+        body: Option<Bytes>,
+    ) -> Result<Response, (Option<StatusCode>, Error)> {
         let start = tokio::time::Instant::now();
         let total_by = start + self.total_timeout;
         let headers_by = (start + self.headers_timeout).min(total_by);
         let _slot = tokio::time::timeout_at(total_by, self.slot())
             .await
-            .map_err(|_| Error::Timeout(self.total_timeout))?;
-        let res = self.send(method, url, headers, body, headers_by).await?;
+            .map_err(|_| (None, Error::Timeout(self.total_timeout)))?;
+        let res = self
+            .send(method, url, headers, body, headers_by)
+            .await
+            .map_err(|e| (None, e))?;
         let (parts, body) = res.into_parts();
         let body = tokio::time::timeout_at(total_by, Limited::new(body, self.max_body).collect())
             .await
-            .map_err(|_| Error::Timeout(self.total_timeout))?
+            .map_err(|_| (Some(parts.status), Error::Timeout(self.total_timeout)))?
             .map_err(|e| {
                 if e.downcast_ref::<http_body_util::LengthLimitError>()
                     .is_some()
@@ -499,7 +516,8 @@ impl Client {
                 } else {
                     Error::Request(e.to_string())
                 }
-            })?
+            })
+            .map_err(|e| (Some(parts.status), e))?
             .to_bytes();
         Ok(Response {
             status: parts.status,
