@@ -139,7 +139,14 @@ impl Link {
         session: Option<mpsc::Sender<Command>>,
         cmd: Command,
     ) -> Result<(), String> {
-        if matches!(&cmd, Command::Packet(_, data) if data.len() > MAX_PAYLOAD) {
+        let len = match &cmd {
+            Command::Packet(_, data) => data.len(),
+            // The other fields take at most 32 bytes.
+            Command::MediaPlayer(c) => c.media_url.as_ref().map_or(0, String::len) + 32,
+            _ => 0,
+        };
+        // Refused here: a frame the node can't be sent ends the connection.
+        if len > MAX_PAYLOAD {
             return Err("the message is too long".into());
         }
         let Some(tx) = session else {

@@ -6,17 +6,15 @@ use super::super::reconnect_delay;
 use super::*;
 use ha_core::{EntityId, ServiceError};
 
-/// A platform's vectors, and the ids of its command and its state.
-struct Platform(&'static str, u32, u32);
+/// A platform's vectors, and the id of its state.
+struct Platform(&'static str, u32);
 
 const CLIMATE: Platform = Platform(
     include_str!("../vectors/climate.json"),
-    msg::CLIMATE_COMMAND_REQUEST,
     msg::CLIMATE_STATE_RESPONSE,
 );
 const MEDIA_PLAYER: Platform = Platform(
     include_str!("../vectors/media_player.json"),
-    msg::MEDIA_PLAYER_COMMAND_REQUEST,
     msg::MEDIA_PLAYER_STATE_RESPONSE,
 );
 
@@ -80,7 +78,7 @@ fn assert_error_matches(err: ServiceError, exp: &Value, label: &str) {
     );
 }
 
-async fn replay(Platform(vectors, command, state): Platform, name: &str) {
+async fn replay(Platform(vectors, state): Platform, name: &str) {
     let vectors: Value = serde_json::from_str(vectors).unwrap();
     let v = &vectors[name];
 
@@ -189,11 +187,12 @@ async fn replay(Platform(vectors, command, state): Platform, name: &str) {
             None => {
                 result.unwrap_or_else(|e| panic!("{label}: {e:?}"));
                 assert_eq!(expected.len(), 1, "{label}");
+                let message = expected[0]["msg_id"].as_u64().unwrap() as u32;
                 yield_until(|| !node.commands.lock().is_empty()).await;
                 let sent = node.commands.lock().clone();
                 assert_eq!(
                     sent,
-                    [(command, bytes(&expected[0]["payload"]))],
+                    [(message, bytes(&expected[0]["payload"]))],
                     "{label}: command"
                 );
                 node.push(state, bytes(&expected[0]["reply"]));
@@ -254,23 +253,42 @@ async fn media_player_on_an_old_api_matches_ha_vectors() {
     replay(MEDIA_PLAYER, "legacy_api").await;
 }
 
-/// hars has nothing to resolve a media source with: the node gets no URL it
-/// can't open, and the user a reason.
+/// Media the node could not be told of, or could not open: the caller gets a
+/// reason, the node no command, and the connection stays.
 #[tokio::test(start_paused = true)]
-async fn a_media_source_is_refused() {
+async fn media_the_node_cannot_play_is_refused() {
     let vectors: Value = serde_json::from_str(MEDIA_PLAYER.0).unwrap();
     let v = &vectors["current"];
     let mut node = minimal_node("node", "Node", "AA:BB:CC:DD:EE:FF", false, None, "");
     node.entities = packets(&v["entities"]);
     let rig = super::actions::Rig::start(node, &v["device_info"], None);
     rig.subscribed(1).await;
-    let data = json!({"entity_id": "media_player.patio_chime", "media_content_type": "music",
-                      "media_content_id": "media-source://tts/a"});
-    let data = data.as_object().unwrap().clone();
-    let result = rig
-        .hass
-        .call_service("media_player", "play_media", data, None, false, None)
-        .await;
-    assert!(matches!(result, Err(ServiceError::Failed(why)) if why.contains("media sources")));
-    assert_eq!(*rig.node.commands.lock(), []);
+    let play = |url: String| {
+        let data = json!({"entity_id": "media_player.patio_chime", "media_content_type": "music",
+                          "media_content_id": url});
+        let data = data.as_object().unwrap().clone();
+        rig.hass
+            .call_service("media_player", "play_media", data, None, false, None)
+    };
+    let url = |len: usize| {
+        let host = "http://192.0.2.9/";
+        format!("{host}{}", "a".repeat(len - host.len()))
+    };
+    for (media, why) in [
+        ("media-source://tts/a".to_owned(), "media sources"),
+        (String::new(), "empty"),
+        (url(65_536), "too long"),
+        (url(65_510), "too long"),
+    ] {
+        let err = play(media).await.unwrap_err().to_string();
+        assert!(err.contains(why), "{err}");
+    }
+    // As long as fits, on the same connection.
+    let longest = url(65_535 - 20 - 32);
+    play(longest.clone()).await.unwrap();
+    yield_until(|| !rig.node.commands.lock().is_empty()).await;
+    let sent = rig.node.commands.lock().clone();
+    assert_eq!(sent.len(), 1);
+    let url = longest.as_bytes();
+    assert!(sent[0].1.windows(url.len()).any(|part| part == url));
 }

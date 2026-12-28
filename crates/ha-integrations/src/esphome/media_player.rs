@@ -120,6 +120,10 @@ impl MediaPlayerHandle {
 
     pub fn write(&self) {
         let mut a = Attributes::new();
+        if self.link.is_available() && self.features & feature::GROUPING != 0 {
+            // `aioesphomeapi` knows no groups.
+            a.insert("group_members".into(), json!(null));
+        }
         let state = if !self.link.is_available() {
             "unavailable"
         } else if let Some(last) = &*self.last.lock() {

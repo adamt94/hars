@@ -85,6 +85,10 @@ pub fn own_path<'a>(hass: &Hass, local: Local, url: &'a str) -> Option<&'a str> 
 /// device can fetch. HA also signs a path that needs a login; `hars` has no
 /// signed paths, so such a file can't be fetched by the device.
 pub fn process(hass: &Hass, local: Local, media_id: &str) -> Result<String, ServiceError> {
+    // HA raises an `IndexError`.
+    if media_id.is_empty() {
+        return Err(ServiceError::Unknown("The media ID is empty".into()));
+    }
     if !media_id.starts_with('/') || media_id.starts_with("//") {
         return Ok(media_id.to_owned());
     }
@@ -124,6 +128,7 @@ mod tests {
             "http://hars.local:8123/local/a.mp3"
         );
         assert_eq!(process(&hass, local, "spotify:x").unwrap(), "spotify:x");
+        assert!(process(&hass, local, "").is_err());
     }
 
     #[test]

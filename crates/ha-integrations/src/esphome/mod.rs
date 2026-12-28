@@ -13,7 +13,7 @@
 //! provisioning, HA's stored listing (an offline node's actions and entities
 //! at startup), repair issues, zeroconf/mDNS-triggered fast reconnect, and
 //! the remaining entity platforms
-//! (`media_player`, `camera`, `update`, `text`, `date`, `time`,
+//! (`camera`, `update`, `text`, `date`, `time`,
 //! `datetime`, `valve`, `siren`, `water_heater`, `alarm_control_panel`).
 
 mod actions;

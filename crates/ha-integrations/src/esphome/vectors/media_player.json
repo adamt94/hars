@@ -6,7 +6,7 @@
   "entities": [
    [
     63,
-    "0a0f6b69746368656e5f737065616b657215813e00001a0f4b69746368656e20537065616b65722a0b6d64693a737065616b657240014a0e0a04666c61631080f702180228024a100a04666c61631080f702180120012802588daf49"
+    "0a0f6b69746368656e5f737065616b657215813e00001a0f4b69746368656e20537065616b65722a0b6d64693a737065616b657240014a0e0a04666c61631080f702180228024a100a04666c61631080f702180120012802588daf69"
    ],
    [
     63,
@@ -14,7 +14,7 @@
    ],
    [
     63,
-    "0a0673696c656e7415833e00001a0653696c656e743801588404"
+    "0a0673696c656e7415833e00001a0653696c656e74380158848420"
    ]
   ],
   "states": [
@@ -50,20 +50,22 @@
    "media_player.speaker_node_kitchen_speaker": {
     "state": "idle",
     "attributes": {
+     "group_members": null,
      "volume_level": 0.7,
      "is_volume_muted": false,
      "device_class": "speaker",
      "icon": "mdi:speaker",
      "friendly_name": "Speaker Node Kitchen Speaker",
-     "supported_features": 1202061
+     "supported_features": 1726349
     }
    },
    "media_player.speaker_node_silent": {
     "state": "unknown",
     "attributes": {
+     "group_members": null,
      "device_class": "speaker",
      "friendly_name": "Speaker Node Silent",
-     "supported_features": 516
+     "supported_features": 524804
     }
    }
   },
@@ -130,7 +132,7 @@
      "has_entity_name": true,
      "options": {},
      "capabilities": {},
-     "supported_features": 1202061,
+     "supported_features": 1726349,
      "translation_key": null
     },
     {
@@ -145,7 +147,7 @@
      "has_entity_name": true,
      "options": {},
      "capabilities": {},
-     "supported_features": 516,
+     "supported_features": 524804,
      "translation_key": null
     }
    ]
@@ -164,18 +166,20 @@
    "media_player.speaker_node_kitchen_speaker": {
     "state": "off",
     "attributes": {
+     "group_members": null,
      "device_class": "speaker",
      "icon": "mdi:speaker",
      "friendly_name": "Speaker Node Kitchen Speaker",
-     "supported_features": 1202061
+     "supported_features": 1726349
     }
    },
    "media_player.speaker_node_silent": {
     "state": "unknown",
     "attributes": {
+     "group_members": null,
      "device_class": "speaker",
      "friendly_name": "Speaker Node Silent",
-     "supported_features": 516
+     "supported_features": 524804
     }
    }
   },
@@ -204,12 +208,13 @@
     "entity_state": {
      "state": "on",
      "attributes": {
+      "group_members": null,
       "volume_level": 0.35,
       "is_volume_muted": true,
       "device_class": "speaker",
       "icon": "mdi:speaker",
       "friendly_name": "Speaker Node Kitchen Speaker",
-      "supported_features": 1202061
+      "supported_features": 1726349
      }
     }
    },
@@ -242,12 +247,13 @@
     "entity_state": {
      "state": "playing",
      "attributes": {
+      "group_members": null,
       "volume_level": 0.35,
       "is_volume_muted": true,
       "device_class": "speaker",
       "icon": "mdi:speaker",
       "friendly_name": "Speaker Node Kitchen Speaker",
-      "supported_features": 1202061
+      "supported_features": 1726349
      }
     }
    },
@@ -275,12 +281,13 @@
     "entity_state": {
      "state": "paused",
      "attributes": {
+      "group_members": null,
       "volume_level": 0.35,
       "is_volume_muted": true,
       "device_class": "speaker",
       "icon": "mdi:speaker",
       "friendly_name": "Speaker Node Kitchen Speaker",
-      "supported_features": 1202061
+      "supported_features": 1726349
      }
     }
    },
@@ -307,12 +314,13 @@
     "entity_state": {
      "state": "playing",
      "attributes": {
+      "group_members": null,
       "volume_level": 0.35,
       "is_volume_muted": true,
       "device_class": "speaker",
       "icon": "mdi:speaker",
       "friendly_name": "Speaker Node Kitchen Speaker",
-      "supported_features": 1202061
+      "supported_features": 1726349
      }
     }
    },
@@ -340,12 +348,13 @@
     "entity_state": {
      "state": "paused",
      "attributes": {
+      "group_members": null,
       "volume_level": 0.35,
       "is_volume_muted": true,
       "device_class": "speaker",
       "icon": "mdi:speaker",
       "friendly_name": "Speaker Node Kitchen Speaker",
-      "supported_features": 1202061
+      "supported_features": 1726349
      }
     }
    },
@@ -372,12 +381,13 @@
     "entity_state": {
      "state": "playing",
      "attributes": {
+      "group_members": null,
       "volume_level": 0.35,
       "is_volume_muted": true,
       "device_class": "speaker",
       "icon": "mdi:speaker",
       "friendly_name": "Speaker Node Kitchen Speaker",
-      "supported_features": 1202061
+      "supported_features": 1726349
      }
     }
    },
@@ -405,12 +415,13 @@
     "entity_state": {
      "state": "idle",
      "attributes": {
+      "group_members": null,
       "volume_level": 0.35,
       "is_volume_muted": true,
       "device_class": "speaker",
       "icon": "mdi:speaker",
       "friendly_name": "Speaker Node Kitchen Speaker",
-      "supported_features": 1202061
+      "supported_features": 1726349
      }
     }
    },
@@ -439,12 +450,13 @@
     "entity_state": {
      "state": "idle",
      "attributes": {
+      "group_members": null,
       "volume_level": 0.33,
       "is_volume_muted": true,
       "device_class": "speaker",
       "icon": "mdi:speaker",
       "friendly_name": "Speaker Node Kitchen Speaker",
-      "supported_features": 1202061
+      "supported_features": 1726349
      }
     }
    },
@@ -472,12 +484,13 @@
     "entity_state": {
      "state": "idle",
      "attributes": {
+      "group_members": null,
       "volume_level": 0.0,
       "is_volume_muted": true,
       "device_class": "speaker",
       "icon": "mdi:speaker",
       "friendly_name": "Speaker Node Kitchen Speaker",
-      "supported_features": 1202061
+      "supported_features": 1726349
      }
     }
    },
@@ -505,12 +518,13 @@
     "entity_state": {
      "state": "idle",
      "attributes": {
+      "group_members": null,
       "volume_level": 0.1,
       "is_volume_muted": true,
       "device_class": "speaker",
       "icon": "mdi:speaker",
       "friendly_name": "Speaker Node Kitchen Speaker",
-      "supported_features": 1202061
+      "supported_features": 1726349
      }
     }
    },
@@ -537,12 +551,13 @@
     "entity_state": {
      "state": "idle",
      "attributes": {
+      "group_members": null,
       "volume_level": 0.0,
       "is_volume_muted": true,
       "device_class": "speaker",
       "icon": "mdi:speaker",
       "friendly_name": "Speaker Node Kitchen Speaker",
-      "supported_features": 1202061
+      "supported_features": 1726349
      }
     }
    },
@@ -571,12 +586,13 @@
     "entity_state": {
      "state": "idle",
      "attributes": {
+      "group_members": null,
       "volume_level": 0.0,
       "is_volume_muted": true,
       "device_class": "speaker",
       "icon": "mdi:speaker",
       "friendly_name": "Speaker Node Kitchen Speaker",
-      "supported_features": 1202061
+      "supported_features": 1726349
      }
     }
    },
@@ -605,12 +621,13 @@
     "entity_state": {
      "state": "idle",
      "attributes": {
+      "group_members": null,
       "volume_level": 0.0,
       "is_volume_muted": false,
       "device_class": "speaker",
       "icon": "mdi:speaker",
       "friendly_name": "Speaker Node Kitchen Speaker",
-      "supported_features": 1202061
+      "supported_features": 1726349
      }
     }
    },
@@ -646,12 +663,13 @@
     "entity_state": {
      "state": "playing",
      "attributes": {
+      "group_members": null,
       "volume_level": 0.0,
       "is_volume_muted": false,
       "device_class": "speaker",
       "icon": "mdi:speaker",
       "friendly_name": "Speaker Node Kitchen Speaker",
-      "supported_features": 1202061
+      "supported_features": 1726349
      }
     }
    },
@@ -686,12 +704,13 @@
     "entity_state": {
      "state": "playing",
      "attributes": {
+      "group_members": null,
       "volume_level": 0.0,
       "is_volume_muted": false,
       "device_class": "speaker",
       "icon": "mdi:speaker",
       "friendly_name": "Speaker Node Kitchen Speaker",
-      "supported_features": 1202061
+      "supported_features": 1726349
      }
     }
    },
@@ -719,10 +738,11 @@
     "entity_state": {
      "state": "off",
      "attributes": {
+      "group_members": null,
       "device_class": "speaker",
       "icon": "mdi:speaker",
       "friendly_name": "Speaker Node Kitchen Speaker",
-      "supported_features": 1202061
+      "supported_features": 1726349
      }
     }
    },
@@ -750,12 +770,13 @@
     "entity_state": {
      "state": "on",
      "attributes": {
+      "group_members": null,
       "volume_level": 0.0,
       "is_volume_muted": false,
       "device_class": "speaker",
       "icon": "mdi:speaker",
       "friendly_name": "Speaker Node Kitchen Speaker",
-      "supported_features": 1202061
+      "supported_features": 1726349
      }
     }
    },
@@ -783,10 +804,11 @@
     "entity_state": {
      "state": "off",
      "attributes": {
+      "group_members": null,
       "device_class": "speaker",
       "icon": "mdi:speaker",
       "friendly_name": "Speaker Node Kitchen Speaker",
-      "supported_features": 1202061
+      "supported_features": 1726349
      }
     }
    },
@@ -812,10 +834,11 @@
     "entity_state": {
      "state": "off",
      "attributes": {
+      "group_members": null,
       "device_class": "speaker",
       "icon": "mdi:speaker",
       "friendly_name": "Speaker Node Kitchen Speaker",
-      "supported_features": 1202061
+      "supported_features": 1726349
      }
     }
    },
@@ -979,11 +1002,12 @@
     "entity_state": {
      "state": "idle",
      "attributes": {
+      "group_members": null,
       "volume_level": 0.5,
       "is_volume_muted": false,
       "device_class": "speaker",
       "friendly_name": "Speaker Node Silent",
-      "supported_features": 516
+      "supported_features": 524804
      }
     }
    }
@@ -1003,7 +1027,7 @@
      "device_class": "speaker",
      "icon": "mdi:speaker",
      "friendly_name": "Speaker Node Kitchen Speaker",
-     "supported_features": 1202061
+     "supported_features": 1726349
     }
    },
    "media_player.speaker_node_silent": {
@@ -1011,7 +1035,7 @@
     "attributes": {
      "device_class": "speaker",
      "friendly_name": "Speaker Node Silent",
-     "supported_features": 516
+     "supported_features": 524804
     }
    }
   },
@@ -1028,12 +1052,13 @@
    "media_player.speaker_node_kitchen_speaker": {
     "state": "idle",
     "attributes": {
+     "group_members": null,
      "volume_level": 0.7,
      "is_volume_muted": false,
      "device_class": "speaker",
      "icon": "mdi:speaker",
      "friendly_name": "Speaker Node Kitchen Speaker",
-     "supported_features": 1202061
+     "supported_features": 1726349
     }
    },
    "media_player.speaker_node_silent": {
@@ -1041,7 +1066,7 @@
     "attributes": {
      "device_class": "speaker",
      "friendly_name": "Speaker Node Silent",
-     "supported_features": 516
+     "supported_features": 524804
     }
    }
   }

@@ -1725,8 +1725,9 @@ def media_player_fixture():
             icon="mdi:speaker",
             supports_pause=True,
             # PAUSE, VOLUME_SET, VOLUME_MUTE, TURN_ON, TURN_OFF, PLAY_MEDIA,
-            # VOLUME_STEP, STOP, PLAY, BROWSE_MEDIA, MEDIA_ANNOUNCE
-            feature_flags=1 | 4 | 8 | 128 | 256 | 512 | 1024 | 4096 | 16384 | 131072 | 1048576,
+            # VOLUME_STEP, STOP, PLAY, BROWSE_MEDIA, GROUPING, MEDIA_ANNOUNCE
+            feature_flags=(1 | 4 | 8 | 128 | 256 | 512 | 1024 | 4096 | 16384 | 131072 | 524288
+                           | 1048576),
             supported_formats=[
                 api_pb2.MediaPlayerSupportedFormat(
                     format="flac", sample_rate=48000, num_channels=2, purpose=0, sample_bytes=2
@@ -1748,7 +1749,8 @@ def media_player_fixture():
             object_id="silent",
             key=16003,
             name="Silent",
-            feature_flags=4 | 512,
+            # VOLUME_SET, PLAY_MEDIA, GROUPING
+            feature_flags=4 | 512 | 524288,
             entity_category=1,
         ),
     ]
