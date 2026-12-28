@@ -86,7 +86,8 @@ aioshelly 13.26.1
   Apache License 2.0. Copyright 2018 Paulus Schoutsen and the aioshelly
   contributors.
   The Gen2/Gen3/Gen4 Shelly HTTP `/shelly` probe, WebSocket JSON-RPC client,
-  SHA-256 Digest auth, model table, and firmware version checks in
+  SHA-256 Digest auth, model table, firmware version checks and Gen1 CoIoT
+  packet codec in
   crates/ha-integrations/src/shelly are a port.
 
 PyChromecast 14.0.10
