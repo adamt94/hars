@@ -34,3 +34,26 @@ class SubscriptionTest(unittest.TestCase):
         self.sub.renew(is_autorenew=True, strict=False)
         self.sub.auto_renew_fail.assert_called_once()
         self.assertFalse(self.sub.is_subscribed)
+
+    def test_bad_metadata_preserves_playback(self):
+        from soco.exceptions import EventParseException, SoCoFault
+        from speaker import playback
+
+        fault = SoCoFault(EventParseException("metadata", "bad", ValueError()))
+        player = Mock(shuffle=False, repeat=False)
+        player.get_current_transport_info.return_value = {
+            "current_transport_state": "PLAYING"
+        }
+        player.get_current_track_info.return_value = {"uri": "stream", "title": "Track"}
+        player.get_speaker_info.return_value = {"model_name": "Move"}
+        for source in ("RADIO", "LIBRARY"):
+            player.music_source_from_uri.return_value = source
+            state, attrs = playback(
+                player,
+                {
+                    "current_track_uri": "stream",
+                    "current_track_meta_data": fault,
+                    "enqueued_transport_uri_meta_data": fault,
+                },
+            )
+            self.assertEqual((state, attrs["media_title"]), ("playing", "Track"))

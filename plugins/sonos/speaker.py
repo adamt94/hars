@@ -3,6 +3,12 @@
 from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
+try:
+    from soco.exceptions import SoCoFault
+except ImportError:  # The offline host tests have no SoCo dependency.
+    SoCoFault = ()
+
+
 # MediaPlayerEntityFeature from HA 2026.6.1. Only expose implemented operations.
 FEATURES = (
     1  # PAUSE
@@ -82,6 +88,10 @@ def playback(player, event=None):
     title = label if direct else (track.get("title") or "").strip()
     container = event.get("enqueued_transport_uri_meta_data")
     current = event.get("current_track_meta_data")
+    if isinstance(container, SoCoFault):
+        container = None
+    if isinstance(current, SoCoFault):
+        current = None
     channel = None
     if (
         player.music_source_from_uri(event.get("enqueued_transport_uri") or uri)
@@ -184,7 +194,7 @@ def play_media(player, data):
         raise ValueError("Unknown enqueue mode")
 
 
-def command(room, service, data, by_id):
+def command(room, service, data):
     if service == "volume_set":
         room.volume = round(100 * data["volume_level"])
     elif service == "volume_mute":
@@ -193,16 +203,6 @@ def command(room, service, data, by_id):
         room.volume = min(
             100, max(0, room.volume + (2 if service == "volume_up" else -2))
         )
-    elif service == "unjoin":
-        if len(room.group.members) > 1:
-            room.unjoin()
-    elif service == "join":
-        members = [by_id[key] for key in data["group_members"]]
-        if room.group.coordinator != room:
-            room.unjoin()
-        for member in members:
-            if member != room and member.group.coordinator != room:
-                member.join(room)
     else:
         leader = room.group.coordinator
         if service in TRANSPORT:

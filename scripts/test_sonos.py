@@ -70,6 +70,8 @@ class SonosTest(unittest.TestCase):
         self.second.is_soundbar = False
         self.second.get_battery_info.return_value = {}
         self.rooms = {self.room, self.second}
+        for player in self.rooms:
+            player.visible_zones = self.rooms
         self.host = plugin.Host(lambda **kw: self.rooms)
         self.calls = []
         self.host.send = self.record
@@ -131,8 +133,31 @@ class SonosTest(unittest.TestCase):
         self.rooms.clear()
         self.assertEqual(step("flow.step", {"input": {}})["reason"], "no_devices_found")
 
+    def delayed_group(self, leader):
+        # Deliver the NOTIFY only once the worker has started to wait.
+        def notify(predicate, timeout):
+            self.assertFalse(predicate())
+            self.house.events.schedule(self.room, "ZoneGroupTopology", "notify")
+            return predicate()
+
+        def apply(payload, *args):
+            self.assertEqual(payload, "notify")
+            if leader is None:
+                for player in self.rooms:
+                    player.group = NS(coordinator=player, members={player})
+            else:
+                self.room.group = self.second.group = NS(
+                    coordinator=leader, members=self.rooms
+                )
+
+        self.room.zone_group_state.process_payload.side_effect = apply
+        return patch.object(self.house.events.lock, "wait_for", side_effect=notify)
+
     def test_groups_use_registry_ids_and_coordinator(self):
-        self.call("join", group_members=["media_player.renamed_rincon_other"])
+        with self.delayed_group(self.room):
+            self.call("join", group_members=["media_player.renamed_rincon_other"])
+        self.room.zone_group_state.process_payload.reset_mock()
+        self.room.zone_group_state.process_payload.side_effect = self.room.topology
         self.second.join.assert_called_once_with(self.room)
         self.room.group = self.second.group = NS(
             coordinator=self.second, members=self.rooms
@@ -155,7 +180,8 @@ class SonosTest(unittest.TestCase):
         self.assertTrue(self.room.mute)
         self.call("turn_on", "-cross_fade")
         self.assertTrue(self.second.cross_fade)
-        self.call("unjoin")
+        with self.delayed_group(None):
+            self.call("unjoin")
         self.room.unjoin.assert_called_once()
 
     def test_events_and_controls(self):
@@ -353,3 +379,55 @@ class SonosTest(unittest.TestCase):
         attrs = self.house.last[self.room.uid][1]
         self.assertEqual(attrs["volume_level"], 0.99)
         self.assertTrue(attrs["is_volume_muted"])
+
+    def test_group_commands_wait_for_delayed_topology(self):
+        # Do not run the ordinary event loop between service calls.
+        def command(room, service, **data):
+            self.house.call({"unique_id": room.uid, "service": service, "data": data})
+
+        def join():
+            with self.delayed_group(self.second):
+                command(
+                    self.second, "join", group_members=[self.house.ids[self.room.uid]]
+                )
+
+        def leave():
+            with self.delayed_group(None):
+                command(self.room, "unjoin")
+
+        join()
+        leave()
+        join()
+        leave()
+        self.room.join.assert_called_with(self.second)
+        self.assertEqual(self.room.join.call_count, 2)
+        self.assertEqual(self.room.unjoin.call_count, 2)
+        self.room.play_uri = Mock()
+        self.second.play_uri = Mock()
+        uri = "https://audio.invalid/track"
+        command(
+            self.room, "play_media", media_content_id=uri, media_content_type="music"
+        )
+        self.room.play_uri.assert_called_once_with(uri)
+        self.second.play_uri.assert_not_called()
+
+    def test_missing_topology_fails_closed(self):
+        self.room.group = self.second.group = NS(
+            coordinator=self.second, members=self.rooms
+        )
+        with (
+            patch.object(self.house.events.lock, "wait_for", return_value=False),
+            self.assertRaises(TimeoutError),
+        ):
+            self.call("unjoin")
+        self.room.zoneGroupTopology.GetZoneGroupState.side_effect = TimeoutError
+        with self.assertRaises(TimeoutError):
+            self.call("media_play")
+        self.second.play.assert_not_called()
+
+    def test_paused_duplicate(self):
+        self.room.status = "PAUSED_PLAYBACK"
+        self.house.refresh(self.room, {})
+        self.calls.clear()
+        self.house.refresh(self.room, {})
+        self.assertFalse(self.calls)

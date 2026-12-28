@@ -31,7 +31,7 @@ class Events:
 
     def __init__(self, inbox):
         self.inbox = inbox
-        self.lock = threading.Lock()
+        self.lock = threading.Condition()
         self.pending = {}
 
     def put(self, event):
@@ -48,12 +48,29 @@ class Events:
         with self.lock:
             if not self.pending:
                 self.inbox.put(self)
-            # Notifications from different players describe the same topology.
+            if kind == "ZoneGroupTopology":
+                # Each XML snapshot describes the entire household. Keep one
+                # marker in the inbox even when a waiting command reads it.
+                self.pending[None, kind] = (room, value)
+                self.lock.notify()
+                return
             # A later event for an existing key must also move to the end.
             previous = self.pending.pop((room, kind), None)
             if kind == "RenderingControl" and previous and value:
                 value = previous | value
             self.pending[room, kind] = value
+
+    def topology(self, deadline):
+        key = (None, "ZoneGroupTopology")
+        with self.lock:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or not self.lock.wait_for(
+                lambda: self.pending.get(key) is not None, remaining
+            ):
+                raise TimeoutError("Sonos did not confirm group change")
+            snapshot = self.pending[key]
+            self.pending[key] = None
+            return snapshot
 
     def drain(self):
         with self.lock:
@@ -69,6 +86,7 @@ class Household:
         self.events = Events(host.inbox)
         self.household_id = None
         self.transport = {}
+        self.uncertain = False
         self.rooms = {}
         self.entities = {}
         self.ids = {}
@@ -198,6 +216,19 @@ class Household:
         if leader not in media:
             media[leader] = playback(leader, self.transport.get(leader))
         state, attrs = media[leader]
+        old_state, old_attrs = self.last.get(room.uid, (None, {}))
+        if (
+            state == old_state == "paused"
+            and "media_position_updated_at" in old_attrs
+            and "media_position_updated_at" in attrs
+            and all(
+                old_attrs.get(key) == attrs.get(key)
+                for key in ("media_content_id", "media_title", "media_position")
+            )
+        ):
+            attrs = dict(
+                attrs, media_position_updated_at=old_attrs["media_position_updated_at"]
+            )
         members = [self.ids[leader.uid]] + sorted(
             self.ids[m.uid]
             for m in group.members
@@ -247,6 +278,48 @@ class Household:
             self.publish(room.uid + "-" + field, "unavailable")
         return value
 
+    def apply_topology(self, sender, payload):
+        if sender in self.subscriptions and payload:
+            sender.zone_group_state.process_payload(payload, "event", sender.ip_address)
+
+    def regroup(self, room, members):
+        deadline = time.monotonic() + 20
+
+        def change(member, leader):
+            if time.monotonic() >= deadline:
+                raise TimeoutError("Sonos grouping timed out")
+            self.uncertain = True
+            if leader == member:
+                member.unjoin()
+            else:
+                member.join(leader)
+            while True:
+                self.apply_topology(*self.events.topology(deadline))
+                group = member.group
+                if (
+                    group
+                    and group.coordinator == leader
+                    and (
+                        member != leader
+                        or all(
+                            m == member or m.uid not in self.rooms
+                            for m in group.members
+                        )
+                    )
+                ):
+                    self.uncertain = False
+                    return
+
+        if members is None:
+            if any(m != room and m.uid in self.rooms for m in room.group.members):
+                change(room, room)
+            return
+        if room.group.coordinator != room:
+            change(room, room)
+        for member in members:
+            if member != room and member.group.coordinator != room:
+                change(member, room)
+
     def call(self, params):
         owner, field = self.entities[params["unique_id"]]
         room = self.rooms[owner]
@@ -254,10 +327,23 @@ class Household:
         if room not in self.subscriptions:
             raise ValueError("Unavailable")
         try:
-            if not field:
+            if self.uncertain:
+                # A lost NOTIFY or SOAP timeout leaves routing ambiguous.
+                # SoCo's group getter skips polling while a lease is active.
+                xml = room.zoneGroupTopology.GetZoneGroupState()["ZoneGroupState"]
+                room.zone_group_state.process_payload(xml, "poll", room.ip_address)
+                self.uncertain = False
+            if not field and service in ("join", "unjoin"):
                 by_id = {self.ids[r.uid]: r for r in self.subscriptions}
+                members = (
+                    [by_id[key] for key in data["group_members"]]
+                    if service == "join"
+                    else None
+                )
+                self.regroup(room, members)
+            elif not field:
                 try:
-                    command(room, service, data, by_id)
+                    command(room, service, data)
                 except DEVICE_ERRORS as exc:
                     if service not in {
                         "media_play",
@@ -347,22 +433,18 @@ class Household:
                     self.reconcile(found)
                 else:
                     self.recover()
+            elif kind == "ZoneGroupTopology":
+                if payload is not None:
+                    self.apply_topology(*payload)
+                if self.subscriptions:
+                    self.reconcile(next(iter(self.subscriptions)).visible_zones)
+                    if not self.rooms:
+                        self.recover()
             elif room not in self.subscriptions:
                 continue
             elif kind == "lost":
                 self.disconnect(room)
                 self.recover()
-            elif kind == "ZoneGroupTopology":
-                if not payload:
-                    continue
-                topology = room.zone_group_state
-                previous = topology.processed_count
-                topology.process_payload(payload, "event", room.ip_address)
-                if topology.processed_count == previous:
-                    continue
-                self.reconcile(room.visible_zones)
-                if not self.rooms:
-                    self.recover()
             elif kind == "DeviceProperties":
                 self.battery(room)
                 continue
