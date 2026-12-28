@@ -13,6 +13,7 @@ use crate::hap::model::Id;
 use crate::hap::verify::Pairing;
 use ha_core::SetupGuard;
 use serde_json::{Map, Value, json};
+use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 use tokio::time::{Instant, MissedTickBehavior};
@@ -103,21 +104,19 @@ pub(super) async fn run(
                 .collect();
             let read = client.read(&readable).await;
             let failed = read.is_err();
-            for ((aid, iid), said) in read.unwrap_or_default() {
-                let mut services = all
-                    .iter_mut()
-                    .filter(|a| a.aid == aid)
-                    .flat_map(|a| &mut a.services);
-                let found =
-                    services.find_map(|s| s.characteristics.iter_mut().find(|c| c.iid == iid));
-                if let Some(c) = found {
-                    c.change(&said);
+            let said: HashMap<Id, _> = read.unwrap_or_default().into_iter().collect();
+            for a in &mut all {
+                for c in a.services.iter_mut().flat_map(|s| &mut s.characteristics) {
+                    if let Some(said) = said.get(&(a.aid, c.iid)) {
+                        c.change(said);
+                    }
                 }
             }
+            let plans = plans(pairing, &all)
+                .ok_or_else(|| Error::Malformed("It has more parts than can be".into()))?;
             // One entry's rows and entities are made at a time. Nothing
             // awaits under this lock.
             let _one = crate::switchbot_cloud::SETUP.lock();
-            let plans = plans(pairing, &all);
             if let Some(registry) = components.registry() {
                 let hass = components.hass();
                 register(hass, registry, entry_id, pairing, &all, &plans, disable_new);
@@ -188,8 +187,8 @@ async fn watch(hub: &Hub, client: &Client) {
                     tells = false;
                 }
             }
-            _ = due.tick() => match client.read(&polled).await {
-                Ok(changes) => hub.polled(changes),
+            _ = due.tick() => match client.poll(&polled).await {
+                Ok(()) => hub.answered(),
                 // Home Assistant only logs these.
                 Err(Error::Malformed(why)) => tracing::warn!("HomeKit: {why}"),
                 Err(why) => {

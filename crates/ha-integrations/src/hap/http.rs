@@ -7,7 +7,7 @@ use super::Error;
 /// The most a head or a body may take: a bridge's database is some hundred
 /// kilobytes.
 const MOST_HEAD: usize = 64 << 10;
-const MOST_BODY: usize = 16 << 20;
+const MOST_BODY: usize = 4 << 20;
 
 /// A request or a response.
 #[derive(Debug, Default, PartialEq)]

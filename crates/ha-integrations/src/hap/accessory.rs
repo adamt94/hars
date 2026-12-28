@@ -25,6 +25,12 @@ pub(crate) struct Behaviour {
     pub silent: bool,
     /// Answers `PUT`s that ask for events with an error.
     pub no_events: bool,
+    /// Takes its time over every answer until this is off again.
+    pub hold: bool,
+    /// Says this right after the next answer, in one go with it.
+    pub then: Option<Value>,
+    /// Answers `PUT`s with this head and body.
+    pub put: Option<(&'static str, &'static str)>,
     /// What it says of these instead of a value.
     pub status: HashMap<Id, i64>,
 }
@@ -223,15 +229,21 @@ impl Accessory {
                     back.open(&mut sealed, &mut parser.buffer).unwrap();
                     while let Some(request) = parser.next().unwrap() {
                         let Some(answer) = self.answer(request) else { continue };
+                        while self.0.behaviour.lock().hold {
+                            tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+                        }
+                        let mut answer = out.seal(&answer).unwrap();
+                        if let Some(said) = self.0.behaviour.lock().then.take() {
+                            answer.extend(out.seal(&event(&said)).unwrap());
+                        }
                         // In pieces that end anywhere.
-                        for part in out.seal(&answer).unwrap().chunks(1500) {
+                        for part in answer.chunks(1500) {
                             stream.write_all(part).await.ok()?;
                         }
                     }
                 }
                 said = events.recv() => {
-                    let body = json!({"characteristics": [said.unwrap()]}).to_string();
-                    let event = response("EVENT/1.0 200 OK", "application/hap+json", body.as_bytes());
+                    let event = event(&said.unwrap());
                     stream.write_all(&out.seal(&event).unwrap()).await.ok()?;
                 }
             }
@@ -279,6 +291,9 @@ impl Accessory {
             }
         } else {
             assert_eq!(name, "PUT /characteristics");
+            if let Some((head, body)) = behaviour.put {
+                return Some(response(head, kind, body.as_bytes()));
+            }
             for c in sent.as_array().unwrap() {
                 let id = ids(c);
                 let found = Self::find(&mut database, id).unwrap();
@@ -317,6 +332,11 @@ fn response(head: &str, kind: &str, body: &[u8]) -> Vec<u8> {
     let length = body.len();
     let head = format!("{head}\r\nContent-Type: {kind}\r\nContent-Length: {length}\r\n\r\n");
     [head.as_bytes(), body].concat()
+}
+
+fn event(said: &Value) -> Vec<u8> {
+    let body = json!({"characteristics": [said]}).to_string();
+    response("EVENT/1.0 200 OK", "application/hap+json", body.as_bytes())
 }
 
 async fn plain_request(stream: &mut TcpStream, parser: &mut Parser) -> Option<Message> {

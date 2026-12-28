@@ -201,7 +201,7 @@ fn name(accessory: &str, own: Option<&str>) -> String {
 fn plan(
     pairing: &str,
     accessory: &Accessory,
-    service: &Service,
+    (service, linked): &(&Service, Vec<&Service>),
     of: Option<&Characteristic>,
     what: What,
 ) -> Plan {
@@ -209,18 +209,14 @@ fn plan(
     let wanted = |c: &&Characteristic| types.is_empty() || types.contains(&c.kind);
     let mut parts: Vec<Part> = Vec::new();
     let mut called: Option<&Value> = None;
-    let linked = accessory
-        .services
-        .iter()
-        .filter(|s| service.linked.contains(&s.iid));
-    for (own, service) in std::iter::once((true, service)).chain(linked.map(|s| (false, s))) {
-        for it in service.characteristics.iter().filter(wanted) {
-            parts.push(Part {
-                own,
-                it: it.clone(),
-            });
-            let name = || service.get(NAME).map(|c| &c.value);
-            called = called.or_else(name).filter(|v| !v.is_null());
+    let linked = linked.iter().map(|s| (false, s));
+    for (own, service) in std::iter::once((true, service)).chain(linked) {
+        let from = parts.len();
+        let its = service.characteristics.iter().filter(wanted).cloned();
+        parts.extend(its.map(|it| Part { own, it }));
+        if parts.len() > from && called.is_none() {
+            let name = service.get(NAME).map(|c| &c.value);
+            called = name.filter(|v| !v.is_null());
         }
     }
     let called = called.and_then(Value::as_str);
@@ -342,26 +338,54 @@ fn loads(platform: &str, all: &[Accessory]) -> bool {
     services().any(|s| by_service(s) || s.characteristics.iter().any(by_characteristic))
 }
 
-/// Every entity of a pairing's accessories, platform by platform.
-pub(super) fn plans(pairing: &str, all: &[Accessory]) -> Vec<Plan> {
+/// The most characteristics looked through to make a pairing's entities,
+/// each of which goes through its service's: several times what the
+/// largest bridges need.
+const MOST_LOOKS: usize = 400_000;
+
+/// Every entity of a pairing's accessories, platform by platform. `None`
+/// for accessories no real one is like, which would take all there is.
+pub(super) fn plans(pairing: &str, all: &[Accessory]) -> Option<Vec<Plan>> {
+    let mut each = Vec::new();
+    for accessory in all {
+        for service in &accessory.services {
+            let ids: std::collections::HashSet<u64> = service.linked.iter().copied().collect();
+            let linked: Vec<&Service> = match ids.is_empty() {
+                true => Vec::new(),
+                false => {
+                    let services = accessory.services.iter();
+                    services.filter(|s| ids.contains(&s.iid)).collect()
+                }
+            };
+            each.push((accessory, (service, linked)));
+        }
+    }
+    let mut looks = 0;
+    let mut look = |(service, linked): &(&Service, Vec<&Service>)| {
+        let linked = linked.iter().map(|s| s.characteristics.len() + 1);
+        looks += service.characteristics.len() + linked.sum::<usize>();
+        looks <= MOST_LOOKS
+    };
     let mut out: Vec<Plan> = Vec::new();
     for platform in super::PLATFORMS {
         if !loads(platform, all) {
             continue;
         }
         let from = out.len();
-        let each = || {
-            all.iter()
-                .flat_map(|a| a.services.iter().map(move |s| (a, s)))
-        };
-        for (accessory, service) in each() {
-            if let Some(what) = of_service(platform, service) {
+        for (accessory, service) in &each {
+            if let Some(what) = of_service(platform, service.0) {
+                if !look(service) {
+                    return None;
+                }
                 out.push(plan(pairing, accessory, service, None, what));
             }
         }
-        for (accessory, service) in each() {
-            for c in &service.characteristics {
-                if let Some(what) = of_characteristic(platform, service, c.kind) {
+        for (accessory, service) in &each {
+            for c in &service.0.characteristics {
+                if let Some(what) = of_characteristic(platform, service.0, c.kind) {
+                    if !look(service) {
+                        return None;
+                    }
                     out.push(plan(pairing, accessory, service, Some(c), what));
                 }
             }
@@ -374,5 +398,5 @@ pub(super) fn plans(pairing: &str, all: &[Accessory]) -> Vec<Plan> {
             .collect();
         out.extend(fresh);
     }
-    out
+    Some(out)
 }

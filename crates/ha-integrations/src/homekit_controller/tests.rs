@@ -568,6 +568,13 @@ async fn rows_follow_the_accessory_and_entities_their_rows() {
         row("light", "_7"),
         row("sensor", "_a_b"),
     ];
+    // Entities of an entry that isn't set up yet are there without a value.
+    for id in &gone {
+        let id = EntityId::parse(id).unwrap();
+        bench
+            .hass
+            .set_state(id, "unavailable".to_owned(), Map::new());
+    }
     bench.run();
     bench.wait(EntryState::Loaded).await;
     let has = |id: &str| {
@@ -575,6 +582,7 @@ async fn rows_follow_the_accessory_and_entities_their_rows() {
         snapshot.entities.iter().any(|e| e.entity_id == *id)
     };
     assert!(gone.iter().all(|id| !has(id)));
+    assert!(gone.iter().all(|id| bench.shown(id) == "none"));
     assert!(kept.iter().all(|id| has(id)));
     let entry = bench.entries.get("entry").unwrap();
     assert_eq!(entry["unique_id"], PAIRING);
@@ -647,4 +655,124 @@ async fn an_entry_that_goes_leaves_the_accessory_unpaired() {
         pass(11).await;
     };
     tokio::join!(unpair(&bench.entry), late);
+}
+
+fn turn(bench: &Bench, on: bool) -> tokio::task::JoinHandle<Result<(), ServiceError>> {
+    let data = json!({"entity_id": PLUG}).as_object().unwrap().clone();
+    let service = if on { "turn_on" } else { "turn_off" };
+    let hass = bench.hass.clone();
+    tokio::spawn(async move {
+        let done = hass.call_service("switch", service, data, None, false, None);
+        done.await.map(|_| ())
+    })
+}
+
+#[tokio::test]
+async fn news_counts_in_the_order_it_came() {
+    let accessory = Accessory::start(PAIRING, &bridge()).await;
+    let bench = Bench::loaded(&accessory).await;
+    told(&accessory).await;
+    // It is turned on just after a poll found it off.
+    let on = json!({"aid": 7, "iid": 11, "value": true});
+    accessory.behave(|b| b.then = Some(on));
+    pass(70).await;
+    until("on", || bench.shown(PLUG) == "on").await;
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!(bench.shown(PLUG), "on");
+    // And off just after it did as it was told.
+    let off = json!({"aid": 7, "iid": 11, "value": false});
+    accessory.behave(|b| b.then = Some(off));
+    turn(&bench, true).await.unwrap().unwrap();
+    until("off", || bench.shown(PLUG) == "off").await;
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!(bench.shown(PLUG), "off");
+}
+
+#[tokio::test]
+async fn a_call_that_is_given_up_is_not_sent_later() {
+    let accessory = Accessory::start(PAIRING, &bridge()).await;
+    let bench = Bench::loaded(&accessory).await;
+    told(&accessory).await;
+    accessory.take();
+    accessory.behave(|b| b.hold = true);
+    // This one is under way when its caller goes, so it counts.
+    let sent = turn(&bench, true);
+    until("sent", || accessory.asked().len() == 1).await;
+    let queued = turn(&bench, false);
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    for call in [sent, queued] {
+        call.abort();
+        assert!(call.await.unwrap_err().is_cancelled());
+    }
+    accessory.behave(|b| b.hold = false);
+    until("on", || bench.shown(PLUG) == "on").await;
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let asked = accessory.take();
+    assert_eq!(asked.len(), 1, "{asked:?}");
+    assert_eq!(bench.shown(PLUG), "on");
+}
+
+#[tokio::test]
+async fn a_failed_write_is_not_shown() {
+    let accessory = Accessory::start(PAIRING, &bridge()).await;
+    let bench = Bench::loaded(&accessory).await;
+    told(&accessory).await;
+    let listed = r#"{"characteristics": [{"aid": 7, "iid": 11, "status": 0}]}"#;
+    let silent = r#"{"characteristics": [{"aid": 7, "iid": 11}]}"#;
+    for (head, body, fine) in [
+        ("HTTP/1.1 500 Error", r#"{"status": -70402}"#, false),
+        ("HTTP/1.1 207 Multi-Status", r#"{"status": -70402}"#, false),
+        ("HTTP/1.1 207 Multi-Status", silent, false),
+        ("HTTP/1.1 400 Bad Request", "", false),
+        ("HTTP/1.1 500 Error", "{}", false),
+        // Home Assistant doesn't fail the call for these.
+        ("HTTP/1.1 500 Error", listed, true),
+    ] {
+        accessory.behave(|b| b.put = Some((head, body)));
+        let done = turn(&bench, true).await.unwrap();
+        assert_eq!(done.is_ok(), fine, "{head} {body}: {done:?}");
+        assert_eq!(bench.shown(PLUG), "off", "{head} {body}");
+    }
+    accessory.behave(|b| b.put = Some(("HTTP/1.1 207 Multi-Status", listed)));
+    turn(&bench, true).await.unwrap().unwrap();
+    assert_eq!(bench.shown(PLUG), "on");
+    assert_eq!(accessory.connections(), 1);
+}
+
+#[tokio::test]
+async fn one_that_never_stops_talking_is_cut_off() {
+    use tokio::io::AsyncWriteExt;
+    let accessory = Accessory::start(PAIRING, &bridge()).await;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mut data = accessory.entry();
+    let port = listener.local_addr().unwrap().port();
+    data.insert("AccessoryPort".into(), port.into());
+    let client = entry::client(&data).unwrap();
+    let flood = async {
+        let (mut stream, _) = listener.accept().await.unwrap();
+        let mut sent = 0;
+        while let Ok(n) = stream.write(&[b'a'; 60_000]).await {
+            sent += n;
+            assert!(sent < 64 << 20);
+        }
+    };
+    tokio::select! {
+        () = flood => {}
+        () = client.run(|_| {}) => {}
+        () = tokio::time::sleep(Duration::from_secs(20)) => panic!("still listening"),
+    }
+}
+
+#[test]
+fn accessories_no_real_one_is_like_are_refused() {
+    let identify = |n: usize| {
+        let c = |i: usize| json!({"iid": i + 10, "type": "14", "perms": ["pw"], "format": "bool"});
+        let all: Vec<Value> = (0..n).map(c).collect();
+        let all = json!({"accessories": [{"aid": 1, "services": [
+            {"iid": 1, "type": "3E", "characteristics": all},
+        ]}]});
+        crate::hap::model::parse(all.to_string().as_bytes()).unwrap()
+    };
+    assert_eq!(plan::plans(PAIRING, &identify(100)).unwrap().len(), 100);
+    assert!(plan::plans(PAIRING, &identify(4096)).is_none());
 }

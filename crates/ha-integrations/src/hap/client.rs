@@ -36,7 +36,66 @@ pub(crate) enum News {
 
 struct Call {
     text: Vec<u8>,
+    means: Means,
     reply: oneshot::Sender<Message>,
+}
+
+/// What an answer is news of. The connection tells that itself, in turn
+/// with the events around it, and whether or not who asked still waits.
+enum Means {
+    Nothing,
+    /// The values of these.
+    Values(Vec<Id>),
+    /// These are set, but for those it refuses.
+    Set(Vec<(Id, Value)>),
+}
+
+impl Means {
+    fn news(self, answer: &Message) -> Option<Vec<(Id, Map<String, Value>)>> {
+        match self {
+            Self::Nothing => None,
+            Self::Values(ids) => {
+                let data = serde_json::from_slice(&answer.body).ok()?;
+                let fine = !(400..500).contains(&answer.status());
+                fine.then(|| model::changes(data, &ids))
+            }
+            Self::Set(values) => {
+                let refused = refused(answer).ok()?;
+                let taken = values.into_iter().filter(|(id, _)| !refused.contains(id));
+                let said = |value| Map::from_iter([("value".to_owned(), value)]);
+                Some(taken.map(|(id, value)| (id, said(value))).collect())
+            }
+        }
+        .filter(|news| !news.is_empty())
+    }
+}
+
+/// Those that an answer to a `PUT` says were refused. One that names none
+/// of them is no success.
+fn refused(answer: &Message) -> Result<Vec<Id>, Error> {
+    if answer.status() == 204 {
+        return Ok(Vec::new());
+    }
+    let bad = |why: &str| Err(Error::Malformed(why.to_owned()));
+    let Ok(data) = serde_json::from_slice::<Value>(&answer.body) else {
+        return bad("Session closed after receiving malformed response from device");
+    };
+    if !data.get("characteristics").is_some_and(Value::is_array) {
+        let empty = data.as_object().is_some_and(Map::is_empty);
+        return match empty && answer.status() < 300 {
+            true => Ok(Vec::new()),
+            false => bad("The device refused the request"),
+        };
+    }
+    let mut refused = Vec::new();
+    for (id, said) in model::changes(data, &[]) {
+        match said.get("status").and_then(Value::as_i64) {
+            Some(0) if answer.status() < 400 => {}
+            Some(_) => refused.push(id),
+            None => return bad("The device didn't say what became of the request"),
+        }
+    }
+    Ok(refused)
 }
 
 #[derive(Clone)]
@@ -167,9 +226,9 @@ impl Client {
             return Error::Disconnected("No session".into());
         };
         let (mut sealed, mut parser) = (Vec::new(), Parser::default());
-        let mut asked: Option<(oneshot::Sender<Message>, Instant)> = None;
+        let mut asked: Option<(oneshot::Sender<Message>, Means, Instant)> = None;
         loop {
-            let late = asked.as_ref().map(|(_, at)| *at);
+            let late = asked.as_ref().map(|(.., at)| *at);
             let done: Result<(), Error> = tokio::select! {
                 ready = stream.readable() => (|| {
                     ready?;
@@ -182,7 +241,10 @@ impl Client {
                             if let Ok(said) = serde_json::from_slice(&message.body) {
                                 news(News::Changes(model::changes(said, &[])));
                             }
-                        } else if let Some((reply, _)) = asked.take() {
+                        } else if let Some((reply, means, _)) = asked.take() {
+                            if let Some(changes) = means.news(&message) {
+                                news(News::Changes(changes));
+                            }
                             let _ = reply.send(message);
                         } else {
                             return Err(Error::Disconnected("An answer to nothing".into()));
@@ -191,8 +253,10 @@ impl Client {
                     more
                 })(),
                 call = calls.recv(), if asked.is_none() => match call {
+                    // Whoever asked gave up before it was sent.
+                    Some(call) if call.reply.is_closed() => Ok(()),
                     Some(call) => {
-                        asked = Some((call.reply, Instant::now() + ANSWER));
+                        asked = Some((call.reply, call.means, Instant::now() + ANSWER));
                         send(&mut stream, &mut out, &call.text).await
                     }
                     None => Err(Error::Disconnected("Closed".into())),
@@ -245,12 +309,13 @@ impl Client {
         method: &str,
         target: &str,
         body: Option<(&str, &[u8])>,
+        means: Means,
     ) -> Result<Message, Error> {
         let line = self.line().await?;
         let (reply, answer) = oneshot::channel();
         let text = http::request(method, target, &line.host, body);
         let closed = || Error::Disconnected("Connection closed".into());
-        let sent = line.calls.send(Call { text, reply }).await;
+        let sent = line.calls.send(Call { text, means, reply }).await;
         sent.map_err(|_| closed())?;
         // Else the line would look open for as long as this waits.
         drop(line);
@@ -264,18 +329,37 @@ impl Client {
     }
 
     pub async fn accessories(&self) -> Result<Vec<model::Accessory>, Error> {
-        let reply = self.request("GET", "/accessories", None).await?;
+        let reply = self
+            .request("GET", "/accessories", None, Means::Nothing)
+            .await?;
         model::parse(&reply.body)
             .ok_or_else(|| Error::Malformed("It sent no list of accessories".into()))
     }
 
-    /// The values of these characteristics.
+    /// The path that asks for these.
+    fn target(ids: &[Id]) -> String {
+        let list: Vec<String> = ids.iter().map(|(a, i)| format!("{a}.{i}")).collect();
+        format!("/characteristics?id={}", list.join(","))
+    }
+
+    /// Asks for these characteristics' values, which come as news.
+    pub async fn poll(&self, ids: &[Id]) -> Result<(), Error> {
+        for ids in ids.chunks(MOST) {
+            let means = Means::Values(ids.to_vec());
+            let reply = self.request("GET", &Self::target(ids), None, means).await?;
+            let read = serde_json::from_slice::<serde::de::IgnoredAny>(&reply.body);
+            read.map_err(|e| Error::Malformed(e.to_string()))?;
+        }
+        Ok(())
+    }
+
+    /// The values of these characteristics, for whoever has yet to follow
+    /// the news.
     pub async fn read(&self, ids: &[Id]) -> Result<Vec<(Id, Map<String, Value>)>, Error> {
         let mut all = Vec::with_capacity(ids.len());
         for ids in ids.chunks(MOST) {
-            let list: Vec<String> = ids.iter().map(|(a, i)| format!("{a}.{i}")).collect();
-            let target = format!("/characteristics?id={}", list.join(","));
-            let reply = self.request("GET", &target, None).await?;
+            let target = Self::target(ids);
+            let reply = self.request("GET", &target, None, Means::Nothing).await?;
             let data = serde_json::from_slice(&reply.body);
             let data = data.map_err(|e| Error::Malformed(e.to_string()))?;
             all.extend(model::changes(data, ids));
@@ -283,39 +367,35 @@ impl Client {
         Ok(all)
     }
 
-    /// Puts to some characteristics, and gives those that were refused.
-    async fn put(&self, all: Vec<Value>) -> Result<Vec<Id>, Error> {
+    async fn put(&self, all: Vec<Value>, means: Means) -> Result<(), Error> {
         let body = json!({"characteristics": all}).to_string();
         let body = Some((JSON, body.as_bytes()));
-        let reply = self.request("PUT", "/characteristics", body).await?;
-        if reply.status() == 204 {
-            return Ok(Vec::new());
-        }
-        let Ok(data) = serde_json::from_slice::<Value>(&reply.body) else {
+        let reply = self.request("PUT", "/characteristics", body, means).await?;
+        let answer = refused(&reply).map(|_| ());
+        if answer.is_err() && serde_json::from_slice::<serde::de::IgnoredAny>(&reply.body).is_err()
+        {
             self.hang_up.notify_waiters();
-            let why = "Session closed after receiving malformed response from device";
-            return Err(Error::Disconnected(why.into()));
-        };
-        let refused = |said: &Map<String, Value>| {
-            said.get("status").and_then(Value::as_i64).unwrap_or(0) != 0
-        };
-        let all = model::changes(data, &[]);
-        let all = all.into_iter().filter(|(_, said)| refused(said));
-        Ok(all.map(|(id, _)| id).collect())
+        }
+        answer
     }
 
-    /// Sets characteristics; those the accessory refused are given back.
-    pub async fn write(&self, values: &[(Id, Value)]) -> Result<Vec<Id>, Error> {
-        let one =
-            |((aid, iid), value): &(Id, Value)| json!({"aid": aid, "iid": iid, "value": value});
-        self.put(values.iter().map(one).collect()).await
+    /// Sets characteristics. Those that the accessory takes and that can
+    /// be read (the third of each) are then news: it doesn't tell the one
+    /// who asked.
+    pub async fn write(&self, values: Vec<(Id, Value, bool)>) -> Result<(), Error> {
+        let one = |((aid, iid), value, _): &(Id, Value, bool)| json!({"aid": aid, "iid": iid, "value": value});
+        let all = values.iter().map(one).collect();
+        let shown = values.into_iter().filter(|(.., readable)| *readable);
+        let shown = shown.map(|(id, value, _)| (id, value)).collect();
+        self.put(all, Means::Set(shown)).await
     }
 
     /// Asks to be told of changes: an accessory at a time, as iOS does.
     pub async fn subscribe(&self, ids: &[Id]) -> Result<(), Error> {
         for ids in ids.chunk_by(|a, b| a.0 == b.0) {
             let one = |(aid, iid): &Id| json!({"aid": aid, "iid": iid, "ev": true});
-            self.put(ids.iter().map(one).collect()).await?;
+            self.put(ids.iter().map(one).collect(), Means::Nothing)
+                .await?;
         }
         Ok(())
     }
@@ -328,7 +408,7 @@ impl Client {
             (tlv::IDENTIFIER, self.pairing.controller_id.as_bytes()),
         ]);
         let reply = self
-            .request("POST", "/pairings", Some((TLV, &body)))
+            .request("POST", "/pairings", Some((TLV, &body)), Means::Nothing)
             .await?;
         let reply = Tlv::decode(&reply.body, &[]);
         let reply = reply.ok_or_else(|| Error::Malformed("M2: cut short".into()))?;
@@ -339,17 +419,19 @@ impl Client {
     }
 }
 
-/// What has come, without waiting for more.
+/// What has come, without waiting for more: a turn's worth, so that one
+/// who never stops talking is checked as it goes.
 fn read(stream: &TcpStream, into: &mut Vec<u8>) -> Result<(), Error> {
     let mut part = [0; 4096];
-    loop {
+    for _ in 0..16 {
         match stream.try_read(&mut part) {
             Ok(0) => return Err(Error::Disconnected("Connection closed".into())),
             Ok(n) => into.extend_from_slice(&part[..n]),
-            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => return Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => break,
             Err(e) => return Err(e.into()),
         }
     }
+    Ok(())
 }
 
 async fn send(stream: &mut TcpStream, out: &mut Half, text: &[u8]) -> Result<(), Error> {

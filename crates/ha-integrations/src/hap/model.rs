@@ -2,6 +2,7 @@
 //! behind it), their services, and the services' characteristics.
 
 use serde_json::{Map, Number, Value};
+use std::collections::HashMap;
 use std::fmt;
 
 /// A characteristic's accessory and its own number.
@@ -108,6 +109,19 @@ fn same(a: &Value, b: &Value) -> bool {
 /// format, smallest and largest value and step.
 const KNOWN: &str = include_str!("characteristics.txt");
 
+/// The table by type, for as long as a database is read.
+struct Known(HashMap<Uuid, &'static str>);
+
+impl Known {
+    fn new() -> Self {
+        let one = |line: &'static str| {
+            let (kind, rest) = line.split_once('|')?;
+            Some((Uuid::parse(kind)?, rest))
+        };
+        Self(KNOWN.lines().filter_map(one).collect())
+    }
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct Characteristic {
     pub iid: u64,
@@ -125,15 +139,12 @@ pub(crate) struct Characteristic {
 }
 
 impl Characteristic {
-    fn parse(data: &Value) -> Option<Self> {
+    fn parse(data: &Value, known: &Known) -> Option<Self> {
         let kind = Uuid::parse(data.get("type")?.as_str()?)?;
         let perms = data.get("perms")?.as_array()?;
         let has = |perm: &str| perms.iter().any(|p| p == perm);
-        let known = KNOWN.lines().find_map(|line| {
-            let (of, rest) = line.split_once('|')?;
-            (Uuid::parse(of) == Some(kind)).then_some(rest)
-        });
-        let known: Vec<&str> = known.unwrap_or_default().split('|').collect();
+        let known = known.0.get(&kind).copied().unwrap_or_default();
+        let known: Vec<&str> = known.split('|').collect();
         let known = |i: usize| known.get(i).copied().filter(|v| !v.is_empty());
         let number = |key: &str, i: usize| match data.get(key) {
             Some(Value::Number(n)) => Some(n.clone()),
@@ -261,7 +272,7 @@ pub(crate) struct Service {
 }
 
 impl Service {
-    fn parse(data: &Value) -> Option<Self> {
+    fn parse(data: &Value, known: &Known) -> Option<Self> {
         let linked = data.get("linked").and_then(Value::as_array);
         Some(Self {
             iid: data.get("iid")?.as_u64()?,
@@ -277,7 +288,7 @@ impl Service {
                 .get("characteristics")?
                 .as_array()?
                 .iter()
-                .map(Characteristic::parse)
+                .map(|c| Characteristic::parse(c, known))
                 .collect::<Option<_>>()?,
         })
     }
@@ -292,6 +303,9 @@ impl Service {
     }
 }
 
+/// The accessory-information service.
+const INFORMATION: Uuid = Uuid::hap(0x3E);
+
 #[derive(Debug, Clone)]
 pub(crate) struct Accessory {
     pub aid: u64,
@@ -299,17 +313,18 @@ pub(crate) struct Accessory {
 }
 
 impl Accessory {
-    fn parse(data: &Value) -> Option<Self> {
-        let services = data.get("services")?.as_array()?;
+    fn parse(data: &Value, known: &Known) -> Option<Self> {
+        let services = data.get("services")?.as_array()?.iter();
         Some(Self {
             aid: data.get("aid")?.as_u64()?,
-            services: services.iter().map(Service::parse).collect::<Option<_>>()?,
+            services: services
+                .map(|s| Service::parse(s, known))
+                .collect::<Option<_>>()?,
         })
     }
 
     /// A value of its information service, "" if it has none.
     pub fn info(&self, kind: Uuid) -> String {
-        const INFORMATION: Uuid = Uuid::hap(0x3E);
         let service = self.services.iter().find(|s| s.kind == INFORMATION);
         let value = service.and_then(|s| s.get(kind)).map(|c| &c.value);
         match value {
@@ -320,11 +335,27 @@ impl Accessory {
     }
 }
 
-/// `GET /accessories`' reply.
+/// The most services and characteristics in a database: many times what
+/// the specification's 150 accessories have.
+const MOST_SERVICES: usize = 10_000;
+const MOST_CHARACTERISTICS: usize = 40_000;
+
+/// `GET /accessories`' reply. One that is cut short is none: rows go by
+/// what is not in it. Every accessory says what it is.
 pub(crate) fn parse(body: &[u8]) -> Option<Vec<Accessory>> {
     let data: Value = serde_json::from_slice(body).ok()?;
     let all = data.get("accessories")?.as_array()?;
-    all.iter().map(Accessory::parse).collect()
+    let known = Known::new();
+    let all = all.iter().map(|a| Accessory::parse(a, &known));
+    let all: Vec<Accessory> = all.collect::<Option<_>>()?;
+    let services = || all.iter().flat_map(|a| &a.services);
+    let whole = !all.is_empty()
+        && all
+            .iter()
+            .all(|a| a.services.iter().any(|s| s.kind == INFORMATION));
+    let fits = services().count() <= MOST_SERVICES
+        && services().map(|s| s.characteristics.len()).sum::<usize>() <= MOST_CHARACTERISTICS;
+    (whole && fits).then_some(all)
 }
 
 /// `format_characteristic_list`: what a reply or an event says, by
@@ -368,7 +399,7 @@ mod tests {
     fn characteristics_match_aiohomekit() {
         let v: Value = serde_json::from_str(include_str!("vectors/model.json")).unwrap();
         for case in v["characteristics"].as_array().unwrap() {
-            let c = Characteristic::parse(&case["data"]).unwrap();
+            let c = Characteristic::parse(&case["data"], &Known::new()).unwrap();
             assert_eq!(c.value, case["value"], "{case}");
             for set in case["convert"].as_array().unwrap() {
                 assert_eq!(c.convert(set[0].clone()), set[1], "{case} {set}");
@@ -404,6 +435,15 @@ mod tests {
     fn a_database_that_is_not_one_is_refused() {
         assert!(parse(b"{}").is_none());
         assert!(parse(b"{\"accessories\": [{\"aid\": 1}]}").is_none());
-        assert!(parse(b"{\"accessories\": []}").is_some_and(|a| a.is_empty()));
+        assert!(parse(b"{\"accessories\": []}").is_none());
+        let of = |services: Value| {
+            let all = json!({"accessories": [{"aid": 1, "services": services}]});
+            parse(all.to_string().as_bytes())
+        };
+        let service = |kind: &str| json!({"iid": 1, "type": kind, "characteristics": []});
+        assert!(of(json!([])).is_none());
+        assert!(of(json!([service("43")])).is_none());
+        assert!(of(json!([service("3E")])).is_some());
+        assert!(of(json!(vec![service("3E"); MOST_SERVICES + 1])).is_none());
     }
 }

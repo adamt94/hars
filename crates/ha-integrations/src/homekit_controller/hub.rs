@@ -217,7 +217,7 @@ pub(super) fn register(
     if registry.read_only().is_some() {
         return;
     }
-    reap(registry, entry_id, all);
+    reap(hass, registry, entry_id, all);
     // Accessory 1, which the others are behind, comes first.
     let mut order: Vec<&Accessory> = all.iter().collect();
     order.sort_by_key(|a| a.aid);
@@ -307,7 +307,7 @@ pub(super) fn register(
 
 /// `async_reap_stale_entity_registry_entries`: rows of what the accessory
 /// no longer has go.
-fn reap(registry: &Registry, entry_id: &str, all: &[Accessory]) {
+fn reap(hass: &Hass, registry: &Registry, entry_id: &str, all: &[Accessory]) {
     let exists = |aid: u64, sid: Option<u64>, cid: Option<u64>| {
         let mut accessories = all.iter().filter(|a| a.aid == aid);
         let Some(sid) = sid else {
@@ -342,6 +342,10 @@ fn reap(registry: &Registry, entry_id: &str, all: &[Accessory]) {
     });
     for row in stale {
         registry.remove_entity(&row.entity_id);
+        // What stood in for it until the entry was set up.
+        if let Ok(id) = EntityId::parse(&row.entity_id) {
+            hass.remove_state(&id);
+        }
     }
 }
 
@@ -655,9 +659,10 @@ impl Hub {
         }
     }
 
-    pub fn polled(&self, changes: Vec<(Id, Map<String, Value>)>) {
+    /// It answered a poll, and what it said was news.
+    pub fn answered(&self) {
         self.now.lock().failures = 0;
-        self.news(News::Changes(changes));
+        self.news(News::Changes(Vec::new()));
     }
 
     /// `Entity._async_registry_updated`: ids, names and icons as the
@@ -744,8 +749,8 @@ impl Entity {
         self.hub.now.lock().items[self.i].recent = Recent::new(clock, context.clone());
     }
 
-    /// `async_put_characteristics`. What the accessory took is shown at
-    /// once: it doesn't tell the one who asked.
+    /// `async_put_characteristics`. What the accessory takes is shown at
+    /// once.
     async fn put(&self, values: Vec<(Uuid, Value)>) -> Result<(), ServiceError> {
         let values: Result<Vec<(Id, Value, bool)>, ServiceError> = self.with(|item| {
             let one = |(kind, value): &(Uuid, Value)| {
@@ -760,18 +765,8 @@ impl Entity {
             values.iter().map(one).collect()
         });
         let values = values?;
-        let sent: Vec<(Id, Value)> = values.iter().map(|(id, v, _)| (*id, v.clone())).collect();
-        let refused = self.hub.client.write(&sent).await;
-        let refused = refused.map_err(|e| ServiceError::Unknown(e.to_string()))?;
-        let taken = values
-            .into_iter()
-            .filter(|(id, _, readable)| *readable && !refused.contains(id));
-        let said = |value| Map::from_iter([("value".to_owned(), value)]);
-        let taken: Vec<_> = taken.map(|(id, value, _)| (id, said(value))).collect();
-        if !taken.is_empty() {
-            self.hub.news(News::Changes(taken));
-        }
-        Ok(())
+        let sent = self.hub.client.write(values).await;
+        sent.map_err(|e| ServiceError::Unknown(e.to_string()))
     }
 }
 
