@@ -106,6 +106,18 @@ password. You can also import existing `esphome` entries from Home Assistant
 2026.6–2026.11. To remove a device, open it and delete its entry: hars closes
 the connection and removes its entities without a restart.
 
+**Changing a device's address, key or password.** Open the entry's menu and
+pick **Reconfigure** to give its new address. When a device refuses its key or
+password, hars asks for the new one under **Settings > Devices & services** and
+connects with it. Both keep the entry's devices, entities and options, and
+both stop if another device answers at the address. A replacement board with
+the old one's name counts as another device: hars has no form yet to move an
+entry to it, as Home Assistant has.
+
+**Options.** **Configure** on the entry says whether the device may perform
+Home Assistant actions, and whether hars writes the device's own log to its
+log (as much of it as hars's log level shows).
+
 - **Devices and sub-devices:** the main node and any ESPHome sub-devices, with
   suggested areas, firmware/project metadata, and MAC connections matching Home
   Assistant 2026.6.1.
@@ -149,16 +161,14 @@ the connection and removes its entities without a restart.
   answers. Events always work. Actions run only for an entry whose
   `allow_service_calls` option is on, because a device with it can control
   your whole home. It is off for a device you add, and an imported entry keeps
-  its setting. hars has no screen for the option yet: a refused action is in
-  the log.
+  its setting. A refused action is in the log; turn the option on under the
+  entry's **Configure**.
 - **States a device follows** (`platform: homeassistant` sensors) are sent
   when it connects and when they change.
 
 Not yet: `media_player`, `valve`, `update`, `text`,
 `date`/`time`/`datetime`, `alarm_control_panel`, and `camera` entities;
-Bluetooth proxy and Assist voice satellite; zeroconf/DHCP discovery; reauth,
-reconfigure, and options flows. If a device's key or password changes, delete
-its entry and add it again.
+Bluetooth proxy and Assist voice satellite; zeroconf/DHCP discovery.
 
 ### Philips Hue
 
@@ -769,7 +779,7 @@ New integrations and features:
 | Planned | What it brings |
 |---|---|
 | MQTT, what remains | Other discovery types, remaining climate controls, vacuum area cleaning, discovered device triggers, additional trigger encodings, custom CA uploads in the UI, client certificates, changing the broker's settings from the UI |
-| ESPHome, what remains | `media_player` and other entity types; Bluetooth proxy; Assist; discovery; reauth, reconfigure and options |
+| ESPHome, what remains | `media_player` and other entity types; Bluetooth proxy; Assist; discovery |
 | Google Cast, what remains | Options in the UI, media browsing and media sources, YouTube by video id, `cast.show_lovelace_view`, artwork through hars |
 | Shelly, what remains | remaining Gen1 devices, sleeping outbound-WS devices, `update`/additional platforms, BLU gateways, zeroconf discovery, reauth/options |
 | Helpers (`input_*`, `template`) | Toggles, numbers, and template entities |

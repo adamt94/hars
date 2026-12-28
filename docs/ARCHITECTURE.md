@@ -188,13 +188,17 @@ through a `config_entries::Status` (`setup_in_progress`, `loaded`,
 `setup_retry` with HA's reason), and `ConfigEntries` tells
 `config_entries/subscribe` each `added`, `updated` and `removed`.
 
-An authentication failure in Tuya setup starts a flow for that entry.
+An entry's own flows (`flow_of_entry`) are its options, reconfigure and
+reauthentication. They change that entry and reload it, and make none.
+
+A login or key refused by Tuya or an ESPHome node starts a
+reauthentication flow for that entry.
 `ConfigEntries` queues failed entry IDs until the manager attaches during
 startup. The manager holds at most one reauthentication flow per entry
 within the same 16-flow limit. Admins can list and subscribe to these
 flows over WebSocket. The subscription carries the entry context and step
 without the form credentials. Completing the flow replaces the entry data
-and schedules a reload. Removing the entry cancels its flow.
+and schedules a reload. Reloading or removing the entry cancels its flow.
 
 An entry set up at runtime needs registry rows nobody imported, so
 `switchbot_cloud`'s and `hue`'s set-ups make their devices' and entities'

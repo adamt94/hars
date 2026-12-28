@@ -1,0 +1,80 @@
+[
+ [
+  "",
+  [
+   ""
+  ]
+ ],
+ [
+  "\n",
+  [
+   ""
+  ]
+ ],
+ [
+  "[I][app:100]: Running",
+  [
+   "[I][app:100]: Running"
+  ]
+ ],
+ [
+  "\u001b[0;32m[I][app:100]: Running\u001b[0m",
+  [
+   "[I][app:100]: Running"
+  ]
+ ],
+ [
+  "\u001b[0;35m[C][wifi:600]: WiFi:\n  SSID: 'home'\n\n  Channel: 6\u001b[0m",
+  [
+   "[C][wifi:600]: WiFi:",
+   "[C][wifi:600]:   SSID: 'home'",
+   "",
+   "[C][wifi:600]:   Channel: 6"
+  ]
+ ],
+ [
+  "[C][a:1]: One\n  goes on\n[C][b:2]: Two\n  goes on\n",
+  [
+   "[C][a:1]: One",
+   "[C][a:1]:   goes on",
+   "[C][b:2]: Two",
+   "[C][b:2]:   goes on"
+  ]
+ ],
+ [
+  "[C][a:1]: One\n \n  goes on\nno prefix\n  goes on",
+  [
+   "[C][a:1]: One",
+   "",
+   "[C][a:1]:   goes on",
+   "no prefix",
+   "  goes on"
+  ]
+ ],
+ [
+  "  starts late\n  goes on",
+  [
+   "  starts late",
+   "  goes on"
+  ]
+ ],
+ [
+  "\u001b[1mbold\u001bM \u001b]odd 31mred \u001b cut \u001b[31",
+  [
+   "bold odd red \u001b cut \u001b[31"
+  ]
+ ],
+ [
+  "trailing\n\u001b[0m",
+  [
+   "trailing"
+  ]
+ ],
+ [
+  "café  ]: x\n y",
+  [
+   "café  ]: x",
+   "café  ]:  y"
+  ]
+ ]
+]

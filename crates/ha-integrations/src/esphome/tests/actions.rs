@@ -4,6 +4,7 @@
 
 use super::super::actions::EXECUTE_TIMEOUT;
 use super::super::entity::MAX_UNANSWERED;
+use super::super::frame::MAX_PAYLOAD;
 use super::super::requests::{MAX_CALLS, MAX_STATES, MAX_WAITING, Requests};
 use super::climate::{bytes, packets};
 use super::*;
@@ -854,6 +855,24 @@ async fn a_followed_state_never_goes_back() {
             requests.next_states().await.unwrap(),
             vec![message("f", ""); 2]
         );
+    }
+    // One that gets no answer, for want of the attribute or as it is too
+    // long, takes nothing back.
+    let long = json!({ "level": "x".repeat(MAX_PAYLOAD) });
+    for (level, unanswered) in [(6, json!({})), (7, long)] {
+        set("f", level);
+        hass.set_state(id.clone(), "f", unanswered.as_object().unwrap().clone());
+        let once = proto::StateRequest {
+            once: true,
+            ..follow("level")
+        };
+        assert_eq!(requests.on_state_request(&once), None);
+        assert_eq!(
+            requests.next_states().await.unwrap(),
+            [message(&level.to_string(), "level")]
+        );
+        // The unanswered change itself, which is no message.
+        assert_eq!(requests.next_states().await.unwrap(), Vec::<Vec<u8>>::new());
     }
 }
 

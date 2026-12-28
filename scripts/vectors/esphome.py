@@ -19,6 +19,8 @@ Writes:
 - crates/ha-integrations/src/esphome/vectors/climate.json
 - crates/ha-integrations/src/esphome/vectors/actions.json
 - crates/ha-integrations/src/esphome/vectors/config_flow.json
+- crates/ha-integrations/src/esphome/vectors/entry_flows.json
+- crates/ha-integrations/src/esphome/vectors/logs.json
 
 Name one or more of the files to write only those (each is independent).
 All device addresses, MACs, keys and names are made up. Run twice: output
@@ -27,6 +29,7 @@ must be identical.
 
 import asyncio
 import base64
+import contextlib
 import importlib.metadata
 import json
 import math
@@ -35,6 +38,7 @@ import socket
 import struct
 import sys
 import tempfile
+from types import MappingProxyType, SimpleNamespace
 from unittest.mock import patch
 
 from aioesphomeapi import api_pb2
@@ -2395,11 +2399,293 @@ async def run_config_flow_scenarios():
     return scenarios
 
 
+async def run_entry_flow_scenarios() -> dict:
+    """Flows of an entry that exists: re-authenticate, reconfigure, options."""
+    import voluptuous_serialize
+    from homeassistant.helpers import config_validation as cv
+    from homeassistant.helpers.json import json_dumps
+    from homeassistant.config_entries import ConfigEntry
+
+    def device(name, mac, **kwargs):
+        password = kwargs.get("password", "")
+        return FakeESPHomeDevice(
+            device_info=api_pb2.DeviceInfoResponse(
+                name=name,
+                friendly_name=name.replace("-", " ").title(),
+                mac_address=mac,
+                esphome_version="2026.5.0",
+                model="esp32",
+                uses_password=bool(password),
+            ),
+            entities=[],
+            initial_states=[],
+            **kwargs,
+        )
+
+    mac = "AA:BB:CC:DD:EE:"
+    devices = {
+        "plain": device("plain-node", mac + "11"),
+        "enc": device("enc-node", mac + "12", noise_psk=TEST_PSK),
+        "pw": device("pw-node", mac + "13", password="secret-password"),
+        "other": device("other-node", mac + "14"),
+        # `plain`'s name on another board.
+        "twin": device("plain-node", mac + "15"),
+    }
+    bad = base64.b64encode(bytes([0x55] * 32)).decode()
+    out = {}
+    async with contextlib.AsyncExitStack() as stack:
+        for fake in devices.values():
+            await fake.start()
+            stack.push_async_callback(fake.stop)
+        ports = {fake.port: f"<port_{name}>" for name, fake in devices.items()}
+        tmp = stack.enter_context(tempfile.TemporaryDirectory())
+        hass = await boot_hass(tmp)
+        stack.push_async_callback(hass.async_stop)
+
+        async def noop(_hass, entry):
+            entry.runtime_data = SimpleNamespace(device_info=None)
+            return True
+
+        for step in ("async_setup_entry", "async_unload_entry"):
+            stack.enter_context(
+                patch(f"homeassistant.components.esphome.{step}", side_effect=noop)
+            )
+
+        def stored(at, last, name, title="Old Title", options=None, **data):
+            """A stored entry: at which device's port, and as which device."""
+            return {
+                "data": {
+                    "host": "127.0.0.1",
+                    "port": devices[at].port,
+                    "password": "",
+                    "noise_psk": "",
+                    "device_name": name,
+                }
+                | data,
+                "options": {} if options is None else options,
+                "title": title,
+                "unique_id": (mac + last).lower(),
+            }
+
+        def clean(value):
+            if isinstance(value, dict):
+                return {k: clean(v) for k, v in value.items()}
+            if isinstance(value, list):
+                return [clean(v) for v in value]
+            return ports.get(value, value) if type(value) is int else value
+
+        def reply(result):
+            """What the flow views send, but for the ids."""
+            result = {k: v for k, v in result.items() if k not in ("data", "context")}
+            del result["flow_id"], result["handler"]
+            if "data_schema" in result:
+                schema = result["data_schema"]
+                result["data_schema"] = (
+                    []
+                    if schema is None
+                    else voluptuous_serialize.convert(
+                        schema, custom_serializer=cv.custom_serializer
+                    )
+                )
+            return clean(json.loads(json_dumps(result)))
+
+        async def scenario(name, source, entry, *answers, others=()):
+            entries = []
+            for e in (entry, *others):
+                made = ConfigEntry(
+                    version=1,
+                    minor_version=1,
+                    domain="esphome",
+                    source="user",
+                    discovery_keys=MappingProxyType({}),
+                    subentries_data=(),
+                    **e,
+                )
+                entries.append(made)
+                await hass.config_entries.async_add(made)
+            manager = (
+                hass.config_entries.options
+                if source == "options"
+                else hass.config_entries.flow
+            )
+            steps, contexts = [], []
+
+            def record(result):
+                steps.append(reply(result))
+                shown = [f["context"] for f in manager.async_progress()]
+                keys = ("title_placeholders", "unique_id")
+                contexts.append({k: shown[0].get(k) for k in keys} if shown else None)
+
+            if source == "options":
+                result = await manager.async_init(entries[0].entry_id)
+            elif source == "reconfigure":
+                result = await manager.async_init(
+                    "esphome",
+                    context={"source": source, "entry_id": entries[0].entry_id},
+                )
+            else:
+                result = await manager.async_init(
+                    "esphome",
+                    context={
+                        "source": source,
+                        "entry_id": entries[0].entry_id,
+                        "title_placeholders": {"name": entries[0].title},
+                        "unique_id": entries[0].unique_id,
+                    },
+                    data=entries[0].data,
+                )
+            flow_id = result["flow_id"]
+            record(result)
+            for answer in answers:
+                record(await manager.async_configure(flow_id, answer))
+            await hass.async_block_till_done()
+            out[name] = {
+                "source": source,
+                "entries": clean([entry, *others]),
+                "answers": clean(list(answers)),
+                "replies": steps,
+                "contexts": contexts,
+                "after": clean(
+                    [
+                        {
+                            "data": dict(e.data),
+                            "options": dict(e.options),
+                            "title": e.title,
+                            "unique_id": e.unique_id,
+                        }
+                        for e in entries
+                    ]
+                ),
+            }
+            for made in entries:
+                await hass.config_entries.async_remove(made.entry_id)
+
+        def at(name):
+            return {"host": "127.0.0.1", "port": devices[name].port}
+
+        good = {"noise_psk": TEST_PSK}
+        plain = stored("plain", "11", "plain-node")
+        enc = stored("enc", "12", "enc-node", noise_psk=bad)
+        await scenario("reauth_key", "reauth", enc, {"noise_psk": bad}, good)
+        await scenario(
+            "reauth_password",
+            "reauth",
+            stored("pw", "13", "pw-node", password="old"),
+            {"password": "wrong"},
+            {"password": "secret-password"},
+        )
+        # Another device answers, and asks for a password too.
+        await scenario(
+            "reauth_password_other_device",
+            "reauth",
+            stored("pw", "11", "plain-node", password="old"),
+            {"password": "wrong"},
+            {"password": "secret-password"},
+        )
+        await scenario(
+            "reauth_password_removed",
+            "reauth",
+            stored("plain", "11", "plain-node", password="old"),
+        )
+        await scenario(
+            "reauth_encryption_removed",
+            "reauth",
+            stored("plain", "11", "plain-node", noise_psk=TEST_PSK),
+            {},
+        )
+        await scenario(
+            "reauth_encryption_removed_other_device",
+            "reauth",
+            stored("other", "11", "plain-node", noise_psk=TEST_PSK),
+        )
+        await scenario(
+            "reauth_other_device",
+            "reauth",
+            stored("enc", "11", "plain-node", noise_psk=bad),
+            good,
+        )
+        await scenario(
+            "reauth_other_entry",
+            "reauth",
+            stored("enc", "11", "plain-node", noise_psk=bad),
+            good,
+            others=[enc | {"title": "Encrypted"}],
+        )
+        moved = stored("other", "11", "plain-node", options={"allow_service_calls": True})
+        await scenario("reconfigure", "reconfigure", moved, at("plain"))
+        await scenario(
+            "reconfigure_key",
+            "reconfigure",
+            stored("plain", "12", "enc-node"),
+            at("enc"),
+            {"noise_psk": bad},
+            good,
+        )
+        await scenario(
+            "reconfigure_password",
+            "reconfigure",
+            stored("plain", "13", "pw-node"),
+            at("pw"),
+            {"password": "secret-password"},
+        )
+        await scenario("reconfigure_other_device", "reconfigure", plain, at("other"))
+        await scenario(
+            "reconfigure_other_entry",
+            "reconfigure",
+            plain,
+            at("other"),
+            others=[stored("plain", "14", "other-node", title="Other")],
+        )
+        await scenario(
+            "reconfigure_name_conflict",
+            "reconfigure",
+            stored("plain", "14", "other-node", title="Other"),
+            at("twin"),
+            others=[plain],
+        )
+        for name, options in (
+            ("options_new", {"allow_service_calls": False}),
+            ("options_old", {}),
+            ("options_kept", {"allow_service_calls": True, "subscribe_logs": True}),
+        ):
+            await scenario(
+                name,
+                "options",
+                plain | {"options": options},
+                {"allow_service_calls": True, "subscribe_logs": False},
+            )
+    return out
+
+
+async def run_log_scenarios() -> list:
+    """A node's log messages, and the lines `_async_on_log` makes of them."""
+    from aioesphomeapi.log_parser import parse_log_message
+
+    messages = [
+        "",
+        "\n",
+        "[I][app:100]: Running",
+        "\x1b[0;32m[I][app:100]: Running\x1b[0m",
+        "\x1b[0;35m[C][wifi:600]: WiFi:\n  SSID: 'home'\n\n  Channel: 6\x1b[0m",
+        "[C][a:1]: One\n  goes on\n[C][b:2]: Two\n  goes on\n",
+        "[C][a:1]: One\n \n  goes on\nno prefix\n  goes on",
+        "  starts late\n  goes on",
+        "\x1b[1mbold\x1bM \x1b]odd \x9b31mred\x85 \x1b cut \x1b[31",
+        "trailing\n\x1b[0m",
+        "caf\u00e9 \u00a0]: x\n y",
+    ]
+    return [
+        [m, list(parse_log_message(m, "", strip_ansi_escapes=True))] for m in messages
+    ]
+
+
 SETS = {
     "device.json": run_device_scenarios,
     "climate.json": run_climate_scenarios,
     "actions.json": run_action_scenarios,
     "config_flow.json": run_config_flow_scenarios,
+    "entry_flows.json": run_entry_flow_scenarios,
+    "logs.json": run_log_scenarios,
 }
 
 

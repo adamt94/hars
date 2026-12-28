@@ -1,19 +1,18 @@
 //! The `esphome` integration (`components/esphome`), as HA 2026.6.1 runs it on
 //! `aioesphomeapi` 45.3.1: native TCP protocol (plaintext and
 //! `Noise_NNpsk0_25519_ChaChaPoly_SHA256`), UI config flow (`user`,
-//! `encryption_key`, `authenticate`), device and sub-device registration,
+//! `encryption_key`, `authenticate`; reauth, reconfigure and options), device and sub-device registration,
 //! entity platforms (`sensor`, `text_sensor`, `binary_sensor`, `switch`,
 //! `button`, `number`, `select`, `light`, `cover`, `fan`, `lock`, `event`,
 //! `climate`), the node's own actions, its Home Assistant actions, events and
-//! state subscriptions, keepalive pings, `GetTimeResponse`, and HA's reconnect
+//! state subscriptions, its log, keepalive pings, `GetTimeResponse`, and HA's reconnect
 //! backoff.
 //!
 //! Not yet: Bluetooth proxy, Assist satellite / voice assistant, Z-Wave /
 //! serial proxies, ESPHome dashboard key lookup, dynamic encryption key
 //! provisioning, HA's stored listing (an offline node's actions and entities
-//! at startup), repair issues, log streaming, zeroconf/mDNS-triggered fast
-//! reconnect, reauth / reconfigure / options flows, and the remaining entity
-//! platforms
+//! at startup), repair issues, zeroconf/mDNS-triggered fast reconnect, and
+//! the remaining entity platforms
 //! (`media_player`, `camera`, `update`, `text`, `date`, `time`,
 //! `datetime`, `valve`, `siren`, `water_heater`, `alarm_control_panel`).
 
@@ -23,6 +22,7 @@ mod climate;
 pub mod config_flow;
 pub mod entity;
 pub mod frame;
+mod logs;
 pub mod noise;
 pub mod proto;
 pub mod register;
@@ -37,6 +37,7 @@ use client::{
     KEEP_ALIVE_INTERVAL, KEEP_ALIVE_TIMEOUT, Session,
 };
 use entity::NodeEntities;
+use frame::FrameError;
 use ha_core::{CoreState, Hass, SetupGuard};
 use requests::Requests;
 use serde_json::{Map, Value};
@@ -82,6 +83,8 @@ pub struct Config {
     pub device_name: Option<String>,
     /// Whether the node may call Home Assistant's actions.
     pub allow_service_calls: bool,
+    /// Whether the node's log goes to that of hars.
+    pub subscribe_logs: bool,
 }
 
 impl Config {
@@ -148,6 +151,10 @@ impl Config {
                 None => true,
                 Some(v) => v == true,
             },
+            subscribe_logs: entry
+                .get("options")
+                .and_then(|o| o.get("subscribe_logs"))
+                .is_some_and(|v| v == true),
         })
     }
 }
@@ -225,12 +232,7 @@ pub async fn run(
                     cfg.device_name.as_deref().unwrap_or(&cfg.host)
                 );
                 if err.is_auth_or_encryption_fatal() {
-                    tracing::error!(
-                        "esphome {}: authentication/encryption error ({err}); stopping reconnect",
-                        cfg.host
-                    );
-                    // Wait until aborted (entry removal or shutdown) so entities stay unregistered.
-                    std::future::pending::<()>().await;
+                    refused(&hass, &cfg, entries.as_deref(), &err).await;
                 }
                 tries = tries.saturating_add(1);
                 let wait = reconnect_delay(tries);
@@ -239,6 +241,9 @@ pub async fn run(
             }
         };
 
+        if cfg.subscribe_logs {
+            session.log_as(&cfg.title);
+        }
         let (device_info, listing) = match session.device_info_and_list_entities(Some(&hass)).await
         {
             Ok(v) => v,
@@ -247,11 +252,7 @@ pub async fn run(
                 session.disconnect_gracefully().await;
                 drop(session);
                 if err.is_auth_or_encryption_fatal() {
-                    tracing::error!(
-                        "esphome {}: authentication/encryption error ({err}); stopping reconnect",
-                        cfg.host
-                    );
-                    std::future::pending::<()>().await;
+                    refused(&hass, &cfg, entries.as_deref(), &err).await;
                 }
                 tries = tries.saturating_add(1);
                 let wait = reconnect_delay(tries);
@@ -266,14 +267,7 @@ pub async fn run(
             && uid.contains(':')
             && ha_registry::format_mac(uid) != device_mac
         {
-            tracing::error!(
-                "Unexpected device found at {}; expected `{}` with mac address `{}`, found `{}` with mac address `{}`",
-                cfg.host,
-                cfg.device_name.as_deref().unwrap_or_default(),
-                uid,
-                device_info.name,
-                device_mac
-            );
+            unexpected(&cfg, uid, &device_info.name, &device_mac);
             session.disconnect_gracefully().await;
             drop(session);
             std::future::pending::<()>().await;
@@ -338,9 +332,6 @@ pub async fn run(
         let disconnect_reason =
             run_session_loop(&hass, &mut session, &mut nodes, &mut requests, &mut cmd_rx).await;
         let expected = matches!(disconnect_reason, Err(ApiError::ExpectedDisconnect));
-        let auth_fatal = disconnect_reason
-            .as_ref()
-            .is_err_and(|e| e.is_auth_or_encryption_fatal());
 
         requests.on_disconnect();
         nodes.on_disconnect(is_stopping(&hass));
@@ -352,9 +343,10 @@ pub async fn run(
         if is_stopping(&hass) {
             return;
         }
-        if auth_fatal {
-            tracing::error!("esphome {}: stopping reconnect after auth error", cfg.host);
-            std::future::pending::<()>().await;
+        if let Err(err) = &disconnect_reason
+            && err.is_auth_or_encryption_fatal()
+        {
+            refused(&hass, &cfg, entries.as_deref(), err).await;
         }
 
         let wait = if expected {
@@ -366,6 +358,42 @@ pub async fn run(
             tokio::time::sleep_until(Instant::now() + wait).await;
         }
     }
+}
+
+/// `on_connect_error`: the node wants another key or password. Ask the user
+/// for it, unless another node answers at the address, and wait for the
+/// entry to be reloaded or removed.
+async fn refused(hass: &Hass, cfg: &Config, entries: Option<&ConfigEntries>, err: &ApiError) {
+    let expected = cfg.unique_id.as_deref().filter(|id| id.contains(':'));
+    if let ApiError::Frame(FrameError::InvalidEncryptionKey {
+        server_name: Some(name),
+        server_mac: Some(mac),
+    }) = err
+        && let (Some(expected), found) = (expected, ha_registry::format_mac(mac))
+        && ha_registry::format_mac(expected) != found
+    {
+        unexpected(cfg, expected, name, &found);
+    } else {
+        tracing::error!(
+            "esphome {}: {err}; it needs a new key or password",
+            cfg.host
+        );
+        if let Some(entries) = entries
+            && !hass.is_shadow()
+        {
+            entries.reauth.lock().request(cfg.entry_id.clone());
+        }
+    }
+    std::future::pending().await
+}
+
+fn unexpected(cfg: &Config, expected: &str, name: &str, mac: &str) {
+    tracing::error!(
+        "Unexpected device found at {}; expected `{}` with mac address `{expected}`, \
+         found `{name}` with mac address `{mac}`",
+        cfg.host,
+        cfg.device_name.as_deref().unwrap_or_default(),
+    );
 }
 
 async fn run_session_loop(

@@ -5,6 +5,7 @@
 
 mod actions;
 mod climate;
+mod entry_flows;
 
 use super::client::{
     BoxStream, Dial, EXPECTED_DISCONNECT_COOLDOWN, KEEP_ALIVE_INTERVAL, KEEP_ALIVE_TIMEOUT,
@@ -375,7 +376,8 @@ impl FakeNode {
                             }
                             self.subscribed.notify_waiters();
                         }
-                        msg::SUBSCRIBE_HOMEASSISTANT_SERVICES_REQUEST
+                        msg::SUBSCRIBE_LOGS_REQUEST
+                        | msg::SUBSCRIBE_HOMEASSISTANT_SERVICES_REQUEST
                         | msg::SUBSCRIBE_HOME_ASSISTANT_STATES_REQUEST
                         | msg::HOME_ASSISTANT_STATE_RESPONSE
                         | msg::HOMEASSISTANT_ACTION_RESPONSE => {
@@ -3181,6 +3183,7 @@ async fn write_timeout_does_not_replay_partial_buffer_on_disconnect() {
         hello: proto::HelloResponse::default(),
         read_buf: Vec::new(),
         enc_buf: Vec::new(),
+        log_title: None,
     };
     session.disconnect_gracefully().await;
     drop(session);

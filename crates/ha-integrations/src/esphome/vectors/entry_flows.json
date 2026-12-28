@@ -1,0 +1,1445 @@
+{
+ "reauth_key": {
+  "source": "reauth",
+  "entries": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_enc>",
+     "password": "",
+     "noise_psk": "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=",
+     "device_name": "enc-node"
+    },
+    "options": {},
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:12"
+   }
+  ],
+  "answers": [
+   {
+    "noise_psk": "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU="
+   },
+   {
+    "noise_psk": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA="
+   }
+  ],
+  "replies": [
+   {
+    "type": "form",
+    "data_schema": [
+     {
+      "type": "string",
+      "name": "noise_psk",
+      "required": true
+     }
+    ],
+    "errors": {},
+    "description_placeholders": {
+     "name": "Old Title (enc-node)"
+    },
+    "last_step": null,
+    "preview": null,
+    "step_id": "reauth_confirm"
+   },
+   {
+    "type": "form",
+    "data_schema": [
+     {
+      "type": "string",
+      "name": "noise_psk",
+      "required": true
+     }
+    ],
+    "errors": {
+     "base": "invalid_psk"
+    },
+    "description_placeholders": {
+     "name": "Old Title (enc-node)"
+    },
+    "last_step": null,
+    "preview": null,
+    "step_id": "reauth_confirm"
+   },
+   {
+    "type": "abort",
+    "reason": "reauth_successful",
+    "description_placeholders": null
+   }
+  ],
+  "contexts": [
+   {
+    "title_placeholders": {
+     "name": "Old Title (enc-node)"
+    },
+    "unique_id": "aa:bb:cc:dd:ee:12"
+   },
+   {
+    "title_placeholders": {
+     "name": "Old Title (enc-node)"
+    },
+    "unique_id": "aa:bb:cc:dd:ee:12"
+   },
+   null
+  ],
+  "after": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_enc>",
+     "password": "",
+     "noise_psk": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=",
+     "device_name": "enc-node"
+    },
+    "options": {},
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:12"
+   }
+  ]
+ },
+ "reauth_password": {
+  "source": "reauth",
+  "entries": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_pw>",
+     "password": "old",
+     "noise_psk": "",
+     "device_name": "pw-node"
+    },
+    "options": {},
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:13"
+   }
+  ],
+  "answers": [
+   {
+    "password": "wrong"
+   },
+   {
+    "password": "secret-password"
+   }
+  ],
+  "replies": [
+   {
+    "type": "form",
+    "data_schema": [
+     {
+      "type": "string",
+      "name": "password",
+      "required": true
+     }
+    ],
+    "errors": {},
+    "description_placeholders": {
+     "name": "Pw Node (pw-node)"
+    },
+    "last_step": null,
+    "preview": null,
+    "step_id": "authenticate"
+   },
+   {
+    "type": "form",
+    "data_schema": [
+     {
+      "type": "string",
+      "name": "password",
+      "required": true
+     }
+    ],
+    "errors": {
+     "base": "invalid_auth"
+    },
+    "description_placeholders": {
+     "name": "Pw Node (pw-node)"
+    },
+    "last_step": null,
+    "preview": null,
+    "step_id": "authenticate"
+   },
+   {
+    "type": "abort",
+    "reason": "reauth_successful",
+    "description_placeholders": null
+   }
+  ],
+  "contexts": [
+   {
+    "title_placeholders": {
+     "name": "Pw Node (pw-node)"
+    },
+    "unique_id": "aa:bb:cc:dd:ee:13"
+   },
+   {
+    "title_placeholders": {
+     "name": "Pw Node (pw-node)"
+    },
+    "unique_id": "aa:bb:cc:dd:ee:13"
+   },
+   null
+  ],
+  "after": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_pw>",
+     "password": "secret-password",
+     "noise_psk": "",
+     "device_name": "pw-node"
+    },
+    "options": {},
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:13"
+   }
+  ]
+ },
+ "reauth_password_other_device": {
+  "source": "reauth",
+  "entries": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_pw>",
+     "password": "old",
+     "noise_psk": "",
+     "device_name": "plain-node"
+    },
+    "options": {},
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:11"
+   }
+  ],
+  "answers": [
+   {
+    "password": "wrong"
+   },
+   {
+    "password": "secret-password"
+   }
+  ],
+  "replies": [
+   {
+    "type": "form",
+    "data_schema": [
+     {
+      "type": "string",
+      "name": "password",
+      "required": true
+     }
+    ],
+    "errors": {},
+    "description_placeholders": {
+     "name": "Pw Node (pw-node)"
+    },
+    "last_step": null,
+    "preview": null,
+    "step_id": "authenticate"
+   },
+   {
+    "type": "form",
+    "data_schema": [
+     {
+      "type": "string",
+      "name": "password",
+      "required": true
+     }
+    ],
+    "errors": {
+     "base": "invalid_auth"
+    },
+    "description_placeholders": {
+     "name": "Pw Node (pw-node)"
+    },
+    "last_step": null,
+    "preview": null,
+    "step_id": "authenticate"
+   },
+   {
+    "type": "abort",
+    "reason": "reauth_unique_id_changed",
+    "description_placeholders": {
+     "name": "plain-node",
+     "host": "127.0.0.1",
+     "expected_mac": "aa:bb:cc:dd:ee:11",
+     "unexpected_mac": "aa:bb:cc:dd:ee:13",
+     "unexpected_device_name": "pw-node"
+    }
+   }
+  ],
+  "contexts": [
+   {
+    "title_placeholders": {
+     "name": "Pw Node (pw-node)"
+    },
+    "unique_id": "aa:bb:cc:dd:ee:13"
+   },
+   {
+    "title_placeholders": {
+     "name": "Pw Node (pw-node)"
+    },
+    "unique_id": "aa:bb:cc:dd:ee:13"
+   },
+   null
+  ],
+  "after": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_pw>",
+     "password": "old",
+     "noise_psk": "",
+     "device_name": "plain-node"
+    },
+    "options": {},
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:11"
+   }
+  ]
+ },
+ "reauth_password_removed": {
+  "source": "reauth",
+  "entries": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_plain>",
+     "password": "old",
+     "noise_psk": "",
+     "device_name": "plain-node"
+    },
+    "options": {},
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:11"
+   }
+  ],
+  "answers": [],
+  "replies": [
+   {
+    "type": "abort",
+    "reason": "reauth_successful",
+    "description_placeholders": null
+   }
+  ],
+  "contexts": [
+   null
+  ],
+  "after": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_plain>",
+     "password": "",
+     "noise_psk": "",
+     "device_name": "plain-node"
+    },
+    "options": {},
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:11"
+   }
+  ]
+ },
+ "reauth_encryption_removed": {
+  "source": "reauth",
+  "entries": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_plain>",
+     "password": "",
+     "noise_psk": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=",
+     "device_name": "plain-node"
+    },
+    "options": {},
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:11"
+   }
+  ],
+  "answers": [
+   {}
+  ],
+  "replies": [
+   {
+    "type": "form",
+    "data_schema": [],
+    "errors": null,
+    "description_placeholders": {
+     "name": "Plain Node (plain-node)"
+    },
+    "last_step": null,
+    "preview": null,
+    "step_id": "reauth_encryption_removed_confirm"
+   },
+   {
+    "type": "abort",
+    "reason": "reauth_successful",
+    "description_placeholders": null
+   }
+  ],
+  "contexts": [
+   {
+    "title_placeholders": {
+     "name": "Plain Node (plain-node)"
+    },
+    "unique_id": "aa:bb:cc:dd:ee:11"
+   },
+   null
+  ],
+  "after": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_plain>",
+     "password": "",
+     "noise_psk": "",
+     "device_name": "plain-node"
+    },
+    "options": {},
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:11"
+   }
+  ]
+ },
+ "reauth_encryption_removed_other_device": {
+  "source": "reauth",
+  "entries": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_other>",
+     "password": "",
+     "noise_psk": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=",
+     "device_name": "plain-node"
+    },
+    "options": {},
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:11"
+   }
+  ],
+  "answers": [],
+  "replies": [
+   {
+    "type": "abort",
+    "reason": "reauth_unique_id_changed",
+    "description_placeholders": {
+     "name": "plain-node",
+     "host": "127.0.0.1",
+     "expected_mac": "aa:bb:cc:dd:ee:11",
+     "unexpected_mac": "aa:bb:cc:dd:ee:14",
+     "unexpected_device_name": "other-node"
+    }
+   }
+  ],
+  "contexts": [
+   null
+  ],
+  "after": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_other>",
+     "password": "",
+     "noise_psk": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=",
+     "device_name": "plain-node"
+    },
+    "options": {},
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:11"
+   }
+  ]
+ },
+ "reauth_other_device": {
+  "source": "reauth",
+  "entries": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_enc>",
+     "password": "",
+     "noise_psk": "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=",
+     "device_name": "plain-node"
+    },
+    "options": {},
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:11"
+   }
+  ],
+  "answers": [
+   {
+    "noise_psk": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA="
+   }
+  ],
+  "replies": [
+   {
+    "type": "form",
+    "data_schema": [
+     {
+      "type": "string",
+      "name": "noise_psk",
+      "required": true
+     }
+    ],
+    "errors": {},
+    "description_placeholders": {
+     "name": "Old Title (plain-node)"
+    },
+    "last_step": null,
+    "preview": null,
+    "step_id": "reauth_confirm"
+   },
+   {
+    "type": "abort",
+    "reason": "reauth_unique_id_changed",
+    "description_placeholders": {
+     "name": "plain-node",
+     "host": "127.0.0.1",
+     "expected_mac": "aa:bb:cc:dd:ee:11",
+     "unexpected_mac": "aa:bb:cc:dd:ee:12",
+     "unexpected_device_name": "enc-node"
+    }
+   }
+  ],
+  "contexts": [
+   {
+    "title_placeholders": {
+     "name": "Old Title (plain-node)"
+    },
+    "unique_id": "aa:bb:cc:dd:ee:11"
+   },
+   null
+  ],
+  "after": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_enc>",
+     "password": "",
+     "noise_psk": "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=",
+     "device_name": "plain-node"
+    },
+    "options": {},
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:11"
+   }
+  ]
+ },
+ "reauth_other_entry": {
+  "source": "reauth",
+  "entries": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_enc>",
+     "password": "",
+     "noise_psk": "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=",
+     "device_name": "plain-node"
+    },
+    "options": {},
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:11"
+   },
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_enc>",
+     "password": "",
+     "noise_psk": "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=",
+     "device_name": "enc-node"
+    },
+    "options": {},
+    "title": "Encrypted",
+    "unique_id": "aa:bb:cc:dd:ee:12"
+   }
+  ],
+  "answers": [
+   {
+    "noise_psk": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA="
+   }
+  ],
+  "replies": [
+   {
+    "type": "form",
+    "data_schema": [
+     {
+      "type": "string",
+      "name": "noise_psk",
+      "required": true
+     }
+    ],
+    "errors": {},
+    "description_placeholders": {
+     "name": "Old Title (plain-node)"
+    },
+    "last_step": null,
+    "preview": null,
+    "step_id": "reauth_confirm"
+   },
+   {
+    "type": "abort",
+    "reason": "already_configured_updates",
+    "description_placeholders": {
+     "title": "Encrypted",
+     "name": "enc-node",
+     "mac": "aa:bb:cc:dd:ee:12"
+    }
+   }
+  ],
+  "contexts": [
+   {
+    "title_placeholders": {
+     "name": "Old Title (plain-node)"
+    },
+    "unique_id": "aa:bb:cc:dd:ee:11"
+   },
+   null
+  ],
+  "after": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_enc>",
+     "password": "",
+     "noise_psk": "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=",
+     "device_name": "plain-node"
+    },
+    "options": {},
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:11"
+   },
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_enc>",
+     "password": "",
+     "noise_psk": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=",
+     "device_name": "enc-node"
+    },
+    "options": {},
+    "title": "Encrypted",
+    "unique_id": "aa:bb:cc:dd:ee:12"
+   }
+  ]
+ },
+ "reconfigure": {
+  "source": "reconfigure",
+  "entries": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_other>",
+     "password": "",
+     "noise_psk": "",
+     "device_name": "plain-node"
+    },
+    "options": {
+     "allow_service_calls": true
+    },
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:11"
+   }
+  ],
+  "answers": [
+   {
+    "host": "127.0.0.1",
+    "port": "<port_plain>"
+   }
+  ],
+  "replies": [
+   {
+    "type": "form",
+    "data_schema": [
+     {
+      "type": "string",
+      "name": "host",
+      "required": true,
+      "default": "127.0.0.1"
+     },
+     {
+      "type": "integer",
+      "name": "port",
+      "required": false,
+      "optional": true,
+      "default": "<port_other>"
+     }
+    ],
+    "errors": {},
+    "description_placeholders": null,
+    "last_step": null,
+    "preview": null,
+    "step_id": "user"
+   },
+   {
+    "type": "abort",
+    "reason": "reconfigure_successful",
+    "description_placeholders": null
+   }
+  ],
+  "contexts": [
+   {
+    "title_placeholders": null,
+    "unique_id": null
+   },
+   null
+  ],
+  "after": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_plain>",
+     "password": "",
+     "noise_psk": "",
+     "device_name": "plain-node"
+    },
+    "options": {
+     "allow_service_calls": true
+    },
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:11"
+   }
+  ]
+ },
+ "reconfigure_key": {
+  "source": "reconfigure",
+  "entries": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_plain>",
+     "password": "",
+     "noise_psk": "",
+     "device_name": "enc-node"
+    },
+    "options": {},
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:12"
+   }
+  ],
+  "answers": [
+   {
+    "host": "127.0.0.1",
+    "port": "<port_enc>"
+   },
+   {
+    "noise_psk": "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU="
+   },
+   {
+    "noise_psk": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA="
+   }
+  ],
+  "replies": [
+   {
+    "type": "form",
+    "data_schema": [
+     {
+      "type": "string",
+      "name": "host",
+      "required": true,
+      "default": "127.0.0.1"
+     },
+     {
+      "type": "integer",
+      "name": "port",
+      "required": false,
+      "optional": true,
+      "default": "<port_plain>"
+     }
+    ],
+    "errors": {},
+    "description_placeholders": null,
+    "last_step": null,
+    "preview": null,
+    "step_id": "user"
+   },
+   {
+    "type": "form",
+    "data_schema": [
+     {
+      "type": "string",
+      "name": "noise_psk",
+      "required": true
+     }
+    ],
+    "errors": {},
+    "description_placeholders": {
+     "name": "Old Title (enc-node)"
+    },
+    "last_step": null,
+    "preview": null,
+    "step_id": "encryption_key"
+   },
+   {
+    "type": "form",
+    "data_schema": [
+     {
+      "type": "string",
+      "name": "noise_psk",
+      "required": true
+     }
+    ],
+    "errors": {
+     "base": "invalid_psk"
+    },
+    "description_placeholders": {
+     "name": "Old Title (enc-node)"
+    },
+    "last_step": null,
+    "preview": null,
+    "step_id": "encryption_key"
+   },
+   {
+    "type": "abort",
+    "reason": "reconfigure_successful",
+    "description_placeholders": null
+   }
+  ],
+  "contexts": [
+   {
+    "title_placeholders": null,
+    "unique_id": null
+   },
+   {
+    "title_placeholders": null,
+    "unique_id": null
+   },
+   {
+    "title_placeholders": null,
+    "unique_id": null
+   },
+   null
+  ],
+  "after": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_enc>",
+     "password": "",
+     "noise_psk": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=",
+     "device_name": "enc-node"
+    },
+    "options": {},
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:12"
+   }
+  ]
+ },
+ "reconfigure_password": {
+  "source": "reconfigure",
+  "entries": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_plain>",
+     "password": "",
+     "noise_psk": "",
+     "device_name": "pw-node"
+    },
+    "options": {},
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:13"
+   }
+  ],
+  "answers": [
+   {
+    "host": "127.0.0.1",
+    "port": "<port_pw>"
+   },
+   {
+    "password": "secret-password"
+   }
+  ],
+  "replies": [
+   {
+    "type": "form",
+    "data_schema": [
+     {
+      "type": "string",
+      "name": "host",
+      "required": true,
+      "default": "127.0.0.1"
+     },
+     {
+      "type": "integer",
+      "name": "port",
+      "required": false,
+      "optional": true,
+      "default": "<port_plain>"
+     }
+    ],
+    "errors": {},
+    "description_placeholders": null,
+    "last_step": null,
+    "preview": null,
+    "step_id": "user"
+   },
+   {
+    "type": "form",
+    "data_schema": [
+     {
+      "type": "string",
+      "name": "password",
+      "required": true
+     }
+    ],
+    "errors": {},
+    "description_placeholders": {
+     "name": "Pw Node (pw-node)"
+    },
+    "last_step": null,
+    "preview": null,
+    "step_id": "authenticate"
+   },
+   {
+    "type": "abort",
+    "reason": "reconfigure_successful",
+    "description_placeholders": null
+   }
+  ],
+  "contexts": [
+   {
+    "title_placeholders": null,
+    "unique_id": null
+   },
+   {
+    "title_placeholders": {
+     "name": "Pw Node (pw-node)"
+    },
+    "unique_id": "aa:bb:cc:dd:ee:13"
+   },
+   null
+  ],
+  "after": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_pw>",
+     "password": "secret-password",
+     "noise_psk": "",
+     "device_name": "pw-node"
+    },
+    "options": {},
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:13"
+   }
+  ]
+ },
+ "reconfigure_other_device": {
+  "source": "reconfigure",
+  "entries": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_plain>",
+     "password": "",
+     "noise_psk": "",
+     "device_name": "plain-node"
+    },
+    "options": {},
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:11"
+   }
+  ],
+  "answers": [
+   {
+    "host": "127.0.0.1",
+    "port": "<port_other>"
+   }
+  ],
+  "replies": [
+   {
+    "type": "form",
+    "data_schema": [
+     {
+      "type": "string",
+      "name": "host",
+      "required": true,
+      "default": "127.0.0.1"
+     },
+     {
+      "type": "integer",
+      "name": "port",
+      "required": false,
+      "optional": true,
+      "default": "<port_plain>"
+     }
+    ],
+    "errors": {},
+    "description_placeholders": null,
+    "last_step": null,
+    "preview": null,
+    "step_id": "user"
+   },
+   {
+    "type": "abort",
+    "reason": "reconfigure_unique_id_changed",
+    "description_placeholders": {
+     "name": "plain-node",
+     "host": "127.0.0.1",
+     "expected_mac": "aa:bb:cc:dd:ee:11",
+     "unexpected_mac": "aa:bb:cc:dd:ee:14",
+     "unexpected_device_name": "other-node"
+    }
+   }
+  ],
+  "contexts": [
+   {
+    "title_placeholders": null,
+    "unique_id": null
+   },
+   null
+  ],
+  "after": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_plain>",
+     "password": "",
+     "noise_psk": "",
+     "device_name": "plain-node"
+    },
+    "options": {},
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:11"
+   }
+  ]
+ },
+ "reconfigure_other_entry": {
+  "source": "reconfigure",
+  "entries": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_plain>",
+     "password": "",
+     "noise_psk": "",
+     "device_name": "plain-node"
+    },
+    "options": {},
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:11"
+   },
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_plain>",
+     "password": "",
+     "noise_psk": "",
+     "device_name": "other-node"
+    },
+    "options": {},
+    "title": "Other",
+    "unique_id": "aa:bb:cc:dd:ee:14"
+   }
+  ],
+  "answers": [
+   {
+    "host": "127.0.0.1",
+    "port": "<port_other>"
+   }
+  ],
+  "replies": [
+   {
+    "type": "form",
+    "data_schema": [
+     {
+      "type": "string",
+      "name": "host",
+      "required": true,
+      "default": "127.0.0.1"
+     },
+     {
+      "type": "integer",
+      "name": "port",
+      "required": false,
+      "optional": true,
+      "default": "<port_plain>"
+     }
+    ],
+    "errors": {},
+    "description_placeholders": null,
+    "last_step": null,
+    "preview": null,
+    "step_id": "user"
+   },
+   {
+    "type": "abort",
+    "reason": "reconfigure_already_configured",
+    "description_placeholders": {
+     "title": "Other",
+     "name": "other-node",
+     "mac": "aa:bb:cc:dd:ee:14"
+    }
+   }
+  ],
+  "contexts": [
+   {
+    "title_placeholders": null,
+    "unique_id": null
+   },
+   null
+  ],
+  "after": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_plain>",
+     "password": "",
+     "noise_psk": "",
+     "device_name": "plain-node"
+    },
+    "options": {},
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:11"
+   },
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_other>",
+     "password": "",
+     "noise_psk": "",
+     "device_name": "other-node"
+    },
+    "options": {},
+    "title": "Other",
+    "unique_id": "aa:bb:cc:dd:ee:14"
+   }
+  ]
+ },
+ "reconfigure_name_conflict": {
+  "source": "reconfigure",
+  "entries": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_plain>",
+     "password": "",
+     "noise_psk": "",
+     "device_name": "other-node"
+    },
+    "options": {},
+    "title": "Other",
+    "unique_id": "aa:bb:cc:dd:ee:14"
+   },
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_plain>",
+     "password": "",
+     "noise_psk": "",
+     "device_name": "plain-node"
+    },
+    "options": {},
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:11"
+   }
+  ],
+  "answers": [
+   {
+    "host": "127.0.0.1",
+    "port": "<port_twin>"
+   }
+  ],
+  "replies": [
+   {
+    "type": "form",
+    "data_schema": [
+     {
+      "type": "string",
+      "name": "host",
+      "required": true,
+      "default": "127.0.0.1"
+     },
+     {
+      "type": "integer",
+      "name": "port",
+      "required": false,
+      "optional": true,
+      "default": "<port_plain>"
+     }
+    ],
+    "errors": {},
+    "description_placeholders": null,
+    "last_step": null,
+    "preview": null,
+    "step_id": "user"
+   },
+   {
+    "type": "abort",
+    "reason": "reconfigure_name_conflict",
+    "description_placeholders": {
+     "name": "other-node",
+     "host": "127.0.0.1",
+     "expected_mac": "aa:bb:cc:dd:ee:14",
+     "existing_title": "Old Title"
+    }
+   }
+  ],
+  "contexts": [
+   {
+    "title_placeholders": null,
+    "unique_id": null
+   },
+   null
+  ],
+  "after": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_plain>",
+     "password": "",
+     "noise_psk": "",
+     "device_name": "other-node"
+    },
+    "options": {},
+    "title": "Other",
+    "unique_id": "aa:bb:cc:dd:ee:14"
+   },
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_plain>",
+     "password": "",
+     "noise_psk": "",
+     "device_name": "plain-node"
+    },
+    "options": {},
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:11"
+   }
+  ]
+ },
+ "options_new": {
+  "source": "options",
+  "entries": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_plain>",
+     "password": "",
+     "noise_psk": "",
+     "device_name": "plain-node"
+    },
+    "options": {
+     "allow_service_calls": false
+    },
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:11"
+   }
+  ],
+  "answers": [
+   {
+    "allow_service_calls": true,
+    "subscribe_logs": false
+   }
+  ],
+  "replies": [
+   {
+    "type": "form",
+    "data_schema": [
+     {
+      "type": "boolean",
+      "name": "allow_service_calls",
+      "required": true,
+      "default": false
+     },
+     {
+      "type": "boolean",
+      "name": "subscribe_logs",
+      "required": true,
+      "default": false
+     }
+    ],
+    "errors": null,
+    "description_placeholders": null,
+    "last_step": null,
+    "preview": null,
+    "step_id": "init"
+   },
+   {
+    "type": "create_entry",
+    "description": null,
+    "description_placeholders": null,
+    "title": ""
+   }
+  ],
+  "contexts": [
+   {
+    "title_placeholders": null,
+    "unique_id": null
+   },
+   null
+  ],
+  "after": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_plain>",
+     "password": "",
+     "noise_psk": "",
+     "device_name": "plain-node"
+    },
+    "options": {
+     "allow_service_calls": true,
+     "subscribe_logs": false
+    },
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:11"
+   }
+  ]
+ },
+ "options_old": {
+  "source": "options",
+  "entries": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_plain>",
+     "password": "",
+     "noise_psk": "",
+     "device_name": "plain-node"
+    },
+    "options": {},
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:11"
+   }
+  ],
+  "answers": [
+   {
+    "allow_service_calls": true,
+    "subscribe_logs": false
+   }
+  ],
+  "replies": [
+   {
+    "type": "form",
+    "data_schema": [
+     {
+      "type": "boolean",
+      "name": "allow_service_calls",
+      "required": true,
+      "default": true
+     },
+     {
+      "type": "boolean",
+      "name": "subscribe_logs",
+      "required": true,
+      "default": false
+     }
+    ],
+    "errors": null,
+    "description_placeholders": null,
+    "last_step": null,
+    "preview": null,
+    "step_id": "init"
+   },
+   {
+    "type": "create_entry",
+    "description": null,
+    "description_placeholders": null,
+    "title": ""
+   }
+  ],
+  "contexts": [
+   {
+    "title_placeholders": null,
+    "unique_id": null
+   },
+   null
+  ],
+  "after": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_plain>",
+     "password": "",
+     "noise_psk": "",
+     "device_name": "plain-node"
+    },
+    "options": {
+     "allow_service_calls": true,
+     "subscribe_logs": false
+    },
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:11"
+   }
+  ]
+ },
+ "options_kept": {
+  "source": "options",
+  "entries": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_plain>",
+     "password": "",
+     "noise_psk": "",
+     "device_name": "plain-node"
+    },
+    "options": {
+     "allow_service_calls": true,
+     "subscribe_logs": true
+    },
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:11"
+   }
+  ],
+  "answers": [
+   {
+    "allow_service_calls": true,
+    "subscribe_logs": false
+   }
+  ],
+  "replies": [
+   {
+    "type": "form",
+    "data_schema": [
+     {
+      "type": "boolean",
+      "name": "allow_service_calls",
+      "required": true,
+      "default": true
+     },
+     {
+      "type": "boolean",
+      "name": "subscribe_logs",
+      "required": true,
+      "default": true
+     }
+    ],
+    "errors": null,
+    "description_placeholders": null,
+    "last_step": null,
+    "preview": null,
+    "step_id": "init"
+   },
+   {
+    "type": "create_entry",
+    "description": null,
+    "description_placeholders": null,
+    "title": ""
+   }
+  ],
+  "contexts": [
+   {
+    "title_placeholders": null,
+    "unique_id": null
+   },
+   null
+  ],
+  "after": [
+   {
+    "data": {
+     "host": "127.0.0.1",
+     "port": "<port_plain>",
+     "password": "",
+     "noise_psk": "",
+     "device_name": "plain-node"
+    },
+    "options": {
+     "allow_service_calls": true,
+     "subscribe_logs": false
+    },
+    "title": "Old Title",
+    "unique_id": "aa:bb:cc:dd:ee:11"
+   }
+  ]
+ }
+}

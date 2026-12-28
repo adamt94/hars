@@ -29,6 +29,7 @@ to choose a message based on a sensor reading. Use `if`, `then` and optional
 - Display still images from plugins on dashboards, including maps and snapshots.
 - Trigger automations from MQTT, ESPHome and plugin event entities, including repeated presses of the same button.
 - Run the actions an ESPHome device defines, and send it the states it follows.
+- Change an ESPHome device's address, key, password and options without adding it again.
 - Control an MQTT vacuum, send messages to a notification panel, and recover unexpired sensor readings after a restart.
 - Use MQTT buttons and scenes, choose a device mode with a select, or set a number from a dashboard or automation.
 - Read JSON sensor messages in automation templates with `from_json` and set a fallback for invalid messages.

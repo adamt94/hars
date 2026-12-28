@@ -23,12 +23,12 @@ use std::sync::Arc;
 
 /// What each config flow handler of an integration `hars` runs supports
 /// (HA 2026.6.1): (domain, options flow, `async_unload_entry`).
-/// None of them removes devices, reconfigures or has subentries.
+/// None of them removes devices or has subentries.
 const HANDLERS: &[(&str, bool, bool)] = &[
     // HA has an options flow; `hars` doesn't yet, so it offers none. Its
     // `cast` has no `async_unload_entry`.
     ("cast", false, false),
-    ("esphome", false, true),
+    ("esphome", true, true),
     ("hue", true, true),
     ("lifx", false, true),
     ("matter", false, true),
@@ -274,7 +274,7 @@ pub(crate) fn entry_json_at(
         "supports_options": options,
         "supports_remove_device": false,
         "supports_unload": unload,
-        "supports_reconfigure": false,
+        "supports_reconfigure": ha_integrations::flow::supports_reconfigure(domain),
         "supported_subentry_types": {},
         "pref_disable_new_entities": e.get("pref_disable_new_entities").cloned().unwrap_or(json!(false)),
         "pref_disable_polling": e.get("pref_disable_polling").cloned().unwrap_or(json!(false)),

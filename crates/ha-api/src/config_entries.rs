@@ -24,6 +24,8 @@ use std::sync::Arc;
 
 pub(crate) const FLOW: &str = "/api/config/config_entries/flow";
 pub(crate) const FLOW_ID: &str = "/api/config/config_entries/flow/{flow_id}";
+pub(crate) const OPTIONS: &str = "/api/config/config_entries/options/flow";
+pub(crate) const OPTIONS_ID: &str = "/api/config/config_entries/options/flow/{flow_id}";
 pub(crate) const ENTRY_ID: &str = "/api/config/config_entries/entry/{entry_id}";
 const HANDLERS: &str = "/api/config/config_entries/flow_handlers";
 
@@ -70,16 +72,34 @@ pub(crate) fn routes(shared: Shared) -> Router {
                 .get(|| async { not_allowed("POST") })
                 .fallback(|| async { not_allowed("GET,OPTIONS,POST") }),
         )
+        .route(FLOW_ID, flow_view::<false>())
         .route(
-            FLOW_ID,
-            get(show)
-                .post(answer)
-                .delete(abort)
-                .fallback(|| async { not_allowed("DELETE,GET,OPTIONS,POST") }),
+            OPTIONS,
+            post(init_options).fallback(|| async { not_allowed("OPTIONS,POST") }),
         )
+        .route(OPTIONS_ID, flow_view::<true>())
         .route(HANDLERS, get(handlers))
         .route(ENTRY_ID, delete(remove_entry))
         .with_state(Views { shared, flows })
+}
+
+impl Views {
+    /// The manager, if it has the flow: an options flow for the options
+    /// views, any other for the config flow views.
+    fn having(&self, flow_id: &str, options: bool) -> Result<&Arc<Manager>, Error> {
+        let flows = self.flows.as_ref().ok();
+        flows
+            .filter(|flows| flows.is_options(flow_id) == Some(options))
+            .ok_or(Error::UnknownFlow)
+    }
+}
+
+/// `FlowManagerResourceView`, for config flows or options flows.
+fn flow_view<const OPTIONS: bool>() -> axum::routing::MethodRouter<Views> {
+    get(show::<OPTIONS>)
+        .post(answer::<OPTIONS>)
+        .delete(abort::<OPTIONS>)
+        .fallback(|| async { not_allowed("DELETE,GET,OPTIONS,POST") })
 }
 
 /// A `HEAD` to one of these views, answered before anyone is asked who
@@ -89,7 +109,8 @@ pub(crate) fn routes(shared: Shared) -> Router {
 pub(crate) fn head(path: Option<&str>) -> Option<Response> {
     let allow = match path? {
         FLOW => "GET,OPTIONS,POST",
-        FLOW_ID => "DELETE,GET,OPTIONS,POST",
+        FLOW_ID | OPTIONS_ID => "DELETE,GET,OPTIONS,POST",
+        OPTIONS => "OPTIONS,POST",
         HANDLERS => "GET,OPTIONS",
         ENTRY_ID => "DELETE,OPTIONS",
         _ => return None,
@@ -194,6 +215,14 @@ fn result_json(views: &Views, result: FlowResult) -> Value {
                 runtime,
             ),
         }),
+        FlowResult::Options { flow_id, handler } => json!({
+            "type": "create_entry",
+            "flow_id": flow_id,
+            "handler": handler,
+            "description": null,
+            "description_placeholders": null,
+            "title": "",
+        }),
         FlowResult::Abort {
             flow_id,
             handler,
@@ -235,6 +264,8 @@ fn refusal(error: Error) -> Response {
     match error {
         Error::UnknownHandler => json_message(StatusCode::NOT_FOUND, "Invalid handler specified"),
         Error::UnknownFlow => json_message(StatusCode::NOT_FOUND, "Invalid flow specified"),
+        // Not caught by HA's views.
+        Error::UnknownEntry => crate::internal_error(),
         Error::UnknownStep(message) => json_message(StatusCode::BAD_REQUEST, &message),
         // Not HA's (it keeps every flow): "not now", said as its view
         // says a failed dependency.
@@ -268,30 +299,57 @@ async fn init(State(views): State<Views>, body: Bytes) -> Response {
         Some(_) => return incorrect("expected str for dictionary value @ data['handler']"),
     };
     // `get_context`: an entry id that isn't empty asks to reconfigure it.
-    let source = match data.get("entry_id") {
-        None => flow::SOURCE_USER,
+    let entry_id = match data.get("entry_id") {
+        None => None,
         Some(Value::Null) => {
             return incorrect("string value is None for dictionary value @ data['entry_id']");
         }
         Some(Value::Array(_) | Value::Object(_)) => {
             return incorrect("value should be a string for dictionary value @ data['entry_id']");
         }
-        Some(Value::String(id)) if id.is_empty() => flow::SOURCE_USER,
-        Some(_) => flow::SOURCE_RECONFIGURE,
+        Some(Value::String(id)) => Some(id.clone()).filter(|id| !id.is_empty()),
+        Some(other) => Some(ha_core::py::str_json(other).into_owned()),
     };
     let flows = match &views.flows {
         Ok(flows) => flows,
         Err(why) => return unavailable(why),
     };
-    let result = flows.init(handler, source).await;
+    let result = match entry_id {
+        None => flows.init(handler, flow::SOURCE_USER).await,
+        Some(entry_id) => flows.init_reconfigure(handler, entry_id).await,
+    };
+    reply(&views, result)
+}
+
+/// `OptionManagerFlowIndexView.post`: the options of an entry, whose id is
+/// the `handler`.
+async fn init_options(State(views): State<Views>, body: Bytes) -> Response {
+    let data = match serde_json::from_slice::<Value>(&body) {
+        Ok(Value::Object(data)) => data,
+        Ok(_) => return incorrect("expected a dictionary"),
+        Err(_) => return json_message(StatusCode::BAD_REQUEST, "Invalid JSON."),
+    };
+    let entry_id = match data.get("handler") {
+        None => return incorrect("required key not provided @ data['handler']"),
+        Some(Value::String(entry_id)) => entry_id,
+        Some(_) => return incorrect("expected str for dictionary value @ data['handler']"),
+    };
+    let flows = match &views.flows {
+        Ok(flows) => flows,
+        Err(why) => return unavailable(why),
+    };
+    let result = flows.init_options(entry_id).await;
     reply(&views, result)
 }
 
 /// `FlowManagerResourceView.get`: the flow's current step, shown again.
-async fn show(State(views): State<Views>, Path(flow_id): Path<String>) -> Response {
-    let result = match &views.flows {
+async fn show<const OPTIONS: bool>(
+    State(views): State<Views>,
+    Path(flow_id): Path<String>,
+) -> Response {
+    let result = match views.having(&flow_id, OPTIONS) {
         Ok(flows) => flows.configure(&flow_id, None).await,
-        Err(_) => Err(Error::UnknownFlow),
+        Err(error) => Err(error),
     };
     reply(&views, result)
 }
@@ -365,23 +423,31 @@ impl<'de> serde::Deserialize<'de> for Body {
 /// `FlowManagerResourceView.post`: a form's answer.
 /// `RequestDataValidator(vol.Schema(dict), allow_empty=True)`: a body that
 /// isn't JSON (or is empty) counts as `{}`.
-async fn answer(State(views): State<Views>, Path(flow_id): Path<String>, body: Bytes) -> Response {
+async fn answer<const OPTIONS: bool>(
+    State(views): State<Views>,
+    Path(flow_id): Path<String>,
+    body: Bytes,
+) -> Response {
     let input = match serde_json::from_slice::<Body>(&body) {
         Ok(Body::Object(members)) => members,
         Ok(Body::Other) => return incorrect("expected dict"),
         Err(_) => Vec::new(),
     };
-    let result = match &views.flows {
+    let result = match views.having(&flow_id, OPTIONS) {
         Ok(flows) => flows.configure(&flow_id, Some(input)).await,
-        Err(_) => Err(Error::UnknownFlow),
+        Err(error) => Err(error),
     };
     reply(&views, result)
 }
 
 /// `FlowManagerResourceView.delete`: the dialog closed.
-async fn abort(State(views): State<Views>, Path(flow_id): Path<String>) -> Response {
-    match views.flows.as_ref().map(|flows| flows.abort(&flow_id)) {
-        Ok(Ok(())) => json_message(StatusCode::OK, "Flow aborted"),
+async fn abort<const OPTIONS: bool>(
+    State(views): State<Views>,
+    Path(flow_id): Path<String>,
+) -> Response {
+    let flows = views.having(&flow_id, OPTIONS);
+    match flows.and_then(|flows| flows.abort(&flow_id)) {
+        Ok(()) => json_message(StatusCode::OK, "Flow aborted"),
         _ => json_message(StatusCode::NOT_FOUND, "Invalid flow specified"),
     }
 }

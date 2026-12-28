@@ -1741,6 +1741,123 @@ async fn a_head_request_learns_nothing() {
     assert_eq!(send("HEAD", automation, Some("user")).await, 401);
 }
 
+/// The options and reconfigure buttons of an entry, over HTTP: an options
+/// flow's `handler` is the entry, only an admin gets one, and its reply is
+/// HA's.
+#[tokio::test]
+async fn options_and_reconfigure_flows_are_served() {
+    let home = home().await;
+    let mut entry = home.entries.new_entry(
+        "esphome",
+        "user",
+        "Node",
+        Some("aa:bb:cc:dd:ee:11"),
+        json!({"host": "127.0.0.1", "port": 1, "password": "", "noise_psk": "", "device_name": "n"})
+            .as_object()
+            .unwrap()
+            .clone(),
+    );
+    entry.insert("options".into(), json!({"allow_service_calls": false}));
+    let id = entry["entry_id"].as_str().unwrap().to_owned();
+    home.entries.add(entry);
+    let other = home
+        .entries
+        .new_entry("met", "user", "Home", None, Default::default());
+    let other_id = other["entry_id"].as_str().unwrap().to_owned();
+    home.entries.add(other);
+    let router = crate::router(
+        home.server.hass.clone(),
+        home.server.auth.clone(),
+        &home.config,
+    );
+    let send = |method: &str, path: String, user: &str, body: Value| {
+        let mut req = Request::builder()
+            .method(method)
+            .uri(path)
+            .header("authorization", format!("Bearer {}", home.tokens[user]))
+            .header("content-type", "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap();
+        req.extensions_mut()
+            .insert(ConnectInfo(std::net::SocketAddr::from(([127, 0, 0, 1], 1))));
+        let router = router.clone();
+        async move {
+            let res = router.oneshot(req).await.unwrap();
+            let status = res.status().as_u16();
+            let body = axum::body::to_bytes(res.into_body(), 1 << 20)
+                .await
+                .unwrap();
+            let body = serde_json::from_slice::<Value>(&body).unwrap_or_default();
+            (status, body)
+        }
+    };
+    let options = || super::OPTIONS.to_owned();
+    let start = json!({"handler": id, "show_advanced_options": false});
+    assert_eq!(send("POST", options(), "user", start.clone()).await.0, 401);
+    // Unknown to HA's view too, which doesn't catch it.
+    let gone = json!({"handler": "gone"});
+    assert_eq!(send("POST", options(), "admin", gone).await.0, 500);
+    let none = json!({"handler": other_id});
+    assert_eq!(send("POST", options(), "admin", none).await.0, 404);
+    assert_eq!(send("POST", options(), "admin", json!({})).await.0, 400);
+    assert_eq!(send("GET", options(), "admin", Value::Null).await.0, 405);
+
+    let (status, form) = send("POST", options(), "admin", start).await;
+    assert_eq!(status, 200, "{form}");
+    assert_eq!(form["handler"], *id);
+    assert_eq!(form["step_id"], "init");
+    let flow_id = form["flow_id"].as_str().unwrap().to_owned();
+    let flow = || format!("{}/{flow_id}", super::OPTIONS);
+    assert_eq!(send("GET", flow(), "user", Value::Null).await.0, 401);
+    // Neither kind of flow is found at the other's address.
+    for method in ["GET", "POST", "DELETE"] {
+        let other = format!("{}/{flow_id}", super::FLOW);
+        let answer = json!({"allow_service_calls": true, "subscribe_logs": false});
+        assert_eq!(send(method, other, "admin", answer).await.0, 404);
+    }
+    assert_eq!(send("GET", flow(), "admin", Value::Null).await, (200, form));
+    // Not one that is waiting for the user on the integrations page.
+    let mut socket = Socket::open(&home, "admin").await;
+    let progress = socket
+        .call(&json!({"type": "config_entries/flow/progress"}))
+        .await;
+    assert_eq!(progress.last().unwrap()["result"], json!([]));
+    let bad = json!({"allow_service_calls": "yes", "subscribe_logs": false});
+    assert_eq!(send("POST", flow(), "admin", bad).await.0, 400);
+    let good = json!({"allow_service_calls": true, "subscribe_logs": false});
+    let (status, done) = send("POST", flow(), "admin", good.clone()).await;
+    assert_eq!(status, 200);
+    let expected = json!({"type": "create_entry", "flow_id": flow_id, "handler": id,
+        "title": "", "description": null, "description_placeholders": null});
+    assert_eq!(done, expected);
+    assert_eq!(home.entries.get(&id).unwrap()["options"], good);
+    assert_eq!(send("GET", flow(), "admin", Value::Null).await.0, 404);
+
+    let init = |entry: &str| json!({"handler": "esphome", "entry_id": entry, "show_advanced_options": false});
+    let (status, form) = send("POST", super::FLOW.into(), "admin", init(&id)).await;
+    assert_eq!(status, 200, "{form}");
+    assert_eq!(form["handler"], "esphome");
+    assert_eq!(form["step_id"], "user");
+    assert_eq!(form["data_schema"][1]["default"], 1);
+    let flow_id = form["flow_id"].as_str().unwrap();
+    for method in ["GET", "POST", "DELETE"] {
+        let other = format!("{}/{flow_id}", super::OPTIONS);
+        let answer = json!({"host": "127.0.0.1", "port": 1});
+        assert_eq!(send(method, other, "admin", answer).await.0, 404);
+    }
+    let own = format!("{}/{flow_id}", super::FLOW);
+    assert_eq!(send("DELETE", own, "admin", Value::Null).await.0, 200);
+    let (status, _) = send("POST", super::FLOW.into(), "admin", init("gone")).await;
+    assert_eq!(status, 500);
+
+    let listed = socket
+        .call(&json!({"type": "config_entries/get", "domain": "esphome"}))
+        .await;
+    let row = &listed.last().unwrap()["result"][0];
+    assert_eq!(row["supports_options"], true, "{row}");
+    assert_eq!(row["supports_reconfigure"], true);
+}
+
 /// The one refusal HA doesn't have (every flow is at work, so none can
 /// make room): "not now", in words the frontend's dialog shows as they
 /// are.
