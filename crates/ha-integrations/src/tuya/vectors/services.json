@@ -1,6 +1,98 @@
 [
  {
   "call": [
+   "switch",
+   "turn_on",
+   {
+    "entity_id": "switch.plug_socket"
+   }
+  ],
+  "error": null,
+  "sent": [
+   [
+    {
+     "code": "switch",
+     "value": true
+    }
+   ]
+  ]
+ },
+ {
+  "call": [
+   "switch",
+   "turn_off",
+   {
+    "entity_id": "switch.strip_socket_6"
+   }
+  ],
+  "error": null,
+  "sent": [
+   [
+    {
+     "code": "switch_6",
+     "value": false
+    }
+   ]
+  ]
+ },
+ {
+  "call": [
+   "switch",
+   "turn_off",
+   {
+    "entity_id": "switch.strip_usb_6"
+   }
+  ],
+  "error": null,
+  "sent": [
+   [
+    {
+     "code": "switch_usb6",
+     "value": false
+    }
+   ]
+  ]
+ },
+ {
+  "call": [
+   "select",
+   "select_option",
+   {
+    "entity_id": "select.plug_power_on_behavior",
+    "option": "on"
+   }
+  ],
+  "error": null,
+  "sent": [
+   [
+    {
+     "code": "relay_status",
+     "value": "on"
+    }
+   ]
+  ]
+ },
+ {
+  "call": [
+   "select",
+   "select_option",
+   {
+    "entity_id": "select.strip_indicator_light_mode",
+    "option": "pos"
+   }
+  ],
+  "error": null,
+  "sent": [
+   [
+    {
+     "code": "light_mode",
+     "value": "pos"
+    }
+   ]
+  ]
+ },
+ {
+  "call": [
    "humidifier",
    "turn_off",
    {

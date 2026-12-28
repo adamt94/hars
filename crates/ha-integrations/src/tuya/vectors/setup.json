@@ -4,6 +4,18 @@
    "identifiers": [
     [
      "tuya",
+     "dev_cz"
+    ]
+   ],
+   "manufacturer": "Tuya",
+   "model": "Plug model",
+   "model_id": "fakepidcz",
+   "name": "Plug"
+  },
+  {
+   "identifiers": [
+    [
+     "tuya",
      "dev_dehumidifier"
     ]
    ],
@@ -23,9 +35,57 @@
    "model": "Feeder model",
    "model_id": "fakepidcwwsq",
    "name": "Feeder"
+  },
+  {
+   "identifiers": [
+    [
+     "tuya",
+     "dev_pc"
+    ]
+   ],
+   "manufacturer": "Tuya",
+   "model": "Strip model",
+   "model_id": "fakepidpc",
+   "name": "Strip"
   }
  ],
  "entities": [
+  {
+   "capabilities": {
+    "options": [
+     "off",
+     "on",
+     "last"
+    ]
+   },
+   "disabled_by": null,
+   "entity_category": "config",
+   "entity_id": "select.plug_power_on_behavior",
+   "has_entity_name": true,
+   "original_device_class": null,
+   "original_icon": null,
+   "original_name": "Power-on behavior",
+   "platform": "tuya",
+   "supported_features": 0,
+   "translation_key": "relay_status",
+   "unique_id": "tuya.dev_czrelay_status",
+   "unit_of_measurement": null
+  },
+  {
+   "capabilities": null,
+   "disabled_by": null,
+   "entity_category": null,
+   "entity_id": "switch.plug_socket",
+   "has_entity_name": true,
+   "original_device_class": "outlet",
+   "original_icon": null,
+   "original_name": "Socket",
+   "platform": "tuya",
+   "supported_features": 0,
+   "translation_key": "socket",
+   "unique_id": "tuya.dev_czswitch",
+   "unit_of_measurement": null
+  },
   {
    "capabilities": {},
    "disabled_by": null,
@@ -256,6 +316,87 @@
    "translation_key": "feed",
    "unique_id": "tuya.dev_feedermanual_feed",
    "unit_of_measurement": ""
+  },
+  {
+   "capabilities": null,
+   "disabled_by": null,
+   "entity_category": "config",
+   "entity_id": "switch.strip_child_lock",
+   "has_entity_name": true,
+   "original_device_class": null,
+   "original_icon": null,
+   "original_name": "Child lock",
+   "platform": "tuya",
+   "supported_features": 0,
+   "translation_key": "child_lock",
+   "unique_id": "tuya.dev_pcchild_lock",
+   "unit_of_measurement": null
+  },
+  {
+   "capabilities": {
+    "options": [
+     "relay",
+     "pos",
+     "none"
+    ]
+   },
+   "disabled_by": null,
+   "entity_category": "config",
+   "entity_id": "select.strip_indicator_light_mode",
+   "has_entity_name": true,
+   "original_device_class": null,
+   "original_icon": null,
+   "original_name": "Indicator light mode",
+   "platform": "tuya",
+   "supported_features": 0,
+   "translation_key": "light_mode",
+   "unique_id": "tuya.dev_pclight_mode",
+   "unit_of_measurement": null
+  },
+  {
+   "capabilities": null,
+   "disabled_by": null,
+   "entity_category": null,
+   "entity_id": "switch.strip_socket_1",
+   "has_entity_name": true,
+   "original_device_class": "outlet",
+   "original_icon": null,
+   "original_name": "Socket 1",
+   "platform": "tuya",
+   "supported_features": 0,
+   "translation_key": "indexed_socket",
+   "unique_id": "tuya.dev_pcswitch_1",
+   "unit_of_measurement": null
+  },
+  {
+   "capabilities": null,
+   "disabled_by": null,
+   "entity_category": null,
+   "entity_id": "switch.strip_socket_6",
+   "has_entity_name": true,
+   "original_device_class": "outlet",
+   "original_icon": null,
+   "original_name": "Socket 6",
+   "platform": "tuya",
+   "supported_features": 0,
+   "translation_key": "indexed_socket",
+   "unique_id": "tuya.dev_pcswitch_6",
+   "unit_of_measurement": null
+  },
+  {
+   "capabilities": null,
+   "disabled_by": null,
+   "entity_category": null,
+   "entity_id": "switch.strip_usb_6",
+   "has_entity_name": true,
+   "original_device_class": null,
+   "original_icon": null,
+   "original_name": "USB 6",
+   "platform": "tuya",
+   "supported_features": 0,
+   "translation_key": "indexed_usb",
+   "unique_id": "tuya.dev_pcswitch_usb6",
+   "unit_of_measurement": null
   }
  ],
  "requests": [
@@ -299,6 +440,36 @@
   {
    "method": "GET",
    "path": "/v1.0/m/life/ha/dev_feeder/dp-report-types",
+   "query": null
+  },
+  {
+   "method": "GET",
+   "path": "/v1.1/m/life/dev_cz/specifications",
+   "query": null
+  },
+  {
+   "method": "GET",
+   "path": "/v1.0/m/life/devices/dev_cz/status",
+   "query": null
+  },
+  {
+   "method": "GET",
+   "path": "/v1.0/m/life/ha/dev_cz/dp-report-types",
+   "query": null
+  },
+  {
+   "method": "GET",
+   "path": "/v1.1/m/life/dev_pc/specifications",
+   "query": null
+  },
+  {
+   "method": "GET",
+   "path": "/v1.0/m/life/devices/dev_pc/status",
+   "query": null
+  },
+  {
+   "method": "GET",
+   "path": "/v1.0/m/life/ha/dev_pc/dp-report-types",
    "query": null
   },
   {
@@ -393,6 +564,28 @@
    },
    "state": "cancel"
   },
+  "select.plug_power_on_behavior": {
+   "attributes": {
+    "friendly_name": "Plug Power-on behavior",
+    "options": [
+     "off",
+     "on",
+     "last"
+    ]
+   },
+   "state": "last"
+  },
+  "select.strip_indicator_light_mode": {
+   "attributes": {
+    "friendly_name": "Strip Indicator light mode",
+    "options": [
+     "relay",
+     "pos",
+     "none"
+    ]
+   },
+   "state": "relay"
+  },
   "sensor.dry_humidity": {
    "attributes": {
     "device_class": "humidity",
@@ -425,11 +618,46 @@
     "icon": "mdi:account-lock"
    },
    "state": "off"
+  },
+  "switch.plug_socket": {
+   "attributes": {
+    "device_class": "outlet",
+    "friendly_name": "Plug Socket"
+   },
+   "state": "off"
+  },
+  "switch.strip_child_lock": {
+   "attributes": {
+    "friendly_name": "Strip Child lock"
+   },
+   "state": "off"
+  },
+  "switch.strip_socket_1": {
+   "attributes": {
+    "device_class": "outlet",
+    "friendly_name": "Strip Socket 1"
+   },
+   "state": "on"
+  },
+  "switch.strip_socket_6": {
+   "attributes": {
+    "device_class": "outlet",
+    "friendly_name": "Strip Socket 6"
+   },
+   "state": "off"
+  },
+  "switch.strip_usb_6": {
+   "attributes": {
+    "friendly_name": "Strip USB 6"
+   },
+   "state": "on"
   }
  },
  "topics": [
   "cloud/group/42/in",
   "cloud/device/dev_dehumidifier/in/fakehash/pen",
-  "cloud/device/dev_feeder/in/fakehash/sta"
+  "cloud/device/dev_feeder/in/fakehash/sta",
+  "cloud/device/dev_cz/in/fakehash/pen",
+  "cloud/device/dev_pc/in/fakehash/pen"
  ]
 }

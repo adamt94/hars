@@ -427,6 +427,10 @@ and specifications at setup, then state pushed over Tuya's MQTT channel,
 renewed every two hours. Commands go to the cloud. The refreshed token is
 saved to the config entry, since Tuya rotates the refresh token.
 
+- **Plugs and power strips (`cz`, `pc`)** expose a socket, up to six
+  numbered sockets and six USB switches, child lock, power-on behavior
+  and indicator light mode when the device supports them. Metering and
+  the backlight entity are still pending.
 - **Dehumidifier (`cs`):** a `humidifier` (power, target and current
   humidity, modes when the device has them), a `fan` (on and off), the
   countdown and target-humidity selects, the ionizer, child lock and filter

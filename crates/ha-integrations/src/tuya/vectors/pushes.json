@@ -97,6 +97,28 @@
     },
     "state": "cancel"
    },
+   "select.plug_power_on_behavior": {
+    "attributes": {
+     "friendly_name": "Plug Power-on behavior",
+     "options": [
+      "off",
+      "on",
+      "last"
+     ]
+    },
+    "state": "last"
+   },
+   "select.strip_indicator_light_mode": {
+    "attributes": {
+     "friendly_name": "Strip Indicator light mode",
+     "options": [
+      "relay",
+      "pos",
+      "none"
+     ]
+    },
+    "state": "relay"
+   },
    "sensor.dry_humidity": {
     "attributes": {
      "device_class": "humidity",
@@ -129,6 +151,39 @@
      "icon": "mdi:account-lock"
     },
     "state": "off"
+   },
+   "switch.plug_socket": {
+    "attributes": {
+     "device_class": "outlet",
+     "friendly_name": "Plug Socket"
+    },
+    "state": "off"
+   },
+   "switch.strip_child_lock": {
+    "attributes": {
+     "friendly_name": "Strip Child lock"
+    },
+    "state": "off"
+   },
+   "switch.strip_socket_1": {
+    "attributes": {
+     "device_class": "outlet",
+     "friendly_name": "Strip Socket 1"
+    },
+    "state": "on"
+   },
+   "switch.strip_socket_6": {
+    "attributes": {
+     "device_class": "outlet",
+     "friendly_name": "Strip Socket 6"
+    },
+    "state": "off"
+   },
+   "switch.strip_usb_6": {
+    "attributes": {
+     "friendly_name": "Strip USB 6"
+    },
+    "state": "on"
    }
   }
  },
@@ -230,6 +285,28 @@
     },
     "state": "cancel"
    },
+   "select.plug_power_on_behavior": {
+    "attributes": {
+     "friendly_name": "Plug Power-on behavior",
+     "options": [
+      "off",
+      "on",
+      "last"
+     ]
+    },
+    "state": "last"
+   },
+   "select.strip_indicator_light_mode": {
+    "attributes": {
+     "friendly_name": "Strip Indicator light mode",
+     "options": [
+      "relay",
+      "pos",
+      "none"
+     ]
+    },
+    "state": "relay"
+   },
    "sensor.dry_humidity": {
     "attributes": {
      "device_class": "humidity",
@@ -262,6 +339,39 @@
      "icon": "mdi:account-lock"
     },
     "state": "off"
+   },
+   "switch.plug_socket": {
+    "attributes": {
+     "device_class": "outlet",
+     "friendly_name": "Plug Socket"
+    },
+    "state": "off"
+   },
+   "switch.strip_child_lock": {
+    "attributes": {
+     "friendly_name": "Strip Child lock"
+    },
+    "state": "off"
+   },
+   "switch.strip_socket_1": {
+    "attributes": {
+     "device_class": "outlet",
+     "friendly_name": "Strip Socket 1"
+    },
+    "state": "on"
+   },
+   "switch.strip_socket_6": {
+    "attributes": {
+     "device_class": "outlet",
+     "friendly_name": "Strip Socket 6"
+    },
+    "state": "off"
+   },
+   "switch.strip_usb_6": {
+    "attributes": {
+     "friendly_name": "Strip USB 6"
+    },
+    "state": "on"
    }
   }
  },
@@ -362,6 +472,28 @@
     },
     "state": "cancel"
    },
+   "select.plug_power_on_behavior": {
+    "attributes": {
+     "friendly_name": "Plug Power-on behavior",
+     "options": [
+      "off",
+      "on",
+      "last"
+     ]
+    },
+    "state": "last"
+   },
+   "select.strip_indicator_light_mode": {
+    "attributes": {
+     "friendly_name": "Strip Indicator light mode",
+     "options": [
+      "relay",
+      "pos",
+      "none"
+     ]
+    },
+    "state": "relay"
+   },
    "sensor.dry_humidity": {
     "attributes": {
      "device_class": "humidity",
@@ -394,6 +526,226 @@
      "icon": "mdi:account-lock"
     },
     "state": "off"
+   },
+   "switch.plug_socket": {
+    "attributes": {
+     "device_class": "outlet",
+     "friendly_name": "Plug Socket"
+    },
+    "state": "off"
+   },
+   "switch.strip_child_lock": {
+    "attributes": {
+     "friendly_name": "Strip Child lock"
+    },
+    "state": "off"
+   },
+   "switch.strip_socket_1": {
+    "attributes": {
+     "device_class": "outlet",
+     "friendly_name": "Strip Socket 1"
+    },
+    "state": "on"
+   },
+   "switch.strip_socket_6": {
+    "attributes": {
+     "device_class": "outlet",
+     "friendly_name": "Strip Socket 6"
+    },
+    "state": "off"
+   },
+   "switch.strip_usb_6": {
+    "attributes": {
+     "friendly_name": "Strip USB 6"
+    },
+    "state": "on"
+   }
+  }
+ },
+ {
+  "message": {
+   "data": {
+    "devId": "dev_pc",
+    "status": [
+     {
+      "code": "switch_6",
+      "value": true
+     }
+    ]
+   },
+   "protocol": 4
+  },
+  "states": {
+   "binary_sensor.dry_defrost": {
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Dry Defrost"
+    },
+    "state": "off"
+   },
+   "binary_sensor.dry_tank_full": {
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Dry Tank full"
+    },
+    "state": "off"
+   },
+   "binary_sensor.dry_temperature_error": {
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Dry Temperature error"
+    },
+    "state": "off"
+   },
+   "binary_sensor.dry_wet": {
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "Dry Wet"
+    },
+    "state": "off"
+   },
+   "binary_sensor.feeder_charging": {
+    "attributes": {
+     "device_class": "battery_charging",
+     "friendly_name": "Feeder Charging"
+    },
+    "state": "off"
+   },
+   "binary_sensor.feeder_feeding": {
+    "attributes": {
+     "friendly_name": "Feeder Feeding"
+    },
+    "state": "on"
+   },
+   "fan.dry": {
+    "attributes": {
+     "friendly_name": "Dry",
+     "supported_features": 48
+    },
+    "state": "on"
+   },
+   "humidifier.dry": {
+    "attributes": {
+     "current_humidity": 60,
+     "device_class": "dehumidifier",
+     "friendly_name": "Dry",
+     "humidity": 55,
+     "max_humidity": 70,
+     "min_humidity": 35,
+     "supported_features": 0
+    },
+    "state": "on"
+   },
+   "number.feeder_feed": {
+    "attributes": {
+     "friendly_name": "Feeder Feed",
+     "max": 20.0,
+     "min": 1.0,
+     "mode": "auto",
+     "step": 1.0,
+     "unit_of_measurement": ""
+    },
+    "state": "4.0"
+   },
+   "select.dry_countdown": {
+    "attributes": {
+     "friendly_name": "Dry Countdown",
+     "options": [
+      "cancel",
+      "1h",
+      "2h",
+      "3h"
+     ]
+    },
+    "state": "cancel"
+   },
+   "select.plug_power_on_behavior": {
+    "attributes": {
+     "friendly_name": "Plug Power-on behavior",
+     "options": [
+      "off",
+      "on",
+      "last"
+     ]
+    },
+    "state": "last"
+   },
+   "select.strip_indicator_light_mode": {
+    "attributes": {
+     "friendly_name": "Strip Indicator light mode",
+     "options": [
+      "relay",
+      "pos",
+      "none"
+     ]
+    },
+    "state": "relay"
+   },
+   "sensor.dry_humidity": {
+    "attributes": {
+     "device_class": "humidity",
+     "friendly_name": "Dry Humidity",
+     "state_class": "measurement",
+     "unit_of_measurement": "%"
+    },
+    "state": "60.0"
+   },
+   "sensor.feeder_battery": {
+    "attributes": {
+     "device_class": "battery",
+     "friendly_name": "Feeder Battery",
+     "state_class": "measurement",
+     "unit_of_measurement": "%"
+    },
+    "state": "100.0"
+   },
+   "sensor.feeder_last_amount": {
+    "attributes": {
+     "friendly_name": "Feeder Last amount",
+     "state_class": "measurement",
+     "unit_of_measurement": ""
+    },
+    "state": "4.0"
+   },
+   "switch.dry_child_lock": {
+    "attributes": {
+     "friendly_name": "Dry Child lock",
+     "icon": "mdi:account-lock"
+    },
+    "state": "off"
+   },
+   "switch.plug_socket": {
+    "attributes": {
+     "device_class": "outlet",
+     "friendly_name": "Plug Socket"
+    },
+    "state": "off"
+   },
+   "switch.strip_child_lock": {
+    "attributes": {
+     "friendly_name": "Strip Child lock"
+    },
+    "state": "off"
+   },
+   "switch.strip_socket_1": {
+    "attributes": {
+     "device_class": "outlet",
+     "friendly_name": "Strip Socket 1"
+    },
+    "state": "on"
+   },
+   "switch.strip_socket_6": {
+    "attributes": {
+     "device_class": "outlet",
+     "friendly_name": "Strip Socket 6"
+    },
+    "state": "off"
+   },
+   "switch.strip_usb_6": {
+    "attributes": {
+     "friendly_name": "Strip USB 6"
+    },
+    "state": "on"
    }
   }
  },
@@ -491,6 +843,28 @@
     },
     "state": "cancel"
    },
+   "select.plug_power_on_behavior": {
+    "attributes": {
+     "friendly_name": "Plug Power-on behavior",
+     "options": [
+      "off",
+      "on",
+      "last"
+     ]
+    },
+    "state": "last"
+   },
+   "select.strip_indicator_light_mode": {
+    "attributes": {
+     "friendly_name": "Strip Indicator light mode",
+     "options": [
+      "relay",
+      "pos",
+      "none"
+     ]
+    },
+    "state": "relay"
+   },
    "sensor.dry_humidity": {
     "attributes": {
      "device_class": "humidity",
@@ -523,6 +897,39 @@
      "icon": "mdi:account-lock"
     },
     "state": "off"
+   },
+   "switch.plug_socket": {
+    "attributes": {
+     "device_class": "outlet",
+     "friendly_name": "Plug Socket"
+    },
+    "state": "off"
+   },
+   "switch.strip_child_lock": {
+    "attributes": {
+     "friendly_name": "Strip Child lock"
+    },
+    "state": "off"
+   },
+   "switch.strip_socket_1": {
+    "attributes": {
+     "device_class": "outlet",
+     "friendly_name": "Strip Socket 1"
+    },
+    "state": "on"
+   },
+   "switch.strip_socket_6": {
+    "attributes": {
+     "device_class": "outlet",
+     "friendly_name": "Strip Socket 6"
+    },
+    "state": "off"
+   },
+   "switch.strip_usb_6": {
+    "attributes": {
+     "friendly_name": "Strip USB 6"
+    },
+    "state": "on"
    }
   }
  },
@@ -620,6 +1027,28 @@
     },
     "state": "cancel"
    },
+   "select.plug_power_on_behavior": {
+    "attributes": {
+     "friendly_name": "Plug Power-on behavior",
+     "options": [
+      "off",
+      "on",
+      "last"
+     ]
+    },
+    "state": "last"
+   },
+   "select.strip_indicator_light_mode": {
+    "attributes": {
+     "friendly_name": "Strip Indicator light mode",
+     "options": [
+      "relay",
+      "pos",
+      "none"
+     ]
+    },
+    "state": "relay"
+   },
    "sensor.dry_humidity": {
     "attributes": {
      "device_class": "humidity",
@@ -652,6 +1081,39 @@
      "icon": "mdi:account-lock"
     },
     "state": "off"
+   },
+   "switch.plug_socket": {
+    "attributes": {
+     "device_class": "outlet",
+     "friendly_name": "Plug Socket"
+    },
+    "state": "off"
+   },
+   "switch.strip_child_lock": {
+    "attributes": {
+     "friendly_name": "Strip Child lock"
+    },
+    "state": "off"
+   },
+   "switch.strip_socket_1": {
+    "attributes": {
+     "device_class": "outlet",
+     "friendly_name": "Strip Socket 1"
+    },
+    "state": "on"
+   },
+   "switch.strip_socket_6": {
+    "attributes": {
+     "device_class": "outlet",
+     "friendly_name": "Strip Socket 6"
+    },
+    "state": "off"
+   },
+   "switch.strip_usb_6": {
+    "attributes": {
+     "friendly_name": "Strip USB 6"
+    },
+    "state": "on"
    }
   }
  }
