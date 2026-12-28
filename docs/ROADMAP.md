@@ -977,10 +977,10 @@ integration items below for users.
   config flow (host/port, Noise PSK, API password), sub-devices and areas,
   and the core entity platforms (`sensor`, `text_sensor`, `binary_sensor`,
   `switch`, `button`, `number`, `select`, `light`, `cover`, `fan`, `lock`, `event`,
-  `climate`), the actions a node defines, and the actions, events and states
+  `climate`, `media_player`), the actions a node defines, and the actions, events and states
   a node asks for, its log, and the reauth, reconfigure and options flows
   are done (`crates/ha-integrations/src/esphome/`); left: the remaining
-  entity platforms (`media_player`, `valve`, `update`,
+  entity platforms (`valve`, `update`,
   `alarm_control_panel`, `camera`, `date`/`time`/`datetime`, `text`),
   Bluetooth proxy, Assist voice satellite, zeroconf/DHCP discovery, and
   moving an entry to a replacement board of the same name

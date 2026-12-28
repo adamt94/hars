@@ -28,6 +28,7 @@ pub mod notify;
 pub mod num;
 pub mod number;
 pub mod onboarding;
+mod own_url;
 pub mod plugin;
 pub mod remote;
 pub mod scene;
@@ -465,6 +466,7 @@ pub fn start(
         running.extend(["met", "weather"]);
     }
     let components = components::Components::new(hass, lookup, profiles);
+    components.serve_at(endpoints.cast.local);
     let mut tasks = Vec::new();
     for entry in enabled(hue::DOMAIN).cloned().collect::<Vec<_>>() {
         let entry_id = field(&entry, "entry_id").unwrap_or_default();

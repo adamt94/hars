@@ -280,6 +280,7 @@ pub fn setup_entity(
             None,
             None,
         ),
+        EntityInfo::MediaPlayer(_) => (Some("speaker".to_owned()), None, None),
         EntityInfo::Select(_)
         | EntityInfo::Light(_)
         | EntityInfo::Fan(_)
@@ -311,6 +312,12 @@ pub fn setup_entity(
         patch.capabilities = Some(Some(Value::Object(capabilities)));
         patch.supported_features = Some(i64::from(spec.features));
         patch.translation_key = Some(Some("climate".to_owned()));
+    }
+
+    if let EntityInfo::MediaPlayer(s) = info {
+        let features = super::media_player::features(s, api_version);
+        patch.supported_features = Some(i64::from(features));
+        patch.capabilities = Some(Some(json!({})));
     }
 
     // Keep temperature unit options on unit-system change (`sensor.private`).

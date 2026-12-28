@@ -1,0 +1,1345 @@
+{
+ "current": {
+  "api_minor": 14,
+  "units": "metric",
+  "device_info": "120c737065616b65722d6e6f64651a1141413a42423a43433a44443a45453a30342208323032362e352e306a0c537065616b6572204e6f6465a2010908071205506174696f",
+  "entities": [
+   [
+    63,
+    "0a0f6b69746368656e5f737065616b657215813e00001a0f4b69746368656e20537065616b65722a0b6d64693a737065616b657240014a0e0a04666c61631080f702180228024a100a04666c61631080f702180120012802588daf69"
+   ],
+   [
+    63,
+    "0a056368696d6515823e00001a054368696d65500758c024"
+   ],
+   [
+    63,
+    "0a0673696c656e7415833e00001a0653696c656e74380158848420"
+   ]
+  ],
+  "states": [
+   [
+    64,
+    "0d813e000010011d3333333f"
+   ],
+   [
+    64,
+    "0d823e000010011d0000c07f2807"
+   ]
+  ],
+  "updates": [
+   [
+    64,
+    "0d813e000010051d3333b33e2001"
+   ],
+   [
+    64,
+    "0d823e000010031dcdcc4c3e2807"
+   ]
+  ],
+  "initial_states": {
+   "media_player.patio_chime": {
+    "state": "idle",
+    "attributes": {
+     "is_volume_muted": false,
+     "device_class": "speaker",
+     "friendly_name": "Patio Chime",
+     "supported_features": 4608
+    }
+   },
+   "media_player.speaker_node_kitchen_speaker": {
+    "state": "idle",
+    "attributes": {
+     "group_members": null,
+     "volume_level": 0.7,
+     "is_volume_muted": false,
+     "device_class": "speaker",
+     "icon": "mdi:speaker",
+     "friendly_name": "Speaker Node Kitchen Speaker",
+     "supported_features": 1726349
+    }
+   },
+   "media_player.speaker_node_silent": {
+    "state": "unknown",
+    "attributes": {
+     "group_members": null,
+     "device_class": "speaker",
+     "friendly_name": "Speaker Node Silent",
+     "supported_features": 524804
+    }
+   }
+  },
+  "registries": {
+   "devices": [
+    {
+     "name": "Patio",
+     "manufacturer": "espressif",
+     "model": "",
+     "sw_version": "2026.5.0",
+     "configuration_url": null,
+     "connections": [],
+     "identifiers": [
+      [
+       "esphome",
+       "AA:BB:CC:DD:EE:04_7"
+      ]
+     ],
+     "has_via_device": true,
+     "area_id": null
+    },
+    {
+     "name": "Speaker Node",
+     "manufacturer": "espressif",
+     "model": "",
+     "sw_version": "2026.5.0",
+     "configuration_url": null,
+     "connections": [
+      [
+       "mac",
+       "aa:bb:cc:dd:ee:04"
+      ]
+     ],
+     "identifiers": [],
+     "has_via_device": false,
+     "area_id": null
+    }
+   ],
+   "entities": [
+    {
+     "entity_id": "media_player.patio_chime",
+     "unique_id": "AA:BB:CC:DD:EE:04-media_player-chime@7",
+     "original_name": "Chime",
+     "original_icon": null,
+     "original_device_class": "speaker",
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "options": {},
+     "capabilities": {},
+     "supported_features": 4608,
+     "translation_key": null
+    },
+    {
+     "entity_id": "media_player.speaker_node_kitchen_speaker",
+     "unique_id": "AA:BB:CC:DD:EE:04-media_player-kitchen_speaker",
+     "original_name": "Kitchen Speaker",
+     "original_icon": "mdi:speaker",
+     "original_device_class": "speaker",
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "options": {},
+     "capabilities": {},
+     "supported_features": 1726349,
+     "translation_key": null
+    },
+    {
+     "entity_id": "media_player.speaker_node_silent",
+     "unique_id": "AA:BB:CC:DD:EE:04-media_player-silent",
+     "original_name": "Silent",
+     "original_icon": null,
+     "original_device_class": "speaker",
+     "entity_category": "config",
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "options": {},
+     "capabilities": {},
+     "supported_features": 524804,
+     "translation_key": null
+    }
+   ]
+  },
+  "after_updates": {
+   "media_player.patio_chime": {
+    "state": "paused",
+    "attributes": {
+     "volume_level": 0.2,
+     "is_volume_muted": false,
+     "device_class": "speaker",
+     "friendly_name": "Patio Chime",
+     "supported_features": 4608
+    }
+   },
+   "media_player.speaker_node_kitchen_speaker": {
+    "state": "off",
+    "attributes": {
+     "group_members": null,
+     "device_class": "speaker",
+     "icon": "mdi:speaker",
+     "friendly_name": "Speaker Node Kitchen Speaker",
+     "supported_features": 1726349
+    }
+   },
+   "media_player.speaker_node_silent": {
+    "state": "unknown",
+    "attributes": {
+     "group_members": null,
+     "device_class": "speaker",
+     "friendly_name": "Speaker Node Silent",
+     "supported_features": 524804
+    }
+   }
+  },
+  "service_calls": [
+   {
+    "call": {
+     "domain": "media_player",
+     "service": "turn_on",
+     "data": {
+      "entity_id": "media_player.speaker_node_kitchen_speaker"
+     }
+    },
+    "commands": [
+     {
+      "type": "MediaPlayerCommandRequest",
+      "msg_id": 65,
+      "fields": {
+       "key": 16001,
+       "has_command": true,
+       "command": "MEDIA_PLAYER_COMMAND_TURN_ON"
+      },
+      "payload": "0d813e00001001180c",
+      "reply": "0d813e000010061d3333b33e2001"
+     }
+    ],
+    "entity_state": {
+     "state": "on",
+     "attributes": {
+      "group_members": null,
+      "volume_level": 0.35,
+      "is_volume_muted": true,
+      "device_class": "speaker",
+      "icon": "mdi:speaker",
+      "friendly_name": "Speaker Node Kitchen Speaker",
+      "supported_features": 1726349
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "media_player",
+     "service": "play_media",
+     "data": {
+      "entity_id": "media_player.speaker_node_kitchen_speaker",
+      "media_content_type": "music",
+      "media_content_id": "http://192.0.2.9/a%20song.mp3?x=1",
+      "extra": {
+       "bypass_proxy": true
+      }
+     }
+    },
+    "commands": [
+     {
+      "type": "MediaPlayerCommandRequest",
+      "msg_id": 65,
+      "fields": {
+       "key": 16001,
+       "has_media_url": true,
+       "media_url": "http://192.0.2.9/a%20song.mp3?x=1"
+      },
+      "payload": "0d813e000030013a21687474703a2f2f3139322e302e322e392f61253230736f6e672e6d70333f783d31",
+      "reply": "0d813e000010021d3333b33e2001"
+     }
+    ],
+    "entity_state": {
+     "state": "playing",
+     "attributes": {
+      "group_members": null,
+      "volume_level": 0.35,
+      "is_volume_muted": true,
+      "device_class": "speaker",
+      "icon": "mdi:speaker",
+      "friendly_name": "Speaker Node Kitchen Speaker",
+      "supported_features": 1726349
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "media_player",
+     "service": "media_play_pause",
+     "data": {
+      "entity_id": "media_player.speaker_node_kitchen_speaker"
+     }
+    },
+    "commands": [
+     {
+      "type": "MediaPlayerCommandRequest",
+      "msg_id": 65,
+      "fields": {
+       "key": 16001,
+       "has_command": true,
+       "command": "MEDIA_PLAYER_COMMAND_PAUSE"
+      },
+      "payload": "0d813e000010011801",
+      "reply": "0d813e000010031d3333b33e2001"
+     }
+    ],
+    "entity_state": {
+     "state": "paused",
+     "attributes": {
+      "group_members": null,
+      "volume_level": 0.35,
+      "is_volume_muted": true,
+      "device_class": "speaker",
+      "icon": "mdi:speaker",
+      "friendly_name": "Speaker Node Kitchen Speaker",
+      "supported_features": 1726349
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "media_player",
+     "service": "media_play_pause",
+     "data": {
+      "entity_id": "media_player.speaker_node_kitchen_speaker"
+     }
+    },
+    "commands": [
+     {
+      "type": "MediaPlayerCommandRequest",
+      "msg_id": 65,
+      "fields": {
+       "key": 16001,
+       "has_command": true
+      },
+      "payload": "0d813e00001001",
+      "reply": "0d813e000010021d3333b33e2001"
+     }
+    ],
+    "entity_state": {
+     "state": "playing",
+     "attributes": {
+      "group_members": null,
+      "volume_level": 0.35,
+      "is_volume_muted": true,
+      "device_class": "speaker",
+      "icon": "mdi:speaker",
+      "friendly_name": "Speaker Node Kitchen Speaker",
+      "supported_features": 1726349
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "media_player",
+     "service": "media_pause",
+     "data": {
+      "entity_id": "media_player.speaker_node_kitchen_speaker"
+     }
+    },
+    "commands": [
+     {
+      "type": "MediaPlayerCommandRequest",
+      "msg_id": 65,
+      "fields": {
+       "key": 16001,
+       "has_command": true,
+       "command": "MEDIA_PLAYER_COMMAND_PAUSE"
+      },
+      "payload": "0d813e000010011801",
+      "reply": "0d813e000010031d3333b33e2001"
+     }
+    ],
+    "entity_state": {
+     "state": "paused",
+     "attributes": {
+      "group_members": null,
+      "volume_level": 0.35,
+      "is_volume_muted": true,
+      "device_class": "speaker",
+      "icon": "mdi:speaker",
+      "friendly_name": "Speaker Node Kitchen Speaker",
+      "supported_features": 1726349
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "media_player",
+     "service": "media_play",
+     "data": {
+      "entity_id": "media_player.speaker_node_kitchen_speaker"
+     }
+    },
+    "commands": [
+     {
+      "type": "MediaPlayerCommandRequest",
+      "msg_id": 65,
+      "fields": {
+       "key": 16001,
+       "has_command": true
+      },
+      "payload": "0d813e00001001",
+      "reply": "0d813e000010021d3333b33e2001"
+     }
+    ],
+    "entity_state": {
+     "state": "playing",
+     "attributes": {
+      "group_members": null,
+      "volume_level": 0.35,
+      "is_volume_muted": true,
+      "device_class": "speaker",
+      "icon": "mdi:speaker",
+      "friendly_name": "Speaker Node Kitchen Speaker",
+      "supported_features": 1726349
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "media_player",
+     "service": "media_stop",
+     "data": {
+      "entity_id": "media_player.speaker_node_kitchen_speaker"
+     }
+    },
+    "commands": [
+     {
+      "type": "MediaPlayerCommandRequest",
+      "msg_id": 65,
+      "fields": {
+       "key": 16001,
+       "has_command": true,
+       "command": "MEDIA_PLAYER_COMMAND_STOP"
+      },
+      "payload": "0d813e000010011802",
+      "reply": "0d813e000010011d3333b33e2001"
+     }
+    ],
+    "entity_state": {
+     "state": "idle",
+     "attributes": {
+      "group_members": null,
+      "volume_level": 0.35,
+      "is_volume_muted": true,
+      "device_class": "speaker",
+      "icon": "mdi:speaker",
+      "friendly_name": "Speaker Node Kitchen Speaker",
+      "supported_features": 1726349
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "media_player",
+     "service": "volume_set",
+     "data": {
+      "entity_id": "media_player.speaker_node_kitchen_speaker",
+      "volume_level": 0.33
+     }
+    },
+    "commands": [
+     {
+      "type": "MediaPlayerCommandRequest",
+      "msg_id": 65,
+      "fields": {
+       "key": 16001,
+       "has_volume": true,
+       "volume": 0.33
+      },
+      "payload": "0d813e000020012dc3f5a83e",
+      "reply": "0d813e000010011dc3f5a83e2001"
+     }
+    ],
+    "entity_state": {
+     "state": "idle",
+     "attributes": {
+      "group_members": null,
+      "volume_level": 0.33,
+      "is_volume_muted": true,
+      "device_class": "speaker",
+      "icon": "mdi:speaker",
+      "friendly_name": "Speaker Node Kitchen Speaker",
+      "supported_features": 1726349
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "media_player",
+     "service": "volume_set",
+     "data": {
+      "entity_id": "media_player.speaker_node_kitchen_speaker",
+      "volume_level": 0
+     }
+    },
+    "commands": [
+     {
+      "type": "MediaPlayerCommandRequest",
+      "msg_id": 65,
+      "fields": {
+       "key": 16001,
+       "has_volume": true
+      },
+      "payload": "0d813e00002001",
+      "reply": "0d813e000010012001"
+     }
+    ],
+    "entity_state": {
+     "state": "idle",
+     "attributes": {
+      "group_members": null,
+      "volume_level": 0.0,
+      "is_volume_muted": true,
+      "device_class": "speaker",
+      "icon": "mdi:speaker",
+      "friendly_name": "Speaker Node Kitchen Speaker",
+      "supported_features": 1726349
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "media_player",
+     "service": "volume_up",
+     "data": {
+      "entity_id": "media_player.speaker_node_kitchen_speaker"
+     }
+    },
+    "commands": [
+     {
+      "type": "MediaPlayerCommandRequest",
+      "msg_id": 65,
+      "fields": {
+       "key": 16001,
+       "has_volume": true,
+       "volume": 0.1
+      },
+      "payload": "0d813e000020012dcdcccc3d",
+      "reply": "0d813e000010011dcdcccc3d2001"
+     }
+    ],
+    "entity_state": {
+     "state": "idle",
+     "attributes": {
+      "group_members": null,
+      "volume_level": 0.1,
+      "is_volume_muted": true,
+      "device_class": "speaker",
+      "icon": "mdi:speaker",
+      "friendly_name": "Speaker Node Kitchen Speaker",
+      "supported_features": 1726349
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "media_player",
+     "service": "volume_down",
+     "data": {
+      "entity_id": "media_player.speaker_node_kitchen_speaker"
+     }
+    },
+    "commands": [
+     {
+      "type": "MediaPlayerCommandRequest",
+      "msg_id": 65,
+      "fields": {
+       "key": 16001,
+       "has_volume": true
+      },
+      "payload": "0d813e00002001",
+      "reply": "0d813e000010012001"
+     }
+    ],
+    "entity_state": {
+     "state": "idle",
+     "attributes": {
+      "group_members": null,
+      "volume_level": 0.0,
+      "is_volume_muted": true,
+      "device_class": "speaker",
+      "icon": "mdi:speaker",
+      "friendly_name": "Speaker Node Kitchen Speaker",
+      "supported_features": 1726349
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "media_player",
+     "service": "volume_mute",
+     "data": {
+      "entity_id": "media_player.speaker_node_kitchen_speaker",
+      "is_volume_muted": true
+     }
+    },
+    "commands": [
+     {
+      "type": "MediaPlayerCommandRequest",
+      "msg_id": 65,
+      "fields": {
+       "key": 16001,
+       "has_command": true,
+       "command": "MEDIA_PLAYER_COMMAND_MUTE"
+      },
+      "payload": "0d813e000010011803",
+      "reply": "0d813e000010012001"
+     }
+    ],
+    "entity_state": {
+     "state": "idle",
+     "attributes": {
+      "group_members": null,
+      "volume_level": 0.0,
+      "is_volume_muted": true,
+      "device_class": "speaker",
+      "icon": "mdi:speaker",
+      "friendly_name": "Speaker Node Kitchen Speaker",
+      "supported_features": 1726349
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "media_player",
+     "service": "volume_mute",
+     "data": {
+      "entity_id": "media_player.speaker_node_kitchen_speaker",
+      "is_volume_muted": false
+     }
+    },
+    "commands": [
+     {
+      "type": "MediaPlayerCommandRequest",
+      "msg_id": 65,
+      "fields": {
+       "key": 16001,
+       "has_command": true,
+       "command": "MEDIA_PLAYER_COMMAND_UNMUTE"
+      },
+      "payload": "0d813e000010011804",
+      "reply": "0d813e00001001"
+     }
+    ],
+    "entity_state": {
+     "state": "idle",
+     "attributes": {
+      "group_members": null,
+      "volume_level": 0.0,
+      "is_volume_muted": false,
+      "device_class": "speaker",
+      "icon": "mdi:speaker",
+      "friendly_name": "Speaker Node Kitchen Speaker",
+      "supported_features": 1726349
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "media_player",
+     "service": "play_media",
+     "data": {
+      "entity_id": "media_player.speaker_node_kitchen_speaker",
+      "media_content_type": "music",
+      "media_content_id": "http://192.0.2.9/a%20song.mp3?x=1",
+      "extra": {
+       "bypass_proxy": true
+      },
+      "announce": true
+     }
+    },
+    "commands": [
+     {
+      "type": "MediaPlayerCommandRequest",
+      "msg_id": 65,
+      "fields": {
+       "key": 16001,
+       "has_media_url": true,
+       "media_url": "http://192.0.2.9/a%20song.mp3?x=1",
+       "has_announcement": true,
+       "announcement": true
+      },
+      "payload": "0d813e000030013a21687474703a2f2f3139322e302e322e392f61253230736f6e672e6d70333f783d3140014801",
+      "reply": "0d813e00001002"
+     }
+    ],
+    "entity_state": {
+     "state": "playing",
+     "attributes": {
+      "group_members": null,
+      "volume_level": 0.0,
+      "is_volume_muted": false,
+      "device_class": "speaker",
+      "icon": "mdi:speaker",
+      "friendly_name": "Speaker Node Kitchen Speaker",
+      "supported_features": 1726349
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "media_player",
+     "service": "play_media",
+     "data": {
+      "entity_id": "media_player.speaker_node_kitchen_speaker",
+      "media_content_type": "music",
+      "media_content_id": "http://192.0.2.9/a%20song.mp3?x=1",
+      "extra": {
+       "bypass_proxy": true
+      },
+      "announce": false
+     }
+    },
+    "commands": [
+     {
+      "type": "MediaPlayerCommandRequest",
+      "msg_id": 65,
+      "fields": {
+       "key": 16001,
+       "has_media_url": true,
+       "media_url": "http://192.0.2.9/a%20song.mp3?x=1",
+       "has_announcement": true
+      },
+      "payload": "0d813e000030013a21687474703a2f2f3139322e302e322e392f61253230736f6e672e6d70333f783d314001",
+      "reply": "0d813e00001002"
+     }
+    ],
+    "entity_state": {
+     "state": "playing",
+     "attributes": {
+      "group_members": null,
+      "volume_level": 0.0,
+      "is_volume_muted": false,
+      "device_class": "speaker",
+      "icon": "mdi:speaker",
+      "friendly_name": "Speaker Node Kitchen Speaker",
+      "supported_features": 1726349
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "media_player",
+     "service": "toggle",
+     "data": {
+      "entity_id": "media_player.speaker_node_kitchen_speaker"
+     }
+    },
+    "commands": [
+     {
+      "type": "MediaPlayerCommandRequest",
+      "msg_id": 65,
+      "fields": {
+       "key": 16001,
+       "has_command": true,
+       "command": "MEDIA_PLAYER_COMMAND_TURN_OFF"
+      },
+      "payload": "0d813e00001001180d",
+      "reply": "0d813e00001005"
+     }
+    ],
+    "entity_state": {
+     "state": "off",
+     "attributes": {
+      "group_members": null,
+      "device_class": "speaker",
+      "icon": "mdi:speaker",
+      "friendly_name": "Speaker Node Kitchen Speaker",
+      "supported_features": 1726349
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "media_player",
+     "service": "toggle",
+     "data": {
+      "entity_id": "media_player.speaker_node_kitchen_speaker"
+     }
+    },
+    "commands": [
+     {
+      "type": "MediaPlayerCommandRequest",
+      "msg_id": 65,
+      "fields": {
+       "key": 16001,
+       "has_command": true,
+       "command": "MEDIA_PLAYER_COMMAND_TURN_ON"
+      },
+      "payload": "0d813e00001001180c",
+      "reply": "0d813e00001006"
+     }
+    ],
+    "entity_state": {
+     "state": "on",
+     "attributes": {
+      "group_members": null,
+      "volume_level": 0.0,
+      "is_volume_muted": false,
+      "device_class": "speaker",
+      "icon": "mdi:speaker",
+      "friendly_name": "Speaker Node Kitchen Speaker",
+      "supported_features": 1726349
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "media_player",
+     "service": "turn_off",
+     "data": {
+      "entity_id": "media_player.speaker_node_kitchen_speaker"
+     }
+    },
+    "commands": [
+     {
+      "type": "MediaPlayerCommandRequest",
+      "msg_id": 65,
+      "fields": {
+       "key": 16001,
+       "has_command": true,
+       "command": "MEDIA_PLAYER_COMMAND_TURN_OFF"
+      },
+      "payload": "0d813e00001001180d",
+      "reply": "0d813e00001005"
+     }
+    ],
+    "entity_state": {
+     "state": "off",
+     "attributes": {
+      "group_members": null,
+      "device_class": "speaker",
+      "icon": "mdi:speaker",
+      "friendly_name": "Speaker Node Kitchen Speaker",
+      "supported_features": 1726349
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "media_player",
+     "service": "media_next_track",
+     "data": {
+      "entity_id": "media_player.speaker_node_kitchen_speaker"
+     }
+    },
+    "error": {
+     "translation_domain": "homeassistant",
+     "translation_key": "service_not_supported",
+     "translation_placeholders": {
+      "domain": "media_player",
+      "service": "media_next_track",
+      "entity_id": "media_player.speaker_node_kitchen_speaker"
+     },
+     "message": "Entity media_player.speaker_node_kitchen_speaker does not support action media_player.media_next_track"
+    },
+    "commands": [],
+    "entity_state": {
+     "state": "off",
+     "attributes": {
+      "group_members": null,
+      "device_class": "speaker",
+      "icon": "mdi:speaker",
+      "friendly_name": "Speaker Node Kitchen Speaker",
+      "supported_features": 1726349
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "media_player",
+     "service": "play_media",
+     "data": {
+      "entity_id": "media_player.patio_chime",
+      "media_content_type": "music",
+      "media_content_id": "http://192.0.2.9/a%20song.mp3?x=1"
+     }
+    },
+    "commands": [
+     {
+      "type": "MediaPlayerCommandRequest",
+      "msg_id": 65,
+      "fields": {
+       "key": 16002,
+       "has_media_url": true,
+       "media_url": "http://192.0.2.9/a%20song.mp3?x=1",
+       "device_id": 7
+      },
+      "payload": "0d823e000030013a21687474703a2f2f3139322e302e322e392f61253230736f6e672e6d70333f783d315007",
+      "reply": "0d823e000010021dcdcc4c3e2807"
+     }
+    ],
+    "entity_state": {
+     "state": "playing",
+     "attributes": {
+      "volume_level": 0.2,
+      "is_volume_muted": false,
+      "device_class": "speaker",
+      "friendly_name": "Patio Chime",
+      "supported_features": 4608
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "media_player",
+     "service": "play_media",
+     "data": {
+      "entity_id": "media_player.patio_chime",
+      "media_content_type": "music",
+      "media_content_id": "/local/ding.mp3"
+     }
+    },
+    "commands": [
+     {
+      "type": "MediaPlayerCommandRequest",
+      "msg_id": 65,
+      "fields": {
+       "key": 16002,
+       "has_media_url": true,
+       "media_url": "http://192.0.2.5:8123/local/ding.mp3",
+       "device_id": 7
+      },
+      "payload": "0d823e000030013a24687474703a2f2f3139322e302e322e353a383132332f6c6f63616c2f64696e672e6d70335007",
+      "reply": "0d823e000010021dcdcc4c3e2807"
+     }
+    ],
+    "entity_state": {
+     "state": "playing",
+     "attributes": {
+      "volume_level": 0.2,
+      "is_volume_muted": false,
+      "device_class": "speaker",
+      "friendly_name": "Patio Chime",
+      "supported_features": 4608
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "media_player",
+     "service": "play_media",
+     "data": {
+      "entity_id": "media_player.patio_chime",
+      "media_content_type": "music",
+      "media_content_id": "beep:d=4,o=5,b=100:16e6"
+     }
+    },
+    "commands": [
+     {
+      "type": "MediaPlayerCommandRequest",
+      "msg_id": 65,
+      "fields": {
+       "key": 16002,
+       "has_media_url": true,
+       "media_url": "beep:d=4,o=5,b=100:16e6",
+       "device_id": 7
+      },
+      "payload": "0d823e000030013a17626565703a643d342c6f3d352c623d3130303a313665365007",
+      "reply": "0d823e000010021dcdcc4c3e2807"
+     }
+    ],
+    "entity_state": {
+     "state": "playing",
+     "attributes": {
+      "volume_level": 0.2,
+      "is_volume_muted": false,
+      "device_class": "speaker",
+      "friendly_name": "Patio Chime",
+      "supported_features": 4608
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "media_player",
+     "service": "media_pause",
+     "data": {
+      "entity_id": "media_player.patio_chime"
+     }
+    },
+    "error": {
+     "translation_domain": "homeassistant",
+     "translation_key": "service_not_supported",
+     "translation_placeholders": {
+      "domain": "media_player",
+      "service": "media_pause",
+      "entity_id": "media_player.patio_chime"
+     },
+     "message": "Entity media_player.patio_chime does not support action media_player.media_pause"
+    },
+    "commands": [],
+    "entity_state": {
+     "state": "playing",
+     "attributes": {
+      "volume_level": 0.2,
+      "is_volume_muted": false,
+      "device_class": "speaker",
+      "friendly_name": "Patio Chime",
+      "supported_features": 4608
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "media_player",
+     "service": "volume_set",
+     "data": {
+      "entity_id": "media_player.speaker_node_silent",
+      "volume_level": 0.5
+     }
+    },
+    "commands": [
+     {
+      "type": "MediaPlayerCommandRequest",
+      "msg_id": 65,
+      "fields": {
+       "key": 16003,
+       "has_volume": true,
+       "volume": 0.5
+      },
+      "payload": "0d833e000020012d0000003f",
+      "reply": "0d833e000010011d0000003f"
+     }
+    ],
+    "entity_state": {
+     "state": "idle",
+     "attributes": {
+      "group_members": null,
+      "volume_level": 0.5,
+      "is_volume_muted": false,
+      "device_class": "speaker",
+      "friendly_name": "Speaker Node Silent",
+      "supported_features": 524804
+     }
+    }
+   }
+  ],
+  "after_disconnect": {
+   "media_player.patio_chime": {
+    "state": "unavailable",
+    "attributes": {
+     "device_class": "speaker",
+     "friendly_name": "Patio Chime",
+     "supported_features": 4608
+    }
+   },
+   "media_player.speaker_node_kitchen_speaker": {
+    "state": "unavailable",
+    "attributes": {
+     "device_class": "speaker",
+     "icon": "mdi:speaker",
+     "friendly_name": "Speaker Node Kitchen Speaker",
+     "supported_features": 1726349
+    }
+   },
+   "media_player.speaker_node_silent": {
+    "state": "unavailable",
+    "attributes": {
+     "device_class": "speaker",
+     "friendly_name": "Speaker Node Silent",
+     "supported_features": 524804
+    }
+   }
+  },
+  "after_reconnect": {
+   "media_player.patio_chime": {
+    "state": "idle",
+    "attributes": {
+     "is_volume_muted": false,
+     "device_class": "speaker",
+     "friendly_name": "Patio Chime",
+     "supported_features": 4608
+    }
+   },
+   "media_player.speaker_node_kitchen_speaker": {
+    "state": "idle",
+    "attributes": {
+     "group_members": null,
+     "volume_level": 0.7,
+     "is_volume_muted": false,
+     "device_class": "speaker",
+     "icon": "mdi:speaker",
+     "friendly_name": "Speaker Node Kitchen Speaker",
+     "supported_features": 1726349
+    }
+   },
+   "media_player.speaker_node_silent": {
+    "state": "unavailable",
+    "attributes": {
+     "device_class": "speaker",
+     "friendly_name": "Speaker Node Silent",
+     "supported_features": 524804
+    }
+   }
+  }
+ },
+ "legacy_api": {
+  "api_minor": 10,
+  "units": "metric",
+  "device_info": "120b6f6c642d737065616b65721a1141413a42423a43433a44443a45453a30352208323032352e362e306a0b4f6c6420537065616b6572",
+  "entities": [
+   [
+    63,
+    "0a0770617573696e6715694200001a0750617573696e674001"
+   ],
+   [
+    63,
+    "0a05706c61696e156a4200001a05506c61696e"
+   ]
+  ],
+  "states": [
+   [
+    64,
+    "0d6942000010021d6666e63e2001"
+   ],
+   [
+    64,
+    "0d6a42000010011d0000803f"
+   ]
+  ],
+  "updates": [],
+  "initial_states": {
+   "media_player.old_speaker_pausing": {
+    "state": "playing",
+    "attributes": {
+     "volume_level": 0.45,
+     "is_volume_muted": true,
+     "device_class": "speaker",
+     "friendly_name": "Old Speaker Pausing",
+     "supported_features": 1200653
+    }
+   },
+   "media_player.old_speaker_plain": {
+    "state": "idle",
+    "attributes": {
+     "volume_level": 1.0,
+     "is_volume_muted": false,
+     "device_class": "speaker",
+     "friendly_name": "Old Speaker Plain",
+     "supported_features": 1184268
+    }
+   }
+  },
+  "registries": {
+   "devices": [
+    {
+     "name": "Old Speaker",
+     "manufacturer": "espressif",
+     "model": "",
+     "sw_version": "2025.6.0",
+     "configuration_url": null,
+     "connections": [
+      [
+       "mac",
+       "aa:bb:cc:dd:ee:05"
+      ]
+     ],
+     "identifiers": [],
+     "has_via_device": false,
+     "area_id": null
+    }
+   ],
+   "entities": [
+    {
+     "entity_id": "media_player.old_speaker_pausing",
+     "unique_id": "AA:BB:CC:DD:EE:05-media_player-pausing",
+     "original_name": "Pausing",
+     "original_icon": null,
+     "original_device_class": "speaker",
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "options": {},
+     "capabilities": {},
+     "supported_features": 1200653,
+     "translation_key": null
+    },
+    {
+     "entity_id": "media_player.old_speaker_plain",
+     "unique_id": "AA:BB:CC:DD:EE:05-media_player-plain",
+     "original_name": "Plain",
+     "original_icon": null,
+     "original_device_class": "speaker",
+     "entity_category": null,
+     "unit_of_measurement": null,
+     "disabled_by": null,
+     "has_entity_name": true,
+     "options": {},
+     "capabilities": {},
+     "supported_features": 1184268,
+     "translation_key": null
+    }
+   ]
+  },
+  "service_calls": [
+   {
+    "call": {
+     "domain": "media_player",
+     "service": "media_play_pause",
+     "data": {
+      "entity_id": "media_player.old_speaker_pausing"
+     }
+    },
+    "commands": [
+     {
+      "type": "MediaPlayerCommandRequest",
+      "msg_id": 65,
+      "fields": {
+       "key": 17001,
+       "has_command": true,
+       "command": "MEDIA_PLAYER_COMMAND_PAUSE"
+      },
+      "payload": "0d6942000010011801",
+      "reply": "0d694200001003"
+     }
+    ],
+    "entity_state": {
+     "state": "paused",
+     "attributes": {
+      "volume_level": 0.0,
+      "is_volume_muted": false,
+      "device_class": "speaker",
+      "friendly_name": "Old Speaker Pausing",
+      "supported_features": 1200653
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "media_player",
+     "service": "play_media",
+     "data": {
+      "entity_id": "media_player.old_speaker_pausing",
+      "media_content_type": "music",
+      "media_content_id": "http://192.0.2.9/a%20song.mp3?x=1",
+      "announce": true
+     }
+    },
+    "commands": [
+     {
+      "type": "MediaPlayerCommandRequest",
+      "msg_id": 65,
+      "fields": {
+       "key": 17001,
+       "has_media_url": true,
+       "media_url": "http://192.0.2.9/a%20song.mp3?x=1",
+       "has_announcement": true,
+       "announcement": true
+      },
+      "payload": "0d6942000030013a21687474703a2f2f3139322e302e322e392f61253230736f6e672e6d70333f783d3140014801",
+      "reply": "0d694200001002"
+     }
+    ],
+    "entity_state": {
+     "state": "playing",
+     "attributes": {
+      "volume_level": 0.0,
+      "is_volume_muted": false,
+      "device_class": "speaker",
+      "friendly_name": "Old Speaker Pausing",
+      "supported_features": 1200653
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "media_player",
+     "service": "media_pause",
+     "data": {
+      "entity_id": "media_player.old_speaker_plain"
+     }
+    },
+    "error": {
+     "translation_domain": "homeassistant",
+     "translation_key": "service_not_supported",
+     "translation_placeholders": {
+      "domain": "media_player",
+      "service": "media_pause",
+      "entity_id": "media_player.old_speaker_plain"
+     },
+     "message": "Entity media_player.old_speaker_plain does not support action media_player.media_pause"
+    },
+    "commands": [],
+    "entity_state": {
+     "state": "idle",
+     "attributes": {
+      "volume_level": 1.0,
+      "is_volume_muted": false,
+      "device_class": "speaker",
+      "friendly_name": "Old Speaker Plain",
+      "supported_features": 1184268
+     }
+    }
+   },
+   {
+    "call": {
+     "domain": "media_player",
+     "service": "turn_off",
+     "data": {
+      "entity_id": "media_player.old_speaker_plain"
+     }
+    },
+    "error": {
+     "translation_domain": "homeassistant",
+     "translation_key": "service_not_supported",
+     "translation_placeholders": {
+      "domain": "media_player",
+      "service": "turn_off",
+      "entity_id": "media_player.old_speaker_plain"
+     },
+     "message": "Entity media_player.old_speaker_plain does not support action media_player.turn_off"
+    },
+    "commands": [],
+    "entity_state": {
+     "state": "idle",
+     "attributes": {
+      "volume_level": 1.0,
+      "is_volume_muted": false,
+      "device_class": "speaker",
+      "friendly_name": "Old Speaker Plain",
+      "supported_features": 1184268
+     }
+    }
+   }
+  ],
+  "after_disconnect": {
+   "media_player.old_speaker_pausing": {
+    "state": "unavailable",
+    "attributes": {
+     "device_class": "speaker",
+     "friendly_name": "Old Speaker Pausing",
+     "supported_features": 1200653
+    }
+   },
+   "media_player.old_speaker_plain": {
+    "state": "unavailable",
+    "attributes": {
+     "device_class": "speaker",
+     "friendly_name": "Old Speaker Plain",
+     "supported_features": 1184268
+    }
+   }
+  },
+  "after_reconnect": {
+   "media_player.old_speaker_pausing": {
+    "state": "playing",
+    "attributes": {
+     "volume_level": 0.45,
+     "is_volume_muted": true,
+     "device_class": "speaker",
+     "friendly_name": "Old Speaker Pausing",
+     "supported_features": 1200653
+    }
+   },
+   "media_player.old_speaker_plain": {
+    "state": "idle",
+    "attributes": {
+     "volume_level": 1.0,
+     "is_volume_muted": false,
+     "device_class": "speaker",
+     "friendly_name": "Old Speaker Plain",
+     "supported_features": 1184268
+    }
+   }
+  }
+ }
+}

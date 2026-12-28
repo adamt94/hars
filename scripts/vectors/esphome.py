@@ -17,6 +17,7 @@ disconnect/reconnect, and config flow, as Home Assistant 2026.6.1 runs them.
 Writes:
 - crates/ha-integrations/src/esphome/vectors/device.json
 - crates/ha-integrations/src/esphome/vectors/climate.json
+- crates/ha-integrations/src/esphome/vectors/media_player.json
 - crates/ha-integrations/src/esphome/vectors/actions.json
 - crates/ha-integrations/src/esphome/vectors/config_flow.json
 - crates/ha-integrations/src/esphome/vectors/entry_flows.json
@@ -121,6 +122,7 @@ class FakeESPHomeDevice:
     ):
         self.api_minor = api_minor
         self.climate_states: dict = {}
+        self.media_player_states: dict = {}
         # `ExecuteServiceResponse` fields by service key; no reply without one.
         self.action_replies: dict[int, dict] = {}
         # Every packet of these types the client sends, as `[id, hex]`.
@@ -359,7 +361,7 @@ class FakeESPHomeDevice:
                 self._write_msg(
                     writer, nc, api_pb2.ExecuteServiceResponse(call_id=msg.call_id, **reply)
                 )
-        elif mid in (30, 31, 32, 33, 48, 51, 54, 60, 62):  # Commands
+        elif mid in (30, 31, 32, 33, 48, 51, 54, 60, 62, 65):  # Commands
             self.received_commands.append(
                 {
                     "type": cls.__name__,
@@ -368,8 +370,9 @@ class FakeESPHomeDevice:
                 }
             )
             # Echo back updated state as a real ESPHome device does
-            if mid == 48:  # ClimateCommandRequest
-                reply = self._apply_climate(msg)
+            if mid in (48, 65):  # ClimateCommandRequest, MediaPlayerCommandRequest
+                apply = self._apply_climate if mid == 48 else self._apply_media_player
+                reply = apply(msg)
                 # The exact bytes, for the test to compare and to replay.
                 self.received_commands[-1]["payload"] = payload.hex()
                 self.received_commands[-1]["reply"] = reply.SerializeToString().hex()
@@ -503,6 +506,29 @@ def _apply_climate(self, msg):
 
 
 FakeESPHomeDevice._apply_climate = _apply_climate
+
+
+def _apply_media_player(self, msg):
+    """The state a media player reports after a command."""
+    key = (msg.key, msg.device_id)
+    state = api_pb2.MediaPlayerStateResponse(key=msg.key, device_id=msg.device_id, state=1)
+    if key in self.media_player_states:
+        state.CopyFrom(self.media_player_states[key])
+    if msg.has_command:
+        # PLAY, PAUSE, STOP, TURN_ON, TURN_OFF
+        state.state = {0: 2, 1: 3, 2: 1, 12: 6, 13: 5}.get(msg.command, state.state)
+        state.muted = {3: True, 4: False}.get(msg.command, state.muted)
+    if msg.has_volume:
+        state.volume = msg.volume
+    if msg.has_media_url:
+        # PLAYING, for an announcement too, as the firmware reports it: HA
+        # raises for ANNOUNCING.
+        state.state = 2
+    self.media_player_states[key] = state
+    return state
+
+
+FakeESPHomeDevice._apply_media_player = _apply_media_player
 
 
 def climate_fixture():
@@ -952,7 +978,7 @@ def snapshot_registries(hass, entry_id: str) -> dict:
                         "supported_features": e.supported_features,
                         "translation_key": e.translation_key,
                     }
-                    if e.domain == "climate"
+                    if e.domain in ("climate", "media_player")
                     else {}
                 ),
             }
@@ -1469,9 +1495,10 @@ def wire(msg) -> list:
 
 async def call_and_record(hass, fake, service: str, data: dict) -> dict:
     fake.received_commands.clear()
-    out = {"call": {"domain": "climate", "service": service, "data": data}}
+    domain = data["entity_id"].split(".")[0]
+    out = {"call": {"domain": domain, "service": service, "data": data}}
     try:
-        await hass.services.async_call("climate", service, data, blocking=True)
+        await hass.services.async_call(domain, service, data, blocking=True)
     except Exception as err:  # noqa: BLE001
         out["error"] = {
             "translation_domain": getattr(err, "translation_domain", None),
@@ -1487,7 +1514,7 @@ async def call_and_record(hass, fake, service: str, data: dict) -> dict:
     return out
 
 
-async def run_climate_scenario(
+async def run_entity_scenario(
     fixture, *, api_minor: int, units: str, updates: list, calls: list
 ) -> dict:
     from homeassistant.config_entries import ConfigEntry
@@ -1505,6 +1532,7 @@ async def run_climate_scenario(
         with tempfile.TemporaryDirectory() as tmp:
             hass = await boot_hass(tmp)
             try:
+                hass.config.internal_url = "http://192.0.2.5:8123"
                 hass.config.units = (
                     US_CUSTOMARY_SYSTEM if units == "us_customary" else METRIC_SYSTEM
                 )
@@ -1544,6 +1572,7 @@ async def run_climate_scenario(
                     for msg in updates:
                         fake.push_message(msg)
                         fake.climate_states[(msg.key, msg.device_id)] = msg
+                        fake.media_player_states[(msg.key, msg.device_id)] = msg
                     await fake.flush()
                     await asyncio.sleep(0.2)
                     await hass.async_block_till_done()
@@ -1660,19 +1689,166 @@ async def run_climate_scenarios() -> dict:
         ("turn_on", {"entity_id": legacy}),
     ]
     return {
-        "metric": await run_climate_scenario(
+        "metric": await run_entity_scenario(
             climate_fixture, api_minor=14, units="metric", updates=updates, calls=calls
         ),
-        "us_customary": await run_climate_scenario(
+        "us_customary": await run_entity_scenario(
             climate_fixture,
             api_minor=14,
             units="us_customary",
             updates=[],
             calls=us_calls,
         ),
-        "legacy_api": await run_climate_scenario(
+        "legacy_api": await run_entity_scenario(
             legacy_climate_fixture,
             api_minor=4,
+            units="metric",
+            updates=[],
+            calls=legacy_calls,
+        ),
+    }
+
+
+def media_player_fixture():
+    device_info = api_pb2.DeviceInfoResponse(
+        name="speaker-node",
+        mac_address="AA:BB:CC:DD:EE:04",
+        esphome_version="2026.5.0",
+        friendly_name="Speaker Node",
+        devices=[api_pb2.DeviceInfo(device_id=7, name="Patio")],
+    )
+    entities = [
+        api_pb2.ListEntitiesMediaPlayerResponse(
+            object_id="kitchen_speaker",
+            key=16001,
+            name="Kitchen Speaker",
+            icon="mdi:speaker",
+            supports_pause=True,
+            # PAUSE, VOLUME_SET, VOLUME_MUTE, TURN_ON, TURN_OFF, PLAY_MEDIA,
+            # VOLUME_STEP, STOP, PLAY, BROWSE_MEDIA, GROUPING, MEDIA_ANNOUNCE
+            feature_flags=(1 | 4 | 8 | 128 | 256 | 512 | 1024 | 4096 | 16384 | 131072 | 524288
+                           | 1048576),
+            supported_formats=[
+                api_pb2.MediaPlayerSupportedFormat(
+                    format="flac", sample_rate=48000, num_channels=2, purpose=0, sample_bytes=2
+                ),
+                api_pb2.MediaPlayerSupportedFormat(
+                    format="flac", sample_rate=48000, num_channels=1, purpose=1, sample_bytes=2
+                ),
+            ],
+        ),
+        api_pb2.ListEntitiesMediaPlayerResponse(
+            object_id="chime",
+            key=16002,
+            name="Chime",
+            # A bit no client knows (64) is dropped.
+            feature_flags=64 | 512 | 4096,
+            device_id=7,
+        ),
+        api_pb2.ListEntitiesMediaPlayerResponse(
+            object_id="silent",
+            key=16003,
+            name="Silent",
+            # VOLUME_SET, PLAY_MEDIA, GROUPING
+            feature_flags=4 | 512 | 524288,
+            entity_category=1,
+        ),
+    ]
+    initial_states = [
+        api_pb2.MediaPlayerStateResponse(key=16001, state=1, volume=0.7),
+        api_pb2.MediaPlayerStateResponse(key=16002, state=1, volume=float("nan"), device_id=7),
+    ]
+    return device_info, entities, initial_states
+
+
+def legacy_media_player_fixture():
+    """A node whose API predates `feature_flags` (1.11)."""
+    device_info = api_pb2.DeviceInfoResponse(
+        name="old-speaker",
+        mac_address="AA:BB:CC:DD:EE:05",
+        esphome_version="2025.6.0",
+        friendly_name="Old Speaker",
+    )
+    entities = [
+        api_pb2.ListEntitiesMediaPlayerResponse(
+            object_id="pausing", key=17001, name="Pausing", supports_pause=True
+        ),
+        api_pb2.ListEntitiesMediaPlayerResponse(object_id="plain", key=17002, name="Plain"),
+    ]
+    initial_states = [
+        api_pb2.MediaPlayerStateResponse(key=17001, state=2, volume=0.45, muted=True),
+        api_pb2.MediaPlayerStateResponse(key=17002, state=1, volume=1.0),
+    ]
+    return device_info, entities, initial_states
+
+
+async def run_media_player_scenarios() -> dict:
+    kitchen = "media_player.speaker_node_kitchen_speaker"
+    chime = "media_player.patio_chime"
+    silent = "media_player.speaker_node_silent"
+    pausing = "media_player.old_speaker_pausing"
+    plain = "media_player.old_speaker_plain"
+    raw = {"extra": {"bypass_proxy": True}}
+    song = {"media_content_type": "music", "media_content_id": "http://192.0.2.9/a%20song.mp3?x=1"}
+    updates = [
+        api_pb2.MediaPlayerStateResponse(key=16001, state=5, volume=0.35, muted=True),
+        api_pb2.MediaPlayerStateResponse(key=16002, state=3, volume=0.2, device_id=7),
+    ]
+    calls = [
+        ("turn_on", {"entity_id": kitchen}),
+        ("play_media", {"entity_id": kitchen, **song, **raw}),
+        ("media_play_pause", {"entity_id": kitchen}),
+        ("media_play_pause", {"entity_id": kitchen}),
+        ("media_pause", {"entity_id": kitchen}),
+        ("media_play", {"entity_id": kitchen}),
+        ("media_stop", {"entity_id": kitchen}),
+        ("volume_set", {"entity_id": kitchen, "volume_level": 0.33}),
+        ("volume_set", {"entity_id": kitchen, "volume_level": 0}),
+        ("volume_up", {"entity_id": kitchen}),
+        ("volume_down", {"entity_id": kitchen}),
+        ("volume_mute", {"entity_id": kitchen, "is_volume_muted": True}),
+        ("volume_mute", {"entity_id": kitchen, "is_volume_muted": False}),
+        ("play_media", {"entity_id": kitchen, **song, **raw, "announce": True}),
+        ("play_media", {"entity_id": kitchen, **song, **raw, "announce": False}),
+        ("toggle", {"entity_id": kitchen}),
+        ("toggle", {"entity_id": kitchen}),
+        ("turn_off", {"entity_id": kitchen}),
+        ("media_next_track", {"entity_id": kitchen}),
+        # It lists no formats: nothing to convert to, and no `bypass_proxy`.
+        ("play_media", {"entity_id": chime, **song}),
+        (
+            "play_media",
+            {
+                "entity_id": chime,
+                "media_content_type": "music",
+                "media_content_id": "/local/ding.mp3",
+            },
+        ),
+        (
+            "play_media",
+            {
+                "entity_id": chime,
+                "media_content_type": "music",
+                "media_content_id": "beep:d=4,o=5,b=100:16e6",
+            },
+        ),
+        ("media_pause", {"entity_id": chime}),
+        # Nothing known of its volume or state yet.
+        ("volume_set", {"entity_id": silent, "volume_level": 0.5}),
+    ]
+    legacy_calls = [
+        ("media_play_pause", {"entity_id": pausing}),
+        ("play_media", {"entity_id": pausing, **song, "announce": True}),
+        ("media_pause", {"entity_id": plain}),
+        ("turn_off", {"entity_id": plain}),
+    ]
+    return {
+        "current": await run_entity_scenario(
+            media_player_fixture, api_minor=14, units="metric", updates=updates, calls=calls
+        ),
+        "legacy_api": await run_entity_scenario(
+            legacy_media_player_fixture,
+            api_minor=10,
             units="metric",
             updates=[],
             calls=legacy_calls,
@@ -2680,6 +2856,7 @@ async def run_log_scenarios() -> list:
 
 
 SETS = {
+    "media_player.json": run_media_player_scenarios,
     "device.json": run_device_scenarios,
     "climate.json": run_climate_scenarios,
     "actions.json": run_action_scenarios,

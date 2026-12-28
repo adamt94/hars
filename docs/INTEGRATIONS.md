@@ -152,6 +152,14 @@ log (as much of it as hars's log level shows).
   `heat` and the high one in `cool`, and is refused in other modes, as Home
   Assistant does.
 
+- **Media players:** state, volume, mute, play, pause, stop, on and off, and
+  `media_player.play_media` with a file's URL, also as an announcement
+  (`announce: true`). The device fetches the URL itself and is given it as it
+  is: Home Assistant first converts the file with `ffmpeg` when the device
+  lists the formats it wants, which hars doesn't. So use a format the device
+  plays (MP3, FLAC or WAV on recent ESPHome versions). Media sources (text to
+  speech, `media-source://…`) and browsing media don't work yet.
+
 - **Actions a device defines** (`api: actions:` in its YAML) are
   `esphome.<node>_<action>` in Developer tools, automations and scripts, with
   a form field per argument and the device's answer where it gives one. They
@@ -166,7 +174,7 @@ log (as much of it as hars's log level shows).
 - **States a device follows** (`platform: homeassistant` sensors) are sent
   when it connects and when they change.
 
-Not yet: `media_player`, `valve`, `update`, `text`,
+Not yet: `valve`, `update`, `text`,
 `date`/`time`/`datetime`, `alarm_control_panel`, and `camera` entities;
 Bluetooth proxy and Assist voice satellite; zeroconf/DHCP discovery.
 
@@ -779,7 +787,7 @@ New integrations and features:
 | Planned | What it brings |
 |---|---|
 | MQTT, what remains | Other discovery types, remaining climate controls, vacuum area cleaning, discovered device triggers, additional trigger encodings, custom CA uploads in the UI, client certificates, changing the broker's settings from the UI |
-| ESPHome, what remains | `media_player` and other entity types; Bluetooth proxy; Assist; discovery |
+| ESPHome, what remains | More entity types; Bluetooth proxy; Assist; discovery |
 | Google Cast, what remains | Options in the UI, media browsing and media sources, YouTube by video id, `cast.show_lovelace_view`, artwork through hars |
 | Shelly, what remains | remaining Gen1 devices, sleeping outbound-WS devices, `update`/additional platforms, BLU gateways, zeroconf discovery, reauth/options |
 | Helpers (`input_*`, `template`) | Toggles, numbers, and template entities |

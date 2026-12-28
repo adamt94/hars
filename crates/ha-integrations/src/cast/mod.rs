@@ -26,7 +26,6 @@ mod session;
 mod status;
 #[cfg(test)]
 mod tests;
-mod url;
 mod uuid;
 
 use crate::components::Components;
@@ -38,8 +37,8 @@ use std::net::SocketAddrV4;
 use std::sync::Arc;
 use tokio::task::JoinHandle;
 
+pub use crate::own_url::Local;
 pub use dial::Ports;
-pub use url::Local;
 
 pub const DOMAIN: &str = "cast";
 

@@ -4,7 +4,7 @@
 //! `encryption_key`, `authenticate`; reauth, reconfigure and options), device and sub-device registration,
 //! entity platforms (`sensor`, `text_sensor`, `binary_sensor`, `switch`,
 //! `button`, `number`, `select`, `light`, `cover`, `fan`, `lock`, `event`,
-//! `climate`), the node's own actions, its Home Assistant actions, events and
+//! `climate`, `media_player`), the node's own actions, its Home Assistant actions, events and
 //! state subscriptions, its log, keepalive pings, `GetTimeResponse`, and HA's reconnect
 //! backoff.
 //!
@@ -13,7 +13,7 @@
 //! provisioning, HA's stored listing (an offline node's actions and entities
 //! at startup), repair issues, zeroconf/mDNS-triggered fast reconnect, and
 //! the remaining entity platforms
-//! (`media_player`, `camera`, `update`, `text`, `date`, `time`,
+//! (`camera`, `update`, `text`, `date`, `time`,
 //! `datetime`, `valve`, `siren`, `water_heater`, `alarm_control_panel`).
 
 mod actions;
@@ -23,6 +23,7 @@ pub mod config_flow;
 pub mod entity;
 pub mod frame;
 mod logs;
+mod media_player;
 pub mod noise;
 pub mod proto;
 pub mod register;
@@ -64,6 +65,7 @@ pub const COMPONENTS: &[&str] = &[
     "fan",
     "lock",
     "climate",
+    "media_player",
 ];
 
 /// Bounded outbound command queue per ESPHome device (`PERF.md` rule 5).

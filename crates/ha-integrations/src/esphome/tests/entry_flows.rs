@@ -243,6 +243,22 @@ async fn a_reload_takes_back_a_request_for_a_key() {
     assert_eq!(flows.in_progress(), 0);
 }
 
+/// A reconfigure form left open for good doesn't keep a new key from being
+/// asked for.
+#[tokio::test(start_paused = true)]
+async fn an_abandoned_form_does_not_hold_back_another() {
+    let hass = Hass::new();
+    let entry = stored(&vectors()["reauth_key"]["entries"][0], "e0");
+    let (flows, _) = manager(&hass, devices(), vec![entry]);
+    let form = flows.init_reconfigure(DOMAIN, "e0".into()).await;
+    let (_, abandoned, _) = reply(form.unwrap());
+    assert_eq!(flows.init_reauth("e0").await.unwrap_err(), Error::Busy);
+    tokio::time::advance(crate::flow::EXPIRES).await;
+    flows.init_reauth("e0").await.unwrap();
+    assert_eq!(flows.progress().len(), 1);
+    assert_eq!(flows.abort(&abandoned), Err(Error::UnknownFlow));
+}
+
 /// Adding the device a reauthentication form stands for ends the form, and
 /// whoever lists such forms is told.
 #[tokio::test]

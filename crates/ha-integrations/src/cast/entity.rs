@@ -6,9 +6,10 @@ use super::playlist;
 use super::session::{Command, MEDIA_RECEIVER, of_type};
 use super::status::PlayerState;
 use super::uuid::Uuid;
-use super::{DOMAIN, play, url};
+use super::{DOMAIN, play};
 use crate::light::BoxFuture;
 use crate::media_player::{MediaPlayer, MediaPlayerState, PlayMedia, feature};
+use crate::own_url;
 use ha_core::{EntityId, Hass, ServiceError};
 use ha_registry::Registries;
 use serde_json::{Map, Value, json};
@@ -302,11 +303,11 @@ impl Player {
             return self.play_app(params).await;
         }
         let (hass, local) = (self.hub.hass(), self.hub.at.local);
-        let mut media_id = url::process(hass, local, &params.media_id)?;
+        let mut media_id = own_url::process(hass, local, &params.media_id)?;
         let mut data = Map::new();
         data.insert("media_type".into(), json!(params.media_type));
         data.extend(params.extra);
-        if let Some(path) = url::own_path(hass, local, &media_id) {
+        if let Some(path) = own_url::own_path(hass, local, &media_id) {
             if path.starts_with("/api/hls/") {
                 data.insert("stream_type".into(), json!("LIVE"));
                 data.insert(

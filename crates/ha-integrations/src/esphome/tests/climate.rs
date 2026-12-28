@@ -1,11 +1,23 @@
-//! `climate` against `vectors/climate.json`: the device's messages, the
-//! commands and the replies are the bytes HA 2026.6.1's run sent and got.
+//! `climate` and `media_player` against `vectors/climate.json` and
+//! `vectors/media_player.json`: the device's messages, the commands and the
+//! replies are the bytes HA 2026.6.1's run sent and got.
 
 use super::super::reconnect_delay;
 use super::*;
 use ha_core::{EntityId, ServiceError};
+use ha_registry::EntityPatch;
 
-const CLIMATE_VECTORS: &str = include_str!("../vectors/climate.json");
+/// A platform's vectors, and the id of its state.
+struct Platform(&'static str, u32);
+
+const CLIMATE: Platform = Platform(
+    include_str!("../vectors/climate.json"),
+    msg::CLIMATE_STATE_RESPONSE,
+);
+const MEDIA_PLAYER: Platform = Platform(
+    include_str!("../vectors/media_player.json"),
+    msg::MEDIA_PLAYER_STATE_RESPONSE,
+);
 
 pub(super) fn bytes(hex: &Value) -> Vec<u8> {
     let hex = hex.as_str().unwrap();
@@ -67,12 +79,13 @@ fn assert_error_matches(err: ServiceError, exp: &Value, label: &str) {
     );
 }
 
-async fn replay(name: &str) {
-    let vectors: Value = serde_json::from_str(CLIMATE_VECTORS).unwrap();
+async fn replay(Platform(vectors, state): Platform, name: &str) {
+    let vectors: Value = serde_json::from_str(vectors).unwrap();
     let v = &vectors[name];
 
     let hass = Hass::new();
     let mut config = (*hass.config()).clone();
+    config.internal_url = Some("http://192.0.2.5:8123".into());
     config.unit_system_v2 = v["units"].as_str().unwrap().into();
     hass.set_config(config);
     let registry = Registry::in_memory(&hass, Registries::default());
@@ -127,7 +140,12 @@ async fn replay(name: &str) {
         );
         assert_eq!(row.supported_features, exp["supported_features"], "{eid}");
         assert_eq!(
-            row.capabilities.as_ref().unwrap().value(),
+            row.original_device_class.as_deref(),
+            exp["original_device_class"].as_str()
+        );
+        let capabilities = row.capabilities.as_ref().map(|c| c.value());
+        assert_eq!(
+            capabilities.unwrap_or_default(),
             exp["capabilities"],
             "capabilities of {eid}"
         );
@@ -151,7 +169,14 @@ async fn replay(name: &str) {
         node.commands.lock().clear();
 
         let result = hass
-            .call_service("climate", service, data, None, false, None)
+            .call_service(
+                call["domain"].as_str().unwrap(),
+                service,
+                data,
+                None,
+                false,
+                None,
+            )
             .await;
         let expected = step["commands"].as_array().unwrap();
         match step.get("error") {
@@ -163,14 +188,15 @@ async fn replay(name: &str) {
             None => {
                 result.unwrap_or_else(|e| panic!("{label}: {e:?}"));
                 assert_eq!(expected.len(), 1, "{label}");
+                let message = expected[0]["msg_id"].as_u64().unwrap() as u32;
                 yield_until(|| !node.commands.lock().is_empty()).await;
                 let sent = node.commands.lock().clone();
                 assert_eq!(
                     sent,
-                    [(msg::CLIMATE_COMMAND_REQUEST, bytes(&expected[0]["payload"]))],
+                    [(message, bytes(&expected[0]["payload"]))],
                     "{label}: command"
                 );
-                node.push(msg::CLIMATE_STATE_RESPONSE, bytes(&expected[0]["reply"]));
+                node.push(state, bytes(&expected[0]["reply"]));
             }
         }
         let mut one = Map::new();
@@ -205,15 +231,103 @@ async fn replay(name: &str) {
 
 #[tokio::test(start_paused = true)]
 async fn climate_matches_ha_vectors() {
-    replay("metric").await;
+    replay(CLIMATE, "metric").await;
 }
 
 #[tokio::test(start_paused = true)]
 async fn climate_in_fahrenheit_matches_ha_vectors() {
-    replay("us_customary").await;
+    replay(CLIMATE, "us_customary").await;
 }
 
 #[tokio::test(start_paused = true)]
 async fn climate_on_an_old_api_matches_ha_vectors() {
-    replay("legacy_api").await;
+    replay(CLIMATE, "legacy_api").await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn media_player_matches_ha_vectors() {
+    replay(MEDIA_PLAYER, "current").await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn media_player_on_an_old_api_matches_ha_vectors() {
+    replay(MEDIA_PLAYER, "legacy_api").await;
+}
+
+/// Media the node could not be told of, or could not open: the caller gets a
+/// reason, the node no command, and the connection stays.
+#[tokio::test(start_paused = true)]
+async fn media_the_node_cannot_play_is_refused() {
+    let vectors: Value = serde_json::from_str(MEDIA_PLAYER.0).unwrap();
+    let v = &vectors["current"];
+    let mut node = minimal_node("node", "Node", "AA:BB:CC:DD:EE:FF", false, None, "");
+    node.entities = packets(&v["entities"]);
+    let rig = super::actions::Rig::start(node, &v["device_info"], None);
+    rig.subscribed(1).await;
+    let play = |url: String| {
+        let data = json!({"entity_id": "media_player.patio_chime", "media_content_type": "music",
+                          "media_content_id": url});
+        let data = data.as_object().unwrap().clone();
+        rig.hass
+            .call_service("media_player", "play_media", data, None, false, None)
+    };
+    let url = |len: usize| {
+        let host = "http://192.0.2.9/";
+        format!("{host}{}", "a".repeat(len - host.len()))
+    };
+    for (media, why) in [
+        ("media-source://tts/a".to_owned(), "media sources"),
+        (String::new(), "empty"),
+        (url(65_536), "too long"),
+        (url(65_510), "too long"),
+    ] {
+        let err = play(media).await.unwrap_err().to_string();
+        assert!(err.contains(why), "{err}");
+    }
+    // As long as fits, on the same connection.
+    let longest = url(65_535 - 20 - 32);
+    play(longest.clone()).await.unwrap();
+    yield_until(|| !rig.node.commands.lock().is_empty()).await;
+    let sent = rig.node.commands.lock().clone();
+    assert_eq!(sent.len(), 1);
+    let url = longest.as_bytes();
+    assert!(sent[0].1.windows(url.len()).any(|part| part == url));
+}
+
+/// The device class the user chose stays in the state.
+#[tokio::test(start_paused = true)]
+async fn the_users_device_class_is_shown() {
+    let vectors: Value = serde_json::from_str(MEDIA_PLAYER.0).unwrap();
+    let v = &vectors["current"];
+    let hass = Hass::new();
+    let registry = Registry::in_memory(&hass, Registries::default());
+    let eid = EntityId::parse("media_player.patio_chime").unwrap();
+    let mut node = minimal_node("node", "Node", "AA:BB:CC:DD:EE:FF", false, None, "");
+    node.device_info_pb = bytes(&v["device_info"]);
+    node.entities = packets(&v["entities"]);
+    let shown = || {
+        let state = hass.states().get(&eid)?;
+        Some(state.attributes["device_class"].clone())
+    };
+    for class in ["speaker", "receiver"] {
+        let entry = json!({"entry_id": "esp", "domain": DOMAIN, "title": "Node", "version": 1,
+                           "minor_version": 1, "data": {"host": "127.0.0.1", "port": 6053}});
+        let task = tokio::spawn(run(
+            Components::new(&hass, registry.clone(), Profiles::default()),
+            entry.as_object().unwrap().clone(),
+            None,
+            FakeNode::dialer(HashMap::from([(6053, node.clone())])),
+            hass.setup_guard(),
+            Status::none(),
+        ));
+        yield_until(|| shown().is_some_and(|c| c == class)).await;
+        assert_eq!(shown().unwrap(), class);
+        task.abort();
+        let _ = task.await;
+        let chosen = EntityPatch {
+            device_class: Some(Some("receiver".into())),
+            ..Default::default()
+        };
+        registry.update_entity(eid.as_str(), chosen);
+    }
 }

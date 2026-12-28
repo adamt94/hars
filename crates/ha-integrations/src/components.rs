@@ -66,6 +66,8 @@ pub struct Components {
     locks: OnceLock<Arc<Locks>>,
     fans: OnceLock<Arc<Fans>>,
     media_players: OnceLock<Arc<MediaPlayers>>,
+    /// Where hars serves its files, for a player to fetch them.
+    served_at: OnceLock<crate::own_url::Local>,
     remotes: OnceLock<Arc<Remotes>>,
     images: OnceLock<Arc<crate::image::Images>>,
     notifiers: OnceLock<Arc<Notifiers>>,
@@ -91,6 +93,15 @@ impl std::fmt::Debug for Components {
 impl Components {
     pub fn images(&self) -> &Arc<crate::image::Images> {
         self.images.get_or_init(Default::default)
+    }
+
+    /// Where hars serves its files; nowhere until it is told.
+    pub(crate) fn served_at(&self) -> crate::own_url::Local {
+        self.served_at.get().copied().unwrap_or_default()
+    }
+
+    pub(crate) fn serve_at(&self, local: crate::own_url::Local) {
+        let _ = self.served_at.set(local);
     }
 
     /// Entry `entry_id` runs the device `unique_id`, unless another entry
@@ -132,6 +143,7 @@ impl Components {
             selects: OnceLock::new(),
             numbers: OnceLock::new(),
             covers: OnceLock::new(),
+            served_at: OnceLock::new(),
             locks: OnceLock::new(),
             fans: OnceLock::new(),
             media_players: OnceLock::new(),

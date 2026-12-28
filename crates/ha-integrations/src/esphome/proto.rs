@@ -70,6 +70,9 @@ pub mod msg {
     pub const LOCK_COMMAND_REQUEST: u32 = 60;
     pub const LIST_ENTITIES_BUTTON_RESPONSE: u32 = 61;
     pub const BUTTON_COMMAND_REQUEST: u32 = 62;
+    pub const LIST_ENTITIES_MEDIA_PLAYER_RESPONSE: u32 = 63;
+    pub const MEDIA_PLAYER_STATE_RESPONSE: u32 = 64;
+    pub const MEDIA_PLAYER_COMMAND_REQUEST: u32 = 65;
     pub const LIST_ENTITIES_EVENT_RESPONSE: u32 = 107;
     pub const EVENT_RESPONSE: u32 = 108;
     pub const HOMEASSISTANT_ACTION_RESPONSE: u32 = 130;
@@ -1069,6 +1072,43 @@ impl ClimateInfo {
     }
 }
 
+/// `ListEntitiesMediaPlayerResponse`, but for the formats to convert media
+/// to, which hars doesn't.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MediaPlayerInfo {
+    pub object_id: String,
+    pub key: u32,
+    pub name: String,
+    pub icon: String,
+    pub disabled_by_default: bool,
+    pub entity_category: u32,
+    pub supports_pause: bool,
+    pub device_id: u32,
+    pub feature_flags: u32,
+}
+
+impl MediaPlayerInfo {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 2) => out.object_id = d.read_string()?,
+                (2, 5) => out.key = d.read_fixed32()?,
+                (3, 2) => out.name = d.read_string()?,
+                (5, 2) => out.icon = d.read_string()?,
+                (6, 0) => out.disabled_by_default = d.read_bool()?,
+                (7, 0) => out.entity_category = d.read_u32()?,
+                (8, 0) => out.supports_pause = d.read_bool()?,
+                (10, 0) => out.device_id = d.read_u32()?,
+                (11, 0) => out.feature_flags = d.read_u32()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum EntityInfo {
     Sensor(SensorInfo),
@@ -1085,6 +1125,7 @@ pub enum EntityInfo {
     Lock(LockInfo),
     // Boxed: far larger than the others, and most nodes have none.
     Climate(Box<ClimateInfo>),
+    MediaPlayer(MediaPlayerInfo),
 }
 
 impl EntityInfo {
@@ -1111,6 +1152,9 @@ impl EntityInfo {
             msg::LIST_ENTITIES_CLIMATE_RESPONSE => {
                 Some(Self::Climate(Box::new(ClimateInfo::decode(data)?)))
             }
+            msg::LIST_ENTITIES_MEDIA_PLAYER_RESPONSE => {
+                Some(Self::MediaPlayer(MediaPlayerInfo::decode(data)?))
+            }
             _ => None,
         })
     }
@@ -1130,6 +1174,7 @@ impl EntityInfo {
             Self::Fan(i) => i.device_id,
             Self::Lock(i) => i.device_id,
             Self::Climate(i) => i.device_id,
+            Self::MediaPlayer(i) => i.device_id,
         }
     }
 
@@ -1148,6 +1193,7 @@ impl EntityInfo {
             Self::Fan(i) => i.key,
             Self::Lock(i) => i.key,
             Self::Climate(i) => i.key,
+            Self::MediaPlayer(i) => i.key,
         }
     }
 
@@ -1166,6 +1212,7 @@ impl EntityInfo {
             Self::Fan(i) => &i.object_id,
             Self::Lock(i) => &i.object_id,
             Self::Climate(i) => &i.object_id,
+            Self::MediaPlayer(i) => &i.object_id,
         }
     }
 
@@ -1184,6 +1231,7 @@ impl EntityInfo {
             Self::Fan(_) => "fan",
             Self::Lock(_) => "lock",
             Self::Climate(_) => "climate",
+            Self::MediaPlayer(_) => "media_player",
         }
     }
 
@@ -1203,6 +1251,7 @@ impl EntityInfo {
             Self::Fan(_) => "fan",
             Self::Lock(_) => "lock",
             Self::Climate(_) => "climate",
+            Self::MediaPlayer(_) => "media_player",
         }
     }
 
@@ -1221,6 +1270,7 @@ impl EntityInfo {
             Self::Fan(i) => &i.name,
             Self::Lock(i) => &i.name,
             Self::Climate(i) => &i.name,
+            Self::MediaPlayer(i) => &i.name,
         }
     }
 
@@ -1239,6 +1289,7 @@ impl EntityInfo {
             Self::Fan(i) => &i.icon,
             Self::Lock(i) => &i.icon,
             Self::Climate(i) => &i.icon,
+            Self::MediaPlayer(i) => &i.icon,
         }
     }
 
@@ -1257,6 +1308,7 @@ impl EntityInfo {
             Self::Fan(i) => i.disabled_by_default,
             Self::Lock(i) => i.disabled_by_default,
             Self::Climate(i) => i.disabled_by_default,
+            Self::MediaPlayer(i) => i.disabled_by_default,
         }
     }
 
@@ -1275,6 +1327,7 @@ impl EntityInfo {
             Self::Fan(i) => i.entity_category,
             Self::Lock(i) => i.entity_category,
             Self::Climate(i) => i.entity_category,
+            Self::MediaPlayer(i) => i.entity_category,
         }
     }
 }
@@ -1632,6 +1685,34 @@ impl EventState {
     }
 }
 
+/// `MediaPlayerStateResponse`; the state is the wire's enum value.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct MediaPlayerState {
+    pub key: u32,
+    pub state: u32,
+    pub volume: f32,
+    pub muted: bool,
+    pub device_id: u32,
+}
+
+impl MediaPlayerState {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 5) => out.key = d.read_fixed32()?,
+                (2, 0) => out.state = d.read_u32()?,
+                (3, 5) => out.volume = d.read_f32()?,
+                (4, 0) => out.muted = d.read_bool()?,
+                (5, 0) => out.device_id = d.read_u32()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum EntityState {
     Sensor(SensorState),
@@ -1645,6 +1726,7 @@ pub enum EntityState {
     Fan(FanState),
     Lock(LockState),
     Climate(Box<ClimateState>),
+    MediaPlayer(MediaPlayerState),
     Event(EventState),
 }
 
@@ -1667,6 +1749,9 @@ impl EntityState {
             msg::LOCK_STATE_RESPONSE => Some(Self::Lock(LockState::decode(data)?)),
             msg::CLIMATE_STATE_RESPONSE => {
                 Some(Self::Climate(Box::new(ClimateState::decode(data)?)))
+            }
+            msg::MEDIA_PLAYER_STATE_RESPONSE => {
+                Some(Self::MediaPlayer(MediaPlayerState::decode(data)?))
             }
             msg::EVENT_RESPONSE => Some(Self::Event(EventState::decode(data)?)),
             _ => None,
@@ -2118,6 +2203,41 @@ impl LockCommand {
             enc.str_field(4, code);
         }
         enc.u32_field(5, self.device_id);
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct MediaPlayerCommand {
+    pub key: u32,
+    pub command: Option<u32>,
+    pub volume: Option<f32>,
+    pub media_url: Option<String>,
+    pub announcement: Option<bool>,
+    pub device_id: u32,
+}
+
+impl MediaPlayerCommand {
+    pub fn encode(&self, buf: &mut Vec<u8>) {
+        buf.clear();
+        let mut enc = Encoder::new(buf);
+        enc.fixed32_field(1, self.key);
+        if let Some(command) = self.command {
+            enc.bool_field(2, true);
+            enc.u32_field(3, command);
+        }
+        if let Some(volume) = self.volume {
+            enc.bool_field(4, true);
+            enc.f32_field(5, volume);
+        }
+        if let Some(media_url) = &self.media_url {
+            enc.bool_field(6, true);
+            enc.str_field(7, media_url);
+        }
+        if let Some(announcement) = self.announcement {
+            enc.bool_field(8, true);
+            enc.bool_field(9, announcement);
+        }
+        enc.u32_field(10, self.device_id);
     }
 }
 
