@@ -113,6 +113,8 @@ pub struct SetTemperature {
 pub trait Climate: Send + Sync {
     fn entity_id(&self) -> &EntityId;
     fn available(&self) -> bool;
+    /// helpers/service.py sets the context before it calls the entity.
+    fn set_context(&self, _clock: &ha_core::Clock, _context: &ha_core::Context) {}
     fn supported_features(&self) -> u32;
     /// The state; `None` is `unknown`.
     fn hvac_mode(&self) -> Option<String>;
@@ -638,6 +640,7 @@ impl Climates {
             ),
         ];
         for (name, schema, required) in services {
+            let clock = hass.clock().clone();
             let climates = self.clone();
             let registries = registries.clone();
             hass.services().register_with_schema(
@@ -646,6 +649,7 @@ impl Climates {
                 Some(schema),
                 SupportsResponse::None,
                 move |call| {
+                    let clock = clock.clone();
                     let climates = climates.clone();
                     let registries = registries.clone();
                     async move {
@@ -653,6 +657,9 @@ impl Climates {
                         let indirect = registries.get().target_entities(&call.data);
                         let chosen =
                             chosen(&climates.items.read(), &target, &indirect, required, name)?;
+                        for c in &chosen {
+                            c.set_context(&clock, &call.context);
+                        }
                         let data = &call.data;
                         if let [only] = chosen.as_slice() {
                             dispatch_one(&**only, name, data).await?;

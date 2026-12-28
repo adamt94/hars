@@ -227,6 +227,12 @@ fn list<'a>(v: &'a Value, what: &str) -> Result<&'a [Value], ApiError> {
     list.ok_or_else(|| ApiError::Other(format!("Tuya's reply has no list of {what}")))
 }
 
+/// A field the SDK can't do without (its `KeyError`).
+fn need<'a>(v: &'a Value, key: &str) -> Result<&'a Value, ApiError> {
+    v.get(key)
+        .ok_or_else(|| ApiError::Other(format!("Tuya's reply has no {key}")))
+}
+
 /// An id the SDK can't do without.
 fn id_of(v: &Value, key: &str) -> Result<String, ApiError> {
     Some(text(v, key))
@@ -261,12 +267,8 @@ async fn fetch(api: &Arc<Api>) -> Result<(Vec<String>, Vec<Dev>), ApiError> {
                 online: item.get("online").and_then(Value::as_bool).unwrap_or(false),
                 ..Default::default()
             };
-            for st in item
-                .get("status")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-            {
+            let status = item.get("status").map(|s| list(s, "values"));
+            for st in status.transpose()?.unwrap_or_default() {
                 if let (Some(c), Some(v)) =
                     (st.get("code").and_then(Value::as_str), st.get("value"))
                 {
@@ -276,8 +278,13 @@ async fn fetch(api: &Arc<Api>) -> Result<(Vec<String>, Vec<Dev>), ApiError> {
             let spec = api
                 .get(&format!("/v1.1/m/life/{}/specifications", d.id), None)
                 .await?;
-            d.function = model::specs(list(&spec["result"]["functions"], "functions")?);
-            d.status_range = model::specs(list(&spec["result"]["status"], "statuses")?);
+            let functions = list(&spec["result"]["functions"], "functions")?;
+            let statuses = list(&spec["result"]["status"], "statuses")?;
+            for x in functions.iter().chain(statuses) {
+                need(x, "code")?;
+            }
+            d.function = model::specs(functions);
+            d.status_range = model::specs(statuses);
             // `update_device_strategy_info`: local-format pushes unless a
             // data point does not support them. A device may list none and
             // get them all from its quirk.
@@ -285,11 +292,25 @@ async fn fetch(api: &Arc<Api>) -> Result<(Vec<String>, Vec<Dev>), ApiError> {
                 .get(&format!("/v1.0/m/life/devices/{}/status", d.id), None)
                 .await?;
             let relations = list(&rel["result"]["dpStatusRelationDTOS"], "data points")?;
-            d.support_local = relations
-                .iter()
-                .all(|x| x.get("supportLocal").and_then(Value::as_bool) == Some(true));
-            if d.support_local {
-                d.local.extend(relations.iter().filter_map(Local::parse));
+            d.support_local = true;
+            for x in relations {
+                if need(x, "supportLocal")? != &Value::Bool(true) {
+                    d.support_local = false;
+                    d.local.clear();
+                    break;
+                }
+                for key in [
+                    "dpId",
+                    "valueConvert",
+                    "statusCode",
+                    "statusFormat",
+                    "valueDesc",
+                    "valueType",
+                    "enumMappingMap",
+                ] {
+                    need(x, key)?;
+                }
+                d.local.extend(Local::parse(x));
             }
             // `update_device_report_type`.
             let types = api
@@ -708,7 +729,7 @@ pub async fn run(
                     let ent = Ent::new(shared.clone(), device.clone(), plan, names, row);
                     let ent = Arc::new(ent);
                     entity::add(&components, &ent);
-                    ent.write(None);
+                    ent.write();
                     ent
                 })
                 .collect();
@@ -787,7 +808,7 @@ pub async fn run(
                 };
                 for ent in &devices[&device.id].1 {
                     if updated.as_ref().is_none_or(|u| ent.takes(u)) {
-                        ent.write(None);
+                        ent.write();
                     }
                 }
             },

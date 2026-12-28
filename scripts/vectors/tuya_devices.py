@@ -26,6 +26,8 @@ crates/ha-integrations/src/tuya/vectors/devices.json:
   SDK sent (decrypted) or the error raised. Its filter for repeated
   commands is off.
 
+Also conversions.json: the SDK's conversions of single values.
+
 Entities of components hars has no Tuya platform for are left out. Times
 are written as `<time>`. Run it twice: the output must not change.
 """
@@ -366,9 +368,49 @@ def changed(before, after):
     return {k: v for k, v in after.items() if before[k] != v or repr(before[k]) != repr(v)}
 
 
+def conversions():
+    """The SDK's conversions of the values in a local-format push whose
+    results an entity reads. No result: it raises."""
+    from tuya_sharing.strategy import strategy
+
+    colours = (None, "00ff000078ffff", "ff00000168ffff", "1e90ff0168ffff", "8080800168ffff", "0000000168ffff",
+               "0a141e00f07b2d", "00000001680364", "00ff00", "", "no colour at all", 5)
+    cases = {
+        "default": (("Boolean", "{}", {}, (None, "", True, "on")),
+                    ("Integer", '{"min": 3, "max": 9}', {}, (None, "", 0, 7)),
+                    ("Enum", '{"range": ["a", "b"]}', {}, (None, "", "b")),
+                    ("String", "{}", {}, (None, "", "x"))),
+        "enum": (("Enum", '{"range": ["a", "b"]}', {"0": {"value": "a"}, "1": {"value": "b"}, "True": {"value": "b"}},
+                  (None, "", "0", 1, "2", True)),),
+        "dj_v1_hsv_alg": (("String", "{}", {}, colours),),
+        "voice_atm_color": (("String", "{}", {}, colours),),
+        "dj_v2_color_alg": (("Json", "{}", {}, (None, "", "003c03e80190", "003c", "zz")),),
+        "db_v1_params": (("Raw", "{}", {}, (None, "CPwAA+gAAGQ=", "CPw=", "no base64")),),
+        "hb_range_v1": (("Integer", "{}", {}, (None, 0, 25, 26, 140, 255, 300)),),
+        "hb_range_v2": (("Integer", "{}", {}, (None, 0, 1, 140, 255, 300)),),
+    }
+    out = []
+    for name, kinds in cases.items():
+        for kind, desc, names, values in kinds:
+            config = {"statusFormat": '{"code": "$"}', "valueDesc": desc, "valueType": kind,
+                      "enumMappingMap": names, "pid": "p"}
+            relation = {"dpId": 1, "supportLocal": True, "valueConvert": name, "statusCode": "code", **config}
+            for value in values:
+                case = {"relation": relation, "value": value}
+                try:
+                    case["result"] = strategy.convert(name, ("code", value), config)[1]
+                except Exception:  # noqa: BLE001
+                    pass
+                out.append(case)
+    return out
+
+
 async def main():
     tuya.check_versions()
     fixtures = pathlib.Path(sys.argv[1])
+    if sys.argv[2:3] != ["--all"]:
+        text = json.dumps(conversions(), sort_keys=True, ensure_ascii=False, indent=1)
+        (tuya.OUT / "conversions.json").write_text(text + "\n")
     names, path = DEVICES, tuya.OUT / "devices.json"
     if sys.argv[2:3] == ["--all"]:
         names, path = sorted({p.stem for p in fixtures.glob("*_*.json")} - {NOT_A_COLOUR}), pathlib.Path(sys.argv[3])

@@ -564,9 +564,11 @@ enum Convert {
     Default(Value),
     /// By name, else as [`Convert::Default`].
     Enum(Box<(Map<String, Value>, Value)>),
-    /// `dj_v2_color_alg`, `dj_v1_hsv_alg`: a colour in hex.
+    /// `dj_v2_color_alg`: a colour in hex.
     ColorV2,
-    ColorV1,
+    /// `dj_v1_hsv_alg`, `voice_atm_color`: another, whose saturation and
+    /// value are rounded to so many places on the way.
+    ColorV1(usize),
     /// `db_v1_params`: a phase's voltage, current and power.
     Phase,
     /// `hb_range_v1`, `hb_range_v2`: a byte from the first value on, as
@@ -610,7 +612,8 @@ impl Local {
                 Convert::Enum(Box::new((names.unwrap_or_default(), default())))
             }
             "dj_v2_color_alg" => Convert::ColorV2,
-            "dj_v1_hsv_alg" => Convert::ColorV1,
+            "dj_v1_hsv_alg" => Convert::ColorV1(3),
+            "voice_atm_color" => Convert::ColorV1(4),
             "db_v1_params" => Convert::Phase,
             "hb_range_v1" => Convert::Range(25.0, (0.0, 100.0)),
             "hb_range_v2" => Convert::Range(0.0, (1000.0, 12000.0)),
@@ -637,20 +640,23 @@ impl Local {
                 let named = names.0.get(&key).and_then(|v| v.get("value"));
                 named.filter(|v| !v.is_null()).unwrap_or(&names.1).clone()
             }
-            Convert::ColorV2 | Convert::ColorV1 | Convert::Phase if none => Value::Null,
+            Convert::ColorV2 | Convert::ColorV1(_) | Convert::Phase if none => Value::Null,
             Convert::ColorV2 => {
                 let s = value.as_str()?;
                 let part = |at: usize| hex(s.get(at.min(s.len())..(at + 4).min(s.len()))?);
                 json!(json!({"h": part(0)?, "s": part(4)?, "v": part(8)?}).to_string())
             }
-            Convert::ColorV1 => {
-                let (h, s, v) = color_v1(value.as_str()?)?;
+            Convert::ColorV1(places) => {
+                let (h, s, v) = color_v1(value.as_str()?, *places)?;
                 json!(json!({"h": h, "s": s, "v": v}).to_string())
             }
             Convert::Phase => {
                 use base64::Engine;
+                // Python's `b64decode` passes over what is not base64.
+                let mut text = value.as_str()?.to_owned();
+                text.retain(|c| c.is_ascii_alphanumeric() || "+/=".contains(c));
                 let raw = base64::engine::general_purpose::STANDARD
-                    .decode(value.as_str()?)
+                    .decode(text)
                     .ok()?;
                 let part = |at: usize, n: usize| {
                     let bytes = raw.iter().skip(at).take(n);
@@ -677,9 +683,9 @@ fn hex(s: &str) -> Option<u32> {
     }
 }
 
-/// `dj_v1_hsv_alg.convert_value`: `rrggbbhhhhssvv`, whose hue, saturation
+/// `convert_value` of `dj_v1_hsv_alg` and `voice_atm_color`: `rrggbbhhhhssvv`, whose hue, saturation
 /// and value a red, green and blue alone leave at a set default.
-fn color_v1(s: &str) -> Option<(f64, f64, f64)> {
+fn color_v1(s: &str, places: usize) -> Option<(f64, f64, f64)> {
     let part = |from: usize, to: usize| Some(f64::from(hex(s.get(from..to)?)?));
     let round = crate::num::round;
     if s.get(6..)? == "0168ffff" {
@@ -710,7 +716,7 @@ fn color_v1(s: &str) -> Option<(f64, f64, f64)> {
             round(max * 255.0, 1),
         ));
     }
-    let level = |v: f64| round(round(v / 255.0, 3) * 255.0, 1);
+    let level = |v: f64| round(round(v / 255.0, places) * 255.0, 1);
     let value = part(12, s.len())?;
     Some((part(6, 10)?, level(part(10, 12)?), level(value)))
 }

@@ -23,6 +23,7 @@ use super::climate::{Command as ClimateCommand, Config as ClimateConfig};
 use super::controls::{Number, Reading};
 use super::entity::{LightConfig, Platform};
 use super::vacuum::Command as VacuumCommand;
+pub(crate) use crate::context::Recent;
 use crate::light::{
     BoxFuture, Capabilities, ColorMode, Flash, Light, LightState, Params, TurnOff, White,
 };
@@ -682,26 +683,6 @@ pub enum Action {
     Switch(bool),
     LightOn(Box<Params>),
     LightOff(TurnOff),
-}
-
-/// Entity._async_write_ha_state discards expired contexts on the next
-/// write. A subsequent wall-clock correction cannot revive one.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub(crate) struct Recent(Option<Box<(jiff::Timestamp, ha_core::Context)>>);
-
-impl Recent {
-    pub fn new(clock: &ha_core::Clock, context: ha_core::Context) -> Self {
-        Self(Some(Box::new((clock.now(), context))))
-    }
-
-    pub fn get(&mut self, clock: &ha_core::Clock) -> Option<ha_core::Context> {
-        let (set, context) = self.0.as_deref()?;
-        if clock.now().as_microsecond() - set.as_microsecond() > 5_000_000 {
-            self.0 = None;
-            return None;
-        }
-        Some(context.clone())
-    }
 }
 
 /// What the components read of an entity between commands.

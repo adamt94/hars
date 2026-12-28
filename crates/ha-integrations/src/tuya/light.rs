@@ -172,9 +172,10 @@ impl Light {
         }
     }
 
-    fn brightness(&self, s: &Status) -> Option<i64> {
+    /// `color` is what [`Color::read`] gave.
+    fn brightness(&self, s: &Status, color: Option<(f64, f64, f64)>) -> Option<i64> {
         match &self.color {
-            Some(color) if self.color_mode(s) == ColorMode::Hs => rounded(color.read(s)?.2),
+            Some(_) if self.color_mode(s) == ColorMode::Hs => rounded(color?.2),
             _ => self.brightness.as_ref()?.read(s),
         }
     }
@@ -188,7 +189,7 @@ impl Light {
         LightState {
             on: self.switch.read(s) == Some(true),
             color_mode: Some(self.color_mode(s)),
-            brightness: self.brightness(s),
+            brightness: self.brightness(s, color),
             color_temp_kelvin: kelvin,
             min_color_temp_kelvin: KELVIN.0,
             max_color_temp_kelvin: KELVIN.1,
@@ -213,9 +214,11 @@ impl Light {
             if let Some(mode) = &self.mode {
                 out.push(mode.command("colour")?);
             }
-            let level = p.brightness.or_else(|| self.brightness(s)).unwrap_or(0);
-            let was = || color.read(s).map(|(h, s, _)| (h, s));
-            let hs = p.hs_color.or_else(was).unwrap_or_default();
+            let was = color.read(s);
+            let level = p.brightness.or_else(|| self.brightness(s, was));
+            let level = level.unwrap_or(0);
+            let hs = p.hs_color.or(was.map(|(h, s, _)| (h, s)));
+            let hs = hs.unwrap_or_default();
             out.push(color.command(hs, level));
         } else if let Some(brightness) = &self.brightness {
             let white = match p.white {

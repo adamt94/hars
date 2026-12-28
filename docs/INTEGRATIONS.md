@@ -524,6 +524,8 @@ ones here, with its ids, names, units and icons:
 
 A device in a category Home Assistant doesn't know is listed without entities.
 A unit you pick for a sensor or number shows once the entry is reloaded.
+A light that reports a saturation past 100 % keeps to a real colour, where
+Home Assistant shows negative amounts of red and green.
 
 Not yet:
 

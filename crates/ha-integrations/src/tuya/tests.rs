@@ -1473,6 +1473,18 @@ async fn a_malformed_reply_keeps_the_devices() {
         ("/v1.0/m/life/ha/home/devices".to_owned(), Value::Null),
         ("/v1.0/m/life/ha/home/devices".to_owned(), json!({})),
         ("/v1.0/m/life/ha/home/devices".to_owned(), json!([{}])),
+        (
+            "/v1.0/m/life/ha/home/devices".to_owned(),
+            json!([{"id": id, "status": null}]),
+        ),
+        (
+            format!("/v1.1/m/life/{id}/specifications"),
+            json!({"functions": [{}], "status": []}),
+        ),
+        (
+            format!("/v1.0/m/life/devices/{id}/status"),
+            json!({"dpStatusRelationDTOS": [{"supportLocal": true}]}),
+        ),
         (format!("/v1.1/m/life/{id}/specifications"), json!({})),
         (format!("/v1.0/m/life/devices/{id}/status"), json!({})),
         (format!("/v1.0/m/life/ha/{id}/dp-report-types"), Value::Null),
@@ -1565,5 +1577,71 @@ async fn read_only_registry_leaves_out_entities_that_start_disabled() {
         let shown = if disable_new { Vec::new() } else { rows(false) };
         assert_eq!(got, shown);
         task.abort();
+    }
+}
+
+/// The SDK's conversions of a value in a local-format push.
+#[test]
+fn conversions_match_the_sdk() {
+    let v: Value = serde_json::from_str(include_str!("vectors/conversions.json")).unwrap();
+    for case in v.as_array().unwrap() {
+        let (_, local) = super::model::Local::parse(&case["relation"]).unwrap();
+        // A colour is JSON in a string, which Python spaces otherwise.
+        let read = |v: &Value| {
+            let object = v.as_str().and_then(|s| serde_json::from_str(s).ok());
+            object.filter(Value::is_object).unwrap_or(v.clone())
+        };
+        let got = local.convert(&case["value"]);
+        let want = case.get("result");
+        assert_eq!(got.as_ref().map(read), want.map(read), "{case}");
+    }
+}
+
+/// `CONTEXT_RECENT_TIME_SECONDS`: what a device reports within 5 s of a
+/// service call is that call's doing.
+#[tokio::test]
+async fn a_report_soon_after_a_call_has_its_context() {
+    let want = devices();
+    let pushed = over(&want["metric"]["states"], &want["pushed"]);
+    // One entity that the pushes change for each domain that has services.
+    let mut calls: HashMap<&str, &Value> = HashMap::new();
+    for step in want["services"].as_array().unwrap() {
+        let id = step["call"][2]["entity_id"].as_str().unwrap();
+        let domain = step["call"][0].as_str().unwrap();
+        if step["error"].is_null() && domain != "button" && !want["pushed"][id].is_null() {
+            calls.entry(domain).or_insert(&step["call"]);
+        }
+    }
+    assert_eq!(calls.len(), 9, "{:?}", calls.keys());
+    for (seconds, recent) in [(3, true), (6, false)] {
+        let (base, cloud) = cloud().await;
+        cloud.data.set(want["cloud"].clone()).unwrap();
+        let (tx, rx) = tokio::sync::mpsc::channel(8);
+        let (url, mut topics) = broker(rx).await;
+        *cloud.broker.lock() = url;
+        let clock = ha_core::SimulatedClock::new("2026-06-01T00:00:00Z".parse().unwrap());
+        let r = start_on(Hass::with_clock(clock.clock()), &base, false);
+        until("loaded", || entry_state(&r) == Some(EntryState::Loaded)).await;
+        topics.recv().await.unwrap();
+        let context = ha_core::Context::at(r.hass.clock().now()).with_user("u1");
+        for call in calls.values() {
+            let data = call[2].as_object().cloned().unwrap();
+            let (domain, service) = (call[0].as_str().unwrap(), call[1].as_str().unwrap());
+            r.hass
+                .call_service(domain, service, data, None, false, Some(context.clone()))
+                .await
+                .unwrap();
+        }
+        clock.jump_to(r.hass.clock().now() + Duration::from_secs(seconds));
+        for message in want["pushes"].as_array().unwrap() {
+            tx.send(Some(message.clone())).await.unwrap();
+        }
+        until("pushes", || timeless(&r.hass) == pushed).await;
+        for call in calls.values() {
+            let id = call[2]["entity_id"].as_str().unwrap();
+            let id = ha_core::EntityId::parse(id).unwrap();
+            let state = r.hass.states().get(&id).unwrap();
+            assert_eq!(state.context == context, recent, "{id} after {seconds} s");
+        }
     }
 }

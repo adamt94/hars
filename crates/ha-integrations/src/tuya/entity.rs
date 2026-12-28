@@ -10,13 +10,14 @@ use super::sensor::{Binary, Event, Number, Sensor};
 use super::table::{self, Row};
 use super::{Device, Shared, no_dpcode};
 use crate::climate::Temp;
+use crate::context::Recent;
 use crate::event::LastEvent;
 use crate::light::{self, BoxFuture};
 use crate::sensor::system_unit;
 use ha_core::{Attributes, Context, EntityId, Hass, ServiceError};
 use ha_registry::Entity;
 use parking_lot::Mutex;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use smol_str::SmolStr;
 use std::sync::Arc;
 
@@ -185,6 +186,8 @@ pub(super) struct Ent {
     icon: Option<SmolStr>,
     body: Body,
     last: Mutex<Last>,
+    /// The last service call's, for the changes it brings.
+    recent: Mutex<Recent>,
 }
 
 /// The codes a push reported, with their timestamps if it gave them.
@@ -220,6 +223,7 @@ impl Ent {
             friendly,
             body: plan.body,
             last: Mutex::new(last),
+            recent: Mutex::default(),
         }
     }
 
@@ -300,12 +304,18 @@ impl Ent {
         }
     }
 
-    pub fn write(&self, context: Option<Context>) {
+    pub fn write(&self) {
         let hass = &self.shared.hass;
+        let context = self.recent.lock().get(hass.clock());
         let system = system_unit(hass);
-        let mut a = self.body.capabilities(system);
+        let mut a;
         let state = {
             let live = self.device.live.lock();
+            a = match &self.body {
+                // Its state's attributes have them.
+                Body::Light(_) if live.online => Map::new(),
+                body => body.capabilities(system),
+            };
             match live.online {
                 true => self
                     .compute(&live.status, system, &mut a)
@@ -393,8 +403,17 @@ macro_rules! entity {
     };
 }
 
+macro_rules! controlled {
+    () => {
+        entity!();
+        fn set_context(&self, clock: &ha_core::Clock, context: &Context) {
+            *self.ent.recent.lock() = Recent::new(clock, context.clone());
+        }
+    };
+}
+
 impl crate::switch::Switch for On<Boolean> {
-    entity!();
+    controlled!();
     fn is_on(&self) -> bool {
         self.ent.with(|s| self.x.read(s)) == Some(true)
     }
@@ -407,13 +426,15 @@ impl crate::button::Button for On<Boolean> {
     entity!();
     fn press(&self, at: String, context: &Context) -> BoxFuture<'_> {
         *self.ent.last.lock() = Last::Press(Some(at));
-        self.ent.write(Some(context.clone()));
+        let hass = &self.ent.shared.hass;
+        *self.ent.recent.lock() = Recent::new(hass.clock(), context.clone());
+        self.ent.write();
         self.ent.send(Ok(vec![self.x.command(true)]))
     }
 }
 
 impl crate::select::Select for On<Enum> {
-    entity!();
+    controlled!();
     fn options(&self) -> Vec<String> {
         self.x.range.iter().map(SmolStr::to_string).collect()
     }
@@ -426,7 +447,7 @@ impl crate::select::Select for On<Enum> {
 }
 
 impl crate::number::Number for On<Number> {
-    entity!();
+    controlled!();
     fn min_value(&self) -> f64 {
         self.x.bounds().0
     }
@@ -442,7 +463,7 @@ impl crate::number::Number for On<Number> {
 }
 
 impl crate::light::Light for On<Light> {
-    entity!();
+    controlled!();
     fn capabilities(&self) -> light::Capabilities {
         self.x.capabilities.clone()
     }
@@ -458,7 +479,7 @@ impl crate::light::Light for On<Light> {
 }
 
 impl crate::cover::Cover for On<Cover> {
-    entity!();
+    controlled!();
     fn supported_features(&self) -> u32 {
         self.x.features
     }
@@ -491,7 +512,7 @@ impl crate::cover::Cover for On<Cover> {
 }
 
 impl crate::fan::Fan for On<Fan> {
-    entity!();
+    controlled!();
     fn supported_features(&self) -> u32 {
         self.x.features
     }
@@ -537,7 +558,7 @@ impl On<Humidifier> {
 }
 
 impl crate::humidifier::Humidifier for On<Humidifier> {
-    entity!();
+    controlled!();
     fn supported_features(&self) -> u32 {
         self.x.features()
     }
@@ -568,7 +589,7 @@ impl crate::humidifier::Humidifier for On<Humidifier> {
 }
 
 impl crate::vacuum::Vacuum for On<Vacuum> {
-    entity!();
+    controlled!();
     fn supported_features(&self) -> u32 {
         self.x.features
     }
@@ -608,7 +629,7 @@ impl crate::vacuum::Vacuum for On<Vacuum> {
 }
 
 impl crate::climate::Climate for On<Climate> {
-    entity!();
+    controlled!();
     fn supported_features(&self) -> u32 {
         self.x.features
     }
