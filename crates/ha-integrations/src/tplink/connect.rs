@@ -329,6 +329,12 @@ impl Shared {
         self.account.send_replace(Some(account));
     }
 
+    /// Wake entries after a successful address change without overwriting
+    /// an account another flow may have supplied in the meantime.
+    pub fn retry_account(&self) {
+        self.account.send_if_modified(|account| account.is_some());
+    }
+
     /// Hears of accounts set from now on.
     pub fn accounts(&self) -> watch::Receiver<Option<Credentials>> {
         self.account.subscribe()

@@ -20,8 +20,6 @@ const BATCH: usize = 5;
 const AGAIN: [i64; 6] = [1002, 1112, -1001, 9999, -40401, -40413];
 /// Codes of credentials that don't fit.
 const AUTH: [i64; 6] = [-1501, 1111, -1005, 1100, 1003, -40412];
-/// It couldn't read the request: too many queries in it.
-const UNREADABLE: i64 = -1003;
 
 /// A query sent on updates, and its last reply.
 struct Poll {
@@ -661,7 +659,10 @@ impl Smart {
                 .await?
             {
                 Ok(reply) => reply,
-                Err(UNREADABLE) => {
+                // Some firmware rejects the batch with an unknown code
+                // but accepts all the same queries individually. A busy
+                // device that exhausted its retries keeps batching.
+                Err(code) if !AGAIN.contains(&code) => {
                     self.batch = 1;
                     continue;
                 }

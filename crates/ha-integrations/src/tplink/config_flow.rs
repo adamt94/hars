@@ -188,6 +188,22 @@ impl Setup {
         Conn::open(&found.params, &self.host, self.port, auth, today(cx.hass)).await
     }
 
+    fn create_with_cached_account(&self, cx: &mut Cx<'_>, params: &Params, conn: Conn) -> Step {
+        let step = self.create(cx, params, conn);
+        // The flow manager reloads loaded and retrying entries. An
+        // authentication failure waits on the shared account instead.
+        if matches!(step, Step::Abort { .. })
+            && params.uses_http()
+            && cx
+                .configured()
+                .and_then(|entry| cx.entries.runtime(entry.get("entry_id")?.as_str()?))
+                .is_some_and(|r| r.state == EntryState::SetupError)
+        {
+            cx.endpoints.tplink.retry_account();
+        }
+        step
+    }
+
     async fn start(&mut self, cx: &mut Cx<'_>, text: &str) -> Step {
         let shared = cx.endpoints.tplink.clone();
         if text.is_empty() {
@@ -204,7 +220,7 @@ impl Setup {
         }
         let Some(found) = self.found.clone() else {
             return match try_all(host, port, account.as_ref(), today(cx.hass)).await {
-                Some((params, conn)) => self.create(cx, &params, conn),
+                Some((params, conn)) => self.create_with_cached_account(cx, &params, conn),
                 None => self.auth(None),
             };
         };
@@ -212,7 +228,7 @@ impl Setup {
             return self.auth(None);
         }
         match self.connect(cx, &found, account.as_ref()).await {
-            Ok(conn) => self.create(cx, &found.params, conn),
+            Ok(conn) => self.create_with_cached_account(cx, &found.params, conn),
             Err(Error::Auth(_)) => self.auth(None),
             Err(e) => user(Some(&e.to_string())),
         }
@@ -240,9 +256,8 @@ impl Setup {
         if found.tpap() {
             return self.auth(None);
         }
-        if self.configured(cx) {
-            return Step::abort("already_configured");
-        }
+        // Discovery identified this device by MAC. An offline entry can
+        // still hold the address DHCP just gave to this one.
         let account = cx.endpoints.tplink.account();
         match self.connect(cx, &found, account.as_ref()).await {
             Ok(conn) => self.create(cx, &found.params, conn),
@@ -277,7 +292,7 @@ impl Setup {
     /// The TPAP plug's client logs in with the account itself each time, so
     /// that is kept, in a private file.
     async fn login_tpap(&self, cx: &mut Cx<'_>, found: &Found, account: Credentials) -> Step {
-        let Ok(host) = self.host.parse::<Ipv4Addr>() else {
+        let Ok(host) = found.host.parse::<Ipv4Addr>() else {
             return Step::abort("cannot_connect");
         };
         let account = tpap::Credentials {

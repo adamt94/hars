@@ -302,16 +302,29 @@ impl Iot {
         self.sys = reply(all, SYS, "get_sysinfo")?;
         if strip {
             let ids: Vec<Value> = self.children().iter().map(|c| c["id"].clone()).collect();
+            let initial = self.sockets.is_empty();
             self.sockets.resize(ids.len(), None);
             if self.meters && sockets {
                 for (i, id) in ids.into_iter().enumerate() {
                     let query = json!({"context": {"child_ids": [id]}, "emeter": meter});
-                    let mut all = link.send(&query).await?;
+                    let mut all = match link.send(&query).await {
+                        Ok(reply) => reply,
+                        Err(e @ Error::Auth(_)) => return Err(e),
+                        Err(e) if initial => return Err(e),
+                        Err(_) => {
+                            // The strip itself answered. Keep its switches
+                            // and the other sockets, but never sum a partial
+                            // set of readings into the strip's energy total.
+                            self.sockets[i] = None;
+                            break;
+                        }
+                    };
                     self.sockets[i] = readings(all.get_mut("emeter").map(Value::take));
                 }
             }
             let known: Vec<Energy> = self.sockets.iter().flatten().cloned().collect();
-            self.energy = (!known.is_empty()).then(|| Energy::sum(&known));
+            self.energy = (!known.is_empty() && known.len() == self.sockets.len())
+                .then(|| Energy::sum(&known));
         }
         if let Some(e) = &self.energy {
             self.volts |= e.voltage.is_some();

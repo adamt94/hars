@@ -29,6 +29,8 @@ pub(super) struct Fake {
     /// What every request fails with.
     away: Mutex<Option<Error>>,
     asked: Mutex<Vec<String>>,
+    batch_error: Mutex<Option<i64>>,
+    fail_meter: Mutex<bool>,
 }
 
 impl Fake {
@@ -39,12 +41,17 @@ impl Fake {
             reject: Mutex::default(),
             away: Mutex::default(),
             asked: Mutex::default(),
+            batch_error: Mutex::default(),
+            fail_meter: Mutex::default(),
         })
     }
 
     pub(super) fn exchange(&self, request: &Value) -> Result<Vec<u8>, Error> {
         if let Some(e) = &*self.away.lock() {
             return Err(e.clone());
+        }
+        if request.get("emeter").is_some() && *self.fail_meter.lock() {
+            return Err(Error::Device("meter failed".into()));
         }
         Ok(self.answer(request).to_string().into_bytes())
     }
@@ -101,6 +108,9 @@ impl Fake {
         let (method, params) = (request["method"].as_str().unwrap(), &request["params"]);
         match method {
             "multipleRequest" => {
+                if let Some(code) = *self.batch_error.lock() {
+                    return json!({"error_code": code});
+                }
                 let replies = params["requests"].as_array().unwrap().iter().map(|r| {
                     let mut reply = self.smart(r, child);
                     reply["method"] = r["method"].clone();
@@ -1215,6 +1225,18 @@ async fn a_found_device_is_logged_in_to() {
     let server = Server::start(&v).await;
     let bench = bench();
     let entries = ConfigEntries::in_memory(&bench.hass, Vec::new());
+    // DHCP has assigned this plug the address of a different offline device.
+    let stale = entries.new_entry(
+        "tplink",
+        SOURCE_USER,
+        "Old plug",
+        Some("00:00:5e:00:53:ff"),
+        json!({"host":"127.0.0.1","port":server.port})
+            .as_object()
+            .unwrap()
+            .clone(),
+    );
+    entries.add(stale);
     let endpoints = crate::Endpoints {
         tplink: finder(&[&server]).await,
         ..Default::default()
@@ -1267,6 +1289,62 @@ async fn a_found_device_is_logged_in_to() {
     assert_eq!(entry["data"]["port"], server.port);
 }
 
+#[tokio::test]
+async fn a_cached_account_wakes_an_entry_at_its_new_address() {
+    let v = device("tapo_plug");
+    let server = Server::start(&v).await;
+    let bench = bench();
+    let entries = ConfigEntries::in_memory(&bench.hass, Vec::new());
+    let existing = entries.new_entry(
+        "tplink",
+        SOURCE_USER,
+        "Plug",
+        Some("00:00:5e:00:53:10"),
+        json!({"host":"192.0.2.7","port":server.port})
+            .as_object()
+            .unwrap()
+            .clone(),
+    );
+    let id = existing["entry_id"].as_str().unwrap().to_owned();
+    entries.add(existing);
+    crate::config_entries::Status::new(entries.clone(), &id).set(EntryState::SetupError, None);
+    let shared = finder(&[&server]).await;
+    shared.set_account(super::wire::Credentials {
+        username: USER.into(),
+        password: PASSWORD.into(),
+    });
+    let rx = shared.accounts();
+    let flows = Manager::new(
+        &bench.hass,
+        entries.clone(),
+        bench.components.clone(),
+        crate::Endpoints {
+            tplink: shared,
+            ..Default::default()
+        },
+        vec![],
+        None,
+    )
+    .unwrap();
+    let FlowResult::Form { flow_id, .. } = flows.init("tplink", SOURCE_USER).await.unwrap() else {
+        panic!("no form")
+    };
+    let input = json!({"host":format!("127.0.0.1:{}",server.port)});
+    let result = flows
+        .configure(
+            &flow_id,
+            Some(input.as_object().unwrap().clone().into_iter().collect()),
+        )
+        .await
+        .unwrap();
+    assert!(
+        matches!(&result, FlowResult::Abort { reason, .. } if reason == "already_configured"),
+        "{result:?}"
+    );
+    assert_eq!(entries.get(&id).unwrap()["data"]["host"], "127.0.0.1");
+    assert!(rx.has_changed().unwrap());
+}
+
 #[test]
 fn an_import_says_which_devices_hars_runs() {
     let entry = |family: &str, encryption: &str, https: bool| {
@@ -1304,4 +1382,44 @@ async fn smart_paging_is_bounded_by_items_and_requests() {
         let result = Conn::on(Link::fake(fake), true, today(&bench.hass)).await;
         assert!(matches!(result, Err(Error::Device(message)) if message.contains(why)));
     }
+}
+
+#[tokio::test(start_paused = true)]
+async fn smart_devices_can_refuse_batches_but_accept_individual_queries() {
+    let v = device("tapo_plug");
+    for code in [-1003, -1006, -88888] {
+        let bench = bench();
+        let fake = Fake::new(&v["replies"]);
+        *fake.batch_error.lock() = Some(code);
+        let hub = bench.start(&fake, "00:00:5e:00:53:10").await.unwrap();
+        assert_eq!(bench.states(), map(&v["first_states"]));
+        hub.stop();
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn strip_meter_failure_preserves_switches_and_recovers() {
+    let v = device("strip");
+    let bench = bench();
+    let fake = Fake::new(&v["replies"]);
+    let hub = bench.start(&fake, "00:00:5e:00:53:02").await.unwrap();
+    let before = bench.states();
+    *fake.fail_meter.lock() = true;
+    assert_eq!(hub.refresh(true).await, Refreshed::Ok);
+    for id in [
+        "switch.bench_strip_kettle",
+        "sensor.bench_strip_radio_current_consumption",
+    ] {
+        assert_eq!(bench.states()[id], before[id]);
+    }
+    for id in [
+        "sensor.bench_strip_kettle_current_consumption",
+        "sensor.bench_strip_current_consumption",
+    ] {
+        assert_eq!(bench.state(id).as_deref(), Some("unavailable"));
+    }
+    *fake.fail_meter.lock() = false;
+    assert_eq!(hub.refresh(true).await, Refreshed::Ok);
+    assert_eq!(bench.states(), before);
+    hub.stop();
 }
