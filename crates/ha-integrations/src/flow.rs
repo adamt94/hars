@@ -96,7 +96,7 @@ pub const HANDLERS: &[&Handler] = &[
     &crate::shelly::config_flow::HANDLER,
     &switchbot_cloud::config_flow::HANDLER,
     #[cfg(feature = "tplink")]
-    &crate::tplink::config_flow::HANDLER,
+    &crate::tplink::HANDLER,
     &crate::tuya::config_flow::HANDLER,
 ];
 
@@ -193,7 +193,7 @@ pub struct Cx<'a> {
     pub endpoints: &'a Endpoints,
     pub(crate) entries: &'a ConfigEntries,
     #[cfg(feature = "tplink")]
-    pub(crate) pending_secret: &'a mut Option<crate::tplink::Pending>,
+    pub(crate) pending_secret: &'a mut Option<crate::tplink::tpap::Pending>,
     domain: &'a str,
     unique_id: &'a mut Option<String>,
     /// An entry to reload once the step has answered
@@ -1842,7 +1842,12 @@ impl Manager {
             #[cfg(feature = "tplink")]
             Some(crate::tplink::DOMAIN) => (
                 Running::start_told(entry_id, status, attempted, |status| {
-                    crate::tplink::spawn(&self.components, entry.clone(), status)
+                    crate::tplink::spawn(
+                        &self.components,
+                        entry.clone(),
+                        &self.endpoints.tplink,
+                        status,
+                    )
                 }),
                 crate::tplink::COMPONENTS
                     .iter()
@@ -2146,7 +2151,7 @@ impl Manager {
         self.save(false).await;
         #[cfg(feature = "tplink")]
         if entry["domain"] == crate::tplink::DOMAIN {
-            crate::tplink::forget(&self.entries, &entry).await;
+            crate::tplink::tpap::forget(&self.entries, &entry).await;
         }
         Some(!(unloads || disabled))
     }

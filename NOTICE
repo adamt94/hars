@@ -23,7 +23,7 @@ Home Assistant Core 2026.6.1
   history, hue, humidifier, lifx, light, logbook, lovelace, media_player, met,
   mobile_app, mqtt, notify,
   onboarding, person, recorder, scene, shelly, sun, switch, switchbot_cloud,
-  system_log, tuya, weather, websocket_api, and zone. The translations, icons, manifests, and
+  system_log, tplink, tuya, weather, websocket_api, and zone. The translations, icons, manifests, and
   the country, currency, language, unit, and light-profile tables that hars
   compiles in are generated from Home Assistant's release files. The test
   vectors under each crate's `vectors` directory are the output of Home

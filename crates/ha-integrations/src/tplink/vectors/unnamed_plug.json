@@ -1,0 +1,276 @@
+{
+ "name": "unnamed_plug",
+ "protocol": "xor",
+ "replies": {
+  "system.get_sysinfo": {
+   "err_code": 0,
+   "alias": "",
+   "model": "HS100(UK)",
+   "mac": "00:00:5E:00:53:21",
+   "dev_name": "Wi-Fi Smart Plug",
+   "deviceId": "8006000000005E005321",
+   "hwId": "00",
+   "oemId": "00",
+   "hw_ver": "1.0",
+   "sw_ver": "1.0.5 Build 230801 Rel.095702",
+   "mic_type": "IOT.SMARTPLUGSWITCH",
+   "feature": "TIM",
+   "relay_state": 1,
+   "on_time": 3600,
+   "led_off": 0,
+   "rssi": -52,
+   "updating": 0,
+   "active_mode": "none"
+  },
+  "time.get_time": {
+   "err_code": 0,
+   "year": 2026,
+   "month": 6,
+   "mday": 14,
+   "hour": 9,
+   "min": 26,
+   "sec": 53
+  },
+  "time.get_timezone": {
+   "err_code": 0,
+   "index": 39
+  },
+  "cnCloud.get_info": {
+   "err_code": 0,
+   "username": "",
+   "server": "devs.example.com",
+   "binded": 1,
+   "cld_connection": 1,
+   "illegalType": 0,
+   "stopConnect": 0,
+   "tcspStatus": 1,
+   "fwDlPage": "",
+   "tcspInfo": "",
+   "fwNotifyType": 0
+  }
+ },
+ "entry": {
+  "unique_id": "00:00:5e:00:53:21",
+  "before": {
+   "host": "127.0.0.1",
+   "alias": null,
+   "model": null,
+   "port": 19999,
+   "uses_http": false,
+   "connection_parameters": {
+    "device_family": "IOT.SMARTPLUGSWITCH",
+    "encryption_type": "XOR",
+    "https": false
+   }
+  },
+  "data": {
+   "host": "127.0.0.1",
+   "alias": "",
+   "model": "HS100",
+   "port": 19999,
+   "uses_http": false,
+   "connection_parameters": {
+    "device_family": "IOT.SMARTPLUGSWITCH",
+    "encryption_type": "XOR",
+    "https": false
+   }
+  }
+ },
+ "devices": [
+  {
+   "identifiers": [
+    [
+     "tplink",
+     "00:00:5E:00:53:21"
+    ]
+   ],
+   "connections": [
+    [
+     "mac",
+     "00:00:5e:00:53:21"
+    ]
+   ],
+   "name": "Unnamed HS100",
+   "manufacturer": "TP-Link",
+   "model": "HS100",
+   "model_id": null,
+   "sw_version": "1.0.5 Build 230801 Rel.095702",
+   "hw_version": "1.0",
+   "serial_number": null,
+   "configuration_url": null,
+   "via_device": null
+  }
+ ],
+ "entities": [
+  {
+   "entity_id": "binary_sensor.unnamed_hs100_cloud_connection",
+   "unique_id": "00:00:5E:00:53:21_cloud_connection",
+   "device": "00:00:5E:00:53:21",
+   "original_name": "Cloud connection",
+   "original_icon": null,
+   "original_device_class": "connectivity",
+   "has_entity_name": true,
+   "object_id_base": "Cloud connection",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "cloud_connection",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "button.unnamed_hs100_restart",
+   "unique_id": "00:00:5E:00:53:21_reboot",
+   "device": "00:00:5E:00:53:21",
+   "original_name": "Restart",
+   "original_icon": null,
+   "original_device_class": "restart",
+   "has_entity_name": true,
+   "object_id_base": "Restart",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "reboot",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.unnamed_hs100_on_since",
+   "unique_id": "00:00:5E:00:53:21_on_since",
+   "device": "00:00:5E:00:53:21",
+   "original_name": "On since",
+   "original_icon": null,
+   "original_device_class": "timestamp",
+   "has_entity_name": true,
+   "object_id_base": "On since",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "on_since",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.unnamed_hs100_signal_strength",
+   "unique_id": "00:00:5E:00:53:21_rssi",
+   "device": "00:00:5E:00:53:21",
+   "original_name": "Signal strength",
+   "original_icon": null,
+   "original_device_class": "signal_strength",
+   "has_entity_name": true,
+   "object_id_base": "Signal strength",
+   "capabilities": {
+    "state_class": "measurement"
+   },
+   "supported_features": 0,
+   "translation_key": "rssi",
+   "unit_of_measurement": "dBm",
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "switch.unnamed_hs100",
+   "unique_id": "00:00:5E:00:53:21",
+   "device": "00:00:5E:00:53:21",
+   "original_name": null,
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": null,
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": null,
+   "unit_of_measurement": null,
+   "entity_category": null,
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "switch.unnamed_hs100_led",
+   "unique_id": "00:00:5E:00:53:21_led",
+   "device": "00:00:5E:00:53:21",
+   "original_name": "LED",
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": "LED",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "led",
+   "unit_of_measurement": null,
+   "entity_category": "config",
+   "disabled_by": null,
+   "options": {}
+  }
+ ],
+ "first_states": {
+  "binary_sensor.unnamed_hs100_cloud_connection": {
+   "state": "on",
+   "attributes": {
+    "device_class": "connectivity",
+    "friendly_name": "Unnamed HS100 Cloud connection"
+   }
+  },
+  "switch.unnamed_hs100": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Unnamed HS100"
+   }
+  },
+  "switch.unnamed_hs100_led": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Unnamed HS100 LED"
+   }
+  }
+ },
+ "states": {
+  "binary_sensor.unnamed_hs100_cloud_connection": {
+   "state": "on",
+   "attributes": {
+    "device_class": "connectivity",
+    "friendly_name": "Unnamed HS100 Cloud connection"
+   }
+  },
+  "button.unnamed_hs100_restart": {
+   "state": "unknown",
+   "attributes": {
+    "device_class": "restart",
+    "friendly_name": "Unnamed HS100 Restart"
+   }
+  },
+  "sensor.unnamed_hs100_on_since": {
+   "state": "2026-06-14T07:26:53+00:00",
+   "attributes": {
+    "device_class": "timestamp",
+    "friendly_name": "Unnamed HS100 On since"
+   }
+  },
+  "sensor.unnamed_hs100_signal_strength": {
+   "state": "-52",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "dBm",
+    "device_class": "signal_strength",
+    "friendly_name": "Unnamed HS100 Signal strength"
+   }
+  },
+  "switch.unnamed_hs100": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Unnamed HS100"
+   }
+  },
+  "switch.unnamed_hs100_led": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Unnamed HS100 LED"
+   }
+  }
+ },
+ "steps": []
+}

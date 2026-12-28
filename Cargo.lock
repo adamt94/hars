@@ -1173,7 +1173,9 @@ dependencies = [
 name = "ha-integrations"
 version = "0.1.0"
 dependencies = [
+ "aes",
  "base64 0.22.1",
+ "cbc",
  "criterion",
  "crypto_secretbox",
  "futures-util",

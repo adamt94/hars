@@ -996,6 +996,8 @@ fn check_entry_versions(entries: &[Map<String, Value>], ha_version: &str) -> any
             #[cfg(feature = "mqtt")]
             d if d == ha_integrations::mqtt::DOMAIN => 2,
             d if d == ha_integrations::shelly::DOMAIN => 3,
+            #[cfg(feature = "tplink")]
+            d if d == ha_integrations::tplink::DOMAIN => 5,
             _ => 1,
         };
         let minor = e.get("minor_version").and_then(Value::as_u64).unwrap_or(1);
@@ -1465,6 +1467,10 @@ fn entry_supported(domain: &str, entry: &Map<String, Value>) -> bool {
     }
     if domain == ha_integrations::shelly::DOMAIN {
         return ha_integrations::shelly::entry_supported(entry);
+    }
+    #[cfg(feature = "tplink")]
+    if domain == ha_integrations::tplink::DOMAIN {
+        return ha_integrations::tplink::entry_supported(entry);
     }
     true
 }

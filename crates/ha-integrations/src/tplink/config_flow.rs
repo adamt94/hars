@@ -1,11 +1,22 @@
-//! HA's user, pick_device and user_auth_confirm steps for Tapo plugs.
-use super::{Credentials, DOMAIN, login, mac, save};
+//! HA's `user`, `pick_device` and `user_auth_confirm` steps
+//! (`config_flow.py`), checked against `vectors/config_flow.json`.
+//!
+//! `hars` has no re-authentication flow. Adding a device again by its
+//! address repairs an entry whose account no longer works: a login that
+//! succeeds is tried by every entry that waits for one.
+
+use super::DOMAIN;
+use super::connect::{Conn, Found, Params, Shared, discover, try_all};
+use super::device::Dev;
+use super::hub::today;
+use super::tpap;
+use super::wire::{Credentials, Error};
+use crate::config_entries::EntryState;
 use crate::flow::{Cx, Field, Flow, Handler, Kind, Step, StepFuture};
 use serde_json::{Map, Value, json};
-use std::{net::Ipv4Addr, time::Duration};
-use tokio::net::UdpSocket;
+use std::net::{IpAddr, Ipv4Addr};
 
-pub static HANDLER: Handler = Handler {
+pub(crate) static HANDLER: Handler = Handler {
     domain: DOMAIN,
     class: "TPLinkConfigFlow",
     version: 1,
@@ -17,114 +28,291 @@ pub static HANDLER: Handler = Handler {
 
 #[derive(Default)]
 struct Setup {
-    found: Vec<(String, Ipv4Addr)>,
-    selected: Option<(String, Ipv4Addr)>,
+    /// What the picker offers.
+    offered: Vec<Found>,
+    host: String,
+    port: Option<u16>,
+    /// The device at `host`, if a discovery found it.
+    found: Option<Found>,
 }
 
-// python-kasa Discover.DISCOVERY_QUERY_2. Only the source address is trusted
-// for routing. The encrypted login must independently confirm the identity.
-fn announcement(packet: &[u8]) -> Option<String> {
-    let reply: Value = serde_json::from_slice(packet.get(16..)?).ok()?;
-    let d = &reply["result"];
-    if d["device_type"] != "SMART.TAPOPLUG"
-        || d["device_model"].as_str()?.split('(').next()? != "P110M"
-    {
-        return None;
-    }
-    mac(d["mac"].as_str()?)
-}
-
-pub(super) async fn discover(target: Option<Ipv4Addr>) -> Vec<(String, Ipv4Addr)> {
-    let mut found = Vec::new();
-    let Ok(socket) = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).await else {
-        return found;
-    };
-    if socket.set_broadcast(true).is_err() {
-        return found;
-    }
-    let mut buf = [0; 4096];
-    let query = [2, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0x46, 0x3c, 0xb5, 0xd3];
-    for _ in 0..2 {
-        if socket
-            .send_to(&query, (target.unwrap_or(Ipv4Addr::BROADCAST), 20002))
-            .await
-            .is_err()
-        {
-            break;
-        }
-        let end = tokio::time::Instant::now() + Duration::from_millis(2500);
-        while tokio::time::Instant::now() < end {
-            let Ok(Ok((n, from))) = tokio::time::timeout_at(end, socket.recv_from(&mut buf)).await
-            else {
-                break;
-            };
-            let std::net::IpAddr::V4(ip) = from.ip() else {
-                continue;
-            };
-            if from.port() != 20002 || !ip.is_private() || target.is_some_and(|addr| addr != ip) {
-                continue;
-            }
-            if let Some(id) = announcement(&buf[..n])
-                && !found.iter().any(|(m, _)| m == &id)
-            {
-                found.push((id, ip));
-                if target.is_some() || found.len() == 64 {
-                    return found;
-                }
-            }
-        }
-    }
-    found
-}
-
-fn auth(error: Option<&'static str>) -> Step {
-    let mut step = Step::form(
-        "user_auth_confirm",
-        vec![
-            Field::required_str("username"),
-            Field::required_str("password"),
-        ],
-        error,
-    );
+fn show(
+    step: &'static str,
+    fields: Vec<Field>,
+    errors: &[(&'static str, &'static str)],
+    placeholders: Value,
+) -> Step {
+    let mut form = Step::form(step, fields, None);
     if let Step::Form {
-        description_placeholders,
-        errors,
+        errors: e,
+        description_placeholders: p,
         ..
-    } = &mut step
+    } = &mut form
     {
-        if error == Some("invalid_auth") {
-            *errors = Some([("password".into(), "invalid_auth".into())].into());
-        }
-        *description_placeholders = Some(Map::from_iter([(
-            "error".into(),
-            json!(if error == Some("invalid_auth") {
-                "Check your TP-Link ID and password"
-            } else {
-                "Check the plug and its local address"
-            }),
-        )]));
+        *e = Some(
+            errors
+                .iter()
+                .map(|(k, v)| ((*k).into(), (*v).into()))
+                .collect(),
+        );
+        *p = placeholders.as_object().cloned();
     }
-    step
+    form
+}
+
+fn user(error: Option<&str>) -> Step {
+    let fields = vec![Field::optional_str("host", "")];
+    match error {
+        None => show("user", fields, &[], json!({})),
+        Some(e) => show(
+            "user",
+            fields,
+            &[("base", "cannot_connect")],
+            json!({"error": e}),
+        ),
+    }
+}
+
+/// `_async_get_host_port`.
+fn host_port(text: &str) -> (&str, Option<u16>) {
+    let (host, port) = match text.split_once('[') {
+        Some((_, rest)) => {
+            let (host, rest) = rest.split_once(']').unwrap_or((rest, ""));
+            (host, rest.split_once(':').map_or("", |(_, port)| port))
+        }
+        None => text.split_once(':').unwrap_or((text, "")),
+    };
+    (host, port.parse().ok().filter(|p| *p != 0))
+}
+
+/// The host as an IPv4 address to ask by UDP.
+async fn resolve(host: &str) -> Option<Ipv4Addr> {
+    let found = tokio::net::lookup_host((host, 0)).await.ok()?;
+    found.into_iter().find_map(|a| match a.ip() {
+        IpAddr::V4(ip) => Some(ip),
+        IpAddr::V6(_) => None,
+    })
 }
 
 impl Setup {
     fn picker(&self) -> Step {
         let options = self
-            .found
+            .offered
             .iter()
-            .map(|(id, ip)| (id.clone(), format!("P110M ({ip})")))
+            .map(|f| (f.mac.clone(), f.label()))
             .collect();
-        Step::form(
-            "pick_device",
-            vec![Field::required("device", Kind::Select(options))],
-            None,
-        )
+        let fields = vec![Field::required("device", Kind::Select(options))];
+        let mut form = Step::form("pick_device", fields, None);
+        if let Step::Form { errors, .. } = &mut form {
+            *errors = None;
+        }
+        form
     }
-    fn show(&self, step: &str) -> Step {
-        match step {
-            "pick_device" => self.picker(),
-            "user_auth_confirm" => auth(None),
-            _ => Step::form("user", vec![Field::optional_str("host", "")], None),
+
+    /// `user_auth_confirm`, with what went wrong.
+    fn auth(&self, error: Option<(&'static str, &'static str, String)>) -> Step {
+        let fields = vec![
+            Field::required_str("username"),
+            Field::required_str("password"),
+        ];
+        let mut placeholders = json!({"host": self.host});
+        let mut errors = Vec::new();
+        if let Some((field, key, why)) = error {
+            errors.push((field, key));
+            placeholders["error"] = json!(why);
+        }
+        show("user_auth_confirm", fields, &errors, placeholders)
+    }
+
+    /// `_async_abort_entries_match`, but for an entry that waits for an
+    /// account.
+    fn configured(&self, cx: &Cx<'_>) -> bool {
+        cx.entries.list().unwrap_or_default().iter().any(|e| {
+            let data = &e.get("data").unwrap_or(&Value::Null);
+            let id = e
+                .get("entry_id")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            e.get("domain").and_then(Value::as_str) == Some(DOMAIN)
+                && !crate::config_entries::ignored(e)
+                && data["host"] == self.host.as_str()
+                && self.port.is_none_or(|p| data["port"] == p)
+                && cx
+                    .entries
+                    .runtime(id)
+                    .is_none_or(|r| r.state != EntryState::SetupError)
+        })
+    }
+
+    /// `_async_create_or_update_entry_from_device`.
+    fn create(&self, cx: &mut Cx<'_>, params: &Params, mut conn: Conn) -> Step {
+        let devs = conn.devices(cx.hass.clock().now());
+        let dev: &Dev = &devs[0];
+        cx.set_unique_id(&ha_registry::format_mac(&dev.mac));
+        if let Some(abort) = cx.abort_if_unique_id_configured_updating("host", &self.host) {
+            return abort;
+        }
+        let mut data = Map::new();
+        data.insert("host".into(), json!(self.host));
+        data.insert("alias".into(), json!(dev.alias));
+        data.insert("model".into(), json!(dev.model));
+        data.insert("connection_parameters".into(), params.json());
+        data.insert("uses_http".into(), json!(params.uses_http()));
+        if let Some(hash) = conn.credentials_hash() {
+            data.insert("credentials_hash".into(), json!(hash));
+        }
+        if let Some(port) = self.port {
+            data.insert("port".into(), json!(port));
+        }
+        let title = match &dev.alias {
+            Some(alias) => format!("{alias} {}", dev.model),
+            None => dev.model.clone(),
+        };
+        Step::CreateEntry {
+            title,
+            data,
+            options: None,
+        }
+    }
+
+    /// `_async_try_connect` to the device a discovery found.
+    async fn connect(
+        &self,
+        cx: &Cx<'_>,
+        found: &Found,
+        account: Option<&Credentials>,
+    ) -> Result<Conn, Error> {
+        let auth = account
+            .filter(|_| found.params.uses_http())
+            .map(|a| found.params.auth(a));
+        Conn::open(&found.params, &self.host, self.port, auth, today(cx.hass)).await
+    }
+
+    async fn start(&mut self, cx: &mut Cx<'_>, text: &str) -> Step {
+        let shared = cx.endpoints.tplink.clone();
+        if text.is_empty() {
+            return self.search(cx, &shared).await;
+        }
+        let (host, port) = host_port(text);
+        (self.host, self.port, self.found) = (host.to_owned(), port, None);
+        if self.configured(cx) {
+            return Step::abort("already_configured");
+        }
+        let account = shared.account();
+        if let Some(ip) = resolve(host).await {
+            self.found = discover(&shared, Some((ip, port)), |_| true).await.pop();
+        }
+        let Some(found) = self.found.clone() else {
+            return match try_all(host, port, account.as_ref(), today(cx.hass)).await {
+                Some((params, conn)) => self.create(cx, &params, conn),
+                None => self.auth(None),
+            };
+        };
+        if found.tpap() {
+            return self.auth(None);
+        }
+        match self.connect(cx, &found, account.as_ref()).await {
+            Ok(conn) => self.create(cx, &found.params, conn),
+            Err(Error::Auth(_)) => self.auth(None),
+            Err(e) => user(Some(&e.to_string())),
+        }
+    }
+
+    async fn search(&mut self, cx: &Cx<'_>, shared: &Shared) -> Step {
+        let known = cx.current_unique_ids();
+        self.offered = discover(shared, None, |_| false).await;
+        // What `hars` can't run isn't offered.
+        self.offered
+            .retain(|f| !known.contains(&f.mac) && (f.params.supported() || f.tpap()));
+        match self.offered.is_empty() {
+            true => Step::abort("no_devices_found"),
+            false => self.picker(),
+        }
+    }
+
+    async fn pick(&mut self, cx: &mut Cx<'_>, mac: &str) -> Step {
+        let Some(found) = self.offered.iter().find(|f| f.mac == mac).cloned() else {
+            return Step::abort("cannot_connect");
+        };
+        (self.host, self.port) = (found.host.clone(), found.port);
+        self.found = Some(found.clone());
+        cx.set_unique_id(mac);
+        if found.tpap() {
+            return self.auth(None);
+        }
+        if self.configured(cx) {
+            return Step::abort("already_configured");
+        }
+        let account = cx.endpoints.tplink.account();
+        match self.connect(cx, &found, account.as_ref()).await {
+            Ok(conn) => self.create(cx, &found.params, conn),
+            Err(Error::Auth(_)) => self.auth(None),
+            Err(_) => Step::abort("cannot_connect"),
+        }
+    }
+
+    async fn login(&mut self, cx: &mut Cx<'_>, account: Credentials) -> Step {
+        let step = match self.found.clone() {
+            Some(found) if found.tpap() => return self.login_tpap(cx, &found, account).await,
+            Some(found) => match self.connect(cx, &found, Some(&account)).await {
+                Ok(conn) => self.create(cx, &found.params, conn),
+                Err(e @ Error::Auth(_)) => {
+                    return self.auth(Some(("password", "invalid_auth", e.to_string())));
+                }
+                Err(e) => return self.auth(Some(("base", "cannot_connect", e.to_string()))),
+            },
+            None => match try_all(&self.host, self.port, Some(&account), today(cx.hass)).await {
+                Some((params, conn)) => self.create(cx, &params, conn),
+                None => {
+                    let why = "try_connect_all failed".to_owned();
+                    return self.auth(Some(("base", "cannot_connect", why)));
+                }
+            },
+        };
+        // Last: an entry that hears of it finds its new address.
+        cx.endpoints.tplink.set_account(account);
+        step
+    }
+
+    /// The TPAP plug's client logs in with the account itself each time, so
+    /// that is kept, in a private file.
+    async fn login_tpap(&self, cx: &mut Cx<'_>, found: &Found, account: Credentials) -> Step {
+        let Ok(host) = self.host.parse::<Ipv4Addr>() else {
+            return Step::abort("cannot_connect");
+        };
+        let account = tpap::Credentials {
+            username: account.username,
+            password: account.password,
+        };
+        let info = match tpap::login(host, &found.mac, &account).await {
+            Ok((_, info)) => info,
+            Err("invalid_auth") => {
+                let why = "Check your TP-Link ID and password".to_owned();
+                return self.auth(Some(("password", "invalid_auth", why)));
+            }
+            Err(_) => {
+                let why = "Check the plug and its local address".to_owned();
+                return self.auth(Some(("base", "cannot_connect", why)));
+            }
+        };
+        cx.set_unique_id(&found.mac);
+        if let Some(abort) = cx.abort_if_unique_id_configured() {
+            return abort;
+        }
+        let Some((key, guard)) = tpap::save(cx.entries, account).await else {
+            return Step::abort("cannot_connect");
+        };
+        *cx.pending_secret = Some(guard);
+        let mut data = Map::new();
+        data.insert("host".into(), json!(host));
+        data.insert("alias".into(), json!(info.nickname));
+        data.insert("model".into(), json!(info.model));
+        data.insert("uses_http".into(), json!(true));
+        data.insert("credential_id".into(), json!(key));
+        Step::CreateEntry {
+            title: format!("{} {}", info.nickname, info.model),
+            data,
+            options: None,
         }
     }
 }
@@ -138,73 +326,24 @@ impl Flow for Setup {
     ) -> StepFuture<'a> {
         Box::pin(async move {
             let Some(input) = input else {
-                return self.show(step);
+                return match step {
+                    "pick_device" => self.picker(),
+                    "user_auth_confirm" => self.auth(None),
+                    _ => user(None),
+                };
             };
             let value = |k: &str| input.get(k).and_then(Value::as_str).unwrap_or_default();
             match step {
+                "pick_device" => self.pick(cx, value("device")).await,
                 "user_auth_confirm" => {
-                    let Some((id, host)) = &self.selected else {
-                        return Step::abort("cannot_connect");
+                    let account = Credentials {
+                        username: value("username").to_owned(),
+                        password: value("password").to_owned(),
                     };
-                    let credentials = Credentials {
-                        username: value("username").into(),
-                        password: value("password").into(),
-                    };
-                    let info = match login(*host, id, &credentials).await {
-                        Ok((_, info)) => info,
-                        Err(e) => return auth(Some(e)),
-                    };
-                    cx.set_unique_id(id);
-                    if let Some(abort) = cx.abort_if_unique_id_configured() {
-                        return abort;
-                    }
-                    let Some((key, guard)) = save(cx.entries, credentials).await else {
-                        return Step::abort("cannot_connect");
-                    };
-                    *cx.pending_secret = Some(guard);
-                    let mut data = Map::new();
-                    data.insert("host".into(), json!(host));
-                    data.insert("alias".into(), json!(info.nickname));
-                    data.insert("model".into(), json!(info.model));
-                    data.insert("uses_http".into(), json!(true));
-                    data.insert("credential_id".into(), json!(key));
-                    return Step::CreateEntry {
-                        title: format!("{} {}", info.nickname, info.model),
-                        data,
-                        options: None,
-                    };
+                    self.login(cx, account).await
                 }
-                "pick_device" => {
-                    self.selected = self
-                        .found
-                        .iter()
-                        .find(|(id, _)| id == value("device"))
-                        .cloned()
-                }
-                _ => {
-                    let host = value("host").trim();
-                    if host.is_empty() {
-                        let known = cx.current_unique_ids();
-                        self.found = discover(None).await;
-                        self.found.retain(|(id, _)| !known.contains(id));
-                        if self.found.is_empty() {
-                            return Step::abort("no_devices_found");
-                        }
-                        return self.picker();
-                    }
-                    if let Ok(ip) = host.parse::<Ipv4Addr>()
-                        && ip.is_private()
-                    {
-                        self.selected = discover(Some(ip)).await.pop();
-                    }
-                }
+                _ => self.start(cx, value("host").trim()).await,
             }
-            let Some((id, _)) = &self.selected else {
-                return Step::abort("cannot_connect");
-            };
-            cx.set_unique_id(id);
-            cx.abort_if_unique_id_configured()
-                .unwrap_or_else(|| auth(None))
         })
     }
 }
@@ -212,29 +351,13 @@ impl Flow for Setup {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn refresh_preserves_the_current_form() {
-        let flow = Setup::default();
-        for expected in HANDLER.steps {
-            let Step::Form { step_id, .. } = flow.show(expected) else {
-                panic!("expected form")
-            };
-            assert_eq!(step_id, *expected);
-        }
-    }
 
     #[test]
-    fn only_accept_p110m_announcements() {
-        let packet = |model: &str| {
-            let mut p = vec![0; 16];
-            p.extend(json!({"result":{"mac":"02-00-00-00-00-AA","device_type":"SMART.TAPOPLUG","device_model":model}}).to_string().bytes());
-            p
-        };
-        assert_eq!(
-            announcement(&packet("P110M(UK)")).as_deref(),
-            Some("02:00:00:00:00:aa")
-        );
-        assert_eq!(announcement(&packet("P110")), None);
-        assert_eq!(announcement(&[0; 4]), None);
+    fn hosts_are_split_as_home_assistant_does() {
+        assert_eq!(host_port("plug.local"), ("plug.local", None));
+        assert_eq!(host_port("192.0.2.7:9998"), ("192.0.2.7", Some(9998)));
+        assert_eq!(host_port("192.0.2.7:x"), ("192.0.2.7", None));
+        assert_eq!(host_port("[2001:db8::7]"), ("2001:db8::7", None));
+        assert_eq!(host_port("[2001:db8::7]:80"), ("2001:db8::7", Some(80)));
     }
 }

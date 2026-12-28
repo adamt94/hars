@@ -1,0 +1,80 @@
+{
+ "xor": {
+  "text": "{\"system\":{\"get_sysinfo\":{}}}",
+  "frame": "0000001dd0f281f88bff9af7d5ef94b6d1b4c09fec95e68fe187e8caf08bf68bf6"
+ },
+ "klap": [
+  {
+   "version": "v1",
+   "username": "user@example.com",
+   "password": "correct horse",
+   "credentials_hash": "QfcjTtpWePW54gIBJJRbzQ==",
+   "auth": "41f7234eda5678f5b9e2020124945bcd",
+   "defaults": [
+    "74b751bdd208bc155ae2a6d4167cc44d",
+    "1a96f0ae7f6afebd5581d4b3bbc779c6",
+    "a7317ea07dd83e3393fb702d9bf309a7",
+    "8a8a1be8f0812b28de1e5f93e56b1ab2"
+   ],
+   "blank": "5873dd45edd01f09c1ef2e7819369e8e",
+   "local": "000102030405060708090a0b0c0d0e0f",
+   "remote": "6465666768696a6b6c6d6e6f70717273",
+   "handshake1": "353addcb835bd0e2ffa5682cdf4e1514aa2479f917d00f3e5bd9888f2465031a",
+   "handshake2": "ced9e54e1c118a25d2710641abe009ac8d8ae168535030936a0a258ea2575c9d",
+   "requests": [
+    {
+     "text": "{\"system\":{\"get_sysinfo\":{}}}",
+     "seq": -918681612,
+     "payload": "1062dd582dcdcb4cb130a1aab04447d08008613c3037e9635b46b16608c11ea061d2a896fb7a801b8cc97c87d3a25ee3e0fc0099b5553ca9d861f9a73c4ff040"
+    },
+    {
+     "text": "xxxxxxxxxxxxxxxx",
+     "seq": -918681611,
+     "payload": "811a9c024319cad03a0448971034d804cbfa6b132c8f7bc58a8ad071dfece222115f3f867b6aa37930a6a029f89cd69394e6867a7b4a63ce21d667378d3c66f0"
+    },
+    {
+     "text": "é",
+     "seq": -918681610,
+     "payload": "b245f81c0aab7f35008183e8ef6f327148bb2a5362ddb731d0c2691748953c6a5e142dcdb9fb3499be97fdee27444324"
+    }
+   ],
+   "seq": -918681613
+  },
+  {
+   "version": "v2",
+   "username": "user@example.com",
+   "password": "correct horse",
+   "credentials_hash": "sRf1IrDDJQ25lUR8N/5WPKeaDNjriSyAJC63Rtfj9/U=",
+   "auth": "b117f522b0c3250db995447c37fe563ca79a0cd8eb892c80242eb746d7e3f7f5",
+   "defaults": [
+    "49fc4839a2733ffbf464337648f65dc411778d4c03ec82c5e4cccc682163fa64",
+    "38a683df4da56f99ad4dc5d1bf1d034073874bfa3111a2496db63cb4aff921d6",
+    "7d5ae9ac18f5bb37843a4577867dd4348d8dff26c4b261ebff1b74d88adc063b",
+    "0582c1b461af01ecc2529c83601a6782bc265d07b8b6a82ab5bf17659203642c"
+   ],
+   "blank": "b8628ab91c74f531603f6d5b45e730e54c123a7247b8978272c03f1e13560cea",
+   "local": "000102030405060708090a0b0c0d0e0f",
+   "remote": "6465666768696a6b6c6d6e6f70717273",
+   "handshake1": "fcb9797a9852fa7a94b5b95520c3df5b62c9b699b805d9791e7e18634f5999da",
+   "handshake2": "1b3c04080d82ed2584abe204e27948063aa5ab75ad007c1e8f290258a93c2c89",
+   "requests": [
+    {
+     "text": "{\"system\":{\"get_sysinfo\":{}}}",
+     "seq": -598189699,
+     "payload": "2e90373da9ede343cf89bf65563f356c398861cb23573bd3324c7dd68630c1a24f188a3d5e6b29826793092685d79e36c2103bae8fee62b51930076298fece60"
+    },
+    {
+     "text": "xxxxxxxxxxxxxxxx",
+     "seq": -598189698,
+     "payload": "cadcddc580848400f930b3ea6c0a6a33b78e7c551bc0662cb416f6ff912d0fd2c010ea96ad513fc17709cb00ca09ef9dbec10e0e54bfb692e74659cf4e686e94"
+    },
+    {
+     "text": "é",
+     "seq": -598189697,
+     "payload": "bcd42a8acfaa6c979476da690d54d6bfca5ec1f9aa44c722c85f53791d8a71a7e9decb4f59ff4875890d11a355d80bcc"
+    }
+   ],
+   "seq": -598189700
+  }
+ ]
+}

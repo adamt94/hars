@@ -42,6 +42,8 @@ pub fn follows(platform: &str) -> bool {
         crate::hue::DOMAIN,
         crate::lifx::DOMAIN,
         crate::cast::DOMAIN,
+        #[cfg(feature = "tplink")]
+        crate::tplink::DOMAIN,
     ]
     .contains(&platform)
 }

@@ -1,0 +1,4563 @@
+{
+ "name": "tapo_bulb",
+ "protocol": "klap2",
+ "replies": {
+  "component_nego": {
+   "component_list": [
+    {
+     "id": "device",
+     "ver_code": 2
+    },
+    {
+     "id": "firmware",
+     "ver_code": 2
+    },
+    {
+     "id": "time",
+     "ver_code": 1
+    },
+    {
+     "id": "cloud_connect",
+     "ver_code": 1
+    },
+    {
+     "id": "wireless",
+     "ver_code": 1
+    },
+    {
+     "id": "iot_cloud",
+     "ver_code": 1
+    },
+    {
+     "id": "brightness",
+     "ver_code": 1
+    },
+    {
+     "id": "color",
+     "ver_code": 1
+    },
+    {
+     "id": "color_temperature",
+     "ver_code": 1
+    },
+    {
+     "id": "on_off_gradually",
+     "ver_code": 1
+    },
+    {
+     "id": "preset",
+     "ver_code": 1
+    },
+    {
+     "id": "light_effect",
+     "ver_code": 1
+    },
+    {
+     "id": "auto_light",
+     "ver_code": 1
+    },
+    {
+     "id": "bulb_quick_control",
+     "ver_code": 1
+    }
+   ]
+  },
+  "get_device_info": {
+   "device_id": "802200005E0053120000",
+   "fw_ver": "1.3.0 Build 230905 Rel.152200",
+   "hw_ver": "1.0",
+   "type": "SMART.TAPOBULB",
+   "model": "L530",
+   "mac": "00-00-5E-00-53-12",
+   "hw_id": "00",
+   "fw_id": "00",
+   "oem_id": "00",
+   "ip": "127.0.0.1",
+   "time_diff": 60,
+   "region": "Europe/London",
+   "lang": "en_US",
+   "specs": "",
+   "ssid": "RXhhbXBsZSBXaUZp",
+   "rssi": -47,
+   "signal_level": 2,
+   "nickname": "VGFibGUgTGFtcA==",
+   "avatar": "plug",
+   "has_set_location_info": false,
+   "device_on": true,
+   "on_time": 1200,
+   "overheated": false,
+   "brightness": 50,
+   "color_temp": 2700,
+   "color_temp_range": [
+    2500,
+    6500
+   ],
+   "hue": 0,
+   "saturation": 100,
+   "dynamic_light_effect_enable": false,
+   "default_states": {
+    "type": "last_states"
+   }
+  },
+  "get_connect_cloud_state": {
+   "status": 0
+  },
+  "get_device_time": {
+   "region": "Europe/London",
+   "time_diff": 60,
+   "timestamp": 1781425613
+  },
+  "get_auto_update_info": {
+   "enable": true,
+   "random_range": 120,
+   "time": 180
+  },
+  "get_latest_fw": {
+   "fw_size": 0,
+   "fw_ver": "1.3.0 Build 230905 Rel.152200",
+   "hw_id": "",
+   "need_to_upgrade": false,
+   "oem_id": "",
+   "release_date": "",
+   "release_note": "",
+   "type": 0
+  },
+  "get_device_usage": {
+   "time_usage": {
+    "past30": 9,
+    "past7": 5,
+    "today": 1
+   }
+  },
+  "get_on_off_gradually_info": {
+   "enable": true
+  },
+  "get_preset_rules": {
+   "start_index": 0,
+   "sum": 2,
+   "states": [
+    {
+     "brightness": 50,
+     "color_temp": 2700,
+     "hue": 0,
+     "saturation": 0
+    },
+    {
+     "brightness": 80,
+     "color_temp": 0,
+     "hue": 200,
+     "saturation": 70
+    }
+   ]
+  },
+  "get_dynamic_light_effect_rules": {
+   "enable": false,
+   "max_count": 8,
+   "start_index": 0,
+   "sum": 2,
+   "rule_list": [
+    {
+     "id": "L1",
+     "scene_name": "",
+     "change_mode": "direct",
+     "change_time": 4000,
+     "color_status_list": [
+      [
+       60,
+       120,
+       40,
+       0
+      ],
+      [
+       60,
+       240,
+       60,
+       0
+      ]
+     ]
+    },
+    {
+     "id": "L2",
+     "scene_name": "",
+     "change_mode": "bln",
+     "change_time": 4000,
+     "color_status_list": [
+      [
+       60,
+       120,
+       40,
+       0
+      ],
+      [
+       60,
+       240,
+       60,
+       0
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "entry": {
+  "unique_id": "00:00:5e:00:53:12",
+  "before": {
+   "host": "127.0.0.1",
+   "alias": null,
+   "model": null,
+   "port": 19999,
+   "uses_http": true,
+   "connection_parameters": {
+    "device_family": "SMART.TAPOBULB",
+    "encryption_type": "KLAP",
+    "https": false,
+    "login_version": 2,
+    "http_port": 19999
+   },
+   "credentials_hash": "sRf1IrDDJQ25lUR8N/5WPKeaDNjriSyAJC63Rtfj9/U="
+  },
+  "data": {
+   "host": "127.0.0.1",
+   "alias": "Table Lamp",
+   "model": "L530",
+   "port": 19999,
+   "uses_http": true,
+   "connection_parameters": {
+    "device_family": "SMART.TAPOBULB",
+    "encryption_type": "KLAP",
+    "https": false,
+    "login_version": 2,
+    "http_port": 19999
+   },
+   "credentials_hash": "sRf1IrDDJQ25lUR8N/5WPKeaDNjriSyAJC63Rtfj9/U="
+  }
+ },
+ "devices": [
+  {
+   "identifiers": [
+    [
+     "tplink",
+     "802200005E0053120000"
+    ]
+   ],
+   "connections": [
+    [
+     "mac",
+     "00:00:5e:00:53:12"
+    ]
+   ],
+   "name": "Table Lamp",
+   "manufacturer": "TP-Link",
+   "model": "L530",
+   "model_id": null,
+   "sw_version": "1.3.0 Build 230905 Rel.152200",
+   "hw_version": "1.0",
+   "serial_number": null,
+   "configuration_url": null,
+   "via_device": null
+  }
+ ],
+ "entities": [
+  {
+   "entity_id": "binary_sensor.table_lamp_cloud_connection",
+   "unique_id": "802200005E0053120000_cloud_connection",
+   "device": "802200005E0053120000",
+   "original_name": "Cloud connection",
+   "original_icon": null,
+   "original_device_class": "connectivity",
+   "has_entity_name": true,
+   "object_id_base": "Cloud connection",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "cloud_connection",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "binary_sensor.table_lamp_overheated",
+   "unique_id": "802200005E0053120000_overheated",
+   "device": "802200005E0053120000",
+   "original_name": "Overheated",
+   "original_icon": null,
+   "original_device_class": "problem",
+   "has_entity_name": true,
+   "object_id_base": "Overheated",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "overheated",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "button.table_lamp_restart",
+   "unique_id": "802200005E0053120000_reboot",
+   "device": "802200005E0053120000",
+   "original_name": "Restart",
+   "original_icon": null,
+   "original_device_class": "restart",
+   "has_entity_name": true,
+   "object_id_base": "Restart",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "reboot",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "light.table_lamp",
+   "unique_id": "00005E005312",
+   "device": "802200005E0053120000",
+   "original_name": null,
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": null,
+   "capabilities": {
+    "min_color_temp_kelvin": 2500,
+    "max_color_temp_kelvin": 6500,
+    "effect_list": [
+     "Off",
+     "Party",
+     "Relax"
+    ],
+    "supported_color_modes": [
+     "color_temp",
+     "hs"
+    ]
+   },
+   "supported_features": 36,
+   "translation_key": null,
+   "unit_of_measurement": null,
+   "entity_category": null,
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "select.table_lamp_light_preset",
+   "unique_id": "802200005E0053120000_light_preset",
+   "device": "802200005E0053120000",
+   "original_name": "Light preset",
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": "Light preset",
+   "capabilities": {
+    "options": [
+     "Not set",
+     "Light preset 1",
+     "Light preset 2"
+    ]
+   },
+   "supported_features": 0,
+   "translation_key": "light_preset",
+   "unit_of_measurement": null,
+   "entity_category": "config",
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.table_lamp_device_time",
+   "unique_id": "802200005E0053120000_device_time",
+   "device": "802200005E0053120000",
+   "original_name": "Device time",
+   "original_icon": null,
+   "original_device_class": "timestamp",
+   "has_entity_name": true,
+   "object_id_base": "Device time",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "device_time",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.table_lamp_on_since",
+   "unique_id": "802200005E0053120000_on_since",
+   "device": "802200005E0053120000",
+   "original_name": "On since",
+   "original_icon": null,
+   "original_device_class": "timestamp",
+   "has_entity_name": true,
+   "object_id_base": "On since",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "on_since",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.table_lamp_signal_level",
+   "unique_id": "802200005E0053120000_signal_level",
+   "device": "802200005E0053120000",
+   "original_name": "Signal level",
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": "Signal level",
+   "capabilities": {
+    "state_class": "measurement"
+   },
+   "supported_features": 0,
+   "translation_key": "signal_level",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.table_lamp_signal_strength",
+   "unique_id": "802200005E0053120000_rssi",
+   "device": "802200005E0053120000",
+   "original_name": "Signal strength",
+   "original_icon": null,
+   "original_device_class": "signal_strength",
+   "has_entity_name": true,
+   "object_id_base": "Signal strength",
+   "capabilities": {
+    "state_class": "measurement"
+   },
+   "supported_features": 0,
+   "translation_key": "rssi",
+   "unit_of_measurement": "dBm",
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.table_lamp_ssid",
+   "unique_id": "802200005E0053120000_ssid",
+   "device": "802200005E0053120000",
+   "original_name": "SSID",
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": "SSID",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "ssid",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "switch.table_lamp_auto_update_enabled",
+   "unique_id": "802200005E0053120000_auto_update_enabled",
+   "device": "802200005E0053120000",
+   "original_name": "Auto-update enabled",
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": "Auto-update enabled",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "auto_update_enabled",
+   "unit_of_measurement": null,
+   "entity_category": "config",
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "switch.table_lamp_smooth_transitions",
+   "unique_id": "802200005E0053120000_smooth_transitions",
+   "device": "802200005E0053120000",
+   "original_name": "Smooth transitions",
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": "Smooth transitions",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "smooth_transitions",
+   "unit_of_measurement": null,
+   "entity_category": "config",
+   "disabled_by": null,
+   "options": {}
+  }
+ ],
+ "first_states": {
+  "binary_sensor.table_lamp_cloud_connection": {
+   "state": "on",
+   "attributes": {
+    "device_class": "connectivity",
+    "friendly_name": "Table Lamp Cloud connection"
+   }
+  },
+  "binary_sensor.table_lamp_overheated": {
+   "state": "off",
+   "attributes": {
+    "device_class": "problem",
+    "friendly_name": "Table Lamp Overheated"
+   }
+  },
+  "light.table_lamp": {
+   "state": "on",
+   "attributes": {
+    "min_color_temp_kelvin": 2500,
+    "max_color_temp_kelvin": 6500,
+    "effect_list": [
+     "Off",
+     "Party",
+     "Relax"
+    ],
+    "supported_color_modes": [
+     "color_temp",
+     "hs"
+    ],
+    "effect": "off",
+    "color_mode": "color_temp",
+    "brightness": 128,
+    "color_temp_kelvin": 2700,
+    "hs_color": [
+     28.395,
+     65.723
+    ],
+    "rgb_color": [
+     255,
+     167,
+     87
+    ],
+    "xy_color": [
+     0.525,
+     0.388
+    ],
+    "friendly_name": "Table Lamp",
+    "supported_features": 36
+   }
+  },
+  "select.table_lamp_light_preset": {
+   "state": "Not set",
+   "attributes": {
+    "options": [
+     "Not set",
+     "Light preset 1",
+     "Light preset 2"
+    ],
+    "friendly_name": "Table Lamp Light preset"
+   }
+  },
+  "sensor.table_lamp_signal_level": {
+   "state": "2",
+   "attributes": {
+    "state_class": "measurement",
+    "friendly_name": "Table Lamp Signal level"
+   }
+  },
+  "switch.table_lamp_auto_update_enabled": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Table Lamp Auto-update enabled"
+   }
+  },
+  "switch.table_lamp_smooth_transitions": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Table Lamp Smooth transitions"
+   }
+  }
+ },
+ "states": {
+  "binary_sensor.table_lamp_cloud_connection": {
+   "state": "on",
+   "attributes": {
+    "device_class": "connectivity",
+    "friendly_name": "Table Lamp Cloud connection"
+   }
+  },
+  "binary_sensor.table_lamp_overheated": {
+   "state": "off",
+   "attributes": {
+    "device_class": "problem",
+    "friendly_name": "Table Lamp Overheated"
+   }
+  },
+  "button.table_lamp_restart": {
+   "state": "unknown",
+   "attributes": {
+    "device_class": "restart",
+    "friendly_name": "Table Lamp Restart"
+   }
+  },
+  "light.table_lamp": {
+   "state": "on",
+   "attributes": {
+    "min_color_temp_kelvin": 2500,
+    "max_color_temp_kelvin": 6500,
+    "effect_list": [
+     "Off",
+     "Party",
+     "Relax"
+    ],
+    "supported_color_modes": [
+     "color_temp",
+     "hs"
+    ],
+    "effect": "off",
+    "color_mode": "color_temp",
+    "brightness": 128,
+    "color_temp_kelvin": 2700,
+    "hs_color": [
+     28.395,
+     65.723
+    ],
+    "rgb_color": [
+     255,
+     167,
+     87
+    ],
+    "xy_color": [
+     0.525,
+     0.388
+    ],
+    "friendly_name": "Table Lamp",
+    "supported_features": 36
+   }
+  },
+  "select.table_lamp_light_preset": {
+   "state": "Not set",
+   "attributes": {
+    "options": [
+     "Not set",
+     "Light preset 1",
+     "Light preset 2"
+    ],
+    "friendly_name": "Table Lamp Light preset"
+   }
+  },
+  "sensor.table_lamp_device_time": {
+   "state": "2026-06-14T08:26:53+00:00",
+   "attributes": {
+    "device_class": "timestamp",
+    "friendly_name": "Table Lamp Device time"
+   }
+  },
+  "sensor.table_lamp_on_since": {
+   "state": "2026-06-14T08:06:53+00:00",
+   "attributes": {
+    "device_class": "timestamp",
+    "friendly_name": "Table Lamp On since"
+   }
+  },
+  "sensor.table_lamp_signal_level": {
+   "state": "2",
+   "attributes": {
+    "state_class": "measurement",
+    "friendly_name": "Table Lamp Signal level"
+   }
+  },
+  "sensor.table_lamp_signal_strength": {
+   "state": "-47",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "dBm",
+    "device_class": "signal_strength",
+    "friendly_name": "Table Lamp Signal strength"
+   }
+  },
+  "sensor.table_lamp_ssid": {
+   "state": "Example WiFi",
+   "attributes": {
+    "friendly_name": "Table Lamp SSID"
+   }
+  },
+  "switch.table_lamp_auto_update_enabled": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Table Lamp Auto-update enabled"
+   }
+  },
+  "switch.table_lamp_smooth_transitions": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Table Lamp Smooth transitions"
+   }
+  }
+ },
+ "steps": [
+  {
+   "call": [
+    "light",
+    "turn_off",
+    {
+     "entity_id": "light.table_lamp"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "device_on": false
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": false,
+     "on_time": 0,
+     "overheated": false,
+     "brightness": 50,
+     "color_temp": 2700,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 0,
+     "saturation": 100,
+     "dynamic_light_effect_enable": false,
+     "default_states": {
+      "type": "last_states"
+     }
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "off",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": null,
+      "color_mode": null,
+      "brightness": null,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    },
+    "sensor.table_lamp_on_since": {
+     "state": "unknown",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Table Lamp On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.table_lamp"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "device_on": true
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 50,
+     "color_temp": 2700,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 0,
+     "saturation": 100,
+     "dynamic_light_effect_enable": false,
+     "default_states": {
+      "type": "last_states"
+     }
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": "off",
+      "color_mode": "color_temp",
+      "brightness": 128,
+      "color_temp_kelvin": 2700,
+      "hs_color": [
+       28.395,
+       65.723
+      ],
+      "rgb_color": [
+       255,
+       167,
+       87
+      ],
+      "xy_color": [
+       0.525,
+       0.388
+      ],
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    },
+    "sensor.table_lamp_on_since": {
+     "state": "2026-06-14T08:26:52+00:00",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Table Lamp On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.table_lamp",
+     "brightness": 128
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "brightness": 50
+     }
+    ]
+   ],
+   "replies": {},
+   "states": {}
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.table_lamp",
+     "brightness": 1
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "device_on": false
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": false,
+     "on_time": 0,
+     "overheated": false,
+     "brightness": 50,
+     "color_temp": 2700,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 0,
+     "saturation": 100,
+     "dynamic_light_effect_enable": false,
+     "default_states": {
+      "type": "last_states"
+     }
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "off",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": null,
+      "color_mode": null,
+      "brightness": null,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    },
+    "sensor.table_lamp_on_since": {
+     "state": "unknown",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Table Lamp On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.table_lamp",
+     "brightness": 255,
+     "transition": 2.5
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "brightness": 100
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 100,
+     "color_temp": 2700,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 0,
+     "saturation": 100,
+     "dynamic_light_effect_enable": false,
+     "default_states": {
+      "type": "last_states"
+     }
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": "off",
+      "color_mode": "color_temp",
+      "brightness": 255,
+      "color_temp_kelvin": 2700,
+      "hs_color": [
+       28.395,
+       65.723
+      ],
+      "rgb_color": [
+       255,
+       167,
+       87
+      ],
+      "xy_color": [
+       0.525,
+       0.388
+      ],
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    },
+    "sensor.table_lamp_on_since": {
+     "state": "2026-06-14T08:26:52+00:00",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Table Lamp On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.table_lamp",
+     "transition": 0
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "transition": 0,
+      "device_on": true
+     }
+    ]
+   ],
+   "replies": {},
+   "states": {}
+  },
+  {
+   "call": [
+    "light",
+    "turn_off",
+    {
+     "entity_id": "light.table_lamp",
+     "transition": 1
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "transition": 1000,
+      "device_on": false
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": false,
+     "on_time": 0,
+     "overheated": false,
+     "brightness": 100,
+     "color_temp": 2700,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 0,
+     "saturation": 100,
+     "dynamic_light_effect_enable": false,
+     "default_states": {
+      "type": "last_states"
+     }
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "off",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": null,
+      "color_mode": null,
+      "brightness": null,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    },
+    "sensor.table_lamp_on_since": {
+     "state": "unknown",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Table Lamp On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.table_lamp",
+     "brightness_pct": 40
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "brightness": 40
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 40,
+     "color_temp": 2700,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 0,
+     "saturation": 100,
+     "dynamic_light_effect_enable": false,
+     "default_states": {
+      "type": "last_states"
+     }
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": "off",
+      "color_mode": "color_temp",
+      "brightness": 102,
+      "color_temp_kelvin": 2700,
+      "hs_color": [
+       28.395,
+       65.723
+      ],
+      "rgb_color": [
+       255,
+       167,
+       87
+      ],
+      "xy_color": [
+       0.525,
+       0.388
+      ],
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    },
+    "sensor.table_lamp_on_since": {
+     "state": "2026-06-14T08:26:52+00:00",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Table Lamp On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "toggle",
+    {
+     "entity_id": "light.table_lamp"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "device_on": false
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": false,
+     "on_time": 0,
+     "overheated": false,
+     "brightness": 40,
+     "color_temp": 2700,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 0,
+     "saturation": 100,
+     "dynamic_light_effect_enable": false,
+     "default_states": {
+      "type": "last_states"
+     }
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "off",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": null,
+      "color_mode": null,
+      "brightness": null,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    },
+    "sensor.table_lamp_on_since": {
+     "state": "unknown",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Table Lamp On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "toggle",
+    {
+     "entity_id": "light.table_lamp"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "device_on": true
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 40,
+     "color_temp": 2700,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 0,
+     "saturation": 100,
+     "dynamic_light_effect_enable": false,
+     "default_states": {
+      "type": "last_states"
+     }
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": "off",
+      "color_mode": "color_temp",
+      "brightness": 102,
+      "color_temp_kelvin": 2700,
+      "hs_color": [
+       28.395,
+       65.723
+      ],
+      "rgb_color": [
+       255,
+       167,
+       87
+      ],
+      "xy_color": [
+       0.525,
+       0.388
+      ],
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    },
+    "sensor.table_lamp_on_since": {
+     "state": "2026-06-14T08:26:52+00:00",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Table Lamp On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.table_lamp",
+     "color_temp_kelvin": 4000
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "color_temp": 4000
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 40,
+     "color_temp": 4000,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 0,
+     "saturation": 100,
+     "dynamic_light_effect_enable": false,
+     "default_states": {
+      "type": "last_states"
+     }
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": "off",
+      "color_mode": "color_temp",
+      "brightness": 102,
+      "color_temp_kelvin": 4000,
+      "hs_color": [
+       26.812,
+       34.87
+      ],
+      "rgb_color": [
+       255,
+       206,
+       166
+      ],
+      "xy_color": [
+       0.42,
+       0.365
+      ],
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.table_lamp",
+     "color_temp_kelvin": 9500
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "color_temp": 6500
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 40,
+     "color_temp": 6500,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 0,
+     "saturation": 100,
+     "dynamic_light_effect_enable": false,
+     "default_states": {
+      "type": "last_states"
+     }
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": "off",
+      "color_mode": "color_temp",
+      "brightness": 102,
+      "color_temp_kelvin": 6500,
+      "hs_color": [
+       49.231,
+       1.944
+      ],
+      "rgb_color": [
+       255,
+       254,
+       250
+      ],
+      "xy_color": [
+       0.326,
+       0.333
+      ],
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.table_lamp",
+     "color_temp_kelvin": 1500,
+     "brightness": 77
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "color_temp": 2500,
+      "brightness": 30
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 30,
+     "color_temp": 2500,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 0,
+     "saturation": 100,
+     "dynamic_light_effect_enable": false,
+     "default_states": {
+      "type": "last_states"
+     }
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": "off",
+      "color_mode": "color_temp",
+      "brightness": 76,
+      "color_temp_kelvin": 2500,
+      "hs_color": [
+       28.874,
+       72.522
+      ],
+      "rgb_color": [
+       255,
+       159,
+       70
+      ],
+      "xy_color": [
+       0.546,
+       0.389
+      ],
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.table_lamp",
+     "hs_color": [
+      210.7,
+      55.4
+     ]
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "color_temp": 0,
+      "hue": 210,
+      "saturation": 55
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 30,
+     "color_temp": 0,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 210,
+     "saturation": 55,
+     "dynamic_light_effect_enable": false,
+     "default_states": {
+      "type": "last_states"
+     }
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": "off",
+      "color_mode": "hs",
+      "brightness": 76,
+      "color_temp_kelvin": null,
+      "hs_color": [
+       210,
+       55
+      ],
+      "rgb_color": [
+       115,
+       185,
+       255
+      ],
+      "xy_color": [
+       0.196,
+       0.235
+      ],
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.table_lamp",
+     "hs_color": [
+      0,
+      100
+     ],
+     "brightness": 200
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "color_temp": 0,
+      "hue": 0,
+      "saturation": 100,
+      "brightness": 78
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 78,
+     "color_temp": 0,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 0,
+     "saturation": 100,
+     "dynamic_light_effect_enable": false,
+     "default_states": {
+      "type": "last_states"
+     }
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": "off",
+      "color_mode": "hs",
+      "brightness": 199,
+      "color_temp_kelvin": null,
+      "hs_color": [
+       0,
+       100
+      ],
+      "rgb_color": [
+       255,
+       0,
+       0
+      ],
+      "xy_color": [
+       0.701,
+       0.299
+      ],
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.table_lamp",
+     "hs_color": [
+      300,
+      20
+     ],
+     "transition": 1.5
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "color_temp": 0,
+      "hue": 300,
+      "saturation": 20
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 78,
+     "color_temp": 0,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 300,
+     "saturation": 20,
+     "dynamic_light_effect_enable": false,
+     "default_states": {
+      "type": "last_states"
+     }
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": "off",
+      "color_mode": "hs",
+      "brightness": 199,
+      "color_temp_kelvin": null,
+      "hs_color": [
+       300,
+       20
+      ],
+      "rgb_color": [
+       255,
+       204,
+       255
+      ],
+      "xy_color": [
+       0.343,
+       0.274
+      ],
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.table_lamp",
+     "rgb_color": [
+      255,
+      128,
+      0
+     ]
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "color_temp": 0,
+      "hue": 30,
+      "saturation": 100
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 78,
+     "color_temp": 0,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 30,
+     "saturation": 100,
+     "dynamic_light_effect_enable": false,
+     "default_states": {
+      "type": "last_states"
+     }
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": "off",
+      "color_mode": "hs",
+      "brightness": 199,
+      "color_temp_kelvin": null,
+      "hs_color": [
+       30,
+       100
+      ],
+      "rgb_color": [
+       255,
+       128,
+       0
+      ],
+      "xy_color": [
+       0.611,
+       0.375
+      ],
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_off",
+    {
+     "entity_id": "light.table_lamp"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "device_on": false
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": false,
+     "on_time": 0,
+     "overheated": false,
+     "brightness": 78,
+     "color_temp": 0,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 30,
+     "saturation": 100,
+     "dynamic_light_effect_enable": false,
+     "default_states": {
+      "type": "last_states"
+     }
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "off",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": null,
+      "color_mode": null,
+      "brightness": null,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    },
+    "sensor.table_lamp_on_since": {
+     "state": "unknown",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Table Lamp On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.table_lamp",
+     "color_temp_kelvin": 3000,
+     "transition": 4
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "color_temp": 3000
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 78,
+     "color_temp": 3000,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 30,
+     "saturation": 100,
+     "dynamic_light_effect_enable": false,
+     "default_states": {
+      "type": "last_states"
+     }
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": "off",
+      "color_mode": "color_temp",
+      "brightness": 199,
+      "color_temp_kelvin": 3000,
+      "hs_color": [
+       27.825,
+       56.895
+      ],
+      "rgb_color": [
+       255,
+       177,
+       110
+      ],
+      "xy_color": [
+       0.496,
+       0.383
+      ],
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    },
+    "sensor.table_lamp_on_since": {
+     "state": "2026-06-14T08:26:52+00:00",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Table Lamp On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_off",
+    {
+     "entity_id": "light.table_lamp"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "device_on": false
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": false,
+     "on_time": 0,
+     "overheated": false,
+     "brightness": 78,
+     "color_temp": 3000,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 30,
+     "saturation": 100,
+     "dynamic_light_effect_enable": false,
+     "default_states": {
+      "type": "last_states"
+     }
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "off",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": null,
+      "color_mode": null,
+      "brightness": null,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    },
+    "sensor.table_lamp_on_since": {
+     "state": "unknown",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Table Lamp On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.table_lamp",
+     "hs_color": [
+      33,
+      44
+     ]
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "color_temp": 0,
+      "hue": 33,
+      "saturation": 44
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 78,
+     "color_temp": 0,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 33,
+     "saturation": 44,
+     "dynamic_light_effect_enable": false,
+     "default_states": {
+      "type": "last_states"
+     }
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": "off",
+      "color_mode": "hs",
+      "brightness": 199,
+      "color_temp_kelvin": null,
+      "hs_color": [
+       33,
+       44
+      ],
+      "rgb_color": [
+       255,
+       205,
+       143
+      ],
+      "xy_color": [
+       0.441,
+       0.387
+      ],
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    },
+    "sensor.table_lamp_on_since": {
+     "state": "2026-06-14T08:26:52+00:00",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Table Lamp On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.table_lamp",
+     "effect": "Party"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "edit_dynamic_light_effect_rule",
+     {
+      "id": "L1",
+      "scene_name": "Party",
+      "change_mode": "direct",
+      "change_time": 4000,
+      "color_status_list": [
+       [
+        78,
+        120,
+        40,
+        0
+       ],
+       [
+        78,
+        240,
+        60,
+        0
+       ]
+      ]
+     }
+    ],
+    [
+     [],
+     "set_dynamic_light_effect_rule_enable",
+     {
+      "enable": true,
+      "id": "L1"
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 78,
+     "color_temp": 0,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 33,
+     "saturation": 44,
+     "dynamic_light_effect_enable": true,
+     "default_states": {
+      "type": "last_states"
+     },
+     "dynamic_light_effect_id": "L1"
+    },
+    "get_dynamic_light_effect_rules": {
+     "enable": true,
+     "max_count": 8,
+     "start_index": 0,
+     "sum": 2,
+     "rule_list": [
+      {
+       "id": "L1",
+       "scene_name": "Party",
+       "change_mode": "direct",
+       "change_time": 4000,
+       "color_status_list": [
+        [
+         78,
+         120,
+         40,
+         0
+        ],
+        [
+         78,
+         240,
+         60,
+         0
+        ]
+       ]
+      },
+      {
+       "id": "L2",
+       "scene_name": "",
+       "change_mode": "bln",
+       "change_time": 4000,
+       "color_status_list": [
+        [
+         60,
+         120,
+         40,
+         0
+        ],
+        [
+         60,
+         240,
+         60,
+         0
+        ]
+       ]
+      }
+     ],
+     "current_rule_id": "L1"
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": "Party",
+      "color_mode": "brightness",
+      "brightness": 199,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.table_lamp",
+     "brightness": 99
+    }
+   ],
+   "log": [
+    [
+     [],
+     "edit_dynamic_light_effect_rule",
+     {
+      "id": "L1",
+      "scene_name": "Party",
+      "change_mode": "direct",
+      "change_time": 4000,
+      "color_status_list": [
+       [
+        39,
+        120,
+        40,
+        0
+       ],
+       [
+        39,
+        240,
+        60,
+        0
+       ]
+      ]
+     }
+    ]
+   ],
+   "replies": {
+    "get_dynamic_light_effect_rules": {
+     "enable": true,
+     "max_count": 8,
+     "start_index": 0,
+     "sum": 2,
+     "rule_list": [
+      {
+       "id": "L1",
+       "scene_name": "Party",
+       "change_mode": "direct",
+       "change_time": 4000,
+       "color_status_list": [
+        [
+         39,
+         120,
+         40,
+         0
+        ],
+        [
+         39,
+         240,
+         60,
+         0
+        ]
+       ]
+      },
+      {
+       "id": "L2",
+       "scene_name": "",
+       "change_mode": "bln",
+       "change_time": 4000,
+       "color_status_list": [
+        [
+         60,
+         120,
+         40,
+         0
+        ],
+        [
+         60,
+         240,
+         60,
+         0
+        ]
+       ]
+      }
+     ],
+     "current_rule_id": "L1"
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": "Party",
+      "color_mode": "brightness",
+      "brightness": 99,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.table_lamp",
+     "effect": "Relax",
+     "brightness": 30
+    }
+   ],
+   "log": [
+    [
+     [],
+     "edit_dynamic_light_effect_rule",
+     {
+      "id": "L2",
+      "scene_name": "Relax",
+      "change_mode": "bln",
+      "change_time": 4000,
+      "color_status_list": [
+       [
+        12,
+        120,
+        40,
+        0
+       ],
+       [
+        12,
+        240,
+        60,
+        0
+       ]
+      ]
+     }
+    ],
+    [
+     [],
+     "set_dynamic_light_effect_rule_enable",
+     {
+      "enable": true,
+      "id": "L2"
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 78,
+     "color_temp": 0,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 33,
+     "saturation": 44,
+     "dynamic_light_effect_enable": true,
+     "default_states": {
+      "type": "last_states"
+     },
+     "dynamic_light_effect_id": "L2"
+    },
+    "get_dynamic_light_effect_rules": {
+     "enable": true,
+     "max_count": 8,
+     "start_index": 0,
+     "sum": 2,
+     "rule_list": [
+      {
+       "id": "L1",
+       "scene_name": "Party",
+       "change_mode": "direct",
+       "change_time": 4000,
+       "color_status_list": [
+        [
+         39,
+         120,
+         40,
+         0
+        ],
+        [
+         39,
+         240,
+         60,
+         0
+        ]
+       ]
+      },
+      {
+       "id": "L2",
+       "scene_name": "Relax",
+       "change_mode": "bln",
+       "change_time": 4000,
+       "color_status_list": [
+        [
+         12,
+         120,
+         40,
+         0
+        ],
+        [
+         12,
+         240,
+         60,
+         0
+        ]
+       ]
+      }
+     ],
+     "current_rule_id": "L2"
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": "Relax",
+      "color_mode": "brightness",
+      "brightness": 31,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.table_lamp",
+     "effect": "off"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_dynamic_light_effect_rule_enable",
+     {
+      "enable": false
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 78,
+     "color_temp": 0,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 33,
+     "saturation": 44,
+     "dynamic_light_effect_enable": false,
+     "default_states": {
+      "type": "last_states"
+     }
+    },
+    "get_dynamic_light_effect_rules": {
+     "enable": false,
+     "max_count": 8,
+     "start_index": 0,
+     "sum": 2,
+     "rule_list": [
+      {
+       "id": "L1",
+       "scene_name": "Party",
+       "change_mode": "direct",
+       "change_time": 4000,
+       "color_status_list": [
+        [
+         39,
+         120,
+         40,
+         0
+        ],
+        [
+         39,
+         240,
+         60,
+         0
+        ]
+       ]
+      },
+      {
+       "id": "L2",
+       "scene_name": "Relax",
+       "change_mode": "bln",
+       "change_time": 4000,
+       "color_status_list": [
+        [
+         12,
+         120,
+         40,
+         0
+        ],
+        [
+         12,
+         240,
+         60,
+         0
+        ]
+       ]
+      }
+     ]
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": "off",
+      "color_mode": "hs",
+      "brightness": 199,
+      "color_temp_kelvin": null,
+      "hs_color": [
+       33,
+       44
+      ],
+      "rgb_color": [
+       255,
+       205,
+       143
+      ],
+      "xy_color": [
+       0.441,
+       0.387
+      ],
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.table_lamp",
+     "effect": "Party"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "edit_dynamic_light_effect_rule",
+     {
+      "id": "L1",
+      "scene_name": "Party",
+      "change_mode": "direct",
+      "change_time": 4000,
+      "color_status_list": [
+       [
+        78,
+        120,
+        40,
+        0
+       ],
+       [
+        78,
+        240,
+        60,
+        0
+       ]
+      ]
+     }
+    ],
+    [
+     [],
+     "set_dynamic_light_effect_rule_enable",
+     {
+      "enable": true,
+      "id": "L1"
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 78,
+     "color_temp": 0,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 33,
+     "saturation": 44,
+     "dynamic_light_effect_enable": true,
+     "default_states": {
+      "type": "last_states"
+     },
+     "dynamic_light_effect_id": "L1"
+    },
+    "get_dynamic_light_effect_rules": {
+     "enable": true,
+     "max_count": 8,
+     "start_index": 0,
+     "sum": 2,
+     "rule_list": [
+      {
+       "id": "L1",
+       "scene_name": "Party",
+       "change_mode": "direct",
+       "change_time": 4000,
+       "color_status_list": [
+        [
+         78,
+         120,
+         40,
+         0
+        ],
+        [
+         78,
+         240,
+         60,
+         0
+        ]
+       ]
+      },
+      {
+       "id": "L2",
+       "scene_name": "Relax",
+       "change_mode": "bln",
+       "change_time": 4000,
+       "color_status_list": [
+        [
+         12,
+         120,
+         40,
+         0
+        ],
+        [
+         12,
+         240,
+         60,
+         0
+        ]
+       ]
+      }
+     ],
+     "current_rule_id": "L1"
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": "Party",
+      "color_mode": "brightness",
+      "brightness": 199,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.table_lamp",
+     "color_temp_kelvin": 5000
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_dynamic_light_effect_rule_enable",
+     {
+      "enable": false
+     }
+    ],
+    [
+     [],
+     "set_device_info",
+     {
+      "color_temp": 5000
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 78,
+     "color_temp": 5000,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 33,
+     "saturation": 44,
+     "dynamic_light_effect_enable": false,
+     "default_states": {
+      "type": "last_states"
+     }
+    },
+    "get_dynamic_light_effect_rules": {
+     "enable": false,
+     "max_count": 8,
+     "start_index": 0,
+     "sum": 2,
+     "rule_list": [
+      {
+       "id": "L1",
+       "scene_name": "Party",
+       "change_mode": "direct",
+       "change_time": 4000,
+       "color_status_list": [
+        [
+         78,
+         120,
+         40,
+         0
+        ],
+        [
+         78,
+         240,
+         60,
+         0
+        ]
+       ]
+      },
+      {
+       "id": "L2",
+       "scene_name": "Relax",
+       "change_mode": "bln",
+       "change_time": 4000,
+       "color_status_list": [
+        [
+         12,
+         120,
+         40,
+         0
+        ],
+        [
+         12,
+         240,
+         60,
+         0
+        ]
+       ]
+      }
+     ]
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": "off",
+      "color_mode": "color_temp",
+      "brightness": 199,
+      "color_temp_kelvin": 5000,
+      "hs_color": [
+       27.001,
+       19.243
+      ],
+      "rgb_color": [
+       255,
+       228,
+       206
+      ],
+      "xy_color": [
+       0.371,
+       0.349
+      ],
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.table_lamp",
+     "effect": "Relax"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "edit_dynamic_light_effect_rule",
+     {
+      "id": "L2",
+      "scene_name": "Relax",
+      "change_mode": "bln",
+      "change_time": 4000,
+      "color_status_list": [
+       [
+        78,
+        120,
+        40,
+        0
+       ],
+       [
+        78,
+        240,
+        60,
+        0
+       ]
+      ]
+     }
+    ],
+    [
+     [],
+     "set_dynamic_light_effect_rule_enable",
+     {
+      "enable": true,
+      "id": "L2"
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 78,
+     "color_temp": 5000,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 33,
+     "saturation": 44,
+     "dynamic_light_effect_enable": true,
+     "default_states": {
+      "type": "last_states"
+     },
+     "dynamic_light_effect_id": "L2"
+    },
+    "get_dynamic_light_effect_rules": {
+     "enable": true,
+     "max_count": 8,
+     "start_index": 0,
+     "sum": 2,
+     "rule_list": [
+      {
+       "id": "L1",
+       "scene_name": "Party",
+       "change_mode": "direct",
+       "change_time": 4000,
+       "color_status_list": [
+        [
+         78,
+         120,
+         40,
+         0
+        ],
+        [
+         78,
+         240,
+         60,
+         0
+        ]
+       ]
+      },
+      {
+       "id": "L2",
+       "scene_name": "Relax",
+       "change_mode": "bln",
+       "change_time": 4000,
+       "color_status_list": [
+        [
+         78,
+         120,
+         40,
+         0
+        ],
+        [
+         78,
+         240,
+         60,
+         0
+        ]
+       ]
+      }
+     ],
+     "current_rule_id": "L2"
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": "Relax",
+      "color_mode": "brightness",
+      "brightness": 199,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.table_lamp",
+     "hs_color": [
+      120,
+      60
+     ]
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "color_temp": 0,
+      "hue": 120,
+      "saturation": 60
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 78,
+     "color_temp": 0,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 120,
+     "saturation": 60,
+     "dynamic_light_effect_enable": true,
+     "default_states": {
+      "type": "last_states"
+     },
+     "dynamic_light_effect_id": "L2"
+    }
+   },
+   "states": {}
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.table_lamp",
+     "effect": "Relax"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "edit_dynamic_light_effect_rule",
+     {
+      "id": "L2",
+      "scene_name": "Relax",
+      "change_mode": "bln",
+      "change_time": 4000,
+      "color_status_list": [
+       [
+        78,
+        120,
+        40,
+        0
+       ],
+       [
+        78,
+        240,
+        60,
+        0
+       ]
+      ]
+     }
+    ],
+    [
+     [],
+     "set_dynamic_light_effect_rule_enable",
+     {
+      "enable": true,
+      "id": "L2"
+     }
+    ]
+   ],
+   "replies": {},
+   "states": {}
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.table_lamp"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "device_on": true
+     }
+    ]
+   ],
+   "replies": {},
+   "states": {}
+  },
+  {
+   "call": [
+    "light",
+    "turn_off",
+    {
+     "entity_id": "light.table_lamp"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "device_on": false
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": false,
+     "on_time": 0,
+     "overheated": false,
+     "brightness": 78,
+     "color_temp": 0,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 120,
+     "saturation": 60,
+     "dynamic_light_effect_enable": true,
+     "default_states": {
+      "type": "last_states"
+     },
+     "dynamic_light_effect_id": "L2"
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "off",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": null,
+      "color_mode": null,
+      "brightness": null,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    },
+    "sensor.table_lamp_on_since": {
+     "state": "unknown",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Table Lamp On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.table_lamp"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "device_on": true
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 78,
+     "color_temp": 0,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 120,
+     "saturation": 60,
+     "dynamic_light_effect_enable": true,
+     "default_states": {
+      "type": "last_states"
+     },
+     "dynamic_light_effect_id": "L2"
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": "Relax",
+      "color_mode": "brightness",
+      "brightness": 199,
+      "color_temp_kelvin": null,
+      "hs_color": null,
+      "rgb_color": null,
+      "xy_color": null,
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    },
+    "sensor.table_lamp_on_since": {
+     "state": "2026-06-14T08:26:52+00:00",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Table Lamp On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.table_lamp",
+     "effect": "Nope"
+    }
+   ],
+   "log": [],
+   "replies": {},
+   "states": {}
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.table_lamp",
+     "effect": "off"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_dynamic_light_effect_rule_enable",
+     {
+      "enable": false
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 78,
+     "color_temp": 0,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 120,
+     "saturation": 60,
+     "dynamic_light_effect_enable": false,
+     "default_states": {
+      "type": "last_states"
+     }
+    },
+    "get_dynamic_light_effect_rules": {
+     "enable": false,
+     "max_count": 8,
+     "start_index": 0,
+     "sum": 2,
+     "rule_list": [
+      {
+       "id": "L1",
+       "scene_name": "Party",
+       "change_mode": "direct",
+       "change_time": 4000,
+       "color_status_list": [
+        [
+         78,
+         120,
+         40,
+         0
+        ],
+        [
+         78,
+         240,
+         60,
+         0
+        ]
+       ]
+      },
+      {
+       "id": "L2",
+       "scene_name": "Relax",
+       "change_mode": "bln",
+       "change_time": 4000,
+       "color_status_list": [
+        [
+         78,
+         120,
+         40,
+         0
+        ],
+        [
+         78,
+         240,
+         60,
+         0
+        ]
+       ]
+      }
+     ]
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": "off",
+      "color_mode": "hs",
+      "brightness": 199,
+      "color_temp_kelvin": null,
+      "hs_color": [
+       120,
+       60
+      ],
+      "rgb_color": [
+       102,
+       255,
+       102
+      ],
+      "xy_color": [
+       0.224,
+       0.604
+      ],
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_on",
+    {
+     "entity_id": "light.table_lamp",
+     "effect": "off",
+     "brightness": 50
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "brightness": 20
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 20,
+     "color_temp": 0,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 120,
+     "saturation": 60,
+     "dynamic_light_effect_enable": false,
+     "default_states": {
+      "type": "last_states"
+     }
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": "off",
+      "color_mode": "hs",
+      "brightness": 51,
+      "color_temp_kelvin": null,
+      "hs_color": [
+       120,
+       60
+      ],
+      "rgb_color": [
+       102,
+       255,
+       102
+      ],
+      "xy_color": [
+       0.224,
+       0.604
+      ],
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "switch",
+    "turn_off",
+    {
+     "entity_id": "switch.table_lamp_smooth_transitions"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_on_off_gradually_info",
+     {
+      "enable": false
+     }
+    ]
+   ],
+   "replies": {
+    "get_on_off_gradually_info": {
+     "enable": false
+    }
+   },
+   "states": {
+    "switch.table_lamp_smooth_transitions": {
+     "state": "off",
+     "attributes": {
+      "friendly_name": "Table Lamp Smooth transitions"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "select",
+    "select_option",
+    {
+     "entity_id": "select.table_lamp_light_preset",
+     "option": "Light preset 2"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "brightness": 80,
+      "hue": 200,
+      "saturation": 70,
+      "color_temp": 0,
+      "device_on": true
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 80,
+     "color_temp": 0,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 200,
+     "saturation": 70,
+     "dynamic_light_effect_enable": false,
+     "default_states": {
+      "type": "last_states"
+     }
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": "off",
+      "color_mode": "hs",
+      "brightness": 204,
+      "color_temp_kelvin": null,
+      "hs_color": [
+       200,
+       70
+      ],
+      "rgb_color": [
+       77,
+       195,
+       255
+      ],
+      "xy_color": [
+       0.168,
+       0.247
+      ],
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    },
+    "select.table_lamp_light_preset": {
+     "state": "Light preset 2",
+     "attributes": {
+      "options": [
+       "Not set",
+       "Light preset 1",
+       "Light preset 2"
+      ],
+      "friendly_name": "Table Lamp Light preset"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "select",
+    "select_option",
+    {
+     "entity_id": "select.table_lamp_light_preset",
+     "option": "Light preset 1"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "brightness": 50,
+      "hue": 0,
+      "saturation": 0,
+      "color_temp": 2700,
+      "device_on": true
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 50,
+     "color_temp": 2700,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 0,
+     "saturation": 0,
+     "dynamic_light_effect_enable": false,
+     "default_states": {
+      "type": "last_states"
+     }
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": "off",
+      "color_mode": "color_temp",
+      "brightness": 128,
+      "color_temp_kelvin": 2700,
+      "hs_color": [
+       28.395,
+       65.723
+      ],
+      "rgb_color": [
+       255,
+       167,
+       87
+      ],
+      "xy_color": [
+       0.525,
+       0.388
+      ],
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    },
+    "select.table_lamp_light_preset": {
+     "state": "Light preset 1",
+     "attributes": {
+      "options": [
+       "Not set",
+       "Light preset 1",
+       "Light preset 2"
+      ],
+      "friendly_name": "Table Lamp Light preset"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "select",
+    "select_option",
+    {
+     "entity_id": "select.table_lamp_light_preset",
+     "option": "Not set"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "set_device_info",
+     {
+      "brightness": 100,
+      "hue": 0,
+      "saturation": 0,
+      "device_on": true
+     }
+    ]
+   ],
+   "replies": {
+    "get_device_info": {
+     "device_id": "802200005E0053120000",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "type": "SMART.TAPOBULB",
+     "model": "L530",
+     "mac": "00-00-5E-00-53-12",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "ip": "127.0.0.1",
+     "time_diff": 60,
+     "region": "Europe/London",
+     "lang": "en_US",
+     "specs": "",
+     "ssid": "RXhhbXBsZSBXaUZp",
+     "rssi": -47,
+     "signal_level": 2,
+     "nickname": "VGFibGUgTGFtcA==",
+     "avatar": "plug",
+     "has_set_location_info": false,
+     "device_on": true,
+     "on_time": 1,
+     "overheated": false,
+     "brightness": 100,
+     "color_temp": 2700,
+     "color_temp_range": [
+      2500,
+      6500
+     ],
+     "hue": 0,
+     "saturation": 0,
+     "dynamic_light_effect_enable": false,
+     "default_states": {
+      "type": "last_states"
+     }
+    }
+   },
+   "states": {
+    "light.table_lamp": {
+     "state": "on",
+     "attributes": {
+      "min_color_temp_kelvin": 2500,
+      "max_color_temp_kelvin": 6500,
+      "effect_list": [
+       "Off",
+       "Party",
+       "Relax"
+      ],
+      "supported_color_modes": [
+       "color_temp",
+       "hs"
+      ],
+      "effect": "off",
+      "color_mode": "color_temp",
+      "brightness": 255,
+      "color_temp_kelvin": 2700,
+      "hs_color": [
+       28.395,
+       65.723
+      ],
+      "rgb_color": [
+       255,
+       167,
+       87
+      ],
+      "xy_color": [
+       0.525,
+       0.388
+      ],
+      "friendly_name": "Table Lamp",
+      "supported_features": 36
+     }
+    },
+    "select.table_lamp_light_preset": {
+     "state": "Not set",
+     "attributes": {
+      "options": [
+       "Not set",
+       "Light preset 1",
+       "Light preset 2"
+      ],
+      "friendly_name": "Table Lamp Light preset"
+     }
+    }
+   }
+  }
+ ]
+}

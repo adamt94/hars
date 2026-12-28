@@ -1,0 +1,1698 @@
+{
+ "name": "strip",
+ "protocol": "xor",
+ "replies": {
+  "system.get_sysinfo": {
+   "err_code": 0,
+   "alias": "Bench Strip",
+   "model": "HS300(US)",
+   "mac": "00:00:5E:00:53:02",
+   "dev_name": "Wi-Fi Smart Power Strip",
+   "deviceId": "8006000000005E005302",
+   "hwId": "00",
+   "oemId": "00",
+   "hw_ver": "1.0",
+   "sw_ver": "1.0.5 Build 230801 Rel.095702",
+   "mic_type": "IOT.SMARTPLUGSWITCH",
+   "feature": "TIM:ENE",
+   "led_off": 0,
+   "rssi": -52,
+   "updating": 0,
+   "active_mode": "none",
+   "children": [
+    {
+     "id": "8006000000005E00530200",
+     "alias": "Kettle",
+     "state": 1,
+     "on_time": 600,
+     "next_action": {
+      "type": -1
+     }
+    },
+    {
+     "id": "8006000000005E00530201",
+     "alias": "Radio",
+     "state": 0,
+     "on_time": 0,
+     "next_action": {
+      "type": -1
+     }
+    }
+   ],
+   "child_num": 2
+  },
+  "time.get_time": {
+   "err_code": 0,
+   "year": 2026,
+   "month": 6,
+   "mday": 14,
+   "hour": 9,
+   "min": 26,
+   "sec": 53
+  },
+  "time.get_timezone": {
+   "err_code": 0,
+   "index": 39
+  },
+  "cnCloud.get_info": {
+   "err_code": 0,
+   "username": "",
+   "server": "devs.example.com",
+   "binded": 1,
+   "cld_connection": 1,
+   "illegalType": 0,
+   "stopConnect": 0,
+   "tcspStatus": 1,
+   "fwDlPage": "",
+   "tcspInfo": "",
+   "fwNotifyType": 0
+  },
+  "8006000000005E00530200/emeter.get_realtime": {
+   "err_code": 0,
+   "power_mw": 1500,
+   "voltage_mv": 120100,
+   "current_ma": 17,
+   "total_wh": 1100
+  },
+  "8006000000005E00530200/emeter.get_daystat": {
+   "err_code": 0,
+   "day_list": [
+    {
+     "year": 2026,
+     "month": 6,
+     "day": 13,
+     "energy_wh": 999
+    },
+    {
+     "year": 2026,
+     "month": 6,
+     "day": 14,
+     "energy_wh": 12
+    }
+   ]
+  },
+  "8006000000005E00530200/emeter.get_monthstat": {
+   "err_code": 0,
+   "month_list": [
+    {
+     "year": 2026,
+     "month": 6,
+     "energy_wh": 340
+    }
+   ]
+  },
+  "8006000000005E00530201/emeter.get_realtime": {
+   "err_code": 0,
+   "power_mw": 0,
+   "voltage_mv": 121900,
+   "current_ma": 0,
+   "total_wh": 220
+  },
+  "8006000000005E00530201/emeter.get_daystat": {
+   "err_code": 0,
+   "day_list": [
+    {
+     "year": 2026,
+     "month": 6,
+     "day": 13,
+     "energy_wh": 999
+    },
+    {
+     "year": 2026,
+     "month": 6,
+     "day": 14,
+     "energy_wh": 0
+    }
+   ]
+  },
+  "8006000000005E00530201/emeter.get_monthstat": {
+   "err_code": 0,
+   "month_list": [
+    {
+     "year": 2026,
+     "month": 6,
+     "energy_wh": 21
+    }
+   ]
+  }
+ },
+ "entry": {
+  "unique_id": "00:00:5e:00:53:02",
+  "before": {
+   "host": "127.0.0.1",
+   "alias": null,
+   "model": null,
+   "port": 19999,
+   "uses_http": false,
+   "connection_parameters": {
+    "device_family": "IOT.SMARTPLUGSWITCH",
+    "encryption_type": "XOR",
+    "https": false
+   }
+  },
+  "data": {
+   "host": "127.0.0.1",
+   "alias": "Bench Strip",
+   "model": "HS300",
+   "port": 19999,
+   "uses_http": false,
+   "connection_parameters": {
+    "device_family": "IOT.SMARTPLUGSWITCH",
+    "encryption_type": "XOR",
+    "https": false
+   }
+  }
+ },
+ "devices": [
+  {
+   "identifiers": [
+    [
+     "tplink",
+     "00:00:5E:00:53:02"
+    ]
+   ],
+   "connections": [
+    [
+     "mac",
+     "00:00:5e:00:53:02"
+    ]
+   ],
+   "name": "Bench Strip",
+   "manufacturer": "TP-Link",
+   "model": "HS300",
+   "model_id": null,
+   "sw_version": "1.0.5 Build 230801 Rel.095702",
+   "hw_version": "1.0",
+   "serial_number": null,
+   "configuration_url": null,
+   "via_device": null
+  },
+  {
+   "identifiers": [
+    [
+     "tplink",
+     "00:00:5E:00:53:02_8006000000005E00530200"
+    ]
+   ],
+   "connections": [],
+   "name": "Bench Strip Kettle",
+   "manufacturer": "TP-Link",
+   "model": "Socket for HS300(US)",
+   "model_id": null,
+   "sw_version": "1.0.5 Build 230801 Rel.095702",
+   "hw_version": "1.0",
+   "serial_number": null,
+   "configuration_url": null,
+   "via_device": "00:00:5E:00:53:02"
+  },
+  {
+   "identifiers": [
+    [
+     "tplink",
+     "00:00:5E:00:53:02_8006000000005E00530201"
+    ]
+   ],
+   "connections": [],
+   "name": "Bench Strip Radio",
+   "manufacturer": "TP-Link",
+   "model": "Socket for HS300(US)",
+   "model_id": null,
+   "sw_version": "1.0.5 Build 230801 Rel.095702",
+   "hw_version": "1.0",
+   "serial_number": null,
+   "configuration_url": null,
+   "via_device": "00:00:5E:00:53:02"
+  }
+ ],
+ "entities": [
+  {
+   "entity_id": "binary_sensor.bench_strip_cloud_connection",
+   "unique_id": "00:00:5E:00:53:02_cloud_connection",
+   "device": "00:00:5E:00:53:02",
+   "original_name": "Cloud connection",
+   "original_icon": null,
+   "original_device_class": "connectivity",
+   "has_entity_name": true,
+   "object_id_base": "Cloud connection",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "cloud_connection",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "button.bench_strip_restart",
+   "unique_id": "00:00:5E:00:53:02_reboot",
+   "device": "00:00:5E:00:53:02",
+   "original_name": "Restart",
+   "original_icon": null,
+   "original_device_class": "restart",
+   "has_entity_name": true,
+   "object_id_base": "Restart",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "reboot",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.bench_strip_current",
+   "unique_id": "00:00:5E:00:53:02_current_a",
+   "device": "00:00:5E:00:53:02",
+   "original_name": "Current",
+   "original_icon": null,
+   "original_device_class": "current",
+   "has_entity_name": true,
+   "object_id_base": "Current",
+   "capabilities": {
+    "state_class": "measurement"
+   },
+   "supported_features": 0,
+   "translation_key": "current",
+   "unit_of_measurement": "A",
+   "entity_category": null,
+   "disabled_by": null,
+   "options": {
+    "sensor": {
+     "suggested_display_precision": 2
+    }
+   }
+  },
+  {
+   "entity_id": "sensor.bench_strip_current_consumption",
+   "unique_id": "00:00:5E:00:53:02_current_power_w",
+   "device": "00:00:5E:00:53:02",
+   "original_name": "Current consumption",
+   "original_icon": null,
+   "original_device_class": "power",
+   "has_entity_name": true,
+   "object_id_base": "Current consumption",
+   "capabilities": {
+    "state_class": "measurement"
+   },
+   "supported_features": 0,
+   "translation_key": "current_consumption",
+   "unit_of_measurement": "W",
+   "entity_category": null,
+   "disabled_by": null,
+   "options": {
+    "sensor": {
+     "suggested_display_precision": 1
+    }
+   }
+  },
+  {
+   "entity_id": "sensor.bench_strip_kettle_current",
+   "unique_id": "8006000000005E00530200_current_a",
+   "device": "00:00:5E:00:53:02_8006000000005E00530200",
+   "original_name": "Current",
+   "original_icon": null,
+   "original_device_class": "current",
+   "has_entity_name": true,
+   "object_id_base": "Current",
+   "capabilities": {
+    "state_class": "measurement"
+   },
+   "supported_features": 0,
+   "translation_key": "current",
+   "unit_of_measurement": "A",
+   "entity_category": null,
+   "disabled_by": null,
+   "options": {
+    "sensor": {
+     "suggested_display_precision": 2
+    }
+   }
+  },
+  {
+   "entity_id": "sensor.bench_strip_kettle_current_consumption",
+   "unique_id": "8006000000005E00530200_current_power_w",
+   "device": "00:00:5E:00:53:02_8006000000005E00530200",
+   "original_name": "Current consumption",
+   "original_icon": null,
+   "original_device_class": "power",
+   "has_entity_name": true,
+   "object_id_base": "Current consumption",
+   "capabilities": {
+    "state_class": "measurement"
+   },
+   "supported_features": 0,
+   "translation_key": "current_consumption",
+   "unit_of_measurement": "W",
+   "entity_category": null,
+   "disabled_by": null,
+   "options": {
+    "sensor": {
+     "suggested_display_precision": 1
+    }
+   }
+  },
+  {
+   "entity_id": "sensor.bench_strip_kettle_on_since",
+   "unique_id": "8006000000005E00530200_on_since",
+   "device": "00:00:5E:00:53:02_8006000000005E00530200",
+   "original_name": "On since",
+   "original_icon": null,
+   "original_device_class": "timestamp",
+   "has_entity_name": true,
+   "object_id_base": "On since",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "on_since",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.bench_strip_kettle_this_month_s_consumption",
+   "unique_id": "8006000000005E00530200_consumption_this_month",
+   "device": "00:00:5E:00:53:02_8006000000005E00530200",
+   "original_name": "This month's consumption",
+   "original_icon": null,
+   "original_device_class": "energy",
+   "has_entity_name": true,
+   "object_id_base": "This month's consumption",
+   "capabilities": {
+    "state_class": "total_increasing"
+   },
+   "supported_features": 0,
+   "translation_key": "consumption_this_month",
+   "unit_of_measurement": "kWh",
+   "entity_category": "diagnostic",
+   "disabled_by": null,
+   "options": {
+    "sensor": {
+     "suggested_display_precision": 3
+    }
+   }
+  },
+  {
+   "entity_id": "sensor.bench_strip_kettle_today_s_consumption",
+   "unique_id": "8006000000005E00530200_today_energy_kwh",
+   "device": "00:00:5E:00:53:02_8006000000005E00530200",
+   "original_name": "Today's consumption",
+   "original_icon": null,
+   "original_device_class": "energy",
+   "has_entity_name": true,
+   "object_id_base": "Today's consumption",
+   "capabilities": {
+    "state_class": "total_increasing"
+   },
+   "supported_features": 0,
+   "translation_key": "consumption_today",
+   "unit_of_measurement": "kWh",
+   "entity_category": "diagnostic",
+   "disabled_by": null,
+   "options": {
+    "sensor": {
+     "suggested_display_precision": 3
+    }
+   }
+  },
+  {
+   "entity_id": "sensor.bench_strip_kettle_total_consumption",
+   "unique_id": "8006000000005E00530200_total_energy_kwh",
+   "device": "00:00:5E:00:53:02_8006000000005E00530200",
+   "original_name": "Total consumption",
+   "original_icon": null,
+   "original_device_class": "energy",
+   "has_entity_name": true,
+   "object_id_base": "Total consumption",
+   "capabilities": {
+    "state_class": "total_increasing"
+   },
+   "supported_features": 0,
+   "translation_key": "consumption_total",
+   "unit_of_measurement": "kWh",
+   "entity_category": "diagnostic",
+   "disabled_by": null,
+   "options": {
+    "sensor": {
+     "suggested_display_precision": 3
+    }
+   }
+  },
+  {
+   "entity_id": "sensor.bench_strip_kettle_voltage",
+   "unique_id": "8006000000005E00530200_voltage",
+   "device": "00:00:5E:00:53:02_8006000000005E00530200",
+   "original_name": "Voltage",
+   "original_icon": null,
+   "original_device_class": "voltage",
+   "has_entity_name": true,
+   "object_id_base": "Voltage",
+   "capabilities": {
+    "state_class": "measurement"
+   },
+   "supported_features": 0,
+   "translation_key": "voltage",
+   "unit_of_measurement": "V",
+   "entity_category": null,
+   "disabled_by": null,
+   "options": {
+    "sensor": {
+     "suggested_display_precision": 1
+    }
+   }
+  },
+  {
+   "entity_id": "sensor.bench_strip_on_since",
+   "unique_id": "00:00:5E:00:53:02_on_since",
+   "device": "00:00:5E:00:53:02",
+   "original_name": "On since",
+   "original_icon": null,
+   "original_device_class": "timestamp",
+   "has_entity_name": true,
+   "object_id_base": "On since",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "on_since",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.bench_strip_radio_current",
+   "unique_id": "8006000000005E00530201_current_a",
+   "device": "00:00:5E:00:53:02_8006000000005E00530201",
+   "original_name": "Current",
+   "original_icon": null,
+   "original_device_class": "current",
+   "has_entity_name": true,
+   "object_id_base": "Current",
+   "capabilities": {
+    "state_class": "measurement"
+   },
+   "supported_features": 0,
+   "translation_key": "current",
+   "unit_of_measurement": "A",
+   "entity_category": null,
+   "disabled_by": null,
+   "options": {
+    "sensor": {
+     "suggested_display_precision": 2
+    }
+   }
+  },
+  {
+   "entity_id": "sensor.bench_strip_radio_current_consumption",
+   "unique_id": "8006000000005E00530201_current_power_w",
+   "device": "00:00:5E:00:53:02_8006000000005E00530201",
+   "original_name": "Current consumption",
+   "original_icon": null,
+   "original_device_class": "power",
+   "has_entity_name": true,
+   "object_id_base": "Current consumption",
+   "capabilities": {
+    "state_class": "measurement"
+   },
+   "supported_features": 0,
+   "translation_key": "current_consumption",
+   "unit_of_measurement": "W",
+   "entity_category": null,
+   "disabled_by": null,
+   "options": {
+    "sensor": {
+     "suggested_display_precision": 1
+    }
+   }
+  },
+  {
+   "entity_id": "sensor.bench_strip_radio_on_since",
+   "unique_id": "8006000000005E00530201_on_since",
+   "device": "00:00:5E:00:53:02_8006000000005E00530201",
+   "original_name": "On since",
+   "original_icon": null,
+   "original_device_class": "timestamp",
+   "has_entity_name": true,
+   "object_id_base": "On since",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "on_since",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.bench_strip_radio_this_month_s_consumption",
+   "unique_id": "8006000000005E00530201_consumption_this_month",
+   "device": "00:00:5E:00:53:02_8006000000005E00530201",
+   "original_name": "This month's consumption",
+   "original_icon": null,
+   "original_device_class": "energy",
+   "has_entity_name": true,
+   "object_id_base": "This month's consumption",
+   "capabilities": {
+    "state_class": "total_increasing"
+   },
+   "supported_features": 0,
+   "translation_key": "consumption_this_month",
+   "unit_of_measurement": "kWh",
+   "entity_category": "diagnostic",
+   "disabled_by": null,
+   "options": {
+    "sensor": {
+     "suggested_display_precision": 3
+    }
+   }
+  },
+  {
+   "entity_id": "sensor.bench_strip_radio_today_s_consumption",
+   "unique_id": "8006000000005E00530201_today_energy_kwh",
+   "device": "00:00:5E:00:53:02_8006000000005E00530201",
+   "original_name": "Today's consumption",
+   "original_icon": null,
+   "original_device_class": "energy",
+   "has_entity_name": true,
+   "object_id_base": "Today's consumption",
+   "capabilities": {
+    "state_class": "total_increasing"
+   },
+   "supported_features": 0,
+   "translation_key": "consumption_today",
+   "unit_of_measurement": "kWh",
+   "entity_category": "diagnostic",
+   "disabled_by": null,
+   "options": {
+    "sensor": {
+     "suggested_display_precision": 3
+    }
+   }
+  },
+  {
+   "entity_id": "sensor.bench_strip_radio_total_consumption",
+   "unique_id": "8006000000005E00530201_total_energy_kwh",
+   "device": "00:00:5E:00:53:02_8006000000005E00530201",
+   "original_name": "Total consumption",
+   "original_icon": null,
+   "original_device_class": "energy",
+   "has_entity_name": true,
+   "object_id_base": "Total consumption",
+   "capabilities": {
+    "state_class": "total_increasing"
+   },
+   "supported_features": 0,
+   "translation_key": "consumption_total",
+   "unit_of_measurement": "kWh",
+   "entity_category": "diagnostic",
+   "disabled_by": null,
+   "options": {
+    "sensor": {
+     "suggested_display_precision": 3
+    }
+   }
+  },
+  {
+   "entity_id": "sensor.bench_strip_radio_voltage",
+   "unique_id": "8006000000005E00530201_voltage",
+   "device": "00:00:5E:00:53:02_8006000000005E00530201",
+   "original_name": "Voltage",
+   "original_icon": null,
+   "original_device_class": "voltage",
+   "has_entity_name": true,
+   "object_id_base": "Voltage",
+   "capabilities": {
+    "state_class": "measurement"
+   },
+   "supported_features": 0,
+   "translation_key": "voltage",
+   "unit_of_measurement": "V",
+   "entity_category": null,
+   "disabled_by": null,
+   "options": {
+    "sensor": {
+     "suggested_display_precision": 1
+    }
+   }
+  },
+  {
+   "entity_id": "sensor.bench_strip_signal_strength",
+   "unique_id": "00:00:5E:00:53:02_rssi",
+   "device": "00:00:5E:00:53:02",
+   "original_name": "Signal strength",
+   "original_icon": null,
+   "original_device_class": "signal_strength",
+   "has_entity_name": true,
+   "object_id_base": "Signal strength",
+   "capabilities": {
+    "state_class": "measurement"
+   },
+   "supported_features": 0,
+   "translation_key": "rssi",
+   "unit_of_measurement": "dBm",
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.bench_strip_this_month_s_consumption",
+   "unique_id": "00:00:5E:00:53:02_consumption_this_month",
+   "device": "00:00:5E:00:53:02",
+   "original_name": "This month's consumption",
+   "original_icon": null,
+   "original_device_class": "energy",
+   "has_entity_name": true,
+   "object_id_base": "This month's consumption",
+   "capabilities": {
+    "state_class": "total_increasing"
+   },
+   "supported_features": 0,
+   "translation_key": "consumption_this_month",
+   "unit_of_measurement": "kWh",
+   "entity_category": "diagnostic",
+   "disabled_by": null,
+   "options": {
+    "sensor": {
+     "suggested_display_precision": 3
+    }
+   }
+  },
+  {
+   "entity_id": "sensor.bench_strip_today_s_consumption",
+   "unique_id": "00:00:5E:00:53:02_today_energy_kwh",
+   "device": "00:00:5E:00:53:02",
+   "original_name": "Today's consumption",
+   "original_icon": null,
+   "original_device_class": "energy",
+   "has_entity_name": true,
+   "object_id_base": "Today's consumption",
+   "capabilities": {
+    "state_class": "total_increasing"
+   },
+   "supported_features": 0,
+   "translation_key": "consumption_today",
+   "unit_of_measurement": "kWh",
+   "entity_category": "diagnostic",
+   "disabled_by": null,
+   "options": {
+    "sensor": {
+     "suggested_display_precision": 3
+    }
+   }
+  },
+  {
+   "entity_id": "sensor.bench_strip_total_consumption",
+   "unique_id": "00:00:5E:00:53:02_total_energy_kwh",
+   "device": "00:00:5E:00:53:02",
+   "original_name": "Total consumption",
+   "original_icon": null,
+   "original_device_class": "energy",
+   "has_entity_name": true,
+   "object_id_base": "Total consumption",
+   "capabilities": {
+    "state_class": "total_increasing"
+   },
+   "supported_features": 0,
+   "translation_key": "consumption_total",
+   "unit_of_measurement": "kWh",
+   "entity_category": "diagnostic",
+   "disabled_by": null,
+   "options": {
+    "sensor": {
+     "suggested_display_precision": 3
+    }
+   }
+  },
+  {
+   "entity_id": "sensor.bench_strip_voltage",
+   "unique_id": "00:00:5E:00:53:02_voltage",
+   "device": "00:00:5E:00:53:02",
+   "original_name": "Voltage",
+   "original_icon": null,
+   "original_device_class": "voltage",
+   "has_entity_name": true,
+   "object_id_base": "Voltage",
+   "capabilities": {
+    "state_class": "measurement"
+   },
+   "supported_features": 0,
+   "translation_key": "voltage",
+   "unit_of_measurement": "V",
+   "entity_category": null,
+   "disabled_by": null,
+   "options": {
+    "sensor": {
+     "suggested_display_precision": 1
+    }
+   }
+  },
+  {
+   "entity_id": "switch.bench_strip",
+   "unique_id": "00:00:5E:00:53:02",
+   "device": "00:00:5E:00:53:02",
+   "original_name": null,
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": null,
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": null,
+   "unit_of_measurement": null,
+   "entity_category": null,
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "switch.bench_strip_kettle",
+   "unique_id": "8006000000005E00530200",
+   "device": "00:00:5E:00:53:02",
+   "original_name": "Kettle",
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": "Kettle",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": null,
+   "unit_of_measurement": null,
+   "entity_category": null,
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "switch.bench_strip_led",
+   "unique_id": "00:00:5E:00:53:02_led",
+   "device": "00:00:5E:00:53:02",
+   "original_name": "LED",
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": "LED",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "led",
+   "unit_of_measurement": null,
+   "entity_category": "config",
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "switch.bench_strip_radio",
+   "unique_id": "8006000000005E00530201",
+   "device": "00:00:5E:00:53:02",
+   "original_name": "Radio",
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": "Radio",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": null,
+   "unit_of_measurement": null,
+   "entity_category": null,
+   "disabled_by": null,
+   "options": {}
+  }
+ ],
+ "first_states": {
+  "binary_sensor.bench_strip_cloud_connection": {
+   "state": "on",
+   "attributes": {
+    "device_class": "connectivity",
+    "friendly_name": "Bench Strip Cloud connection"
+   }
+  },
+  "sensor.bench_strip_current": {
+   "state": "0.02",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "A",
+    "device_class": "current",
+    "friendly_name": "Bench Strip Current"
+   }
+  },
+  "sensor.bench_strip_current_consumption": {
+   "state": "1.5",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "W",
+    "device_class": "power",
+    "friendly_name": "Bench Strip Current consumption"
+   }
+  },
+  "sensor.bench_strip_kettle_current": {
+   "state": "0.02",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "A",
+    "device_class": "current",
+    "friendly_name": "Bench Strip Kettle Current"
+   }
+  },
+  "sensor.bench_strip_kettle_current_consumption": {
+   "state": "1.5",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "W",
+    "device_class": "power",
+    "friendly_name": "Bench Strip Kettle Current consumption"
+   }
+  },
+  "sensor.bench_strip_kettle_this_month_s_consumption": {
+   "state": "0.34",
+   "attributes": {
+    "state_class": "total_increasing",
+    "unit_of_measurement": "kWh",
+    "device_class": "energy",
+    "friendly_name": "Bench Strip Kettle This month's consumption"
+   }
+  },
+  "sensor.bench_strip_kettle_today_s_consumption": {
+   "state": "0.012",
+   "attributes": {
+    "state_class": "total_increasing",
+    "unit_of_measurement": "kWh",
+    "device_class": "energy",
+    "friendly_name": "Bench Strip Kettle Today's consumption"
+   }
+  },
+  "sensor.bench_strip_kettle_total_consumption": {
+   "state": "1.1",
+   "attributes": {
+    "state_class": "total_increasing",
+    "unit_of_measurement": "kWh",
+    "device_class": "energy",
+    "friendly_name": "Bench Strip Kettle Total consumption"
+   }
+  },
+  "sensor.bench_strip_kettle_voltage": {
+   "state": "120.1",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "V",
+    "device_class": "voltage",
+    "friendly_name": "Bench Strip Kettle Voltage"
+   }
+  },
+  "sensor.bench_strip_radio_current": {
+   "state": "0.0",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "A",
+    "device_class": "current",
+    "friendly_name": "Bench Strip Radio Current"
+   }
+  },
+  "sensor.bench_strip_radio_current_consumption": {
+   "state": "0.0",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "W",
+    "device_class": "power",
+    "friendly_name": "Bench Strip Radio Current consumption"
+   }
+  },
+  "sensor.bench_strip_radio_this_month_s_consumption": {
+   "state": "0.021",
+   "attributes": {
+    "state_class": "total_increasing",
+    "unit_of_measurement": "kWh",
+    "device_class": "energy",
+    "friendly_name": "Bench Strip Radio This month's consumption"
+   }
+  },
+  "sensor.bench_strip_radio_today_s_consumption": {
+   "state": "0.0",
+   "attributes": {
+    "state_class": "total_increasing",
+    "unit_of_measurement": "kWh",
+    "device_class": "energy",
+    "friendly_name": "Bench Strip Radio Today's consumption"
+   }
+  },
+  "sensor.bench_strip_radio_total_consumption": {
+   "state": "0.22",
+   "attributes": {
+    "state_class": "total_increasing",
+    "unit_of_measurement": "kWh",
+    "device_class": "energy",
+    "friendly_name": "Bench Strip Radio Total consumption"
+   }
+  },
+  "sensor.bench_strip_radio_voltage": {
+   "state": "121.9",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "V",
+    "device_class": "voltage",
+    "friendly_name": "Bench Strip Radio Voltage"
+   }
+  },
+  "sensor.bench_strip_this_month_s_consumption": {
+   "state": "0.361",
+   "attributes": {
+    "state_class": "total_increasing",
+    "unit_of_measurement": "kWh",
+    "device_class": "energy",
+    "friendly_name": "Bench Strip This month's consumption"
+   }
+  },
+  "sensor.bench_strip_today_s_consumption": {
+   "state": "0.012",
+   "attributes": {
+    "state_class": "total_increasing",
+    "unit_of_measurement": "kWh",
+    "device_class": "energy",
+    "friendly_name": "Bench Strip Today's consumption"
+   }
+  },
+  "sensor.bench_strip_total_consumption": {
+   "state": "1.32",
+   "attributes": {
+    "state_class": "total_increasing",
+    "unit_of_measurement": "kWh",
+    "device_class": "energy",
+    "friendly_name": "Bench Strip Total consumption"
+   }
+  },
+  "sensor.bench_strip_voltage": {
+   "state": "121.0",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "V",
+    "device_class": "voltage",
+    "friendly_name": "Bench Strip Voltage"
+   }
+  },
+  "switch.bench_strip": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Bench Strip"
+   }
+  },
+  "switch.bench_strip_kettle": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Bench Strip Kettle"
+   }
+  },
+  "switch.bench_strip_led": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Bench Strip LED"
+   }
+  },
+  "switch.bench_strip_radio": {
+   "state": "off",
+   "attributes": {
+    "friendly_name": "Bench Strip Radio"
+   }
+  }
+ },
+ "states": {
+  "binary_sensor.bench_strip_cloud_connection": {
+   "state": "on",
+   "attributes": {
+    "device_class": "connectivity",
+    "friendly_name": "Bench Strip Cloud connection"
+   }
+  },
+  "button.bench_strip_restart": {
+   "state": "unknown",
+   "attributes": {
+    "device_class": "restart",
+    "friendly_name": "Bench Strip Restart"
+   }
+  },
+  "sensor.bench_strip_current": {
+   "state": "0.02",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "A",
+    "device_class": "current",
+    "friendly_name": "Bench Strip Current"
+   }
+  },
+  "sensor.bench_strip_current_consumption": {
+   "state": "1.5",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "W",
+    "device_class": "power",
+    "friendly_name": "Bench Strip Current consumption"
+   }
+  },
+  "sensor.bench_strip_kettle_current": {
+   "state": "0.02",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "A",
+    "device_class": "current",
+    "friendly_name": "Bench Strip Kettle Current"
+   }
+  },
+  "sensor.bench_strip_kettle_current_consumption": {
+   "state": "1.5",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "W",
+    "device_class": "power",
+    "friendly_name": "Bench Strip Kettle Current consumption"
+   }
+  },
+  "sensor.bench_strip_kettle_on_since": {
+   "state": "2026-06-14T08:16:53+00:00",
+   "attributes": {
+    "device_class": "timestamp",
+    "friendly_name": "Bench Strip Kettle On since"
+   }
+  },
+  "sensor.bench_strip_kettle_this_month_s_consumption": {
+   "state": "0.34",
+   "attributes": {
+    "state_class": "total_increasing",
+    "unit_of_measurement": "kWh",
+    "device_class": "energy",
+    "friendly_name": "Bench Strip Kettle This month's consumption"
+   }
+  },
+  "sensor.bench_strip_kettle_today_s_consumption": {
+   "state": "0.012",
+   "attributes": {
+    "state_class": "total_increasing",
+    "unit_of_measurement": "kWh",
+    "device_class": "energy",
+    "friendly_name": "Bench Strip Kettle Today's consumption"
+   }
+  },
+  "sensor.bench_strip_kettle_total_consumption": {
+   "state": "1.1",
+   "attributes": {
+    "state_class": "total_increasing",
+    "unit_of_measurement": "kWh",
+    "device_class": "energy",
+    "friendly_name": "Bench Strip Kettle Total consumption"
+   }
+  },
+  "sensor.bench_strip_kettle_voltage": {
+   "state": "120.1",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "V",
+    "device_class": "voltage",
+    "friendly_name": "Bench Strip Kettle Voltage"
+   }
+  },
+  "sensor.bench_strip_on_since": {
+   "state": "2026-06-14T08:16:53+00:00",
+   "attributes": {
+    "device_class": "timestamp",
+    "friendly_name": "Bench Strip On since"
+   }
+  },
+  "sensor.bench_strip_radio_current": {
+   "state": "0.0",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "A",
+    "device_class": "current",
+    "friendly_name": "Bench Strip Radio Current"
+   }
+  },
+  "sensor.bench_strip_radio_current_consumption": {
+   "state": "0.0",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "W",
+    "device_class": "power",
+    "friendly_name": "Bench Strip Radio Current consumption"
+   }
+  },
+  "sensor.bench_strip_radio_on_since": {
+   "state": "unknown",
+   "attributes": {
+    "device_class": "timestamp",
+    "friendly_name": "Bench Strip Radio On since"
+   }
+  },
+  "sensor.bench_strip_radio_this_month_s_consumption": {
+   "state": "0.021",
+   "attributes": {
+    "state_class": "total_increasing",
+    "unit_of_measurement": "kWh",
+    "device_class": "energy",
+    "friendly_name": "Bench Strip Radio This month's consumption"
+   }
+  },
+  "sensor.bench_strip_radio_today_s_consumption": {
+   "state": "0.0",
+   "attributes": {
+    "state_class": "total_increasing",
+    "unit_of_measurement": "kWh",
+    "device_class": "energy",
+    "friendly_name": "Bench Strip Radio Today's consumption"
+   }
+  },
+  "sensor.bench_strip_radio_total_consumption": {
+   "state": "0.22",
+   "attributes": {
+    "state_class": "total_increasing",
+    "unit_of_measurement": "kWh",
+    "device_class": "energy",
+    "friendly_name": "Bench Strip Radio Total consumption"
+   }
+  },
+  "sensor.bench_strip_radio_voltage": {
+   "state": "121.9",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "V",
+    "device_class": "voltage",
+    "friendly_name": "Bench Strip Radio Voltage"
+   }
+  },
+  "sensor.bench_strip_signal_strength": {
+   "state": "-52",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "dBm",
+    "device_class": "signal_strength",
+    "friendly_name": "Bench Strip Signal strength"
+   }
+  },
+  "sensor.bench_strip_this_month_s_consumption": {
+   "state": "0.361",
+   "attributes": {
+    "state_class": "total_increasing",
+    "unit_of_measurement": "kWh",
+    "device_class": "energy",
+    "friendly_name": "Bench Strip This month's consumption"
+   }
+  },
+  "sensor.bench_strip_today_s_consumption": {
+   "state": "0.012",
+   "attributes": {
+    "state_class": "total_increasing",
+    "unit_of_measurement": "kWh",
+    "device_class": "energy",
+    "friendly_name": "Bench Strip Today's consumption"
+   }
+  },
+  "sensor.bench_strip_total_consumption": {
+   "state": "1.32",
+   "attributes": {
+    "state_class": "total_increasing",
+    "unit_of_measurement": "kWh",
+    "device_class": "energy",
+    "friendly_name": "Bench Strip Total consumption"
+   }
+  },
+  "sensor.bench_strip_voltage": {
+   "state": "121.0",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "V",
+    "device_class": "voltage",
+    "friendly_name": "Bench Strip Voltage"
+   }
+  },
+  "switch.bench_strip": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Bench Strip"
+   }
+  },
+  "switch.bench_strip_kettle": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Bench Strip Kettle"
+   }
+  },
+  "switch.bench_strip_led": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Bench Strip LED"
+   }
+  },
+  "switch.bench_strip_radio": {
+   "state": "off",
+   "attributes": {
+    "friendly_name": "Bench Strip Radio"
+   }
+  }
+ },
+ "steps": [
+  {
+   "call": [
+    "switch",
+    "turn_on",
+    {
+     "entity_id": "switch.bench_strip_radio"
+    }
+   ],
+   "log": [
+    [
+     [
+      "8006000000005E00530201"
+     ],
+     "system.set_relay_state",
+     {
+      "state": 1
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Bench Strip",
+     "model": "HS300(US)",
+     "mac": "00:00:5E:00:53:02",
+     "dev_name": "Wi-Fi Smart Power Strip",
+     "deviceId": "8006000000005E005302",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTPLUGSWITCH",
+     "feature": "TIM:ENE",
+     "led_off": 0,
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "children": [
+      {
+       "id": "8006000000005E00530200",
+       "alias": "Kettle",
+       "state": 1,
+       "on_time": 600,
+       "next_action": {
+        "type": -1
+       }
+      },
+      {
+       "id": "8006000000005E00530201",
+       "alias": "Radio",
+       "state": 1,
+       "on_time": 1,
+       "next_action": {
+        "type": -1
+       }
+      }
+     ],
+     "child_num": 2
+    }
+   },
+   "states": {
+    "sensor.bench_strip_radio_on_since": {
+     "state": "2026-06-14T08:26:52+00:00",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Bench Strip Radio On since"
+     }
+    },
+    "switch.bench_strip_radio": {
+     "state": "on",
+     "attributes": {
+      "friendly_name": "Bench Strip Radio"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "switch",
+    "turn_off",
+    {
+     "entity_id": "switch.bench_strip_kettle"
+    }
+   ],
+   "log": [
+    [
+     [
+      "8006000000005E00530200"
+     ],
+     "system.set_relay_state",
+     {
+      "state": 0
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Bench Strip",
+     "model": "HS300(US)",
+     "mac": "00:00:5E:00:53:02",
+     "dev_name": "Wi-Fi Smart Power Strip",
+     "deviceId": "8006000000005E005302",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTPLUGSWITCH",
+     "feature": "TIM:ENE",
+     "led_off": 0,
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "children": [
+      {
+       "id": "8006000000005E00530200",
+       "alias": "Kettle",
+       "state": 0,
+       "on_time": 0,
+       "next_action": {
+        "type": -1
+       }
+      },
+      {
+       "id": "8006000000005E00530201",
+       "alias": "Radio",
+       "state": 1,
+       "on_time": 1,
+       "next_action": {
+        "type": -1
+       }
+      }
+     ],
+     "child_num": 2
+    }
+   },
+   "states": {
+    "sensor.bench_strip_kettle_on_since": {
+     "state": "unknown",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Bench Strip Kettle On since"
+     }
+    },
+    "sensor.bench_strip_on_since": {
+     "state": "2026-06-14T08:26:52+00:00",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Bench Strip On since"
+     }
+    },
+    "switch.bench_strip_kettle": {
+     "state": "off",
+     "attributes": {
+      "friendly_name": "Bench Strip Kettle"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "switch",
+    "turn_off",
+    {
+     "entity_id": "switch.bench_strip"
+    }
+   ],
+   "log": [
+    [
+     [
+      "8006000000005E00530201"
+     ],
+     "system.set_relay_state",
+     {
+      "state": 0
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Bench Strip",
+     "model": "HS300(US)",
+     "mac": "00:00:5E:00:53:02",
+     "dev_name": "Wi-Fi Smart Power Strip",
+     "deviceId": "8006000000005E005302",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTPLUGSWITCH",
+     "feature": "TIM:ENE",
+     "led_off": 0,
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "children": [
+      {
+       "id": "8006000000005E00530200",
+       "alias": "Kettle",
+       "state": 0,
+       "on_time": 0,
+       "next_action": {
+        "type": -1
+       }
+      },
+      {
+       "id": "8006000000005E00530201",
+       "alias": "Radio",
+       "state": 0,
+       "on_time": 0,
+       "next_action": {
+        "type": -1
+       }
+      }
+     ],
+     "child_num": 2
+    }
+   },
+   "states": {
+    "sensor.bench_strip_on_since": {
+     "state": "unknown",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Bench Strip On since"
+     }
+    },
+    "sensor.bench_strip_radio_on_since": {
+     "state": "unknown",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Bench Strip Radio On since"
+     }
+    },
+    "switch.bench_strip": {
+     "state": "off",
+     "attributes": {
+      "friendly_name": "Bench Strip"
+     }
+    },
+    "switch.bench_strip_radio": {
+     "state": "off",
+     "attributes": {
+      "friendly_name": "Bench Strip Radio"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "switch",
+    "turn_on",
+    {
+     "entity_id": "switch.bench_strip"
+    }
+   ],
+   "log": [
+    [
+     [
+      "8006000000005E00530200"
+     ],
+     "system.set_relay_state",
+     {
+      "state": 1
+     }
+    ],
+    [
+     [
+      "8006000000005E00530201"
+     ],
+     "system.set_relay_state",
+     {
+      "state": 1
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Bench Strip",
+     "model": "HS300(US)",
+     "mac": "00:00:5E:00:53:02",
+     "dev_name": "Wi-Fi Smart Power Strip",
+     "deviceId": "8006000000005E005302",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTPLUGSWITCH",
+     "feature": "TIM:ENE",
+     "led_off": 0,
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "children": [
+      {
+       "id": "8006000000005E00530200",
+       "alias": "Kettle",
+       "state": 1,
+       "on_time": 1,
+       "next_action": {
+        "type": -1
+       }
+      },
+      {
+       "id": "8006000000005E00530201",
+       "alias": "Radio",
+       "state": 1,
+       "on_time": 1,
+       "next_action": {
+        "type": -1
+       }
+      }
+     ],
+     "child_num": 2
+    }
+   },
+   "states": {
+    "sensor.bench_strip_kettle_on_since": {
+     "state": "2026-06-14T08:26:52+00:00",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Bench Strip Kettle On since"
+     }
+    },
+    "sensor.bench_strip_on_since": {
+     "state": "2026-06-14T08:26:52+00:00",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Bench Strip On since"
+     }
+    },
+    "sensor.bench_strip_radio_on_since": {
+     "state": "2026-06-14T08:26:52+00:00",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Bench Strip Radio On since"
+     }
+    },
+    "switch.bench_strip": {
+     "state": "on",
+     "attributes": {
+      "friendly_name": "Bench Strip"
+     }
+    },
+    "switch.bench_strip_kettle": {
+     "state": "on",
+     "attributes": {
+      "friendly_name": "Bench Strip Kettle"
+     }
+    },
+    "switch.bench_strip_radio": {
+     "state": "on",
+     "attributes": {
+      "friendly_name": "Bench Strip Radio"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "switch",
+    "turn_off",
+    {
+     "entity_id": "switch.bench_strip_led"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "system.set_led_off",
+     {
+      "off": 1
+     }
+    ]
+   ],
+   "replies": {
+    "system.get_sysinfo": {
+     "err_code": 0,
+     "alias": "Bench Strip",
+     "model": "HS300(US)",
+     "mac": "00:00:5E:00:53:02",
+     "dev_name": "Wi-Fi Smart Power Strip",
+     "deviceId": "8006000000005E005302",
+     "hwId": "00",
+     "oemId": "00",
+     "hw_ver": "1.0",
+     "sw_ver": "1.0.5 Build 230801 Rel.095702",
+     "mic_type": "IOT.SMARTPLUGSWITCH",
+     "feature": "TIM:ENE",
+     "led_off": 1,
+     "rssi": -52,
+     "updating": 0,
+     "active_mode": "none",
+     "children": [
+      {
+       "id": "8006000000005E00530200",
+       "alias": "Kettle",
+       "state": 1,
+       "on_time": 1,
+       "next_action": {
+        "type": -1
+       }
+      },
+      {
+       "id": "8006000000005E00530201",
+       "alias": "Radio",
+       "state": 1,
+       "on_time": 1,
+       "next_action": {
+        "type": -1
+       }
+      }
+     ],
+     "child_num": 2
+    }
+   },
+   "states": {
+    "switch.bench_strip_led": {
+     "state": "off",
+     "attributes": {
+      "friendly_name": "Bench Strip LED"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "button",
+    "press",
+    {
+     "entity_id": "button.bench_strip_restart"
+    }
+   ],
+   "log": [
+    [
+     [],
+     "system.reboot",
+     {
+      "delay": 1
+     }
+    ]
+   ],
+   "replies": {},
+   "states": {
+    "button.bench_strip_restart": {
+     "state": "<now>",
+     "attributes": {
+      "device_class": "restart",
+      "friendly_name": "Bench Strip Restart"
+     }
+    }
+   }
+  }
+ ]
+}

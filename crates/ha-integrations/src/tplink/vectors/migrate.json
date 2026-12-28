@@ -1,0 +1,152 @@
+[
+ {
+  "minor": 2,
+  "data": {
+   "host": "192.0.2.7",
+   "alias": "Plug",
+   "model": "P115",
+   "device_config": {
+    "host": "192.0.2.7",
+    "timeout": 5,
+    "connection_type": {
+     "device_family": "SMART.TAPOPLUG",
+     "encryption_type": "KLAP",
+     "login_version": 2,
+     "https": false
+    },
+    "uses_http": true,
+    "credentials_hash": "aGFzaA=="
+   }
+  },
+  "after": {
+   "host": "192.0.2.7",
+   "alias": "Plug",
+   "model": "P115",
+   "credentials_hash": "aGFzaA==",
+   "connection_parameters": {
+    "device_family": "SMART.TAPOPLUG",
+    "encryption_type": "KLAP",
+    "login_version": 2,
+    "https": false
+   },
+   "uses_http": true
+  },
+  "after_minor": 5
+ },
+ {
+  "minor": 3,
+  "data": {
+   "host": "192.0.2.7",
+   "alias": "Plug",
+   "model": "P115",
+   "device_config": {
+    "host": "192.0.2.7",
+    "timeout": 5,
+    "connection_type": {
+     "device_family": "SMART.TAPOPLUG",
+     "encryption_type": "KLAP",
+     "login_version": 2,
+     "https": false
+    },
+    "uses_http": true,
+    "credentials_hash": "aGFzaA=="
+   }
+  },
+  "after": {
+   "host": "192.0.2.7",
+   "alias": "Plug",
+   "model": "P115",
+   "credentials_hash": "aGFzaA==",
+   "connection_parameters": {
+    "device_family": "SMART.TAPOPLUG",
+    "encryption_type": "KLAP",
+    "login_version": 2,
+    "https": false
+   },
+   "uses_http": true
+  },
+  "after_minor": 5
+ },
+ {
+  "minor": 3,
+  "data": {
+   "host": "192.0.2.7"
+  },
+  "after": {
+   "host": "192.0.2.7"
+  },
+  "after_minor": 5
+ },
+ {
+  "minor": 4,
+  "data": {
+   "host": "192.0.2.7",
+   "alias": "Plug",
+   "model": "P115",
+   "credentials_hash": "aGFzaA==",
+   "device_config": {
+    "host": "192.0.2.7",
+    "timeout": 5,
+    "connection_type": {
+     "device_family": "SMART.TAPOPLUG",
+     "encryption_type": "KLAP",
+     "login_version": 2,
+     "https": false
+    },
+    "uses_http": true
+   }
+  },
+  "after": {
+   "host": "192.0.2.7",
+   "alias": "Plug",
+   "model": "P115",
+   "credentials_hash": "aGFzaA==",
+   "connection_parameters": {
+    "device_family": "SMART.TAPOPLUG",
+    "encryption_type": "KLAP",
+    "login_version": 2,
+    "https": false
+   },
+   "uses_http": true
+  },
+  "after_minor": 5
+ },
+ {
+  "minor": 4,
+  "data": {
+   "host": "192.0.2.7",
+   "alias": "Plug",
+   "model": "HS100"
+  },
+  "after": {
+   "host": "192.0.2.7",
+   "alias": "Plug",
+   "model": "HS100"
+  },
+  "after_minor": 5
+ },
+ {
+  "minor": 1,
+  "data": {
+   "host": "192.0.2.7"
+  },
+  "after": {
+   "host": "192.0.2.7"
+  },
+  "after_minor": 5
+ },
+ {
+  "minor": 5,
+  "data": {
+   "host": "192.0.2.7",
+   "alias": "Plug",
+   "model": "HS100"
+  },
+  "after": {
+   "host": "192.0.2.7",
+   "alias": "Plug",
+   "model": "HS100"
+  },
+  "after_minor": 5
+ }
+]
