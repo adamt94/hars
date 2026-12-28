@@ -320,7 +320,10 @@ class Worker(threading.Thread):
                 "Invalid operation",
             )
             if name == "run":
-                require(s["course"] in ("1C", "28"), "Select Eco or Drain/Spin first")
+                require(
+                    s["course"] in ("1C", "28"),
+                    "Run and resume support only Eco and Drain/Spin",
+                )
             if s["state"] == "Ready":
                 self.seq.ready(s)
             expected = {"run": "Run", "pause": "Pause", "stop": "Ready"}[name]
@@ -352,7 +355,7 @@ class Worker(threading.Thread):
         if not q.busy:
             self.interlock.clear()
         q.check(time.monotonic())
-        reading = self.read(guarded=bool(name or q.busy))
+        reading = self.read()
         if not name and not q.busy:
             return
         require(not self.interlock.is_set(), "Interlock changed")
@@ -382,10 +385,9 @@ class Worker(threading.Thread):
                 while True:
                     q.check(time.monotonic())
                     require(not self.interlock.is_set(), "Interlock changed")
-                    state = guard(reading)
-                    q.ready(state)
-                    current = q.signature(state)
-                    if current == previous and state["course"] == target:
+                    state = guard(reading, settling=True)
+                    current = q.signature(state) if state else None
+                    if state and current == previous and state["course"] == target:
                         break
                     previous = current
                     if self.stop.wait(1) or self.cancel.is_set():
@@ -421,6 +423,14 @@ class Worker(threading.Thread):
             )
             reading = self.read(guarded=False)
             confirmed = self.link.renew()
+            if (
+                not confirmed
+                and config.get("manual") is True
+                and set(CORE) <= set(self.link.paths)
+            ):
+                raise Unsafe(
+                    "Observe registration incomplete. Check LAN or disable manual control"
+                )
             if (
                 config.get("identity") == self.link.fingerprint
                 and set(CORE) <= set(self.link.paths)

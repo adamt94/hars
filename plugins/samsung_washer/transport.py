@@ -191,10 +191,17 @@ class Transport:
         self.pending = {"/" + "/".join(p) for p in self.watched}
         if not self.pending:
             return False
-        _, errors = self.session.refresh_observes(self.watched)
-        if errors:
-            raise ConnectionError
-        return self.registered.wait(6) and len(self.watched) == len(PUSH)
+        # Registration is a single datagram. Retry only missing relations,
+        # never a POST. A late confirmation can arrive during the retry.
+        for _ in range(2):
+            if self.stop.is_set():
+                raise ConnectionAbortedError
+            missing = [parts(h) for h in self.pending.copy()]
+            if missing:
+                self.session.refresh_observes(missing)
+            if self.registered.wait(6):
+                return len(self.watched) == len(PUSH)
+        return False
 
     def read(self, *, guarded=False):
         start = time.monotonic()

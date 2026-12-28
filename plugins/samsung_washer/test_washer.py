@@ -458,10 +458,12 @@ class Tests(unittest.TestCase):
 
     def test_settle(self):
         self.w.seq = self.q
+        mixed = sample()
+        mixed[SET][P + "waterTemperature"] = "None"
         self.w.link.read.side_effect = [
             sample(),
             sample("28"),
-            sample("28"),
+            mixed,
             sample(),
             sample(),
             sample("1C", "Run", "Wash"),
@@ -486,6 +488,8 @@ class Tests(unittest.TestCase):
         t.watched = [transport.parts(h) for h in transport.PUSH]
 
         def register(paths):
+            if len(paths) > 1:
+                paths = [p for p in paths if p != transport.parts(OP)]
             for path in paths:
                 t.delivery(
                     MagicMock(
@@ -498,8 +502,31 @@ class Tests(unittest.TestCase):
             return (), 0
 
         t.session.refresh_observes.side_effect = register
-        self.assertTrue(t.renew())
+        with patch.object(
+            t.registered, "wait", side_effect=lambda _: t.registered.is_set()
+        ):
+            self.assertTrue(t.renew())
+        self.assertEqual(t.session.refresh_observes.call_count, 2)
+        t.session.refresh_observes.assert_called_with([transport.parts(OP)])
         t.monitor()
         t.lost.assert_called_once()
         t.close()
         t.session.close.assert_called_once()
+
+    def test_idle_push_refreshes_core(self):
+        self.w.observe(OP, cbor2.dumps({P + "progress": "Finish"}))
+        self.w.tick(None)
+        self.w.link.read.assert_called_once_with(guarded=True)
+
+    def test_settling_still_checks_interlocks(self):
+        mixed = sample()
+        mixed[SET][P + "waterTemperature"] = "None"
+        for path, key, value in [
+            (POWER, "value", False),
+            (VS, P + "remoteControlEnabled", "false"),
+            (OP, P + "state", "Run"),
+            (ALARM, P + "items", [{}]),
+        ]:
+            data = {**mixed, path: {**mixed[path], key: value}}
+            with self.assertRaises(Unsafe):
+                guard(snapshot(data, AT), settling=True)

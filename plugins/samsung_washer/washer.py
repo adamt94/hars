@@ -213,7 +213,7 @@ def snapshot(resources, now):
     )
 
 
-def guard(reading, allow_delay=False):
+def guard(reading, allow_delay=False, *, settling=False):
     s, masks, allowed = reading
     require(
         s.get("power") is True and s.get("remote") is True,
@@ -234,18 +234,20 @@ def guard(reading, allow_delay=False):
         in ("None", "Weightsensing", "Wash", "Rinse", "Spin", "Finish"),
         "Unknown operation",
     )
-    require(
-        all(
-            k in s
-            and k in allowed
-            and (
-                s[k] in allowed[k]
-                or (not allowed[k] and s["course"] == "28" and k != "spinLevel")
-            )
-            for k in DIALS
-        ),
-        "Unverified settings",
+    valid = all(
+        k in s
+        and k in allowed
+        and (
+            s[k] in allowed[k]
+            or (not allowed[k] and s["course"] == "28" and k != "spinLevel")
+        )
+        for k in DIALS
     )
+    if settling:
+        Sequence.ready(s)
+        if not valid:
+            return None
+    require(valid, "Unverified settings")
     return s
 
 
@@ -295,7 +297,8 @@ class Sequence:
         self.step = 0
         self.expected = self.signature(s)
 
-    def ready(self, s):
+    @staticmethod
+    def ready(s):
         require((s["state"], s["stage"]) == ("Ready", "None"), "Washer not ready")
 
     def signature(self, s):
