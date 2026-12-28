@@ -716,6 +716,27 @@ async fn shadow_mode_does_not_ask_what_a_node_wants() {
     subscribed.await;
     settle().await;
     assert_eq!(rig.take_sent(), []);
+    // Nor does it answer one that asks all the same.
+    let id = EntityId::parse("sensor.a").unwrap();
+    rig.hass.set_state(id, "1", Default::default());
+    let mut bus = rig.hass.bus().subscribe();
+    let mut follow = Vec::new();
+    Encoder::new(&mut follow).str_field(1, "sensor.a");
+    let mut event = action("esphome.pressed", 0);
+    Encoder::new(&mut event).bool_field(5, true);
+    for (mid, request) in [
+        (
+            msg::HOMEASSISTANT_ACTION_REQUEST,
+            action("light.turn_on", 1),
+        ),
+        (msg::HOMEASSISTANT_ACTION_REQUEST, event),
+        (msg::SUBSCRIBE_HOME_ASSISTANT_STATE_RESPONSE, follow),
+    ] {
+        rig.node.push(mid, request);
+    }
+    settle().await;
+    assert_eq!(rig.take_sent(), []);
+    assert_eq!(seen(&mut bus, "-"), Vec::<Value>::new());
 }
 
 /// A tag's name is that of its entity.
@@ -819,6 +840,69 @@ async fn a_followed_state_never_goes_back() {
         requests.next_states().await.unwrap(),
         [message("c", ""), message("4", "level")]
     );
+    // Nor does asking again, or once, bring back an older one.
+    for once in [false, true] {
+        set("d", 4);
+        set("e", 4);
+        let again = proto::StateRequest { once, ..follow("") };
+        assert_eq!(requests.on_state_request(&again), Some(message("e", "")));
+        set("f", 4);
+        for _ in 0..2 {
+            assert_eq!(requests.next_states().await.unwrap(), Vec::<Vec<u8>>::new());
+        }
+        assert_eq!(
+            requests.next_states().await.unwrap(),
+            vec![message("f", ""); 2]
+        );
+    }
+}
+
+/// While other threads change the state it asks for, a node never hears of
+/// an older value after a newer one, and ends with the last.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_followed_state_is_in_order_under_concurrent_changes() {
+    const LAST: u32 = 3000;
+    let hass = Hass::new();
+    let mut requests = Requests::new(hass.clone(), Default::default(), None, false);
+    let id = EntityId::parse("sensor.a").unwrap();
+    hass.set_state(id.clone(), "0", Default::default());
+    let writer = std::thread::spawn({
+        let hass = hass.clone();
+        move || {
+            for i in 1..=LAST {
+                hass.set_state(id.clone(), i.to_string(), Default::default());
+            }
+        }
+    });
+    let number = |message: &[u8]| {
+        let mut d = proto::Decoder::new(message);
+        loop {
+            match d.next_tag().unwrap().unwrap() {
+                (2, 2) => return d.read_string().unwrap().parse::<u32>().unwrap(),
+                (_, wire) => d.skip(wire).unwrap(),
+            }
+        }
+    };
+    let mut newest = 0;
+    let mut ask = true;
+    while newest < LAST {
+        let got = if ask {
+            let request = proto::StateRequest {
+                entity_id: "sensor.a".into(),
+                attribute: String::new(),
+                once: requests.follows() >= 8,
+            };
+            requests.on_state_request(&request).into_iter().collect()
+        } else {
+            requests.next_states().await.unwrap()
+        };
+        for n in got.iter().map(|m| number(m)) {
+            assert!(n >= newest, "{n} after {newest}");
+            newest = n;
+        }
+        ask = !ask;
+    }
+    writer.join().unwrap();
 }
 
 /// Calls a node never answers don't pile up.

@@ -110,6 +110,11 @@ impl Requests {
         }
     }
 
+    #[cfg(test)]
+    pub fn follows(&self) -> usize {
+        self.followed.read().len()
+    }
+
     pub fn on_disconnect(&mut self) {
         self.changes = None;
         self.followed.write().clear();
@@ -223,22 +228,38 @@ impl Requests {
     pub fn on_state_request(&mut self, request: &StateRequest) -> Option<Vec<u8>> {
         let entity_id = EntityId::parse(&request.entity_id.to_lowercase()).ok()?;
         if !request.once {
-            // One feed for all, which wakes only for what the node wants.
-            let (hass, followed) = (&self.hass, &self.followed);
-            let changes = self.changes.get_or_insert_with(|| follow(hass, followed));
-            let mut followed = followed.write();
-            if followed.len() >= MAX_STATES {
+            if self.followed.read().len() >= MAX_STATES {
                 let title = &self.link.node().title;
                 tracing::error!("{title}: follows {MAX_STATES} states; {entity_id} ignored");
                 return None;
             }
-            followed.push(Followed {
-                entity_id: entity_id.clone(),
-                attribute: request.attribute.clone(),
-                since: changes.counts.queued.load(Ordering::Relaxed),
-            });
+            // One feed for all, which wakes only for what the node wants.
+            if self.changes.is_none() {
+                self.changes = Some(follow(&self.hass, &self.followed));
+            }
         }
-        let state = self.hass.states().get(&entity_id)?;
+        // The state, and which changes are older than it: of those the node
+        // isn't told any more. (Locked as a write does it: the states, then
+        // the bus and what is followed.)
+        let state = self.hass.states().get_then(&entity_id, || {
+            let Some(changes) = &self.changes else {
+                return;
+            };
+            let since = changes.counts.queued.load(Ordering::Relaxed);
+            let mut followed = self.followed.write();
+            for f in followed.iter_mut() {
+                if f.entity_id == entity_id && f.attribute == request.attribute {
+                    f.since = since;
+                }
+            }
+            if !request.once {
+                followed.push(Followed {
+                    entity_id: entity_id.clone(),
+                    attribute: request.attribute.clone(),
+                    since,
+                });
+            }
+        })?;
         encode_state(&request.entity_id, &request.attribute, &state)
     }
 

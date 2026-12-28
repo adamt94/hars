@@ -410,6 +410,9 @@ async fn run_session_loop(
                 match session.handle_packet(mid, hass).await? {
                     Some(Incoming::State(state)) => nodes.on_state(state),
                     Some(Incoming::Executed(answer)) => nodes.link().answered(answer),
+                    // Not subscribed to, and answered neither: the node
+                    // acts on the answers.
+                    Some(Incoming::Action(_) | Incoming::StateRequest(_)) if hass.is_shadow() => {}
                     Some(Incoming::Action(request)) => {
                         requests.on_action(*request, nodes.device_id()).await;
                     }
