@@ -2004,6 +2004,7 @@ impl Manager {
                 match id.domain() {
                     "button" => self.components.buttons().remove(id),
                     "climate" => self.components.climates().remove(id),
+                    "cover" => self.components.covers().remove(id),
                     "fan" => self.components.fans().remove(id),
                     "humidifier" => self.components.humidifiers().remove(id),
                     "number" => self.components.numbers().remove(id),
@@ -2012,6 +2013,7 @@ impl Manager {
                     "media_player" => self.components.media_players().remove(id),
                     "scene" => self.components.scenes().remove(id),
                     "switch" => self.components.switches().remove(id),
+                    "vacuum" => self.components.vacuums().remove(id),
                     _ => {}
                 }
                 // `RestoreEntity.async_internal_will_remove_from_hass`:

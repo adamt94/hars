@@ -13,6 +13,8 @@ pub const DOMAIN: &str = "switch";
 pub trait Switch: Send + Sync {
     fn entity_id(&self) -> &EntityId;
     fn available(&self) -> bool;
+    /// helpers/service.py sets the context before it calls the entity.
+    fn set_context(&self, _clock: &ha_core::Clock, _context: &ha_core::Context) {}
     fn is_on(&self) -> bool;
     fn turn(&self, on: bool) -> BoxFuture<'_>;
 }
@@ -62,6 +64,7 @@ impl Switches {
     ) {
         let registries = registries.into();
         for name in ["turn_on", "turn_off", "toggle"] {
+            let clock = hass.clock().clone();
             let switches = self.clone();
             let registries = registries.clone();
             hass.services().register_with_schema(
@@ -70,6 +73,7 @@ impl Switches {
                 Some(Schema::entity_service()),
                 SupportsResponse::None,
                 move |call| {
+                    let clock = clock.clone();
                     let switches = switches.clone();
                     let registries = registries.clone();
                     async move {
@@ -84,6 +88,7 @@ impl Switches {
                             &indirect,
                         );
                         let calls = chosen.iter().map(|s| {
+                            s.set_context(&clock, &call.context);
                             let on = match name {
                                 "turn_on" => true,
                                 "turn_off" => false,

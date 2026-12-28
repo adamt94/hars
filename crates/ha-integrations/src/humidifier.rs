@@ -25,6 +25,8 @@ pub const DEFAULT_MAX_HUMIDITY: Temp = Temp::Int(100);
 pub trait Humidifier: Send + Sync {
     fn entity_id(&self) -> &EntityId;
     fn available(&self) -> bool;
+    /// helpers/service.py sets the context before it calls the entity.
+    fn set_context(&self, _clock: &ha_core::Clock, _context: &ha_core::Context) {}
     fn supported_features(&self) -> u32;
     /// `is_on`: `toggle` turns off only what is on.
     fn is_on(&self) -> bool;
@@ -138,6 +140,7 @@ impl Humidifiers {
             ),
         ];
         for (name, schema, required) in services {
+            let clock = hass.clock().clone();
             let me = self.clone();
             let registries = registries.clone();
             hass.services().register_with_schema(
@@ -146,6 +149,7 @@ impl Humidifiers {
                 Some(schema),
                 SupportsResponse::None,
                 move |call| {
+                    let clock = clock.clone();
                     let me = me.clone();
                     let registries = registries.clone();
                     async move {
@@ -167,7 +171,9 @@ impl Humidifiers {
                             |h| h.supported_features(),
                         )?;
                         let data = &call.data;
+                        let (clock, context) = (&clock, &call.context);
                         let calls = chosen.iter().map(|h| async move {
+                            h.set_context(clock, context);
                             match name {
                                 "turn_on" => h.turn(true).await,
                                 "turn_off" => h.turn(false).await,

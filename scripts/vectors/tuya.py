@@ -30,9 +30,10 @@ to crates/ha-integrations/src/tuya/vectors/:
 Ids are written as placeholders (`<id>`), times as `<time>`. Run it twice:
 the output must not change.
 
-    .venv-tuya/bin/python -I scripts/vectors/tuya.py --serve HOST HTTP_PORT MQTT_PORT
+    .venv-tuya/bin/python -I scripts/vectors/tuya.py --serve HOST HTTP_PORT MQTT_PORT [CLOUD]
 
-serves the same fake cloud on HTTP_PORT and a broker that accepts,
+serves the same fake cloud (or the one in the file CLOUD, such as
+devices.json) on HTTP_PORT and a broker that accepts,
 subscribes and answers pings on MQTT_PORT (both on all addresses), until
 stopped, with `access/config` pointing at tcp://HOST:MQTT_PORT. That is for
 `scripts/perf.sh` runs with a Tuya entry: `PERF_CONFIG` holds an entry
@@ -160,6 +161,8 @@ class Cloud:
             nonce, ct = base64.b64decode(enc[:16]), base64.b64decode(enc[16:])
             return json.loads(_aex_gcm_decrypt(base64.b64encode(nonce + ct).decode(), secret))
 
+        if url.path.endswith("/commands") and getattr(self, "mqtt_url", None):
+            print(url.path, json.dumps(opened(body_enc)), flush=True)
         self.seen.append({
             "method": method,
             "path": url.path,
@@ -292,46 +295,59 @@ def scrub(v):
     return v
 
 
-async def main():
-    check_versions()
+async def started(units="metric"):
+    """Home Assistant, running, in a temporary config directory."""
     from homeassistant import bootstrap, core, loader
-    from homeassistant.config_entries import ConfigEntries, ConfigEntry
-    from homeassistant.exceptions import HomeAssistantError
-    from homeassistant.helpers import device_registry as dr, entity_registry as er
+    from homeassistant.auth import auth_manager_from_config
+    from homeassistant.config_entries import ConfigEntries
     from homeassistant.setup import async_setup_component
-    import tuya_sharing.customerapi as capi
+    from homeassistant.util.unit_system import get_unit_system
 
-    cloud = Cloud()
-    base, server = serve(cloud)
-    tmp = pathlib.Path(tempfile.mkdtemp())
-    hass = core.HomeAssistant(str(tmp))
+    hass = core.HomeAssistant(tempfile.mkdtemp())
     hass.config.skip_pip = True
     await hass.config.async_load()
     hass.config.time_zone = "Europe/London"
+    hass.config.units = get_unit_system(units)
     loader.async_setup(hass)
     hass.config_entries = ConfigEntries(hass, {})
     await hass.config_entries.async_initialize()
     await bootstrap.async_load_base_functionality(hass)
-    from homeassistant.auth import auth_manager_from_config
-
     # `camera` (a platform `tuya` loads) needs `http`, which needs auth.
     hass.auth = await auth_manager_from_config(hass, [{"type": "homeassistant"}], [])
     conf = {"http": {"server_port": free_port(), "server_host": "127.0.0.1"}}
     assert await async_setup_component(hass, "homeassistant", conf)
     assert await async_setup_component(hass, "http", conf)
     await hass.async_start()
+    return hass
 
-    # A token issued now, good for an hour, so setup refreshes nothing.
+
+def tuya_entry(base):
+    """An entry on the fake cloud at `base`."""
     import time
 
+    from homeassistant.config_entries import ConfigEntry
+
+    # A token issued now, good for an hour, so setup refreshes nothing.
     now_ms = int(time.time() * 1000)
-    entry = ConfigEntry(
+    return ConfigEntry(
         domain="tuya", title="Tuya", version=1, minor_version=1, source="user",
         data={"endpoint": base, "terminal_id": "term", "user_code": "code",
               "token_info": {"t": now_ms, "expire_time": 3600, "uid": "uid",
                              "access_token": "access1", "refresh_token": "refresh1"}},
         options={}, unique_id=None, discovery_keys={}, subentries_data=None,
     )
+
+
+async def main():
+    check_versions()
+    from homeassistant.exceptions import HomeAssistantError
+    from homeassistant.helpers import device_registry as dr, entity_registry as er
+    import tuya_sharing.customerapi as capi
+
+    cloud = Cloud()
+    base, server = serve(cloud)
+    hass = await started()
+    entry = tuya_entry(base)
     with mock.patch("tuya_sharing.manager.SharingMQ", FakeMQ):
         await hass.config_entries.async_add(entry)
         await hass.async_block_till_done()
@@ -412,7 +428,11 @@ async def main():
         print(f"wrote {OUT / name}.json")
 
 
-def serve_forever(host, http_port, mqtt_port):
+def serve_forever(host, http_port, mqtt_port, path=None):
+    global CLOUD
+    if path:
+        CLOUD = json.loads(pathlib.Path(path).read_text())
+        CLOUD = CLOUD.get("cloud", CLOUD)
     cloud = Cloud()
     cloud.mqtt_url = f"tcp://{host}:{mqtt_port}"
     serve(cloud, "0.0.0.0", http_port)
@@ -422,6 +442,6 @@ def serve_forever(host, http_port, mqtt_port):
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--serve"]:
-        serve_forever(sys.argv[2], int(sys.argv[3]), int(sys.argv[4]))
+        serve_forever(sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), *sys.argv[5:6])
     else:
         asyncio.run(main())

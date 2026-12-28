@@ -1,0 +1,1086 @@
+[
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "default",
+   "valueDesc": "{}",
+   "valueType": "Boolean"
+  },
+  "result": false,
+  "value": null
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "default",
+   "valueDesc": "{}",
+   "valueType": "Boolean"
+  },
+  "result": false,
+  "value": ""
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "default",
+   "valueDesc": "{}",
+   "valueType": "Boolean"
+  },
+  "result": true,
+  "value": true
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "default",
+   "valueDesc": "{}",
+   "valueType": "Boolean"
+  },
+  "result": "on",
+  "value": "on"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "default",
+   "valueDesc": "{\"min\": 3, \"max\": 9}",
+   "valueType": "Integer"
+  },
+  "result": 3,
+  "value": null
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "default",
+   "valueDesc": "{\"min\": 3, \"max\": 9}",
+   "valueType": "Integer"
+  },
+  "result": 3,
+  "value": ""
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "default",
+   "valueDesc": "{\"min\": 3, \"max\": 9}",
+   "valueType": "Integer"
+  },
+  "result": 0,
+  "value": 0
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "default",
+   "valueDesc": "{\"min\": 3, \"max\": 9}",
+   "valueType": "Integer"
+  },
+  "result": 7,
+  "value": 7
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "default",
+   "valueDesc": "{\"range\": [\"a\", \"b\"]}",
+   "valueType": "Enum"
+  },
+  "result": "a",
+  "value": null
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "default",
+   "valueDesc": "{\"range\": [\"a\", \"b\"]}",
+   "valueType": "Enum"
+  },
+  "result": "a",
+  "value": ""
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "default",
+   "valueDesc": "{\"range\": [\"a\", \"b\"]}",
+   "valueType": "Enum"
+  },
+  "result": "b",
+  "value": "b"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "default",
+   "valueDesc": "{}",
+   "valueType": "String"
+  },
+  "result": "",
+  "value": null
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "default",
+   "valueDesc": "{}",
+   "valueType": "String"
+  },
+  "result": "",
+  "value": ""
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "default",
+   "valueDesc": "{}",
+   "valueType": "String"
+  },
+  "result": "x",
+  "value": "x"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {
+    "0": {
+     "value": "a"
+    },
+    "1": {
+     "value": "b"
+    },
+    "True": {
+     "value": "b"
+    }
+   },
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "enum",
+   "valueDesc": "{\"range\": [\"a\", \"b\"]}",
+   "valueType": "Enum"
+  },
+  "result": "a",
+  "value": null
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {
+    "0": {
+     "value": "a"
+    },
+    "1": {
+     "value": "b"
+    },
+    "True": {
+     "value": "b"
+    }
+   },
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "enum",
+   "valueDesc": "{\"range\": [\"a\", \"b\"]}",
+   "valueType": "Enum"
+  },
+  "result": "a",
+  "value": ""
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {
+    "0": {
+     "value": "a"
+    },
+    "1": {
+     "value": "b"
+    },
+    "True": {
+     "value": "b"
+    }
+   },
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "enum",
+   "valueDesc": "{\"range\": [\"a\", \"b\"]}",
+   "valueType": "Enum"
+  },
+  "result": "a",
+  "value": "0"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {
+    "0": {
+     "value": "a"
+    },
+    "1": {
+     "value": "b"
+    },
+    "True": {
+     "value": "b"
+    }
+   },
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "enum",
+   "valueDesc": "{\"range\": [\"a\", \"b\"]}",
+   "valueType": "Enum"
+  },
+  "result": "b",
+  "value": 1
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {
+    "0": {
+     "value": "a"
+    },
+    "1": {
+     "value": "b"
+    },
+    "True": {
+     "value": "b"
+    }
+   },
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "enum",
+   "valueDesc": "{\"range\": [\"a\", \"b\"]}",
+   "valueType": "Enum"
+  },
+  "result": "a",
+  "value": "2"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {
+    "0": {
+     "value": "a"
+    },
+    "1": {
+     "value": "b"
+    },
+    "True": {
+     "value": "b"
+    }
+   },
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "enum",
+   "valueDesc": "{\"range\": [\"a\", \"b\"]}",
+   "valueType": "Enum"
+  },
+  "result": "b",
+  "value": true
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "dj_v1_hsv_alg",
+   "valueDesc": "{}",
+   "valueType": "String"
+  },
+  "result": null,
+  "value": null
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "dj_v1_hsv_alg",
+   "valueDesc": "{}",
+   "valueType": "String"
+  },
+  "result": "{\"h\": 120.0, \"s\": 255.0, \"v\": 255.0}",
+  "value": "00ff000078ffff"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "dj_v1_hsv_alg",
+   "valueDesc": "{}",
+   "valueType": "String"
+  },
+  "result": "{\"h\": 0.0, \"s\": 255.0, \"v\": 255.0}",
+  "value": "ff00000168ffff"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "dj_v1_hsv_alg",
+   "valueDesc": "{}",
+   "valueType": "String"
+  },
+  "result": "{\"h\": 209.6, \"s\": 225.0, \"v\": 255.0}",
+  "value": "1e90ff0168ffff"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "dj_v1_hsv_alg",
+   "valueDesc": "{}",
+   "valueType": "String"
+  },
+  "result": "{\"h\": 0.0, \"s\": 0.0, \"v\": 128.0}",
+  "value": "8080800168ffff"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "dj_v1_hsv_alg",
+   "valueDesc": "{}",
+   "valueType": "String"
+  },
+  "result": "{\"h\": 0.0, \"s\": 0.0, \"v\": 0.0}",
+  "value": "0000000168ffff"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "dj_v1_hsv_alg",
+   "valueDesc": "{}",
+   "valueType": "String"
+  },
+  "result": "{\"h\": 240.0, \"s\": 122.9, \"v\": 44.9}",
+  "value": "0a141e00f07b2d"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "dj_v1_hsv_alg",
+   "valueDesc": "{}",
+   "valueType": "String"
+  },
+  "value": "0000000078ff"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "dj_v1_hsv_alg",
+   "valueDesc": "{}",
+   "valueType": "String"
+  },
+  "result": "{\"h\": 360.0, \"s\": 3.1, \"v\": 100.0}",
+  "value": "00000001680364"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "dj_v1_hsv_alg",
+   "valueDesc": "{}",
+   "valueType": "String"
+  },
+  "value": "00ff00"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "dj_v1_hsv_alg",
+   "valueDesc": "{}",
+   "valueType": "String"
+  },
+  "value": ""
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "dj_v1_hsv_alg",
+   "valueDesc": "{}",
+   "valueType": "String"
+  },
+  "value": "no colour at all"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "dj_v1_hsv_alg",
+   "valueDesc": "{}",
+   "valueType": "String"
+  },
+  "value": 5
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "voice_atm_color",
+   "valueDesc": "{}",
+   "valueType": "String"
+  },
+  "result": null,
+  "value": null
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "voice_atm_color",
+   "valueDesc": "{}",
+   "valueType": "String"
+  },
+  "result": "{\"h\": 120.0, \"s\": 255.0, \"v\": 255.0}",
+  "value": "00ff000078ffff"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "voice_atm_color",
+   "valueDesc": "{}",
+   "valueType": "String"
+  },
+  "result": "{\"h\": 0.0, \"s\": 255.0, \"v\": 255.0}",
+  "value": "ff00000168ffff"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "voice_atm_color",
+   "valueDesc": "{}",
+   "valueType": "String"
+  },
+  "result": "{\"h\": 209.6, \"s\": 225.0, \"v\": 255.0}",
+  "value": "1e90ff0168ffff"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "voice_atm_color",
+   "valueDesc": "{}",
+   "valueType": "String"
+  },
+  "result": "{\"h\": 0.0, \"s\": 0.0, \"v\": 128.0}",
+  "value": "8080800168ffff"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "voice_atm_color",
+   "valueDesc": "{}",
+   "valueType": "String"
+  },
+  "result": "{\"h\": 0.0, \"s\": 0.0, \"v\": 0.0}",
+  "value": "0000000168ffff"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "voice_atm_color",
+   "valueDesc": "{}",
+   "valueType": "String"
+  },
+  "result": "{\"h\": 240.0, \"s\": 123.0, \"v\": 45.0}",
+  "value": "0a141e00f07b2d"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "voice_atm_color",
+   "valueDesc": "{}",
+   "valueType": "String"
+  },
+  "value": "0000000078ff"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "voice_atm_color",
+   "valueDesc": "{}",
+   "valueType": "String"
+  },
+  "result": "{\"h\": 360.0, \"s\": 3.0, \"v\": 100.0}",
+  "value": "00000001680364"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "voice_atm_color",
+   "valueDesc": "{}",
+   "valueType": "String"
+  },
+  "value": "00ff00"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "voice_atm_color",
+   "valueDesc": "{}",
+   "valueType": "String"
+  },
+  "value": ""
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "voice_atm_color",
+   "valueDesc": "{}",
+   "valueType": "String"
+  },
+  "value": "no colour at all"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "voice_atm_color",
+   "valueDesc": "{}",
+   "valueType": "String"
+  },
+  "value": 5
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "dj_v2_color_alg",
+   "valueDesc": "{}",
+   "valueType": "Json"
+  },
+  "result": null,
+  "value": null
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "dj_v2_color_alg",
+   "valueDesc": "{}",
+   "valueType": "Json"
+  },
+  "result": "{\"h\": 0, \"s\": 0, \"v\": 0}",
+  "value": ""
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "dj_v2_color_alg",
+   "valueDesc": "{}",
+   "valueType": "Json"
+  },
+  "result": "{\"h\": 60, \"s\": 1000, \"v\": 400}",
+  "value": "003c03e80190"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "dj_v2_color_alg",
+   "valueDesc": "{}",
+   "valueType": "Json"
+  },
+  "result": "{\"h\": 60, \"s\": 0, \"v\": 0}",
+  "value": "003c"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "dj_v2_color_alg",
+   "valueDesc": "{}",
+   "valueType": "Json"
+  },
+  "value": "zz"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "db_v1_params",
+   "valueDesc": "{}",
+   "valueType": "Raw"
+  },
+  "result": null,
+  "value": null
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "db_v1_params",
+   "valueDesc": "{}",
+   "valueType": "Raw"
+  },
+  "result": "{\"voltage\": 230.0, \"electricCurrent\": 1.0, \"power\": 0.1}",
+  "value": "CPwAA+gAAGQ="
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "db_v1_params",
+   "valueDesc": "{}",
+   "valueType": "Raw"
+  },
+  "result": "{\"voltage\": 230.0, \"electricCurrent\": 1.0, \"power\": 0.1}",
+  "value": "CPwAA+gA\nAGQ=\n"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "db_v1_params",
+   "valueDesc": "{}",
+   "valueType": "Raw"
+  },
+  "result": "{\"voltage\": 230.0, \"electricCurrent\": 0.0, \"power\": 0.0}",
+  "value": "CPw="
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "db_v1_params",
+   "valueDesc": "{}",
+   "valueType": "Raw"
+  },
+  "result": "{\"voltage\": 4058.2, \"electricCurrent\": 14332.398, \"power\": 0.184}",
+  "value": "no base64"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "hb_range_v1",
+   "valueDesc": "{}",
+   "valueType": "Integer"
+  },
+  "result": "",
+  "value": null
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "hb_range_v1",
+   "valueDesc": "{}",
+   "valueType": "Integer"
+  },
+  "result": 0,
+  "value": 0
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "hb_range_v1",
+   "valueDesc": "{}",
+   "valueType": "Integer"
+  },
+  "result": 0,
+  "value": 25
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "hb_range_v1",
+   "valueDesc": "{}",
+   "valueType": "Integer"
+  },
+  "result": 0,
+  "value": 26
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "hb_range_v1",
+   "valueDesc": "{}",
+   "valueType": "Integer"
+  },
+  "result": 50,
+  "value": 140
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "hb_range_v1",
+   "valueDesc": "{}",
+   "valueType": "Integer"
+  },
+  "result": 100,
+  "value": 255
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "hb_range_v1",
+   "valueDesc": "{}",
+   "valueType": "Integer"
+  },
+  "result": 100,
+  "value": 300
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "hb_range_v2",
+   "valueDesc": "{}",
+   "valueType": "Integer"
+  },
+  "result": "",
+  "value": null
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "hb_range_v2",
+   "valueDesc": "{}",
+   "valueType": "Integer"
+  },
+  "result": 1000,
+  "value": 0
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "hb_range_v2",
+   "valueDesc": "{}",
+   "valueType": "Integer"
+  },
+  "result": 1043,
+  "value": 1
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "hb_range_v2",
+   "valueDesc": "{}",
+   "valueType": "Integer"
+  },
+  "result": 7039,
+  "value": 140
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "hb_range_v2",
+   "valueDesc": "{}",
+   "valueType": "Integer"
+  },
+  "result": 12000,
+  "value": 255
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "hb_range_v2",
+   "valueDesc": "{}",
+   "valueType": "Integer"
+  },
+  "result": 12000,
+  "value": 300
+ }
+]

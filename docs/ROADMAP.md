@@ -11,6 +11,9 @@ plan looks like this is in [ADR 0009](adr/0009-mvp-reference-install.md).
   Uses a single external server. Changing its URL requires removing and
   adding the entry again. More clusters, device commissioning and automatic
   discovery remain outside this subset.
+- [x] [Tuya](https://github.com/adamt94/hars/issues/99): every category Home
+  Assistant has entities for, in the components hars has. What is left is
+  listed under [Tuya](INTEGRATIONS.md#tuya).
 
 ## The MVP
 

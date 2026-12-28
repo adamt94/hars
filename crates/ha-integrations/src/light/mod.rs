@@ -667,6 +667,8 @@ pub trait Light: Send + Sync {
     /// The state now (what HA's entity properties would return).
     fn state(&self) -> LightState;
     fn available(&self) -> bool;
+    /// helpers/service.py sets the context before it calls the entity.
+    fn set_context(&self, _clock: &ha_core::Clock, _context: &ha_core::Context) {}
     /// `async_turn_on` with processed, filtered parameters.
     fn turn_on(&self, params: Params) -> BoxFuture<'_>;
     fn turn_off(&self, params: TurnOff) -> BoxFuture<'_>;
@@ -790,6 +792,7 @@ impl Lights {
             } else {
                 turn_on_schema()
             };
+            let clock = hass.clock().clone();
             let lights = self.clone();
             let registries = registries.clone();
             hass.services().register_with_schema(
@@ -798,6 +801,7 @@ impl Lights {
                 Some(schema),
                 SupportsResponse::None,
                 move |call| {
+                    let clock = clock.clone();
                     let lights = lights.clone();
                     let registries = registries.clone();
                     async move {
@@ -808,9 +812,10 @@ impl Lights {
                         let targets = lights.targets(&target, &indirect);
                         // Concurrently, as HA gathers entity calls; the
                         // first error is the call's.
-                        let calls = targets
-                            .iter()
-                            .map(|l| lights.handle(l.as_ref(), service, &params));
+                        let calls = targets.iter().map(|l| {
+                            l.set_context(&clock, &call.context);
+                            lights.handle(l.as_ref(), service, &params)
+                        });
                         let results = join_all(calls).await;
                         results.into_iter().collect::<Result<Vec<()>, _>>()?;
                         Ok(None)

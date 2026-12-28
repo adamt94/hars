@@ -45,6 +45,8 @@ fn unsupported<'a>() -> BoxFuture<'a> {
 pub trait Vacuum: Send + Sync {
     fn entity_id(&self) -> &EntityId;
     fn available(&self) -> bool;
+    /// helpers/service.py sets the context before it calls the entity.
+    fn set_context(&self, _clock: &ha_core::Clock, _context: &ha_core::Context) {}
     fn supported_features(&self) -> u32;
 
     fn start(&self) -> BoxFuture<'_> {
@@ -165,6 +167,7 @@ impl Vacuums {
         ];
 
         for (name, schema, required) in services {
+            let clock = hass.clock().clone();
             let vacuums = self.clone();
             let registries = registries.clone();
             hass.services().register_with_schema(
@@ -173,6 +176,7 @@ impl Vacuums {
                 Some(schema),
                 SupportsResponse::None,
                 move |call| {
+                    let clock = clock.clone();
                     let vacuums = vacuums.clone();
                     let registries = registries.clone();
                     async move {
@@ -182,7 +186,9 @@ impl Vacuums {
                         let chosen = chosen(&items, &target, &indirect, required, name)?;
                         let data = &call.data;
                         let str_of = |k: &str| data.get(k).and_then(Value::as_str).unwrap_or("");
+                        let (clock, context) = (&clock, &call.context);
                         let calls = chosen.iter().map(|v| async move {
+                            v.set_context(clock, context);
                             match name {
                                 "start" => v.start().await,
                                 "pause" => v.pause().await,

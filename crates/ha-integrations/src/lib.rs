@@ -6,6 +6,7 @@ pub mod cast;
 pub mod climate;
 pub mod components;
 pub mod config_entries;
+mod context;
 pub mod cover;
 pub mod esphome;
 mod event;
