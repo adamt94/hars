@@ -184,10 +184,10 @@ class Worker(threading.Thread):
     def wall(self):
         return datetime.now(self.zone)
 
-    def read(self):
+    def read(self, *, guarded=True):
         for _ in range(3):
             generation = self.changed
-            r = self.link.read()
+            r = self.link.read(guarded=guarded)
             if self.loss.is_set():
                 raise ConnectionError
             if generation == self.changed:
@@ -297,6 +297,8 @@ class Worker(threading.Thread):
                 }[name],
                 "Invalid operation",
             )
+            if name == "run":
+                require(s["course"] in ("1C", "28"), "Select Eco or Drain/Spin first")
             if s["state"] == "Ready":
                 self.seq.ready(s)
             expected = {"run": "Run", "pause": "Pause", "stop": "Ready"}[name]
@@ -324,7 +326,7 @@ class Worker(threading.Thread):
         if not q.busy:
             self.interlock.clear()
         q.check(time.monotonic())
-        reading = self.read()
+        reading = self.read(guarded=bool(name or q.busy))
         if not name and not q.busy:
             return
         require(not self.interlock.is_set(), "Interlock changed")
@@ -382,7 +384,7 @@ class Worker(threading.Thread):
             self.link = Transport(
                 self.host, self.folder, self.observe, self.lost, self.stop
             )
-            reading = self.read()
+            reading = self.read(guarded=False)
             self.link.renew()
             if (
                 config.get("identity") == self.link.fingerprint
@@ -445,10 +447,11 @@ class Worker(threading.Thread):
                 except Unsafe as e:
                     q.finish(str(e))
                     self.report()
-                finally:
-                    if name:
-                        with self.lock:
-                            self.pending = None
+                # Preserve a failed in-flight command until the outer handler
+                # records attention, even for a manual Run with a lost ACK.
+                if name:
+                    with self.lock:
+                        self.pending = None
         except Unsafe as e:
             error = str(e)
         except TimeoutError:

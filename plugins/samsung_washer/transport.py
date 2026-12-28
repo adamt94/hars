@@ -134,7 +134,7 @@ class Transport:
             if errors:
                 raise ConnectionError
 
-    def read(self):
+    def read(self, *, guarded=False):
         start = time.monotonic()
         rows = {}
         if self.batch:
@@ -144,7 +144,9 @@ class Transport:
         result = {}
         for path in self.paths:
             rep = rows.get(path, {}).get("rep")
-            if not isinstance(rep, dict):
+            # A collection can lag panel changes. Never authorize or confirm
+            # an action from the summary, even when it has all the keys.
+            if (guarded and path in CORE) or not isinstance(rep, dict):
                 rep = self.get(path)
             if isinstance(rep, dict):
                 result[path] = rep

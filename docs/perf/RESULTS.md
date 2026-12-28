@@ -1294,5 +1294,7 @@ with `ps -o rss,time,%cpu,state` after 15 s and again after 60 s idle.
 Stdio RSS went from 27,280 to 14,720 KiB, Unix socket from 20,304 to
 14,752 KiB. CPU time stayed at 0.08 s and 0.07 s respectively (0.0%
 at both samples). Installed runtime packages took 15,780 KiB by du -sk.
+A separate 10 s sample using macOS proc_pid_rusage v2 recorded zero
+package idle and interrupt wakeups for each initialized process.
 These samples exclude a DTLS session, Docker layers and hars. Connected
 wakeups and the Linux perf.sh row remain unmeasured.

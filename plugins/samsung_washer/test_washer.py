@@ -336,3 +336,69 @@ class Tests(unittest.TestCase):
         t.session.post.assert_called_once_with(
             transport.parts(OP), cbor2.dumps({P + "state": "Run"}), timeout=6
         )
+
+    def test_summary_cannot_authorize(self):
+        t = transport.Transport.__new__(transport.Transport)
+        t.batch = True
+        t.paths = [REMOTE]
+        t.get = MagicMock(
+            side_effect=[[{"href": REMOTE, "rep": {"value": True}}], {"value": False}]
+        )
+        self.assertIs(t.read(guarded=True)[REMOTE]["value"], False)
+
+    def test_worker_sequence(self):
+        self.w.seq = self.q
+        replies = [sample()]
+        commands = []
+        for code in ("1C", "28", "28"):
+            replies.extend(
+                [
+                    sample(code),
+                    sample(code),
+                    sample(code, "Run", "Wash" if code == "1C" else "Spin"),
+                    sample(code, "Ready", "Finish"),
+                    sample(code),
+                ]
+            )
+            commands.extend(
+                [
+                    (COURSE, {P + "options": ["Course_" + code]}),
+                    (OP, {P + "state": "Run"}),
+                ]
+            )
+        self.w.link.read.side_effect = replies
+        with (
+            patch("plugin.time.monotonic", return_value=60),
+            patch.object(self.w.stop, "wait", return_value=False),
+        ):
+            self.w.tick("overnight")
+            for _ in range(6):
+                self.w.tick(None)
+        self.assertEqual(self.q.phase, "complete")
+        self.assertEqual(
+            [call.args for call in self.w.link.post.call_args_list], commands
+        )
+        self.assertTrue(
+            all(call.kwargs["guarded"] for call in self.w.link.read.call_args_list)
+        )
+
+    def test_manual_timeout_persists_attention(self):
+        link = self.w.link
+        link.fingerprint = "verified"
+        link.paths = list(sample())
+        link.watched = [transport.parts(h) for h in link.paths]
+        link.post.side_effect = TimeoutError
+        plugin.save(self.root / "owner.json", {"identity": "verified", "manual": True})
+
+        def dispatch(frame):
+            if (
+                frame["method"] == "entry.status"
+                and frame["params"]["state"] == "loaded"
+            ):
+                self.w.submit(dict(unique_id="e_run", domain="button", service="press"))
+
+        self.w.send = dispatch
+        with patch("plugin.Transport", return_value=link):
+            self.w.run()
+        self.assertEqual(plugin.load(self.w.file)["phase"], "attention")
+        link.post.assert_called_once_with(OP, {P + "state": "Run"})
