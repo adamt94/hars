@@ -33,7 +33,7 @@ const MAX_REPLY: usize = 1 << 20;
 pub enum Error {
     /// The device wants (other) credentials.
     Auth(String),
-    /// It didn't answer in time.
+    /// It timed out or returned a transient error requiring backoff.
     Timeout(String),
     /// The connection failed, or its session ended.
     Connection(String),
@@ -41,6 +41,14 @@ pub enum Error {
     Device(String),
     /// It is a device, or speaks a protocol, that `hars` doesn't run.
     Unsupported(String),
+}
+
+impl Error {
+    async fn backoff(&self) {
+        if matches!(self, Self::Timeout(_)) {
+            tokio::time::sleep(BACKOFF).await;
+        }
+    }
 }
 
 impl std::fmt::Display for Error {
@@ -500,9 +508,7 @@ impl Link {
                     if tries == self.retries {
                         return Err(e);
                     }
-                    if matches!(e, Error::Timeout(_)) {
-                        tokio::time::sleep(BACKOFF).await;
-                    }
+                    e.backoff().await;
                     tries += 1;
                 }
                 r => break r?,

@@ -160,11 +160,12 @@ impl Drop for Runs<'_> {
 /// 15 min.
 pub(super) struct Search {
     pub next: Instant,
+    pub enabled: bool,
 }
 
 impl Search {
     async fn find(&mut self, shared: &Shared, mac: &str) -> Option<Found> {
-        if Instant::now() < self.next {
+        if !self.enabled || Instant::now() < self.next {
             return None;
         }
         let found = discover(shared, None, |f| f.mac == mac).await;
@@ -218,6 +219,7 @@ pub(super) async fn run(
     };
     let mut search = Search {
         next: Instant::now(),
+        enabled: true,
     };
     let mut tries = 0u32;
     let mut accounts = shared.accounts();
@@ -229,6 +231,7 @@ pub(super) async fn run(
             status.set(EntryState::SetupError, None);
             return;
         };
+        search.enabled = !target.params.aes();
         let host = target.host.clone();
         let opened = match target.open(&components, &shared).await {
             Ok(mut conn) => {
@@ -430,5 +433,23 @@ pub(super) async fn watch(
             Refreshed::Changed => return None,
         }
         poll_at = next();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn disabled_address_tracking_skips_the_discovery_window() {
+        let shared = Shared::at(([127, 0, 0, 1], 9).into(), Duration::from_secs(5));
+        let now = Instant::now();
+        let mut search = Search {
+            next: now,
+            enabled: false,
+        };
+        assert!(search.find(&shared, "00:00:5e:00:53:10").await.is_none());
+        assert_eq!(search.next, now);
+        assert_eq!(now.elapsed(), Duration::ZERO);
     }
 }

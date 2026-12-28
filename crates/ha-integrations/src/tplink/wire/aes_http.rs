@@ -7,6 +7,7 @@ use super::{
 };
 use rsa::{Pkcs1v15Encrypt, PrivateKey, pkcs8::EncodePublicKey};
 use serde_json::{Value, json};
+use std::sync::Arc;
 
 pub(crate) fn login_params(account: &Credentials, v2: bool) -> Vec<u8> {
     let hash = |s: &str| {
@@ -33,7 +34,7 @@ fn check(reply: &Value) -> Result<(), Error> {
     match reply["error_code"].as_i64().ok_or_else(invalid)? {
         0 => Ok(()),
         code if AUTH.contains(&code) => Err(auth_error()),
-        code if AGAIN.contains(&code) => Err(Error::Connection("AES session expired".into())),
+        code if AGAIN.contains(&code) => Err(Error::Timeout("AES session expired".into())),
         code => Err(Error::Device(format!("AES error {code}"))),
     }
 }
@@ -123,6 +124,7 @@ pub(super) struct Transport {
     v2: bool,
     port: u16,
     active: Option<Active>,
+    key: Option<Arc<PrivateKey>>,
 }
 impl Transport {
     pub(super) fn new(host: &str, port: u16, auth: Option<Vec<u8>>, v2: bool) -> Self {
@@ -132,14 +134,45 @@ impl Transport {
             auth,
             v2,
             active: None,
+            key: None,
         }
     }
     pub(super) fn reset(&mut self) {
         self.active = None;
     }
-    async fn login(&self) -> Result<Active, Error> {
-        let params: Value = serde_json::from_slice(self.auth.as_deref().ok_or_else(auth_error)?)
-            .map_err(|_| auth_error())?;
+    async fn login(&mut self) -> Result<Active, Error> {
+        let blank;
+        let login = if let Some(auth) = &self.auth {
+            auth
+        } else {
+            blank = login_params(
+                &Credentials {
+                    username: String::new(),
+                    password: String::new(),
+                },
+                self.v2,
+            );
+            &blank
+        };
+        let params: Value = serde_json::from_slice(login).map_err(|_| auth_error())?;
+        if let Some(active) = self.try_login(params).await? {
+            return Ok(active);
+        }
+        // Unbound devices use the public TAPO setup account. Do not
+        // replace the entry's login with these temporary parameters.
+        let (user, password) = super::SETUP_ACCOUNTS[2];
+        let decode =
+            |s: &str| String::from_utf8(B64.decode(s).expect("setup account")).expect("ASCII");
+        let setup = Credentials {
+            username: decode(user),
+            password: decode(password),
+        };
+        let params =
+            serde_json::from_slice(&login_params(&setup, self.v2)).map_err(|_| auth_error())?;
+        self.try_login(params).await?.ok_or_else(auth_error)
+    }
+
+    async fn try_login(&mut self, params: Value) -> Result<Option<Active>, Error> {
         let field = if self.v2 { "password2" } else { "password" };
         if !params["username"].is_string()
             || !params[field].is_string()
@@ -154,10 +187,14 @@ impl Transport {
         };
         let url = format!("http://{host}:{}/app", self.port);
         // Legacy devices expect a 1024-bit public key on one base64 line.
-        let key = tokio::task::spawn_blocking(|| PrivateKey::new(&mut rand10::rng(), 1024))
-            .await
-            .map_err(|_| invalid())?
-            .map_err(|_| invalid())?;
+        if self.key.is_none() {
+            let key = tokio::task::spawn_blocking(|| PrivateKey::new(&mut rand10::rng(), 1024))
+                .await
+                .map_err(|_| invalid())?
+                .map_err(|_| invalid())?;
+            self.key = Some(Arc::new(key));
+        }
+        let key = self.key.as_ref().unwrap().clone();
         let der = key
             .to_public_key()
             .to_public_key_der()
@@ -198,7 +235,7 @@ impl Transport {
                 }
             }
         }
-        let until = Instant::now() + Duration::from_secs(ttl.saturating_sub(1200).min(86400));
+        let until = Instant::now() + Duration::from_secs(ttl.saturating_sub(1200).clamp(60, 86400));
         let mut active = Active {
             secret,
             cookie,
@@ -208,6 +245,9 @@ impl Transport {
         let login = json!({"method":"login_device","params":params,"request_time_milis":jiff::Timestamp::now().as_millisecond()});
         let reply: Value = serde_json::from_slice(&active.send(&login.to_string()).await?)
             .map_err(|_| invalid())?;
+        if reply["error_code"] == -1501 {
+            return Ok(None);
+        }
         check(&reply)?;
         let token = reply["result"]["token"]
             .as_str()
@@ -222,7 +262,7 @@ impl Transport {
                 let _ = write!(active.url, "%{byte:02X}");
             }
         }
-        Ok(active)
+        Ok(Some(active))
     }
     pub(super) async fn exchange(&mut self, text: &str) -> Result<Vec<u8>, Error> {
         let active = match self.active.take() {
@@ -238,6 +278,16 @@ impl Transport {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn busy_or_expired_sessions_back_off() {
+        for code in AGAIN {
+            let start = Instant::now();
+            let error = check(&json!({"error_code":code})).unwrap_err();
+            error.backoff().await;
+            assert_eq!(start.elapsed(), Duration::from_secs(1));
+        }
+    }
 
     #[test]
     fn payload_matches_python_kasa() {

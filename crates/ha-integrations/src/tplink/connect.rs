@@ -163,7 +163,7 @@ impl Params {
             }
             _ if self.https => none(&format!("{} over HTTPS", self.encryption.name())),
             (Encryption::Xor, false) => Ok(Link::xor(host, port.unwrap_or(XOR_PORT))),
-            (Encryption::Aes, true) if matches!(self.login_version, None | Some(1 | 2)) => {
+            (Encryption::Aes, true) => {
                 let port = port.or(self.http_port).unwrap_or(HTTP_PORT);
                 Ok(Link::aes(host, port, auth, self.login_version == Some(2)))
             }
@@ -410,7 +410,10 @@ impl Found {
                     family: text(info, "device_type")?,
                     encryption,
                     https: scheme["is_support_https"] == true,
-                    login_version: scheme["lv"].as_i64().or_else(|| versions.max()),
+                    login_version: scheme["lv"]
+                        .as_i64()
+                        .filter(|v| *v != 0)
+                        .or_else(|| versions.max()),
                     http_port: scheme["http_port"].as_u64().and_then(|p| p.try_into().ok()),
                 };
                 (info, text(info, "device_model")?, params)
@@ -531,4 +534,27 @@ pub fn updated(data: &Map<String, Value>, changes: Vec<(&str, Value)>) -> Map<St
     let mut data = data.clone();
     data.extend(changes.into_iter().map(|(k, v)| (k.to_owned(), v)));
     data
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zero_login_version_falls_back_to_advertised_versions() {
+        let mut reply = json!({"result":{"device_type":"SMART.TAPOPLUG","device_model":"P100","mac":"00:00:5e:00:53:10","encrypt_type":["1","2"],"mgt_encrypt_schm":{"encrypt_type":"AES","lv":0}}});
+        for (lv, expected) in [(0, 2), (1, 1), (3, 3)] {
+            reply["result"]["mgt_encrypt_schm"]["lv"] = json!(lv);
+            let packet = [&[0; 16][..], reply.to_string().as_bytes()].concat();
+            let params = Found::parse(&packet, true).unwrap().params;
+            assert_eq!(params.login_version, Some(expected));
+            assert!(params.supported());
+            let auth = params.auth(&Credentials {
+                username: String::new(),
+                password: String::new(),
+            });
+            let login: Value = serde_json::from_slice(&auth).unwrap();
+            assert_eq!(login.get("password2").is_some(), expected == 2);
+        }
+    }
 }

@@ -603,6 +603,7 @@ async fn a_device_is_asked_as_often_as_ha_asks_it() {
         let nowhere = Shared::at(([127, 0, 0, 1], 9).into(), Duration::from_millis(1));
         let mut search = super::entry::Search {
             next: tokio::time::Instant::now(),
+            enabled: true,
         };
         let mac = "00:00:5e:00:53:02";
         super::entry::watch(
@@ -743,6 +744,8 @@ struct Server {
     auth: Vec<u8>,
     /// Handshakes finished.
     logins: Mutex<usize>,
+    unbound: bool,
+    keys: Mutex<Vec<String>>,
     /// Ends every session at its next request.
     expire: Mutex<bool>,
     /// Where it answers discoveries from.
@@ -774,6 +777,8 @@ impl Server {
             auth: version.auth(USER, PASSWORD),
             protocol,
             logins: Mutex::default(),
+            unbound: v["unbound"] == true,
+            keys: Mutex::default(),
             expire: Mutex::default(),
             udp,
             tasks: Mutex::default(),
@@ -848,6 +853,7 @@ impl Server {
         let result = if request["method"] == "handshake" {
             assert_eq!(path, "/app");
             let pem = request["params"]["key"].as_str().unwrap();
+            self.keys.lock().push(pem.to_owned());
             let der = B64.decode(pem.lines().nth(1).unwrap()).unwrap();
             let public = rsa::PublicKey::from_public_key_der(&der).unwrap();
             let wrapped = public
@@ -870,7 +876,19 @@ impl Server {
                 let vectors = vectors(include_str!("vectors/crypto.json"));
                 let index = usize::from(self.protocol == "aes2");
                 let hash = &vectors["aes"][index]["credentials_hash"];
-                if B64.encode(query["params"].to_string()) == *hash {
+                let accepted = if self.unbound {
+                    let (user, password) = super::wire::SETUP_ACCOUNTS[2];
+                    let decode = |s: &str| String::from_utf8(B64.decode(s).unwrap()).unwrap();
+                    let account = super::wire::Credentials {
+                        username: decode(user),
+                        password: decode(password),
+                    };
+                    super::wire::login_params(&account, index == 1)
+                        == query["params"].to_string().as_bytes()
+                } else {
+                    B64.encode(query["params"].to_string()) == *hash
+                };
+                if accepted {
                     *self.logins.lock() += 1;
                     json!({"error_code":0,"result":{"token":"a+b"}})
                 } else {
@@ -966,8 +984,9 @@ impl Server {
                     _ => refused(),
                 }
             };
+            let ttl = if self.unbound { 60 } else { u64::MAX };
             let head = format!(
-                "HTTP/1.1 {status} X\r\nContent-Length: {}\r\nSet-Cookie: TP_SESSIONID=abc;TIMEOUT=18446744073709551615\r\n\r\n",
+                "HTTP/1.1 {status} X\r\nContent-Length: {}\r\nSet-Cookie: TP_SESSIONID=abc;TIMEOUT={ttl}\r\n\r\n",
                 reply.len()
             );
             stream.write_all(head.as_bytes()).await.unwrap();
@@ -1589,4 +1608,123 @@ async fn aes_login_is_specific_to_the_selected_device() {
     assert_eq!(*server.logins.lock(), 2);
     entry.task.abort();
     server.off();
+}
+
+#[tokio::test]
+async fn unbound_aes_tries_setup_without_overwriting_the_imported_login() {
+    for (protocol, keep) in [("aes1", false), ("aes2", true)] {
+        let mut v = aes_device(protocol);
+        v["unbound"] = json!(true);
+        let server = Server::start(&v).await;
+        let entry = Entry::start(&v, server.port, finder(&[]).await, |data| {
+            if !keep {
+                data.as_object_mut().unwrap().remove("credentials_hash");
+            }
+        });
+        entry.loaded().await;
+        assert_eq!(
+            entry.data()["credentials_hash"],
+            if keep {
+                v["entry"]["data"]["credentials_hash"].clone()
+            } else {
+                Value::Null
+            }
+        );
+        assert_eq!(*server.logins.lock(), 1);
+        let keys = server.keys.lock();
+        assert_eq!(keys.len(), 2);
+        assert_eq!(keys[0], keys[1]);
+        entry.task.abort();
+        server.off();
+    }
+}
+
+async fn add_by_address(
+    bench: &Bench,
+    entries: Arc<ConfigEntries>,
+    shared: Arc<Shared>,
+    port: u16,
+) -> FlowResult {
+    let flows = Manager::new(
+        &bench.hass,
+        entries,
+        bench.components.clone(),
+        crate::Endpoints {
+            tplink: shared,
+            ..Default::default()
+        },
+        vec![],
+        None,
+    )
+    .unwrap();
+    let FlowResult::Form { flow_id, .. } = flows.init("tplink", SOURCE_USER).await.unwrap() else {
+        panic!("no form")
+    };
+    let answer = async |input: Value| {
+        flows
+            .configure(
+                &flow_id,
+                Some(input.as_object().unwrap().clone().into_iter().collect()),
+            )
+            .await
+            .unwrap()
+    };
+    let form = answer(json!({"host":format!("127.0.0.1:{port}")})).await;
+    assert!(
+        matches!(&form,FlowResult::Form{step_id,..} if step_id=="user_auth_confirm"),
+        "{form:?}"
+    );
+    answer(json!({"username":USER,"password":PASSWORD})).await
+}
+
+#[tokio::test]
+async fn ignored_devices_can_be_added_by_address() {
+    for v in [aes_device("aes2"), device("tapo_plug")] {
+        let server = Server::start(&v).await;
+        let bench = bench();
+        let entries = ConfigEntries::in_memory(&bench.hass, vec![]);
+        entries.add(entries.new_entry(
+            "tplink",
+            "ignore",
+            "Ignored",
+            Some("00:00:5e:00:53:10"),
+            Map::new(),
+        ));
+        let result = add_by_address(&bench, entries, finder(&[&server]).await, server.port).await;
+        assert!(
+            matches!(result, FlowResult::CreateEntry { .. }),
+            "{result:?}"
+        );
+        server.off();
+    }
+}
+
+#[tokio::test]
+async fn an_explicit_login_repairs_an_aes_entry_after_a_klap_upgrade() {
+    let v = device("tapo_plug");
+    let server = Server::start(&v).await;
+    let old = Server::start(&aes_device("aes2")).await;
+    let shared = finder(&[&server]).await;
+    let entry = Entry::start(&aes_device("aes2"), old.port, shared.clone(), |data| {
+        data["credentials_hash"] = json!("invalid");
+    });
+    until("waiting for login", || {
+        entry.state() == EntryState::SetupError
+    })
+    .await;
+    let result = add_by_address(&entry.bench, entry.entries.clone(), shared, server.port).await;
+    assert!(matches!(result,FlowResult::Abort{reason,..} if reason=="already_configured"));
+    entry.loaded().await;
+    assert_eq!(
+        entry.data()["connection_parameters"]["encryption_type"],
+        "KLAP"
+    );
+    assert_eq!(entry.data()["port"], server.port);
+    assert_eq!(
+        entry.data()["credentials_hash"],
+        v["entry"]["data"]["credentials_hash"]
+    );
+    entry.task.abort();
+    server.off();
+    old.off();
 }
