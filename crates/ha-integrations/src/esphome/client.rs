@@ -3,7 +3,10 @@
 //! `GetTimeRequest`, graceful disconnect, and injectable `Dial` for tests.
 
 use super::frame::{FrameError, Framed, ServerHello};
-use super::proto::{self, DeviceInfoResponse, EntityInfo, EntityState, HelloResponse, msg};
+use super::proto::{
+    self, ActionRequest, ActionResponse, DeviceInfoResponse, EntityInfo, EntityState,
+    HelloResponse, StateRequest, UserService, msg,
+};
 use ha_core::Hass;
 use std::fmt;
 use std::future::Future;
@@ -138,6 +141,8 @@ pub enum Command {
     Fan(proto::FanCommand),
     Lock(proto::LockCommand),
     Climate(Box<proto::ClimateCommand>),
+    /// An encoded message and its id.
+    Packet(u32, Vec<u8>),
 }
 
 impl Command {
@@ -191,8 +196,30 @@ impl Command {
                 cmd.encode(buf);
                 msg::CLIMATE_COMMAND_REQUEST
             }
+            Self::Packet(mid, payload) => {
+                buf.clear();
+                buf.extend_from_slice(payload);
+                *mid
+            }
         }
     }
+}
+
+/// What a node sends once it is subscribed to.
+#[derive(Debug)]
+pub enum Incoming {
+    State(EntityState),
+    Action(Box<ActionRequest>),
+    /// The answer to an action of the node's own.
+    Executed(ActionResponse),
+    StateRequest(StateRequest),
+}
+
+/// What a node offers: `ListEntities*Response`.
+#[derive(Debug, Default)]
+pub struct Listing {
+    pub entities: Vec<EntityInfo>,
+    pub services: Vec<UserService>,
 }
 
 /// Parameters for opening a single ESPHome session.
@@ -214,6 +241,22 @@ pub struct Session {
     pub hello: HelloResponse,
     pub(super) read_buf: Vec<u8>,
     pub(super) enc_buf: Vec<u8>,
+}
+
+/// Write one message, in at most `limit`. Boxed so that it is compiled once
+/// and not into every caller.
+fn send<'a>(
+    framed: &'a mut Framed<BoxStream>,
+    mid: u32,
+    payload: &'a [u8],
+    limit: Duration,
+) -> Pin<Box<dyn Future<Output = Result<(), ApiError>> + Send + 'a>> {
+    Box::pin(async move {
+        tokio::time::timeout(limit, framed.send_packet(mid, payload))
+            .await
+            .map_err(|_| ApiError::Timeout("write"))??;
+        Ok(())
+    })
 }
 
 impl Session {
@@ -291,19 +334,11 @@ impl Session {
                         }
                     }
                     msg::PING_REQUEST => {
-                        tokio::time::timeout(
-                            WRITE_TIMEOUT,
-                            framed.send_packet(msg::PING_RESPONSE, &[]),
-                        )
-                        .await
-                        .map_err(|_| ApiError::Timeout("PingResponse write"))??;
+                        send(&mut framed, msg::PING_RESPONSE, &[], WRITE_TIMEOUT).await?;
                     }
                     msg::DISCONNECT_REQUEST => {
-                        let _ = tokio::time::timeout(
-                            DISCONNECT_GRACE_TIMEOUT,
-                            framed.send_packet(msg::DISCONNECT_RESPONSE, &[]),
-                        )
-                        .await;
+                        let bye = msg::DISCONNECT_RESPONSE;
+                        let _ = send(&mut framed, bye, &[], DISCONNECT_GRACE_TIMEOUT).await;
                         return Err(ApiError::ExpectedDisconnect);
                     }
                     _ => {}
@@ -325,10 +360,7 @@ impl Session {
     }
 
     async fn send_packet_timed(&mut self, mid: u32, payload: &[u8]) -> Result<(), ApiError> {
-        tokio::time::timeout(WRITE_TIMEOUT, self.framed.send_packet(mid, payload))
-            .await
-            .map_err(|_| ApiError::Timeout("write"))??;
-        Ok(())
+        send(&mut self.framed, mid, payload, WRITE_TIMEOUT).await
     }
 
     async fn flush_timed(&mut self) -> Result<(), ApiError> {
@@ -382,14 +414,14 @@ impl Session {
     pub async fn device_info_and_list_entities(
         &mut self,
         hass: Option<&Hass>,
-    ) -> Result<(DeviceInfoResponse, Vec<EntityInfo>), ApiError> {
+    ) -> Result<(DeviceInfoResponse, Listing), ApiError> {
         self.framed.queue_packet(msg::DEVICE_INFO_REQUEST, &[])?;
         self.framed.queue_packet(msg::LIST_ENTITIES_REQUEST, &[])?;
         self.flush_timed().await?;
 
         tokio::time::timeout(CONNECT_REQUEST_TIMEOUT, async {
             let mut info: Option<DeviceInfoResponse> = None;
-            let mut entities = Vec::new();
+            let mut listing = Listing::default();
             let mut list_bytes: usize = 0;
             let mut list_done = false;
             while info.is_none() || !list_done {
@@ -402,39 +434,57 @@ impl Session {
                         list_done = true;
                     }
                     _ => {
-                        if let Some(ent) = EntityInfo::decode(mid, &self.read_buf)? {
-                            list_bytes = list_bytes.saturating_add(self.read_buf.len());
-                            if entities.len() >= MAX_LIST_ENTITIES || list_bytes > MAX_LIST_BYTES {
-                                return Err(ApiError::Frame(FrameError::Protocol(format!(
-                                    "entity list exceeds limit ({MAX_LIST_ENTITIES} entities / {MAX_LIST_BYTES} bytes)"
-                                ))));
-                            }
-                            entities.push(ent);
+                        if mid == msg::LIST_ENTITIES_SERVICES_RESPONSE {
+                            listing.services.push(UserService::decode(&self.read_buf)?);
+                        } else if let Some(ent) = EntityInfo::decode(mid, &self.read_buf)? {
+                            listing.entities.push(ent);
                         } else {
                             self.handle_control_message(mid, hass).await?;
+                            continue;
+                        }
+                        list_bytes = list_bytes.saturating_add(self.read_buf.len());
+                        if listing.entities.len() + listing.services.len() > MAX_LIST_ENTITIES
+                            || list_bytes > MAX_LIST_BYTES
+                        {
+                            return Err(ApiError::Frame(FrameError::Protocol(format!(
+                                "entity list exceeds limit ({MAX_LIST_ENTITIES} entities / {MAX_LIST_BYTES} bytes)"
+                            ))));
                         }
                     }
                 }
             }
-            Ok((info.expect("device_info received"), entities))
+            Ok((info.expect("device_info received"), listing))
         })
         .await
         .map_err(|_| ApiError::Timeout("device_info_and_list_entities"))?
     }
 
-    /// Subscribe to entity states (`SubscribeStatesRequest`).
-    pub async fn subscribe_states(&mut self) -> Result<(), ApiError> {
-        self.send_packet_timed(msg::SUBSCRIBE_STATES_REQUEST, &[])
-            .await
+    /// Subscribe to entity states and, with `requests`, to what the node
+    /// wants from Home Assistant
+    /// (`subscribe_home_assistant_states_and_services`). Not in shadow mode:
+    /// the node acts on the answers.
+    pub async fn subscribe(&mut self, requests: bool) -> Result<(), ApiError> {
+        self.framed
+            .queue_packet(msg::SUBSCRIBE_STATES_REQUEST, &[])?;
+        if requests {
+            self.framed
+                .queue_packet(msg::SUBSCRIBE_HOMEASSISTANT_SERVICES_REQUEST, &[])?;
+            self.framed
+                .queue_packet(msg::SUBSCRIBE_HOME_ASSISTANT_STATES_REQUEST, &[])?;
+        }
+        self.flush_timed().await
     }
 
     /// Send an entity command packet.
     pub async fn send_command(&mut self, cmd: &Command) -> Result<(), ApiError> {
         let mid = cmd.encode(&mut self.enc_buf);
-        tokio::time::timeout(WRITE_TIMEOUT, self.framed.send_packet(mid, &self.enc_buf))
+        send(&mut self.framed, mid, &self.enc_buf, WRITE_TIMEOUT).await
+    }
+
+    /// Send a followed state (`HomeAssistantStateResponse`).
+    pub async fn send_state(&mut self, state: &[u8]) -> Result<(), ApiError> {
+        self.send_packet_timed(msg::HOME_ASSISTANT_STATE_RESPONSE, state)
             .await
-            .map_err(|_| ApiError::Timeout("command write"))??;
-        Ok(())
     }
 
     /// Send `PingRequest`.
@@ -449,11 +499,8 @@ impl Session {
         if self.framed.is_write_dirty() {
             return;
         }
-        let _ = tokio::time::timeout(
-            DISCONNECT_GRACE_TIMEOUT,
-            self.framed.send_packet(msg::DISCONNECT_REQUEST, &[]),
-        )
-        .await;
+        let bye = msg::DISCONNECT_REQUEST;
+        let _ = send(&mut self.framed, bye, &[], DISCONNECT_GRACE_TIMEOUT).await;
     }
 
     /// Cancel-safe packet read for use inside `tokio::select!`.
@@ -468,12 +515,24 @@ impl Session {
         &mut self,
         mid: u32,
         hass: &Hass,
-    ) -> Result<Option<EntityState>, ApiError> {
-        if let Some(state) = EntityState::decode(mid, &self.read_buf)? {
-            return Ok(Some(state));
-        }
-        self.handle_control_message(mid, Some(hass)).await?;
-        Ok(None)
+    ) -> Result<Option<Incoming>, ApiError> {
+        let data = &self.read_buf;
+        Ok(Some(match mid {
+            msg::HOMEASSISTANT_ACTION_REQUEST => {
+                Incoming::Action(Box::new(ActionRequest::decode(data)?))
+            }
+            msg::EXECUTE_SERVICE_RESPONSE => Incoming::Executed(ActionResponse::decode(data)?),
+            msg::SUBSCRIBE_HOME_ASSISTANT_STATE_RESPONSE => {
+                Incoming::StateRequest(StateRequest::decode(data)?)
+            }
+            _ => match EntityState::decode(mid, data)? {
+                Some(state) => Incoming::State(state),
+                None => {
+                    self.handle_control_message(mid, Some(hass)).await?;
+                    return Ok(None);
+                }
+            },
+        }))
     }
 
     async fn handle_control_message(
@@ -487,11 +546,8 @@ impl Session {
             }
             msg::PING_RESPONSE => {}
             msg::DISCONNECT_REQUEST => {
-                let _ = tokio::time::timeout(
-                    DISCONNECT_GRACE_TIMEOUT,
-                    self.framed.send_packet(msg::DISCONNECT_RESPONSE, &[]),
-                )
-                .await;
+                let bye = msg::DISCONNECT_RESPONSE;
+                let _ = send(&mut self.framed, bye, &[], DISCONNECT_GRACE_TIMEOUT).await;
                 return Err(ApiError::ExpectedDisconnect);
             }
             msg::AUTHENTICATION_RESPONSE => {
@@ -510,13 +566,8 @@ impl Session {
                     None => (0, String::new()),
                 };
                 proto::encode_get_time_response(&mut self.enc_buf, epoch, &tz);
-                tokio::time::timeout(
-                    WRITE_TIMEOUT,
-                    self.framed
-                        .send_packet(msg::GET_TIME_RESPONSE, &self.enc_buf),
-                )
-                .await
-                .map_err(|_| ApiError::Timeout("GetTimeResponse write"))??;
+                let time = msg::GET_TIME_RESPONSE;
+                send(&mut self.framed, time, &self.enc_buf, WRITE_TIMEOUT).await?;
             }
             _ => {}
         }

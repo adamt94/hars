@@ -150,34 +150,12 @@ impl Outcome {
         match (self, other) {
             (Outcome::Ok(a), Outcome::Ok(b)) => {
                 let (a, b) = (Var::rendered(a).to_json(), Var::rendered(b).to_json());
-                py_eq(&a, &b)
+                ha_core::py::eq_json(&a, &b)
             }
             // Two errors are "the same": only the first is handed on.
             (Outcome::Err(_), Outcome::Err(_)) => true,
             _ => false,
         }
-    }
-}
-
-/// Python's `==` on parsed results: numbers and booleans by value.
-fn py_eq(a: &serde_json::Value, b: &serde_json::Value) -> bool {
-    use serde_json::Value as J;
-    let num = |v: &J| match v {
-        J::Number(n) => n.as_f64(),
-        J::Bool(b) => Some(f64::from(u8::from(*b))),
-        _ => None,
-    };
-    match (a, b) {
-        (J::Array(x), J::Array(y)) => {
-            x.len() == y.len() && x.iter().zip(y).all(|(p, q)| py_eq(p, q))
-        }
-        (J::Object(x), J::Object(y)) => {
-            x.len() == y.len() && x.iter().all(|(k, v)| y.get(k).is_some_and(|w| py_eq(v, w)))
-        }
-        _ => match (num(a), num(b)) {
-            (Some(p), Some(q)) => p == q,
-            _ => a == b,
-        },
     }
 }
 

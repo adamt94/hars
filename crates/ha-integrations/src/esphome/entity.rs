@@ -2,9 +2,11 @@
 //! `components/esphome/{entity,sensor,binary_sensor,switch,button,number,select,light,cover,fan,lock,event}.py`
 //! (`climate.py` is [`super::climate`]).
 
-use super::client::Command;
+use super::actions::Actions;
+use super::client::{Command, Listing};
 use super::climate::{ClimateHandle, Spec};
-use super::proto::{self, DeviceInfoResponse, EntityInfo, EntityState};
+use super::frame::MAX_PAYLOAD;
+use super::proto::{self, ActionResponse, DeviceInfoResponse, EntityInfo, EntityState};
 use super::register::{self, RegisteredDevices};
 use crate::button::Button;
 use crate::components::Components;
@@ -23,8 +25,8 @@ use parking_lot::{Mutex, RwLock};
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use tokio::sync::mpsc;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use tokio::sync::{mpsc, oneshot};
 
 /// Lookup key matching HA's `(device_id, key)` within each platform.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -66,40 +68,115 @@ impl PlatformKey {
     }
 }
 
+/// The node a connection belongs to.
+#[derive(Debug, Default)]
+pub(super) struct Node {
+    /// `device_info.name`.
+    pub name: String,
+    /// `friendly_name`, or `name` without one (HA's logs).
+    pub title: String,
+    pub host: String,
+    pub api_version: (u32, u32),
+}
+
+impl Node {
+    /// `aioesphomeapi`'s `NotConnectedAPIError`.
+    pub fn not_connected(&self) -> String {
+        format!("Not connected to {} @ {}!", self.name, self.host)
+    }
+}
+
+/// Calls of one node's actions that can wait for its answers at once; more
+/// are refused (`PERF.md` rule 5).
+pub(super) const MAX_UNANSWERED: usize = 64;
+
 /// Shared connection state held by command entities (`Switch`, `Button`,
-/// `Number`, `Select`, `Light`, `Cover`, `Fan`, `Lock`, `Climate`) so they can
-/// check availability and queue commands on the active session.
+/// `Number`, `Select`, `Light`, `Cover`, `Fan`, `Lock`, `Climate`) and the
+/// node's actions, so they can check availability and queue commands on the
+/// active session.
+#[derive(Default)]
 pub(super) struct Link {
-    device_name: RwLock<String>,
-    available: AtomicBool,
+    node: RwLock<Arc<Node>>,
     tx: Mutex<Option<mpsc::Sender<Command>>>,
+    last_call: AtomicU32,
+    /// Action calls waiting for the node's answer.
+    waiting: Mutex<Vec<(u32, oneshot::Sender<ActionResponse>)>>,
 }
 
 impl Link {
-    fn new(name: String) -> Self {
-        Self {
-            device_name: RwLock::new(name),
-            available: AtomicBool::new(false),
-            tx: Mutex::new(None),
-        }
+    pub(super) fn node(&self) -> Arc<Node> {
+        self.node.read().clone()
     }
 
     pub(super) fn is_available(&self) -> bool {
-        self.available.load(Ordering::Acquire)
+        self.tx.lock().is_some()
+    }
+
+    fn connect(&self, node: Node, tx: mpsc::Sender<Command>) {
+        *self.node.write() = Arc::new(node);
+        *self.tx.lock() = Some(tx);
+    }
+
+    fn disconnect(&self) {
+        *self.tx.lock() = None;
+    }
+
+    /// The connection of now, for an answer that no later one may get.
+    pub(super) fn session(&self) -> Option<mpsc::Sender<Command>> {
+        self.tx.lock().clone()
+    }
+
+    /// Queue a message for the node, or say why not.
+    pub(super) fn queue(&self, cmd: Command) -> Result<(), String> {
+        self.queue_on(self.session(), cmd)
+    }
+
+    pub(super) fn queue_on(
+        &self,
+        session: Option<mpsc::Sender<Command>>,
+        cmd: Command,
+    ) -> Result<(), String> {
+        if matches!(&cmd, Command::Packet(_, data) if data.len() > MAX_PAYLOAD) {
+            return Err("the message is too long".into());
+        }
+        let Some(tx) = session else {
+            return Err(self.node().not_connected());
+        };
+        match tx.try_send(cmd) {
+            Ok(()) => Ok(()),
+            Err(mpsc::error::TrySendError::Full(_)) => Err("the command queue is full".into()),
+            Err(mpsc::error::TrySendError::Closed(_)) => Err(self.node().not_connected()),
+        }
     }
 
     pub(super) fn send(&self, cmd: Command) -> Result<(), ServiceError> {
-        let tx = self.tx.lock().clone();
-        match tx {
-            Some(tx) => tx
-                .try_send(cmd)
-                .map_err(|_| self.comm_error("command queue full or disconnected")),
-            None => Err(self.comm_error("not connected")),
+        self.queue(cmd).map_err(|why| self.comm_error(&why))
+    }
+
+    /// A new call id, and where the answer to it will arrive. `None` if
+    /// [`MAX_UNANSWERED`] wait already.
+    pub(super) fn expect_answer(&self) -> Option<(u32, oneshot::Receiver<ActionResponse>)> {
+        let mut waiting = self.waiting.lock();
+        // Calls that gave up.
+        waiting.retain(|(_, tx)| !tx.is_closed());
+        if waiting.len() >= MAX_UNANSWERED {
+            return None;
+        }
+        let id = self.last_call.fetch_add(1, Ordering::Relaxed) + 1;
+        let (tx, rx) = oneshot::channel();
+        waiting.push((id, tx));
+        Some((id, rx))
+    }
+
+    pub(super) fn answered(&self, answer: ActionResponse) {
+        let mut waiting = self.waiting.lock();
+        if let Some(i) = waiting.iter().position(|(id, _)| *id == answer.call_id) {
+            let _ = waiting.swap_remove(i).1.send(answer);
         }
     }
 
     fn comm_error(&self, err: &str) -> ServiceError {
-        let name = self.device_name.read().clone();
+        let name = &self.node().name;
         let mut p = serde_json::Map::new();
         p.insert("device_name".into(), json!(name));
         p.insert("error".into(), json!(err));
@@ -107,7 +184,7 @@ impl Link {
             super::DOMAIN,
             "error_communicating_with_device",
             Some(p),
-            format!("Error communicating with {name}: {err}"),
+            format!("Error communicating with the device {name}: {err}"),
         )
     }
 }
@@ -485,7 +562,7 @@ impl LightHandle {
             .iter()
             .filter_map(|&m| esphome_mode_to_ha(m))
             .collect();
-        ha_modes.sort_by_key(|m| m.as_str());
+        light::sort(&mut ha_modes);
         ha_modes.dedup();
         if ha_modes.len() > 1 {
             ha_modes.retain(|&m| m != ColorMode::Onoff);
@@ -1258,50 +1335,64 @@ pub struct NodeEntities {
     entry_id: String,
     pref_disable_new: bool,
     link: Arc<Link>,
+    device_id: Option<String>,
     entities: HashMap<PlatformKey, ActiveEntity>,
+    actions: Actions,
 }
 
 impl NodeEntities {
-    pub fn new(
-        components: Arc<Components>,
-        entry_id: String,
-        title: String,
-        pref_disable_new: bool,
-    ) -> Self {
+    pub fn new(components: Arc<Components>, entry_id: String, pref_disable_new: bool) -> Self {
         let hass = components.hass().clone();
         Self {
             hass,
             components,
             entry_id,
             pref_disable_new,
-            link: Arc::new(Link::new(title)),
+            link: Arc::default(),
+            device_id: None,
             entities: HashMap::new(),
+            actions: Actions::default(),
         }
     }
 
-    /// Attach a newly connected session's command sender and update devices +
-    /// entity registrations from `DeviceInfoResponse` and `ListEntities`.
+    pub(super) fn link(&self) -> &Arc<Link> {
+        &self.link
+    }
+
+    /// The node's own id in the device registry.
+    pub fn device_id(&self) -> Option<&str> {
+        self.device_id.as_deref()
+    }
+
+    /// Attach a newly connected session's command sender and update devices,
+    /// entity registrations and actions from `DeviceInfoResponse` and
+    /// `ListEntities`.
     pub fn on_connect(
         &mut self,
         host: &str,
         api_version: (u32, u32),
         device_info: &DeviceInfoResponse,
-        infos: Vec<EntityInfo>,
+        listing: Listing,
         cmd_tx: mpsc::Sender<Command>,
     ) {
-        let display_name = if !device_info.friendly_name.is_empty() {
-            device_info.friendly_name.clone()
-        } else {
-            device_info.name.clone()
+        let infos = listing.entities;
+        let title = match device_info.friendly_name.as_str() {
+            "" => &device_info.name,
+            friendly => friendly,
         };
-        *self.link.device_name.write() = display_name;
-        *self.link.tx.lock() = Some(cmd_tx);
-        self.link.available.store(true, Ordering::Release);
+        let node = Node {
+            name: device_info.name.clone(),
+            title: title.to_owned(),
+            host: host.to_owned(),
+            api_version,
+        };
+        self.link.connect(node, cmd_tx);
 
         let devices = self
             .components
             .registry()
             .map(|reg| register::setup_devices(reg, &self.entry_id, host, device_info));
+        self.device_id = devices.as_ref().map(|d| d.main.id.clone());
 
         // Separate previous discovery map from the newly populated map so two
         // listed entities sharing a key across different sub-devices never
@@ -1504,14 +1595,15 @@ impl NodeEntities {
                 }
             }
         }
+        self.actions
+            .update(&self.hass, &self.link, &device_info.name, listing.services);
     }
 
     /// Mark the connection unavailable (called on disconnect). Unless `hass` is
     /// stopping, writes `unavailable` for every entity except status binary
     /// sensors (which report `off` while staying available).
     pub fn on_disconnect(&mut self, stopping: bool) {
-        self.link.available.store(false, Ordering::Release);
-        *self.link.tx.lock() = None;
+        self.link.disconnect();
         if stopping {
             return;
         }
@@ -1920,8 +2012,8 @@ impl NodeEntities {
 
 impl Drop for NodeEntities {
     fn drop(&mut self) {
-        self.link.available.store(false, Ordering::Release);
-        *self.link.tx.lock() = None;
+        self.link.disconnect();
+        self.actions.clear(&self.hass);
         let remove_states = !super::is_stopping(&self.hass);
         let drained: Vec<ActiveEntity> = self.entities.drain().map(|(_, e)| e).collect();
         for ent in drained {

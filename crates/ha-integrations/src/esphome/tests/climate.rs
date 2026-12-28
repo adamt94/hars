@@ -7,7 +7,7 @@ use ha_core::{EntityId, ServiceError};
 
 const CLIMATE_VECTORS: &str = include_str!("../vectors/climate.json");
 
-fn bytes(hex: &Value) -> Vec<u8> {
+pub(super) fn bytes(hex: &Value) -> Vec<u8> {
     let hex = hex.as_str().unwrap();
     (0..hex.len())
         .step_by(2)
@@ -15,7 +15,7 @@ fn bytes(hex: &Value) -> Vec<u8> {
         .collect()
 }
 
-fn packets(list: &Value) -> Vec<Packet> {
+pub(super) fn packets(list: &Value) -> Vec<Packet> {
     list.as_array()
         .unwrap()
         .iter()

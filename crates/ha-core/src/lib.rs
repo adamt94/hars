@@ -89,6 +89,22 @@ impl Default for HassInner {
     }
 }
 
+/// A service that was asked for a response gave none.
+#[cold]
+fn no_response() -> ServiceError {
+    let kind = py::class_json(&serde_json::Value::Null);
+    let mut p = serde_json::Map::new();
+    p.insert("response_data_type".into(), kind.into());
+    ServiceError::translated(
+        "homeassistant",
+        "service_reponse_invalid",
+        Some(p),
+        format!(
+            "Failed to process the returned action response data, expected a dictionary, but got {kind}"
+        ),
+    )
+}
+
 impl Hass {
     pub fn new() -> Self {
         Self::default()
@@ -245,9 +261,7 @@ impl Hass {
         if !return_response {
             return Ok(None);
         }
-        response
-            .map(Some)
-            .ok_or_else(|| ServiceError::Failed("service did not return response data".into()))
+        response.map(Some).ok_or_else(no_response)
     }
 
     /// Set an entity's state under a new [`Context`] and fire `state_changed`

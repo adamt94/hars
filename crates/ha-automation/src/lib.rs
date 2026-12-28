@@ -440,30 +440,6 @@ fn news(items: &[Value], raw: &[Option<String>], parsed: Vec<Result<Config, Stri
     out
 }
 
-/// Python's `==` on what JSON holds: mappings whatever their order, and
-/// `1 == 1.0 == True`.
-fn py_eq(a: &Value, b: &Value) -> bool {
-    let number = |v: &Value| match v {
-        Value::Bool(b) => Some(f64::from(u8::from(*b))),
-        Value::Number(n) => n.as_f64(),
-        _ => None,
-    };
-    match (a, b) {
-        (Value::Object(a), Value::Object(b)) => {
-            a.len() == b.len() && a.iter().all(|(k, v)| b.get(k).is_some_and(|w| py_eq(v, w)))
-        }
-        (Value::Array(a), Value::Array(b)) => {
-            a.len() == b.len() && a.iter().zip(b).all(|(v, w)| py_eq(v, w))
-        }
-        // Integers exactly (Python's are); floats and mixes by value.
-        (Value::Number(x), Value::Number(y)) if !x.is_f64() && !y.is_f64() => x == y,
-        _ => match (number(a), number(b)) {
-            (Some(x), Some(y)) => x == y,
-            _ => a == b,
-        },
-    }
-}
-
 /// HA's `automation_matches_config`: the same name and raw config. One
 /// HA couldn't encode never matches.
 fn matches(a: &Automation, new: &New) -> bool {
@@ -473,7 +449,7 @@ fn matches(a: &Automation, new: &New) -> bool {
     match (&a.raw, &new.raw) {
         (Some(x), Some(y)) if x == y => true,
         (Some(x), Some(y)) => match (serde_json::from_str(x), serde_json::from_str(y)) {
-            (Ok(x), Ok(y)) => py_eq(&x, &y),
+            (Ok(x), Ok(y)) => ha_core::py::eq_json(&x, &y),
             _ => false,
         },
         _ => false,

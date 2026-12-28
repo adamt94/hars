@@ -73,6 +73,21 @@ pub struct Raised {
 }
 
 impl ServiceError {
+    /// Python's `str()` of the exception HA raises for it.
+    pub fn ha_str(&self) -> String {
+        match self {
+            Self::NotFound { domain, service } => format!("Action {domain}.{service} not found"),
+            Self::Invalid(why) => why.clone(),
+            Self::ResponseNotSupported => "An action which does not return responses can't be \
+                 called with return_response=True"
+                .into(),
+            Self::ResponseRequired => "The action requires responses and must be called with \
+                 return_response=True"
+                .into(),
+            other => other.to_string(),
+        }
+    }
+
     fn raised(
         domain: &str,
         key: &str,
@@ -212,8 +227,13 @@ fn walk_entity_ids(
     }
 }
 
+/// Makes a service's description, for `get_services`: `name`,
+/// `description` and `fields`.
+type Describe = dyn Fn() -> Value + Send + Sync;
+
 pub(crate) struct Service {
     handler: Box<Handler>,
+    describe: Option<Box<Describe>>,
     pub(crate) supports_response: SupportsResponse,
     pub(crate) schema: Option<Schema>,
 }
@@ -259,16 +279,50 @@ impl ServiceRegistry {
         F: Fn(ServiceCall) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = Result<Option<ServiceResponse>, ServiceError>> + Send + 'static,
     {
-        let entry = Arc::new(Service {
+        let entry = Service {
             handler: Box::new(move |call| Box::pin(handler(call))),
+            describe: None,
             supports_response,
             schema,
-        });
+        };
+        self.insert(&domain.into(), &service.into(), entry);
+    }
+
+    /// [`ServiceRegistry::register_with_schema`] for a service whose
+    /// description isn't in a `services.yaml` (HA's
+    /// `async_set_service_schema`). `describe` makes it when it is asked for.
+    pub fn register_described<F, Fut>(
+        &self,
+        domain: &str,
+        service: &str,
+        schema: Schema,
+        supports_response: SupportsResponse,
+        describe: impl Fn() -> Value + Send + Sync + 'static,
+        handler: F,
+    ) where
+        F: Fn(ServiceCall) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Result<Option<ServiceResponse>, ServiceError>> + Send + 'static,
+    {
+        let entry = Service {
+            handler: Box::new(move |call| Box::pin(handler(call))),
+            describe: Some(Box::new(describe)),
+            supports_response,
+            schema: Some(schema),
+        };
+        self.insert(domain, service, entry);
+    }
+
+    fn insert(&self, domain: &str, service: &str, entry: Service) {
         self.services
             .write()
-            .entry(lower(&domain.into()))
+            .entry(lower(domain))
             .or_default()
-            .insert(lower(&service.into()), entry);
+            .insert(lower(service), Arc::new(entry));
+    }
+
+    /// The description `domain.service` was registered with, if any.
+    pub fn description(&self, domain: &str, service: &str) -> Option<Value> {
+        Some(self.lookup(domain, service)?.describe.as_ref()?())
     }
 
     /// Remove `domain.service` (case-insensitive). Returns whether it existed.
@@ -494,10 +548,15 @@ mod tests {
         assert_eq!(call("weather", "get_forecasts", true).await, response());
         assert_eq!(call("demo", "optional", true).await, response());
         assert_eq!(call("demo", "optional", false).await, Ok(None));
-        assert!(matches!(
-            call("demo", "broken", true).await,
-            Err(ServiceError::Failed(_))
-        ));
+        let Err(ServiceError::Translated(none)) = call("demo", "broken", true).await else {
+            panic!("no response data");
+        };
+        assert_eq!(none.key, "service_reponse_invalid");
+        assert_eq!(
+            none.message,
+            "Failed to process the returned action response data, expected a dictionary, \
+             but got <class 'NoneType'>"
+        );
     }
 
     #[test]

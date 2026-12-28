@@ -86,6 +86,11 @@ impl ColorMode {
     }
 }
 
+/// Sort by name. One function, so that the sort is compiled once.
+pub(crate) fn sort(modes: &mut [ColorMode]) {
+    modes.sort_by_key(|m| m.as_str());
+}
+
 /// A set of colour modes, kept sorted by name (HA's attribute order).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Modes(Vec<ColorMode>);
@@ -98,7 +103,7 @@ impl Modes {
                 v.push(m);
             }
         }
-        v.sort_by_key(|m| m.as_str());
+        sort(&mut v);
         Self(v)
     }
 

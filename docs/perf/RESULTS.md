@@ -1304,7 +1304,7 @@ wakeups and the Linux perf.sh row remain unmeasured.
 The image's binary is a static PIE, so it carries an entry for every pointer
 in its data. `-z pack-relative-relocs` stores those as RELR bitmaps instead
 of 24 bytes each; musl's start-up code has applied them since 1.2.4 (Rust's
-musl target ships 1.2.5). Nothing else in the binary changes.
+musl target ships 1.2.5).
 
 Cross-compiled x86-64 musl release of one source tree (`main` at `29482249`
 with the ESPHome actions change), linked with rust-lld, in bytes:
@@ -1315,5 +1315,32 @@ with the ESPHome actions change), linked with rust-lld, in bytes:
 | `-z pack-relative-relocs` (kept, x86-64 image) | 14,909,928 | 8,320 (`.relr.dyn`) |
 
 The image links with GNU ld, and CI's `docker` job runs that binary: its
-smoke test and resource row are the check that it starts. `-C
+smoke test and resource row are the check that it starts. That binary went
+from 14.95 to 14.28 MiB. `-C
 force-unwind-tables=no` was tried too and saved nothing.
+
+### ESPHome actions and device calls, 2026-12-28
+
+The actions a node defines, and the actions, events and states it asks for
+(#94). Without an `esphome` entry nothing new runs. A node that follows states
+has one event feed, woken only by changes of those states and capped at 4096
+waiting changes.
+
+Cross-compiled x86-64 musl release, without packed relocations: 15,591,016
+bytes on `29482249`, 15,610,344 with this change (+19,328).
+
+`PERF_GATE=1 scripts/perf.sh` in `rust:1` on OrbStack (arm64, no network),
+measured on 2026-12-25 on an earlier version of this change, which also kept
+sleeping nodes available. "Connected" is one entry on a loopback node with ten
+sensors, which with the change also has five actions and follows five states.
+Every run was within budget.
+
+| binary | entry | start→/api/ | idle RSS | idle CPU | wakeups/s | threads | run |
+|---|---|---|---|---|---|---|---|
+| base | none | 10 ms | 9.2 MiB | 0.000 % | 0.00 | 12 | 15s warm-up, 30s quiet |
+| with actions | none | 10 ms | 10.8 MiB | 0.000 % | 0.00 | 12 | 15s warm-up, 30s quiet |
+| base | connected | 7–9 ms | 8.6, 10.2 MiB | 0.000 % | 0.18 | 12 | 25s warm-up, 60s quiet |
+| with actions | connected | 7 ms | 11.2, 6.7 MiB | 0.000 % | 0.17–0.18 | 12 | 25s warm-up, 60s quiet |
+
+Idle RSS moves by several MiB between runs of one binary in that small VM, so
+these runs show no RSS difference either way.

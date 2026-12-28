@@ -2,11 +2,14 @@
 //! ESPHome Native API (`aioesphomeapi` 45.3.1 / `api.proto`).
 //!
 //! Covers the connection lifecycle (`Hello`, `Authentication`, `Ping`,
-//! `Disconnect`, `GetTime`, `DeviceInfo`, `ListEntities`, `SubscribeStates`)
-//! and the supported entity platforms (`sensor`, `text_sensor`,
+//! `Disconnect`, `GetTime`, `DeviceInfo`, `ListEntities`, `SubscribeStates`),
+//! user-defined actions, the node's own Home Assistant actions, events and
+//! state subscriptions, and the supported entity platforms (`sensor`, `text_sensor`,
 //! `binary_sensor`, `switch`, `button`, `number`, `select`, `light`, `cover`,
 //! `fan`, `lock`, `event`, `climate`).
 
+use ha_core::py::str_json;
+use serde_json::Value;
 use std::fmt;
 
 /// ESPHome API message type IDs (`MESSAGE_TYPE_TO_PROTO` in `aioesphomeapi`).
@@ -45,6 +48,13 @@ pub mod msg {
     pub const LIST_ENTITIES_CLIMATE_RESPONSE: u32 = 46;
     pub const CLIMATE_STATE_RESPONSE: u32 = 47;
     pub const CLIMATE_COMMAND_REQUEST: u32 = 48;
+    pub const SUBSCRIBE_HOMEASSISTANT_SERVICES_REQUEST: u32 = 34;
+    pub const HOMEASSISTANT_ACTION_REQUEST: u32 = 35;
+    pub const SUBSCRIBE_HOME_ASSISTANT_STATES_REQUEST: u32 = 38;
+    pub const SUBSCRIBE_HOME_ASSISTANT_STATE_RESPONSE: u32 = 39;
+    pub const HOME_ASSISTANT_STATE_RESPONSE: u32 = 40;
+    pub const LIST_ENTITIES_SERVICES_RESPONSE: u32 = 41;
+    pub const EXECUTE_SERVICE_REQUEST: u32 = 42;
     pub const GET_TIME_REQUEST: u32 = 36;
     pub const GET_TIME_RESPONSE: u32 = 37;
     pub const LIST_ENTITIES_NUMBER_RESPONSE: u32 = 49;
@@ -60,6 +70,8 @@ pub mod msg {
     pub const BUTTON_COMMAND_REQUEST: u32 = 62;
     pub const LIST_ENTITIES_EVENT_RESPONSE: u32 = 107;
     pub const EVENT_RESPONSE: u32 = 108;
+    pub const HOMEASSISTANT_ACTION_RESPONSE: u32 = 130;
+    pub const EXECUTE_SERVICE_RESPONSE: u32 = 131;
 }
 
 /// Wire decode error.
@@ -138,10 +150,16 @@ impl<'a> Encoder<'a> {
 
     pub fn str_field(&mut self, field: u32, s: &str) {
         if !s.is_empty() {
-            self.tag(field, 2);
-            self.write_varint(s.len() as u64);
-            self.buf.extend_from_slice(s.as_bytes());
+            self.item(field, s.as_bytes());
         }
+    }
+
+    /// One item of a repeated string or message field: written even when
+    /// it is empty.
+    pub fn item(&mut self, field: u32, bytes: &[u8]) {
+        self.tag(field, 2);
+        self.write_varint(bytes.len() as u64);
+        self.buf.extend_from_slice(bytes);
     }
 }
 
@@ -1652,6 +1670,245 @@ impl EntityState {
             _ => None,
         })
     }
+}
+
+// --------------------------------------------------------------- actions
+
+/// `UserServiceArgType` in `api.proto`.
+pub mod arg {
+    pub const BOOL: u32 = 0;
+    pub const INT: u32 = 1;
+    pub const FLOAT: u32 = 2;
+    pub const STRING: u32 = 3;
+    pub const BOOL_ARRAY: u32 = 4;
+    pub const INT_ARRAY: u32 = 5;
+    pub const FLOAT_ARRAY: u32 = 6;
+    pub const STRING_ARRAY: u32 = 7;
+}
+
+/// `ListEntitiesServicesResponse`: an action the node's YAML defines
+/// (`api: actions:`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct UserService {
+    pub name: String,
+    pub key: u32,
+    /// Names and types ([`arg`]).
+    pub args: Vec<(String, u32)>,
+    /// `SupportsResponseType`.
+    pub supports_response: u32,
+}
+
+/// A message of a string and a string or an enum: a map entry, or an
+/// action's argument.
+fn decode_pair(data: &[u8]) -> Result<(String, String, u32), DecodeError> {
+    let mut d = Decoder::new(data);
+    let mut out = (String::new(), String::new(), 0);
+    while let Some((f, w)) = d.next_tag()? {
+        match (f, w) {
+            (1, 2) => out.0 = d.read_string()?,
+            (2, 2) => out.1 = d.read_string()?,
+            (2, 0) => out.2 = d.read_u32()?,
+            _ => d.skip(w)?,
+        }
+    }
+    Ok(out)
+}
+
+impl UserService {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 2) => out.name = d.read_string()?,
+                (2, 5) => out.key = d.read_fixed32()?,
+                (3, 2) => {
+                    let (name, _, kind) = decode_pair(d.read_bytes()?)?;
+                    out.args.push((name, kind));
+                }
+                (4, 0) => out.supports_response = d.read_u32()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+
+    /// `ExecuteServiceRequest` with `data`, which the action's schema has
+    /// coerced. `call_id` is 0 when no answer is expected; a node before
+    /// API 1.3 reads integers from their old field. `Err` is an integer
+    /// that doesn't fit.
+    pub fn encode_call(
+        &self,
+        data: &serde_json::Map<String, Value>,
+        call_id: u32,
+        return_response: bool,
+        legacy_int: bool,
+    ) -> Result<Vec<u8>, String> {
+        let int = |v: &Value| {
+            v.as_i64()
+                .and_then(|i| i32::try_from(i).ok())
+                .ok_or_else(|| format!("Value out of range: {}", str_json(v)))
+        };
+        let zigzag = |i: i32| ((i << 1) ^ (i >> 31)) as u32;
+        let float = |v: &Value| v.as_f64().unwrap_or_default() as f32;
+        let mut buf = Vec::with_capacity(32);
+        let mut req = Encoder::new(&mut buf);
+        req.fixed32_field(1, self.key);
+        let mut one = Vec::new();
+        for (name, kind) in &self.args {
+            one.clear();
+            let mut e = Encoder::new(&mut one);
+            let v = data.get(name).unwrap_or(&Value::Null);
+            match *kind {
+                arg::BOOL => e.bool_field(1, v.as_bool() == Some(true)),
+                arg::INT if legacy_int => e.i32_field(2, int(v)?),
+                arg::INT => e.u32_field(5, zigzag(int(v)?)),
+                arg::FLOAT => e.f32_field(3, float(v)),
+                arg::STRING => e.str_field(4, v.as_str().unwrap_or_default()),
+                // Arrays aren't packed, and keep items that are defaults.
+                _ => {
+                    for v in v.as_array().into_iter().flatten() {
+                        match *kind {
+                            arg::BOOL_ARRAY => {
+                                e.tag(6, 0);
+                                e.write_varint(u64::from(v.as_bool() == Some(true)));
+                            }
+                            arg::INT_ARRAY => {
+                                e.tag(7, 0);
+                                e.write_varint(u64::from(zigzag(int(v)?)));
+                            }
+                            arg::FLOAT_ARRAY => {
+                                e.tag(8, 5);
+                                e.buf.extend_from_slice(&float(v).to_le_bytes());
+                            }
+                            _ => e.item(9, v.as_str().unwrap_or_default().as_bytes()),
+                        }
+                    }
+                }
+            }
+            req.item(2, &one);
+        }
+        req.u32_field(3, call_id);
+        req.bool_field(4, return_response);
+        Ok(buf)
+    }
+}
+
+/// `ExecuteServiceResponse`, and `HomeassistantActionResponse`, which is
+/// the same the other way round.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ActionResponse {
+    pub call_id: u32,
+    pub success: bool,
+    pub error_message: String,
+    /// JSON.
+    pub response_data: Vec<u8>,
+}
+
+impl ActionResponse {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 0) => out.call_id = d.read_u32()?,
+                (2, 0) => out.success = d.read_bool()?,
+                (3, 2) => out.error_message = d.read_string()?,
+                (4, 2) => out.response_data = d.read_bytes()?.to_vec(),
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+
+    pub fn encode(&self) -> Vec<u8> {
+        let mut buf = Vec::new();
+        let mut e = Encoder::new(&mut buf);
+        e.u32_field(1, self.call_id);
+        e.bool_field(2, self.success);
+        e.str_field(3, &self.error_message);
+        if !self.response_data.is_empty() {
+            e.item(4, &self.response_data);
+        }
+        buf
+    }
+}
+
+/// `HomeassistantActionRequest`: a node's `homeassistant.action`,
+/// `homeassistant.event` or `homeassistant.tag_scanned`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ActionRequest {
+    pub service: String,
+    pub data: Vec<(String, String)>,
+    pub data_template: Vec<(String, String)>,
+    pub variables: Vec<(String, String)>,
+    pub is_event: bool,
+    /// 0: the node doesn't want to know how it went.
+    pub call_id: u32,
+    pub wants_response: bool,
+    pub response_template: String,
+}
+
+impl ActionRequest {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 2) => out.service = d.read_string()?,
+                (2..=4, 2) => {
+                    let (key, value, _) = decode_pair(d.read_bytes()?)?;
+                    let map = match f {
+                        2 => &mut out.data,
+                        3 => &mut out.data_template,
+                        _ => &mut out.variables,
+                    };
+                    map.push((key, value));
+                }
+                (5, 0) => out.is_event = d.read_bool()?,
+                (6, 0) => out.call_id = d.read_u32()?,
+                (7, 0) => out.wants_response = d.read_bool()?,
+                (8, 2) => out.response_template = d.read_string()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
+/// `SubscribeHomeAssistantStateResponse`: a state (or attribute) of Home
+/// Assistant the node wants, now or from now on.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct StateRequest {
+    pub entity_id: String,
+    pub attribute: String,
+    pub once: bool,
+}
+
+impl StateRequest {
+    pub fn decode(data: &[u8]) -> Result<Self, DecodeError> {
+        let mut d = Decoder::new(data);
+        let mut out = Self::default();
+        while let Some((f, w)) = d.next_tag()? {
+            match (f, w) {
+                (1, 2) => out.entity_id = d.read_string()?,
+                (2, 2) => out.attribute = d.read_string()?,
+                (3, 0) => out.once = d.read_bool()?,
+                _ => d.skip(w)?,
+            }
+        }
+        Ok(out)
+    }
+}
+
+/// `HomeAssistantStateResponse`.
+pub fn encode_home_assistant_state(entity_id: &str, state: &str, attribute: &str) -> Vec<u8> {
+    let mut buf = Vec::new();
+    let mut e = Encoder::new(&mut buf);
+    e.str_field(1, entity_id);
+    e.str_field(2, state);
+    e.str_field(3, attribute);
+    buf
 }
 
 // --------------------------------------------------------------- commands

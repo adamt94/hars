@@ -10,6 +10,9 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 /// `MAX_PLAINTEXT_FRAME_SIZE` in `aioesphomeapi/_frame_helper/plain_text.py`.
 pub const MAX_FRAME_SIZE: usize = 65535;
+/// The longest payload that fits a Noise frame too, with its 4-byte header
+/// and 16-byte tag.
+pub const MAX_PAYLOAD: usize = MAX_FRAME_SIZE - 20;
 /// `_MAX_VARUINT_BYTES`: cap varuints at 4 bytes (28 bits).
 const MAX_VARUINT_BYTES: usize = 4;
 
