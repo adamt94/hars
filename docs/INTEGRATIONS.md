@@ -769,3 +769,9 @@ detail decides how much of the integration must be ported first.
 port, with `met` as the example. Agree the integration with a maintainer in
 an issue before you start, because each one adds to the binary and to the
 memory that every user pays for.
+
+### Samsung washer plugin
+
+The optional [local Samsung washer plugin](../plugins/samsung_washer/README.md)
+starts in monitor mode. The owner must verify the certificate profile, panel
+and cycle transitions before enabling the one-load overnight automation.

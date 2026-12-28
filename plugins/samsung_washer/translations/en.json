@@ -1,0 +1,19 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Samsung washer",
+        "description": "Enter the reserved private IPv4 address. Install owner credentials before setup.",
+        "data": {
+          "host": "Washer address"
+        }
+      }
+    },
+    "error": {
+      "invalid_host": "Use a private LAN IPv4 address."
+    },
+    "abort": {
+      "already_configured": "A washer is already configured."
+    }
+  }
+}

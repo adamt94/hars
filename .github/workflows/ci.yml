@@ -25,6 +25,16 @@ jobs:
       - run: cargo test --locked -p ha-integrations --features tplink tplink
       - run: python3 -m unittest discover -s scripts
 
+  samsung-washer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -r plugins/samsung_washer/requirements.txt PyYAML==6.0.3
+      - run: python -m unittest discover -s plugins/samsung_washer
+
   docker:
     runs-on: ubuntu-latest
     steps:
