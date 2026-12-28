@@ -1,19 +1,26 @@
 //! ESPHome's config flow (`components/esphome/config_flow.py`):
 //! `user` (host and port), `encryption_key` (Noise PSK when the device
 //! requires encryption), and `authenticate` (API password when the device
-//! reports `uses_password`).
+//! reports `uses_password`). For an entry that exists: `reauth` (its device
+//! refused the key or the password), `reconfigure` (its address) and the
+//! options (`init`).
 //!
 //! Where `hars` differs from HA, on purpose:
-//! - Only user-initiated flows (`source: "user"`). Discovery flows (zeroconf,
-//!   DHCP, MQTT, hassio), reauth, reconfigure, options flow, and ESPHome
-//!   Dashboard key auto-retrieval are not implemented yet.
-//! - Name-conflict confirmation (`name_conflict` step) is not implemented yet.
+//! - Discovery flows (zeroconf, DHCP, MQTT, hassio) and retrieving a key from
+//!   the ESPHome Dashboard or HA's key storage are not implemented yet.
+//! - The `name_conflict` menu is not implemented yet: a new device with the
+//!   name of another is added beside it, and reconfiguring an entry to a
+//!   replacement with its name ends as with any other device.
+//! - The options have no Bluetooth scanning mode, as there is no Bluetooth
+//!   proxy. A saved one is kept.
 
 use super::client::{ApiError, ConnectParams, Session};
 use super::frame::FrameError;
 use super::proto::DeviceInfoResponse;
 use super::{DEFAULT_PORT, DOMAIN};
-use crate::flow::{Cx, DefaultVal, Field, Flow, Handler, Kind, Step, StepFuture};
+use crate::flow::{
+    Cx, DefaultVal, Field, Flow, Handler, Kind, SOURCE_REAUTH, SOURCE_RECONFIGURE, Step, StepFuture,
+};
 use serde_json::{Map, Value, json};
 use std::borrow::Cow;
 
@@ -26,13 +33,73 @@ pub static HANDLER: Handler = Handler {
     class: "EsphomeFlowHandler",
     version: 1,
     minor_version: 1,
-    steps: &["user", "encryption_key", "authenticate"],
+    steps: &[
+        "user",
+        "encryption_key",
+        "authenticate",
+        SOURCE_REAUTH,
+        "reauth_confirm",
+        "reauth_encryption_removed_confirm",
+        SOURCE_RECONFIGURE,
+        "init",
+    ],
     single_config_entry: false,
     new: || Box::new(EsphomeFlow::default()),
 };
 
+/// A flow for an entry: `reauth`, `reconfigure`, or else its options.
+pub fn of_entry(source: &str, entry: &Map<String, Value>) -> Box<dyn Flow> {
+    let reauth = match source {
+        SOURCE_REAUTH => true,
+        SOURCE_RECONFIGURE => false,
+        _ => return Box::new(OptionsFlow(object(entry, "options"))),
+    };
+    let of = Existing {
+        reauth,
+        entry_id: text(entry, "entry_id").unwrap_or_default(),
+        title: text(entry, "title").unwrap_or_default(),
+        unique_id: text(entry, "unique_id").unwrap_or_default(),
+        data: object(entry, "data"),
+    };
+    let port = of.data.get("port").and_then(Value::as_u64);
+    let mut flow = EsphomeFlow {
+        host: text(&of.data, "host"),
+        port: port.and_then(|p| p.try_into().ok()).or(Some(DEFAULT_PORT)),
+        device_name: text(&of.data, "device_name"),
+        ..Default::default()
+    };
+    if reauth {
+        flow.password = text(&of.data, "password");
+        flow.name = Some(of.title.clone());
+    } else {
+        flow.noise_psk = text(&of.data, "noise_psk");
+    }
+    flow.of = Some(of);
+    Box::new(flow)
+}
+
+fn text(of: &Map<String, Value>, key: &str) -> Option<String> {
+    of.get(key)?.as_str().map(str::to_owned)
+}
+
+fn object(of: &Map<String, Value>, key: &str) -> Map<String, Value> {
+    let object = of.get(key).and_then(Value::as_object);
+    object.cloned().unwrap_or_default()
+}
+
+/// The entry a flow is for.
+struct Existing {
+    /// Or reconfigure.
+    reauth: bool,
+    entry_id: String,
+    title: String,
+    unique_id: String,
+    data: Map<String, Value>,
+}
+
 #[derive(Default)]
 struct EsphomeFlow {
+    of: Option<Existing>,
     host: Option<String>,
     port: Option<u16>,
     password: Option<String>,
@@ -56,7 +123,13 @@ impl EsphomeFlow {
 
     /// `_async_get_human_readable_name`.
     fn human_readable_name(&self) -> String {
-        let friendly = self.display_name();
+        let mut friendly = self.display_name();
+        if let Some(of) = &self.of
+            && let Some(device) = self.device_name.as_deref().filter(|d| !d.is_empty())
+            && (friendly == DEFAULT_NAME || friendly == device)
+        {
+            friendly = &of.title;
+        }
         match self.device_name.as_deref() {
             None => friendly.to_owned(),
             Some(dn) if dn.is_empty() || friendly == dn => friendly.to_owned(),
@@ -90,32 +163,23 @@ impl EsphomeFlow {
         Step::form("user", vec![host_field, port_field], error)
     }
 
-    fn encryption_key_form(&self, error: Option<&'static str>) -> Step {
+    /// A form that asks for one thing, and names the device.
+    fn ask(&self, step_id: &'static str, field: &'static str, error: Option<&'static str>) -> Step {
+        let error = error.map(|e| (Cow::Borrowed("base"), Cow::Borrowed(e)));
         Step::Form {
-            step_id: Cow::Borrowed("encryption_key"),
-            schema: Some(vec![Field::required_str("noise_psk")]),
-            errors: Some(
-                error
-                    .map(|e| (Cow::Borrowed("base"), Cow::Borrowed(e)))
-                    .into_iter()
-                    .collect(),
-            ),
+            step_id: Cow::Borrowed(step_id),
+            schema: Some(vec![Field::required_str(field)]),
+            errors: Some(error.into_iter().collect()),
             description_placeholders: Some(self.name_placeholders()),
         }
     }
 
+    fn encryption_key_form(&self, error: Option<&'static str>) -> Step {
+        self.ask("encryption_key", "noise_psk", error)
+    }
+
     fn authenticate_form(&self, error: Option<&'static str>) -> Step {
-        Step::Form {
-            step_id: Cow::Borrowed("authenticate"),
-            schema: Some(vec![Field::required_str("password")]),
-            errors: Some(
-                error
-                    .map(|e| (Cow::Borrowed("base"), Cow::Borrowed(e)))
-                    .into_iter()
-                    .collect(),
-            ),
-            description_placeholders: Some(self.name_placeholders()),
-        }
+        self.ask("authenticate", "password", error)
     }
 
     async fn probe_device_info(&mut self, cx: &Cx<'_>) -> Result<(), &'static str> {
@@ -165,7 +229,7 @@ impl EsphomeFlow {
                     if let Some(sm) = server_mac {
                         self.device_mac = Some(ha_registry::format_mac(&sm));
                     }
-                    if self.name.is_none() || changed {
+                    if changed {
                         self.name = Some(sn);
                     }
                 }
@@ -183,6 +247,18 @@ impl EsphomeFlow {
             return FetchOutcome::Error("connection_error");
         };
         cx.set_unique_id(&mac);
+        if self.of.is_none()
+            && let Some(abort) = self.abort_if_configured(cx)
+        {
+            return FetchOutcome::Abort(abort);
+        }
+        FetchOutcome::Ok
+    }
+
+    /// `_abort_unique_id_configured_with_details`: another entry has the
+    /// device, and gets its address and key.
+    fn abort_if_configured(&self, cx: &mut Cx<'_>) -> Option<Step> {
+        let other = cx.configured()?;
         let mut updates = Map::new();
         if let Some(host) = &self.host {
             updates.insert("host".into(), json!(host));
@@ -190,34 +266,32 @@ impl EsphomeFlow {
         if let Some(port) = self.port {
             updates.insert("port".into(), json!(port));
         }
-        updates.insert(
-            "noise_psk".into(),
-            self.noise_psk.as_ref().map_or(Value::Null, |k| json!(k)),
-        );
-        if let Some(existing_title) = cx.abort_if_unique_id_configured_updating_map(updates) {
-            let mut placeholders = Map::new();
-            placeholders.insert("title".into(), json!(existing_title));
-            placeholders.insert(
-                "name".into(),
-                json!(self.device_name.as_deref().unwrap_or_default()),
-            );
-            placeholders.insert("mac".into(), json!(mac));
-            return FetchOutcome::Abort(Step::Abort {
-                reason: Cow::Borrowed("already_configured_updates"),
-                description_placeholders: Some(placeholders),
-            });
-        }
-        FetchOutcome::Ok
+        updates.insert("noise_psk".into(), json!(self.noise_psk));
+        let title = cx.abort_if_unique_id_configured_updating_map(updates)?;
+        let name = other.get("data").and_then(|data| data.get("device_name"));
+        let reason = match &self.of {
+            Some(of) if !of.reauth => "reconfigure_already_configured",
+            _ => "already_configured_updates",
+        };
+        Some(abort(
+            reason,
+            json!({
+                "title": title,
+                "name": name.unwrap_or(&json!("unknown")),
+                "mac": self.device_mac,
+            }),
+        ))
     }
 
     async fn try_fetch_device_info(&mut self, cx: &mut Cx<'_>) -> Step {
         match self.fetch_device_info(cx).await {
             FetchOutcome::Abort(step) => step,
-            FetchOutcome::Ok => self.authenticate_or_add(),
+            FetchOutcome::Ok => self.authenticate_or_add(cx),
             FetchOutcome::Error("requires_encryption_key") => {
                 // Probe once with ZERO_NOISE_PSK to learn the device name/MAC
                 // from ServerHello, as HA 2026.6.1 does.
-                if self.device_name.is_none() && self.noise_psk.is_none() {
+                let none = |s: &Option<String>| s.as_deref().is_none_or(str::is_empty);
+                if none(&self.device_name) && none(&self.noise_psk) {
                     self.noise_psk = Some(ZERO_NOISE_PSK.to_owned());
                     let _ = self.probe_device_info(cx).await;
                     self.noise_psk = None;
@@ -228,12 +302,12 @@ impl EsphomeFlow {
         }
     }
 
-    fn authenticate_or_add(&mut self) -> Step {
+    fn authenticate_or_add(&mut self, cx: &mut Cx<'_>) -> Step {
         if self.device_info.as_ref().is_some_and(|i| i.uses_password) {
             return self.authenticate_form(None);
         }
         self.password = Some(String::new());
-        self.create_entry()
+        self.validated(cx)
     }
 
     async fn try_login(&self, cx: &Cx<'_>) -> Result<(), &'static str> {
@@ -264,7 +338,65 @@ impl EsphomeFlow {
         }
     }
 
-    fn create_entry(&self) -> Step {
+    /// `_async_validated_connection`.
+    fn validated(&self, cx: &mut Cx<'_>) -> Step {
+        let Some(of) = &self.of else {
+            return self.create_entry();
+        };
+        let same = self.device_mac.as_deref() == Some(of.unique_id.as_str());
+        if !same && let Some(abort) = self.abort_if_configured(cx) {
+            return abort;
+        }
+        if !of.reauth
+            && let Some(title) = cx.other_entry_with_data(
+                &of.entry_id,
+                "device_name",
+                self.device_name.as_deref().unwrap_or_default(),
+            )
+        {
+            return abort(
+                "reconfigure_name_conflict",
+                json!({
+                    "name": of.data.get("device_name"),
+                    "host": self.host,
+                    "expected_mac": ha_registry::format_mac(&of.unique_id),
+                    "existing_title": title,
+                }),
+            );
+        }
+        if !same {
+            return self.wrong_device(of);
+        }
+        let mut data = of.data.clone();
+        data.extend(self.config_data());
+        Step::CreateEntry {
+            title: of.title.clone(),
+            data,
+            options: None,
+        }
+    }
+
+    /// `_async_abort_wrong_device`: another device answers at the address.
+    fn wrong_device(&self, of: &Existing) -> Step {
+        let reason = if of.reauth {
+            "reauth_unique_id_changed"
+        } else {
+            "reconfigure_unique_id_changed"
+        };
+        abort(
+            reason,
+            json!({
+                "name": of.data.get("device_name").unwrap_or(&json!(of.title)),
+                "host": self.host,
+                "expected_mac": ha_registry::format_mac(&of.unique_id),
+                "unexpected_mac": self.device_mac,
+                "unexpected_device_name": self.device_name,
+            }),
+        )
+    }
+
+    /// `_async_make_config_data`.
+    fn config_data(&self) -> Map<String, Value> {
         let mut data = Map::new();
         data.insert(
             "host".into(),
@@ -283,11 +415,15 @@ impl EsphomeFlow {
             "device_name".into(),
             json!(self.device_name.as_deref().unwrap_or_default()),
         );
+        data
+    }
+
+    fn create_entry(&self) -> Step {
         let mut options = Map::new();
         options.insert("allow_service_calls".into(), json!(false));
         Step::CreateEntry {
             title: self.display_name().to_owned(),
-            data,
+            data: self.config_data(),
             options: Some(options),
         }
     }
@@ -305,6 +441,64 @@ impl EsphomeFlow {
         self.try_fetch_device_info(cx).await
     }
 
+    /// `async_step_reauth`: see what the device wants now.
+    async fn step_reauth(&mut self, cx: &mut Cx<'_>) -> Step {
+        let error = match self.fetch_device_info(cx).await {
+            FetchOutcome::Abort(step) => return step,
+            FetchOutcome::Ok => None,
+            FetchOutcome::Error(error) => Some(error),
+        };
+        let uses_password = self.device_info.as_ref().is_some_and(|i| i.uses_password);
+        let set = |s: &Option<String>| s.as_deref().is_some_and(|s| !s.is_empty());
+        if error.is_none() && !uses_password && set(&self.password) {
+            return self.authenticate_or_add(cx);
+        }
+        if error == Some("invalid_auth") || (error.is_none() && uses_password) {
+            return self.authenticate_form(None);
+        }
+        if let Some(of) = &self.of
+            && error.is_none()
+            && set(&text(&of.data, "noise_psk"))
+        {
+            // It no longer encrypts, if it is the same device.
+            let expected = ha_registry::format_mac(&of.unique_id);
+            if !expected.is_empty() && self.device_mac.as_deref() != Some(expected.as_str()) {
+                return self.wrong_device(of);
+            }
+            return self.encryption_removed_form();
+        }
+        self.reauth_form(None)
+    }
+
+    fn reauth_form(&self, error: Option<&'static str>) -> Step {
+        self.ask("reauth_confirm", "noise_psk", error)
+    }
+
+    fn encryption_removed_form(&self) -> Step {
+        Step::Form {
+            step_id: Cow::Borrowed("reauth_encryption_removed_confirm"),
+            schema: None,
+            errors: None,
+            description_placeholders: Some(self.name_placeholders()),
+        }
+    }
+
+    async fn step_reauth_confirm(
+        &mut self,
+        cx: &mut Cx<'_>,
+        input: Option<Map<String, Value>>,
+    ) -> Step {
+        let Some(input) = input else {
+            return self.reauth_form(None);
+        };
+        self.noise_psk = text(&input, "noise_psk");
+        match self.fetch_device_info(cx).await {
+            FetchOutcome::Abort(step) => step,
+            FetchOutcome::Ok => self.authenticate_or_add(cx),
+            FetchOutcome::Error(error) => self.reauth_form(Some(error)),
+        }
+    }
+
     async fn step_encryption_key(
         &mut self,
         cx: &mut Cx<'_>,
@@ -319,7 +513,7 @@ impl EsphomeFlow {
             .map(str::to_owned);
         match self.fetch_device_info(cx).await {
             FetchOutcome::Abort(step) => step,
-            FetchOutcome::Ok => self.authenticate_or_add(),
+            FetchOutcome::Ok => self.authenticate_or_add(cx),
             FetchOutcome::Error(err) => self.encryption_key_form(Some(err)),
         }
     }
@@ -337,7 +531,7 @@ impl EsphomeFlow {
             .and_then(Value::as_str)
             .map(str::to_owned);
         match self.try_login(cx).await {
-            Ok(()) => self.create_entry(),
+            Ok(()) => self.validated(cx),
             Err(err) => self.authenticate_form(Some(err)),
         }
     }
@@ -355,8 +549,72 @@ impl Flow for EsphomeFlow {
                 "user" => self.step_user(cx, input).await,
                 "encryption_key" => self.step_encryption_key(cx, input).await,
                 "authenticate" => self.step_authenticate(cx, input).await,
+                SOURCE_REAUTH => self.step_reauth(cx).await,
+                "reauth_confirm" => self.step_reauth_confirm(cx, input).await,
+                "reauth_encryption_removed_confirm" if input.is_some() => {
+                    self.noise_psk = None;
+                    self.validated(cx)
+                }
+                "reauth_encryption_removed_confirm" => self.encryption_removed_form(),
+                SOURCE_RECONFIGURE => self.user_form(None),
                 _ => Step::abort("unknown_step"),
             }
         })
+    }
+
+    fn title_name(&self) -> Option<String> {
+        self.name.is_some().then(|| self.human_readable_name())
+    }
+}
+
+fn abort(reason: &'static str, placeholders: Value) -> Step {
+    Step::Abort {
+        reason: Cow::Borrowed(reason),
+        description_placeholders: placeholders.as_object().cloned(),
+    }
+}
+
+/// `OptionsFlowHandler`, with the options the entry has.
+struct OptionsFlow(Map<String, Value>);
+
+impl Flow for OptionsFlow {
+    fn step<'a>(
+        &'a mut self,
+        _: &'a mut Cx<'_>,
+        _: &'a str,
+        input: Option<Map<String, Value>>,
+    ) -> StepFuture<'a> {
+        let field = |name, default| Field {
+            name: Cow::Borrowed(name),
+            required: true,
+            kind: Kind::Bool,
+            default: Some(DefaultVal::Bool(
+                self.0.get(name).map_or(default, |v| v == true),
+            )),
+            suggested: None,
+        };
+        let step = match input {
+            None => Step::Form {
+                step_id: Cow::Borrowed("init"),
+                // An entry from before the option had what it allows now.
+                schema: Some(vec![
+                    field("allow_service_calls", true),
+                    field("subscribe_logs", false),
+                ]),
+                errors: None,
+                description_placeholders: None,
+            },
+            Some(mut data) => {
+                if let Some(mode) = self.0.get("bluetooth_scanning_mode") {
+                    data.insert("bluetooth_scanning_mode".into(), mode.clone());
+                }
+                Step::CreateEntry {
+                    title: String::new(),
+                    data,
+                    options: None,
+                }
+            }
+        };
+        Box::pin(std::future::ready(step))
     }
 }

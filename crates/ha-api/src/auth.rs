@@ -169,8 +169,13 @@ fn required_permission(method: &Method, path: Option<&str>) -> Permission {
         (_, Some("/api/config/automation/config/{id}")) => Permission::Admin,
         // Starting, reading and answering a config flow, and removing an
         // entry. Deleting a flow has no check in HA.
-        (&Method::POST, Some(crate::config_entries::FLOW)) => Permission::Admin,
-        (&Method::GET | &Method::POST, Some(crate::config_entries::FLOW_ID)) => Permission::Admin,
+        (&Method::POST, Some(crate::config_entries::FLOW | crate::config_entries::OPTIONS)) => {
+            Permission::Admin
+        }
+        (
+            &Method::GET | &Method::POST,
+            Some(crate::config_entries::FLOW_ID | crate::config_entries::OPTIONS_ID),
+        ) => Permission::Admin,
         (&Method::DELETE, Some(crate::config_entries::ENTRY_ID)) => Permission::Admin,
         _ => Permission::Read,
     }

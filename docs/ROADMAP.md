@@ -736,8 +736,8 @@ ids, addresses, names and coordinates replaced with fake ones
       registry rows for Hue resources that appear after set-up, and
       for Hue's button and dial events; taking a device that is gone from
       the bridge out of the registry at set-up;
-      options, reauth, reconfigure, discovery
-      and import flows; a stop hook for the other
+      options, reauth and reconfigure flows of integrations other than
+      ESPHome's (and Tuya's reauth); discovery and import flows; a stop hook for the other
       integrations; taking a removed phone's tracker out of its person
       (HA's `person` does); `config_entries/get_single`, `update`, `disable`, the
       reload view; `logger/log_info` and `entity/source`, which the
@@ -978,13 +978,12 @@ integration items below for users.
   and the core entity platforms (`sensor`, `text_sensor`, `binary_sensor`,
   `switch`, `button`, `number`, `select`, `light`, `cover`, `fan`, `lock`, `event`,
   `climate`), the actions a node defines, and the actions, events and states
-  a node asks for,
+  a node asks for, its log, and the reauth, reconfigure and options flows
   are done (`crates/ha-integrations/src/esphome/`); left: the remaining
   entity platforms (`media_player`, `valve`, `update`,
   `alarm_control_panel`, `camera`, `date`/`time`/`datetime`, `text`),
   Bluetooth proxy, Assist voice satellite, zeroconf/DHCP discovery, and
-  reauth/reconfigure/options flows (the options flow turns on
-  `allow_service_calls`)
+  moving an entry to a replacement board of the same name
 - Shelly ([#96](https://github.com/adamt94/hars/issues/96)):
   Gen2/Gen3/Gen4 local HTTP (`/shelly`) + WebSocket JSON-RPC (`/rpc`,
   optional SHA-256 Digest auth) client, user/credentials config flow,

@@ -855,6 +855,18 @@ async fn a_followed_state_never_goes_back() {
             vec![message("f", ""); 2]
         );
     }
+    // One that gets no answer takes nothing back.
+    set("f", 6);
+    hass.set_state(id.clone(), "f", Default::default());
+    let once = proto::StateRequest {
+        once: true,
+        ..follow("level")
+    };
+    assert_eq!(requests.on_state_request(&once), None);
+    assert_eq!(
+        requests.next_states().await.unwrap(),
+        [message("6", "level")]
+    );
 }
 
 /// While other threads change the state it asks for, a node never hears of

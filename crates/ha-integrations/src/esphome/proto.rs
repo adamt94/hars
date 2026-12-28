@@ -34,6 +34,8 @@ pub mod msg {
     pub const LIST_ENTITIES_TEXT_SENSOR_RESPONSE: u32 = 18;
     pub const LIST_ENTITIES_DONE_RESPONSE: u32 = 19;
     pub const SUBSCRIBE_STATES_REQUEST: u32 = 20;
+    pub const SUBSCRIBE_LOGS_REQUEST: u32 = 28;
+    pub const SUBSCRIBE_LOGS_RESPONSE: u32 = 29;
     pub const BINARY_SENSOR_STATE_RESPONSE: u32 = 21;
     pub const COVER_STATE_RESPONSE: u32 = 22;
     pub const FAN_STATE_RESPONSE: u32 = 23;

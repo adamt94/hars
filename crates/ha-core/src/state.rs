@@ -168,13 +168,18 @@ impl StateMachine {
         self.states.read().get(entity_id).cloned()
     }
 
-    /// [`Self::get`], and `then` before any later change is made. Every
+    /// [`Self::get`], and `then` with it before any later change is made. Every
     /// earlier one has reached the bus and its lossless feeds. `then` must
     /// neither read nor write states.
-    pub fn get_then(&self, entity_id: &EntityId, then: impl FnOnce()) -> Option<Arc<State>> {
+    pub fn get_then(
+        &self,
+        entity_id: &EntityId,
+        then: impl FnOnce(Option<&State>),
+    ) -> Option<Arc<State>> {
         let states = self.states.read();
-        then();
-        states.get(entity_id).cloned()
+        let state = states.get(entity_id);
+        then(state.map(|s| &**s));
+        state.cloned()
     }
 
     pub fn all(&self) -> Vec<Arc<State>> {

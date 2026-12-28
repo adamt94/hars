@@ -3,6 +3,7 @@
 //! `GetTimeRequest`, graceful disconnect, and injectable `Dial` for tests.
 
 use super::frame::{FrameError, Framed, ServerHello};
+use super::logs;
 use super::proto::{
     self, ActionRequest, ActionResponse, DeviceInfoResponse, EntityInfo, EntityState,
     HelloResponse, StateRequest, UserService, msg,
@@ -241,6 +242,8 @@ pub struct Session {
     pub hello: HelloResponse,
     pub(super) read_buf: Vec<u8>,
     pub(super) enc_buf: Vec<u8>,
+    /// Whose log this is, if it is subscribed to.
+    pub(super) log_title: Option<String>,
 }
 
 /// Write one message, in at most `limit`. Boxed so that it is compiled once
@@ -356,6 +359,7 @@ impl Session {
             hello,
             read_buf,
             enc_buf,
+            log_title: None,
         })
     }
 
@@ -459,6 +463,19 @@ impl Session {
         .map_err(|_| ApiError::Timeout("device_info_and_list_entities"))?
     }
 
+    /// Ask for the node's log with the next message sent
+    /// (`_async_subscribe_logs`), and log it under `title`.
+    pub fn log_as(&mut self, title: &str) {
+        let mut request = Vec::new();
+        proto::Encoder::new(&mut request).u32_field(1, logs::wanted_level());
+        let asked = self
+            .framed
+            .queue_packet(msg::SUBSCRIBE_LOGS_REQUEST, &request);
+        if asked.is_ok() {
+            self.log_title = Some(title.to_owned());
+        }
+    }
+
     /// Subscribe to entity states and, with `requests`, to what the node
     /// wants from Home Assistant
     /// (`subscribe_home_assistant_states_and_services`). Not in shadow mode:
@@ -545,6 +562,11 @@ impl Session {
                 self.send_packet_timed(msg::PING_RESPONSE, &[]).await?;
             }
             msg::PING_RESPONSE => {}
+            msg::SUBSCRIBE_LOGS_RESPONSE => {
+                if let Some(title) = &self.log_title {
+                    logs::on_log(title, &self.read_buf)?;
+                }
+            }
             msg::DISCONNECT_REQUEST => {
                 let bye = msg::DISCONNECT_RESPONSE;
                 let _ = send(&mut self.framed, bye, &[], DISCONNECT_GRACE_TIMEOUT).await;
