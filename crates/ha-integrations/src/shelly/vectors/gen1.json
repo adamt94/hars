@@ -1,0 +1,304 @@
+{
+ "info": {
+  "type": "SHSW-PM",
+  "mac": "020000ABCDEF",
+  "auth": false,
+  "fw": "20230913-113010/v1.14.0"
+ },
+ "settings": {
+  "device": {
+   "hostname": "shelly1pm-ABCDEF",
+   "type": "SHSW-PM",
+   "num_outputs": 1,
+   "num_meters": 1
+  },
+  "name": "Test Relay",
+  "coiot": {
+   "update_period": 15
+  },
+  "relays": [
+   {
+    "name": "",
+    "btn_type": "toggle"
+   }
+  ]
+ },
+ "status": {
+  "uptime": 500,
+  "wifi_sta": {
+   "rssi": -55
+  },
+  "cloud": {
+   "connected": false
+  },
+  "update": {
+   "has_update": false,
+   "old_version": "20230913-113010/v1.14.0",
+   "new_version": "20230913-113010/v1.14.0"
+  }
+ },
+ "description": {
+  "blk": [
+   {
+    "I": 1,
+    "D": "relay_0"
+   }
+  ],
+  "sen": [
+   {
+    "I": 112,
+    "L": 1,
+    "D": "output",
+    "T": "S"
+   },
+   {
+    "I": 111,
+    "L": 1,
+    "D": "power",
+    "T": "P",
+    "U": "W"
+   },
+   {
+    "I": 113,
+    "L": 1,
+    "D": "energy",
+    "T": "E",
+    "U": "Wmin"
+   }
+  ]
+ },
+ "initial": {
+  "G": [
+   [
+    0,
+    112,
+    1
+   ],
+   [
+    0,
+    111,
+    42.5
+   ],
+   [
+    0,
+    113,
+    90000
+   ]
+  ]
+ },
+ "push": {
+  "G": [
+   [
+    0,
+    112,
+    0
+   ],
+   [
+    0,
+    111,
+    0
+   ],
+   [
+    0,
+    113,
+    90001
+   ]
+  ]
+ },
+ "registries": {
+  "devices": [
+   {
+    "name": "Test Relay",
+    "manufacturer": "Shelly",
+    "model": "Shelly 1PM",
+    "model_id": "SHSW-PM",
+    "sw_version": "20230913-113010/v1.14.0",
+    "hw_version": "gen1",
+    "configuration_url": "http://127.0.0.1:80",
+    "connections": [
+     [
+      "mac",
+      "02:00:00:ab:cd:ef"
+     ]
+    ],
+    "identifiers": [
+     [
+      "shelly",
+      "020000ABCDEF"
+     ]
+    ],
+    "via_device": null
+   }
+  ],
+  "entities": [
+   {
+    "entity_id": "binary_sensor.test_relay_cloud",
+    "unique_id": "020000ABCDEF-cloud",
+    "device": "020000ABCDEF",
+    "original_name": "Cloud",
+    "original_device_class": "connectivity",
+    "entity_category": "diagnostic",
+    "unit_of_measurement": null,
+    "disabled_by": "integration",
+    "has_entity_name": true,
+    "translation_key": "cloud",
+    "options": {}
+   },
+   {
+    "entity_id": "button.test_relay_restart",
+    "unique_id": "020000ABCDEF-reboot",
+    "device": "020000ABCDEF",
+    "original_name": "Restart",
+    "original_device_class": "restart",
+    "entity_category": "config",
+    "unit_of_measurement": null,
+    "disabled_by": null,
+    "has_entity_name": true,
+    "translation_key": null,
+    "options": {}
+   },
+   {
+    "entity_id": "sensor.test_relay_energy",
+    "unique_id": "020000ABCDEF-relay_0-energy",
+    "device": "020000ABCDEF",
+    "original_name": "Energy",
+    "original_device_class": "energy",
+    "entity_category": null,
+    "unit_of_measurement": "kWh",
+    "disabled_by": null,
+    "has_entity_name": true,
+    "translation_key": null,
+    "options": {
+     "sensor.private": {
+      "suggested_unit_of_measurement": "kWh"
+     },
+     "sensor": {
+      "suggested_display_precision": 2
+     }
+    }
+   },
+   {
+    "entity_id": "sensor.test_relay_power",
+    "unique_id": "020000ABCDEF-relay_0-power",
+    "device": "020000ABCDEF",
+    "original_name": "Power",
+    "original_device_class": "power",
+    "entity_category": null,
+    "unit_of_measurement": "W",
+    "disabled_by": null,
+    "has_entity_name": true,
+    "translation_key": null,
+    "options": {
+     "sensor": {
+      "suggested_display_precision": 1
+     }
+    }
+   },
+   {
+    "entity_id": "sensor.test_relay_signal_strength",
+    "unique_id": "020000ABCDEF-rssi",
+    "device": "020000ABCDEF",
+    "original_name": "Signal strength",
+    "original_device_class": "signal_strength",
+    "entity_category": "diagnostic",
+    "unit_of_measurement": "dBm",
+    "disabled_by": "integration",
+    "has_entity_name": true,
+    "translation_key": null,
+    "options": {}
+   },
+   {
+    "entity_id": "sensor.test_relay_uptime",
+    "unique_id": "020000ABCDEF-uptime",
+    "device": "020000ABCDEF",
+    "original_name": "Uptime",
+    "original_device_class": "uptime",
+    "entity_category": "diagnostic",
+    "unit_of_measurement": null,
+    "disabled_by": "integration",
+    "has_entity_name": true,
+    "translation_key": null,
+    "options": {}
+   },
+   {
+    "entity_id": "switch.test_relay",
+    "unique_id": "020000ABCDEF-relay_0",
+    "device": "020000ABCDEF",
+    "original_name": null,
+    "original_device_class": null,
+    "entity_category": null,
+    "unit_of_measurement": null,
+    "disabled_by": null,
+    "has_entity_name": true,
+    "translation_key": null,
+    "options": {}
+   }
+  ]
+ },
+ "states": {
+  "button.test_relay_restart": {
+   "state": "unknown",
+   "attributes": {
+    "device_class": "restart",
+    "friendly_name": "Test Relay Restart"
+   }
+  },
+  "sensor.test_relay_energy": {
+   "state": "1.5",
+   "attributes": {
+    "state_class": "total_increasing",
+    "unit_of_measurement": "kWh",
+    "device_class": "energy",
+    "friendly_name": "Test Relay Energy"
+   }
+  },
+  "sensor.test_relay_power": {
+   "state": "42.5",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "W",
+    "device_class": "power",
+    "friendly_name": "Test Relay Power"
+   }
+  },
+  "switch.test_relay": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Test Relay"
+   }
+  }
+ },
+ "after": {
+  "button.test_relay_restart": {
+   "state": "unknown",
+   "attributes": {
+    "device_class": "restart",
+    "friendly_name": "Test Relay Restart"
+   }
+  },
+  "sensor.test_relay_energy": {
+   "state": "1.50001666666667",
+   "attributes": {
+    "state_class": "total_increasing",
+    "unit_of_measurement": "kWh",
+    "device_class": "energy",
+    "friendly_name": "Test Relay Energy"
+   }
+  },
+  "sensor.test_relay_power": {
+   "state": "0",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "W",
+    "device_class": "power",
+    "friendly_name": "Test Relay Power"
+   }
+  },
+  "switch.test_relay": {
+   "state": "off",
+   "attributes": {
+    "friendly_name": "Test Relay"
+   }
+  }
+ }
+}

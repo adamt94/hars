@@ -193,3 +193,12 @@ impl Device {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+impl Device {
+    pub(super) fn loopback(port: u16) -> Self {
+        let mut dev = Self::new(Ipv4Addr::LOCALHOST, None).unwrap();
+        dev.address.set_port(port);
+        dev
+    }
+}

@@ -3987,7 +3987,7 @@ fn shelly_config_entry_imports_version_1_3_and_refuses_newer() {
     };
 
     // Mixed-generation 1.3 import: online Gen2/Gen3/Gen4 report supported=true,
-    // while Gen1 (explicit `gen: 1` or omitted `gen`) and sleeping Gen2+ devices
+    // while unrecognized Gen1 models (explicit or implicit) and sleeping devices
     // (`sleep_period > 0`) report supported=false.
     let src = temp("shelly-1.3");
     let dest = temp("shelly-1.3-dest");
@@ -4002,6 +4002,10 @@ fn shelly_config_entry_imports_version_1_3_and_refuses_newer() {
             1,
             3,
         ));
+        let mut relay = make_entry("GEN1RELAY", "Test Relay", Some(1), 0, 1, 3);
+        relay["unique_id"] = json!("020000ABCDEF");
+        relay["data"]["model"] = json!("SHSW-PM");
+        entries.push(relay);
         entries.push(make_entry("GEN1IMPLICIT", "Legacy Relay", None, 0, 1, 3));
         entries.push(make_entry("GEN2SLEEP", "Hallway H&T", Some(2), 7200, 1, 3));
         entries.push(make_entry("GEN2PLUG", "Hallway Plug", Some(2), 0, 1, 3));
@@ -4020,6 +4024,7 @@ fn shelly_config_entry_imports_version_1_3_and_refuses_newer() {
             .unwrap()
             .clone()
     };
+    assert_eq!(by_id("GEN1RELAY")["supported"], true);
     assert_eq!(by_id("GEN1EXPLICIT")["supported"], false);
     assert_eq!(by_id("GEN1IMPLICIT")["supported"], false);
     assert_eq!(by_id("GEN2SLEEP")["supported"], false);

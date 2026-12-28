@@ -71,6 +71,7 @@ pub struct Components {
     notifiers: OnceLock<Arc<Notifiers>>,
     /// What every Hue bridge shares, made with the first.
     hue: OnceLock<Arc<crate::hue::Platforms>>,
+    pub(crate) shelly_coap: crate::shelly::coap::Shared,
     /// The entries that follow the registry, by entry id, from their
     /// set-up until they are removed (so that one whose task was stopped
     /// can still move its entities for the removal to find). Empty, and
@@ -138,6 +139,7 @@ impl Components {
             images: OnceLock::new(),
             notifiers: OnceLock::new(),
             hue: OnceLock::new(),
+            shelly_coap: Default::default(),
             followers: Mutex::default(),
             running: Mutex::default(),
         })

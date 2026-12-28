@@ -87,7 +87,7 @@ aioshelly 13.26.1
   contributors.
   The Gen2/Gen3/Gen4 Shelly HTTP `/shelly` probe, WebSocket JSON-RPC client,
   SHA-256 Digest auth, model table, firmware version checks and Gen1 CoIoT
-  packet codec, block descriptions and HTTP operations in
+  packet codec, subscriptions, block descriptions and HTTP operations in
   crates/ha-integrations/src/shelly are a port.
 
 PyChromecast 14.0.10

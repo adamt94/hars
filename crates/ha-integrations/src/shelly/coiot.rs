@@ -20,14 +20,18 @@ impl Report<'_> {
     /// BlockDevice._update_s replaces the whole snapshot. The last row for
     /// an ID wins, and an omitted sensor has no value in this snapshot.
     pub fn reading(&self, id: u64) -> Option<&Value> {
-        self.payload
-            .get("G")?
-            .as_array()?
-            .iter()
-            .rev()
-            .find(|row| row[1] == id)?
-            .get(2)
+        reading(&self.payload, id)
     }
+}
+
+pub(super) fn reading(payload: &Value, id: u64) -> Option<&Value> {
+    payload
+        .get("G")?
+        .as_array()?
+        .iter()
+        .rev()
+        .find(|row| row[1] == id)?
+        .get(2)
 }
 
 fn take<'a>(input: &mut &'a [u8], len: usize) -> Option<&'a [u8]> {

@@ -9481,3 +9481,140 @@ async fn rotating_switch_cover_event_ids_across_reconnects_stays_bounded_and_pre
     task.abort();
     let _ = task.await;
 }
+
+#[tokio::test]
+async fn gen1_import_push_control_and_unload_match_ha() {
+    use entity::gen1;
+    use tokio::io::{AsyncBufReadExt, BufReader};
+    use tokio::net::UdpSocket;
+    let v: Value = serde_json::from_str(include_str!("vectors/gen1.json")).unwrap();
+    let entry = json!({"entry_id":"gen1","title":"Test Relay","unique_id":v["info"]["mac"],"data":{"model":"SHSW-PM","host":"127.0.0.1","sleep_period":0}});
+    assert!(entry_supported(entry.as_object().unwrap()));
+    let cfg = Config::of(entry.as_object().unwrap()).unwrap();
+    let (hass, registry, components) = test_env();
+    let http = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let device = block::Device::loopback(http.local_addr().unwrap().port());
+    let udp = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let std::net::SocketAddr::V4(peer) = udp.local_addr().unwrap() else {
+        unreachable!()
+    };
+    let hub = coap::Hub::new(UdpSocket::bind("127.0.0.1:0").await.unwrap());
+    let subscription = hub.subscribe(peer, "020000ABCDEF").unwrap();
+    let mut neighbor = hub.subscribe(peer, "020000123456").unwrap();
+    let weak = Arc::downgrade(&hub);
+    drop(hub);
+    let fixture = v.clone();
+    let server = tokio::spawn(async move {
+        for (path, data) in [
+            ("settings", &fixture["settings"]),
+            ("status", &fixture["status"]),
+            ("cit/d", &fixture["description"]),
+            ("relay/0?turn=on", &json!({"ison":true})),
+            ("reboot", &json!({})),
+        ] {
+            let (stream, _) = http.accept().await.unwrap();
+            let mut stream = BufReader::new(stream);
+            let mut request = String::new();
+            while !request.ends_with("\r\n\r\n") {
+                assert_ne!(stream.read_line(&mut request).await.unwrap(), 0);
+            }
+            assert!(request.starts_with(&format!("GET /{path} HTTP/1.1\r\n")));
+            let body = data.to_string();
+            stream
+                .get_mut()
+                .write_all(
+                    format!(
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    )
+                    .as_bytes(),
+                )
+                .await
+                .unwrap();
+        }
+    });
+    let packet = |data: &Value| {
+        [
+            &b"\x50\x1e\x00\x0a\xe8\x0b\xf7X#ABCDEF\xff"[..],
+            data.to_string().as_bytes(),
+        ]
+        .concat()
+    };
+    let reply = async {
+        let mut buf = [0; 64];
+        let (n, addr) = udp.recv_from(&mut buf).await.unwrap();
+        assert_eq!(&buf[..n], coiot::STATUS);
+        udp.send_to(&packet(&v["initial"]), addr).await.unwrap();
+        addr
+    };
+    let (session, addr) = tokio::time::timeout(Duration::from_secs(10), async {
+        tokio::join!(
+            gen1::initialize(device, subscription, v["info"].as_object().unwrap()),
+            reply
+        )
+    })
+    .await
+    .unwrap();
+    let mut ready = Some(hass.setup_guard());
+    let task = tokio::spawn(async move {
+        gen1::serve(
+            components,
+            &cfg,
+            session.unwrap(),
+            &mut ready,
+            &Status::none(),
+        )
+        .await
+    });
+    wait_for_state(&hass, "switch.test_relay", Some("on")).await;
+    assert_registries_match(&registry, "gen1", 0, &v["registries"]);
+    assert_states_match(&hass, &v["states"]);
+    udp.send_to(&packet(&v["push"]), addr).await.unwrap();
+    wait_for_state(&hass, "sensor.test_relay_energy", Some("1.50001666666667")).await;
+    assert_states_match(&hass, &v["after"]);
+    for (domain, service, id) in [
+        ("switch", "turn_on", "switch.test_relay"),
+        ("button", "press", "button.test_relay_restart"),
+    ] {
+        hass.call_service(
+            domain,
+            service,
+            json!({"entity_id":id}).as_object().unwrap().clone(),
+            None,
+            false,
+            None,
+        )
+        .await
+        .unwrap();
+    }
+    assert_eq!(state_of(&hass, "switch.test_relay").unwrap().state, "on");
+    // The other subscription shares the socket but must never see our data.
+    let mut other = packet(&v["push"]);
+    other[9..15].copy_from_slice(b"123456");
+    udp.send_to(&other, addr).await.unwrap();
+    let neighbor_data = tokio::time::timeout(Duration::from_secs(5), neighbor.next(false))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(*neighbor_data, v["push"]);
+    assert_eq!(state_of(&hass, "switch.test_relay").unwrap().state, "on");
+    drop(neighbor);
+
+    // 2.2 x 15 seconds of silence triggers a status request. Loss of the
+    // response must mark entities unavailable until the next report.
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(34)).await;
+    let mut buf = [0; 64];
+    let n = drive_io(udp.recv(&mut buf)).await.unwrap();
+    assert_eq!(&buf[..n], coiot::STATUS);
+    tokio::time::advance(Duration::from_secs(11)).await;
+    wait_for_state(&hass, "switch.test_relay", Some("unavailable")).await;
+    tokio::time::resume();
+    udp.send_to(&packet(&v["push"]), addr).await.unwrap();
+    wait_for_state(&hass, "switch.test_relay", Some("off")).await;
+    server.await.unwrap();
+    task.abort();
+    assert!(task.await.unwrap_err().is_cancelled());
+    assert!(weak.upgrade().is_none());
+    assert!(state_of(&hass, "switch.test_relay").is_none());
+}

@@ -28,7 +28,7 @@ using it.
 | [SwitchBot Cloud](#switchbot-cloud) | `switchbot_cloud` | Cloud, polled every 600 s | The UI, or import |
 | [Matter](#matter) | `matter` | Local push from Matter Server | The UI, or import |
 | [MQTT](#mqtt) | `mqtt` | Local, pushed by your broker | The UI, or import |
-| [Shelly](#shelly) | `shelly` | Local, pushed over WebSocket JSON-RPC (Gen2/3/4) | The UI, or import |
+| [Shelly](#shelly) | `shelly` | Local CoIoT (selected Gen1 imports) and WebSocket JSON-RPC (Gen2/3/4) | The UI, or import |
 | [Tuya](#tuya) | `tuya` | Cloud, pushed over MQTT | UI or import |
 | [Weather](#weather) | `met` | Cloud, fetched about once an hour | Onboarding |
 | [Sun](#sun) | `sun` | None, calculated | On by default |
@@ -365,7 +365,18 @@ restart.
   (RSSI), uptime, input state, and device safety/problem binary sensors
   (`overpower`, `overtemp`, `overvoltage`, `overcurrent`, `cloud`, `restart`).
 
-Not yet: Gen1 CoIoT / HTTP devices, battery-powered sleeping Gen2/3/4 devices
+**Gen1 imports.** Online Shelly 1, 1L, 1PM, Plug, Plug E, Plug S and Plug US
+entries in switch mode support relay control, restart and reported relay power
+and energy. Enable CoIoT v2 and allow UDP 5683 from the device. The shared
+listener joins 224.0.1.187 on the default IPv4 interface and also accepts
+unicast reports. HTTP uses port 80 with optional Basic authentication.
+After 2.2 reporting intervals of silence, hars requests a status packet.
+Enabling cloud connectivity, signal strength or uptime adds a 60-second
+HTTP refresh. Disabling polling suppresses both refreshes.
+The import report checks the model and entry data. An appliance configured
+as a light can only be identified at setup and will not load.
+
+Not yet: Gen1 UI setup, other Gen1 models and platforms, battery-powered sleeping Gen2/3/4 devices
 with outbound WebSocket wakeups, `update`/`climate`/`number`/`select`/`text`/
 `valve` platforms, BLU/BTHome gateways, zeroconf discovery, and reauth/options
 flows.
@@ -760,7 +771,7 @@ New integrations and features:
 | MQTT, what remains | Other discovery types, remaining climate controls, vacuum area cleaning, discovered device triggers, additional trigger encodings, custom CA uploads in the UI, client certificates, changing the broker's settings from the UI |
 | ESPHome, what remains | `media_player` and other entity types; Bluetooth proxy; Assist; discovery; reauth, reconfigure and options |
 | Google Cast, what remains | Options in the UI, media browsing and media sources, YouTube by video id, `cast.show_lovelace_view`, artwork through hars |
-| Shelly, what remains | Gen1 CoIoT/HTTP devices, sleeping outbound-WS devices, `update`/additional platforms, BLU gateways, zeroconf discovery, reauth/options |
+| Shelly, what remains | remaining Gen1 devices, sleeping outbound-WS devices, `update`/additional platforms, BLU gateways, zeroconf discovery, reauth/options |
 | Helpers (`input_*`, `template`) | Toggles, numbers, and template entities |
 | To-do lists (`todo`) | Shopping and to-do lists |
 | Text-to-speech | Spoken announcements |

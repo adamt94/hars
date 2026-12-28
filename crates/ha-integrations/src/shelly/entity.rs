@@ -1,6 +1,7 @@
 //! Runtime entities for one Shelly Gen2/Gen3/Gen4 RPC device, mirroring
 //! `components/shelly/{switch,light,cover,button,event,binary_sensor,sensor}.py`.
 
+pub(super) mod gen1;
 use super::DOMAIN;
 use super::register::{
     EntitySpec, RegisteredDevices, channel_name, custom_name, friendly_name, is_channel_type_light,
@@ -207,6 +208,10 @@ impl SwitchEntity {
             .get(&self.key)
             .and_then(|c| c.get("output"))
             .and_then(Value::as_bool);
+        self.write_output(hass, output, available);
+    }
+
+    fn write_output(&self, hass: &Hass, output: Option<bool>, available: bool) {
         self.present.store(output.is_some(), Ordering::Release);
         if let Some(on) = output {
             self.is_on.store(on, Ordering::Release);
