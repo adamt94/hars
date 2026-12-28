@@ -264,7 +264,9 @@ entities it has in Home Assistant 2026.6.1: `switch`, `light`, `sensor`
 (power, energy, voltage, current, signal), `binary_sensor`, `button`,
 `number` and `select`. A power strip's sockets are devices of their own.
 A device is asked every 5 seconds, a Kasa strip's sockets for their energy
-every minute.
+every minute. If a socket meter fails, the switches keep working. Home
+Assistant includes the last reading in the strip total. hars marks the
+total unavailable until all sockets report again.
 
 To add a device, open **Settings > Devices & services > Add integration**
 and choose **TP-Link Smart Home**. Type the device's address, or leave the

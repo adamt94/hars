@@ -30,7 +30,7 @@ pub(super) struct Fake {
     away: Mutex<Option<Error>>,
     asked: Mutex<Vec<String>>,
     batch_error: Mutex<Option<i64>>,
-    fail_meter: Mutex<bool>,
+    first_meter_error: Mutex<Option<Error>>,
 }
 
 impl Fake {
@@ -42,7 +42,7 @@ impl Fake {
             away: Mutex::default(),
             asked: Mutex::default(),
             batch_error: Mutex::default(),
-            fail_meter: Mutex::default(),
+            first_meter_error: Mutex::default(),
         })
     }
 
@@ -50,8 +50,11 @@ impl Fake {
         if let Some(e) = &*self.away.lock() {
             return Err(e.clone());
         }
-        if request.get("emeter").is_some() && *self.fail_meter.lock() {
-            return Err(Error::Device("meter failed".into()));
+        if request.get("emeter").is_some()
+            && request["context"]["child_ids"][0] == "8006000000005E00530200"
+            && let Some(error) = &*self.first_meter_error.lock()
+        {
+            return Err(error.clone());
         }
         Ok(self.answer(request).to_string().into_bytes())
     }
@@ -1404,22 +1407,33 @@ async fn strip_meter_failure_preserves_switches_and_recovers() {
     let fake = Fake::new(&v["replies"]);
     let hub = bench.start(&fake, "00:00:5e:00:53:02").await.unwrap();
     let before = bench.states();
-    *fake.fail_meter.lock() = true;
+    let switch = "switch.bench_strip_kettle";
+    let radio = "sensor.bench_strip_radio_current_consumption";
+    let kettle = "sensor.bench_strip_kettle_current_consumption";
+    let total = "sensor.bench_strip_current_consumption";
+    let reading = "8006000000005E00530201/emeter.get_realtime";
+    fake.replies.lock()[reading]["power_mw"] = json!(2500);
+    *fake.first_meter_error.lock() = Some(Error::Device("meter failed".into()));
     assert_eq!(hub.refresh(true).await, Refreshed::Ok);
-    for id in [
-        "switch.bench_strip_kettle",
-        "sensor.bench_strip_radio_current_consumption",
-    ] {
-        assert_eq!(bench.states()[id], before[id]);
-    }
-    for id in [
-        "sensor.bench_strip_kettle_current_consumption",
-        "sensor.bench_strip_current_consumption",
-    ] {
+    assert_eq!(bench.states()[switch], before[switch]);
+    assert_eq!(bench.state(radio).as_deref(), Some("2.5"));
+    for id in [kettle, total] {
         assert_eq!(bench.state(id).as_deref(), Some("unavailable"));
     }
-    *fake.fail_meter.lock() = false;
-    assert_eq!(hub.refresh(true).await, Refreshed::Ok);
-    assert_eq!(bench.states(), before);
+    for error in [
+        Error::Timeout("late".into()),
+        Error::Connection("lost".into()),
+    ] {
+        *fake.first_meter_error.lock() = Some(error);
+        assert_eq!(hub.refresh(true).await, Refreshed::Ok);
+        assert_eq!(bench.states()[switch], before[switch]);
+        for id in [kettle, radio, total] {
+            assert_eq!(bench.state(id).as_deref(), Some("unavailable"));
+        }
+        *fake.first_meter_error.lock() = None;
+        fake.replies.lock()[reading]["power_mw"] = json!(0);
+        assert_eq!(hub.refresh(true).await, Refreshed::Ok);
+        assert_eq!(bench.states(), before);
+    }
     hub.stop();
 }

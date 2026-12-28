@@ -311,11 +311,14 @@ impl Iot {
                         Ok(reply) => reply,
                         Err(e @ Error::Auth(_)) => return Err(e),
                         Err(e) if initial => return Err(e),
-                        Err(_) => {
-                            // The strip itself answered. Keep its switches
-                            // and the other sockets, but never sum a partial
-                            // set of readings into the strip's energy total.
+                        Err(Error::Device(_)) => {
                             self.sockets[i] = None;
+                            continue;
+                        }
+                        Err(_) => {
+                            // Don't repeat a lost connection's retries for
+                            // every socket or publish their stale readings.
+                            self.sockets[i..].fill(None);
                             break;
                         }
                     };
