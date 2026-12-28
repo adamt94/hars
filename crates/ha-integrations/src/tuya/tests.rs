@@ -1470,6 +1470,14 @@ async fn a_malformed_reply_keeps_the_devices() {
     for (path, result) in [
         ("/v1.0/m/life/users/homes".to_owned(), Value::Null),
         ("/v1.0/m/life/users/homes".to_owned(), json!([{}])),
+        (
+            "/v1.0/m/life/users/homes".to_owned(),
+            json!([{"ownerId": 42}]),
+        ),
+        (
+            "/v1.0/m/life/users/homes".to_owned(),
+            json!([{"name": "Home"}]),
+        ),
         ("/v1.0/m/life/ha/home/devices".to_owned(), Value::Null),
         ("/v1.0/m/life/ha/home/devices".to_owned(), json!({})),
         ("/v1.0/m/life/ha/home/devices".to_owned(), json!([{}])),
@@ -1483,7 +1491,11 @@ async fn a_malformed_reply_keeps_the_devices() {
         ),
         (
             format!("/v1.0/m/life/devices/{id}/status"),
-            json!({"dpStatusRelationDTOS": [{"supportLocal": true}]}),
+            json!({"productKey": "p", "dpStatusRelationDTOS": [{"supportLocal": true}]}),
+        ),
+        (
+            format!("/v1.0/m/life/devices/{id}/status"),
+            json!({"dpStatusRelationDTOS": []}),
         ),
         (format!("/v1.1/m/life/{id}/specifications"), json!({})),
         (format!("/v1.0/m/life/devices/{id}/status"), json!({})),

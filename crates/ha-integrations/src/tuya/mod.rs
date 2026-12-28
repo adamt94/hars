@@ -247,7 +247,7 @@ async fn fetch(api: &Arc<Api>) -> Result<(Vec<String>, Vec<Dev>), ApiError> {
     let homes = api.get("/v1.0/m/life/users/homes", None).await?;
     let home_ids = list(&homes["result"], "homes")?
         .iter()
-        .map(|h| id_of(h, "ownerId"))
+        .map(|h| need(h, "name").and_then(|_| id_of(h, "ownerId")))
         .collect::<Result<Vec<String>, _>>()?;
     let mut devices: Vec<Dev> = Vec::new();
     for home in &home_ids {
@@ -291,6 +291,7 @@ async fn fetch(api: &Arc<Api>) -> Result<(Vec<String>, Vec<Dev>), ApiError> {
             let rel = api
                 .get(&format!("/v1.0/m/life/devices/{}/status", d.id), None)
                 .await?;
+            need(&rel["result"], "productKey")?;
             let relations = list(&rel["result"]["dpStatusRelationDTOS"], "data points")?;
             d.support_local = true;
             for x in relations {

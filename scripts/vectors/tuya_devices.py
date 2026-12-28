@@ -171,8 +171,9 @@ def pushes(cloud):
                 elif kind == "Bitmap":
                     value = 5
                 elif kind in ("Raw", "String"):
-                    # Base64 of eight letters: a message, or a meter's phase.
-                    value = "aGkgdGhlcmU=" if right else "no base64"
+                    # Base64 of eight letters, with a line end that Python
+                    # passes over: a message, or a meter's phase.
+                    value = "aGkgdGhl\ncmU=\n" if right else "no base64"
                 elif kind == "Json" and right:
                     value = json.dumps({"h": 100, "s": 500, "v": 400, "electricCurrent": 1.5,
                                         "power": 0.25, "voltage": 231.2})
@@ -374,7 +375,7 @@ def conversions():
     from tuya_sharing.strategy import strategy
 
     colours = (None, "00ff000078ffff", "ff00000168ffff", "1e90ff0168ffff", "8080800168ffff", "0000000168ffff",
-               "0a141e00f07b2d", "00000001680364", "00ff00", "", "no colour at all", 5)
+               "0a141e00f07b2d", "0000000078ff", "00000001680364", "00ff00", "", "no colour at all", 5)
     cases = {
         "default": (("Boolean", "{}", {}, (None, "", True, "on")),
                     ("Integer", '{"min": 3, "max": 9}', {}, (None, "", 0, 7)),
@@ -385,7 +386,7 @@ def conversions():
         "dj_v1_hsv_alg": (("String", "{}", {}, colours),),
         "voice_atm_color": (("String", "{}", {}, colours),),
         "dj_v2_color_alg": (("Json", "{}", {}, (None, "", "003c03e80190", "003c", "zz")),),
-        "db_v1_params": (("Raw", "{}", {}, (None, "CPwAA+gAAGQ=", "CPw=", "no base64")),),
+        "db_v1_params": (("Raw", "{}", {}, (None, "CPwAA+gAAGQ=", "CPwAA+gA\nAGQ=\n", "CPw=", "no base64")),),
         "hb_range_v1": (("Integer", "{}", {}, (None, 0, 25, 26, 140, 255, 300)),),
         "hb_range_v2": (("Integer", "{}", {}, (None, 0, 1, 140, 255, 300)),),
     }

@@ -476,6 +476,20 @@
    "valueDesc": "{}",
    "valueType": "String"
   },
+  "value": "0000000078ff"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "dj_v1_hsv_alg",
+   "valueDesc": "{}",
+   "valueType": "String"
+  },
   "result": "{\"h\": 360.0, \"s\": 3.1, \"v\": 100.0}",
   "value": "00000001680364"
  },
@@ -652,6 +666,20 @@
    "valueDesc": "{}",
    "valueType": "String"
   },
+  "value": "0000000078ff"
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "voice_atm_color",
+   "valueDesc": "{}",
+   "valueType": "String"
+  },
   "result": "{\"h\": 360.0, \"s\": 3.0, \"v\": 100.0}",
   "value": "00000001680364"
  },
@@ -814,6 +842,21 @@
   },
   "result": "{\"voltage\": 230.0, \"electricCurrent\": 1.0, \"power\": 0.1}",
   "value": "CPwAA+gAAGQ="
+ },
+ {
+  "relation": {
+   "dpId": 1,
+   "enumMappingMap": {},
+   "pid": "p",
+   "statusCode": "code",
+   "statusFormat": "{\"code\": \"$\"}",
+   "supportLocal": true,
+   "valueConvert": "db_v1_params",
+   "valueDesc": "{}",
+   "valueType": "Raw"
+  },
+  "result": "{\"voltage\": 230.0, \"electricCurrent\": 1.0, \"power\": 0.1}",
+  "value": "CPwAA+gA\nAGQ=\n"
  },
  {
   "relation": {

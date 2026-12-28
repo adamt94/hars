@@ -651,13 +651,7 @@ impl Local {
                 json!(json!({"h": h, "s": s, "v": v}).to_string())
             }
             Convert::Phase => {
-                use base64::Engine;
-                // Python's `b64decode` passes over what is not base64.
-                let mut text = value.as_str()?.to_owned();
-                text.retain(|c| c.is_ascii_alphanumeric() || "+/=".contains(c));
-                let raw = base64::engine::general_purpose::STANDARD
-                    .decode(text)
-                    .ok()?;
+                let raw = unbase64(value)?;
                 let part = |at: usize, n: usize| {
                     let bytes = raw.iter().skip(at).take(n);
                     bytes.fold(0u32, |all, b| all << 8 | u32::from(*b)) as f64
@@ -674,6 +668,15 @@ impl Local {
             }
         })
     }
+}
+
+/// Python's `b64decode`, which passes over what is not base64, such as the
+/// line ends in a long text.
+pub(super) fn unbase64(v: &Value) -> Option<Vec<u8>> {
+    use base64::Engine;
+    let mut text = v.as_str()?.to_owned();
+    text.retain(|c| c.is_ascii_alphanumeric() || "+/=".contains(c));
+    base64::engine::general_purpose::STANDARD.decode(text).ok()
 }
 
 fn hex(s: &str) -> Option<u32> {
@@ -717,6 +720,7 @@ fn color_v1(s: &str, places: usize) -> Option<(f64, f64, f64)> {
         ));
     }
     let level = |v: f64| round(round(v / 255.0, places) * 255.0, 1);
-    let value = part(12, s.len())?;
+    // `int("", 16)` raises.
+    let value = part(12, s.len()).filter(|_| s.len() > 12)?;
     Some((part(6, 10)?, level(part(10, 12)?), level(value)))
 }

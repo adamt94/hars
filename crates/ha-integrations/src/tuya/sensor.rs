@@ -2,22 +2,15 @@
 //! numbers and events (`sensor.py`, `binary_sensor.py`, `number.py`,
 //! `event.py`, and what `tuya_device_handlers` reads for them).
 
-use super::model::{Boolean, Dev, Enum, Integer, Kind, Status, truth, whole};
+use super::model::{Boolean, Dev, Enum, Integer, Kind, Status, truth, unbase64, whole};
 use super::table::{self, Row};
 use crate::climate::Temp;
 use crate::sensor::units::{self, Units, unambiguous};
-use base64::Engine;
 use ha_core::{Attributes, Hass};
 use ha_registry::Entity;
 use parking_lot::Mutex;
 use serde_json::{Map, Value, json};
 use smol_str::SmolStr;
-
-fn base64(v: &Value) -> Option<Vec<u8>> {
-    base64::engine::general_purpose::STANDARD
-        .decode(v.as_str()?)
-        .ok()
-}
 
 /// `get_device_temp_unit_convert`: the unit the device is set to.
 pub(super) fn temp_unit_convert(s: &Status) -> Option<&'static str> {
@@ -288,7 +281,7 @@ impl Sensor {
                 let from = e.read(s)?;
                 Temp::Float(WIND.iter().position(|w| *w == from)? as f64 * 22.5)
             }
-            Read::Raw(code, phase) => phase.of(&base64(s.get(code)?)?)?,
+            Read::Raw(code, phase) => phase.of(&unbase64(s.get(code)?)?)?,
             Read::Json(code, phase) => {
                 let v: Value = serde_json::from_str(s.get(code)?.as_str()?).ok()?;
                 let v = v.get(phase.key())?;
@@ -522,7 +515,7 @@ impl Event {
         if let Some(named) = &self.named {
             return Some((named.read(s)?.to_owned(), None));
         }
-        let message = String::from_utf8(base64(s.get(self.code)?)?).ok()?;
+        let message = String::from_utf8(unbase64(s.get(self.code)?)?).ok()?;
         let mut a = Map::new();
         a.insert("message".into(), json!(message));
         Some(("triggered".into(), Some(a)))
