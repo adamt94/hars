@@ -140,11 +140,25 @@ the connection and removes its entities without a restart.
   `heat` and the high one in `cool`, and is refused in other modes, as Home
   Assistant does.
 
+- **Actions a device defines** (`api: actions:` in its YAML) are
+  `esphome.<node>_<action>` in Developer tools, automations and scripts, with
+  a form field per argument and the device's answer where it gives one. They
+  follow the device's list each time it connects.
+- **Actions and events a device asks for:** `homeassistant.action`,
+  `homeassistant.event` and `homeassistant.tag_scanned`, with templates and
+  answers. Events always work. Actions run only for an entry whose
+  `allow_service_calls` option is on, because a device with it can control
+  your whole home. It is off for a device you add, and an imported entry keeps
+  its setting. hars has no screen for the option yet: a refused action is in
+  the log.
+- **States a device follows** (`platform: homeassistant` sensors) are sent
+  when it connects and when they change.
+
 Not yet: `media_player`, `valve`, `update`, `text`,
 `date`/`time`/`datetime`, `alarm_control_panel`, and `camera` entities;
-ESPHome user-defined actions/services and Home Assistant event calls;
 Bluetooth proxy and Assist voice satellite; zeroconf/DHCP discovery; reauth,
-reconfigure, and options flows.
+reconfigure, and options flows. If a device's key or password changes, delete
+its entry and add it again.
 
 ### Philips Hue
 
@@ -744,7 +758,7 @@ New integrations and features:
 | Planned | What it brings |
 |---|---|
 | MQTT, what remains | Other discovery types, remaining climate controls, vacuum area cleaning, discovered device triggers, additional trigger encodings, custom CA uploads in the UI, client certificates, changing the broker's settings from the UI |
-| ESPHome, what remains | `media_player` and other entity types; user-defined services/events; Bluetooth proxy; Assist; reauth/reconfigure |
+| ESPHome, what remains | `media_player` and other entity types; Bluetooth proxy; Assist; discovery; reauth, reconfigure and options |
 | Google Cast, what remains | Options in the UI, media browsing and media sources, YouTube by video id, `cast.show_lovelace_view`, artwork through hars |
 | Shelly, what remains | Gen1 CoIoT/HTTP devices, sleeping outbound-WS devices, `update`/additional platforms, BLU gateways, zeroconf discovery, reauth/options |
 | Helpers (`input_*`, `template`) | Toggles, numbers, and template entities |

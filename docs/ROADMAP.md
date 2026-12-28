@@ -977,12 +977,14 @@ integration items below for users.
   config flow (host/port, Noise PSK, API password), sub-devices and areas,
   and the core entity platforms (`sensor`, `text_sensor`, `binary_sensor`,
   `switch`, `button`, `number`, `select`, `light`, `cover`, `fan`, `lock`, `event`,
-  `climate`)
+  `climate`), the actions a node defines, and the actions, events and states
+  a node asks for,
   are done (`crates/ha-integrations/src/esphome/`); left: the remaining
   entity platforms (`media_player`, `valve`, `update`,
   `alarm_control_panel`, `camera`, `date`/`time`/`datetime`, `text`),
-  user-defined ESPHome services and events, Bluetooth proxy, Assist voice
-  satellite, zeroconf/DHCP discovery, and reauth/reconfigure/options flows
+  Bluetooth proxy, Assist voice satellite, zeroconf/DHCP discovery, and
+  reauth/reconfigure/options flows (the options flow turns on
+  `allow_service_calls`)
 - Shelly ([#96](https://github.com/adamt94/hars/issues/96)):
   Gen2/Gen3/Gen4 local HTTP (`/shelly`) + WebSocket JSON-RPC (`/rpc`,
   optional SHA-256 Digest auth) client, user/credentials config flow,

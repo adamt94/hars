@@ -414,7 +414,7 @@ async fn reload_is_for_admins() {
 #[test]
 fn raw_configs_compare_as_python_dicts() {
     let eq = |a: &str, b: &str| {
-        py_eq(
+        ha_core::py::eq_json(
             &serde_json::from_str(a).unwrap(),
             &serde_json::from_str(b).unwrap(),
         )

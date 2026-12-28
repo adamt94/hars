@@ -3,6 +3,7 @@
 //! `vectors/config_flow.json`), plus simulated-clock keepalive, reconnect,
 //! Noise handshake/error, and unload cleanup tests.
 
+mod actions;
 mod climate;
 
 use super::client::{
@@ -171,6 +172,9 @@ type Packet = (u32, Vec<u8>);
 type CommandLog = Arc<Mutex<Vec<Packet>>>;
 type PushSlot = Arc<Mutex<Option<mpsc::UnboundedSender<Packet>>>>;
 
+/// Another list of entities and actions, and the states with it.
+type Relisted = (Vec<Packet>, Vec<Packet>);
+
 #[derive(Clone)]
 struct FakeNode {
     device_info_pb: Vec<u8>,
@@ -183,6 +187,12 @@ struct FakeNode {
     noise_psk: Option<[u8; 32]>,
     password: String,
     commands: CommandLog,
+    /// Subscriptions, and what goes to and fro about actions and states.
+    sent: CommandLog,
+    /// `ExecuteServiceResponse` by action key, without its call id.
+    replies: Arc<Mutex<HashMap<u32, Vec<u8>>>>,
+    /// Another list of entities and states from the next connection on.
+    relisted: Arc<Mutex<Option<Relisted>>>,
     reject: Arc<AtomicBool>,
     push_tx: PushSlot,
     drop_txs: Arc<Mutex<Vec<tokio::sync::oneshot::Sender<()>>>>,
@@ -227,7 +237,10 @@ impl FakeNode {
         }
     }
 
-    async fn serve(self, mut io: DuplexStream) {
+    async fn serve(mut self, mut io: DuplexStream) {
+        if let Some((entities, states)) = self.relisted.lock().clone() {
+            (self.entities, self.initial_states) = (entities, states);
+        }
         self.connects.fetch_add(1, Ordering::AcqRel);
         let mut ciphers: Option<(TestCipher, TestCipher)> = None;
 
@@ -298,7 +311,8 @@ impl FakeNode {
                         break;
                     }
                 }
-                res = read_srv_packet(&mut io, &mut ciphers) => {
+                // Not cancel-safe, so never paused inside a frame that is there.
+                res = tokio::task::unconstrained(read_srv_packet(&mut io, &mut ciphers)) => {
                     let Ok((mid, payload)) = res else { break };
                     match mid {
                         msg::HELLO_REQUEST => {
@@ -360,6 +374,31 @@ impl FakeNode {
                                 }
                             }
                             self.subscribed.notify_waiters();
+                        }
+                        msg::SUBSCRIBE_HOMEASSISTANT_SERVICES_REQUEST
+                        | msg::SUBSCRIBE_HOME_ASSISTANT_STATES_REQUEST
+                        | msg::HOME_ASSISTANT_STATE_RESPONSE
+                        | msg::HOMEASSISTANT_ACTION_RESPONSE => {
+                            self.sent.lock().push((mid, payload));
+                        }
+                        msg::EXECUTE_SERVICE_REQUEST => {
+                            let mut d = proto::Decoder::new(&payload);
+                            let (mut key, mut call_id) = (0, 0);
+                            while let Ok(Some((f, w))) = d.next_tag() {
+                                match (f, w) {
+                                    (1, 5) => key = d.read_fixed32().unwrap(),
+                                    (3, 0) => call_id = d.read_u32().unwrap(),
+                                    _ => d.skip(w).unwrap(),
+                                }
+                            }
+                            self.sent.lock().push((mid, payload));
+                            let reply = self.replies.lock().get(&key).cloned();
+                            if let Some(mut reply) = reply {
+                                Encoder::new(&mut reply).u32_field(1, call_id);
+                                if write_srv_packet(&mut io, &mut ciphers, msg::EXECUTE_SERVICE_RESPONSE, &reply).await.is_err() {
+                                    break;
+                                }
+                            }
                         }
                         msg::SWITCH_COMMAND_REQUEST
                         | msg::BUTTON_COMMAND_REQUEST
@@ -1061,6 +1100,9 @@ fn plaintext_node() -> FakeNode {
         noise_psk: None,
         password: String::new(),
         commands: Arc::default(),
+        sent: Arc::default(),
+        replies: Arc::default(),
+        relisted: Arc::default(),
         reject: Arc::default(),
         push_tx: Arc::default(),
         drop_txs: Arc::default(),
@@ -1216,6 +1258,9 @@ fn encrypted_node() -> FakeNode {
         noise_psk: Some(noise::decode_psk(TEST_PSK).unwrap()),
         password: String::new(),
         commands: Arc::default(),
+        sent: Arc::default(),
+        replies: Arc::default(),
+        relisted: Arc::default(),
         reject: Arc::default(),
         push_tx: Arc::default(),
         drop_txs: Arc::default(),
@@ -1615,6 +1660,13 @@ async fn noise_encrypted_device_matches_ha_vectors() {
     let _ = task.await;
 }
 
+fn listing(entities: Vec<proto::EntityInfo>) -> super::client::Listing {
+    super::client::Listing {
+        entities,
+        services: Vec::new(),
+    }
+}
+
 fn minimal_node(
     name: &str,
     friendly: &str,
@@ -1643,6 +1695,9 @@ fn minimal_node(
         noise_psk: psk,
         password: password.to_owned(),
         commands: Arc::default(),
+        sent: Arc::default(),
+        replies: Arc::default(),
+        relisted: Arc::default(),
         reject: Arc::default(),
         push_tx: Arc::default(),
         drop_txs: Arc::default(),
@@ -2342,6 +2397,9 @@ async fn light_nan_mired_bounds_do_not_panic() {
         noise_psk: None,
         password: String::new(),
         commands: Arc::default(),
+        sent: Arc::default(),
+        replies: Arc::default(),
+        relisted: Arc::default(),
         reject: Arc::default(),
         push_tx: Arc::default(),
         drop_txs: Arc::default(),
@@ -2912,6 +2970,9 @@ async fn fix_f32_number_bounds_and_text_sensor_timestamp_and_stale_removal() {
         noise_psk: None,
         password: String::new(),
         commands: Arc::default(),
+        sent: Arc::default(),
+        replies: Arc::default(),
+        relisted: Arc::default(),
         reject: Arc::default(),
         push_tx: Arc::default(),
         drop_txs: Arc::default(),
@@ -3172,6 +3233,9 @@ async fn subdevice_move_preserves_entity_id_and_migrates_unique_id() {
         noise_psk: None,
         password: String::new(),
         commands: Arc::default(),
+        sent: Arc::default(),
+        replies: Arc::default(),
+        relisted: Arc::default(),
         reject: Arc::default(),
         push_tx: Arc::default(),
         drop_txs: Arc::default(),
@@ -3304,6 +3368,9 @@ async fn overlapping_keys_across_subdevices_stay_independent() {
         noise_psk: None,
         password: String::new(),
         commands: Arc::default(),
+        sent: Arc::default(),
+        replies: Arc::default(),
+        relisted: Arc::default(),
         reject: Arc::default(),
         push_tx: Arc::default(),
         drop_txs: Arc::default(),
@@ -3540,12 +3607,7 @@ async fn cover_fan_lock_legacy_versions_validation_and_stale_cleanup() {
         ..Default::default()
     };
 
-    let mut nodes = NodeEntities::new(
-        components.clone(),
-        "esp-legacy".into(),
-        "Legacy Node".into(),
-        false,
-    );
+    let mut nodes = NodeEntities::new(components.clone(), "esp-legacy".into(), false);
     let (tx, mut rx) = mpsc::channel::<Command>(16);
 
     // Connect with legacy API version 1.0:
@@ -3557,7 +3619,7 @@ async fn cover_fan_lock_legacy_versions_validation_and_stale_cleanup() {
         "127.0.0.1",
         (1, 0),
         &dev,
-        vec![
+        listing(vec![
             proto::EntityInfo::Cover(proto::CoverInfo {
                 object_id: "old_shade".into(),
                 key: 1,
@@ -3585,7 +3647,7 @@ async fn cover_fan_lock_legacy_versions_validation_and_stale_cleanup() {
                 code_format: r"^\d{4}$".into(),
                 ..Default::default()
             }),
-        ],
+        ]),
         tx,
     );
 
@@ -3787,7 +3849,7 @@ async fn cover_fan_lock_legacy_versions_validation_and_stale_cleanup() {
 
     // Reconnect with empty entity list removes stale cover, fan, and lock from registry & state machine
     let (tx2, _rx2) = mpsc::channel::<Command>(16);
-    nodes.on_connect("127.0.0.1", (1, 10), &dev, vec![], tx2);
+    nodes.on_connect("127.0.0.1", (1, 10), &dev, listing(vec![]), tx2);
     assert!(registry.snapshot().entities.is_empty());
     for eid in [
         "cover.legacy_node_old_shade",
@@ -3811,8 +3873,7 @@ async fn event_reconnect_recovers_the_last_press_without_triggering_another() {
     );
     let registry = Registry::in_memory(&hass, Registries::default());
     let components = Components::new(&hass, registry.clone(), Profiles::default());
-    let mut entities =
-        super::entity::NodeEntities::new(components, "entry".into(), "Node".into(), false);
+    let mut entities = super::entity::NodeEntities::new(components, "entry".into(), false);
     let fixture = plaintext_node();
     let device = proto::DeviceInfoResponse::decode(&fixture.device_info_pb).unwrap();
     let (mid, data) = fixture
@@ -3826,7 +3887,7 @@ async fn event_reconnect_recovers_the_last_press_without_triggering_another() {
         "127.0.0.1",
         (1, 10),
         &device,
-        vec![info.clone()],
+        listing(vec![info.clone()]),
         tx.clone(),
     );
     let id = ha_core::EntityId::parse("event.study_desk_sub_keypad").unwrap();
@@ -3842,7 +3903,13 @@ async fn event_reconnect_recovers_the_last_press_without_triggering_another() {
     assert_eq!(last.state.as_str(), v["event"]["state"]);
     entities.on_disconnect(false);
     tokio::time::advance(std::time::Duration::from_secs(5)).await;
-    entities.on_connect("127.0.0.1", (1, 10), &device, vec![info], tx.clone());
+    entities.on_connect(
+        "127.0.0.1",
+        (1, 10),
+        &device,
+        listing(vec![info]),
+        tx.clone(),
+    );
     entities.on_state(report("invalid"));
     let back = hass.states().get(&id).unwrap();
     assert_eq!(back.state, last.state);
@@ -3850,7 +3917,7 @@ async fn event_reconnect_recovers_the_last_press_without_triggering_another() {
         json!(back.attributes),
         v["after_reconnect"][id.as_str()]["attributes"]
     );
-    entities.on_connect("127.0.0.1", (1, 10), &device, vec![], tx);
+    entities.on_connect("127.0.0.1", (1, 10), &device, listing(vec![]), tx);
     assert!(hass.states().get(&id).is_none());
     assert!(registry.snapshot().entities.is_empty());
     assert!(hass.restore().extra_data_now(id.as_str()).is_none());

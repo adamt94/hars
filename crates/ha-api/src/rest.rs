@@ -168,7 +168,10 @@ async fn list_services(State(hass): State<Hass>) -> Json<Value> {
         .map(|(domain, services)| {
             let services: serde_json::Map<String, Value> = services
                 .into_iter()
-                .map(|(name, supports)| (name.to_string(), service_description(supports)))
+                .map(|(name, supports)| {
+                    let description = service_description(&hass, &domain, &name, supports);
+                    (name.to_string(), description)
+                })
                 .collect();
             json!({ "domain": domain, "services": services })
         })
@@ -176,15 +179,21 @@ async fn list_services(State(hass): State<Hass>) -> Json<Value> {
     Json(Value::Array(domains))
 }
 
-/// A service's description. `services.yaml` isn't loaded yet, so it is
-/// `{"fields": {}}` plus `response` metadata, as HA reports for a service
-/// without a description.
-pub(crate) fn service_description(supports: SupportsResponse) -> Value {
-    match supports {
-        SupportsResponse::None => json!({ "fields": {} }),
-        SupportsResponse::Optional => json!({ "fields": {}, "response": { "optional": true } }),
-        SupportsResponse::Only => json!({ "fields": {}, "response": { "optional": false } }),
+/// A service's description plus `response` metadata. `services.yaml` isn't
+/// loaded yet, so a service that wasn't registered with a description has
+/// `{"fields": {}}`, as HA reports for one without.
+pub(crate) fn service_description(
+    hass: &Hass,
+    domain: &str,
+    service: &str,
+    supports: SupportsResponse,
+) -> Value {
+    let described = hass.services().description(domain, service);
+    let mut out = described.unwrap_or_else(|| json!({ "fields": {} }));
+    if supports != SupportsResponse::None {
+        out["response"] = json!({ "optional": supports == SupportsResponse::Optional });
     }
+    out
 }
 
 fn message(status: StatusCode, message: impl std::fmt::Display) -> Response {
@@ -511,6 +520,47 @@ mod tests {
                 "{uri}"
             );
         }
+    }
+
+    #[tokio::test]
+    async fn a_described_service_is_listed_with_its_description() {
+        let hass = Hass::new();
+        hass.services().register_described(
+            "demo",
+            "Told",
+            Schema::new().required("level".to_owned(), Kind::Items(Box::new(Kind::Boolean))),
+            SupportsResponse::Optional,
+            || json!({ "name": "", "description": "Tells", "fields": { "level": {} } }),
+            |_| async { Ok(None) },
+        );
+        hass.services()
+            .register("demo", "untold", SupportsResponse::None, |_| async {
+                Ok(None)
+            });
+        let (_, body) = send(&hass, "GET", "/api/services", "").await;
+        assert_eq!(
+            body[0]["services"],
+            json!({
+                "told": {
+                    "name": "",
+                    "description": "Tells",
+                    "fields": { "level": {} },
+                    "response": { "optional": true },
+                },
+                "untold": { "fields": {} },
+            })
+        );
+        // `[validator]` wants a list, unlike `cv.ensure_list`.
+        let (status, body) = send(
+            &hass,
+            "POST",
+            "/api/services/demo/told",
+            r#"{"level": true}"#,
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        let why = body["message"].as_str().unwrap();
+        assert!(why.contains("expected a list for dictionary value @ data['level']"));
     }
 
     #[tokio::test]

@@ -1,0 +1,2250 @@
+{
+ "actions": {
+  "device_info": "120b67617264656e2d6e6f64651a1141413a42423a43433a44443a45453a32312208323032362e352e306a0b47617264656e204e6f6465",
+  "services": [
+   [
+    41,
+    "0a0a65766572795f74797065151f0000001a060a04666c61671a090a05636f756e7410011a090a05726174696f10021a080a047465787410031a090a05666c61677310041a0a0a06636f756e747310051a0a0a06726174696f7310061a090a0574657874731007"
+   ],
+   [
+    41,
+    "0a076e6f5f617267731520000000"
+   ],
+   [
+    41,
+    "0a086f7074696f6e616c15210000001a080a047a6f6e6510012001"
+   ],
+   [
+    41,
+    "0a046f6e6c7915220000002002"
+   ],
+   [
+    41,
+    "0a0673746174757315230000002064"
+   ],
+   [
+    41,
+    "0a0f756e6b6e6f776e5f737570706f727415240000002007"
+   ],
+   [
+    41,
+    "0a0c756e6b6e6f776e5f7479706515250000001a070a036f64641009"
+   ],
+   [
+    41,
+    "0a094d697865644361736515260000001a080a045a6f6e651003"
+   ],
+   [
+    41,
+    "0a077265667573656415270000002064"
+   ],
+   [
+    41,
+    "0a086261645f6a736f6e15280000002002"
+   ],
+   [
+    41,
+    "0a0d6e6f745f616e5f6f626a65637415290000002002"
+   ],
+   [
+    41,
+    "0a0673696c656e74152a0000002064"
+   ],
+   [
+    41,
+    "0a0b656d7074795f7265706c79152b0000002002"
+   ]
+  ],
+  "replies": {
+   "33": "1001221d7b226c6974726573223a20342e352c20226f70656e223a20747275657d",
+   "34": "100122217b227a6f6e6573223a205b312c20325d2c20226e616d65223a202242656574227d",
+   "35": "1001220e7b2269676e6f726564223a20317d",
+   "36": "1001",
+   "39": "1a0e56616c766520697320737475636b",
+   "40": "100122057b6e6f7065",
+   "41": "100122035b315d",
+   "43": "1001"
+  },
+  "descriptions": {
+   "garden_node_every_type": {
+    "name": "",
+    "description": "Performs the action every_type of the node garden-node",
+    "fields": {
+     "flag": {
+      "name": "flag",
+      "required": true,
+      "description": null,
+      "example": "False",
+      "selector": {
+       "boolean": null
+      }
+     },
+     "count": {
+      "name": "count",
+      "required": true,
+      "description": null,
+      "example": "42",
+      "selector": {
+       "number": {
+        "mode": "box"
+       }
+      }
+     },
+     "ratio": {
+      "name": "ratio",
+      "required": true,
+      "description": null,
+      "example": "12.3",
+      "selector": {
+       "number": {
+        "mode": "box",
+        "step": 0.001
+       }
+      }
+     },
+     "text": {
+      "name": "text",
+      "required": true,
+      "description": null,
+      "example": "Example text",
+      "selector": {
+       "text": null
+      }
+     },
+     "flags": {
+      "name": "flags",
+      "required": true,
+      "description": "A list of boolean values.",
+      "example": "[True, False]",
+      "selector": {
+       "object": {}
+      }
+     },
+     "counts": {
+      "name": "counts",
+      "required": true,
+      "description": "A list of integer values.",
+      "example": "[42, 34]",
+      "selector": {
+       "object": {}
+      }
+     },
+     "ratios": {
+      "name": "ratios",
+      "required": true,
+      "description": "A list of floating point numbers.",
+      "example": "[ 12.3, 34.5 ]",
+      "selector": {
+       "object": {}
+      }
+     },
+     "texts": {
+      "name": "texts",
+      "required": true,
+      "description": "A list of strings.",
+      "example": "['Example text', 'Another example']",
+      "selector": {
+       "object": {}
+      }
+     }
+    }
+   },
+   "garden_node_no_args": {
+    "name": "",
+    "description": "Performs the action no_args of the node garden-node",
+    "fields": {}
+   },
+   "garden_node_optional": {
+    "name": "",
+    "description": "Performs the action optional of the node garden-node",
+    "fields": {
+     "zone": {
+      "name": "zone",
+      "required": true,
+      "description": null,
+      "example": "42",
+      "selector": {
+       "number": {
+        "mode": "box"
+       }
+      }
+     }
+    },
+    "response": {
+     "optional": true
+    }
+   },
+   "garden_node_only": {
+    "name": "",
+    "description": "Performs the action only of the node garden-node",
+    "fields": {},
+    "response": {
+     "optional": false
+    }
+   },
+   "garden_node_status": {
+    "name": "",
+    "description": "Performs the action status of the node garden-node",
+    "fields": {}
+   },
+   "garden_node_unknown_support": {
+    "name": "",
+    "description": "Performs the action unknown_support of the node garden-node",
+    "fields": {}
+   },
+   "garden_node_mixedcase": {
+    "name": "",
+    "description": "Performs the action MixedCase of the node garden-node",
+    "fields": {
+     "Zone": {
+      "name": "Zone",
+      "required": true,
+      "description": null,
+      "example": "Example text",
+      "selector": {
+       "text": null
+      }
+     }
+    }
+   },
+   "garden_node_refused": {
+    "name": "",
+    "description": "Performs the action refused of the node garden-node",
+    "fields": {}
+   },
+   "garden_node_bad_json": {
+    "name": "",
+    "description": "Performs the action bad_json of the node garden-node",
+    "fields": {},
+    "response": {
+     "optional": false
+    }
+   },
+   "garden_node_not_an_object": {
+    "name": "",
+    "description": "Performs the action not_an_object of the node garden-node",
+    "fields": {},
+    "response": {
+     "optional": false
+    }
+   },
+   "garden_node_silent": {
+    "name": "",
+    "description": "Performs the action silent of the node garden-node",
+    "fields": {}
+   },
+   "garden_node_empty_reply": {
+    "name": "",
+    "description": "Performs the action empty_reply of the node garden-node",
+    "fields": {},
+    "response": {
+     "optional": false
+    }
+   }
+  },
+  "calls": [
+   {
+    "service": "garden_node_every_type",
+    "data": {
+     "flag": true,
+     "count": 7,
+     "ratio": 1.5,
+     "text": "hé",
+     "flags": [
+      true,
+      false
+     ],
+     "counts": [
+      1,
+      -2,
+      0
+     ],
+     "ratios": [
+      0.0,
+      2.5
+     ],
+     "texts": [
+      "a",
+      ""
+     ]
+    },
+    "return_response": false,
+    "response": null,
+    "sent": [
+     "0d1f000000120208011202280e12051d0000c03f1205220368c3a91204300130001206380238033800120a4500000000450000204012054a01614a00"
+    ]
+   },
+   {
+    "service": "garden_node_every_type",
+    "data": {
+     "flag": "off",
+     "count": "0",
+     "ratio": "2",
+     "text": 5,
+     "flags": [],
+     "counts": [],
+     "ratios": [],
+     "texts": []
+    },
+    "return_response": false,
+    "response": null,
+    "sent": [
+     "0d1f0000001200120012051d0000004012032201351200120012001200"
+    ]
+   },
+   {
+    "service": "garden_node_every_type",
+    "data": {
+     "flag": true,
+     "count": -3.9,
+     "ratio": 1.5,
+     "text": true,
+     "flags": [
+      true,
+      false
+     ],
+     "counts": [
+      1,
+      -2,
+      0
+     ],
+     "ratios": [
+      0.0,
+      2.5
+     ],
+     "texts": [
+      "a",
+      ""
+     ]
+    },
+    "return_response": false,
+    "response": null,
+    "sent": [
+     "0d1f000000120208011202280512051d0000c03f12062204547275651204300130001206380238033800120a4500000000450000204012054a01614a00"
+    ]
+   },
+   {
+    "service": "garden_node_every_type",
+    "data": {
+     "flag": true,
+     "count": 2147483647,
+     "ratio": 1.5,
+     "text": "hé",
+     "flags": [
+      true,
+      false
+     ],
+     "counts": [
+      1,
+      -2,
+      0
+     ],
+     "ratios": [
+      0.0,
+      2.5
+     ],
+     "texts": [
+      "a",
+      ""
+     ]
+    },
+    "return_response": false,
+    "response": null,
+    "sent": [
+     "0d1f00000012020801120628feffffff0f12051d0000c03f1205220368c3a91204300130001206380238033800120a4500000000450000204012054a01614a00"
+    ]
+   },
+   {
+    "service": "garden_node_every_type",
+    "data": {
+     "flag": true,
+     "count": -2147483648,
+     "ratio": 1.5,
+     "text": "hé",
+     "flags": [
+      true,
+      false
+     ],
+     "counts": [
+      1,
+      -2,
+      0
+     ],
+     "ratios": [
+      0.0,
+      2.5
+     ],
+     "texts": [
+      "a",
+      ""
+     ]
+    },
+    "return_response": false,
+    "response": null,
+    "sent": [
+     "0d1f00000012020801120628ffffffff0f12051d0000c03f1205220368c3a91204300130001206380238033800120a4500000000450000204012054a01614a00"
+    ]
+   },
+   {
+    "service": "garden_node_every_type",
+    "data": {
+     "flag": true,
+     "count": 2147483648,
+     "ratio": 1.5,
+     "text": "hé",
+     "flags": [
+      true,
+      false
+     ],
+     "counts": [
+      1,
+      -2,
+      0
+     ],
+     "ratios": [
+      0.0,
+      2.5
+     ],
+     "texts": [
+      "a",
+      ""
+     ]
+    },
+    "return_response": false,
+    "error": {
+     "type": "ValueError",
+     "message": "Value out of range: 2147483648",
+     "translation_domain": null,
+     "translation_key": null,
+     "translation_placeholders": null
+    },
+    "sent": []
+   },
+   {
+    "service": "garden_node_every_type",
+    "data": {
+     "flag": true,
+     "count": 7,
+     "ratio": 1.5,
+     "text": "hé",
+     "flags": [
+      true,
+      false
+     ],
+     "counts": [
+      1,
+      4294967296
+     ],
+     "ratios": [
+      0.0,
+      2.5
+     ],
+     "texts": [
+      "a",
+      ""
+     ]
+    },
+    "return_response": false,
+    "error": {
+     "type": "ValueError",
+     "message": "Value out of range: 4294967296",
+     "translation_domain": null,
+     "translation_key": null,
+     "translation_placeholders": null
+    },
+    "sent": []
+   },
+   {
+    "service": "garden_node_every_type",
+    "data": {
+     "flag": true,
+     "count": 7,
+     "ratio": 1e+300,
+     "text": "hé",
+     "flags": [
+      true,
+      false
+     ],
+     "counts": [
+      1,
+      -2,
+      0
+     ],
+     "ratios": [
+      0.0,
+      2.5
+     ],
+     "texts": [
+      "a",
+      ""
+     ]
+    },
+    "return_response": false,
+    "response": null,
+    "sent": [
+     "0d1f000000120208011202280e12051d0000807f1205220368c3a91204300130001206380238033800120a4500000000450000204012054a01614a00"
+    ]
+   },
+   {
+    "service": "garden_node_every_type",
+    "data": {
+     "flag": true,
+     "count": "seven",
+     "ratio": 1.5,
+     "text": "hé",
+     "flags": [
+      true,
+      false
+     ],
+     "counts": [
+      1,
+      -2,
+      0
+     ],
+     "ratios": [
+      0.0,
+      2.5
+     ],
+     "texts": [
+      "a",
+      ""
+     ]
+    },
+    "return_response": false,
+    "error": {
+     "type": "MultipleInvalid",
+     "message": "expected int for dictionary value @ data['count']",
+     "translation_domain": null,
+     "translation_key": null,
+     "translation_placeholders": null
+    },
+    "sent": []
+   },
+   {
+    "service": "garden_node_every_type",
+    "data": {
+     "flag": "maybe",
+     "count": 7,
+     "ratio": 1.5,
+     "text": "hé",
+     "flags": [
+      true,
+      false
+     ],
+     "counts": [
+      1,
+      -2,
+      0
+     ],
+     "ratios": [
+      0.0,
+      2.5
+     ],
+     "texts": [
+      "a",
+      ""
+     ]
+    },
+    "return_response": false,
+    "error": {
+     "type": "MultipleInvalid",
+     "message": "invalid boolean value maybe for dictionary value @ data['flag']",
+     "translation_domain": null,
+     "translation_key": null,
+     "translation_placeholders": null
+    },
+    "sent": []
+   },
+   {
+    "service": "garden_node_every_type",
+    "data": {
+     "flag": true,
+     "count": 7,
+     "ratio": null,
+     "text": "hé",
+     "flags": [
+      true,
+      false
+     ],
+     "counts": [
+      1,
+      -2,
+      0
+     ],
+     "ratios": [
+      0.0,
+      2.5
+     ],
+     "texts": [
+      "a",
+      ""
+     ]
+    },
+    "return_response": false,
+    "error": {
+     "type": "MultipleInvalid",
+     "message": "expected float for dictionary value @ data['ratio']",
+     "translation_domain": null,
+     "translation_key": null,
+     "translation_placeholders": null
+    },
+    "sent": []
+   },
+   {
+    "service": "garden_node_every_type",
+    "data": {
+     "flag": true,
+     "count": 7,
+     "ratio": 1.5,
+     "text": [
+      "a"
+     ],
+     "flags": [
+      true,
+      false
+     ],
+     "counts": [
+      1,
+      -2,
+      0
+     ],
+     "ratios": [
+      0.0,
+      2.5
+     ],
+     "texts": [
+      "a",
+      ""
+     ]
+    },
+    "return_response": false,
+    "error": {
+     "type": "MultipleInvalid",
+     "message": "value should be a string for dictionary value @ data['text']",
+     "translation_domain": null,
+     "translation_key": null,
+     "translation_placeholders": null
+    },
+    "sent": []
+   },
+   {
+    "service": "garden_node_every_type",
+    "data": {
+     "flag": true,
+     "count": 7,
+     "ratio": 1.5,
+     "text": "hé",
+     "flags": true,
+     "counts": [
+      1,
+      -2,
+      0
+     ],
+     "ratios": [
+      0.0,
+      2.5
+     ],
+     "texts": [
+      "a",
+      ""
+     ]
+    },
+    "return_response": false,
+    "error": {
+     "type": "MultipleInvalid",
+     "message": "expected a list for dictionary value @ data['flags']",
+     "translation_domain": null,
+     "translation_key": null,
+     "translation_placeholders": null
+    },
+    "sent": []
+   },
+   {
+    "service": "garden_node_every_type",
+    "data": {
+     "flag": true,
+     "count": 7,
+     "ratio": 1.5,
+     "text": "hé",
+     "flags": [
+      true,
+      false
+     ],
+     "counts": [
+      1,
+      "x"
+     ],
+     "ratios": [
+      0.0,
+      2.5
+     ],
+     "texts": [
+      "a",
+      ""
+     ]
+    },
+    "return_response": false,
+    "error": {
+     "type": "MultipleInvalid",
+     "message": "expected int @ data['counts'][1]",
+     "translation_domain": null,
+     "translation_key": null,
+     "translation_placeholders": null
+    },
+    "sent": []
+   },
+   {
+    "service": "garden_node_every_type",
+    "data": {
+     "flag": true,
+     "count": 7,
+     "ratio": 1.5,
+     "text": "hé",
+     "flags": [
+      true,
+      false
+     ],
+     "counts": [
+      1,
+      -2,
+      0
+     ],
+     "ratios": [
+      "1.25",
+      2
+     ],
+     "texts": [
+      "a",
+      ""
+     ]
+    },
+    "return_response": false,
+    "response": null,
+    "sent": [
+     "0d1f000000120208011202280e12051d0000c03f1205220368c3a91204300130001206380238033800120a450000a03f450000004012054a01614a00"
+    ]
+   },
+   {
+    "service": "garden_node_every_type",
+    "data": {
+     "flag": true,
+     "count": 7,
+     "ratio": 1.5,
+     "text": "hé",
+     "flags": [
+      true,
+      false
+     ],
+     "counts": [
+      1,
+      -2,
+      0
+     ],
+     "ratios": [
+      0.0,
+      2.5
+     ],
+     "texts": [
+      "a",
+      null
+     ]
+    },
+    "return_response": false,
+    "error": {
+     "type": "MultipleInvalid",
+     "message": "string value is None @ data['texts'][1]",
+     "translation_domain": null,
+     "translation_key": null,
+     "translation_placeholders": null
+    },
+    "sent": []
+   },
+   {
+    "service": "garden_node_every_type",
+    "data": {
+     "flag": true,
+     "count": 7,
+     "ratio": 1.5,
+     "text": "hé",
+     "flags": [
+      true,
+      false
+     ],
+     "counts": [
+      1,
+      -2,
+      0
+     ],
+     "ratios": [
+      0.0,
+      2.5
+     ],
+     "texts": "a"
+    },
+    "return_response": false,
+    "error": {
+     "type": "MultipleInvalid",
+     "message": "expected a list for dictionary value @ data['texts']",
+     "translation_domain": null,
+     "translation_key": null,
+     "translation_placeholders": null
+    },
+    "sent": []
+   },
+   {
+    "service": "garden_node_every_type",
+    "data": {
+     "flag": true,
+     "count": 7,
+     "ratio": 1.5,
+     "flags": [
+      true,
+      false
+     ],
+     "counts": [
+      1,
+      -2,
+      0
+     ],
+     "ratios": [
+      0.0,
+      2.5
+     ],
+     "texts": [
+      "a",
+      ""
+     ]
+    },
+    "return_response": false,
+    "error": {
+     "type": "MultipleInvalid",
+     "message": "required key not provided @ data['text']",
+     "translation_domain": null,
+     "translation_key": null,
+     "translation_placeholders": null
+    },
+    "sent": []
+   },
+   {
+    "service": "garden_node_every_type",
+    "data": {
+     "flag": true,
+     "count": 7,
+     "ratio": 1.5,
+     "text": "hé",
+     "flags": [
+      true,
+      false
+     ],
+     "counts": [
+      1,
+      -2,
+      0
+     ],
+     "ratios": [
+      0.0,
+      2.5
+     ],
+     "texts": [
+      "a",
+      ""
+     ],
+     "extra": 1
+    },
+    "return_response": false,
+    "error": {
+     "type": "MultipleInvalid",
+     "message": "extra keys not allowed @ data['extra']",
+     "translation_domain": null,
+     "translation_key": null,
+     "translation_placeholders": null
+    },
+    "sent": []
+   },
+   {
+    "service": "garden_node_every_type",
+    "data": {
+     "flag": true,
+     "count": 7,
+     "ratio": 1.5,
+     "text": "hé",
+     "flags": [
+      true,
+      false
+     ],
+     "counts": [
+      1,
+      -2,
+      0
+     ],
+     "ratios": [
+      0.0,
+      2.5
+     ],
+     "texts": [
+      "a",
+      ""
+     ]
+    },
+    "return_response": true,
+    "error": {
+     "type": "ServiceValidationError",
+     "message": "An action which does not return responses can't be called with return_response=True",
+     "translation_domain": "homeassistant",
+     "translation_key": "service_does_not_support_response",
+     "translation_placeholders": {
+      "return_response": "return_response=True"
+     }
+    },
+    "sent": []
+   },
+   {
+    "service": "garden_node_no_args",
+    "data": {},
+    "return_response": false,
+    "response": null,
+    "sent": [
+     "0d20000000"
+    ]
+   },
+   {
+    "service": "garden_node_optional",
+    "data": {
+     "zone": 2
+    },
+    "return_response": false,
+    "response": null,
+    "sent": [
+     "0d21000000120228041801"
+    ]
+   },
+   {
+    "service": "garden_node_optional",
+    "data": {
+     "zone": 2
+    },
+    "return_response": true,
+    "response": {
+     "litres": 4.5,
+     "open": true
+    },
+    "sent": [
+     "0d210000001202280418022001"
+    ]
+   },
+   {
+    "service": "garden_node_only",
+    "data": {},
+    "return_response": true,
+    "response": {
+     "zones": [
+      1,
+      2
+     ],
+     "name": "Beet"
+    },
+    "sent": [
+     "0d2200000018032001"
+    ]
+   },
+   {
+    "service": "garden_node_only",
+    "data": {},
+    "return_response": false,
+    "error": {
+     "type": "ServiceValidationError",
+     "message": "The action requires responses and must be called with return_response=True",
+     "translation_domain": "homeassistant",
+     "translation_key": "service_lacks_response_request",
+     "translation_placeholders": {
+      "return_response": "return_response=True"
+     }
+    },
+    "sent": []
+   },
+   {
+    "service": "garden_node_status",
+    "data": {},
+    "return_response": false,
+    "response": null,
+    "sent": [
+     "0d230000001804"
+    ]
+   },
+   {
+    "service": "garden_node_status",
+    "data": {},
+    "return_response": true,
+    "error": {
+     "type": "ServiceValidationError",
+     "message": "An action which does not return responses can't be called with return_response=True",
+     "translation_domain": "homeassistant",
+     "translation_key": "service_does_not_support_response",
+     "translation_placeholders": {
+      "return_response": "return_response=True"
+     }
+    },
+    "sent": []
+   },
+   {
+    "service": "garden_node_unknown_support",
+    "data": {},
+    "return_response": false,
+    "response": null,
+    "sent": [
+     "0d24000000"
+    ]
+   },
+   {
+    "service": "garden_node_unknown_type",
+    "data": {},
+    "return_response": false,
+    "error": {
+     "type": "ServiceNotFound",
+     "message": "Action esphome.garden_node_unknown_type not found",
+     "translation_domain": "homeassistant",
+     "translation_key": "service_not_found",
+     "translation_placeholders": {
+      "domain": "esphome",
+      "service": "garden_node_unknown_type"
+     }
+    },
+    "sent": []
+   },
+   {
+    "service": "garden_node_mixedcase",
+    "data": {
+     "Zone": "x"
+    },
+    "return_response": false,
+    "response": null,
+    "sent": [
+     "0d260000001203220178"
+    ]
+   },
+   {
+    "service": "garden_node_mixedcase",
+    "data": {
+     "zone": "x"
+    },
+    "return_response": false,
+    "error": {
+     "type": "MultipleInvalid",
+     "message": "extra keys not allowed @ data['zone']",
+     "translation_domain": null,
+     "translation_key": null,
+     "translation_placeholders": null
+    },
+    "sent": []
+   },
+   {
+    "service": "garden_node_refused",
+    "data": {},
+    "return_response": false,
+    "error": {
+     "type": "HomeAssistantError",
+     "message": "Failed to execute the action call refused on garden-node: Valve is stuck",
+     "translation_domain": "esphome",
+     "translation_key": "action_call_failed",
+     "translation_placeholders": {
+      "call_name": "refused",
+      "device_name": "garden-node",
+      "error": "Valve is stuck"
+     }
+    },
+    "sent": [
+     "0d270000001805"
+    ]
+   },
+   {
+    "service": "garden_node_bad_json",
+    "data": {},
+    "return_response": true,
+    "error": {
+     "type": "HomeAssistantError",
+     "message": "Failed to execute the action call bad_json on garden-node: Invalid JSON response: unexpected character: line 1 column 2 (char 1)",
+     "translation_domain": "esphome",
+     "translation_key": "action_call_failed",
+     "translation_placeholders": {
+      "call_name": "bad_json",
+      "device_name": "garden-node",
+      "error": "Invalid JSON response: unexpected character: line 1 column 2 (char 1)"
+     }
+    },
+    "sent": [
+     "0d2800000018062001"
+    ]
+   },
+   {
+    "service": "garden_node_not_an_object",
+    "data": {},
+    "return_response": true,
+    "error": {
+     "type": "HomeAssistantError",
+     "message": "Failed to execute the action call not_an_object on garden-node: Invalid JSON response: Expected JSON to be parsed as a dict got <class 'list'>",
+     "translation_domain": "esphome",
+     "translation_key": "action_call_failed",
+     "translation_placeholders": {
+      "call_name": "not_an_object",
+      "device_name": "garden-node",
+      "error": "Invalid JSON response: Expected JSON to be parsed as a dict got <class 'list'>"
+     }
+    },
+    "sent": [
+     "0d2900000018072001"
+    ]
+   },
+   {
+    "service": "garden_node_empty_reply",
+    "data": {},
+    "return_response": true,
+    "error": {
+     "type": "HomeAssistantError",
+     "message": "Failed to process the returned action response data, expected a dictionary, but got <class 'NoneType'>",
+     "translation_domain": "homeassistant",
+     "translation_key": "service_reponse_invalid",
+     "translation_placeholders": {
+      "response_data_type": "<class 'NoneType'>"
+     }
+    },
+    "sent": [
+     "0d2b00000018082001"
+    ]
+   },
+   {
+    "service": "garden_node_silent",
+    "data": {},
+    "return_response": false,
+    "error": {
+     "type": "HomeAssistantError",
+     "message": "Timeout waiting for response from action call silent on garden-node",
+     "translation_domain": "esphome",
+     "translation_key": "action_call_timeout",
+     "translation_placeholders": {
+      "call_name": "silent",
+      "device_name": "garden-node"
+     }
+    },
+    "sent": [
+     "0d2a0000001809"
+    ]
+   }
+  ],
+  "registered_offline": [
+   "garden_node_bad_json",
+   "garden_node_empty_reply",
+   "garden_node_every_type",
+   "garden_node_mixedcase",
+   "garden_node_no_args",
+   "garden_node_not_an_object",
+   "garden_node_only",
+   "garden_node_optional",
+   "garden_node_refused",
+   "garden_node_silent",
+   "garden_node_status",
+   "garden_node_unknown_support"
+  ],
+  "call_offline": [
+   {
+    "service": "garden_node_no_args",
+    "data": {},
+    "return_response": false,
+    "error": {
+     "type": "HomeAssistantError",
+     "message": "Failed to execute the action call no_args on garden-node: Not connected to garden-node @ 127.0.0.1!",
+     "translation_domain": "esphome",
+     "translation_key": "action_call_failed",
+     "translation_placeholders": {
+      "call_name": "no_args",
+      "device_name": "garden-node",
+      "error": "Not connected to garden-node @ 127.0.0.1!"
+     }
+    },
+    "sent": []
+   },
+   {
+    "service": "garden_node_status",
+    "data": {},
+    "return_response": false,
+    "error": {
+     "type": "HomeAssistantError",
+     "message": "Failed to execute the action call status on garden-node: Not connected to garden-node @ 127.0.0.1!",
+     "translation_domain": "esphome",
+     "translation_key": "action_call_failed",
+     "translation_placeholders": {
+      "call_name": "status",
+      "device_name": "garden-node",
+      "error": "Not connected to garden-node @ 127.0.0.1!"
+     }
+    },
+    "sent": []
+   }
+  ],
+  "services_later": [
+   [
+    41,
+    "0a0a65766572795f74797065151f0000001a060a04666c6167"
+   ],
+   [
+    41,
+    "0a0772656e616d65641520000000"
+   ],
+   [
+    41,
+    "0a086f7074696f6e616c15210000001a080a047a6f6e6510012001"
+   ],
+   [
+    41,
+    "0a046f6e6c7915220000002002"
+   ],
+   [
+    41,
+    "0a0673746174757315230000002064"
+   ],
+   [
+    41,
+    "0a0f756e6b6e6f776e5f737570706f727415240000002007"
+   ],
+   [
+    41,
+    "0a0c756e6b6e6f776e5f7479706515250000001a070a036f64641009"
+   ],
+   [
+    41,
+    "0a094d697865644361736515260000001a080a045a6f6e651003"
+   ],
+   [
+    41,
+    "0a077265667573656415270000002064"
+   ],
+   [
+    41,
+    "0a086261645f6a736f6e15280000002002"
+   ],
+   [
+    41,
+    "0a05616464656415320000001a080a047a6f6e651001"
+   ]
+  ],
+  "descriptions_later": {
+   "garden_node_optional": {
+    "name": "",
+    "description": "Performs the action optional of the node garden-node",
+    "fields": {
+     "zone": {
+      "name": "zone",
+      "required": true,
+      "description": null,
+      "example": "42",
+      "selector": {
+       "number": {
+        "mode": "box"
+       }
+      }
+     }
+    },
+    "response": {
+     "optional": true
+    }
+   },
+   "garden_node_only": {
+    "name": "",
+    "description": "Performs the action only of the node garden-node",
+    "fields": {},
+    "response": {
+     "optional": false
+    }
+   },
+   "garden_node_status": {
+    "name": "",
+    "description": "Performs the action status of the node garden-node",
+    "fields": {}
+   },
+   "garden_node_unknown_support": {
+    "name": "",
+    "description": "Performs the action unknown_support of the node garden-node",
+    "fields": {}
+   },
+   "garden_node_mixedcase": {
+    "name": "",
+    "description": "Performs the action MixedCase of the node garden-node",
+    "fields": {
+     "Zone": {
+      "name": "Zone",
+      "required": true,
+      "description": null,
+      "example": "Example text",
+      "selector": {
+       "text": null
+      }
+     }
+    }
+   },
+   "garden_node_refused": {
+    "name": "",
+    "description": "Performs the action refused of the node garden-node",
+    "fields": {}
+   },
+   "garden_node_bad_json": {
+    "name": "",
+    "description": "Performs the action bad_json of the node garden-node",
+    "fields": {},
+    "response": {
+     "optional": false
+    }
+   },
+   "garden_node_every_type": {
+    "name": "",
+    "description": "Performs the action every_type of the node garden-node",
+    "fields": {
+     "flag": {
+      "name": "flag",
+      "required": true,
+      "description": null,
+      "example": "False",
+      "selector": {
+       "boolean": null
+      }
+     }
+    }
+   },
+   "garden_node_renamed": {
+    "name": "",
+    "description": "Performs the action renamed of the node garden-node",
+    "fields": {}
+   },
+   "garden_node_added": {
+    "name": "",
+    "description": "Performs the action added of the node garden-node",
+    "fields": {
+     "zone": {
+      "name": "zone",
+      "required": true,
+      "description": null,
+      "example": "42",
+      "selector": {
+       "number": {
+        "mode": "box"
+       }
+      }
+     }
+    }
+   }
+  },
+  "legacy": {
+   "device_info": "12086f6c642d6e6f64651a1141413a42423a43433a44443a45453a32322206312e31352e306a084f6c64204e6f6465",
+   "services": [
+    [
+     41,
+     "0a04696e7473153d0000001a050a016e10011a060a026e731005"
+    ]
+   ],
+   "calls": [
+    {
+     "service": "old_node_ints",
+     "data": {
+      "n": -5,
+      "ns": [
+       -5,
+       6
+      ]
+     },
+     "return_response": false,
+     "response": null,
+     "sent": [
+      "0d3d000000120b10fbffffffffffffffff0112043809380c"
+     ]
+    }
+   ]
+  }
+ },
+ "calls": {
+  "device_info": "120b63616c6c65722d6e6f64651a1141413a42423a43433a44443a45453a32332208323032362e352e306a0b43616c6c6572204e6f6465",
+  "allowed": {
+   "subscribed": [
+    [
+     34,
+     ""
+    ],
+    [
+     38,
+     ""
+    ]
+   ],
+   "requests": [
+    {
+     "request": "0a0a64656d6f2e717569657412060a016112013112030a0162",
+     "events": [
+      [
+       "call_service",
+       {
+        "domain": "demo",
+        "service": "quiet",
+        "service_data": {
+         "a": "1",
+         "b": ""
+        }
+       }
+      ]
+     ],
+     "sent": []
+    },
+    {
+     "request": "0a0964656d6f2e6563686f12060a01611201313001",
+     "events": [
+      [
+       "call_service",
+       {
+        "domain": "demo",
+        "service": "echo",
+        "service_data": {
+         "a": "1"
+        }
+       }
+      ]
+     ],
+     "sent": [
+      "08011001"
+     ]
+    },
+    {
+     "request": "0a0964656d6f2e6563686f12060a016112013130023801",
+     "events": [
+      [
+       "call_service",
+       {
+        "domain": "demo",
+        "service": "echo",
+        "service_data": {
+         "a": "1"
+        }
+       }
+      ]
+     ],
+     "sent": [
+      "08021001221e7b22726573706f6e7365223a7b22676f74223a7b2261223a2231227d7d7d"
+     ]
+    },
+    {
+     "request": "0a0964656d6f2e6563686f120a0a01611205706c61696e120c0a04626f74681204646174611a0f0a04626f746812077b7b2078207d7d1a160a016e12117b7b2078207c20696e74202b2031207d7d1a110a016c120c7b7b205b782c20325d207d7d1a110a0173120c74657874207b7b2078207d7d1a260a04686f6d65121e7b7b20737461746573282773656e736f722e6f7574736964652729207d7d1a180a076d697373696e67120d7b7b206e6f7468696e67207d7d22070a01781202343130033801",
+     "events": [
+      [
+       "call_service",
+       {
+        "domain": "demo",
+        "service": "echo",
+        "service_data": {
+         "a": "plain",
+         "both": 41,
+         "n": 42,
+         "l": [
+          "41",
+          2
+         ],
+         "s": "text 41",
+         "home": 12.5,
+         "missing": ""
+        }
+       }
+      ]
+     ],
+     "sent": [
+      "0803100122677b22726573706f6e7365223a7b22676f74223a7b2261223a22706c61696e222c22626f7468223a34312c226e223a34322c226c223a5b223431222c325d2c2273223a2274657874203431222c22686f6d65223a31322e352c226d697373696e67223a22227d7d7d"
+     ]
+    },
+    {
+     "request": "0a0964656d6f2e6563686f12060a016112013730043801421e7b7b20726573706f6e73652e676f742e61207c20696e74202a2032207d7d",
+     "events": [
+      [
+       "call_service",
+       {
+        "domain": "demo",
+        "service": "echo",
+        "service_data": {
+         "a": "7"
+        }
+       }
+      ]
+     ],
+     "sent": [
+      "08041001220f7b22726573706f6e7365223a31347d"
+     ]
+    },
+    {
+     "request": "0a0964656d6f2e6563686f12060a016112013730053801420e7b7b20726573706f6e7365207d7d",
+     "events": [
+      [
+       "call_service",
+       {
+        "domain": "demo",
+        "service": "echo",
+        "service_data": {
+         "a": "7"
+        }
+       }
+      ]
+     ],
+     "sent": [
+      "08051001221e7b22726573706f6e7365223a7b22676f74223a7b2261223a2237227d7d7d"
+     ]
+    },
+    {
+     "request": "0a0964656d6f2e6563686f3006380142157b7b20726573706f6e73652e6e6f70652e61207d7d",
+     "events": [
+      [
+       "call_service",
+       {
+        "domain": "demo",
+        "service": "echo",
+        "service_data": {}
+       }
+      ]
+     ],
+     "sent": [
+      "08061a584572726f722072656e646572696e6720726573706f6e73652074656d706c6174653a20556e646566696e65644572726f723a202764696374206f626a6563742720686173206e6f2061747472696275746520276e6f706527"
+     ]
+    },
+    {
+     "request": "0a0964656d6f2e6563686f3007380142077b7b206f6f7073",
+     "events": [
+      [
+       "call_service",
+       {
+        "domain": "demo",
+        "service": "echo",
+        "service_data": {}
+       }
+      ]
+     ],
+     "sent": [
+      "08071a764572726f722072656e646572696e6720726573706f6e73652074656d706c6174653a2054656d706c61746553796e7461784572726f723a20756e657870656374656420656e64206f662074656d706c6174652c2065787065637465642027656e64206f66207072696e742073746174656d656e74272e"
+     ]
+    },
+    {
+     "request": "0a0964656d6f2e6f6e6c793008",
+     "events": [],
+     "sent": [
+      "08081a4a54686520616374696f6e20726571756972657320726573706f6e73657320616e64206d7573742062652063616c6c656420776974682072657475726e5f726573706f6e73653d54727565"
+     ]
+    },
+    {
+     "request": "0a0964656d6f2e6f6e6c7930093801",
+     "events": [
+      [
+       "call_service",
+       {
+        "domain": "demo",
+        "service": "only",
+        "service_data": {}
+       }
+      ]
+     ],
+     "sent": [
+      "0809100122177b22726573706f6e7365223a7b22676f74223a7b7d7d7d"
+     ]
+    },
+    {
+     "request": "0a0a64656d6f2e7175696574300a",
+     "events": [
+      [
+       "call_service",
+       {
+        "domain": "demo",
+        "service": "quiet",
+        "service_data": {}
+       }
+      ]
+     ],
+     "sent": [
+      "080a1001"
+     ]
+    },
+    {
+     "request": "0a0a64656d6f2e7175696574300b3801",
+     "events": [],
+     "sent": [
+      "080b1a53416e20616374696f6e20776869636820646f6573206e6f742072657475726e20726573706f6e7365732063616e27742062652063616c6c656420776974682072657475726e5f726573706f6e73653d54727565"
+     ]
+    },
+    {
+     "request": "0a0964656d6f2e676f6e65300c",
+     "events": [],
+     "sent": [
+      "080c1a1a416374696f6e2064656d6f2e676f6e65206e6f7420666f756e64"
+     ]
+    },
+    {
+     "request": "0a0964656d6f2e676f6e65300d3801",
+     "events": [],
+     "sent": [
+      "080d1a1a416374696f6e2064656d6f2e676f6e65206e6f7420666f756e64"
+     ]
+    },
+    {
+     "request": "0a0964656d6f2e6661696c300e",
+     "events": [
+      [
+       "call_service",
+       {
+        "domain": "demo",
+        "service": "fail",
+        "service_data": {}
+       }
+      ]
+     ],
+     "sent": []
+    },
+    {
+     "request": "0a0964656d6f2e6661696c300f3801",
+     "events": [
+      [
+       "call_service",
+       {
+        "domain": "demo",
+        "service": "fail",
+        "service_data": {}
+       }
+      ]
+     ],
+     "sent": [
+      "080f1a0949742062726f6b652e"
+     ]
+    },
+    {
+     "request": "0a0b64656d6f2e7265667573653010",
+     "events": [
+      [
+       "call_service",
+       {
+        "domain": "demo",
+        "service": "refuse",
+        "service_data": {}
+       }
+      ]
+     ],
+     "sent": [
+      "08101a0d4e6f74206c696b652074686174"
+     ]
+    },
+    {
+     "request": "0a0b64656d6f2e72656675736530113801",
+     "events": [
+      [
+       "call_service",
+       {
+        "domain": "demo",
+        "service": "refuse",
+        "service_data": {}
+       }
+      ]
+     ],
+     "sent": [
+      "08111a0d4e6f74206c696b652074686174"
+     ]
+    },
+    {
+     "request": "0a0b64656d6f2e6e65737465643012",
+     "events": [
+      [
+       "call_service",
+       {
+        "domain": "demo",
+        "service": "nested",
+        "service_data": {}
+       }
+      ]
+     ],
+     "sent": [
+      "08121a1a416374696f6e2064656d6f2e676f6e65206e6f7420666f756e64"
+     ]
+    },
+    {
+     "request": "0a0b64656d6f2e6e657374656430133801",
+     "events": [
+      [
+       "call_service",
+       {
+        "domain": "demo",
+        "service": "nested",
+        "service_data": {}
+       }
+      ]
+     ],
+     "sent": [
+      "08131a1a416374696f6e2064656d6f2e676f6e65206e6f7420666f756e64"
+     ]
+    },
+    {
+     "request": "0a0b64656d6f2e737472696374120a0a056c6576656c12013530143801",
+     "events": [
+      [
+       "call_service",
+       {
+        "domain": "demo",
+        "service": "strict",
+        "service_data": {
+         "level": "5"
+        }
+       }
+      ]
+     ],
+     "sent": [
+      "0814100122207b22726573706f6e7365223a7b22676f74223a7b226c6576656c223a357d7d7d"
+     ]
+    },
+    {
+     "request": "0a0b64656d6f2e737472696374120a0a056c6576656c1201783015",
+     "events": [],
+     "sent": [
+      "08151a31657870656374656420696e7420666f722064696374696f6e6172792076616c7565204020646174615b276c6576656c275d"
+     ]
+    },
+    {
+     "request": "0a0b64656d6f2e73747269637430163801",
+     "events": [],
+     "sent": [
+      "08161a297265717569726564206b6579206e6f742070726f7669646564204020646174615b276c6576656c275d"
+     ]
+    },
+    {
+     "request": "0a0b64656d6f2e737472696374120a0a056c6576656c12013112090a046d6f72651201323017",
+     "events": [],
+     "sent": [
+      "08171a256578747261206b657973206e6f7420616c6c6f776564204020646174615b276d6f7265275d"
+     ]
+    },
+    {
+     "request": "0a0964656d6f2e6563686f1a0c0a016112077b7b206f6f70733018",
+     "events": [],
+     "sent": []
+    },
+    {
+     "request": "0a0964656d6f2e6563686f1a100a0161120b7b7b2031202f2030207d7d3019",
+     "events": [],
+     "sent": []
+    },
+    {
+     "request": "0a0a64656d6f2e71756965743801",
+     "events": [
+      [
+       "call_service",
+       {
+        "domain": "demo",
+        "service": "quiet",
+        "service_data": {}
+       }
+      ]
+     ],
+     "sent": []
+    },
+    {
+     "request": "0a0a44656d6f2e5175696574301a",
+     "events": [
+      [
+       "call_service",
+       {
+        "domain": "demo",
+        "service": "quiet",
+        "service_data": {}
+       }
+      ]
+     ],
+     "sent": [
+      "081a1001"
+     ]
+    },
+    {
+     "request": "0a0f657370686f6d652e70726573736564120e0a06627574746f6e12046c6566742801",
+     "events": [
+      [
+       "esphome.pressed",
+       {
+        "device_id": "<device>",
+        "button": "left"
+       }
+      ]
+     ],
+     "sent": []
+    },
+    {
+     "request": "0a0f657370686f6d652e7072657373656412110a096465766963655f696412046d696e651a100a016e120b7b7b2031202b2031207d7d2801",
+     "events": [
+      [
+       "esphome.pressed",
+       {
+        "device_id": "mine",
+        "n": 2
+       }
+      ]
+     ],
+     "sent": []
+    },
+    {
+     "request": "0a0d6f746865722e70726573736564120e0a06627574746f6e12046c6566742801",
+     "events": [],
+     "sent": []
+    },
+    {
+     "request": "0a13657370686f6d652e7461675f7363616e6e656412150a067461675f6964120b37342d31302d33372d39342801",
+     "events": [
+      [
+       "tag_scanned",
+       {
+        "tag_id": "74-10-37-94",
+        "name": null,
+        "device_id": "<device>"
+       }
+      ]
+     ],
+     "sent": []
+    }
+   ],
+   "issues": []
+  },
+  "refused": {
+   "subscribed": [
+    [
+     34,
+     ""
+    ],
+    [
+     38,
+     ""
+    ]
+   ],
+   "requests": [
+    {
+     "request": "0a0a64656d6f2e717569657412060a016112013112030a0162",
+     "events": [],
+     "sent": []
+    },
+    {
+     "request": "0a0964656d6f2e6563686f12060a01611201313001",
+     "events": [],
+     "sent": []
+    },
+    {
+     "request": "0a0964656d6f2e6563686f12060a016112013130023801",
+     "events": [],
+     "sent": []
+    },
+    {
+     "request": "0a0964656d6f2e6563686f120a0a01611205706c61696e120c0a04626f74681204646174611a0f0a04626f746812077b7b2078207d7d1a160a016e12117b7b2078207c20696e74202b2031207d7d1a110a016c120c7b7b205b782c20325d207d7d1a110a0173120c74657874207b7b2078207d7d1a260a04686f6d65121e7b7b20737461746573282773656e736f722e6f7574736964652729207d7d1a180a076d697373696e67120d7b7b206e6f7468696e67207d7d22070a01781202343130033801",
+     "events": [],
+     "sent": []
+    },
+    {
+     "request": "0a0964656d6f2e676f6e65300c",
+     "events": [],
+     "sent": []
+    },
+    {
+     "request": "0a0964656d6f2e6563686f1a0c0a016112077b7b206f6f70733018",
+     "events": [],
+     "sent": []
+    },
+    {
+     "request": "0a0f657370686f6d652e70726573736564120e0a06627574746f6e12046c6566742801",
+     "events": [
+      [
+       "esphome.pressed",
+       {
+        "device_id": "<device>",
+        "button": "left"
+       }
+      ]
+     ],
+     "sent": []
+    },
+    {
+     "request": "0a0f657370686f6d652e7072657373656412110a096465766963655f696412046d696e651a100a016e120b7b7b2031202b2031207d7d2801",
+     "events": [
+      [
+       "esphome.pressed",
+       {
+        "device_id": "mine",
+        "n": 2
+       }
+      ]
+     ],
+     "sent": []
+    },
+    {
+     "request": "0a0d6f746865722e70726573736564120e0a06627574746f6e12046c6566742801",
+     "events": [],
+     "sent": []
+    },
+    {
+     "request": "0a13657370686f6d652e7461675f7363616e6e656412150a067461675f6964120b37342d31302d33372d39342801",
+     "events": [
+      [
+       "tag_scanned",
+       {
+        "tag_id": "74-10-37-94",
+        "name": null,
+        "device_id": "<device>"
+       }
+      ]
+     ],
+     "sent": []
+    }
+   ],
+   "issues": [
+    [
+     "service_calls_not_enabled-aa:bb:cc:dd:ee:23",
+     "service_calls_not_allowed",
+     {
+      "name": "Caller Node"
+     }
+    ]
+   ]
+  },
+  "default": {
+   "subscribed": [
+    [
+     34,
+     ""
+    ],
+    [
+     38,
+     ""
+    ]
+   ],
+   "requests": [
+    {
+     "request": "0a0a64656d6f2e717569657412060a016112013112030a0162",
+     "events": [
+      [
+       "call_service",
+       {
+        "domain": "demo",
+        "service": "quiet",
+        "service_data": {
+         "a": "1",
+         "b": ""
+        }
+       }
+      ]
+     ],
+     "sent": []
+    },
+    {
+     "request": "0a0964656d6f2e6563686f12060a01611201313001",
+     "events": [
+      [
+       "call_service",
+       {
+        "domain": "demo",
+        "service": "echo",
+        "service_data": {
+         "a": "1"
+        }
+       }
+      ]
+     ],
+     "sent": [
+      "08011001"
+     ]
+    },
+    {
+     "request": "0a0964656d6f2e6563686f12060a016112013130023801",
+     "events": [
+      [
+       "call_service",
+       {
+        "domain": "demo",
+        "service": "echo",
+        "service_data": {
+         "a": "1"
+        }
+       }
+      ]
+     ],
+     "sent": [
+      "08021001221e7b22726573706f6e7365223a7b22676f74223a7b2261223a2231227d7d7d"
+     ]
+    }
+   ],
+   "issues": []
+  }
+ },
+ "states": {
+  "device_info": "120c776174636865722d6e6f64651a1141413a42423a43433a44443a45453a32342208323032362e352e306a0c57617463686572204e6f6465",
+  "subscribed": [
+   [
+    34,
+    ""
+   ],
+   [
+    38,
+    ""
+   ]
+  ],
+  "steps": [
+   {
+    "set": [
+     "sensor.outside",
+     "12.5",
+     {
+      "on": true,
+      "off": false,
+      "n": 3,
+      "f": 2.0,
+      "none": null,
+      "list": [
+       1,
+       "a",
+       null,
+       true
+      ],
+      "dict": {
+       "k": 1.5
+      },
+      "text": "x"
+     }
+    ],
+    "sent": []
+   },
+   {
+    "push": [
+     "0a0e73656e736f722e6f757473696465",
+     "0a0c73656e736f722e6c61746572"
+    ],
+    "sent": [
+     "0a0e73656e736f722e6f757473696465120431322e35"
+    ]
+   },
+   {
+    "push": [
+     "0a0e73656e736f722e6f75747369646512026f6e",
+     "0a0e73656e736f722e6f75747369646512036f6666",
+     "0a0e73656e736f722e6f75747369646512016e",
+     "0a0e73656e736f722e6f757473696465120166",
+     "0a0e73656e736f722e6f75747369646512046e6f6e65",
+     "0a0e73656e736f722e6f75747369646512046c697374",
+     "0a0e73656e736f722e6f757473696465120464696374",
+     "0a0e73656e736f722e6f757473696465120474657874",
+     "0a0e73656e736f722e6f75747369646512027a7a"
+    ],
+    "sent": [
+     "0a0e73656e736f722e6f75747369646512026f6e1a026f6e",
+     "0a0e73656e736f722e6f75747369646512036f66661a036f6666",
+     "0a0e73656e736f722e6f7574736964651201331a016e",
+     "0a0e73656e736f722e6f7574736964651203322e301a0166",
+     "0a0e73656e736f722e6f75747369646512044e6f6e651a046e6f6e65",
+     "0a0e73656e736f722e6f75747369646512145b312c202761272c204e6f6e652c20547275655d1a046c697374",
+     "0a0e73656e736f722e6f757473696465120a7b276b273a20312e357d1a0464696374",
+     "0a0e73656e736f722e6f7574736964651201781a0474657874"
+    ]
+   },
+   {
+    "set": [
+     "sensor.outside",
+     "12.5",
+     {
+      "on": true,
+      "off": false,
+      "n": 4,
+      "f": 2.0,
+      "none": null,
+      "list": [
+       1,
+       "a",
+       null,
+       true
+      ],
+      "dict": {
+       "k": 1.5
+      },
+      "text": "x"
+     }
+    ],
+    "sent": [
+     "0a0e73656e736f722e6f7574736964651201341a016e"
+    ]
+   },
+   {
+    "set": [
+     "sensor.outside",
+     "13",
+     {
+      "on": true,
+      "off": false,
+      "n": 4,
+      "f": 2.0,
+      "none": null,
+      "list": [
+       1,
+       "a",
+       null,
+       true
+      ],
+      "dict": {
+       "k": 1.5
+      },
+      "text": "x"
+     }
+    ],
+    "sent": [
+     "0a0e73656e736f722e6f75747369646512023133"
+    ]
+   },
+   {
+    "set": [
+     "sensor.outside",
+     "13",
+     {
+      "on": false,
+      "off": false,
+      "n": 4,
+      "f": 2.0,
+      "none": null,
+      "list": [
+       1,
+       "a",
+       null,
+       true
+      ],
+      "dict": {
+       "k": 1.5
+      },
+      "text": "x",
+      "zz": "new"
+     }
+    ],
+    "sent": [
+     "0a0e73656e736f722e6f75747369646512036f66661a026f6e",
+     "0a0e73656e736f722e6f75747369646512036e65771a027a7a"
+    ]
+   },
+   {
+    "set": [
+     "sensor.outside",
+     "13",
+     {
+      "n": 4.0
+     }
+    ],
+    "sent": []
+   },
+   {
+    "set": [
+     "sensor.other",
+     "1",
+     {}
+    ],
+    "sent": []
+   },
+   {
+    "set": [
+     "sensor.later",
+     "1",
+     {}
+    ],
+    "sent": []
+   },
+   {
+    "set": [
+     "sensor.later",
+     "2",
+     {}
+    ],
+    "sent": [
+     "0a0c73656e736f722e6c61746572120132"
+    ]
+   },
+   {
+    "remove": [
+     "sensor.later"
+    ],
+    "sent": []
+   },
+   {
+    "set": [
+     "sensor.later",
+     "3",
+     {}
+    ],
+    "sent": []
+   },
+   {
+    "push": [
+     "0a0e73656e736f722e6f7574736964651801",
+     "0a0b73656e736f722e676f6e651801"
+    ],
+    "sent": [
+     "0a0e73656e736f722e6f75747369646512023133"
+    ]
+   },
+   {
+    "push": [
+     "0a0c73656e736f722e6f746865721801"
+    ],
+    "sent": [
+     "0a0c73656e736f722e6f74686572120131"
+    ]
+   },
+   {
+    "set": [
+     "sensor.other",
+     "2",
+     {}
+    ],
+    "sent": []
+   },
+   {
+    "push": [
+     "0a0c53656e736f722e4f74686572"
+    ],
+    "sent": [
+     "0a0c53656e736f722e4f74686572120132"
+    ]
+   },
+   {
+    "set": [
+     "sensor.other",
+     "3",
+     {}
+    ],
+    "sent": [
+     "0a0c73656e736f722e6f74686572120133"
+    ]
+   },
+   {
+    "push": [
+     "0a0c53656e736f722e4f74686572"
+    ],
+    "sent": [
+     "0a0c53656e736f722e4f74686572120133"
+    ]
+   },
+   {
+    "set": [
+     "sensor.other",
+     "4",
+     {}
+    ],
+    "sent": [
+     "0a0c73656e736f722e6f74686572120134",
+     "0a0c73656e736f722e6f74686572120134"
+    ]
+   },
+   {
+    "set": [
+     "sensor.other",
+     "5",
+     {}
+    ],
+    "sent": []
+   },
+   {
+    "set": [
+     "sensor.other",
+     "6",
+     {}
+    ],
+    "sent": []
+   }
+  ]
+ }
+}

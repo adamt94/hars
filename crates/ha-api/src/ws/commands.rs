@@ -143,10 +143,14 @@ fn supported_features(conn: &mut Conn, id: u64, msg: &Map<String, Value>) -> Res
 /// `{domain: {service: description}}` for every registered service.
 fn services(conn: &Conn) -> Value {
     let mut domains = Map::new();
-    for (domain, services) in conn.shared.hass.services().services() {
+    let hass = &conn.shared.hass;
+    for (domain, services) in hass.services().services() {
         let services: Map<String, Value> = services
             .into_iter()
-            .map(|(name, supports)| (name.to_string(), service_description(supports)))
+            .map(|(name, supports)| {
+                let description = service_description(hass, &domain, &name, supports);
+                (name.to_string(), description)
+            })
             .collect();
         domains.insert(domain.to_string(), Value::Object(services));
     }

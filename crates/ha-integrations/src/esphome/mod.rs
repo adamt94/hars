@@ -4,16 +4,20 @@
 //! `encryption_key`, `authenticate`), device and sub-device registration,
 //! entity platforms (`sensor`, `text_sensor`, `binary_sensor`, `switch`,
 //! `button`, `number`, `select`, `light`, `cover`, `fan`, `lock`, `event`,
-//! `climate`), keepalive pings, `GetTimeResponse`, and HA's reconnect backoff.
+//! `climate`), the node's own actions, its Home Assistant actions, events and
+//! state subscriptions, keepalive pings, `GetTimeResponse`, and HA's reconnect
+//! backoff.
 //!
 //! Not yet: Bluetooth proxy, Assist satellite / voice assistant, Z-Wave /
 //! serial proxies, ESPHome dashboard key lookup, dynamic encryption key
-//! provisioning, user-defined ESPHome services, HA-to-ESPHome state/service
-//! forwarding, log streaming, zeroconf/mDNS-triggered fast reconnect, reauth /
-//! reconfigure / options flows, and the remaining entity platforms
+//! provisioning, HA's stored listing (an offline node's actions and entities
+//! at startup), repair issues, log streaming, zeroconf/mDNS-triggered fast
+//! reconnect, reauth / reconfigure / options flows, and the remaining entity
+//! platforms
 //! (`media_player`, `camera`, `update`, `text`, `date`, `time`,
 //! `datetime`, `valve`, `siren`, `water_heater`, `alarm_control_panel`).
 
+mod actions;
 pub mod client;
 mod climate;
 pub mod config_flow;
@@ -22,17 +26,19 @@ pub mod frame;
 pub mod noise;
 pub mod proto;
 pub mod register;
+mod requests;
 #[cfg(test)]
 mod tests;
 
 use crate::components::Components;
 use crate::config_entries::{ConfigEntries, EntryState, Status};
 use client::{
-    ApiError, Command, ConnectParams, Dial, EXPECTED_DISCONNECT_COOLDOWN, KEEP_ALIVE_INTERVAL,
-    KEEP_ALIVE_TIMEOUT, Session,
+    ApiError, Command, ConnectParams, Dial, EXPECTED_DISCONNECT_COOLDOWN, Incoming,
+    KEEP_ALIVE_INTERVAL, KEEP_ALIVE_TIMEOUT, Session,
 };
 use entity::NodeEntities;
 use ha_core::{CoreState, Hass, SetupGuard};
+use requests::Requests;
 use serde_json::{Map, Value};
 use std::sync::Arc;
 use std::time::Duration;
@@ -74,6 +80,8 @@ pub struct Config {
     pub password: String,
     pub noise_psk: String,
     pub device_name: Option<String>,
+    /// Whether the node may call Home Assistant's actions.
+    pub allow_service_calls: bool,
 }
 
 impl Config {
@@ -131,6 +139,15 @@ impl Config {
                 .and_then(Value::as_str)
                 .filter(|s| !s.is_empty())
                 .map(str::to_owned),
+            // `DEFAULT_ALLOW_SERVICE_CALLS`: an entry from before the option
+            // existed may. New ones are made with `false`.
+            allow_service_calls: match entry
+                .get("options")
+                .and_then(|o| o.get("allow_service_calls"))
+            {
+                None => true,
+                Some(v) => v == true,
+            },
         })
     }
 }
@@ -174,9 +191,9 @@ pub async fn run(
     let mut nodes = NodeEntities::new(
         components.clone(),
         cfg.entry_id.clone(),
-        cfg.title.clone(),
         cfg.pref_disable_new,
     );
+    let mut requests = Requests::new(hass.clone(), nodes.link().clone(), cfg.allow_service_calls);
 
     // HA's `async_setup_entry` returns `True` right after starting `ReconnectLogic`,
     // marking the entry `Loaded` while the background task connects and reconnects
@@ -217,9 +234,7 @@ pub async fn run(
             }
         };
 
-        let (device_info, entity_infos) = match session
-            .device_info_and_list_entities(Some(&hass))
-            .await
+        let (device_info, listing) = match session.device_info_and_list_entities(Some(&hass)).await
         {
             Ok(v) => v,
             Err(err) => {
@@ -294,12 +309,12 @@ pub async fn run(
             &cfg.host,
             session.api_version,
             &device_info,
-            entity_infos,
+            listing,
             cmd_tx,
         );
 
-        if let Err(err) = session.subscribe_states().await {
-            tracing::warn!("esphome {}: subscribe_states failed: {err}", cfg.host);
+        if let Err(err) = session.subscribe().await {
+            tracing::warn!("esphome {}: subscribing failed: {err}", cfg.host);
             nodes.on_disconnect(is_stopping(&hass));
             session.disconnect_gracefully().await;
             drop(session);
@@ -311,12 +326,13 @@ pub async fn run(
         // Steady-state event & keepalive loop (zero polling; sleeps until next
         // socket frame, command, or 20 s keepalive deadline).
         let disconnect_reason =
-            run_session_loop(&hass, &mut session, &mut nodes, &mut cmd_rx).await;
+            run_session_loop(&hass, &mut session, &mut nodes, &mut requests, &mut cmd_rx).await;
         let expected = matches!(disconnect_reason, Err(ApiError::ExpectedDisconnect));
         let auth_fatal = disconnect_reason
             .as_ref()
             .is_err_and(|e| e.is_auth_or_encryption_fatal());
 
+        requests.on_disconnect();
         nodes.on_disconnect(is_stopping(&hass));
         if !expected && !matches!(disconnect_reason, Err(ApiError::Timeout(_))) {
             session.disconnect_gracefully().await;
@@ -346,6 +362,7 @@ async fn run_session_loop(
     hass: &ha_core::Hass,
     session: &mut Session,
     nodes: &mut NodeEntities,
+    requests: &mut Requests,
     cmd_rx: &mut mpsc::Receiver<Command>,
 ) -> Result<(), ApiError> {
     let mut ping_due = Instant::now() + KEEP_ALIVE_INTERVAL;
@@ -363,12 +380,14 @@ async fn run_session_loop(
         enum LoopEvent {
             Packet(Result<u32, ApiError>),
             Cmd(Command),
+            States(Result<Vec<Vec<u8>>, ApiError>),
             Timer,
         }
 
         let ev = tokio::select! {
             res = session.read_packet() => LoopEvent::Packet(res),
             Some(cmd) = cmd_rx.recv() => LoopEvent::Cmd(cmd),
+            states = requests.next_states() => LoopEvent::States(states),
             () = &mut sleep => LoopEvent::Timer,
         };
 
@@ -378,13 +397,28 @@ async fn run_session_loop(
                 // matching `aioesphomeapi/connection.py` lines 1102-1110.
                 pong_deadline = None;
                 send_pending_ping = false;
-                if let Some(st) = session.handle_packet(mid, hass).await? {
-                    nodes.on_state(st);
+                match session.handle_packet(mid, hass).await? {
+                    Some(Incoming::State(state)) => nodes.on_state(state),
+                    Some(Incoming::Executed(answer)) => nodes.link().answered(answer),
+                    Some(Incoming::Action(request)) => {
+                        requests.on_action(*request, nodes.device_id()).await;
+                    }
+                    Some(Incoming::StateRequest(request)) => {
+                        if let Some(state) = requests.on_state_request(&request) {
+                            session.send_state(&state).await?;
+                        }
+                    }
+                    None => {}
                 }
             }
             LoopEvent::Packet(Err(err)) => return Err(err),
             LoopEvent::Cmd(cmd) => {
                 session.send_command(&cmd).await?;
+            }
+            LoopEvent::States(states) => {
+                for state in &states? {
+                    session.send_state(state).await?;
+                }
             }
             LoopEvent::Timer => {
                 let now = Instant::now();

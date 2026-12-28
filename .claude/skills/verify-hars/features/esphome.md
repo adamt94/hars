@@ -16,6 +16,8 @@ the user deletes it.
 - `esphome-entities` populates sensor, text sensor, binary sensor, switch, button, number, select, light, cover, fan, lock, event and climate states and registry rows from `ListEntities` and `SubscribeStates`.
 - `esphome-services` sends protobuf commands to the node on `switch.turn_on`, `button.press`, `number.set_value`, `select.select_option`, `light.turn_on`/`turn_off`, `cover.*`, `fan.*`, `lock.*` and `climate.*`, updating entity states from echoed responses.
 - `esphome-disconnect` marks non-status entities `unavailable` and `is_status_binary_sensor` as `off` when the TCP connection drops, then recovers on reconnect.
+- `esphome-actions` registers the node's own actions as `esphome.<node>_<action>`, sends their arguments and returns the node's answer.
+- `esphome-device-calls` runs actions a node asks for only with `options.allow_service_calls` on, fires its `esphome.*` events either way, and sends the states it follows.
 - `esphome-persist` reconnects and restores live states after `$V stop && $V start`.
 - `esphome-delete` removes the config entry and cleans up its entities without a restart.
 
@@ -46,6 +48,8 @@ Preconditions:
   The `/climate` page has a card per thermostat; click one for mode, preset, fan and swing.
 - **Noise encryption.** Start a Noise-encrypted fake node on `127.0.0.1:<enc_port>`, add it via `/config/integrations/dashboard` (or `POST /api/config/config_entries/flow`), verify a wrong PSK shows the invalid encryption key error and stays on `encryption_key`, and the valid 32-byte base64 PSK creates the entry and connects.
 - **Disconnect & reconnect.** Drop the fake node's active TCP connection while rejecting reconnects briefly; verify `$V api GET /api/states/<sensor_entity> --until '"state":"unavailable"'` and the status binary sensor goes `"off"`. Re-enable connections and verify live states return.
+- **Actions.** List a `ListEntitiesServicesResponse` among the fake node's `entities` (`run_user_actions` in the same script has one of each kind) and set its answer in `action_replies`. Its form is at Developer tools > Actions, but **Perform action** there fails for every action (hars has no `execute_script` command yet), so call it with `$V api POST '/api/services/esphome/<node>_<action>?return_response'` or an automation; the node gets an `ExecuteServiceRequest` (id 42).
+- **Device calls.** Have the node send a `HomeassistantActionRequest` (id 35) for a real entity. An entry added in hars has the option off: the entity must not change, and the log says the call was rejected. Then `$V stop`, set `allow_service_calls` to `true` in this run's `core.config_entries`, `$V start` and send it again.
 - **Restart persistence.** Run `$V stop && $V start`, then `$V api GET /api/states/<sensor_entity> --until <expected_value> --save esphome-after-restart`. The entry reconnects automatically and states return.
 - **Delete entry.** Delete the entry via the UI or `DELETE /api/config/config_entries/entry/<entry_id>`; verify the entry disappears from `config_entries/get` and its entities are removed without a restart.
 

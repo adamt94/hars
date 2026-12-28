@@ -94,9 +94,9 @@ type Lossless = (
 
 /// Picks the events a lossless subscriber wants. It runs on the firing
 /// thread with the bus locked (and, for a state change, the states map),
-/// so it must look only at the event it is given: reading `Hass` or firing
-/// from it deadlocks.
-pub type EventFilter = fn(&Event) -> bool;
+/// so it must look only at the event it is given and what it owns: reading
+/// `Hass` or firing from it deadlocks.
+pub type EventFilter = Box<dyn Fn(&Event) -> bool + Send + Sync>;
 
 /// Fan-out event bus. Events are wrapped in `Arc` so each subscriber
 /// receives a pointer, not a deep copy.
@@ -151,11 +151,14 @@ impl EventBus {
     /// bus fires them (the recorder). The queue grows while the consumer is
     /// behind, so this is only for internal consumers that keep up.
     /// Dropping the feed unsubscribes.
-    pub fn subscribe_lossless(&self, wants: EventFilter) -> EventFeed {
+    pub fn subscribe_lossless(
+        &self,
+        wants: impl Fn(&Event) -> bool + Send + Sync + 'static,
+    ) -> EventFeed {
         let (tx, rx) = mpsc::unbounded_channel();
         let queued = Arc::new(AtomicU64::new(0));
         let mut lossless = self.lossless.lock();
-        lossless.push((wants, tx, queued.clone()));
+        lossless.push((Box::new(wants), tx, queued.clone()));
         EventFeed { rx, queued }
     }
 }

@@ -10,6 +10,7 @@
 
 use crate::service::{ServiceData, ServiceError, validate_entity_ids};
 use serde_json::{Number, Value};
+use std::borrow::Cow;
 
 /// What a field accepts, mirroring the HA validator named on each variant.
 #[derive(Debug, Clone)]
@@ -39,6 +40,8 @@ pub enum Kind {
     AnyOf(Vec<Kind>),
     /// `vol.All(cv.ensure_list, [kind])`: a single value becomes a list.
     List(Box<Kind>),
+    /// `[kind]`: a list, each item checked. A single value is refused.
+    Items(Box<Kind>),
     /// `vol.All(vol.Coerce(int), vol.Clamp(min, max))`.
     IntClamp(i64, i64),
     /// `vol.All(vol.Coerce(float), vol.Clamp(min, max))`.
@@ -82,7 +85,7 @@ impl Range {
 
 #[derive(Debug, Clone)]
 struct Field {
-    key: &'static str,
+    key: Cow<'static, str>,
     required: bool,
     kind: Kind,
 }
@@ -124,18 +127,18 @@ impl Schema {
         }
     }
 
-    pub fn required(mut self, key: &'static str, kind: Kind) -> Self {
+    pub fn required(mut self, key: impl Into<Cow<'static, str>>, kind: Kind) -> Self {
         self.fields.push(Field {
-            key,
+            key: key.into(),
             required: true,
             kind,
         });
         self
     }
 
-    pub fn optional(mut self, key: &'static str, kind: Kind) -> Self {
+    pub fn optional(mut self, key: impl Into<Cow<'static, str>>, kind: Kind) -> Self {
         self.fields.push(Field {
-            key,
+            key: key.into(),
             required: false,
             kind,
         });
@@ -211,7 +214,7 @@ impl Schema {
 
     fn validate_fields(&self, data: &ServiceData) -> Result<Option<ServiceData>, ServiceError> {
         let invalid = |msg: String| Err(ServiceError::Invalid(msg));
-        let mut coerced: Vec<(&'static str, Value)> = Vec::new();
+        let mut coerced: Vec<(&str, Value)> = Vec::new();
         let mut drop_metadata = false;
         if let Some(keys) = self.at_least_one
             && !data.keys().any(|k| keys.contains(&k.as_str()))
@@ -238,7 +241,7 @@ impl Schema {
             let key = key.as_str();
             if let Some(field) = self.fields.iter().find(|f| f.key == key) {
                 match check(&field.kind, value) {
-                    Ok(Some(v)) => coerced.push((field.key, v)),
+                    Ok(Some(v)) => coerced.push((key, v)),
                     Ok(None) => {}
                     Err((msg, None)) => {
                         return invalid(format!("{msg} for dictionary value @ data['{key}']"));
@@ -267,7 +270,7 @@ impl Schema {
         if let Some(missing) = self
             .fields
             .iter()
-            .find(|f| f.required && !data.contains_key(f.key))
+            .find(|f| f.required && !data.contains_key(&*f.key))
         {
             return invalid(format!(
                 "required key not provided @ data['{}']",
@@ -545,7 +548,8 @@ fn check(kind: &Kind, value: &Value) -> Checked {
             Value::Bool(true) => Ok(None),
             _ => check(kind, value).map_err(|_| ("not a valid value".into(), None)),
         },
-        Kind::List(item) => {
+        Kind::Items(_) if !value.is_array() => err("expected a list".into()),
+        Kind::List(item) | Kind::Items(item) => {
             if value.is_null() {
                 return Ok(Some(Value::Array(Vec::new()))); // ensure_list(None) == []
             }

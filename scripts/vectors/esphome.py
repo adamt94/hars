@@ -17,8 +17,10 @@ disconnect/reconnect, and config flow, as Home Assistant 2026.6.1 runs them.
 Writes:
 - crates/ha-integrations/src/esphome/vectors/device.json
 - crates/ha-integrations/src/esphome/vectors/climate.json
+- crates/ha-integrations/src/esphome/vectors/actions.json
 - crates/ha-integrations/src/esphome/vectors/config_flow.json
 
+Name one or more of the files to write only those (each is independent).
 All device addresses, MACs, keys and names are made up. Run twice: output
 must be identical.
 """
@@ -115,6 +117,10 @@ class FakeESPHomeDevice:
     ):
         self.api_minor = api_minor
         self.climate_states: dict = {}
+        # `ExecuteServiceResponse` fields by service key; no reply without one.
+        self.action_replies: dict[int, dict] = {}
+        # Every packet of these types the client sends, as `[id, hex]`.
+        self.sent: list[list] = []
         self.device_info = device_info
         self.entities = entities
         self.initial_states = initial_states
@@ -343,6 +349,12 @@ class FakeESPHomeDevice:
             for st in self.initial_states:
                 self._write_msg(writer, nc, st)
             self.subscribed_event.set()
+        elif mid in (34, 38, 40, 42, 130):
+            self.sent.append([mid, payload.hex()])
+            if mid == 42 and (reply := self.action_replies.get(msg.key)) is not None:
+                self._write_msg(
+                    writer, nc, api_pb2.ExecuteServiceResponse(call_id=msg.call_id, **reply)
+                )
         elif mid in (30, 31, 32, 33, 48, 51, 54, 60, 62):  # Commands
             self.received_commands.append(
                 {
@@ -1448,7 +1460,7 @@ def clean_flow_result(res: dict, port_map: dict[int, str]) -> dict:
 
 
 def wire(msg) -> list:
-    return [PROTO_TO_ID[type(msg)], msg.SerializeToString().hex()]
+    return [PROTO_TO_ID[type(msg)], msg.SerializeToString(deterministic=True).hex()]
 
 
 async def call_and_record(hass, fake, service: str, data: dict) -> dict:
@@ -1664,6 +1676,569 @@ async def run_climate_scenarios() -> dict:
     }
 
 
+class Node:
+    """A fake node, set up as an `esphome` entry of a fresh Home Assistant."""
+
+    def __init__(self, device_info, entities, states, *, api_minor=14, options=None):
+        self.fake = FakeESPHomeDevice(
+            device_info=device_info,
+            entities=entities,
+            initial_states=states,
+            api_minor=api_minor,
+        )
+        self.options = {"allow_service_calls": False} if options is None else options
+
+    async def __aenter__(self):
+        from homeassistant.config_entries import ConfigEntry
+
+        await self.fake.start()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.hass = await boot_hass(self.tmp.name)
+        info = self.fake.device_info
+        self.entry = ConfigEntry(
+            version=1,
+            minor_version=1,
+            domain="esphome",
+            title=info.friendly_name,
+            data={
+                "host": "127.0.0.1",
+                "port": self.fake.port,
+                "password": "",
+                "noise_psk": "",
+                "device_name": info.name,
+            },
+            options=self.options,
+            source="user",
+            unique_id=info.mac_address.lower(),
+            discovery_keys={},
+            subentries_data=(),
+        )
+        await self.hass.config_entries.async_add(self.entry)
+        await self.connected()
+        return self
+
+    async def __aexit__(self, *_):
+        await self.hass.async_stop(force=True)
+        await self.fake.stop()
+        self.tmp.cleanup()
+
+    async def connected(self):
+        await asyncio.wait_for(self.fake.subscribed_event.wait(), timeout=60)
+        await self.settle()
+
+    async def settle(self, seconds=0.2):
+        await self.fake.flush()
+        await asyncio.sleep(seconds)
+        await self.hass.async_block_till_done()
+
+    async def push(self, *messages):
+        for msg in messages:
+            self.fake.push_message(msg)
+        await self.settle()
+
+    async def disconnect(self, *, expected):
+        """Drop the connection; the client can't come back until `reconnect`."""
+        self.fake.reject_connections = True
+        self.fake.subscribed_event.clear()
+        if expected:
+            self.fake.push_message(api_pb2.DisconnectRequest())
+            await self.fake.flush()
+            await asyncio.sleep(0.1)
+        await self.fake.drop_connections()
+        await self.settle(0.4)
+
+    async def reconnect(self):
+        self.fake.reject_connections = False
+        await self.connected()
+
+    def take_sent(self):
+        out, self.fake.sent = self.fake.sent, []
+        return out
+
+
+def raised(err: BaseException) -> dict:
+    return {
+        "type": type(err).__name__,
+        "message": str(err),
+        "translation_domain": getattr(err, "translation_domain", None),
+        "translation_key": getattr(err, "translation_key", None),
+        "translation_placeholders": getattr(err, "translation_placeholders", None),
+    }
+
+
+def action(key, name, *args, supports=0):
+    """`ListEntitiesServicesResponse`; `args` are (name, wire type)."""
+    return api_pb2.ListEntitiesServicesResponse(
+        name=name,
+        key=key,
+        args=[api_pb2.ListEntitiesServicesArgument(name=n, type=t) for n, t in args],
+        supports_response=supports,
+    )
+
+
+async def descriptions(hass) -> dict:
+    from homeassistant.helpers.service import async_get_all_descriptions
+
+    return dict((await async_get_all_descriptions(hass)).get("esphome", {}))
+
+
+async def run_user_actions() -> dict:
+    """User-defined actions: registration, schemas, calls and replies."""
+    from aioesphomeapi import APIClient
+
+    # The 30 s default is a keyword default; the vectors don't need to wait.
+    APIClient.execute_service.__kwdefaults__["timeout"] = 0.3
+    info = api_pb2.DeviceInfoResponse(
+        name="garden-node",
+        friendly_name="Garden Node",
+        mac_address="AA:BB:CC:DD:EE:21",
+        esphome_version="2026.5.0",
+    )
+    every = [
+        ("flag", 0),
+        ("count", 1),
+        ("ratio", 2),
+        ("text", 3),
+        ("flags", 4),
+        ("counts", 5),
+        ("ratios", 6),
+        ("texts", 7),
+    ]
+    first = [
+        action(31, "every_type", *every),
+        action(32, "no_args"),
+        action(33, "optional", ("zone", 1), supports=1),
+        action(34, "only", supports=2),
+        action(35, "status", supports=100),
+        action(36, "unknown_support", supports=7),
+        action(37, "unknown_type", ("odd", 9)),
+        action(38, "MixedCase", ("Zone", 3)),
+        action(39, "refused", supports=100),
+        action(40, "bad_json", supports=2),
+        action(41, "not_an_object", supports=2),
+        action(42, "silent", supports=100),
+        action(43, "empty_reply", supports=2),
+    ]
+    replies = {
+        33: {"success": True, "response_data": b'{"litres": 4.5, "open": true}'},
+        34: {"success": True, "response_data": b'{"zones": [1, 2], "name": "Beet"}'},
+        35: {"success": True, "response_data": b'{"ignored": 1}'},
+        36: {"success": True},
+        39: {"success": False, "error_message": "Valve is stuck"},
+        40: {"success": True, "response_data": b"{nope"},
+        41: {"success": True, "response_data": b"[1]"},
+        43: {"success": True},
+    }
+    good = {
+        "flag": True,
+        "count": 7,
+        "ratio": 1.5,
+        "text": "hé",
+        "flags": [True, False],
+        "counts": [1, -2, 0],
+        "ratios": [0.0, 2.5],
+        "texts": ["a", ""],
+    }
+    calls = [
+        ("garden_node_every_type", good, False),
+        # Defaults are left off the wire; `cv` coerces what it can.
+        (
+            "garden_node_every_type",
+            {
+                "flag": "off",
+                "count": "0",
+                "ratio": "2",
+                "text": 5,
+                "flags": [],
+                "counts": [],
+                "ratios": [],
+                "texts": [],
+            },
+            False,
+        ),
+        ("garden_node_every_type", {**good, "count": -3.9, "text": True}, False),
+        ("garden_node_every_type", {**good, "count": 2147483647}, False),
+        ("garden_node_every_type", {**good, "count": -2147483648}, False),
+        ("garden_node_every_type", {**good, "count": 2147483648}, False),
+        ("garden_node_every_type", {**good, "counts": [1, 4294967296]}, False),
+        ("garden_node_every_type", {**good, "ratio": 1e300}, False),
+        ("garden_node_every_type", {**good, "count": "seven"}, False),
+        ("garden_node_every_type", {**good, "flag": "maybe"}, False),
+        ("garden_node_every_type", {**good, "ratio": None}, False),
+        ("garden_node_every_type", {**good, "text": ["a"]}, False),
+        ("garden_node_every_type", {**good, "flags": True}, False),
+        ("garden_node_every_type", {**good, "counts": [1, "x"]}, False),
+        ("garden_node_every_type", {**good, "ratios": ["1.25", 2]}, False),
+        ("garden_node_every_type", {**good, "texts": ["a", None]}, False),
+        ("garden_node_every_type", {**good, "texts": "a"}, False),
+        ("garden_node_every_type", {k: v for k, v in good.items() if k != "text"}, False),
+        ("garden_node_every_type", {**good, "extra": 1}, False),
+        ("garden_node_every_type", good, True),
+        ("garden_node_no_args", {}, False),
+        ("garden_node_optional", {"zone": 2}, False),
+        ("garden_node_optional", {"zone": 2}, True),
+        ("garden_node_only", {}, True),
+        ("garden_node_only", {}, False),
+        ("garden_node_status", {}, False),
+        ("garden_node_status", {}, True),
+        ("garden_node_unknown_support", {}, False),
+        ("garden_node_unknown_type", {}, False),
+        ("garden_node_mixedcase", {"Zone": "x"}, False),
+        ("garden_node_mixedcase", {"zone": "x"}, False),
+        ("garden_node_refused", {}, False),
+        ("garden_node_bad_json", {}, True),
+        ("garden_node_not_an_object", {}, True),
+        ("garden_node_empty_reply", {}, True),
+        ("garden_node_silent", {}, False),
+    ]
+
+    async def call(node, service, data, return_response):
+        out = {"service": service, "data": data, "return_response": return_response}
+        node.take_sent()
+        try:
+            out["response"] = await node.hass.services.async_call(
+                "esphome", service, data, blocking=True, return_response=return_response
+            )
+        except Exception as err:  # noqa: BLE001
+            out["error"] = raised(err)
+        await node.settle(0.05)
+        out["sent"] = [payload for _mid, payload in node.take_sent()]
+        return out
+
+    async with Node(info, first, []) as node:
+        node.fake.action_replies = replies
+        out = {
+            "device_info": info.SerializeToString().hex(),
+            "services": [wire(a) for a in first],
+            "replies": {
+                str(key): api_pb2.ExecuteServiceResponse(**reply).SerializeToString().hex()
+                for key, reply in replies.items()
+            },
+            "descriptions": await descriptions(node.hass),
+            "calls": [await call(node, *c) for c in calls],
+        }
+        await node.disconnect(expected=False)
+        out["registered_offline"] = sorted(await descriptions(node.hass))
+        out["call_offline"] = [
+            await call(node, "garden_node_no_args", {}, False),
+            await call(node, "garden_node_status", {}, False),
+        ]
+        # One action changes its arguments, one its name, two are gone and
+        # one is new; the rest stay as they are.
+        second = [
+            action(31, "every_type", ("flag", 0)),
+            action(32, "renamed"),
+            *first[2:10],
+            action(50, "added", ("zone", 1)),
+        ]
+        node.fake.entities = second
+        await node.reconnect()
+        out["services_later"] = [wire(a) for a in second]
+        out["descriptions_later"] = await descriptions(node.hass)
+        # The same list again: nothing changes.
+        node.fake.sent = []
+
+    # A node older than API 1.3 has its own integer field.
+    old = api_pb2.DeviceInfoResponse(
+        name="old-node",
+        friendly_name="Old Node",
+        mac_address="AA:BB:CC:DD:EE:22",
+        esphome_version="1.15.0",
+    )
+    acts = [action(61, "ints", ("n", 1), ("ns", 5))]
+    async with Node(old, acts, [], api_minor=2) as node:
+        out["legacy"] = {
+            "device_info": old.SerializeToString().hex(),
+            "services": [wire(a) for a in acts],
+            "calls": [await call(node, "old_node_ints", {"n": -5, "ns": [-5, 6]}, False)],
+        }
+    return out
+
+
+def ha_action(service, data=None, *, template=None, variables=None, event=False, **rest):
+    def pairs(items):
+        return [
+            api_pb2.HomeassistantServiceMap(key=k, value=v) for k, v in (items or {}).items()
+        ]
+
+    return api_pb2.HomeassistantActionRequest(
+        service=service,
+        data=pairs(data),
+        data_template=pairs(template),
+        variables=pairs(variables),
+        is_event=event,
+        **rest,
+    )
+
+
+def demo_services(hass):
+    """Services for a node to call, in every way a call can end."""
+    import voluptuous as vol
+    from homeassistant.core import SupportsResponse
+    from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+
+    async def echo(call):
+        return {"got": dict(call.data)} if call.return_response else None
+
+    async def quiet(_call):
+        return None
+
+    async def fail(_call):
+        raise HomeAssistantError("It broke.")
+
+    async def refuse(_call):
+        raise ServiceValidationError("Not like that")
+
+    async def nested(_call):
+        await hass.services.async_call("demo", "gone", {}, blocking=True)
+
+    register = hass.services.async_register
+    register("demo", "echo", echo, supports_response=SupportsResponse.OPTIONAL)
+    register("demo", "only", echo, supports_response=SupportsResponse.ONLY)
+    register("demo", "quiet", quiet)
+    register("demo", "fail", fail, supports_response=SupportsResponse.OPTIONAL)
+    register("demo", "refuse", refuse, supports_response=SupportsResponse.OPTIONAL)
+    register("demo", "nested", nested, supports_response=SupportsResponse.OPTIONAL)
+    register(
+        "demo",
+        "strict",
+        echo,
+        vol.Schema({vol.Required("level"): vol.Coerce(int)}),
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+
+
+async def run_device_calls() -> dict:
+    """`homeassistant.action`, `homeassistant.event` and tag scans of a node."""
+    from homeassistant.core import callback
+    from homeassistant.helpers import device_registry as dr, issue_registry as ir
+
+    info = api_pb2.DeviceInfoResponse(
+        name="caller-node",
+        friendly_name="Caller Node",
+        mac_address="AA:BB:CC:DD:EE:23",
+        esphome_version="2026.5.0",
+    )
+    requests = [
+        ha_action("demo.quiet", {"a": "1", "b": ""}),
+        ha_action("demo.echo", {"a": "1"}, call_id=1),
+        ha_action("demo.echo", {"a": "1"}, call_id=2, wants_response=True),
+        ha_action(
+            "demo.echo",
+            {"a": "plain", "both": "data"},
+            template={
+                "both": "{{ x }}",
+                "n": "{{ x | int + 1 }}",
+                "l": "{{ [x, 2] }}",
+                "s": "text {{ x }}",
+                "home": "{{ states('sensor.outside') }}",
+                "missing": "{{ nothing }}",
+            },
+            variables={"x": "41"},
+            call_id=3,
+            wants_response=True,
+        ),
+        ha_action(
+            "demo.echo",
+            {"a": "7"},
+            call_id=4,
+            wants_response=True,
+            response_template="{{ response.got.a | int * 2 }}",
+        ),
+        ha_action(
+            "demo.echo",
+            {"a": "7"},
+            call_id=5,
+            wants_response=True,
+            response_template="{{ response }}",
+        ),
+        ha_action(
+            "demo.echo",
+            {},
+            call_id=6,
+            wants_response=True,
+            response_template="{{ response.nope.a }}",
+        ),
+        ha_action(
+            "demo.echo", {}, call_id=7, wants_response=True, response_template="{{ oops"
+        ),
+        ha_action("demo.only", {}, call_id=8),
+        ha_action("demo.only", {}, call_id=9, wants_response=True),
+        ha_action("demo.quiet", {}, call_id=10),
+        ha_action("demo.quiet", {}, call_id=11, wants_response=True),
+        ha_action("demo.gone", {}, call_id=12),
+        ha_action("demo.gone", {}, call_id=13, wants_response=True),
+        ha_action("demo.fail", {}, call_id=14),
+        ha_action("demo.fail", {}, call_id=15, wants_response=True),
+        ha_action("demo.refuse", {}, call_id=16),
+        ha_action("demo.refuse", {}, call_id=17, wants_response=True),
+        ha_action("demo.nested", {}, call_id=18),
+        ha_action("demo.nested", {}, call_id=19, wants_response=True),
+        ha_action("demo.strict", {"level": "5"}, call_id=20, wants_response=True),
+        ha_action("demo.strict", {"level": "x"}, call_id=21),
+        ha_action("demo.strict", {}, call_id=22, wants_response=True),
+        ha_action("demo.strict", {"level": "1", "more": "2"}, call_id=23),
+        # A bad template drops the call, whatever it asked for.
+        ha_action("demo.echo", {}, template={"a": "{{ oops"}, call_id=24),
+        ha_action("demo.echo", {}, template={"a": "{{ 1 / 0 }}"}, call_id=25),
+        ha_action("demo.quiet", {}, wants_response=True),
+        ha_action("Demo.Quiet", {}, call_id=26),
+        # Events don't need permission, but only under `esphome.`.
+        ha_action("esphome.pressed", {"button": "left"}, event=True),
+        ha_action(
+            "esphome.pressed",
+            {"device_id": "mine"},
+            template={"n": "{{ 1 + 1 }}"},
+            event=True,
+        ),
+        ha_action("other.pressed", {"button": "left"}, event=True),
+        ha_action("esphome.tag_scanned", {"tag_id": "74-10-37-94"}, event=True),
+    ]
+
+    async def run(options, reqs):
+        async with Node(info, [], [], options=options) as node:
+            hass = node.hass
+            from homeassistant.setup import async_setup_component
+
+            assert await async_setup_component(hass, "tag", {})
+            demo_services(hass)
+            hass.states.async_set("sensor.outside", "12.5")
+            await hass.async_block_till_done()
+            device = dr.async_entries_for_config_entry(
+                dr.async_get(hass), node.entry.entry_id
+            )[0]
+            seen = []
+
+            @callback
+            def saw(event):
+                if event.event_type == "call_service" or event.event_type.startswith(
+                    ("esphome.", "other.", "tag_")
+                ):
+                    data = json.loads(
+                        json.dumps(dict(event.data), default=str).replace(
+                            device.id, "<device>"
+                        )
+                    )
+                    seen.append([event.event_type, data])
+
+            hass.bus.async_listen("*", saw)
+            out = {"subscribed": node.take_sent(), "requests": []}
+            for req in reqs:
+                seen.clear()
+                await node.push(req)
+                out["requests"].append(
+                    {
+                        "request": wire(req)[1],
+                        "events": list(seen),
+                        "sent": [payload for _mid, payload in node.take_sent()],
+                    }
+                )
+            out["issues"] = sorted(
+                [i.issue_id, i.translation_key, i.translation_placeholders]
+                for i in ir.async_get(hass).issues.values()
+                if i.domain == "esphome" and "service_calls" in i.issue_id
+            )
+            return out
+
+    few = [
+        requests[i]
+        for i in (0, 1, 2, 3, 12, 24)
+    ] + requests[-4:]
+    return {
+        "device_info": info.SerializeToString().hex(),
+        "allowed": await run({"allow_service_calls": True}, requests),
+        "refused": await run({"allow_service_calls": False}, few),
+        # An entry made before the option existed has no value for it.
+        "default": await run({}, few[:3]),
+    }
+
+
+async def run_state_subscriptions() -> dict:
+    """`homeassistant` sensors of a node: the states it asked for."""
+    info = api_pb2.DeviceInfoResponse(
+        name="watcher-node",
+        friendly_name="Watcher Node",
+        mac_address="AA:BB:CC:DD:EE:24",
+        esphome_version="2026.5.0",
+    )
+
+    def sub(entity_id, attribute="", once=False):
+        return api_pb2.SubscribeHomeAssistantStateResponse(
+            entity_id=entity_id, attribute=attribute, once=once
+        )
+
+    async with Node(info, [], []) as node:
+        hass = node.hass
+        out = {
+            "device_info": info.SerializeToString().hex(),
+            "subscribed": node.take_sent(),
+            "steps": [],
+        }
+        attrs = {
+            "on": True,
+            "off": False,
+            "n": 3,
+            "f": 2.0,
+            "none": None,
+            "list": [1, "a", None, True],
+            "dict": {"k": 1.5},
+            "text": "x",
+        }
+
+        async def step(what, *args):
+            if what == "push":
+                await node.push(*args)
+                record = {"push": [wire(m)[1] for m in args]}
+            elif what == "set":
+                hass.states.async_set(*args)
+                await node.settle(0.05)
+                record = {"set": list(args)}
+            else:
+                hass.states.async_remove(*args)
+                await node.settle(0.05)
+                record = {"remove": list(args)}
+            record["sent"] = [payload for _mid, payload in node.take_sent()]
+            out["steps"].append(record)
+
+        await step("set", "sensor.outside", "12.5", attrs)
+        await step("push", sub("sensor.outside"), sub("sensor.later"))
+        await step("push", *(sub("sensor.outside", a) for a in attrs), sub("sensor.outside", "zz"))
+        await step("set", "sensor.outside", "12.5", {**attrs, "n": 4})
+        await step("set", "sensor.outside", "13", {**attrs, "n": 4})
+        await step("set", "sensor.outside", "13", {**attrs, "n": 4, "on": False, "zz": "new"})
+        await step("set", "sensor.outside", "13", {"n": 4.0})
+        await step("set", "sensor.other", "1", {})
+        # New: there is no old state, so nothing is sent until it changes.
+        await step("set", "sensor.later", "1", {})
+        await step("set", "sensor.later", "2", {})
+        await step("remove", "sensor.later")
+        await step("set", "sensor.later", "3", {})
+        await step("push", sub("sensor.outside", once=True), sub("sensor.gone", once=True))
+        await step("push", sub("sensor.other", once=True))
+        await step("set", "sensor.other", "2", {})
+        # Case doesn't matter, and the first answer keeps the node's own.
+        await step("push", sub("Sensor.Other"))
+        await step("set", "sensor.other", "3", {})
+        # Asked for twice, answered and followed twice.
+        await step("push", sub("Sensor.Other"))
+        await step("set", "sensor.other", "4", {})
+        await node.disconnect(expected=False)
+        await step("set", "sensor.other", "5", {})
+        await node.reconnect()
+        node.take_sent()
+        await step("set", "sensor.other", "6", {})
+    return out
+
+
+async def run_action_scenarios() -> dict:
+    return {
+        "actions": await run_user_actions(),
+        "calls": await run_device_calls(),
+        "states": await run_state_subscriptions(),
+    }
+
+
+
 async def run_config_flow_scenarios():
     from homeassistant.config_entries import SOURCE_USER
 
@@ -1820,18 +2395,26 @@ async def run_config_flow_scenarios():
     return scenarios
 
 
-async def main_async():
-    device_vectors = await run_device_scenarios()
-    write("device.json", device_vectors)
-    write("climate.json", await run_climate_scenarios())
-    flow_vectors = await run_config_flow_scenarios()
-    write("config_flow.json", flow_vectors)
+SETS = {
+    "device.json": run_device_scenarios,
+    "climate.json": run_climate_scenarios,
+    "actions.json": run_action_scenarios,
+    "config_flow.json": run_config_flow_scenarios,
+}
+
+
+async def main_async(names):
+    for name in names:
+        write(name, await SETS[name]())
 
 
 def main():
     check_versions()
-    asyncio.run(main_async())
-    print("Wrote ESPHome vectors to", OUT)
+    names = sys.argv[1:] or list(SETS)
+    if unknown := [n for n in names if n not in SETS]:
+        sys.exit(f"unknown set {unknown[0]}; choose from {', '.join(SETS)}")
+    asyncio.run(main_async(names))
+    print("Wrote", ", ".join(names), "to", OUT)
 
 
 if __name__ == "__main__":
