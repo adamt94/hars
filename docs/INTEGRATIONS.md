@@ -28,7 +28,7 @@ using it.
 | [SwitchBot Cloud](#switchbot-cloud) | `switchbot_cloud` | Cloud, polled every 600 s | The UI, or import |
 | [Matter](#matter) | `matter` | Local push from Matter Server | The UI, or import |
 | [MQTT](#mqtt) | `mqtt` | Local, pushed by your broker | The UI, or import |
-| [Shelly](#shelly) | `shelly` | Local CoIoT (selected Gen1 imports) and WebSocket JSON-RPC (Gen2/3/4) | The UI, or import |
+| [Shelly](#shelly) | `shelly` | Local CoIoT (selected Gen1 models) and WebSocket JSON-RPC (Gen2/3/4) | The UI, or import |
 | [Tuya](#tuya) | `tuya` | Cloud, pushed over MQTT | UI or import |
 | [Weather](#weather) | `met` | Cloud, fetched about once an hour | Onboarding |
 | [Sun](#sun) | `sun` | None, calculated | On by default |
@@ -359,7 +359,8 @@ polls `Shelly.GetStatus` every 60 s as Home Assistant does.
 
 **Adding a device.** In **Settings > Devices & services > Add integration**,
 pick **Shelly** and enter the device's host (or IP address) and port (default
-`80`). If the device has authentication enabled, hars asks for its password.
+`80`). If the device has authentication enabled, hars asks for its password
+and, on Gen1, its username.
 You can also import existing `shelly` Gen2/3/4 entries (`version: 1, minor_version: 3`)
 from Home Assistant 2026.6–2026.11. To remove a device, open it and delete its
 entry: hars closes the WebSocket connection and removes its entities without a
@@ -383,18 +384,19 @@ restart.
   (RSSI), uptime, input state, and device safety/problem binary sensors
   (`overpower`, `overtemp`, `overvoltage`, `overcurrent`, `cloud`, `restart`).
 
-**Gen1 imports.** Online Shelly 1, 1L, 1PM, Plug, Plug E, Plug S and Plug US
+**Gen1 setup and import.** Online Shelly 1, 1L, 1PM, Plug, Plug E, Plug S and Plug US
 entries in switch mode support relay control, restart and reported relay power
 and energy. Enable CoIoT v2 and allow UDP 5683 from the device. The shared
 listener joins 224.0.1.187 on the default IPv4 interface and also accepts
-unicast reports. HTTP uses port 80 with optional Basic authentication.
+unicast reports. Gen1 requires HTTP port 80 and supports Basic authentication.
+Manual setup checks the relay mode and waits for a CoIoT response before saving.
 After 2.2 reporting intervals of silence, hars requests a status packet.
 Enabling cloud connectivity, signal strength or uptime adds a 60-second
 HTTP refresh. Disabling polling suppresses both refreshes.
 The import report checks the model and entry data. An appliance configured
 as a light can only be identified at setup and will not load.
 
-Not yet: Gen1 UI setup, other Gen1 models and platforms, battery-powered sleeping Gen2/3/4 devices
+Not yet: other Gen1 models and platforms, battery-powered sleeping Gen2/3/4 devices
 with outbound WebSocket wakeups, `update`/`climate`/`number`/`select`/`text`/
 `valve` platforms, BLU/BTHome gateways, zeroconf discovery, and reauth/options
 flows.

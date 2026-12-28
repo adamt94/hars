@@ -1362,3 +1362,15 @@ No further requests arrived during the measurement. `PERF_GATE=1` passed.
 | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
 |---|---|---|---|---|---|---|---|
 | 13.09 MiB | 16 ms | 12.8 MiB | 11.2 MiB | 0.000 % | 0.07 | 5 | 15s warm-up, 60s quiet |
+
+### Shelly Gen1 manual setup, 2026-12-28
+
+Same Linux VM, toolchain and connected 1PM mock as above. The release
+binary grew from 13,726,256 bytes at `6abce350` to 13,791,792 (+65,536).
+Manual setup borrows the shared CoIoT listener for validation. It adds no
+background discovery or timer. Both authenticated and open setup were
+also tested through the config flow API in separate temporary configs.
+
+| binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
+|---|---|---|---|---|---|---|---|
+| 13.15 MiB | 25 ms | 12.9 MiB | 11.3 MiB | 0.017 % | 0.07 | 5 | 15s warm-up, 60s quiet |

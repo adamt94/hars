@@ -10,7 +10,7 @@
 //! and returned/consumed energy, voltage including 3-phase, current, frequency,
 //! temperature, humidity, illuminance, battery, Wi-Fi RSSI, uptime).
 //!
-//! Imported online single-relay Gen1 switches use HTTP and CoIoT (entity/gen1.rs).
+//! Online single-relay Gen1 switches use HTTP and CoIoT (entity/gen1.rs).
 //! Not yet: other Gen1 devices, sleepy/battery outbound WebSocket server
 //! (`/api/shelly/ws`), virtual/dynamic components, BLU TRV gateways, Shelly
 //! scripts, `update`/`climate`/`media_player`/`valve`/`text`/`number`/`select`
@@ -155,12 +155,12 @@ impl Config {
             username: data
                 .get("username")
                 .and_then(Value::as_str)
-                .filter(|s| !s.is_empty())
+                .filter(|s| generation == 1 || !s.is_empty())
                 .map(str::to_owned),
             password: data
                 .get("password")
                 .and_then(Value::as_str)
-                .filter(|s| !s.is_empty())
+                .filter(|s| generation == 1 || !s.is_empty())
                 .map(str::to_owned),
             generation,
             sleep_period,
@@ -169,7 +169,7 @@ impl Config {
 }
 
 /// Whether hars supports running this `shelly` config entry.
-/// Online Gen2–4 RPC devices and imported Gen1 single-relay models.
+/// Online Gen2–4 RPC devices and Gen1 single-relay models.
 /// The relay appliance mode is only available from the live device.
 pub fn entry_supported(entry: &Map<String, Value>) -> bool {
     let data = entry.get("data");

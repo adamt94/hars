@@ -187,6 +187,7 @@ pub trait Flow: Send {
 
 /// What a step sees of the rest of `hars`.
 pub struct Cx<'a> {
+    pub(crate) components: &'a Components,
     pub hass: &'a Hass,
     /// Where the integrations' services are.
     pub endpoints: &'a Endpoints,
@@ -1462,6 +1463,7 @@ impl Manager {
         let mut reload = None;
         let step = {
             let mut cx = Cx {
+                components: &self.components,
                 hass: &self.hass,
                 endpoints: &self.endpoints,
                 entries: &self.entries,

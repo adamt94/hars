@@ -19,8 +19,8 @@ to choose a message based on a sensor reading. Use `if`, `then` and optional
 
 ### Integrations
 
-- Add **ESPHome, Google Cast, Philips Hue, LIFX, Matter, MQTT, Shelly (Gen2/3/4), SwitchBot Cloud and Tuya** in Settings.
-- Import online Shelly Gen1 single-relay switches and plugs for local control and metering.
+- Add **ESPHome, Google Cast, Philips Hue, LIFX, Matter, MQTT, Shelly, SwitchBot Cloud and Tuya** in Settings.
+- Add or import online Shelly Gen1 single-relay switches and plugs for local control and metering.
 - Add MQTT brokers with verified TLS in Settings or import a broker with a custom CA certificate.
 - Set an MQTT thermostat's mode, power, temperature and fan speed, and see its current temperature and activity.
 - Control MQTT lights that use the default, JSON or template schema, including brightness, colour, colour temperature and effects.
