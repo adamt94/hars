@@ -472,7 +472,7 @@ impl Session {
             .framed
             .queue_packet(msg::SUBSCRIBE_LOGS_REQUEST, &request);
         if asked.is_ok() {
-            self.log_title = Some(title.to_owned());
+            self.log_title = Some(logs::title(title));
         }
     }
 

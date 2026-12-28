@@ -1587,16 +1587,7 @@ impl Manager {
                 }
                 // The handler's other flows end: one entry is all there
                 // can be.
-                flows.retain(|p| {
-                    let other = p.domain == domain;
-                    if other {
-                        p.deleted.send_replace(true);
-                    }
-                    !other
-                });
-                if flows.is_empty() {
-                    *flows = Vec::new();
-                }
+                self.end_flows(&mut flows, |p| p.domain == domain);
             }
             let mut replaced = None;
             if let Some(unique_id) = &unique_id {
@@ -1615,10 +1606,9 @@ impl Manager {
                     None => {}
                 }
                 // The handler's other flows for the same thing end.
-                flows.retain(|p| p.domain != domain || p.unique_id.as_ref() != Some(unique_id));
-                if flows.is_empty() {
-                    *flows = Vec::new();
-                }
+                self.end_flows(&mut flows, |p| {
+                    p.domain == domain && p.unique_id.as_ref() == Some(unique_id)
+                });
             }
             let mut entry = self.entries.new_entry(
                 domain.as_ref(),
@@ -1757,14 +1747,22 @@ impl Manager {
     /// ended, so that it asks for nothing after this.
     fn end_reauth(&self, flows: &mut Vec<Progress>, entry_id: &str) {
         self.entries.reauth.lock().take(entry_id);
+        self.end_flows(flows, |p| p.is_reauth(Some(entry_id)));
+    }
+
+    /// `async_abort` of the flows that `ends` picks.
+    fn end_flows(&self, flows: &mut Vec<Progress>, ends: impl Fn(&Progress) -> bool) {
         flows.retain(|p| {
-            let ends = p.is_reauth(Some(entry_id));
+            let ends = ends(p);
             if ends {
                 p.deleted.send_replace(true);
                 self.removed(p);
             }
             !ends
         });
+        if flows.is_empty() {
+            *flows = Vec::new();
+        }
     }
 
     /// `async_setup` for an entry made while running: start its

@@ -243,6 +243,39 @@ async fn a_reload_takes_back_a_request_for_a_key() {
     assert_eq!(flows.in_progress(), 0);
 }
 
+/// Adding the device a reauthentication form stands for ends the form, and
+/// whoever lists such forms is told.
+#[tokio::test]
+async fn adding_the_device_that_answers_ends_its_other_form() {
+    let hass = Hass::new();
+    let vectors = vectors();
+    let entry = stored(&vectors["reauth_password_other_device"]["entries"][0], "e0");
+    let (flows, _) = manager(&hass, devices(), vec![entry]);
+    let events = Arc::new(Mutex::new(Vec::new()));
+    let heard = events.clone();
+    let listener = move |event: Value| {
+        heard.lock().push(event);
+        true
+    };
+    flows.subscribe_flows(Arc::new(Mutex::new(true)), Box::new(listener));
+    let (_, reauth, _) = reply(flows.init_reauth("e0").await.unwrap());
+    let (_, user, _) = reply(flows.init(DOMAIN, SOURCE_USER).await.unwrap());
+    let mut result = None;
+    for answer in [
+        json!({"host": "127.0.0.1", "port": 6053}),
+        json!({"password": "secret-password"}),
+    ] {
+        let answer = answer.as_object().unwrap().clone();
+        let answer = flows.configure(&user, Some(answer.into_iter().collect()));
+        result = Some(answer.await.unwrap());
+    }
+    assert!(matches!(result, Some(FlowResult::CreateEntry { .. })));
+    assert_eq!(flows.in_progress(), 0);
+    let last = events.lock().last().cloned();
+    let removed = json!([{"type": "removed", "flow_id": reauth}]);
+    assert_eq!(last, Some(removed));
+}
+
 /// A Bluetooth option an imported entry has isn't on the form, and stays.
 #[tokio::test]
 async fn saving_the_options_keeps_what_the_form_lacks() {
@@ -388,6 +421,23 @@ impl<S: tracing::Subscriber> Layer<S> for Logged {
         event.record(&mut message);
         self.0.lock().push((*event.metadata().level(), message.0));
     }
+}
+
+/// Nor can a node make much of a long name and many short lines.
+#[test]
+fn a_huge_log_message_is_cut() {
+    let logged = Logged::default();
+    let subscriber = tracing_subscriber::registry().with(logged.clone());
+    let _logging = tracing::subscriber::set_default(subscriber);
+    let mut message = Vec::new();
+    let mut e = Encoder::new(&mut message);
+    e.u32_field(1, 2);
+    e.str_field(3, &"\n".repeat(60_000));
+    let title = logs::title(&"é".repeat(16_000));
+    logs::on_log(&title, &message).unwrap();
+    let logged = logged.0.lock();
+    assert_eq!(logged.len(), 1000);
+    assert_eq!(logged[999].1, format!("{}: ", "é".repeat(128)));
 }
 
 /// The node's log is asked for only with the option, before its entities, as

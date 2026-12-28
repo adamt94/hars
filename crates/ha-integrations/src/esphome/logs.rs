@@ -10,6 +10,16 @@ use tracing::Level;
 /// from the first. ESPHome's are far shorter; one near the size of a packet
 /// would make hundreds of MB of its lines.
 const MAX_PREFIX: usize = 256;
+/// Nor is more of the entry's title (a name the node chose) put on each line,
+/// in characters,
+const MAX_TITLE: usize = 128;
+/// or are more lines of one message logged. ESPHome's fit in 512 bytes.
+const MAX_LINES: usize = 1000;
+
+/// What the lines of the node start with.
+pub fn title(entry: &str) -> String {
+    entry.chars().take(MAX_TITLE).collect()
+}
 
 /// `LOGGER_TO_LOG_LEVEL`: the most detailed level to ask a node for.
 pub fn wanted_level() -> u32 {
@@ -46,7 +56,7 @@ pub fn on_log(title: &str, data: &[u8]) -> Result<(), DecodeError> {
         return Ok(());
     }
     let text = String::from_utf8_lossy(message);
-    for line in lines(&without_colours(&text)) {
+    for line in lines(&without_colours(&text)).take(MAX_LINES) {
         match level {
             1 => tracing::error!("{title}: {line}"),
             2 => tracing::warn!("{title}: {line}"),
