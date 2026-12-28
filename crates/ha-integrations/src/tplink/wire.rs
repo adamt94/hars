@@ -1,11 +1,14 @@
-//! The two local transports: XOR over TCP 9999 (older Kasa) and KLAP over
-//! HTTP (newer Kasa, and Tapo). Both carry JSON. Checked against
+//! Local transports: XOR over TCP 9999 (older Kasa), AES and KLAP over
+//! HTTP (newer Kasa, and Tapo). All carry JSON. Checked against
 //! python-kasa 0.10.2's bytes (`vectors/crypto.json`), and written from the
 //! protocols, not from its GPL code.
 //!
 //! A [`Link`] belongs to one device; its user sends one request at a time.
 //! No error or log here has a credential, a hash of one, a cookie, a key or
 //! a request's text in it.
+
+mod aes_http;
+pub(super) use aes_http::login_params;
 
 use aes::cipher::{BlockModeDecrypt, BlockModeEncrypt, KeyIvInit, block_padding::Pkcs7};
 use base64::{Engine, engine::general_purpose::STANDARD as B64};
@@ -30,7 +33,7 @@ const MAX_REPLY: usize = 1 << 20;
 pub enum Error {
     /// The device wants (other) credentials.
     Auth(String),
-    /// It didn't answer in time.
+    /// It timed out or returned a transient error requiring backoff.
     Timeout(String),
     /// The connection failed, or its session ended.
     Connection(String),
@@ -38,6 +41,14 @@ pub enum Error {
     Device(String),
     /// It is a device, or speaks a protocol, that `hars` doesn't run.
     Unsupported(String),
+}
+
+impl Error {
+    async fn backoff(&self) {
+        if matches!(self, Self::Timeout(_)) {
+            tokio::time::sleep(BACKOFF).await;
+        }
+    }
 }
 
 impl std::fmt::Display for Error {
@@ -255,7 +266,7 @@ pub struct Klap {
     active: Option<Active>,
 }
 
-/// One HTTP client for every KLAP device: it keeps a connection to each.
+/// One HTTP client for every KLAP and AES device: it keeps a connection to each.
 fn http() -> Result<&'static ha_http::Client, Error> {
     static CLIENT: OnceLock<ha_http::Client> = OnceLock::new();
     if let Some(client) = CLIENT.get() {
@@ -392,6 +403,7 @@ impl Klap {
 enum Via {
     Xor(Xor),
     Klap(Klap),
+    Aes(Box<aes_http::Transport>),
     #[cfg(test)]
     Fake(std::sync::Arc<super::tests::Fake>),
 }
@@ -427,6 +439,12 @@ impl Link {
         }))
     }
 
+    pub fn aes(host: &str, port: u16, auth: Option<Vec<u8>>, v2: bool) -> Self {
+        Self::via(Via::Aes(Box::new(aes_http::Transport::new(
+            host, port, auth, v2,
+        ))))
+    }
+
     pub fn klap(host: &str, port: u16, version: Version, auth: Option<Vec<u8>>) -> Self {
         let name = match host.contains(':') {
             true => format!("[{host}]"),
@@ -446,6 +464,7 @@ impl Link {
         match &mut self.via {
             Via::Xor(x) => x.stream = None,
             Via::Klap(k) => k.active = None,
+            Via::Aes(k) => k.reset(),
             #[cfg(test)]
             Via::Fake(_) => {}
         }
@@ -455,6 +474,7 @@ impl Link {
         match &self.via {
             Via::Xor(x) => &x.host,
             Via::Klap(k) => &k.host,
+            Via::Aes(k) => &k.host,
             #[cfg(test)]
             Via::Fake(_) => "127.0.0.1",
         }
@@ -464,6 +484,7 @@ impl Link {
     pub fn credentials_hash(&self) -> Option<String> {
         match &self.via {
             Via::Klap(k) => k.auth.as_ref().map(|auth| B64.encode(auth)),
+            Via::Aes(k) => k.auth.as_ref().map(|auth| B64.encode(auth)),
             _ => None,
         }
     }
@@ -478,6 +499,7 @@ impl Link {
             let r = match &mut self.via {
                 Via::Xor(x) => x.exchange(&text).await,
                 Via::Klap(k) => k.exchange(&text).await,
+                Via::Aes(k) => k.exchange(&text).await,
                 #[cfg(test)]
                 Via::Fake(fake) => fake.exchange(request),
             };
@@ -486,9 +508,7 @@ impl Link {
                     if tries == self.retries {
                         return Err(e);
                     }
-                    if matches!(e, Error::Timeout(_)) {
-                        tokio::time::sleep(BACKOFF).await;
-                    }
+                    e.backoff().await;
                     tries += 1;
                 }
                 r => break r?,

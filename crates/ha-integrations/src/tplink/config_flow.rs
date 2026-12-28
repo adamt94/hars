@@ -133,14 +133,14 @@ impl Setup {
                 .get("entry_id")
                 .and_then(Value::as_str)
                 .unwrap_or_default();
+            let state = cx.entries.runtime(id).map(|r| r.state);
             e.get("domain").and_then(Value::as_str) == Some(DOMAIN)
                 && !crate::config_entries::ignored(e)
+                && !(data["connection_parameters"]["encryption_type"] == "AES"
+                    && state == Some(EntryState::SetupRetry))
                 && data["host"] == self.host.as_str()
                 && self.port.is_none_or(|p| data["port"] == p)
-                && cx
-                    .entries
-                    .runtime(id)
-                    .is_none_or(|r| r.state != EntryState::SetupError)
+                && state != Some(EntryState::SetupError)
         })
     }
 
@@ -149,7 +149,26 @@ impl Setup {
         let devs = conn.devices(cx.hass.clock().now());
         let dev: &Dev = &devs[0];
         cx.set_unique_id(&ha_registry::format_mac(&dev.mac));
-        if let Some(abort) = cx.abort_if_unique_id_configured_updating("host", &self.host) {
+        let existing = cx
+            .configured()
+            .filter(|e| !crate::config_entries::ignored(e));
+        let existing_aes = existing.as_ref().is_some_and(|e| {
+            e.get("data")
+                .is_some_and(|d| d["connection_parameters"]["encryption_type"] == "AES")
+        });
+        // A firmware upgrade can switch AES to KLAP. Only a successful
+        // login for the same MAC can replace the old credentials.
+        if existing.is_some() && params.aes() && !existing_aes
+            || existing_aes
+                && !params.aes()
+                && (!params.uses_http() || conn.credentials_hash().is_none())
+        {
+            return Step::abort("already_configured");
+        }
+        if !existing_aes
+            && !params.aes()
+            && let Some(abort) = cx.abort_if_unique_id_configured_updating("host", &self.host)
+        {
             return abort;
         }
         let mut data = Map::new();
@@ -163,6 +182,20 @@ impl Setup {
         }
         if let Some(port) = self.port {
             data.insert("port".into(), json!(port));
+        }
+        if existing_aes && self.port.is_none() {
+            // Override any old explicit port when repairing by address.
+            data.insert("port".into(), json!(params.http_port.unwrap_or(80)));
+        }
+        if existing_aes
+            && cx
+                .abort_if_unique_id_configured_updating_map(data.clone())
+                .is_some()
+        {
+            if params.aes() {
+                cx.endpoints.tplink.entry_repaired();
+            }
+            return Step::abort("already_configured");
         }
         let title = match &dev.alias {
             Some(alias) => format!("{alias} {}", dev.model),
@@ -224,7 +257,7 @@ impl Setup {
                 None => self.auth(None),
             };
         };
-        if found.tpap() {
+        if found.tpap() || found.params.aes() {
             return self.auth(None);
         }
         match self.connect(cx, &found, account.as_ref()).await {
@@ -253,7 +286,7 @@ impl Setup {
         (self.host, self.port) = (found.host.clone(), found.port);
         self.found = Some(found.clone());
         cx.set_unique_id(mac);
-        if found.tpap() {
+        if found.tpap() || found.params.aes() {
             return self.auth(None);
         }
         // Discovery identified this device by MAC. An offline entry can
@@ -285,7 +318,9 @@ impl Setup {
             },
         };
         // Last: an entry that hears of it finds its new address.
-        cx.endpoints.tplink.set_account(account);
+        if !self.found.as_ref().is_some_and(|f| f.params.aes()) {
+            cx.endpoints.tplink.set_account(account);
+        }
         step
     }
 

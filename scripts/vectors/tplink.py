@@ -13,7 +13,7 @@ migrations of Home Assistant 2026.6.1 on python-kasa 0.10.2.
 Writes to crates/ha-integrations/src/tplink/vectors/:
 
 - identity.json: the unique ids of a P110M, for the TPAP plug.
-- crypto.json: XOR frames, and both KLAP handshakes and sessions.
+- crypto.json: XOR frames, AES logins and payloads, and both KLAP handshakes and sessions.
 - NAME.json: for each device in `.claude/skills/verify-hars/scripts/tplink-device.py`
   (and a few here) its replies, the registry rows and states HA makes, and
   steps. A step is a service call or a change to the device's replies; with
@@ -136,6 +136,15 @@ async def crypto():
             assert session.decrypt(payload) == body
             case["requests"].append({"text": body, "seq": seq, "payload": payload.hex()})
         out["klap"].append(case)
+    from kasa.transports.aestransport import AesTransport, AesEncyptionSession
+    out["aes"] = []
+    for version in (1, 2):
+        config = DeviceConfig("127.0.0.1", credentials=creds)
+        config.connection_type.login_version = version
+        transport = AesTransport(config=config)
+        aes = AesEncyptionSession(local, remote)
+        out["aes"].append({"version": version, "credentials_hash": transport.credentials_hash,
+                           "payload": aes.encrypt(text.encode()).decode()})
     return out
 
 

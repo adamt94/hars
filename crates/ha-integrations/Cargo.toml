@@ -26,6 +26,8 @@ ring = "0.17"
 jiff = { version = "0.2.43", features = ["serde"] }
 parking_lot = "0.12.5"
 rand = "0.9.5"
+rand10 = { package = "rand", version = "0.10", optional = true }
+rsa = { version = "0.10", features = ["pkcs1v15"], optional = true }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.154", features = ["float_roundtrip"] }
 sha2 = "0.10"
@@ -76,4 +78,4 @@ default-features = false
 [features]
 default = ["mqtt"]
 mqtt = ["dep:ha-mqtt"]
-tplink = ["dep:tapo", "dep:aes", "dep:cbc"]
+tplink = ["dep:tapo", "dep:aes", "dep:cbc", "dep:rsa", "dep:rand10"]

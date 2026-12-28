@@ -2,7 +2,7 @@
 //! 2026.6.1's `tplink` integration runs them with python-kasa 0.10.2:
 //! plugs, power strips, wall switches, dimmers, bulbs and light strips of
 //! both families, IOT ([`iot`], older Kasa) and SMART ([`smart`], Tapo and
-//! newer Kasa), over the XOR and KLAP transports ([`wire`]).
+//! newer Kasa), over the XOR, AES and KLAP transports ([`wire`]).
 //!
 //! python-kasa is GPL-3.0-or-later: nothing here is taken from it. The
 //! protocols were written from what devices send, and are checked against
@@ -12,7 +12,7 @@
 //! The P110M's TPAP transport, newer than that python-kasa, is run by the
 //! `tapo` crate ([`tpap`]).
 //!
-//! Not yet: the AES transport and KLAP over HTTPS; cameras, hubs and what
+//! Not yet: AES and KLAP over HTTPS; cameras, hubs and what
 //! hangs off them, vacuums, chimes and thermostats; the fan of a KS240; a
 //! light strip's built-in effects (they are in no reply, only in a table of
 //! python-kasa's) and the `tplink.*_effect` services; the firmware
