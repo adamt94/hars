@@ -6,11 +6,12 @@
 //! deleted (HA keeps them, broken, until it restarts).
 
 use super::client::Command;
-use super::entity::Link;
+use super::entity::{Link, MAX_UNANSWERED};
 use super::proto::{ActionResponse, UserService, arg, msg};
 use ha_core::py::class_json;
 use ha_core::{
-    Hass, Kind, Range, Schema, ServiceCall, ServiceError, ServiceResponse, SupportsResponse,
+    Context, Event, EventKind, Hass, Kind, Range, Schema, ServiceCall, ServiceError,
+    ServiceResponse, SupportsResponse,
 };
 use serde_json::{Map, Value, json};
 use std::sync::Arc;
@@ -69,7 +70,19 @@ impl Actions {
 fn remove(hass: &Hass, gone: impl IntoIterator<Item = (Option<String>, Arc<UserService>)>) {
     for name in gone.into_iter().filter_map(|(name, _)| name) {
         hass.services().remove(super::DOMAIN, &name);
+        announce(hass, "service_removed", &name);
     }
+}
+
+/// `service_registered` and `service_removed`: an open frontend asks for the
+/// actions again.
+fn announce(hass: &Hass, what: &str, service: &str) {
+    let now = hass.clock().now();
+    let kind = EventKind::Custom {
+        name: what.into(),
+        data: json!({"domain": super::DOMAIN, "service": service.to_lowercase()}),
+    };
+    hass.bus().fire(Event::new(kind, now, Context::at(now)));
 }
 
 /// `_async_register_service`.
@@ -115,6 +128,7 @@ fn register(
         move || describe(&described.0, &described.1),
         move |call| execute(link.clone(), called.clone(), call),
     );
+    announce(hass, "service_registered", &name);
     Some(name)
 }
 
@@ -187,7 +201,12 @@ async fn execute(
     if !link.is_available() {
         return Err(failed(link.node().not_connected()));
     }
-    let answer = wait.then(|| link.expect_answer());
+    let answer = if wait {
+        let full = || failed(format!("{MAX_UNANSWERED} calls still wait for its answer"));
+        Some(link.expect_answer().ok_or_else(full)?)
+    } else {
+        None
+    };
     let call_id = answer.as_ref().map_or(0, |(id, _)| *id);
     let request = service
         .encode_call(

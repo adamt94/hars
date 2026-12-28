@@ -459,15 +459,18 @@ impl Session {
         .map_err(|_| ApiError::Timeout("device_info_and_list_entities"))?
     }
 
-    /// Subscribe to entity states, and to what the node wants from Home
-    /// Assistant (`subscribe_home_assistant_states_and_services`).
-    pub async fn subscribe(&mut self) -> Result<(), ApiError> {
-        for mid in [
-            msg::SUBSCRIBE_STATES_REQUEST,
-            msg::SUBSCRIBE_HOMEASSISTANT_SERVICES_REQUEST,
-            msg::SUBSCRIBE_HOME_ASSISTANT_STATES_REQUEST,
-        ] {
-            self.framed.queue_packet(mid, &[])?;
+    /// Subscribe to entity states and, with `requests`, to what the node
+    /// wants from Home Assistant
+    /// (`subscribe_home_assistant_states_and_services`). Not in shadow mode:
+    /// the node acts on the answers.
+    pub async fn subscribe(&mut self, requests: bool) -> Result<(), ApiError> {
+        self.framed
+            .queue_packet(msg::SUBSCRIBE_STATES_REQUEST, &[])?;
+        if requests {
+            self.framed
+                .queue_packet(msg::SUBSCRIBE_HOMEASSISTANT_SERVICES_REQUEST, &[])?;
+            self.framed
+                .queue_packet(msg::SUBSCRIBE_HOME_ASSISTANT_STATES_REQUEST, &[])?;
         }
         self.flush_timed().await
     }

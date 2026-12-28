@@ -3,7 +3,8 @@
 //! the bytes of HA 2026.6.1's run.
 
 use super::super::actions::EXECUTE_TIMEOUT;
-use super::super::requests::{MAX_CALLS, MAX_STATES, MAX_WAITING};
+use super::super::entity::MAX_UNANSWERED;
+use super::super::requests::{MAX_CALLS, MAX_STATES, MAX_WAITING, Requests};
 use super::climate::{bytes, packets};
 use super::*;
 use ha_core::{
@@ -22,9 +23,21 @@ pub(super) struct Rig {
 }
 
 impl Rig {
-    pub fn start(mut node: FakeNode, device_info: &Value, options: Option<Value>) -> Self {
+    pub fn start(node: FakeNode, device_info: &Value, options: Option<Value>) -> Self {
+        Self::start_as(node, device_info, options, false)
+    }
+
+    fn start_as(
+        mut node: FakeNode,
+        device_info: &Value,
+        options: Option<Value>,
+        shadow: bool,
+    ) -> Self {
         let clock = SimulatedClock::new(jiff::Timestamp::UNIX_EPOCH);
         let hass = Hass::with_clock(clock.clock());
+        if shadow {
+            hass.set_shadow();
+        }
         node.device_info_pb = bytes(device_info);
         let registry = Registry::in_memory(&hass, Registries::default());
         let components = Components::new(&hass, registry.clone(), Profiles::default());
@@ -636,4 +649,260 @@ async fn a_node_too_far_behind_is_disconnected() {
     let sent = rig.take_sent();
     let state = |(mid, _): &Packet| *mid == msg::HOME_ASSISTANT_STATE_RESPONSE;
     assert!(!sent.iter().any(state));
+}
+
+/// A node allowed to call actions, and an action of Home Assistant that
+/// ends when the semaphore says so.
+async fn slow_rig() -> (Rig, Arc<tokio::sync::Semaphore>) {
+    let vectors: Value = serde_json::from_str(VECTORS).unwrap();
+    let rig = Rig::start(
+        node_like(&Value::Null, 14),
+        &vectors["calls"]["device_info"],
+        Some(json!({"allow_service_calls": true})),
+    );
+    rig.subscribed(1).await;
+    let gate = Arc::new(tokio::sync::Semaphore::new(0));
+    let wait = gate.clone();
+    rig.hass
+        .services()
+        .register("demo", "slow", SupportsResponse::None, move |_| {
+            let gate = wait.clone();
+            async move {
+                gate.acquire().await.unwrap().forget();
+                Ok(None)
+            }
+        });
+    rig.take_sent();
+    (rig, gate)
+}
+
+/// A node that restarted uses its call ids again: it doesn't get the answer
+/// to a call from before.
+#[tokio::test(start_paused = true)]
+async fn an_answer_stays_on_the_connection_of_its_call() {
+    let (rig, gate) = slow_rig().await;
+    let answers = || payloads(rig.take_sent(), msg::HOMEASSISTANT_ACTION_RESPONSE).len();
+    let ask = || {
+        rig.node
+            .push(msg::HOMEASSISTANT_ACTION_REQUEST, action("demo.slow", 1));
+    };
+    ask();
+    settle().await;
+    rig.disconnect(false).await;
+    rig.reconnect().await;
+    rig.subscribed(1).await;
+    rig.take_sent();
+    gate.add_permits(1);
+    settle().await;
+    assert_eq!(gate.available_permits(), 0, "the call ended");
+    assert_eq!(answers(), 0);
+    ask();
+    gate.add_permits(1);
+    settle().await;
+    assert_eq!(answers(), 1);
+}
+
+/// In shadow mode a node gets no answers and no states: it would act on
+/// them.
+#[tokio::test(start_paused = true)]
+async fn shadow_mode_does_not_ask_what_a_node_wants() {
+    let vectors: Value = serde_json::from_str(VECTORS).unwrap();
+    let node = node_like(&Value::Null, 14);
+    let info = &vectors["calls"]["device_info"];
+    let allowed = Some(json!({"allow_service_calls": true}));
+    let subscribed = node.subscribed.clone();
+    let subscribed = subscribed.notified();
+    let rig = Rig::start_as(node, info, allowed, true);
+    subscribed.await;
+    settle().await;
+    assert_eq!(rig.take_sent(), []);
+}
+
+/// A tag's name is that of its entity.
+#[tokio::test(start_paused = true)]
+async fn a_scanned_tag_has_its_name() {
+    let vectors: Value = serde_json::from_str(VECTORS).unwrap();
+    let info = &vectors["calls"]["device_info"];
+    let rig = Rig::start(node_like(&Value::Null, 14), info, None);
+    rig.subscribed(1).await;
+    let patch = ha_registry::EntityPatch {
+        original_name: Some(Some("Tag 74".into())),
+        ..Default::default()
+    };
+    rig.registry
+        .get_or_create_entity("tag", "tag", "74", None, patch);
+    let mut bus = rig.hass.bus().subscribe();
+    for (tag, name) in [("74", json!("Tag 74")), ("75", Value::Null)] {
+        let mut request = Vec::new();
+        let mut e = Encoder::new(&mut request);
+        e.str_field(1, "esphome.tag_scanned");
+        let mut pair = Vec::new();
+        let mut p = Encoder::new(&mut pair);
+        p.str_field(1, "tag_id");
+        p.str_field(2, tag);
+        push_submsg(&mut request, 2, &pair);
+        Encoder::new(&mut request).bool_field(5, true);
+        rig.node.push(msg::HOMEASSISTANT_ACTION_REQUEST, request);
+        settle().await;
+        let seen = seen(&mut bus, "-");
+        assert_eq!(seen.len(), 1, "{seen:?}");
+        assert_eq!(seen[0][0], "tag_scanned");
+        assert_eq!(seen[0][1]["name"], name);
+    }
+}
+
+/// An open frontend hears of actions that come and go.
+#[tokio::test(start_paused = true)]
+async fn actions_are_announced() {
+    let vectors: Value = serde_json::from_str(VECTORS).unwrap();
+    let v = &vectors["actions"];
+    let node = node_like(v, 14);
+    let rig = Rig::start(node, &v["device_info"], None);
+    let mut bus = rig.hass.bus().subscribe();
+    rig.subscribed(1).await;
+    let names = descriptions(&rig.hass);
+    let events = |bus: &mut _, what: &str| {
+        let mut of: Vec<String> = seen(bus, "-")
+            .into_iter()
+            .filter(|e| e[0] == what && e[1]["domain"] == DOMAIN)
+            .map(|e| e[1]["service"].as_str().unwrap().to_owned())
+            .collect();
+        of.sort();
+        of
+    };
+    let expected: Vec<String> = names.keys().map(|n| n.to_lowercase()).collect();
+    assert!(!expected.is_empty());
+    assert_eq!(events(&mut bus, "service_registered"), expected);
+    // Its next firmware has none.
+    *rig.node.relisted.lock() = Some(Default::default());
+    rig.disconnect(false).await;
+    rig.reconnect().await;
+    rig.subscribed(2).await;
+    assert_eq!(events(&mut bus, "service_removed"), expected);
+}
+
+/// A state the node just got isn't followed by an older one that waited.
+#[tokio::test(start_paused = true)]
+async fn a_followed_state_never_goes_back() {
+    let (hass, link) = (
+        Hass::with_clock(SimulatedClock::new(jiff::Timestamp::UNIX_EPOCH).clock()),
+        Default::default(),
+    );
+    let mut requests = Requests::new(hass.clone(), link, None, false);
+    let id = EntityId::parse("sensor.a").unwrap();
+    let set = |state: &str, level: u32| {
+        let attributes = json!({ "level": level });
+        hass.set_state(id.clone(), state, attributes.as_object().unwrap().clone());
+    };
+    let follow = |attribute: &str| proto::StateRequest {
+        entity_id: "sensor.a".into(),
+        attribute: attribute.into(),
+        once: false,
+    };
+    let message = |state: &str, attribute: &str| {
+        proto::encode_home_assistant_state("sensor.a", state, attribute)
+    };
+    set("a", 1);
+    assert_eq!(
+        requests.on_state_request(&follow("")),
+        Some(message("a", ""))
+    );
+    set("b", 2);
+    set("b", 3);
+    assert_eq!(
+        requests.on_state_request(&follow("level")),
+        Some(message("3", "level"))
+    );
+    set("c", 4);
+    assert_eq!(requests.next_states().await.unwrap(), [message("b", "")]);
+    assert_eq!(
+        requests.next_states().await.unwrap(),
+        [message("c", ""), message("4", "level")]
+    );
+}
+
+/// Calls a node never answers don't pile up.
+#[tokio::test(start_paused = true)]
+async fn unanswered_calls_are_bounded() {
+    let vectors: Value = serde_json::from_str(VECTORS).unwrap();
+    let v = &vectors["actions"];
+    let rig = Rig::start(node_like(v, 14), &v["device_info"], None);
+    rig.subscribed(1).await;
+    rig.take_sent();
+    let calls: Vec<_> = (0..MAX_UNANSWERED)
+        .map(|_| {
+            let hass = rig.hass.clone();
+            tokio::spawn(async move {
+                hass.call_service(DOMAIN, "garden_node_status", Map::new(), None, false, None)
+                    .await
+            })
+        })
+        .collect();
+    settle().await;
+    assert_eq!(rig.take_sent().len(), MAX_UNANSWERED);
+    let key = |result| match result {
+        Err(ServiceError::Translated(raised)) => raised.key.to_string(),
+        other => panic!("{other:?}"),
+    };
+    let one_more = rig.call("garden_node_status", json!({}), false).await;
+    assert_eq!(key(one_more), "action_call_failed");
+    assert_eq!(rig.take_sent(), []);
+    for call in calls {
+        assert_eq!(key(call.await.unwrap()), "action_call_timeout");
+    }
+    // They made room.
+    let again = rig.call("garden_node_status", json!({}), false).await;
+    assert_eq!(key(again), "action_call_timeout");
+}
+
+/// An entry from before HA kept MAC addresses takes that of the node it
+/// finds, and then no other: the next one at the address may not call
+/// actions in its name.
+#[tokio::test(start_paused = true)]
+async fn an_entry_without_a_mac_address_takes_the_first() {
+    for old_id in [json!("garden"), Value::Null] {
+        let hass = Hass::with_clock(SimulatedClock::new(jiff::Timestamp::UNIX_EPOCH).clock());
+        let entry = json!({
+            "entry_id": "esp",
+            "domain": DOMAIN,
+            "title": "Node",
+            "unique_id": old_id,
+            "data": {"host": "127.0.0.1", "port": 6053, "device_name": "garden"},
+            "options": {"allow_service_calls": true},
+        });
+        let entry = entry.as_object().unwrap().clone();
+        let entries = ConfigEntries::in_memory(&hass, vec![entry.clone()]);
+        let node = |mac| minimal_node("garden", "Garden", mac, false, None, "");
+        let (first, other) = (node("AA:BB:CC:DD:EE:01"), node("AA:BB:CC:DD:EE:02"));
+        let at: Arc<Mutex<Dial>> = Arc::new(Mutex::new(FakeNode::dialer(HashMap::from([(
+            6053,
+            first.clone(),
+        )]))));
+        let now = at.clone();
+        let dial: Dial = Arc::new(move |host, port| (now.lock().clone())(host, port));
+        let task = tokio::spawn(run(
+            Components::new(
+                &hass,
+                Registry::in_memory(&hass, Registries::default()),
+                Profiles::default(),
+            ),
+            entry,
+            Some(entries.clone()),
+            dial,
+            hass.setup_guard(),
+            Status::none(),
+        ));
+        yield_until(|| first.sent.lock().len() == 2).await;
+        let id = || entries.get("esp").unwrap()["unique_id"].clone();
+        assert_eq!(id(), "aa:bb:cc:dd:ee:01", "{old_id}");
+        *at.lock() = FakeNode::dialer(HashMap::from([(6053, other.clone())]));
+        first.drop_active();
+        settle().await;
+        tokio::time::advance(Duration::from_secs(61)).await;
+        settle().await;
+        assert_eq!(other.connects.load(Ordering::Acquire), 1);
+        assert_eq!(*other.sent.lock(), [], "not subscribed to");
+        assert_eq!(id(), "aa:bb:cc:dd:ee:01");
+        task.abort();
+    }
 }

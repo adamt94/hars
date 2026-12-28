@@ -86,6 +86,10 @@ impl Node {
     }
 }
 
+/// Calls of one node's actions that can wait for its answers at once; more
+/// are refused (`PERF.md` rule 5).
+pub(super) const MAX_UNANSWERED: usize = 64;
+
 /// Shared connection state held by command entities (`Switch`, `Button`,
 /// `Number`, `Select`, `Light`, `Cover`, `Fan`, `Lock`, `Climate`) and the
 /// node's actions, so they can check availability and queue commands on the
@@ -117,13 +121,25 @@ impl Link {
         *self.tx.lock() = None;
     }
 
+    /// The connection of now, for an answer that no later one may get.
+    pub(super) fn session(&self) -> Option<mpsc::Sender<Command>> {
+        self.tx.lock().clone()
+    }
+
     /// Queue a message for the node, or say why not.
     pub(super) fn queue(&self, cmd: Command) -> Result<(), String> {
+        self.queue_on(self.session(), cmd)
+    }
+
+    pub(super) fn queue_on(
+        &self,
+        session: Option<mpsc::Sender<Command>>,
+        cmd: Command,
+    ) -> Result<(), String> {
         if matches!(&cmd, Command::Packet(_, data) if data.len() > MAX_PAYLOAD) {
             return Err("the message is too long".into());
         }
-        let tx = self.tx.lock().clone();
-        let Some(tx) = tx else {
+        let Some(tx) = session else {
             return Err(self.node().not_connected());
         };
         match tx.try_send(cmd) {
@@ -137,15 +153,19 @@ impl Link {
         self.queue(cmd).map_err(|why| self.comm_error(&why))
     }
 
-    /// A new call id, and where the answer to it will arrive.
-    pub(super) fn expect_answer(&self) -> (u32, oneshot::Receiver<ActionResponse>) {
-        let id = self.last_call.fetch_add(1, Ordering::Relaxed) + 1;
-        let (tx, rx) = oneshot::channel();
+    /// A new call id, and where the answer to it will arrive. `None` if
+    /// [`MAX_UNANSWERED`] wait already.
+    pub(super) fn expect_answer(&self) -> Option<(u32, oneshot::Receiver<ActionResponse>)> {
         let mut waiting = self.waiting.lock();
         // Calls that gave up.
         waiting.retain(|(_, tx)| !tx.is_closed());
+        if waiting.len() >= MAX_UNANSWERED {
+            return None;
+        }
+        let id = self.last_call.fetch_add(1, Ordering::Relaxed) + 1;
+        let (tx, rx) = oneshot::channel();
         waiting.push((id, tx));
-        (id, rx)
+        Some((id, rx))
     }
 
     pub(super) fn answered(&self, answer: ActionResponse) {

@@ -193,7 +193,12 @@ pub async fn run(
         cfg.entry_id.clone(),
         cfg.pref_disable_new,
     );
-    let mut requests = Requests::new(hass.clone(), nodes.link().clone(), cfg.allow_service_calls);
+    let mut requests = Requests::new(
+        hass.clone(),
+        nodes.link().clone(),
+        components.registry().cloned(),
+        cfg.allow_service_calls,
+    );
 
     // HA's `async_setup_entry` returns `True` right after starting `ReconnectLogic`,
     // marking the entry `Loaded` while the background task connects and reconnects
@@ -275,8 +280,16 @@ pub async fn run(
             return;
         }
 
-        // Persist updated device_name or missing unique_id, as HA's manager does.
-        if cfg.device_name.as_deref() != Some(device_info.name.as_str()) {
+        // Persist an updated device_name, and the MAC address if the entry
+        // had something else or nothing for a unique_id, as HA's manager
+        // does: from here on no other node is let in, or gets the entry's
+        // permission to call actions.
+        let claims = device_mac.contains(':')
+            && !cfg.unique_id.as_deref().is_some_and(|id| id.contains(':'));
+        if claims {
+            cfg.unique_id = Some(device_mac);
+        }
+        if claims || cfg.device_name.as_deref() != Some(device_info.name.as_str()) {
             cfg.device_name = Some(device_info.name.clone());
             if let Some(store) = &entries {
                 store.update(&cfg.entry_id, |e| {
@@ -291,16 +304,13 @@ pub async fn run(
                         );
                         changed = true;
                     }
-                    if e.get("unique_id").is_none_or(Value::is_null) {
-                        e.insert("unique_id".into(), Value::String(device_mac.clone()));
+                    if claims {
+                        e.insert("unique_id".into(), cfg.unique_id.clone().into());
                         changed = true;
                     }
                     changed
                 });
             }
-        }
-        if cfg.unique_id.is_none() {
-            cfg.unique_id = Some(device_mac);
         }
 
         tries = 0;
@@ -313,7 +323,7 @@ pub async fn run(
             cmd_tx,
         );
 
-        if let Err(err) = session.subscribe().await {
+        if let Err(err) = session.subscribe(!hass.is_shadow()).await {
             tracing::warn!("esphome {}: subscribing failed: {err}", cfg.host);
             nodes.on_disconnect(is_stopping(&hass));
             session.disconnect_gracefully().await;

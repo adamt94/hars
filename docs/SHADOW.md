@@ -17,6 +17,10 @@ No command goes to a Hue light, a LIFX bulb, a SwitchBot, a phone. Only
 in its turn), `system_log`, `persistent_notification`, `frontend`, `weather`
 and `labs` run (`ha_core::shadow`); an unknown domain is held back.
 
+ESPHome nodes aren't asked what they want of Home Assistant either: a node
+goes on when its action is answered, and shows or uses the states it is sent.
+So their `esphome.*` and `tag_scanned` events are HA's alone.
+
 The states `hars` shows still follow the real devices: Hue reports over its
 event stream, LIFX and SwitchBot are polled, and they report what HA's
 commands did. So `hars`'s automations see what HA's saw, and a

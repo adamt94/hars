@@ -18,12 +18,14 @@ use ha_core::{
     Attributes, Context, EntityId, Event, EventFeed, EventKind, Hass, ServiceData, ServiceError,
     State,
 };
+use ha_registry::Registry;
 use parking_lot::RwLock;
 use serde_json::{Value, json};
 use std::future::poll_fn;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::task::Poll;
+use tokio::sync::mpsc;
 use tokio::task::JoinSet;
 
 /// Calls of one node running at once; more are refused (`PERF.md` rule 5).
@@ -41,6 +43,9 @@ const MAX_EVENT_TYPE: usize = 64;
 struct Followed {
     entity_id: EntityId,
     attribute: String,
+    /// The first change it hears of, by its number in the [`Changes`]: the
+    /// node got a newer state than those before when it asked.
+    since: u64,
 }
 
 impl Followed {
@@ -60,32 +65,53 @@ impl Followed {
 
 type FollowedStates = Arc<RwLock<Vec<Followed>>>;
 
+/// Changes of the followed states.
+struct Changes {
+    feed: EventFeed,
+    counts: Arc<Counts>,
+    received: u64,
+}
+
+#[derive(Default)]
+struct Counts {
+    waiting: AtomicUsize,
+    /// How many were ever queued. Moves only while the followed states are
+    /// locked for reading.
+    queued: AtomicU64,
+}
+
 /// One node's requests. Calls keep running when the node disconnects (a
 /// battery node sends one and goes to sleep); its states don't.
 pub struct Requests {
     hass: Hass,
     link: Arc<Link>,
+    registry: Option<Arc<Registry>>,
     allowed: bool,
     calls: JoinSet<()>,
     followed: FollowedStates,
-    /// Changes of the followed states, and how many wait.
-    feed: Option<(EventFeed, Arc<AtomicUsize>)>,
+    changes: Option<Changes>,
 }
 
 impl Requests {
-    pub(super) fn new(hass: Hass, link: Arc<Link>, allowed: bool) -> Self {
+    pub(super) fn new(
+        hass: Hass,
+        link: Arc<Link>,
+        registry: Option<Arc<Registry>>,
+        allowed: bool,
+    ) -> Self {
         Self {
             hass,
             link,
+            registry,
             allowed,
             calls: JoinSet::new(),
             followed: FollowedStates::default(),
-            feed: None,
+            changes: None,
         }
     }
 
     pub fn on_disconnect(&mut self) {
-        self.feed = None;
+        self.changes = None;
         self.followed.write().clear();
     }
 
@@ -131,13 +157,14 @@ impl Requests {
                 return;
             }
             let (kind, data) = match (name, device_id) {
-                // `tag.async_scan_tag`: tags have no names here.
+                // `tag.async_scan_tag`.
                 ("tag_scanned", Some(device)) => {
                     let Some(tag) = data.get("tag_id") else {
                         tracing::error!("{}: a scanned tag without an id", node.title);
                         return;
                     };
-                    let data = json!({"tag_id": tag, "name": null, "device_id": device});
+                    let name = self.tag_name(tag);
+                    let data = json!({"tag_id": tag, "name": name, "device_id": device});
                     ("tag_scanned".into(), data)
                 }
                 _ => {
@@ -164,6 +191,7 @@ impl Requests {
         let call = Call {
             hass: self.hass.clone(),
             link: self.link.clone(),
+            session: self.link.session(),
             domain: domain.to_owned(),
             service: name.to_owned(),
             data,
@@ -182,12 +210,23 @@ impl Requests {
         }
     }
 
+    /// The name of a tag, which its entity has.
+    fn tag_name(&self, tag: &Value) -> Option<String> {
+        let registry = self.registry.as_ref()?;
+        let entity = registry.entity_by_unique_id("tag", "tag", tag.as_str()?)?;
+        let name = entity.name.clone().filter(|name| !name.is_empty());
+        name.or_else(|| entity.original_name.clone())
+    }
+
     /// `async_on_state_subscription` and `async_on_state_request`: the
     /// message to answer with, if there is such a state.
     pub fn on_state_request(&mut self, request: &StateRequest) -> Option<Vec<u8>> {
         let entity_id = EntityId::parse(&request.entity_id.to_lowercase()).ok()?;
         if !request.once {
-            let mut followed = self.followed.write();
+            // One feed for all, which wakes only for what the node wants.
+            let (hass, followed) = (&self.hass, &self.followed);
+            let changes = self.changes.get_or_insert_with(|| follow(hass, followed));
+            let mut followed = followed.write();
             if followed.len() >= MAX_STATES {
                 let title = &self.link.node().title;
                 tracing::error!("{title}: follows {MAX_STATES} states; {entity_id} ignored");
@@ -196,21 +235,7 @@ impl Requests {
             followed.push(Followed {
                 entity_id: entity_id.clone(),
                 attribute: request.attribute.clone(),
-            });
-            drop(followed);
-            // One feed for all, which wakes only for what the node wants.
-            let followed = &self.followed;
-            self.feed.get_or_insert_with(|| {
-                let followed = followed.clone();
-                let waiting = Arc::new(AtomicUsize::new(0));
-                let counted = waiting.clone();
-                let feed = self.hass.bus().subscribe_lossless(move |event| {
-                    // Every event of the instance comes by here.
-                    matches!(event.kind, EventKind::StateChanged { .. })
-                        && wanted(&followed.read(), event).next().is_some()
-                        && counted.fetch_add(1, Ordering::Relaxed) < MAX_WAITING
-                });
-                (feed, waiting)
+                since: changes.counts.queued.load(Ordering::Relaxed),
             });
         }
         let state = self.hass.states().get(&entity_id)?;
@@ -220,18 +245,45 @@ impl Requests {
     /// The next change of a state the node follows, as messages. Never, if
     /// it follows none. An error if too many wait. Cancel-safe.
     pub async fn next_states(&mut self) -> Result<Vec<Vec<u8>>, ApiError> {
-        let Some((feed, waiting)) = &mut self.feed else {
+        let Some(changes) = &mut self.changes else {
             return std::future::pending().await;
         };
-        let Some(event) = feed.recv().await else {
+        let Some(event) = changes.feed.recv().await else {
             return std::future::pending().await;
         };
-        if waiting.fetch_sub(1, Ordering::Relaxed) > MAX_WAITING {
+        let number = changes.received;
+        changes.received += 1;
+        if changes.counts.waiting.fetch_sub(1, Ordering::Relaxed) > MAX_WAITING {
             return Err(ApiError::Timeout("the node to read the states it follows"));
         }
         Ok(wanted(&self.followed.read(), &event)
+            .filter(|(f, _)| f.since <= number)
             .filter_map(|(f, new)| encode_state(f.entity_id.as_str(), &f.attribute, new))
             .collect())
+    }
+}
+
+fn follow(hass: &Hass, followed: &FollowedStates) -> Changes {
+    let followed = followed.clone();
+    let counts = Arc::new(Counts::default());
+    let counted = counts.clone();
+    let feed = hass.bus().subscribe_lossless(move |event| {
+        // Every event of the instance comes by here.
+        if !matches!(event.kind, EventKind::StateChanged { .. }) {
+            return false;
+        }
+        let followed = followed.read();
+        let queue = wanted(&followed, event).next().is_some()
+            && counted.waiting.fetch_add(1, Ordering::Relaxed) < MAX_WAITING;
+        if queue {
+            counted.queued.fetch_add(1, Ordering::Relaxed);
+        }
+        queue
+    });
+    Changes {
+        feed,
+        counts,
+        received: 0,
     }
 }
 
@@ -301,6 +353,9 @@ async fn render(
 struct Call {
     hass: Hass,
     link: Arc<Link>,
+    /// The connection the call came by, which alone gets the answer: after
+    /// a restart the node uses its call ids again.
+    session: Option<mpsc::Sender<Command>>,
     domain: String,
     service: String,
     data: ServiceData,
@@ -353,7 +408,7 @@ impl Call {
         }
         if answered {
             let packet = Command::Packet(msg::HOMEASSISTANT_ACTION_RESPONSE, reply.encode());
-            if let Err(why) = self.link.queue(packet) {
+            if let Err(why) = self.link.queue_on(self.session.take(), packet) {
                 let title = &self.link.node().title;
                 tracing::warn!("{title}: action {domain}.{service} isn't answered: {why}");
             }
