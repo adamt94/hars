@@ -120,3 +120,6 @@ setup to show a restored event without triggering another one.
 
 See [`plugins/roborock/`](../../plugins/roborock/README.md) for a complete
 working plugin supporting both `stdio` and Docker `unix_socket` transports.
+
+The [Sonos plugin](../../plugins/sonos/README.md) shows how to use
+`entity.upsert` replies for media player groups and handle UPnP events.

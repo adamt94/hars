@@ -1,0 +1,84 @@
+{
+  "ids": [
+    "RINCON_TEST",
+    "RINCON_TEST-bass",
+    "RINCON_TEST-battery",
+    "RINCON_TEST-cross_fade",
+    "RINCON_TEST-dialog_level",
+    "RINCON_TEST-loudness",
+    "RINCON_TEST-night_mode",
+    "RINCON_TEST-treble"
+  ],
+  "volume": 0.37,
+  "states": [
+    [
+      "STOPPED",
+      null,
+      "idle"
+    ],
+    [
+      "STOPPED",
+      "Example",
+      "paused"
+    ],
+    [
+      "PAUSED_PLAYBACK",
+      null,
+      "idle"
+    ],
+    [
+      "PAUSED_PLAYBACK",
+      "Example",
+      "paused"
+    ],
+    [
+      "PLAYING",
+      null,
+      "playing"
+    ],
+    [
+      "PLAYING",
+      "Example",
+      "playing"
+    ],
+    [
+      "TRANSITIONING",
+      null,
+      "playing"
+    ],
+    [
+      "TRANSITIONING",
+      "Example",
+      "playing"
+    ],
+    [
+      "NO_MEDIA_PRESENT",
+      null,
+      "idle"
+    ],
+    [
+      "NO_MEDIA_PRESENT",
+      "Example",
+      "idle"
+    ]
+  ],
+  "sources": {
+    "Sonos Amp": [
+      "Line-in",
+      "TV"
+    ],
+    "Sonos Beam": [
+      "TV"
+    ],
+    "Sonos Arc Ultra": [
+      "TV"
+    ],
+    "Sonos Move": [],
+    "Play:5": [
+      "Line-in"
+    ],
+    "Port": [
+      "Line-in"
+    ]
+  }
+}
