@@ -896,6 +896,18 @@ impl BinarySensorEntity {
 /// `components/sensor/const.py::UPTIME_DEFAULT_TOLERANCE_SECONDS`.
 const UPTIME_DRIFT_TOLERANCE_SECS: i64 = 60;
 
+fn normalize_uptime(
+    previous: Option<jiff::Timestamp>,
+    current: jiff::Timestamp,
+) -> jiff::Timestamp {
+    previous
+        .filter(|prev| {
+            current.duration_since(*prev).abs()
+                < jiff::SignedDuration::from_secs(UPTIME_DRIFT_TOLERANCE_SECS)
+        })
+        .unwrap_or(current)
+}
+
 #[derive(Clone, Copy)]
 enum SensorExtract {
     Number(&'static str),
@@ -1055,21 +1067,10 @@ impl SensorEntity {
                                     .ok()
                             });
                         let mut guard = self.last_uptime.lock();
-                        let accepted = match (candidate, *guard) {
-                            (Some(cand), Some(prev))
-                                if cand.duration_since(prev).abs()
-                                    < jiff::SignedDuration::from_secs(
-                                        UPTIME_DRIFT_TOLERANCE_SECS,
-                                    ) =>
-                            {
-                                Some(prev)
-                            }
-                            (Some(cand), _) => {
-                                *guard = Some(cand);
-                                Some(cand)
-                            }
-                            (None, _) => None,
-                        };
+                        let accepted = candidate.map(|time| normalize_uptime(*guard, time));
+                        if accepted.is_some() {
+                            *guard = accepted;
+                        }
                         accepted.map(ha_core::isoformat)
                     } else {
                         (*self.last_uptime.lock()).map(ha_core::isoformat)

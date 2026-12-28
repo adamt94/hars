@@ -9504,7 +9504,10 @@ async fn gen1_import_push_control_and_unload_match_ha() {
     let weak = Arc::downgrade(&hub);
     drop(hub);
     let fixture = v.clone();
+    let (request_tx, request_rx) = tokio::sync::oneshot::channel();
+    let (release_tx, release_rx) = tokio::sync::oneshot::channel();
     let server = tokio::spawn(async move {
+        let mut gate = Some((request_tx, release_rx));
         for (path, data) in [
             ("settings", &fixture["settings"]),
             ("status", &fixture["status"]),
@@ -9519,6 +9522,11 @@ async fn gen1_import_push_control_and_unload_match_ha() {
                 assert_ne!(stream.read_line(&mut request).await.unwrap(), 0);
             }
             assert!(request.starts_with(&format!("GET /{path} HTTP/1.1\r\n")));
+            if path.starts_with("relay/") {
+                let (tx, rx) = gate.take().unwrap();
+                tx.send(()).unwrap();
+                rx.await.unwrap();
+            }
             let body = data.to_string();
             stream
                 .get_mut()
@@ -9572,21 +9580,37 @@ async fn gen1_import_push_control_and_unload_match_ha() {
     udp.send_to(&packet(&v["push"]), addr).await.unwrap();
     wait_for_state(&hass, "sensor.test_relay_energy", Some("1.50001666666667")).await;
     assert_states_match(&hass, &v["after"]);
-    for (domain, service, id) in [
-        ("switch", "turn_on", "switch.test_relay"),
-        ("button", "press", "button.test_relay_restart"),
-    ] {
-        hass.call_service(
-            domain,
-            service,
-            json!({"entity_id":id}).as_object().unwrap().clone(),
-            None,
-            false,
-            None,
-        )
-        .await
+    // A second subscriber confirms receipt before the HTTP response is
+    // released, without depending on socket scheduling or sleeps.
+    let mut observer = weak
+        .upgrade()
+        .unwrap()
+        .subscribe(peer, "020000ABCDEF")
         .unwrap();
-    }
+    let during_command = async {
+        request_rx.await.unwrap();
+        udp.send_to(&packet(&v["push"]), addr).await.unwrap();
+        observer.next(false).await.unwrap();
+        release_tx.send(()).unwrap();
+    };
+    let command = hass.call_service(
+        "switch",
+        "turn_on",
+        json!({"entity_id":"switch.test_relay"})
+            .as_object()
+            .unwrap()
+            .clone(),
+        None,
+        false,
+        None,
+    );
+    let (result, ()) = tokio::time::timeout(Duration::from_secs(10), async {
+        tokio::join!(command, during_command)
+    })
+    .await
+    .unwrap();
+    result.unwrap();
+    drop(observer);
     assert_eq!(state_of(&hass, "switch.test_relay").unwrap().state, "on");
     // The other subscription shares the socket but must never see our data.
     let mut other = packet(&v["push"]);
@@ -9607,6 +9631,22 @@ async fn gen1_import_push_control_and_unload_match_ha() {
     let mut buf = [0; 64];
     let n = drive_io(udp.recv(&mut buf)).await.unwrap();
     assert_eq!(&buf[..n], coiot::STATUS);
+    // Restart still works while the UDP status request is outstanding.
+    drive_io(
+        hass.call_service(
+            "button",
+            "press",
+            json!({"entity_id":"button.test_relay_restart"})
+                .as_object()
+                .unwrap()
+                .clone(),
+            None,
+            false,
+            None,
+        ),
+    )
+    .await
+    .unwrap();
     tokio::time::advance(Duration::from_secs(11)).await;
     wait_for_state(&hass, "switch.test_relay", Some("unavailable")).await;
     tokio::time::resume();

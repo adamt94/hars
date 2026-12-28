@@ -162,27 +162,32 @@ impl Subscription {
         Ok(rx.borrow_and_update().as_ref().unwrap().clone())
     }
 
-    pub(super) async fn request(
-        &mut self,
-        description: bool,
-        setup: bool,
-    ) -> Result<Arc<Value>, RpcError> {
+    pub(super) fn pending_status(&mut self) -> Option<Arc<Value>> {
+        self.status
+            .has_changed()
+            .ok()?
+            .then(|| self.status.borrow_and_update().clone())
+            .flatten()
+    }
+
+    pub(super) async fn send(&self, description: bool) -> Result<(), RpcError> {
         let packet = if description {
             coiot::DESCRIPTION
         } else {
             coiot::STATUS
         };
-        let (tries, wait) = if setup {
-            (3, DEVICE_IO_TIMEOUT / 4)
-        } else {
-            (1, DEVICE_IO_TIMEOUT)
-        };
-        for _ in 0..tries {
-            self.hub
-                .socket
-                .send_to(packet, self.peer)
-                .await
-                .map_err(|e| RpcError::Connect(e.to_string()))?;
+        self.hub
+            .socket
+            .send_to(packet, self.peer)
+            .await
+            .map_err(|e| RpcError::Connect(e.to_string()))?;
+        Ok(())
+    }
+
+    pub(super) async fn request(&mut self, description: bool) -> Result<Arc<Value>, RpcError> {
+        let wait = DEVICE_IO_TIMEOUT / 4;
+        for _ in 0..3 {
+            self.send(description).await?;
             if let Ok(data) = timeout(wait, self.next(description)).await {
                 return data;
             }

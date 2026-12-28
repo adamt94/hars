@@ -94,26 +94,22 @@ pub(in crate::shelly) async fn initialize(
         .as_u64()
         .filter(|s| (1..=86400).contains(s))
         .ok_or_else(error)?;
-    if settings["mode"] == "roller"
-        || settings["sleep_mode"]["period"].as_u64().unwrap_or(0) > 0
-        || settings["relays"][0]["appliance_type"]
-            .as_str()
-            .is_some_and(|a| a.to_ascii_lowercase().starts_with("light"))
+    if settings["relays"][0]["appliance_type"]
+        .as_str()
+        .is_some_and(|a| a.to_ascii_lowercase().starts_with("light"))
     {
         return Err(error());
     }
     let status = device.status().await?;
     let layout = match source {
         DescriptionSource::Http => device.description().await?,
-        DescriptionSource::Coiot => {
-            block::blocks(subscription.request(true, true).await?.as_ref())?
-        }
+        DescriptionSource::Coiot => block::blocks(subscription.request(true).await?.as_ref())?,
     };
     let relay = layout
         .into_iter()
         .find(|b| b.description == "relay_0" && b.sensors.iter().any(|(k, _)| k == "output"))
         .ok_or_else(error)?;
-    let initial = subscription.request(false, true).await?;
+    let initial = subscription.request(false).await?;
     Ok(Session {
         device,
         subscription,
@@ -135,50 +131,81 @@ struct Reading {
 }
 
 impl Reading {
-    fn write(&self, hass: &Hass, value: Option<&Value>, available: bool) {
-        let state = if !available {
-            None
-        } else {
-            value.and_then(|v| match self.key {
-                "cloud" => v
-                    .as_bool()
-                    .map(|v| if v { "on".into() } else { "off".into() }),
-                "uptime" => v
-                    .as_i64()
-                    .filter(|&n| n >= 0 && n <= u32::MAX as i64)
-                    .and_then(|n| {
-                        hass.clock()
-                            .now()
-                            .checked_sub(jiff::SignedDuration::from_secs(n))
-                            .ok()
-                    })
-                    .map(ha_core::isoformat),
-                "energy" => v.as_f64().map(|n| {
-                    crate::num::py_format(
-                        convert_energy_from_wh(
-                            n / 60.,
-                            self.attributes["unit_of_measurement"]
-                                .as_str()
-                                .unwrap_or("kWh"),
-                        ),
-                        15,
-                    )
-                }),
-                _ if v.is_i64() || v.is_u64() => Some(v.to_string()),
-                _ => v.as_f64().map(|n| crate::num::py_format(n, 15)),
-            })
-        };
+    fn write_meter(&self, hass: &Hass, value: Option<&Value>) {
+        let state = value.and_then(|v| match self.key {
+            "energy" => v.as_f64().map(|n| {
+                crate::num::py_format(
+                    convert_energy_from_wh(
+                        n / 60.,
+                        self.attributes["unit_of_measurement"]
+                            .as_str()
+                            .unwrap_or("kWh"),
+                    ),
+                    15,
+                )
+            }),
+            _ if v.is_i64() || v.is_u64() => Some(v.to_string()),
+            _ => v.as_f64().map(|n| crate::num::py_format(n, 15)),
+        });
+        self.write_state(hass, state.as_deref(), true);
+    }
+
+    fn write_state(&self, hass: &Hass, state: Option<&str>, available: bool) {
         hass.set_state(
             self.id.clone(),
-            state
-                .as_deref()
-                .unwrap_or(if available { "unknown" } else { "unavailable" }),
+            state.unwrap_or(if available { "unknown" } else { "unavailable" }),
             self.attributes.clone(),
         );
     }
 }
 
+// REST values follow block availability. Keep only the three scalar readings
+// across missed reports, never the complete HTTP response.
+#[derive(Default)]
+struct Diagnostics {
+    boot: Option<jiff::Timestamp>,
+    cloud: Option<bool>,
+    rssi: Option<i64>,
+}
+
+impl Diagnostics {
+    fn update(&mut self, hass: &Hass, status: &Value) {
+        self.boot = status["uptime"]
+            .as_u64()
+            .and_then(|n| u32::try_from(n).ok())
+            .and_then(|n| {
+                hass.clock()
+                    .now()
+                    .checked_sub(jiff::SignedDuration::from_secs(n.into()))
+                    .ok()
+            })
+            .map(|t| normalize_uptime(self.boot, t));
+        self.cloud = status["cloud"]["connected"].as_bool();
+        self.rssi = status["wifi_sta"]["rssi"].as_i64();
+    }
+
+    fn write(&self, hass: &Hass, readings: &[Reading]) {
+        for r in readings {
+            match r.key {
+                "cloud" => {
+                    r.write_state(hass, self.cloud.map(|v| if v { "on" } else { "off" }), true)
+                }
+                "uptime" => r.write_state(
+                    hass,
+                    self.boot
+                        .map(|t| t.strftime("%Y-%m-%dT%H:%M:%S+00:00").to_string())
+                        .as_deref(),
+                    true,
+                ),
+                "rssi" => r.write_state(hass, self.rssi.map(|v| v.to_string()).as_deref(), true),
+                _ => (),
+            }
+        }
+    }
+}
+
 struct Relay {
+    diagnostics: Diagnostics,
     entities: DeviceEntities,
     output: u64,
     readings: Vec<Reading>,
@@ -367,6 +394,7 @@ impl Relay {
         }
         Ok(Self {
             entities,
+            diagnostics: Diagnostics::default(),
             output: sensor("output").ok_or_else(error)?,
             readings,
         })
@@ -381,6 +409,8 @@ impl Relay {
     fn publish(&self, payload: &Value) {
         if !self.entities.link.is_available() {
             self.entities.link.set_available(true);
+            self.diagnostics
+                .write(self.entities.components.hass(), &self.readings);
             if let Some(button) = &self.entities.reboot {
                 button.write(true, None);
             }
@@ -390,39 +420,31 @@ impl Relay {
         self.output(on, true);
         for r in &self.readings {
             if let Some(id) = r.sensor {
-                r.write(self.entities.components.hass(), reading(payload, id), true)
+                r.write_meter(self.entities.components.hass(), reading(payload, id))
             }
         }
     }
 
-    fn unavailable(&self, diagnostics: bool) {
-        if !diagnostics {
-            self.entities.link.set_available(false);
-            self.output(None, false);
-            if let Some(button) = &self.entities.reboot {
-                button.write(false, None);
-            }
+    fn unavailable(&self) {
+        self.entities.link.set_available(false);
+        self.output(None, false);
+        if let Some(button) = &self.entities.reboot {
+            button.write(false, None);
         }
         for r in &self.readings {
-            if r.sensor.is_none() == diagnostics {
-                r.write(self.entities.components.hass(), None, false);
-            }
+            r.write_state(self.entities.components.hass(), None, false);
         }
     }
 
-    fn diagnostics(&self, status: &Value) {
-        for r in &self.readings {
-            let v = match r.key {
-                "cloud" => &status["cloud"]["connected"],
-                "uptime" => &status["uptime"],
-                "rssi" => &status["wifi_sta"]["rssi"],
-                _ => continue,
-            };
-            r.write(self.entities.components.hass(), Some(v), true);
+    fn diagnostics(&mut self, status: &Value) {
+        let hass = self.entities.components.hass();
+        self.diagnostics.update(hass, status);
+        if self.entities.link.is_available() {
+            self.diagnostics.write(hass, &self.readings);
         }
     }
 
-    async fn command(&self, device: &Device, cmd: &RpcCommand) -> Result<(), RpcError> {
+    async fn command(device: &Device, cmd: &RpcCommand) -> Result<Option<bool>, RpcError> {
         match cmd.method.as_str() {
             "Switch.Set" => {
                 let on = cmd
@@ -430,10 +452,9 @@ impl Relay {
                     .as_ref()
                     .and_then(|p| p["on"].as_bool())
                     .ok_or_else(error)?;
-                self.output(Some(device.relay(0, on).await?), true);
-                Ok(())
+                device.relay(0, on).await.map(Some)
             }
-            "Shelly.Reboot" => device.reboot().await,
+            "Shelly.Reboot" => device.reboot().await.map(|_| None),
             _ => Err(error()),
         }
     }
@@ -446,7 +467,7 @@ pub(in crate::shelly) async fn serve(
     ready: &mut Option<ha_core::SetupGuard>,
     status: &Status,
 ) -> Result<(), RpcError> {
-    let relay = Relay::register(components, cfg, &session)?;
+    let mut relay = Relay::register(components, cfg, &session)?;
     let (tx, mut commands) = mpsc::channel(super::super::COMMAND_QUEUE);
     relay.entities.link.set_connected(tx);
     relay.publish(&session.initial);
@@ -461,34 +482,48 @@ pub(in crate::shelly) async fn serve(
     drop(session.relay);
     status.set(EntryState::Loaded, None);
     drop(ready.take());
+    let mut awaiting_reply = false;
     let mut deadline = Instant::now() + session.period;
     let mut diagnostic = Instant::now() + Duration::from_secs(60);
     loop {
         tokio::select! {
             data = session.subscription.next(false) => {
                 relay.publish(data?.as_ref());
+                awaiting_reply = false;
                 deadline = Instant::now() + session.period;
             }
             _ = tokio::time::sleep_until(deadline), if !cfg.pref_disable_polling => {
-                // Keep listening after a missed poll. A periodic report can
-                // recover the switch without re-registering its entities.
-                match session.subscription.request(false, false).await {
-                    Ok(data) => relay.publish(&data),
-                    Err(_) => relay.unavailable(false),
+                // Wait for the reply in the normal receive arm so a silent
+                // UDP peer cannot hold up HTTP control.
+                if awaiting_reply || session.subscription.send(false).await.is_err() {
+                    relay.unavailable();
+                    awaiting_reply = false;
+                    deadline = Instant::now() + session.period;
+                } else {
+                    awaiting_reply = true;
+                    deadline = Instant::now() + rpc::DEVICE_IO_TIMEOUT;
                 }
-                deadline = Instant::now() + session.period;
             }
             _ = tokio::time::sleep_until(diagnostic), if poll => {
-                match session.device.status().await {
-                    Ok(data) => relay.diagnostics(&data),
-                    Err(_) => relay.unavailable(true),
+                if let Ok(data) = session.device.status().await {
+                    relay.diagnostics(&data);
                 }
                 diagnostic = Instant::now() + Duration::from_secs(60);
             }
             Some(cmd) = commands.recv() => {
                 if cmd.reply.is_closed() || Instant::now() >= cmd.deadline { continue }
-                let result = timeout_at(cmd.deadline, relay.command(&session.device, &cmd)).await;
-                let _ = cmd.reply.send(if matches!(result, Ok(Ok(()))) {
+                let result = timeout_at(cmd.deadline, Relay::command(&session.device, &cmd)).await;
+                // A snapshot received during HTTP precedes the control result.
+                // Preserve its meter values without reverting the relay.
+                if let Some(data) = session.subscription.pending_status() {
+                    relay.publish(&data);
+                    awaiting_reply = false;
+                    deadline = Instant::now() + session.period;
+                }
+                let _ = cmd.reply.send(if let Ok(Ok(output)) = result {
+                    if let Some(on) = output {
+                        relay.output(Some(on), true);
+                    }
                     Ok(())
                 } else {
                     Err(RpcCmdError::Communication)
@@ -535,5 +570,37 @@ pub(in crate::shelly) async fn run(
             .setup_retry_wait(Duration::from_secs(delay))
             .await;
         delay = (delay * 2).min(600);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn gen1_uptime_keeps_boot_time_until_reboot_or_missing_value() {
+        let now: jiff::Timestamp = "2026-01-01T00:10:00.500Z".parse().unwrap();
+        let clock = ha_core::SimulatedClock::new(now);
+        let hass = Hass::with_clock(clock.clock());
+        let id = EntityId::parse("sensor.relay_uptime").unwrap();
+        let readings = [Reading {
+            key: "uptime",
+            id: id.clone(),
+            sensor: None,
+            attributes: Attributes::new(),
+        }];
+        let mut diagnostics = Diagnostics::default();
+        let mut poll = |value: Value| {
+            diagnostics.update(&hass, &json!({"uptime":value}));
+            diagnostics.write(&hass, &readings);
+            hass.states().get(&id).unwrap().state.clone()
+        };
+        let initial = poll(json!(600));
+        assert_eq!(initial, "2026-01-01T00:00:00+00:00");
+        tokio::time::advance(Duration::from_secs(60)).await;
+        assert_eq!(poll(json!(655)), initial);
+        assert_eq!(poll(json!(10)), "2026-01-01T00:10:50+00:00");
+        assert_eq!(poll(Value::Null), "unknown");
+        assert_eq!(poll(json!(8)), "2026-01-01T00:10:52+00:00");
     }
 }
