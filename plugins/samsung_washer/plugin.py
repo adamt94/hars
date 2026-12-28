@@ -47,6 +47,20 @@ def load(path):
     return json.loads(path.read_text()) if path.exists() else {}
 
 
+UNITS = {
+    "remaining": ("min", "duration"),
+    "delay": ("min", "duration"),
+    "percentage": ("%", None),
+    "water_litres": ("L", "water"),
+    "energy_kwh": ("kWh", "energy"),
+    "saved_kwh": ("kWh", "energy"),
+}
+
+
+class StorageError(Exception):
+    pass
+
+
 class Worker(threading.Thread):
     def __init__(self, entry, host, folder, send):
         super().__init__(daemon=True)
@@ -92,10 +106,14 @@ class Worker(threading.Thread):
             )
             self.last[key] = (state, attributes)
 
-    def report(self):
+    def report(self, *, failing=False):
         q = self.seq
         data = dict(phase=q.phase, reason=q.reason, step=q.step + 1, last=q.last)
-        save(self.file, data)
+        try:
+            save(self.file, data)
+        except OSError:
+            if not failing:
+                raise StorageError from None
         self.publish("sequence", q.phase, data)
         self.publish("failure", q.reason or "none")
 
@@ -204,7 +222,11 @@ class Worker(threading.Thread):
                 attrs["supported"] = list(masks)
             if k in allowed:
                 attrs["allowed"] = allowed[k]
-            self.publish(k, v, attrs)
+            if k in UNITS:
+                unit, device = UNITS[k]
+                self.publish(k, v, attrs, unit_of_measurement=unit, device_class=device)
+            else:
+                self.publish(k, v, attrs)
         for control in self.controls:
             key = control.removeprefix("set_")
             if key == "delay_hours" and "delay" in s:
@@ -233,7 +255,7 @@ class Worker(threading.Thread):
                 and k not in ("sequence", "failure", "availability", "capabilities")
                 and domain in ("sensor", "binary_sensor")
             ):
-                self.publish(k, "unavailable", domain=domain)
+                self.publish(k, "unavailable", domain=domain, **self.entities[k][1])
         return reading
 
     def post(self, command):
@@ -311,10 +333,14 @@ class Worker(threading.Thread):
 
     def tick(self, name):
         q = self.seq
-        if self.cancel.is_set():
-            if q.busy or name:
-                q.finish("Cancelled. Check panel")
-            self.cancel.clear()
+        with self.lock:
+            cancelled = self.cancel.is_set()
+            if cancelled:
+                if q.busy or name or self.pending:
+                    q.finish("Cancelled. Check panel")
+                self.pending = None
+                self.cancel.clear()
+        if cancelled:
             self.report()
             return
         if name == "acknowledge":
@@ -351,11 +377,20 @@ class Worker(threading.Thread):
                 return
             reading = self.read()
             if q.phase == "select":
-                selected = q.signature(guard(reading))
-                if self.stop.wait(1) or self.cancel.is_set():
-                    return
-                reading = self.read()
-                require(q.signature(guard(reading)) == selected, "Settings not settled")
+                target = command[1][P + "options"][0].removeprefix("Course_")
+                previous = None
+                while True:
+                    q.check(time.monotonic())
+                    require(not self.interlock.is_set(), "Interlock changed")
+                    state = guard(reading)
+                    q.ready(state)
+                    current = q.signature(state)
+                    if current == previous and state["course"] == target:
+                        break
+                    previous = current
+                    if self.stop.wait(1) or self.cancel.is_set():
+                        return
+                    reading = self.read()
 
     def run(self):
         error = "Connection lost. Check LAN and certificate profile"
@@ -385,11 +420,11 @@ class Worker(threading.Thread):
                 self.host, self.folder, self.observe, self.lost, self.stop
             )
             reading = self.read(guarded=False)
-            self.link.renew()
+            confirmed = self.link.renew()
             if (
                 config.get("identity") == self.link.fingerprint
                 and set(CORE) <= set(self.link.paths)
-                and set(CORE) <= {"/" + "/".join(p) for p in self.link.watched}
+                and confirmed
                 and {"1C", "28"} <= reading[1].keys()
             ):
                 if config.get("manual") is True:
@@ -408,6 +443,7 @@ class Worker(threading.Thread):
                 else ("manual" if self.buttons else "monitor"),
                 {
                     "observed_paths": ["/" + "/".join(p) for p in self.link.watched],
+                    "confirmed": bool(confirmed),
                     "courses": list(reading[1]),
                 },
             )
@@ -438,7 +474,8 @@ class Worker(threading.Thread):
                 if self.loss.is_set():
                     raise ConnectionError
                 if time.monotonic() >= renewal:
-                    self.link.renew()
+                    if not self.link.renew() and "run" in self.buttons:
+                        raise ConnectionError
                     renewal = time.monotonic() + 900
                 with self.lock:
                     name = self.pending
@@ -452,6 +489,9 @@ class Worker(threading.Thread):
                 if name:
                     with self.lock:
                         self.pending = None
+        except StorageError:
+            error = "Cannot save sequence. Check disk and permissions"
+            self.seq.finish(error)
         except Unsafe as e:
             error = str(e)
         except TimeoutError:
@@ -463,26 +503,34 @@ class Worker(threading.Thread):
         except Exception:
             pass
         finally:
-            if not self.stop.is_set():
-                if self.seq.busy or self.pending:
-                    self.seq.finish(error + ". Check panel before retry")
-                    self.report()
-                for key, (domain, _) in list(self.entities.items()):
-                    if key not in (
-                        "sequence",
-                        "failure",
-                        "availability",
-                        "capabilities",
-                    ):
-                        self.publish(
-                            key, "unavailable", domain=domain, **self.entities[key][1]
-                        )
-                self.publish("availability", False)
-                self.emit("entry.status", state="setup_retry", reason=error)
-            if self.link:
-                self.link.close()
-            if self.lease:
-                self.lease.close()
+            try:
+                if not self.stop.is_set():
+                    if self.seq.busy or self.pending:
+                        self.seq.finish(error + ". Check panel before retry")
+                    if self.seq.phase == "attention":
+                        self.report(failing=True)
+                    for key, (domain, _) in list(self.entities.items()):
+                        if key not in (
+                            "sequence",
+                            "failure",
+                            "availability",
+                            "capabilities",
+                        ):
+                            self.publish(
+                                key,
+                                "unavailable",
+                                domain=domain,
+                                **self.entities[key][1],
+                            )
+                    self.publish("availability", False)
+                    self.emit("entry.status", state="setup_retry", reason=error)
+            finally:
+                try:
+                    if self.link:
+                        self.link.close()
+                finally:
+                    if self.lease:
+                        self.lease.close()
 
 
 class Plugin:
@@ -495,6 +543,8 @@ class Plugin:
         if self.worker:
             self.worker.stop.set()
             self.worker.wake.set()
+            if self.worker.is_alive():
+                self.worker.join(timeout=1.5)
             self.worker = None
 
     def call(self, m, p):

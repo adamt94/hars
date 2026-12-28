@@ -35,7 +35,7 @@ The plugin pins device, platform, model and firmware on first authenticated
 access. Check the physical panel to verify the binding before allowing writes.
 Timeout gets one settled fragment retry during connection. Rejection needs a
 compatible profile. Check the entry reason and capabilities sensor. Missing
-critical Observe flags, unsupported records or missing courses keep controls
+confirmed Observe registrations for operation, power, remote, course or alarms, unsupported records or missing courses keep controls
 hidden. The host retries failed setups. Never retry an uncertain start without
 checking the panel. After replacement or firmware changes stop hars, remove
 owner approval, archive the identity file privately and repeat verification.

@@ -240,11 +240,16 @@ class Tests(unittest.TestCase):
                 side_effect=[
                     {"di": device},
                     {"pi": "test", "mnmo": "washer", "mnfv": "version"},
-                    [{"href": h} for h in sample()],
+                    [{"di": device, "links": [{"href": "/oic/p"}, {"href": "/oic/d"}]}],
+                    [{"href": h, "rep": rep} for h, rep in sample().items()],
                 ]
             )
             if device == "first":
                 t.validate()
+                self.assertEqual(set(t.paths), set(sample()))
+                self.assertEqual(
+                    t.watched, [transport.parts(h) for h in transport.PUSH]
+                )
             else:
                 with self.assertRaises(Unsafe):
                     t.validate()
@@ -402,3 +407,99 @@ class Tests(unittest.TestCase):
             self.w.run()
         self.assertEqual(plugin.load(self.w.file)["phase"], "attention")
         link.post.assert_called_once_with(OP, {P + "state": "Run"})
+
+    def test_cancel_after_worker_sample(self):
+        self.w.buttons = {"run", "arm", "cancel"}
+        for name in ("arm", "run"):
+            self.w.seq = Sequence()
+            sampled = self.w.pending
+            for key in (name, "cancel"):
+                self.w.submit(
+                    dict(unique_id="e_" + key, domain="button", service="press")
+                )
+            self.w.tick(sampled)
+            self.assertIsNone(self.w.pending)
+            self.assertEqual(self.w.seq.phase, "attention")
+            self.w.link.post.assert_not_called()
+
+    def test_disk_failure(self):
+        link = self.w.link
+        link.fingerprint = "verified"
+        link.paths = list(sample())
+        link.watched = [transport.parts(h) for h in transport.PUSH]
+        plugin.save(
+            self.root / "owner.json",
+            {"identity": "verified", "manual": True, "chain": True},
+        )
+
+        def dispatch(frame):
+            self.frames.append(frame)
+            if (
+                frame["method"] == "entry.status"
+                and frame["params"]["state"] == "loaded"
+            ):
+                self.w.submit(dict(unique_id="e_arm", domain="button", service="press"))
+
+        self.w.send = dispatch
+        self.w.wall = lambda: AT - timedelta(minutes=10)
+        with (
+            patch("plugin.Transport", return_value=link),
+            patch(
+                "plugin.save",
+                side_effect=[None, OSError(28, "full"), OSError(28, "full")],
+            ),
+        ):
+            self.w.run()
+        self.assertIn("attention", [f["params"].get("state") for f in self.frames])
+        self.assertEqual(self.frames[-1]["params"]["state"], "setup_retry")
+        self.assertTrue(self.w.lease.closed)
+        link.close.assert_called_once()
+        link.post.assert_not_called()
+
+    def test_settle(self):
+        self.w.seq = self.q
+        self.w.link.read.side_effect = [
+            sample(),
+            sample("28"),
+            sample("28"),
+            sample(),
+            sample(),
+            sample("1C", "Run", "Wash"),
+        ]
+        with (
+            patch("plugin.time.monotonic", return_value=60),
+            patch.object(self.w.stop, "wait", return_value=False),
+        ):
+            self.w.tick("overnight")
+        self.assertEqual(self.q.phase, "running")
+        self.assertEqual(self.w.link.post.call_count, 2)
+
+    def test_reader_and_registrations(self):
+        t = transport.Transport.__new__(transport.Transport)
+        t.session = MagicMock()
+        t.stop = threading.Event()
+        t.closed = threading.Event()
+        t.established = True
+        t.registered = threading.Event()
+        t.observe = MagicMock()
+        t.lost = MagicMock()
+        t.watched = [transport.parts(h) for h in transport.PUSH]
+
+        def register(paths):
+            for path in paths:
+                t.delivery(
+                    MagicMock(
+                        href="/" + "/".join(path),
+                        registration=True,
+                        sequence=0,
+                        payload=b"",
+                    )
+                )
+            return (), 0
+
+        t.session.refresh_observes.side_effect = register
+        self.assertTrue(t.renew())
+        t.monitor()
+        t.lost.assert_called_once()
+        t.close()
+        t.session.close.assert_called_once()

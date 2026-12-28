@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import threading
 import time
 
 import cbor2
@@ -10,7 +11,19 @@ from smartthings_local.protocol.dtls_probe import probe_dtls_ports
 from smartthings_local.protocol.dtls_session import DtlsCoapSession
 from smartthings_local.protocol.ocf_discovery import discover_ocf_secure_ports
 
-from washer import CORE, COURSE, ENERGY, EXTRA, OP, SET, WATER, require
+from washer import (
+    ALARM,
+    REMOTE,
+    POWER,
+    CORE,
+    COURSE,
+    ENERGY,
+    EXTRA,
+    OP,
+    SET,
+    WATER,
+    require,
+)
 
 
 def endpoint(host):
@@ -34,13 +47,23 @@ def parts(path):
 
 
 def links(body):
+    # Some OCF directories group the links by device. Never combine
+    # different device directories into one authorized resource set.
+    if isinstance(body, list) and any(
+        isinstance(row, dict) and "links" in row for row in body
+    ):
+        require(len(body) == 1, "Ambiguous device directory")
+        body = body[0]
     if isinstance(body, dict):
         body = body.get("links", [])
     return {
         r["href"]: r
-        for r in body
+        for r in body or []
         if isinstance(r, dict) and isinstance(r.get("href"), str)
     }
+
+
+PUSH = (OP, POWER, REMOTE, COURSE, ALARM)
 
 
 class Transport:
@@ -48,6 +71,11 @@ class Transport:
 
     def __init__(self, host, folder, observe, lost, stop):
         self.folder = folder
+        self.observe = observe
+        self.lost = lost
+        self.registered = threading.Event()
+        self.pending = set()
+        self.closed = threading.Event()
         self.stop = stop
         key = folder / "key.pem"
         cert = folder / "cert.pem"
@@ -58,19 +86,24 @@ class Transport:
         port = endpoint(host)
         memo = folder / "fragment"
         for fragment in [True] if memo.exists() else [False, True]:
+            self.closed.clear()
             provider = FragmentingCertificateAuth if fragment else CertificateAuth
             self.session = DtlsCoapSession(
                 host,
                 port,
                 auth=provider.from_files(cert, key),
                 write_max_attempts=1,
-                on_notification=observe,
+                on_observe_delivery=self.delivery,
                 on_observe_error=lost,
             )
             try:
+                self.established = False
                 self.session.connect(timeout=6)
+                self.established = True
                 self.session.start_reader()
                 self.validate()
+                if lost:
+                    threading.Thread(target=self.monitor, daemon=True).start()
                 if fragment:
                     memo.touch()
                 break
@@ -82,9 +115,25 @@ class Transport:
                 self.close()
                 raise
 
+    def monitor(self):
+        self.session.join()
+        if not self.closed.is_set() and not self.stop.is_set():
+            self.lost()
+
     def close(self):
+        self.closed.set()
         if self.session:
-            self.session.abort()
+            if self.established:
+                self.session.close()
+            else:
+                self.session.abort()
+
+    def delivery(self, event):
+        if event.registration and event.sequence is not None:
+            self.pending.discard(event.href)
+            if not self.pending:
+                self.registered.set()
+        self.observe(event.href, event.payload)
 
     def get(self, path, query=()):
         if self.stop.is_set():
@@ -106,8 +155,7 @@ class Transport:
         directory = links(self.get("/oic/res"))
         identity = [d.get("di"), p.get("pi"), p.get("mnmo"), p.get("mnfv")]
         require(
-            all(isinstance(x, str) and x for x in identity)
-            and {OP, COURSE, SET} <= directory.keys(),
+            all(isinstance(x, str) and x for x in identity) and directory,
             "Missing washer identity or access",
         )
         fingerprint = hashlib.sha256(json.dumps(identity).encode()).hexdigest()
@@ -119,20 +167,34 @@ class Transport:
             pin.read_text() == fingerprint,
             "Device or firmware changed. Repeat owner verification",
         )
-        self.paths = [
-            path for path in (*CORE, *EXTRA, ENERGY, WATER) if path in directory
-        ]
-        self.batch = "/device/0" in directory
-        self.watched = [
-            parts(h) for h in self.paths if directory[h].get("p", {}).get("bm", 0) & 2
-        ]
+        # WW90DG6U85LBU1 lists only infrastructure in /oic/res.
+        # Probe the known collection on the same authenticated connection.
+        try:
+            rows = links(self.get("/device/0", ("if=oic.if.b",)))
+        except TimeoutError:
+            rows = {}
+        self.batch = any("rep" in r for r in rows.values())
+        self.paths = []
+        for path in (*CORE, *EXTRA, ENERGY, WATER):
+            if (
+                path in rows
+                or path in directory
+                or (path in CORE and isinstance(self.get(path), dict))
+            ):
+                self.paths.append(path)
+        require({OP, COURSE, SET} <= set(self.paths), "Missing washer resources")
+        self.watched = [parts(h) for h in PUSH if h in self.paths]
         self.fingerprint = fingerprint
 
     def renew(self):
-        if self.watched:
-            _, errors = self.session.refresh_observes(self.watched)
-            if errors:
-                raise ConnectionError
+        self.registered.clear()
+        self.pending = {"/" + "/".join(p) for p in self.watched}
+        if not self.pending:
+            return False
+        _, errors = self.session.refresh_observes(self.watched)
+        if errors:
+            raise ConnectionError
+        return self.registered.wait(6) and len(self.watched) == len(PUSH)
 
     def read(self, *, guarded=False):
         start = time.monotonic()
