@@ -1,6 +1,6 @@
 //! TP-Link Smart Home: Kasa and Tapo devices on the local network, as HA
 //! 2026.6.1's `tplink` integration runs them with python-kasa 0.10.2:
-//! plugs, power strips, wall switches, dimmers, bulbs and light strips of
+//! plugs, power strips, wall switches, fans, dimmers, bulbs and light strips of
 //! both families, IOT ([`iot`], older Kasa) and SMART ([`smart`], Tapo and
 //! newer Kasa), over the XOR, AES and KLAP transports ([`wire`]).
 //!
@@ -13,7 +13,7 @@
 //! `tapo` crate ([`tpap`]).
 //!
 //! Not yet: AES and KLAP over HTTPS; cameras, hubs and what
-//! hangs off them, vacuums, chimes and thermostats; the fan of a KS240; a
+//! hangs off them, vacuums, chimes and thermostats; a
 //! light strip's built-in effects (they are in no reply, only in a table of
 //! python-kasa's) and the `tplink.*_effect` services; the firmware
 //! features. Their rows are left as HA made them.
@@ -44,6 +44,7 @@ pub const DOMAIN: &str = "tplink";
 const PLATFORMS: &[&str] = &[
     "binary_sensor",
     "button",
+    "fan",
     "light",
     "number",
     "select",
@@ -54,6 +55,7 @@ pub const COMPONENTS: &[&str] = &[
     DOMAIN,
     "binary_sensor",
     "button",
+    "fan",
     "light",
     "number",
     "select",

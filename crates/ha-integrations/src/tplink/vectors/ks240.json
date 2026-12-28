@@ -1,0 +1,2138 @@
+{
+ "name": "ks240",
+ "protocol": "klap2",
+ "replies": {
+  "component_nego": {
+   "component_list": [
+    {
+     "id": "device",
+     "ver_code": 2
+    },
+    {
+     "id": "firmware",
+     "ver_code": 2
+    },
+    {
+     "id": "time",
+     "ver_code": 1
+    },
+    {
+     "id": "cloud_connect",
+     "ver_code": 1
+    },
+    {
+     "id": "wireless",
+     "ver_code": 1
+    },
+    {
+     "id": "iot_cloud",
+     "ver_code": 1
+    },
+    {
+     "id": "child_device",
+     "ver_code": 1
+    }
+   ]
+  },
+  "get_device_info": {
+   "device_id": "802200005E0053250000",
+   "fw_ver": "1.3.0 Build 230905 Rel.152200",
+   "hw_ver": "1.0",
+   "type": "SMART.KASASWITCH",
+   "model": "KS240",
+   "mac": "00-00-5E-00-53-25",
+   "hw_id": "00",
+   "fw_id": "00",
+   "oem_id": "00",
+   "ip": "127.0.0.1",
+   "time_diff": 60,
+   "region": "Europe/London",
+   "lang": "en_US",
+   "specs": "",
+   "ssid": "RXhhbXBsZSBXaUZp",
+   "rssi": -47,
+   "signal_level": 2,
+   "nickname": "SGFsbA==",
+   "avatar": "plug",
+   "has_set_location_info": false
+  },
+  "get_connect_cloud_state": {
+   "status": 0
+  },
+  "get_device_time": {
+   "region": "Europe/London",
+   "time_diff": 60,
+   "timestamp": 1781425613
+  },
+  "get_auto_update_info": {
+   "enable": true,
+   "random_range": 120,
+   "time": 180
+  },
+  "get_latest_fw": {
+   "fw_size": 0,
+   "fw_ver": "1.3.0 Build 230905 Rel.152200",
+   "hw_id": "",
+   "need_to_upgrade": false,
+   "oem_id": "",
+   "release_date": "",
+   "release_note": "",
+   "type": 0
+  },
+  "get_device_usage": {
+   "time_usage": {
+    "past30": 9,
+    "past7": 5,
+    "today": 1
+   }
+  },
+  "802200005E005325000000/get_device_info": {
+   "device_id": "802200005E005325000000",
+   "original_device_id": "802200005E0053250000",
+   "category": "kasa.switch.outlet.sub-fan",
+   "position": 1,
+   "slot_number": 2,
+   "type": "SMART.KASASWITCH",
+   "model": "KS240",
+   "mac": "00005E005325",
+   "fw_ver": "1.3.0 Build 230905 Rel.152200",
+   "hw_ver": "1.0",
+   "hw_id": "00",
+   "fw_id": "00",
+   "oem_id": "00",
+   "nickname": "RmFu",
+   "device_on": true,
+   "on_time": 20,
+   "overheat_status": "normal",
+   "auto_off_status": "off",
+   "auto_off_remain_time": 0,
+   "bind_count": 1,
+   "avatar": "",
+   "region": "Europe/London",
+   "lang": "",
+   "status_follow_edge": true,
+   "device_model": "KS240",
+   "fan_speed_level": 2,
+   "fan_sleep_mode_on": false
+  },
+  "802200005E005325000000/get_auto_off_config": {
+   "enable": false,
+   "delay_min": 120
+  },
+  "802200005E005325000001/get_device_info": {
+   "device_id": "802200005E005325000001",
+   "original_device_id": "802200005E0053250000",
+   "category": "kasa.switch.outlet.sub-dimmer",
+   "position": 2,
+   "slot_number": 2,
+   "type": "SMART.KASASWITCH",
+   "model": "KS240",
+   "mac": "00005E005325",
+   "fw_ver": "1.3.0 Build 230905 Rel.152200",
+   "hw_ver": "1.0",
+   "hw_id": "00",
+   "fw_id": "00",
+   "oem_id": "00",
+   "nickname": "TGFtcA==",
+   "device_on": true,
+   "on_time": 30,
+   "overheat_status": "normal",
+   "auto_off_status": "off",
+   "auto_off_remain_time": 0,
+   "bind_count": 1,
+   "avatar": "",
+   "region": "Europe/London",
+   "lang": "",
+   "status_follow_edge": true,
+   "device_model": "KS240",
+   "brightness": 44
+  },
+  "802200005E005325000001/get_auto_off_config": {
+   "enable": false,
+   "delay_min": 120
+  },
+  "get_child_device_list": {
+   "child_device_list": [
+    {
+     "device_id": "802200005E005325000000",
+     "original_device_id": "802200005E0053250000",
+     "category": "kasa.switch.outlet.sub-fan",
+     "position": 1,
+     "slot_number": 2,
+     "type": "SMART.KASASWITCH",
+     "model": "KS240",
+     "mac": "00005E005325",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "nickname": "RmFu",
+     "device_on": true,
+     "on_time": 20,
+     "overheat_status": "normal",
+     "auto_off_status": "off",
+     "auto_off_remain_time": 0,
+     "bind_count": 1,
+     "avatar": "",
+     "region": "Europe/London",
+     "lang": "",
+     "status_follow_edge": true,
+     "device_model": "KS240",
+     "fan_speed_level": 2,
+     "fan_sleep_mode_on": false
+    },
+    {
+     "device_id": "802200005E005325000001",
+     "original_device_id": "802200005E0053250000",
+     "category": "kasa.switch.outlet.sub-dimmer",
+     "position": 2,
+     "slot_number": 2,
+     "type": "SMART.KASASWITCH",
+     "model": "KS240",
+     "mac": "00005E005325",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "nickname": "TGFtcA==",
+     "device_on": true,
+     "on_time": 30,
+     "overheat_status": "normal",
+     "auto_off_status": "off",
+     "auto_off_remain_time": 0,
+     "bind_count": 1,
+     "avatar": "",
+     "region": "Europe/London",
+     "lang": "",
+     "status_follow_edge": true,
+     "device_model": "KS240",
+     "brightness": 44
+    }
+   ],
+   "start_index": 0,
+   "sum": 2
+  },
+  "get_child_device_component_list": {
+   "start_index": 0,
+   "sum": 2,
+   "child_component_list": [
+    {
+     "device_id": "802200005E005325000000",
+     "component_list": [
+      {
+       "id": "device",
+       "ver_code": 1
+      },
+      {
+       "id": "fan_control",
+       "ver_code": 1
+      }
+     ]
+    },
+    {
+     "device_id": "802200005E005325000001",
+     "component_list": [
+      {
+       "id": "device",
+       "ver_code": 1
+      },
+      {
+       "id": "brightness",
+       "ver_code": 1
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "entry": {
+  "unique_id": "00:00:5e:00:53:25",
+  "before": {
+   "host": "127.0.0.1",
+   "alias": null,
+   "model": null,
+   "port": 19999,
+   "uses_http": true,
+   "connection_parameters": {
+    "device_family": "SMART.KASASWITCH",
+    "encryption_type": "KLAP",
+    "https": false,
+    "login_version": 2,
+    "http_port": 19999
+   },
+   "credentials_hash": "sRf1IrDDJQ25lUR8N/5WPKeaDNjriSyAJC63Rtfj9/U="
+  },
+  "data": {
+   "host": "127.0.0.1",
+   "alias": "Hall",
+   "model": "KS240",
+   "port": 19999,
+   "uses_http": true,
+   "connection_parameters": {
+    "device_family": "SMART.KASASWITCH",
+    "encryption_type": "KLAP",
+    "https": false,
+    "login_version": 2,
+    "http_port": 19999
+   },
+   "credentials_hash": "sRf1IrDDJQ25lUR8N/5WPKeaDNjriSyAJC63Rtfj9/U="
+  }
+ },
+ "devices": [
+  {
+   "identifiers": [
+    [
+     "tplink",
+     "802200005E0053250000"
+    ],
+    [
+     "tplink",
+     "802200005E005325000000"
+    ],
+    [
+     "tplink",
+     "802200005E005325000001"
+    ]
+   ],
+   "connections": [
+    [
+     "mac",
+     "00:00:5e:00:53:25"
+    ]
+   ],
+   "name": "Hall",
+   "manufacturer": "TP-Link",
+   "model": "KS240",
+   "model_id": null,
+   "sw_version": "1.3.0 Build 230905 Rel.152200",
+   "hw_version": "1.0",
+   "serial_number": null,
+   "configuration_url": null,
+   "via_device": null
+  }
+ ],
+ "entities": [
+  {
+   "entity_id": "binary_sensor.hall_cloud_connection",
+   "unique_id": "802200005E0053250000_cloud_connection",
+   "device": "802200005E0053250000",
+   "original_name": "Cloud connection",
+   "original_icon": null,
+   "original_device_class": "connectivity",
+   "has_entity_name": true,
+   "object_id_base": "Cloud connection",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "cloud_connection",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "binary_sensor.hall_fan_overheated",
+   "unique_id": "802200005E005325000000_overheated",
+   "device": "802200005E0053250000",
+   "original_name": "Overheated",
+   "original_icon": null,
+   "original_device_class": "problem",
+   "has_entity_name": true,
+   "object_id_base": "Overheated",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "overheated",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "binary_sensor.hall_lamp_overheated",
+   "unique_id": "802200005E005325000001_overheated",
+   "device": "802200005E0053250000",
+   "original_name": "Overheated",
+   "original_icon": null,
+   "original_device_class": "problem",
+   "has_entity_name": true,
+   "object_id_base": "Overheated",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "overheated",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "button.hall_fan_restart",
+   "unique_id": "802200005E005325000000_reboot",
+   "device": "802200005E0053250000",
+   "original_name": "Restart",
+   "original_icon": null,
+   "original_device_class": "restart",
+   "has_entity_name": true,
+   "object_id_base": "Restart",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "reboot",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "button.hall_lamp_restart",
+   "unique_id": "802200005E005325000001_reboot",
+   "device": "802200005E0053250000",
+   "original_name": "Restart",
+   "original_icon": null,
+   "original_device_class": "restart",
+   "has_entity_name": true,
+   "object_id_base": "Restart",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "reboot",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "button.hall_restart",
+   "unique_id": "802200005E0053250000_reboot",
+   "device": "802200005E0053250000",
+   "original_name": "Restart",
+   "original_icon": null,
+   "original_device_class": "restart",
+   "has_entity_name": true,
+   "object_id_base": "Restart",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "reboot",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "fan.hall_fan",
+   "unique_id": "802200005E005325000000",
+   "device": "802200005E0053250000",
+   "original_name": "Fan",
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": "Fan",
+   "capabilities": {
+    "preset_modes": null
+   },
+   "supported_features": 49,
+   "translation_key": null,
+   "unit_of_measurement": null,
+   "entity_category": null,
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "light.hall_lamp",
+   "unique_id": "802200005E005325000001",
+   "device": "802200005E0053250000",
+   "original_name": "Lamp",
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": "Lamp",
+   "capabilities": {
+    "supported_color_modes": [
+     "brightness"
+    ]
+   },
+   "supported_features": 32,
+   "translation_key": null,
+   "unit_of_measurement": null,
+   "entity_category": null,
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.hall_device_time",
+   "unique_id": "802200005E0053250000_device_time",
+   "device": "802200005E0053250000",
+   "original_name": "Device time",
+   "original_icon": null,
+   "original_device_class": "timestamp",
+   "has_entity_name": true,
+   "object_id_base": "Device time",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "device_time",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.hall_fan_on_since",
+   "unique_id": "802200005E005325000000_on_since",
+   "device": "802200005E0053250000",
+   "original_name": "On since",
+   "original_icon": null,
+   "original_device_class": "timestamp",
+   "has_entity_name": true,
+   "object_id_base": "On since",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "on_since",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.hall_lamp_on_since",
+   "unique_id": "802200005E005325000001_on_since",
+   "device": "802200005E0053250000",
+   "original_name": "On since",
+   "original_icon": null,
+   "original_device_class": "timestamp",
+   "has_entity_name": true,
+   "object_id_base": "On since",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "on_since",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.hall_signal_level",
+   "unique_id": "802200005E0053250000_signal_level",
+   "device": "802200005E0053250000",
+   "original_name": "Signal level",
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": "Signal level",
+   "capabilities": {
+    "state_class": "measurement"
+   },
+   "supported_features": 0,
+   "translation_key": "signal_level",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.hall_signal_strength",
+   "unique_id": "802200005E0053250000_rssi",
+   "device": "802200005E0053250000",
+   "original_name": "Signal strength",
+   "original_icon": null,
+   "original_device_class": "signal_strength",
+   "has_entity_name": true,
+   "object_id_base": "Signal strength",
+   "capabilities": {
+    "state_class": "measurement"
+   },
+   "supported_features": 0,
+   "translation_key": "rssi",
+   "unit_of_measurement": "dBm",
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "sensor.hall_ssid",
+   "unique_id": "802200005E0053250000_ssid",
+   "device": "802200005E0053250000",
+   "original_name": "SSID",
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": "SSID",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "ssid",
+   "unit_of_measurement": null,
+   "entity_category": "diagnostic",
+   "disabled_by": "integration",
+   "options": {}
+  },
+  {
+   "entity_id": "switch.hall_auto_update_enabled",
+   "unique_id": "802200005E0053250000_auto_update_enabled",
+   "device": "802200005E0053250000",
+   "original_name": "Auto-update enabled",
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": "Auto-update enabled",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "auto_update_enabled",
+   "unit_of_measurement": null,
+   "entity_category": "config",
+   "disabled_by": null,
+   "options": {}
+  },
+  {
+   "entity_id": "switch.hall_fan_fan_sleep_mode",
+   "unique_id": "802200005E005325000000_fan_sleep_mode",
+   "device": "802200005E0053250000",
+   "original_name": "Fan sleep mode",
+   "original_icon": null,
+   "original_device_class": null,
+   "has_entity_name": true,
+   "object_id_base": "Fan sleep mode",
+   "capabilities": null,
+   "supported_features": 0,
+   "translation_key": "fan_sleep_mode",
+   "unit_of_measurement": null,
+   "entity_category": "config",
+   "disabled_by": null,
+   "options": {}
+  }
+ ],
+ "first_states": {
+  "binary_sensor.hall_cloud_connection": {
+   "state": "on",
+   "attributes": {
+    "device_class": "connectivity",
+    "friendly_name": "Hall Cloud connection"
+   }
+  },
+  "binary_sensor.hall_fan_overheated": {
+   "state": "off",
+   "attributes": {
+    "device_class": "problem",
+    "friendly_name": "Hall Overheated"
+   }
+  },
+  "binary_sensor.hall_lamp_overheated": {
+   "state": "off",
+   "attributes": {
+    "device_class": "problem",
+    "friendly_name": "Hall Overheated"
+   }
+  },
+  "fan.hall_fan": {
+   "state": "on",
+   "attributes": {
+    "preset_modes": null,
+    "percentage": 50,
+    "percentage_step": 25.0,
+    "preset_mode": null,
+    "friendly_name": "Hall Fan",
+    "supported_features": 49
+   }
+  },
+  "light.hall_lamp": {
+   "state": "on",
+   "attributes": {
+    "supported_color_modes": [
+     "brightness"
+    ],
+    "color_mode": "brightness",
+    "brightness": 112,
+    "friendly_name": "Hall Lamp",
+    "supported_features": 32
+   }
+  },
+  "sensor.hall_signal_level": {
+   "state": "2",
+   "attributes": {
+    "state_class": "measurement",
+    "friendly_name": "Hall Signal level"
+   }
+  },
+  "switch.hall_auto_update_enabled": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Hall Auto-update enabled"
+   }
+  },
+  "switch.hall_fan_fan_sleep_mode": {
+   "state": "off",
+   "attributes": {
+    "friendly_name": "Hall Fan sleep mode"
+   }
+  }
+ },
+ "states": {
+  "binary_sensor.hall_cloud_connection": {
+   "state": "on",
+   "attributes": {
+    "device_class": "connectivity",
+    "friendly_name": "Hall Cloud connection"
+   }
+  },
+  "binary_sensor.hall_fan_overheated": {
+   "state": "off",
+   "attributes": {
+    "device_class": "problem",
+    "friendly_name": "Hall Overheated"
+   }
+  },
+  "binary_sensor.hall_lamp_overheated": {
+   "state": "off",
+   "attributes": {
+    "device_class": "problem",
+    "friendly_name": "Hall Overheated"
+   }
+  },
+  "button.hall_fan_restart": {
+   "state": "unknown",
+   "attributes": {
+    "device_class": "restart",
+    "friendly_name": "Hall Restart"
+   }
+  },
+  "button.hall_lamp_restart": {
+   "state": "unknown",
+   "attributes": {
+    "device_class": "restart",
+    "friendly_name": "Hall Restart"
+   }
+  },
+  "button.hall_restart": {
+   "state": "unknown",
+   "attributes": {
+    "device_class": "restart",
+    "friendly_name": "Hall Restart"
+   }
+  },
+  "fan.hall_fan": {
+   "state": "on",
+   "attributes": {
+    "preset_modes": null,
+    "percentage": 50,
+    "percentage_step": 25.0,
+    "preset_mode": null,
+    "friendly_name": "Hall Fan",
+    "supported_features": 49
+   }
+  },
+  "light.hall_lamp": {
+   "state": "on",
+   "attributes": {
+    "supported_color_modes": [
+     "brightness"
+    ],
+    "color_mode": "brightness",
+    "brightness": 112,
+    "friendly_name": "Hall Lamp",
+    "supported_features": 32
+   }
+  },
+  "sensor.hall_device_time": {
+   "state": "2026-06-14T08:26:53+00:00",
+   "attributes": {
+    "device_class": "timestamp",
+    "friendly_name": "Hall Device time"
+   }
+  },
+  "sensor.hall_fan_on_since": {
+   "state": "2026-06-14T08:26:33+00:00",
+   "attributes": {
+    "device_class": "timestamp",
+    "friendly_name": "Hall On since"
+   }
+  },
+  "sensor.hall_lamp_on_since": {
+   "state": "2026-06-14T08:26:23+00:00",
+   "attributes": {
+    "device_class": "timestamp",
+    "friendly_name": "Hall On since"
+   }
+  },
+  "sensor.hall_signal_level": {
+   "state": "2",
+   "attributes": {
+    "state_class": "measurement",
+    "friendly_name": "Hall Signal level"
+   }
+  },
+  "sensor.hall_signal_strength": {
+   "state": "-47",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "dBm",
+    "device_class": "signal_strength",
+    "friendly_name": "Hall Signal strength"
+   }
+  },
+  "sensor.hall_ssid": {
+   "state": "Example WiFi",
+   "attributes": {
+    "friendly_name": "Hall SSID"
+   }
+  },
+  "switch.hall_auto_update_enabled": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Hall Auto-update enabled"
+   }
+  },
+  "switch.hall_fan_fan_sleep_mode": {
+   "state": "off",
+   "attributes": {
+    "friendly_name": "Hall Fan sleep mode"
+   }
+  }
+ },
+ "steps": [
+  {
+   "call": [
+    "fan",
+    "turn_off",
+    {
+     "entity_id": "fan.hall_fan"
+    }
+   ],
+   "log": [
+    [
+     [
+      "802200005E005325000000"
+     ],
+     "set_device_info",
+     {
+      "device_on": false
+     }
+    ]
+   ],
+   "replies": {
+    "802200005E005325000000/get_device_info": {
+     "device_id": "802200005E005325000000",
+     "original_device_id": "802200005E0053250000",
+     "category": "kasa.switch.outlet.sub-fan",
+     "position": 1,
+     "slot_number": 2,
+     "type": "SMART.KASASWITCH",
+     "model": "KS240",
+     "mac": "00005E005325",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "nickname": "RmFu",
+     "device_on": false,
+     "on_time": 0,
+     "overheat_status": "normal",
+     "auto_off_status": "off",
+     "auto_off_remain_time": 0,
+     "bind_count": 1,
+     "avatar": "",
+     "region": "Europe/London",
+     "lang": "",
+     "status_follow_edge": true,
+     "device_model": "KS240",
+     "fan_speed_level": 2,
+     "fan_sleep_mode_on": false
+    },
+    "get_child_device_list": {
+     "child_device_list": [
+      {
+       "device_id": "802200005E005325000000",
+       "original_device_id": "802200005E0053250000",
+       "category": "kasa.switch.outlet.sub-fan",
+       "position": 1,
+       "slot_number": 2,
+       "type": "SMART.KASASWITCH",
+       "model": "KS240",
+       "mac": "00005E005325",
+       "fw_ver": "1.3.0 Build 230905 Rel.152200",
+       "hw_ver": "1.0",
+       "hw_id": "00",
+       "fw_id": "00",
+       "oem_id": "00",
+       "nickname": "RmFu",
+       "device_on": false,
+       "on_time": 0,
+       "overheat_status": "normal",
+       "auto_off_status": "off",
+       "auto_off_remain_time": 0,
+       "bind_count": 1,
+       "avatar": "",
+       "region": "Europe/London",
+       "lang": "",
+       "status_follow_edge": true,
+       "device_model": "KS240",
+       "fan_speed_level": 2,
+       "fan_sleep_mode_on": false
+      },
+      {
+       "device_id": "802200005E005325000001",
+       "original_device_id": "802200005E0053250000",
+       "category": "kasa.switch.outlet.sub-dimmer",
+       "position": 2,
+       "slot_number": 2,
+       "type": "SMART.KASASWITCH",
+       "model": "KS240",
+       "mac": "00005E005325",
+       "fw_ver": "1.3.0 Build 230905 Rel.152200",
+       "hw_ver": "1.0",
+       "hw_id": "00",
+       "fw_id": "00",
+       "oem_id": "00",
+       "nickname": "TGFtcA==",
+       "device_on": true,
+       "on_time": 30,
+       "overheat_status": "normal",
+       "auto_off_status": "off",
+       "auto_off_remain_time": 0,
+       "bind_count": 1,
+       "avatar": "",
+       "region": "Europe/London",
+       "lang": "",
+       "status_follow_edge": true,
+       "device_model": "KS240",
+       "brightness": 44
+      }
+     ],
+     "start_index": 0,
+     "sum": 2
+    }
+   },
+   "states": {
+    "fan.hall_fan": {
+     "state": "off",
+     "attributes": {
+      "preset_modes": null,
+      "percentage": null,
+      "percentage_step": 25.0,
+      "preset_mode": null,
+      "friendly_name": "Hall Fan",
+      "supported_features": 49
+     }
+    },
+    "sensor.hall_fan_on_since": {
+     "state": "unknown",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Hall On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "fan",
+    "turn_on",
+    {
+     "entity_id": "fan.hall_fan"
+    }
+   ],
+   "log": [
+    [
+     [
+      "802200005E005325000000"
+     ],
+     "set_device_info",
+     {
+      "device_on": true,
+      "fan_speed_level": 4
+     }
+    ]
+   ],
+   "replies": {
+    "802200005E005325000000/get_device_info": {
+     "device_id": "802200005E005325000000",
+     "original_device_id": "802200005E0053250000",
+     "category": "kasa.switch.outlet.sub-fan",
+     "position": 1,
+     "slot_number": 2,
+     "type": "SMART.KASASWITCH",
+     "model": "KS240",
+     "mac": "00005E005325",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "nickname": "RmFu",
+     "device_on": true,
+     "on_time": 1,
+     "overheat_status": "normal",
+     "auto_off_status": "off",
+     "auto_off_remain_time": 0,
+     "bind_count": 1,
+     "avatar": "",
+     "region": "Europe/London",
+     "lang": "",
+     "status_follow_edge": true,
+     "device_model": "KS240",
+     "fan_speed_level": 4,
+     "fan_sleep_mode_on": false
+    },
+    "get_child_device_list": {
+     "child_device_list": [
+      {
+       "device_id": "802200005E005325000000",
+       "original_device_id": "802200005E0053250000",
+       "category": "kasa.switch.outlet.sub-fan",
+       "position": 1,
+       "slot_number": 2,
+       "type": "SMART.KASASWITCH",
+       "model": "KS240",
+       "mac": "00005E005325",
+       "fw_ver": "1.3.0 Build 230905 Rel.152200",
+       "hw_ver": "1.0",
+       "hw_id": "00",
+       "fw_id": "00",
+       "oem_id": "00",
+       "nickname": "RmFu",
+       "device_on": true,
+       "on_time": 1,
+       "overheat_status": "normal",
+       "auto_off_status": "off",
+       "auto_off_remain_time": 0,
+       "bind_count": 1,
+       "avatar": "",
+       "region": "Europe/London",
+       "lang": "",
+       "status_follow_edge": true,
+       "device_model": "KS240",
+       "fan_speed_level": 4,
+       "fan_sleep_mode_on": false
+      },
+      {
+       "device_id": "802200005E005325000001",
+       "original_device_id": "802200005E0053250000",
+       "category": "kasa.switch.outlet.sub-dimmer",
+       "position": 2,
+       "slot_number": 2,
+       "type": "SMART.KASASWITCH",
+       "model": "KS240",
+       "mac": "00005E005325",
+       "fw_ver": "1.3.0 Build 230905 Rel.152200",
+       "hw_ver": "1.0",
+       "hw_id": "00",
+       "fw_id": "00",
+       "oem_id": "00",
+       "nickname": "TGFtcA==",
+       "device_on": true,
+       "on_time": 30,
+       "overheat_status": "normal",
+       "auto_off_status": "off",
+       "auto_off_remain_time": 0,
+       "bind_count": 1,
+       "avatar": "",
+       "region": "Europe/London",
+       "lang": "",
+       "status_follow_edge": true,
+       "device_model": "KS240",
+       "brightness": 44
+      }
+     ],
+     "start_index": 0,
+     "sum": 2
+    }
+   },
+   "states": {
+    "fan.hall_fan": {
+     "state": "on",
+     "attributes": {
+      "preset_modes": null,
+      "percentage": 100,
+      "percentage_step": 25.0,
+      "preset_mode": null,
+      "friendly_name": "Hall Fan",
+      "supported_features": 49
+     }
+    },
+    "sensor.hall_fan_on_since": {
+     "state": "2026-06-14T08:26:52+00:00",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Hall On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "fan",
+    "set_percentage",
+    {
+     "entity_id": "fan.hall_fan",
+     "percentage": 26
+    }
+   ],
+   "log": [
+    [
+     [
+      "802200005E005325000000"
+     ],
+     "set_device_info",
+     {
+      "device_on": true,
+      "fan_speed_level": 2
+     }
+    ]
+   ],
+   "replies": {
+    "802200005E005325000000/get_device_info": {
+     "device_id": "802200005E005325000000",
+     "original_device_id": "802200005E0053250000",
+     "category": "kasa.switch.outlet.sub-fan",
+     "position": 1,
+     "slot_number": 2,
+     "type": "SMART.KASASWITCH",
+     "model": "KS240",
+     "mac": "00005E005325",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "nickname": "RmFu",
+     "device_on": true,
+     "on_time": 1,
+     "overheat_status": "normal",
+     "auto_off_status": "off",
+     "auto_off_remain_time": 0,
+     "bind_count": 1,
+     "avatar": "",
+     "region": "Europe/London",
+     "lang": "",
+     "status_follow_edge": true,
+     "device_model": "KS240",
+     "fan_speed_level": 2,
+     "fan_sleep_mode_on": false
+    },
+    "get_child_device_list": {
+     "child_device_list": [
+      {
+       "device_id": "802200005E005325000000",
+       "original_device_id": "802200005E0053250000",
+       "category": "kasa.switch.outlet.sub-fan",
+       "position": 1,
+       "slot_number": 2,
+       "type": "SMART.KASASWITCH",
+       "model": "KS240",
+       "mac": "00005E005325",
+       "fw_ver": "1.3.0 Build 230905 Rel.152200",
+       "hw_ver": "1.0",
+       "hw_id": "00",
+       "fw_id": "00",
+       "oem_id": "00",
+       "nickname": "RmFu",
+       "device_on": true,
+       "on_time": 1,
+       "overheat_status": "normal",
+       "auto_off_status": "off",
+       "auto_off_remain_time": 0,
+       "bind_count": 1,
+       "avatar": "",
+       "region": "Europe/London",
+       "lang": "",
+       "status_follow_edge": true,
+       "device_model": "KS240",
+       "fan_speed_level": 2,
+       "fan_sleep_mode_on": false
+      },
+      {
+       "device_id": "802200005E005325000001",
+       "original_device_id": "802200005E0053250000",
+       "category": "kasa.switch.outlet.sub-dimmer",
+       "position": 2,
+       "slot_number": 2,
+       "type": "SMART.KASASWITCH",
+       "model": "KS240",
+       "mac": "00005E005325",
+       "fw_ver": "1.3.0 Build 230905 Rel.152200",
+       "hw_ver": "1.0",
+       "hw_id": "00",
+       "fw_id": "00",
+       "oem_id": "00",
+       "nickname": "TGFtcA==",
+       "device_on": true,
+       "on_time": 30,
+       "overheat_status": "normal",
+       "auto_off_status": "off",
+       "auto_off_remain_time": 0,
+       "bind_count": 1,
+       "avatar": "",
+       "region": "Europe/London",
+       "lang": "",
+       "status_follow_edge": true,
+       "device_model": "KS240",
+       "brightness": 44
+      }
+     ],
+     "start_index": 0,
+     "sum": 2
+    }
+   },
+   "states": {
+    "fan.hall_fan": {
+     "state": "on",
+     "attributes": {
+      "preset_modes": null,
+      "percentage": 50,
+      "percentage_step": 25.0,
+      "preset_mode": null,
+      "friendly_name": "Hall Fan",
+      "supported_features": 49
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "fan",
+    "decrease_speed",
+    {
+     "entity_id": "fan.hall_fan"
+    }
+   ],
+   "log": [
+    [
+     [
+      "802200005E005325000000"
+     ],
+     "set_device_info",
+     {
+      "device_on": true,
+      "fan_speed_level": 1
+     }
+    ]
+   ],
+   "replies": {
+    "802200005E005325000000/get_device_info": {
+     "device_id": "802200005E005325000000",
+     "original_device_id": "802200005E0053250000",
+     "category": "kasa.switch.outlet.sub-fan",
+     "position": 1,
+     "slot_number": 2,
+     "type": "SMART.KASASWITCH",
+     "model": "KS240",
+     "mac": "00005E005325",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "nickname": "RmFu",
+     "device_on": true,
+     "on_time": 1,
+     "overheat_status": "normal",
+     "auto_off_status": "off",
+     "auto_off_remain_time": 0,
+     "bind_count": 1,
+     "avatar": "",
+     "region": "Europe/London",
+     "lang": "",
+     "status_follow_edge": true,
+     "device_model": "KS240",
+     "fan_speed_level": 1,
+     "fan_sleep_mode_on": false
+    },
+    "get_child_device_list": {
+     "child_device_list": [
+      {
+       "device_id": "802200005E005325000000",
+       "original_device_id": "802200005E0053250000",
+       "category": "kasa.switch.outlet.sub-fan",
+       "position": 1,
+       "slot_number": 2,
+       "type": "SMART.KASASWITCH",
+       "model": "KS240",
+       "mac": "00005E005325",
+       "fw_ver": "1.3.0 Build 230905 Rel.152200",
+       "hw_ver": "1.0",
+       "hw_id": "00",
+       "fw_id": "00",
+       "oem_id": "00",
+       "nickname": "RmFu",
+       "device_on": true,
+       "on_time": 1,
+       "overheat_status": "normal",
+       "auto_off_status": "off",
+       "auto_off_remain_time": 0,
+       "bind_count": 1,
+       "avatar": "",
+       "region": "Europe/London",
+       "lang": "",
+       "status_follow_edge": true,
+       "device_model": "KS240",
+       "fan_speed_level": 1,
+       "fan_sleep_mode_on": false
+      },
+      {
+       "device_id": "802200005E005325000001",
+       "original_device_id": "802200005E0053250000",
+       "category": "kasa.switch.outlet.sub-dimmer",
+       "position": 2,
+       "slot_number": 2,
+       "type": "SMART.KASASWITCH",
+       "model": "KS240",
+       "mac": "00005E005325",
+       "fw_ver": "1.3.0 Build 230905 Rel.152200",
+       "hw_ver": "1.0",
+       "hw_id": "00",
+       "fw_id": "00",
+       "oem_id": "00",
+       "nickname": "TGFtcA==",
+       "device_on": true,
+       "on_time": 30,
+       "overheat_status": "normal",
+       "auto_off_status": "off",
+       "auto_off_remain_time": 0,
+       "bind_count": 1,
+       "avatar": "",
+       "region": "Europe/London",
+       "lang": "",
+       "status_follow_edge": true,
+       "device_model": "KS240",
+       "brightness": 44
+      }
+     ],
+     "start_index": 0,
+     "sum": 2
+    }
+   },
+   "states": {
+    "fan.hall_fan": {
+     "state": "on",
+     "attributes": {
+      "preset_modes": null,
+      "percentage": 25,
+      "percentage_step": 25.0,
+      "preset_mode": null,
+      "friendly_name": "Hall Fan",
+      "supported_features": 49
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "fan",
+    "increase_speed",
+    {
+     "entity_id": "fan.hall_fan"
+    }
+   ],
+   "log": [
+    [
+     [
+      "802200005E005325000000"
+     ],
+     "set_device_info",
+     {
+      "device_on": true,
+      "fan_speed_level": 2
+     }
+    ]
+   ],
+   "replies": {
+    "802200005E005325000000/get_device_info": {
+     "device_id": "802200005E005325000000",
+     "original_device_id": "802200005E0053250000",
+     "category": "kasa.switch.outlet.sub-fan",
+     "position": 1,
+     "slot_number": 2,
+     "type": "SMART.KASASWITCH",
+     "model": "KS240",
+     "mac": "00005E005325",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "nickname": "RmFu",
+     "device_on": true,
+     "on_time": 1,
+     "overheat_status": "normal",
+     "auto_off_status": "off",
+     "auto_off_remain_time": 0,
+     "bind_count": 1,
+     "avatar": "",
+     "region": "Europe/London",
+     "lang": "",
+     "status_follow_edge": true,
+     "device_model": "KS240",
+     "fan_speed_level": 2,
+     "fan_sleep_mode_on": false
+    },
+    "get_child_device_list": {
+     "child_device_list": [
+      {
+       "device_id": "802200005E005325000000",
+       "original_device_id": "802200005E0053250000",
+       "category": "kasa.switch.outlet.sub-fan",
+       "position": 1,
+       "slot_number": 2,
+       "type": "SMART.KASASWITCH",
+       "model": "KS240",
+       "mac": "00005E005325",
+       "fw_ver": "1.3.0 Build 230905 Rel.152200",
+       "hw_ver": "1.0",
+       "hw_id": "00",
+       "fw_id": "00",
+       "oem_id": "00",
+       "nickname": "RmFu",
+       "device_on": true,
+       "on_time": 1,
+       "overheat_status": "normal",
+       "auto_off_status": "off",
+       "auto_off_remain_time": 0,
+       "bind_count": 1,
+       "avatar": "",
+       "region": "Europe/London",
+       "lang": "",
+       "status_follow_edge": true,
+       "device_model": "KS240",
+       "fan_speed_level": 2,
+       "fan_sleep_mode_on": false
+      },
+      {
+       "device_id": "802200005E005325000001",
+       "original_device_id": "802200005E0053250000",
+       "category": "kasa.switch.outlet.sub-dimmer",
+       "position": 2,
+       "slot_number": 2,
+       "type": "SMART.KASASWITCH",
+       "model": "KS240",
+       "mac": "00005E005325",
+       "fw_ver": "1.3.0 Build 230905 Rel.152200",
+       "hw_ver": "1.0",
+       "hw_id": "00",
+       "fw_id": "00",
+       "oem_id": "00",
+       "nickname": "TGFtcA==",
+       "device_on": true,
+       "on_time": 30,
+       "overheat_status": "normal",
+       "auto_off_status": "off",
+       "auto_off_remain_time": 0,
+       "bind_count": 1,
+       "avatar": "",
+       "region": "Europe/London",
+       "lang": "",
+       "status_follow_edge": true,
+       "device_model": "KS240",
+       "brightness": 44
+      }
+     ],
+     "start_index": 0,
+     "sum": 2
+    }
+   },
+   "states": {
+    "fan.hall_fan": {
+     "state": "on",
+     "attributes": {
+      "preset_modes": null,
+      "percentage": 50,
+      "percentage_step": 25.0,
+      "preset_mode": null,
+      "friendly_name": "Hall Fan",
+      "supported_features": 49
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "fan",
+    "set_percentage",
+    {
+     "entity_id": "fan.hall_fan",
+     "percentage": 0
+    }
+   ],
+   "log": [
+    [
+     [
+      "802200005E005325000000"
+     ],
+     "set_device_info",
+     {
+      "device_on": false
+     }
+    ]
+   ],
+   "replies": {
+    "802200005E005325000000/get_device_info": {
+     "device_id": "802200005E005325000000",
+     "original_device_id": "802200005E0053250000",
+     "category": "kasa.switch.outlet.sub-fan",
+     "position": 1,
+     "slot_number": 2,
+     "type": "SMART.KASASWITCH",
+     "model": "KS240",
+     "mac": "00005E005325",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "nickname": "RmFu",
+     "device_on": false,
+     "on_time": 0,
+     "overheat_status": "normal",
+     "auto_off_status": "off",
+     "auto_off_remain_time": 0,
+     "bind_count": 1,
+     "avatar": "",
+     "region": "Europe/London",
+     "lang": "",
+     "status_follow_edge": true,
+     "device_model": "KS240",
+     "fan_speed_level": 2,
+     "fan_sleep_mode_on": false
+    },
+    "get_child_device_list": {
+     "child_device_list": [
+      {
+       "device_id": "802200005E005325000000",
+       "original_device_id": "802200005E0053250000",
+       "category": "kasa.switch.outlet.sub-fan",
+       "position": 1,
+       "slot_number": 2,
+       "type": "SMART.KASASWITCH",
+       "model": "KS240",
+       "mac": "00005E005325",
+       "fw_ver": "1.3.0 Build 230905 Rel.152200",
+       "hw_ver": "1.0",
+       "hw_id": "00",
+       "fw_id": "00",
+       "oem_id": "00",
+       "nickname": "RmFu",
+       "device_on": false,
+       "on_time": 0,
+       "overheat_status": "normal",
+       "auto_off_status": "off",
+       "auto_off_remain_time": 0,
+       "bind_count": 1,
+       "avatar": "",
+       "region": "Europe/London",
+       "lang": "",
+       "status_follow_edge": true,
+       "device_model": "KS240",
+       "fan_speed_level": 2,
+       "fan_sleep_mode_on": false
+      },
+      {
+       "device_id": "802200005E005325000001",
+       "original_device_id": "802200005E0053250000",
+       "category": "kasa.switch.outlet.sub-dimmer",
+       "position": 2,
+       "slot_number": 2,
+       "type": "SMART.KASASWITCH",
+       "model": "KS240",
+       "mac": "00005E005325",
+       "fw_ver": "1.3.0 Build 230905 Rel.152200",
+       "hw_ver": "1.0",
+       "hw_id": "00",
+       "fw_id": "00",
+       "oem_id": "00",
+       "nickname": "TGFtcA==",
+       "device_on": true,
+       "on_time": 30,
+       "overheat_status": "normal",
+       "auto_off_status": "off",
+       "auto_off_remain_time": 0,
+       "bind_count": 1,
+       "avatar": "",
+       "region": "Europe/London",
+       "lang": "",
+       "status_follow_edge": true,
+       "device_model": "KS240",
+       "brightness": 44
+      }
+     ],
+     "start_index": 0,
+     "sum": 2
+    }
+   },
+   "states": {
+    "fan.hall_fan": {
+     "state": "off",
+     "attributes": {
+      "preset_modes": null,
+      "percentage": null,
+      "percentage_step": 25.0,
+      "preset_mode": null,
+      "friendly_name": "Hall Fan",
+      "supported_features": 49
+     }
+    },
+    "sensor.hall_fan_on_since": {
+     "state": "unknown",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Hall On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "fan",
+    "turn_on",
+    {
+     "entity_id": "fan.hall_fan",
+     "percentage": 51
+    }
+   ],
+   "log": [
+    [
+     [
+      "802200005E005325000000"
+     ],
+     "set_device_info",
+     {
+      "device_on": true,
+      "fan_speed_level": 3
+     }
+    ]
+   ],
+   "replies": {
+    "802200005E005325000000/get_device_info": {
+     "device_id": "802200005E005325000000",
+     "original_device_id": "802200005E0053250000",
+     "category": "kasa.switch.outlet.sub-fan",
+     "position": 1,
+     "slot_number": 2,
+     "type": "SMART.KASASWITCH",
+     "model": "KS240",
+     "mac": "00005E005325",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "nickname": "RmFu",
+     "device_on": true,
+     "on_time": 1,
+     "overheat_status": "normal",
+     "auto_off_status": "off",
+     "auto_off_remain_time": 0,
+     "bind_count": 1,
+     "avatar": "",
+     "region": "Europe/London",
+     "lang": "",
+     "status_follow_edge": true,
+     "device_model": "KS240",
+     "fan_speed_level": 3,
+     "fan_sleep_mode_on": false
+    },
+    "get_child_device_list": {
+     "child_device_list": [
+      {
+       "device_id": "802200005E005325000000",
+       "original_device_id": "802200005E0053250000",
+       "category": "kasa.switch.outlet.sub-fan",
+       "position": 1,
+       "slot_number": 2,
+       "type": "SMART.KASASWITCH",
+       "model": "KS240",
+       "mac": "00005E005325",
+       "fw_ver": "1.3.0 Build 230905 Rel.152200",
+       "hw_ver": "1.0",
+       "hw_id": "00",
+       "fw_id": "00",
+       "oem_id": "00",
+       "nickname": "RmFu",
+       "device_on": true,
+       "on_time": 1,
+       "overheat_status": "normal",
+       "auto_off_status": "off",
+       "auto_off_remain_time": 0,
+       "bind_count": 1,
+       "avatar": "",
+       "region": "Europe/London",
+       "lang": "",
+       "status_follow_edge": true,
+       "device_model": "KS240",
+       "fan_speed_level": 3,
+       "fan_sleep_mode_on": false
+      },
+      {
+       "device_id": "802200005E005325000001",
+       "original_device_id": "802200005E0053250000",
+       "category": "kasa.switch.outlet.sub-dimmer",
+       "position": 2,
+       "slot_number": 2,
+       "type": "SMART.KASASWITCH",
+       "model": "KS240",
+       "mac": "00005E005325",
+       "fw_ver": "1.3.0 Build 230905 Rel.152200",
+       "hw_ver": "1.0",
+       "hw_id": "00",
+       "fw_id": "00",
+       "oem_id": "00",
+       "nickname": "TGFtcA==",
+       "device_on": true,
+       "on_time": 30,
+       "overheat_status": "normal",
+       "auto_off_status": "off",
+       "auto_off_remain_time": 0,
+       "bind_count": 1,
+       "avatar": "",
+       "region": "Europe/London",
+       "lang": "",
+       "status_follow_edge": true,
+       "device_model": "KS240",
+       "brightness": 44
+      }
+     ],
+     "start_index": 0,
+     "sum": 2
+    }
+   },
+   "states": {
+    "fan.hall_fan": {
+     "state": "on",
+     "attributes": {
+      "preset_modes": null,
+      "percentage": 75,
+      "percentage_step": 25.0,
+      "preset_mode": null,
+      "friendly_name": "Hall Fan",
+      "supported_features": 49
+     }
+    },
+    "sensor.hall_fan_on_since": {
+     "state": "2026-06-14T08:26:52+00:00",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Hall On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "fan",
+    "toggle",
+    {
+     "entity_id": "fan.hall_fan"
+    }
+   ],
+   "log": [
+    [
+     [
+      "802200005E005325000000"
+     ],
+     "set_device_info",
+     {
+      "device_on": false
+     }
+    ]
+   ],
+   "replies": {
+    "802200005E005325000000/get_device_info": {
+     "device_id": "802200005E005325000000",
+     "original_device_id": "802200005E0053250000",
+     "category": "kasa.switch.outlet.sub-fan",
+     "position": 1,
+     "slot_number": 2,
+     "type": "SMART.KASASWITCH",
+     "model": "KS240",
+     "mac": "00005E005325",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "nickname": "RmFu",
+     "device_on": false,
+     "on_time": 0,
+     "overheat_status": "normal",
+     "auto_off_status": "off",
+     "auto_off_remain_time": 0,
+     "bind_count": 1,
+     "avatar": "",
+     "region": "Europe/London",
+     "lang": "",
+     "status_follow_edge": true,
+     "device_model": "KS240",
+     "fan_speed_level": 3,
+     "fan_sleep_mode_on": false
+    },
+    "get_child_device_list": {
+     "child_device_list": [
+      {
+       "device_id": "802200005E005325000000",
+       "original_device_id": "802200005E0053250000",
+       "category": "kasa.switch.outlet.sub-fan",
+       "position": 1,
+       "slot_number": 2,
+       "type": "SMART.KASASWITCH",
+       "model": "KS240",
+       "mac": "00005E005325",
+       "fw_ver": "1.3.0 Build 230905 Rel.152200",
+       "hw_ver": "1.0",
+       "hw_id": "00",
+       "fw_id": "00",
+       "oem_id": "00",
+       "nickname": "RmFu",
+       "device_on": false,
+       "on_time": 0,
+       "overheat_status": "normal",
+       "auto_off_status": "off",
+       "auto_off_remain_time": 0,
+       "bind_count": 1,
+       "avatar": "",
+       "region": "Europe/London",
+       "lang": "",
+       "status_follow_edge": true,
+       "device_model": "KS240",
+       "fan_speed_level": 3,
+       "fan_sleep_mode_on": false
+      },
+      {
+       "device_id": "802200005E005325000001",
+       "original_device_id": "802200005E0053250000",
+       "category": "kasa.switch.outlet.sub-dimmer",
+       "position": 2,
+       "slot_number": 2,
+       "type": "SMART.KASASWITCH",
+       "model": "KS240",
+       "mac": "00005E005325",
+       "fw_ver": "1.3.0 Build 230905 Rel.152200",
+       "hw_ver": "1.0",
+       "hw_id": "00",
+       "fw_id": "00",
+       "oem_id": "00",
+       "nickname": "TGFtcA==",
+       "device_on": true,
+       "on_time": 30,
+       "overheat_status": "normal",
+       "auto_off_status": "off",
+       "auto_off_remain_time": 0,
+       "bind_count": 1,
+       "avatar": "",
+       "region": "Europe/London",
+       "lang": "",
+       "status_follow_edge": true,
+       "device_model": "KS240",
+       "brightness": 44
+      }
+     ],
+     "start_index": 0,
+     "sum": 2
+    }
+   },
+   "states": {
+    "fan.hall_fan": {
+     "state": "off",
+     "attributes": {
+      "preset_modes": null,
+      "percentage": null,
+      "percentage_step": 25.0,
+      "preset_mode": null,
+      "friendly_name": "Hall Fan",
+      "supported_features": 49
+     }
+    },
+    "sensor.hall_fan_on_since": {
+     "state": "unknown",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Hall On since"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "fan",
+    "turn_on",
+    {
+     "entity_id": "fan.hall_fan"
+    }
+   ],
+   "error": {
+    "type": "HomeAssistantError",
+    "message": "Unable to communicate with the device async_turn_on: Error querying device: 127.0.0.1: PARAMS_ERROR(-1008) for method: control_child (error_code=PARAMS_ERROR)",
+    "translation_key": "device_error",
+    "translation_domain": "tplink",
+    "translation_placeholders": {
+     "func": "async_turn_on",
+     "exc": "Error querying device: 127.0.0.1: PARAMS_ERROR(-1008) for method: control_child (error_code=PARAMS_ERROR)"
+    }
+   },
+   "reject": -1008,
+   "log": [
+    [
+     [
+      "802200005E005325000000"
+     ],
+     "set_device_info",
+     {
+      "device_on": true,
+      "fan_speed_level": 4
+     }
+    ]
+   ],
+   "replies": {},
+   "states": {}
+  },
+  {
+   "call": [
+    "switch",
+    "turn_on",
+    {
+     "entity_id": "switch.hall_fan_fan_sleep_mode"
+    }
+   ],
+   "log": [
+    [
+     [
+      "802200005E005325000000"
+     ],
+     "set_device_info",
+     {
+      "fan_sleep_mode_on": true
+     }
+    ]
+   ],
+   "replies": {
+    "802200005E005325000000/get_device_info": {
+     "device_id": "802200005E005325000000",
+     "original_device_id": "802200005E0053250000",
+     "category": "kasa.switch.outlet.sub-fan",
+     "position": 1,
+     "slot_number": 2,
+     "type": "SMART.KASASWITCH",
+     "model": "KS240",
+     "mac": "00005E005325",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "nickname": "RmFu",
+     "device_on": false,
+     "on_time": 0,
+     "overheat_status": "normal",
+     "auto_off_status": "off",
+     "auto_off_remain_time": 0,
+     "bind_count": 1,
+     "avatar": "",
+     "region": "Europe/London",
+     "lang": "",
+     "status_follow_edge": true,
+     "device_model": "KS240",
+     "fan_speed_level": 3,
+     "fan_sleep_mode_on": true
+    },
+    "get_child_device_list": {
+     "child_device_list": [
+      {
+       "device_id": "802200005E005325000000",
+       "original_device_id": "802200005E0053250000",
+       "category": "kasa.switch.outlet.sub-fan",
+       "position": 1,
+       "slot_number": 2,
+       "type": "SMART.KASASWITCH",
+       "model": "KS240",
+       "mac": "00005E005325",
+       "fw_ver": "1.3.0 Build 230905 Rel.152200",
+       "hw_ver": "1.0",
+       "hw_id": "00",
+       "fw_id": "00",
+       "oem_id": "00",
+       "nickname": "RmFu",
+       "device_on": false,
+       "on_time": 0,
+       "overheat_status": "normal",
+       "auto_off_status": "off",
+       "auto_off_remain_time": 0,
+       "bind_count": 1,
+       "avatar": "",
+       "region": "Europe/London",
+       "lang": "",
+       "status_follow_edge": true,
+       "device_model": "KS240",
+       "fan_speed_level": 3,
+       "fan_sleep_mode_on": true
+      },
+      {
+       "device_id": "802200005E005325000001",
+       "original_device_id": "802200005E0053250000",
+       "category": "kasa.switch.outlet.sub-dimmer",
+       "position": 2,
+       "slot_number": 2,
+       "type": "SMART.KASASWITCH",
+       "model": "KS240",
+       "mac": "00005E005325",
+       "fw_ver": "1.3.0 Build 230905 Rel.152200",
+       "hw_ver": "1.0",
+       "hw_id": "00",
+       "fw_id": "00",
+       "oem_id": "00",
+       "nickname": "TGFtcA==",
+       "device_on": true,
+       "on_time": 30,
+       "overheat_status": "normal",
+       "auto_off_status": "off",
+       "auto_off_remain_time": 0,
+       "bind_count": 1,
+       "avatar": "",
+       "region": "Europe/London",
+       "lang": "",
+       "status_follow_edge": true,
+       "device_model": "KS240",
+       "brightness": 44
+      }
+     ],
+     "start_index": 0,
+     "sum": 2
+    }
+   },
+   "states": {
+    "switch.hall_fan_fan_sleep_mode": {
+     "state": "on",
+     "attributes": {
+      "friendly_name": "Hall Fan sleep mode"
+     }
+    }
+   }
+  },
+  {
+   "call": [
+    "light",
+    "turn_off",
+    {
+     "entity_id": "light.hall_lamp"
+    }
+   ],
+   "log": [
+    [
+     [
+      "802200005E005325000001"
+     ],
+     "set_device_info",
+     {
+      "device_on": false
+     }
+    ]
+   ],
+   "replies": {
+    "802200005E005325000001/get_device_info": {
+     "device_id": "802200005E005325000001",
+     "original_device_id": "802200005E0053250000",
+     "category": "kasa.switch.outlet.sub-dimmer",
+     "position": 2,
+     "slot_number": 2,
+     "type": "SMART.KASASWITCH",
+     "model": "KS240",
+     "mac": "00005E005325",
+     "fw_ver": "1.3.0 Build 230905 Rel.152200",
+     "hw_ver": "1.0",
+     "hw_id": "00",
+     "fw_id": "00",
+     "oem_id": "00",
+     "nickname": "TGFtcA==",
+     "device_on": false,
+     "on_time": 0,
+     "overheat_status": "normal",
+     "auto_off_status": "off",
+     "auto_off_remain_time": 0,
+     "bind_count": 1,
+     "avatar": "",
+     "region": "Europe/London",
+     "lang": "",
+     "status_follow_edge": true,
+     "device_model": "KS240",
+     "brightness": 44
+    },
+    "get_child_device_list": {
+     "child_device_list": [
+      {
+       "device_id": "802200005E005325000000",
+       "original_device_id": "802200005E0053250000",
+       "category": "kasa.switch.outlet.sub-fan",
+       "position": 1,
+       "slot_number": 2,
+       "type": "SMART.KASASWITCH",
+       "model": "KS240",
+       "mac": "00005E005325",
+       "fw_ver": "1.3.0 Build 230905 Rel.152200",
+       "hw_ver": "1.0",
+       "hw_id": "00",
+       "fw_id": "00",
+       "oem_id": "00",
+       "nickname": "RmFu",
+       "device_on": false,
+       "on_time": 0,
+       "overheat_status": "normal",
+       "auto_off_status": "off",
+       "auto_off_remain_time": 0,
+       "bind_count": 1,
+       "avatar": "",
+       "region": "Europe/London",
+       "lang": "",
+       "status_follow_edge": true,
+       "device_model": "KS240",
+       "fan_speed_level": 3,
+       "fan_sleep_mode_on": true
+      },
+      {
+       "device_id": "802200005E005325000001",
+       "original_device_id": "802200005E0053250000",
+       "category": "kasa.switch.outlet.sub-dimmer",
+       "position": 2,
+       "slot_number": 2,
+       "type": "SMART.KASASWITCH",
+       "model": "KS240",
+       "mac": "00005E005325",
+       "fw_ver": "1.3.0 Build 230905 Rel.152200",
+       "hw_ver": "1.0",
+       "hw_id": "00",
+       "fw_id": "00",
+       "oem_id": "00",
+       "nickname": "TGFtcA==",
+       "device_on": false,
+       "on_time": 0,
+       "overheat_status": "normal",
+       "auto_off_status": "off",
+       "auto_off_remain_time": 0,
+       "bind_count": 1,
+       "avatar": "",
+       "region": "Europe/London",
+       "lang": "",
+       "status_follow_edge": true,
+       "device_model": "KS240",
+       "brightness": 44
+      }
+     ],
+     "start_index": 0,
+     "sum": 2
+    }
+   },
+   "states": {
+    "light.hall_lamp": {
+     "state": "off",
+     "attributes": {
+      "supported_color_modes": [
+       "brightness"
+      ],
+      "color_mode": null,
+      "brightness": null,
+      "friendly_name": "Hall Lamp",
+      "supported_features": 32
+     }
+    },
+    "sensor.hall_lamp_on_since": {
+     "state": "unknown",
+     "attributes": {
+      "device_class": "timestamp",
+      "friendly_name": "Hall On since"
+     }
+    }
+   }
+  }
+ ]
+}

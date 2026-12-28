@@ -287,6 +287,17 @@ async def scenario(device, steps, enable=True):
         await hass.async_block_till_done()
         assert entry.state.value == "loaded", (device.name, entry.state, entry.reason)
         out["entry"] = {"unique_id": entry.unique_id, "before": data, "data": dict(entry.data)}
+        async def name_wall_switch():
+            # The KS240 parts share a MAC. Whichever platform finishes last
+            # names the merged device. Use the parent name consistently.
+            if device.name == "ks240":
+                from homeassistant.helpers import device_registry as dr
+                registry = dr.async_get(hass)
+                row, = dr.async_entries_for_config_entry(registry, entry.entry_id)
+                registry.async_update_device(row.id, name=entry.data["alias"])
+                await hass.async_block_till_done()
+
+        await name_wall_switch()
         out |= registries(hass, entry.entry_id)
         out["first_states"] = states(hass)
         reg = er.async_get(hass)
@@ -296,6 +307,7 @@ async def scenario(device, steps, enable=True):
                     reg.async_update_entity(row.entity_id, disabled_by=None)
             await hass.config_entries.async_reload(entry.entry_id)
             await hass.async_block_till_done()
+        await name_wall_switch()
         out["states"] = last = states(hass)
         out["steps"] = []
         for step in steps:
@@ -378,6 +390,18 @@ def steps_for(name):
         call("light.turn_off", e), call("light.turn_on", e, color_temp_kelvin=3000, transition=4),
         call("light.turn_off", e), call("light.turn_on", e, hs_color=[33, 44])]
     return {
+        "ks240": [
+            call("fan.turn_off", "fan.hall_fan"),
+            call("fan.turn_on", "fan.hall_fan"),
+            call("fan.set_percentage", "fan.hall_fan", percentage=26),
+            call("fan.decrease_speed", "fan.hall_fan"),
+            call("fan.increase_speed", "fan.hall_fan"),
+            call("fan.set_percentage", "fan.hall_fan", percentage=0),
+            call("fan.turn_on", "fan.hall_fan", percentage=51),
+            call("fan.toggle", "fan.hall_fan"),
+            call("fan.turn_on", "fan.hall_fan", reject=-1008),
+            call("switch.turn_on", "switch.hall_fan_fan_sleep_mode"),
+            call("light.turn_off", "light.hall_lamp")],
         "plug": [
             call("switch.turn_off", "switch.desk_plug"), call("switch.turn_on", "switch.desk_plug"),
             call("switch.turn_off", "switch.desk_plug_led"), call("switch.turn_on", "switch.desk_plug_led"),
@@ -468,7 +492,18 @@ def odd_devices():
     unnamed = sim.smart("", "P300", p + "20", "SMART.TAPOPLUG", {"child_device": 1, "led": 1}, {}, {
         "get_led_info": {**sim.LED, "led_rule": "never"}}, [
             {"alias": "", "on": True, "on_time": 5}, {"alias": "", "on": False, "on_time": 0}])
+    wall = sim.smart("Hall", "KS240", p + "25", "SMART.KASASWITCH", {"child_device": 1}, {}, {}, [
+        {"alias": "Fan", "on": True, "on_time": 20}, {"alias": "Lamp", "on": True, "on_time": 30}])
+    for info, part, category, component, fields in zip(
+        wall["get_child_device_list"]["child_device_list"],
+        wall["get_child_device_component_list"]["child_component_list"],
+        ("fan", "dimmer"), ("fan_control", "brightness"),
+        ({"fan_speed_level": 2, "fan_sleep_mode_on": False}, {"brightness": 44}), strict=True,
+    ):
+        info.update(type="SMART.KASASWITCH", device_model="KS240", category=f"kasa.switch.outlet.sub-{category}", **fields)
+        part["component_list"] = [{"id": key, "ver_code": 1} for key in ("device", component)]
     return {
+        "ks240": ("klap2", wall),
         "unnamed_strip": ("klap2", unnamed),
         "unnamed_plug": ("xor", sim.iot("", "HS100(UK)", p + "21", "Wi-Fi Smart Plug")),
         "early_meter": ("klap2", sim.smart(

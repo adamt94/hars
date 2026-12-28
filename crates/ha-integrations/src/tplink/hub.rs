@@ -20,6 +20,7 @@ use std::sync::Arc;
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum What {
     Light,
+    Fan,
     Feature(&'static Desc),
 }
 
@@ -27,6 +28,7 @@ impl What {
     fn domain(self) -> &'static str {
         match self {
             Self::Light => "light",
+            Self::Fan => "fan",
             Self::Feature(desc) => desc.domain,
         }
     }
@@ -94,6 +96,9 @@ fn plans(devs: &[Dev]) -> Vec<Plan> {
                 device_name: root.clone(),
                 name: (i > 0).then(|| own.clone()),
             };
+            if *domain == "fan" && dev.get("fan").is_some() {
+                all.push(main(What::Fan, legacy_id(&dev.id).to_owned()));
+            }
             if *domain == "light" && dev.light.is_some() {
                 all.push(main(What::Light, light_unique_id(devs, i)));
             }
@@ -281,6 +286,10 @@ pub(super) fn register(registry: &Registry, entry_id: &str, devs: &[Dev], disabl
         let mut disabled_by = None;
         let mut precision = None;
         match plan.what {
+            What::Fan => {
+                patch.capabilities = Some(Some(json!({"preset_modes":null})));
+                patch.supported_features = Some(FAN_FEATURES.into());
+            }
             What::Light => {
                 let caps = capabilities(dev);
                 let all = light::attributes(&caps, &light_state(dev), false);
@@ -531,6 +540,7 @@ impl Hub {
         };
         let c = &self.components;
         match item.plan.what.domain() {
+            "fan" => c.fans().add(Arc::new(entity)),
             "light" => c.lights().add(Arc::new(entity)),
             "switch" => c.switches().add(Arc::new(entity)),
             "button" => c.buttons().add(Arc::new(entity)),
@@ -543,6 +553,7 @@ impl Hub {
     fn dismiss(&self, item: &Item) {
         let (c, id) = (&self.components, &item.ident.entity_id);
         match item.plan.what.domain() {
+            "fan" => c.fans().remove(id),
             "light" => c.lights().remove(id),
             "switch" => c.switches().remove(id),
             "button" => {
@@ -561,6 +572,19 @@ impl Hub {
         let dev = &now.devs[item.plan.dev];
         let mut a = item.fixed.clone().unwrap_or_default();
         let state = match item.plan.what {
+            What::Fan => {
+                a.insert("preset_modes".into(), Value::Null);
+                a.insert("supported_features".into(), json!(FAN_FEATURES));
+                fan_speed(dev).filter(|_| now.ok).map(|speed| {
+                    a.insert(
+                        "percentage".into(),
+                        json!((speed > 0).then_some(speed * 25)),
+                    );
+                    a.insert("percentage_step".into(), json!(25.0));
+                    a.insert("preset_mode".into(), Value::Null);
+                    if speed == 0 { "off" } else { "on" }.to_owned()
+                })
+            }
             What::Light => {
                 let (caps, s) = (capabilities(dev), light_state(dev));
                 let ok = now.ok && dev.light.is_some();
@@ -642,6 +666,7 @@ impl Hub {
             let changed = result == Refreshed::Ok && {
                 let (old, new) = (&old[item.plan.dev], &now.devs[item.plan.dev]);
                 match item.plan.what {
+                    What::Fan => fan_speed(old) != fan_speed(new),
                     What::Light => old.light != new.light,
                     What::Feature(desc) => old.get(desc.key) != new.get(desc.key),
                 }
@@ -720,7 +745,7 @@ impl Entity {
         let item = &now.items[self.i];
         let value = match item.plan.what {
             What::Feature(desc) => now.devs[item.plan.dev].get(desc.key),
-            What::Light => None,
+            What::Light | What::Fan => None,
         };
         of(item, value)
     }
@@ -736,6 +761,7 @@ impl Entity {
         let dev = &now.devs[item.plan.dev];
         now.ok
             && match item.plan.what {
+                What::Fan => fan_speed(dev).is_some(),
                 What::Light => dev.light.is_some(),
                 What::Feature(desc) => !matches!(dev.get(desc.key), None | Some(Val::Gone)),
             }
@@ -756,9 +782,54 @@ impl Entity {
     fn set(&self, arg: Arg) -> Command {
         let key = match self.hub.now.lock().items[self.i].plan.what {
             What::Feature(desc) => desc.key,
+            What::Fan => "fan",
             What::Light => "light",
         };
         Command::Set(key, arg)
+    }
+}
+
+const FAN_FEATURES: u32 =
+    crate::fan::feature::SET_SPEED | crate::fan::feature::TURN_OFF | crate::fan::feature::TURN_ON;
+
+fn fan_speed(dev: &Dev) -> Option<u8> {
+    match dev.get("fan") {
+        Some(Val::Int(n)) => Some(*n as u8),
+        _ => None,
+    }
+}
+
+impl crate::fan::Fan for Entity {
+    fn entity_id(&self) -> &EntityId {
+        &self.id
+    }
+    fn available(&self) -> bool {
+        self.is_available()
+    }
+    fn supported_features(&self) -> u32 {
+        FAN_FEATURES
+    }
+    fn is_on(&self) -> bool {
+        self.percentage().is_some()
+    }
+    fn speed_count(&self) -> u32 {
+        4
+    }
+    fn percentage(&self) -> Option<u8> {
+        self.dev(fan_speed).filter(|s| *s > 0).map(|s| s * 25)
+    }
+    fn turn_on(&self, percentage: Option<u8>, _preset_mode: Option<&str>) -> BoxFuture<'_> {
+        let speed = percentage.unwrap_or(100).div_ceil(25);
+        Box::pin(self.call("async_turn_on", self.set(Arg::Int(speed.into()))))
+    }
+    fn turn_off(&self) -> BoxFuture<'_> {
+        Box::pin(self.call("async_turn_off", self.set(Arg::Int(0))))
+    }
+    fn set_percentage(&self, percentage: u8) -> BoxFuture<'_> {
+        Box::pin(self.call(
+            "async_set_percentage",
+            self.set(Arg::Int(percentage.div_ceil(25).into())),
+        ))
     }
 }
 

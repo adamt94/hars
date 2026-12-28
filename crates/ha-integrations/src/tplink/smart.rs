@@ -384,6 +384,13 @@ impl Part {
         let mut out = vec![("reboot", Val::Action)];
         let mut add = |key, value: Option<Val>| out.extend(value.map(|v| (key, v)));
         add("state", flag(info, "device_on").map(Val::Bool));
+        if self.has("fan_control")
+            && let Some(on) = flag(info, "device_on")
+            && let Some(level) = int(info, "fan_speed_level").filter(|n| (0..=4).contains(n))
+        {
+            let speed = if on { level } else { 0 };
+            add("fan", Some(Val::Int(speed)));
+        }
         add("rssi", int(info, "rssi").map(Val::Int));
         add("signal_level", int(info, "signal_level").map(Val::Int));
         add(
@@ -918,6 +925,12 @@ impl Smart {
             Value::Object(all)
         };
         let (method, params, then) = match (key, arg) {
+            ("fan", Arg::Int(0)) => ("set_device_info", json!({"device_on":false}), ""),
+            ("fan", Arg::Int(level @ 1..=4)) => (
+                "set_device_info",
+                json!({"device_on":true,"fan_speed_level":level}),
+                "",
+            ),
             ("state", Arg::Bool(on)) => ("set_device_info", json!({"device_on": on}), ""),
             ("led", Arg::Bool(on)) => {
                 let rule = if on { "always" } else { "never" };
