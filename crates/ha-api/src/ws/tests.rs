@@ -1656,7 +1656,6 @@ async fn persistent_notification_matches_home_assistant() {
     let id = s.auth.validate_access_token(&ordinary, None).unwrap();
     s.auth
         .set_user_groups(&id.user_id, &[ha_auth::GROUP_ID_USER]);
-    let mut user = Client::authed(&s, &ordinary).await;
     let described = admin.call(json!({"id": 1, "type": "get_services"})).await;
     for (domain, actions) in v["descriptions"].as_object().unwrap() {
         for (action, want) in actions.as_object().unwrap() {
@@ -1684,9 +1683,15 @@ async fn persistent_notification_matches_home_assistant() {
     let mut admin = Client::authed(&s, &token(&s.auth).0).await;
     let (mut admin_id, mut user_id) = (0, 0);
     for (i, step) in v["steps"].as_array().unwrap().iter().enumerate() {
+        // Connected for each of its steps: a client that isn't read misses
+        // the server's heartbeats while the admin's go on.
+        let mut user;
         let (client, id) = match step["ws"]["user"].as_str().unwrap() {
             "admin" => (&mut admin, &mut admin_id),
-            "user" => (&mut user, &mut user_id),
+            "user" => {
+                user = Client::authed(&s, &ordinary).await;
+                (&mut user, &mut user_id)
+            }
             other => panic!("{other}"),
         };
         *id += 1;
