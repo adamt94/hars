@@ -26,6 +26,30 @@ DEVICE_ERRORS = (
 SERVICES = ("zoneGroupTopology", "avTransport", "renderingControl", "deviceProperties")
 
 
+def queue_page(player, start):
+    page = player.get_queue(start=start, max_items=64)
+    tracks = []
+    size = 0
+    for item in page:
+        track = {
+            "media_title": getattr(item, "title", None),
+            "media_album_name": getattr(item, "album", None),
+            "media_artist": getattr(item, "creator", None),
+            "media_content_id": item.get_uri(),
+        }
+        size += len(json.dumps(track)) + 2
+        if size > 250 * 1024:
+            if not tracks:
+                raise ValueError("Sonos track exceeds frame limit")
+            break
+        tracks.append(track)
+    return {
+        "tracks": tracks,
+        "total": page.total_matches,
+        "revision": f"{player.uid}/{page.update_id}",
+    }
+
+
 class Events:
     """SoCo event_queue adapter. Keep one wakeup and latest topology per burst."""
 
@@ -362,7 +386,17 @@ class Household:
                 not in {"volume_set", "volume_mute", "volume_up", "volume_down"}
             ):
                 self.sync_group(room)
-            if not field and service in ("join", "unjoin"):
+            if not field and service == "get_queue":
+                return queue_page(room.group.coordinator, data["start"])
+            if not field and service in ("play_queue", "remove_from_queue"):
+                position = data.get("queue_position", 0)
+                if type(position) is not int or position < 0:
+                    raise ValueError("Invalid queue position")
+                if service == "play_queue":
+                    room.play_from_queue(position)
+                else:
+                    room.group.coordinator.remove_from_queue(position)
+            elif not field and service in ("join", "unjoin"):
                 by_id = {self.ids[r.uid]: r for r in self.subscriptions}
                 members = (
                     [by_id[key] for key in data["group_members"]]
@@ -396,7 +430,8 @@ class Household:
             else:
                 raise ValueError("Unsupported control")
         finally:
-            self.events.schedule(room, "command")
+            if service != "get_queue":
+                self.events.schedule(room, "command")
 
     def recover(self):
         if self.retry is None:
@@ -538,7 +573,7 @@ class Host:
 
     def handle(self, method, params):
         if method == "initialize":
-            return {"protocol_version": 1, "plugin_version": "0.1.0"}
+            return {"protocol_version": 1, "plugin_version": "0.2.0"}
         if method == "flow.step":
             if self.house:
                 return {"type": "abort", "reason": "single_instance_allowed"}
@@ -565,7 +600,9 @@ class Host:
         elif method == "entity.call":
             if not self.house or params["entry_id"] != self.house.entry:
                 raise ValueError("Unknown entry")
-            self.house.call(params)
+            result = self.house.call(params)
+            if result is not None:
+                return result
         elif method not in ("shutdown", "flow.cancel"):
             raise ValueError("Unknown request")
         return {}

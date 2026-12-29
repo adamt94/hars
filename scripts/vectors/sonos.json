@@ -122,5 +122,29 @@
       1,
       2
     ]
+  ],
+  "queue": [
+    {
+      "media_title": "Example",
+      "media_album_name": "Album",
+      "media_artist": "Artist",
+      "media_content_id": "https://audio.invalid/1"
+    },
+    {
+      "media_title": null,
+      "media_album_name": null,
+      "media_artist": null,
+      "media_content_id": "https://audio.invalid/2"
+    }
+  ],
+  "actions": [
+    [
+      "play_queue",
+      0
+    ],
+    [
+      "remove_from_queue",
+      2
+    ]
   ]
 }

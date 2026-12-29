@@ -2,7 +2,7 @@
   "schema_version": 1,
   "domain": "sonos",
   "name": "Sonos",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "iot_class": "local_push",
   "config_flow": true,
   "documentation": "https://www.home-assistant.io/integrations/sonos",
@@ -10,6 +10,7 @@
   "transport": {"type": "stdio", "command": "bin/hars-sonos", "args": []},
   "capabilities": {
     "entity_domains": ["media_player", "switch", "number", "sensor"],
+    "sonos_queue": true,
     "config_entry_version": 1
   }
 }

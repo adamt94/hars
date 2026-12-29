@@ -1011,6 +1011,11 @@ integration items below for users.
   Left ([#156](https://github.com/adamt94/hars/issues/156)): other Gen1 models, light mode and additional sensors,
   sleeping outbound-WS devices, `update`/remaining entity platforms, BLU
   gateways, zeroconf discovery, and reauth/options flows
+- Sonos ([#102](https://github.com/adamt94/hars/issues/102)) is available
+  through the [optional plugin](../plugins/sonos/README.md). It handles one
+  household, v1 imports, local push, groups, favorites and queue controls.
+  Queue reads are paged and bounded to the host response budget. Media
+  browsing, announcements and multiple households remain outside this scope.
 - Google Cast ([#97](https://github.com/adamt94/hars/issues/97)): a CastV2
   client over TLS, mDNS discovery and known hosts, speaker groups (static and
   dynamic) and stereo pairs, the config flow, `hars import` compatibility

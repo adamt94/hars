@@ -45,10 +45,26 @@ Bridged container networks may block discovery and callbacks.
   firewall silently drops callbacks, fix connectivity and reload the entry.
 - Media browsing, announcements, streaming-service share links, multiple
   households and manual network interface selection are outside this plugin.
-  This version supports standard media player queue operations. It does not
-  register the custom Sonos play_queue, remove_from_queue or get_queue actions.
   Media URLs and artwork are visible in entity state. Avoid URLs containing
   credentials or private access tokens.
+
+## Queue actions
+
+Use plugin 0.2.0 with a host that supports the `sonos_queue` capability.
+Target a Sonos media player. Both write actions take an optional zero-based
+`queue_position`, defaulting to the first track.
+
+- `sonos.play_queue` starts playback at that position on the targeted player.
+  For grouped playback target the coordinator.
+- `sonos.remove_from_queue` removes that position from the coordinator's queue.
+  Target only one player per group to avoid removing multiple tracks.
+- `sonos.get_queue` requires a response. Each targeted player ID maps to its
+  coordinator's ordered list of tracks, with `media_title`, `media_album_name`,
+  `media_artist` and `media_content_id`. A queue or group change between pages
+  fails the read. Retry once playback has settled. The host limits a request
+  to 4 MiB of track metadata including a 128-byte allowance per track.
+  Each player has a 30-second deadline and a 1,024-page limit. A track
+  must fit one plugin frame. Oversized responses fail without partial data.
 
 ## Verification
 
@@ -60,5 +76,5 @@ To regenerate the fixture, use an environment with HA
 `python -I scripts/vectors/sonos.py > scripts/vectors/sonos.json`.
 
 On hardware, verify discovery and restart, a physical volume change, grouping
-and ungrouping during playback, a favorite and queued URL, soundbar switches,
-portable battery reporting and recovery after a speaker reboot.
+and ungrouping during playback, a favorite and queued URL, reading and playing a
+disposable queue, removing a track, soundbar switches, portable battery reporting and recovery after a speaker reboot.

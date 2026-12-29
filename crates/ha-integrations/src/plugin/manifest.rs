@@ -161,6 +161,9 @@ pub struct Capabilities {
     /// Config entry schema version written to `core.config_entries`.
     #[serde(default = "default_entry_version")]
     pub config_entry_version: u32,
+    /// Expose Sonos queue actions for this plugin's active players.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sonos_queue: bool,
 }
 
 impl Default for Capabilities {
@@ -168,6 +171,7 @@ impl Default for Capabilities {
         Self {
             entity_domains: Vec::new(),
             config_entry_version: default_entry_version(),
+            sonos_queue: false,
         }
     }
 }
@@ -257,6 +261,18 @@ impl PluginManifest {
                     SUPPORTED_ENTITY_DOMAINS.join(", ")
                 )));
             }
+        }
+        if self.capabilities.sonos_queue
+            && (self.domain != "sonos"
+                || !self
+                    .capabilities
+                    .entity_domains
+                    .iter()
+                    .any(|d| d == "media_player"))
+        {
+            return Err(ManifestError::Invalid(
+                "sonos_queue requires the sonos domain and media_player capability".into(),
+            ));
         }
         if self.capabilities.config_entry_version == 0 {
             return Err(ManifestError::Invalid(
@@ -625,6 +641,7 @@ mod tests {
             capabilities: Capabilities {
                 entity_domains: vec!["switch".into(), "sensor".into()],
                 config_entry_version: 1,
+                sonos_queue: false,
             },
         }
     }

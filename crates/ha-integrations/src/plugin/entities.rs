@@ -130,6 +130,48 @@ impl PluginEntityStore {
         }
     }
 
+    /// Snapshot only this plugin's enabled and available media players.
+    pub(super) fn queue_targets(
+        &self,
+        call: &ha_core::ServiceCall,
+    ) -> Result<Vec<(EntityId, EntityCallParams)>, ServiceError> {
+        let target = call.entity_ids()?;
+        let indirect = self.components.registries().target_entities(&call.data);
+        let mut selected = Vec::new();
+        for (entry_id, entry) in self.entries.lock().iter() {
+            for (uid, reg) in &entry.entities {
+                let EntityHandle::MediaPlayer(player) = &reg.handle else {
+                    continue;
+                };
+                let id = &reg.entity_id;
+                if !player.available() {
+                    continue;
+                }
+                if let ha_core::EntityTarget::Ids(ids) = &target
+                    && !ids.contains(id)
+                    && !indirect.iter().any(|i| i == id.as_str())
+                {
+                    continue;
+                }
+                let mut data = Map::new();
+                if let Some(position) = call.data.get("queue_position") {
+                    data.insert("queue_position".into(), position.clone());
+                }
+                selected.push((
+                    id.clone(),
+                    EntityCallParams {
+                        entry_id: entry_id.clone(),
+                        unique_id: uid.clone(),
+                        domain: "media_player".into(),
+                        service: call.service.to_string(),
+                        data,
+                    },
+                ));
+            }
+        }
+        Ok(selected)
+    }
+
     pub(crate) fn remove_entity(&self, entry_id: &str, unique_id: &str) {
         let mut entries = self.entries.lock();
         if let Some(reg) = entries
