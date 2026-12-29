@@ -1625,6 +1625,10 @@ Adding a bridge in Settings, its options, texts and QR code add 66,624
 (16,271,656), and nothing to the default build. The QR code is kept, about
 5 KB, only while a bridge isn't paired.
 
+Its three actions add 50,688 bytes to that build (16,381,224 to 16,431,912,
+both with #198), and nothing to the default one (15,369,064). They have no
+task or timer until one is called.
+
 macOS aarch64 release build with debug assertions, so that the bridge keeps
 to 127.0.0.1. The stand-in accessory's entry is there in both runs; the
 bridge serves five of its entities to one paired controller that stays
