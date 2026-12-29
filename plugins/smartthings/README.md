@@ -38,6 +38,11 @@ Or export `HARS_SMARTTHINGS_CLIENT_ID` and `HARS_SMARTTHINGS_CLIENT_SECRET`.
 Rotated tokens and active SSE subscription IDs are persisted mode `0600`
 under `$HARS_CONFIG/plugins/.data/smartthings/entries/`.
 
+During unload or shutdown, the host allows SmartThings up to 13 seconds
+to finish an in-flight token exchange (10 seconds), save the replacement
+and clean up its subscription (2 seconds). Allow at least 15 seconds for
+plugin shutdown when configuring an external process supervisor.
+
 ## Setup in the UI
 
 Open **Settings → Devices & services → Add integration → SmartThings**:

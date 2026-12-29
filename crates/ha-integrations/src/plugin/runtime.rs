@@ -42,6 +42,16 @@ const INIT_TIMEOUT: Duration = Duration::from_secs(10);
 const CALL_TIMEOUT: Duration = Duration::from_secs(30);
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(2);
 
+// A SmartThings refresh may consume a single-use token before returning
+// its replacement. Allow its 10 s exchange plus persistence and cleanup.
+fn drain_timeout(domain: &str, default: Duration) -> Duration {
+    if domain == "smartthings" {
+        Duration::from_secs(13)
+    } else {
+        default
+    }
+}
+
 /// Runtime errors communicating with a plugin process.
 #[derive(Debug, thiserror::Error)]
 pub enum RuntimeError {
@@ -205,6 +215,12 @@ impl Session {
         let _ = rx.wait_for(|c| *c).await;
     }
 
+    async fn unload(&self, params: Value, default: Duration) {
+        let _ = self
+            .call("entry.unload", params, drain_timeout(&self.domain, default))
+            .await;
+    }
+
     async fn shutdown(&self) {
         if !self.is_closed() {
             // Bounded send + reply timeout: if the outbox is full because the
@@ -216,7 +232,8 @@ impl Session {
                 let (tx, rx) = oneshot::channel();
                 self.pending.lock().insert(id, tx);
                 if self.outbox.try_send(line).is_ok() {
-                    let _ = tokio::time::timeout(SHUTDOWN_TIMEOUT, rx).await;
+                    let _ = tokio::time::timeout(drain_timeout(&self.domain, SHUTDOWN_TIMEOUT), rx)
+                        .await;
                 }
                 self.pending.lock().remove(&id);
             }
@@ -816,9 +833,7 @@ impl PluginHost {
                 entry_id: entry_id.to_owned(),
             })
             .expect("serialisable");
-            let _ = session
-                .call("entry.unload", params, Duration::from_secs(3))
-                .await;
+            session.unload(params, Duration::from_secs(3)).await;
         }
         let idle = {
             let flows = self.active_flows.lock();
@@ -1008,9 +1023,7 @@ impl PluginHost {
                                         entry_id: e.entry_id.clone(),
                                     })
                                     .expect("serialisable");
-                                    let _ = session
-                                        .call("entry.unload", params, Duration::from_secs(2))
-                                        .await;
+                                    session.unload(params, Duration::from_secs(2)).await;
                                 }
                                 continue;
                             }
@@ -1039,6 +1052,11 @@ impl PluginHost {
         }));
     }
 
+    pub(super) fn shutdown_timeout(&self) -> Duration {
+        // Include child exit and kill after the RPC deadline.
+        drain_timeout(self.plugin.domain(), SHUTDOWN_TIMEOUT) + Duration::from_secs(2)
+    }
+
     /// Gracefully stop the plugin and its supervisor.
     pub async fn shutdown(&self) {
         let sup = self.supervisor.lock().take();
@@ -1049,5 +1067,44 @@ impl PluginHost {
         if let Some(session) = session {
             session.shutdown().await;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn smartthings_waits_for_token_persistence_before_reload_or_exit() {
+        let (outbox, mut requests) = mpsc::channel(1);
+        let (_tx, closed) = watch::channel(false);
+        let session = Session {
+            domain: "smartthings".into(),
+            next_id: AtomicU64::new(1),
+            outbox,
+            pending: Default::default(),
+            closed,
+            child: Mutex::new(None),
+            reader_task: Mutex::new(None),
+            writer_task: Mutex::new(None),
+        };
+        let plugin = async {
+            for id in [1, 2] {
+                let _request = requests.recv().await.unwrap();
+                // The provider consumed the old token and takes its full
+                // timeout to deliver the replacement.
+                tokio::time::sleep(Duration::from_secs(10)).await;
+                let reply = session.pending.lock().remove(&id).unwrap();
+                reply.send(Ok(json!({}))).unwrap();
+            }
+        };
+        let host = async {
+            session
+                .unload(json!({"entry_id":"E"}), Duration::from_secs(3))
+                .await;
+            session.shutdown().await;
+        };
+        tokio::join!(host, plugin);
+        assert_eq!(drain_timeout("other", SHUTDOWN_TIMEOUT), SHUTDOWN_TIMEOUT);
     }
 }

@@ -1358,6 +1358,43 @@ class SmartThingsPluginTests(unittest.IsolatedAsyncioTestCase):
         self.backend.refresh_oauth_token.assert_awaited_once_with("cid", "secret", "single-use")
         self.assertEqual(self.host.entries["entry-1"].refresh_token, "next")
 
+    async def test_shutdown_acknowledges_only_after_refresh_is_saved(self) -> None:
+        self.host.time_fn = lambda: 1000
+        await self.start_entry(client_id="cid", client_secret="secret", token={
+            "access_token": "old", "refresh_token": "single-use",
+            "expires_at": 5000, "installed_app_id": "app-1",
+        })
+        self.host.time_fn = lambda: 6000
+        consumed, release = asyncio.Event(), asyncio.Event()
+
+        async def rotate(*args):
+            consumed.set()
+            await release.wait()
+            return {"access_token": "new", "refresh_token": "next", "expires_in": 3600}
+
+        self.backend.refresh_oauth_token = rotate
+        reader = asyncio.StreamReader()
+        reader.feed_data(json.dumps({
+            "id": 1, "method": "entity.call", "params": {
+                "entry_id": "entry-1", "service": "turn_on",
+                "unique_id": "switch:dev-plug_main_switch_switch_switch", "data": {},
+            },
+        }).encode() + b"\n")
+        loop = asyncio.get_running_loop()
+        with patch.object(loop, "connect_read_pipe", new=AsyncMock()), patch.object(
+            asyncio, "StreamReader", return_value=reader
+        ):
+            server = asyncio.create_task(plugin.serve(self.host))
+            await consumed.wait()
+            reader.feed_data(b'{"id":2,"method":"shutdown"}\n')
+            await asyncio.sleep(0)
+            self.assertFalse(any(m.get("id") == 2 for m in self.out))
+            release.set()
+            await server
+        self.assertEqual(self.out[-1], {"id": 2, "result": {}})
+        saved = self.host.store.load("entry-1", "loc-home", "single-use")
+        self.assertEqual(saved["refresh_token"], "next")
+
     async def test_concurrent_single_use_refresh_and_unload_cancels_inflight_calls(
         self,
     ) -> None:

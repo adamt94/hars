@@ -3079,7 +3079,7 @@ class AccountRuntime:
 
     async def ensure_token(self) -> str:
         async with self.token_lock:
-            if self._has_refresh_creds() and (
+            if not self.closed and self._has_refresh_creds() and (
                 self.expires_at is None
                 or self.plugin.now() >= float(self.expires_at) - 60
             ):
@@ -3924,7 +3924,8 @@ class AccountRuntime:
             sub_id = self.subscription_id
             self.subscription_id = None
             try:
-                await self.client.delete_subscription(sub_id)
+                async with asyncio.timeout(2):
+                    await self.client.delete_subscription(sub_id)
             except Exception:  # noqa: BLE001
                 pass
 
@@ -4201,13 +4202,14 @@ async def serve(plugin: Plugin) -> None:
     )
     tasks: set[asyncio.Task[Any]] = set()
 
+    shutdown = None
     try:
         while line := await reader.readline():
             msg = json.loads(line)
             if "method" not in msg:
                 continue
             if msg["method"] == "shutdown":
-                await respond(plugin, msg)
+                shutdown = msg
                 break
             task = asyncio.create_task(respond(plugin, msg))
             tasks.add(task)
@@ -4217,6 +4219,10 @@ async def serve(plugin: Plugin) -> None:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
         await plugin.close()
+    # A shutdown reply permits the host to kill the child. Drain even
+    # already-detached entry.unload requests before acknowledging it.
+    if shutdown is not None:
+        await respond(plugin, shutdown)
 
 
 async def main() -> None:

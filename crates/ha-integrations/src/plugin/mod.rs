@@ -36,7 +36,6 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
-use std::time::Duration;
 
 /// Summary of an installed plugin (for CLI listings and UI dropdowns).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -457,19 +456,17 @@ impl PluginManager {
     /// so server shutdown never hangs on a stalled child process.
     pub async fn shutdown_all(&self) {
         let hosts: Vec<Arc<PluginHost>> = self.hosts.read().values().cloned().collect();
-        if hosts.is_empty() {
+        let Some(ceiling) = hosts.iter().map(|host| host.shutdown_timeout()).max() else {
             return;
-        }
+        };
         let mut set = tokio::task::JoinSet::new();
         for host in hosts {
             set.spawn(async move {
                 host.shutdown().await;
             });
         }
-        let _ = tokio::time::timeout(Duration::from_secs(4), async {
-            while set.join_next().await.is_some() {}
-        })
-        .await;
+        let _ =
+            tokio::time::timeout(ceiling, async { while set.join_next().await.is_some() {} }).await;
         set.abort_all();
     }
 }

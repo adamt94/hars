@@ -1662,15 +1662,14 @@ after 55 seconds without an incoming frame.
 
 ### SmartThings plugin, 2026-12-29
 
-The optional plugin runs out of process, leaving the Linux aarch64 musl
-default release unchanged at 13,372,832 bytes (`bfdb76f8`). With the plugin
-installed and an imported v3 SmartThings entry connected to a static mock
-SSE session (`PERF_GATE=1 scripts/perf.sh` in `rust:1`), the host passed
-every budget gate and recorded zero idle wakeups.
+The Linux aarch64 musl release built on `a1baba31` with the SmartThings
+shutdown changes measured 13,477,216 bytes. With the plugin installed and
+a v3 entry using the offline test backend's mock SSE session,
+`PERF_GATE=1 scripts/perf.sh` in `rust:1` passed every budget gate.
 
 | build and config | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
 |---|---|---|---|---|---|---|---|---|
-| default, SmartThings | 12.75 MiB | 10 ms | 9.3 MiB | 9.3 MiB | 0.000 % | 0.00 | 12 | 30s warm-up, 60s quiet |
+| default, SmartThings | 12.85 MiB | 42 ms | 9.6 MiB | 9.6 MiB | 0.000 % | 0.00 | 12 | 30s warm-up, 60s quiet |
 
-The separate Python child process used 30,180 KiB RSS (excluding live
-`pysmartthings` TLS and cloud SSE traffic).
+The separate Python child used 34,416 KiB RSS including the test harness
+and excluding live TLS and cloud traffic.
