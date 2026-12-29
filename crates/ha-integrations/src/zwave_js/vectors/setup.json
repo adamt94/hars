@@ -1,4 +1,28 @@
 {
+  "strips": [
+    {
+      "endpoints": [
+        1,
+        2
+      ],
+      "names": [
+        "",
+        "(2)"
+      ]
+    },
+    {
+      "endpoints": [
+        0,
+        1,
+        2
+      ],
+      "names": [
+        "",
+        "(1)",
+        "(2)"
+      ]
+    }
+  ],
   "discovery": [
     {
       "values": [

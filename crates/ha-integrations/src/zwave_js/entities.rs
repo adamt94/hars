@@ -8,6 +8,8 @@ struct Switch {
     uid: String,
     target: Option<Value>,
     present: bool,
+    writable: bool,
+    sleeping: bool,
 }
 pub(super) struct Nodes<'a> {
     entry: &'a Entry,
@@ -81,27 +83,24 @@ impl<'a> Nodes<'a> {
             if !binary_switch(values, ep) {
                 continue;
             }
-            let target = values
-                .iter()
-                .find(|x| {
-                    x["commandClass"] == 37
-                        && x["property"] == "targetValue"
-                        && endpoint(x) == Some(ep)
-                        && x["metadata"]["writeable"] != false
-                })
-                .map(|x| {
-                    let mut key = json!({"commandClass":37,"property":"targetValue"});
-                    if !x["endpoint"].is_null() {
-                        key["endpoint"] = json!(ep)
-                    }
-                    key
-                });
+            let target = values.iter().find(|x| {
+                x["commandClass"] == 37 && x["property"] == "targetValue" && endpoint(x) == Some(ep)
+            });
+            let writable = target.is_none_or(|x| x["metadata"]["writeable"] != false);
+            let target = target.map(|x| {
+                let mut key = json!({"commandClass":37,"property":"targetValue"});
+                if !x["endpoint"].is_null() {
+                    key["endpoint"] = json!(ep)
+                }
+                key
+            });
             let uid = format!("{}.{id}-37-{ep}-currentValue", self.home);
             self.entry
                 .store
                 .upsert_entity(EntityUpsertParams {
                     entry_id: self.entry.id.clone(),
                     domain: "switch".into(),
+                    name: endpoint_name(values, ep),
                     device_identifier: Some(identifier.clone()),
                     unique_id: uid.clone(),
                     ..Default::default()
@@ -111,6 +110,8 @@ impl<'a> Nodes<'a> {
                 uid,
                 target,
                 present: true,
+                writable,
+                sleeping: node["status"] == 1,
             };
             self.publish(&switch, &v["value"])?;
             self.switches.insert((id, ep), switch);
@@ -132,12 +133,57 @@ impl<'a> Nodes<'a> {
             .publish(&self.entry.id, &s.uid, state.into(), Default::default())
             .map_err(|_| OFFLINE)
     }
+    pub fn reconcile(&self, present: &std::collections::HashSet<u16>) {
+        let components = self.entry.store.components();
+        let Some(registry) = components.registry() else {
+            return;
+        };
+        for device in &registry.snapshot().devices {
+            if !device.config_entries.contains(&self.entry.id) {
+                continue;
+            }
+            let mut stale = false;
+            for identifier in &device.identifiers {
+                if identifier[0] != super::DOMAIN {
+                    continue;
+                }
+                let Some(id) = identifier[1].as_str() else {
+                    continue;
+                };
+                if id.starts_with("provision_") {
+                    stale = false;
+                    break;
+                }
+                if let Some((home, node)) = id.split_once('-')
+                    && home.parse() == Ok(self.home)
+                    && let Ok(node) = node.parse::<u16>()
+                {
+                    if present.contains(&node) {
+                        stale = false;
+                        break;
+                    }
+                    stale = true;
+                }
+            }
+            if stale {
+                registry.remove_device_entry(&device.id, &self.entry.id)
+            }
+        }
+    }
+    pub fn status(&mut self, node: u16, sleeping: bool) {
+        for (&(id, _), switch) in &mut self.switches {
+            if id == node {
+                switch.sleeping = sleeping
+            }
+        }
+    }
     pub fn event(&mut self, mut msg: Value) -> Result<()> {
         if msg["type"] != "event" {
             return Ok(());
         }
         let e = &mut msg["event"];
         match (e["source"].as_str(), e["event"].as_str()) {
+            (Some("driver"), Some("driver ready")) => return Err(OFFLINE),
             (Some("controller"), Some("node added")) => return self.add(e["node"].take()),
             (Some("controller"), Some("node removed")) => {
                 if let Some(id) = e["node"]["nodeId"]
@@ -170,20 +216,45 @@ impl<'a> Nodes<'a> {
         }
         Ok(())
     }
-    pub fn command(&self, call: EntityCallParams) -> Option<Value> {
+    pub fn command(&self, call: EntityCallParams) -> Option<Command> {
         let (&(node, _), s) = self
             .switches
             .iter()
-            .find(|(_, s)| s.uid == call.unique_id && s.present)?;
+            .find(|(_, s)| s.uid == call.unique_id && s.present && s.writable)?;
         let on = match call.service.as_str() {
             "turn_on" => true,
             "turn_off" => false,
             _ => return None,
         };
-        Some(
-            json!({"command":"node.set_value","nodeId":node,"valueId":s.target.as_ref()?,"value":on}),
-        )
+        let Some(key) = s.target.as_ref() else {
+            return Some(Command::Noop);
+        };
+        Some(Command::Set {
+            node,
+            wait: !s.sleeping,
+            request: json!({"command":"node.set_value","nodeId":node,"valueId":key,"value":on}),
+        })
     }
+}
+
+pub(super) enum Command {
+    Noop,
+    Set {
+        node: u16,
+        wait: bool,
+        request: Value,
+    },
+}
+
+fn endpoint_name(values: &[Value], ep: u8) -> Option<String> {
+    values
+        .iter()
+        .any(|v| {
+            v["commandClass"] == 37
+                && v["property"] == "currentValue"
+                && endpoint(v).is_some_and(|n| n < ep)
+        })
+        .then(|| format!("({ep})"))
 }
 
 // HA pairs color with a dimmer first. Only a color endpoint without

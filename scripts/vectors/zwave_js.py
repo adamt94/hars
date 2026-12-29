@@ -46,6 +46,18 @@ def discover(classes):
     return {"values": [v.data for v in node.values.values()], "platform": info.platform}
 
 
+def names(endpoints):
+    node = SimpleNamespace(node_id=7, values={})
+    switch = object.__new__(ZWaveSwitch)
+    result = []
+    for ep in endpoints:
+        value = Value(node, {"commandClass": 37, "endpoint": ep, "property": "currentValue"})
+        node.values[value.value_id] = value
+        switch.info = SimpleNamespace(node=node, primary_value=value)
+        result.append(switch.generate_name())
+    return {"endpoints": endpoints, "names": result}
+
+
 async def main():
     flow = config_flow.ZWaveJSConfigFlow()
     form = await flow.async_step_manual()
@@ -75,6 +87,7 @@ async def main():
     )
     await switch.async_turn_on()
     print(json.dumps({
+        "strips": [names([1, 2]), names([0, 1, 2])],
         "discovery": [discover(ccs) for ccs in ([37], [37, 38], [37, 51], [37, 38, 51])],
         "command": client.async_send_command.call_args.args[0],
         "form": form["description_placeholders"], "title": entry["title"],

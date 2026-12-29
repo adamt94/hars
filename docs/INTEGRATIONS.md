@@ -716,6 +716,9 @@ Not yet: a change of the forecast's settings from the UI.
 Run Z-Wave JS Server with a paired controller. In **Settings > Devices &
 services > Add integration > Z-Wave**, enter the WebSocket URL. Imported
 entries use the saved URL. The server handles the radio and network keys.
+To avoid controlling a different network, hars refuses a changed home ID.
+HA loads the entry and raises a repair. The server snapshot is limited to
+64 MiB in hars.
 This first stage supports Binary Switch reports and commands. Other command
 classes and Supervisor add-on management are still pending.
 

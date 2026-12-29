@@ -36,6 +36,10 @@ pub(crate) async fn read(ws: &mut Socket) -> Result<Value> {
 }
 
 pub(crate) async fn open(url: &str) -> Result<Socket> {
+    open_bounded(url, 8 << 20).await
+}
+
+pub(crate) async fn open_bounded(url: &str, limit: usize) -> Result<Socket> {
     let uri = url.parse::<Uri>().map_err(|_| OFFLINE)?;
     let host = uri.host().ok_or(OFFLINE)?.trim_matches(['[', ']']);
     let port = uri.port_u16();
@@ -55,8 +59,8 @@ pub(crate) async fn open(url: &str) -> Result<Socket> {
     let cfg = WebSocketConfig::default()
         .read_buffer_size(8192)
         .write_buffer_size(0)
-        .max_message_size(Some(8 << 20))
-        .max_frame_size(Some(8 << 20));
+        .max_message_size(Some(limit))
+        .max_frame_size(Some(limit));
     let (ws, _) = tokio_tungstenite::client_async_with_config(url, stream, Some(cfg))
         .await
         .map_err(|_| OFFLINE)?;

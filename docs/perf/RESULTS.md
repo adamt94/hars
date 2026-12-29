@@ -1651,4 +1651,4 @@ after 55 seconds without an incoming frame.
 
 | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
 |---|---|---|---|---|---|---|---|
-| 12.84 MiB | 40 ms | 10.6 MiB | 10.6 MiB | 0.000 % | 0.07 | 12 | 15s warm-up, 60s quiet |
+| 12.85 MiB | 34 ms | 9.0 MiB | 9.0 MiB | 0.000 % | 0.07 | 12 | 15s warm-up, 60s quiet |

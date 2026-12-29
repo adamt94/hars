@@ -5,7 +5,7 @@ mod client;
 use client::connect;
 pub(crate) mod config_flow;
 mod entities;
-use crate::json_socket::{LIMIT, OFFLINE, Result, Socket, read};
+use crate::json_socket::{LIMIT, OFFLINE, Result, Socket};
 use crate::{
     components::Components,
     config_entries::{EntryState, Status},
@@ -75,19 +75,34 @@ pub fn spawn(
         };
         let mut delay = 5;
         loop {
-            let setup = timeout(LIMIT, async {
+            let setup = async {
                 let (ws, home, snapshot) =
                     client::subscribe(url, entry.get("unique_id").and_then(Value::as_str)).await?;
                 devices.store.deactivate_entry(&devices.id);
                 devices.store.activate_entry(&devices.id);
                 let mut nodes = entities::Nodes::new(home, &devices);
+                let mut present = std::collections::HashSet::with_capacity(snapshot.len());
                 for node in snapshot {
+                    present.insert(
+                        node["nodeId"]
+                            .as_u64()
+                            .and_then(|id| u16::try_from(id).ok())
+                            .ok_or(OFFLINE)?,
+                    );
                     nodes.add(node)?;
                 }
+                if entry["data"]["keep_old_devices"] != true {
+                    nodes.reconcile(&present)
+                }
                 Result::Ok((ws, nodes))
-            })
+            }
             .await;
-            if let Ok(Ok((mut ws, mut nodes))) = setup {
+            let reason = match setup.as_ref().err().copied() {
+                Some("wrong_home") => "Z-Wave network ID differs from the configured network",
+                Some("invalid_server_version") => "Incompatible Z-Wave JS Server schema",
+                _ => "Cannot connect to Z-Wave JS Server",
+            };
+            if let Ok((mut ws, mut nodes)) = setup {
                 let (tx, mut rx) = mpsc::channel(16);
                 *active.lock() = Some(tx);
                 status.set(EntryState::Loaded, None);
@@ -97,10 +112,7 @@ pub fn spawn(
             }
             devices.store.mark_all_unavailable();
             active.lock().take();
-            status.set(
-                EntryState::SetupRetry,
-                Some("Cannot connect to Z-Wave JS Server".into()),
-            );
+            status.set(EntryState::SetupRetry, Some(reason.into()));
             drop(ready.take());
             hass.setup_retry_wait(Duration::from_secs(delay)).await;
             delay = (delay * 2).min(600);
@@ -113,28 +125,57 @@ async fn listen(
     nodes: &mut entities::Nodes<'_>,
     rx: &mut mpsc::Receiver<Call>,
 ) -> Result<()> {
+    use entities::Command;
     let mut seq = 0u64;
+    // Each result completes only its own call. Caller deadlines expire
+    // independently, including when a mesh node never replies.
+    let mut pending = Vec::<(u64, u16, oneshot::Sender<bool>)>::new();
     loop {
         tokio::select! {
-            msg = client::receive(ws) => nodes.event(msg?)?,
+            msg = client::receive(ws) => {
+                let msg=msg?;
+                if msg["type"]=="result" {
+                    if let Some(id)=msg["messageId"].as_str().and_then(|s|s.parse::<u64>().ok())
+                        && let Some(i)=pending.iter().position(|p|p.0==id) {
+                        let (_,_,reply)=pending.swap_remove(i);
+                        // HA ignores the inner supervision status on a successful set_value.
+                        let _=reply.send(msg["success"]==true);
+                    }
+                    continue;
+                }
+                let e=&msg["event"];
+                if e["source"]=="node" && let Some(node)=e["nodeId"].as_u64().and_then(|n|u16::try_from(n).ok()){
+                    match e["event"].as_str(){
+                        Some("sleep"|"dead")=>{
+                            nodes.status(node,true);
+                            while let Some(i)=pending.iter().position(|p|p.1==node){
+                                let (_,_,reply)=pending.swap_remove(i);
+                                let _=reply.send(true);
+                            }
+                        }
+                        Some("wake up"|"alive")=>nodes.status(node,false),
+                        _=>()
+                    }
+                }
+                nodes.event(msg)?;
+            },
             Some((call, reply)) = rx.recv() => {
                 if reply.is_closed() { continue }
-                let Some(mut request) = nodes.command(call) else { continue };
+                let (node,wait,mut request)=match nodes.command(call){
+                    None=>continue,
+                    Some(Command::Noop)=>{let _=reply.send(true);continue},
+                    Some(Command::Set{node,wait,request})=>(node,wait,request),
+                };
+                pending.retain(|(_,_,reply)|!reply.is_closed());
+                if wait && pending.len()>=16 { continue }
                 seq += 1;
-                let id = seq.to_string();
-                request["messageId"] = json!(id);
-                let ok = timeout(LIMIT, async {
-                    ws.send(Message::text(request.to_string())).await.map_err(|_| OFFLINE)?;
-                    loop {
-                        let msg = read(ws).await?;
-                        if msg["messageId"] == id {
-                            return Result::Ok(msg["success"]==true && matches!(msg["result"]["result"]["status"].as_u64(),Some(1|254|255)))
-                        }
-                        nodes.event(msg)?;
-                    }
-                }).await.map_err(|_| OFFLINE)??;
-                let _ = reply.send(ok);
+                request["messageId"]=json!(seq.to_string());
+                timeout(LIMIT,ws.send(Message::text(request.to_string()))).await.map_err(|_|OFFLINE)?.map_err(|_|OFFLINE)?;
+                if wait {pending.push((seq,node,reply));}else{let _=reply.send(true);}
             }
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

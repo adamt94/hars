@@ -25,7 +25,7 @@ pub(super) struct Version {
 
 pub(super) async fn connect(url: &str) -> Result<(Socket, Version)> {
     timeout(Duration::from_secs(10), async {
-        let mut ws = json_socket::open(url).await?;
+        let mut ws = json_socket::open_bounded(url, 64 << 20).await?;
         let info = serde_json::from_value(read(&mut ws).await?).map_err(|_| OFFLINE)?;
         Ok((ws, info))
     })
@@ -48,7 +48,7 @@ pub(super) async fn subscribe(
     url: &str,
     expected: Option<&str>,
 ) -> Result<(Socket, u32, Vec<Value>)> {
-    let (mut ws, info) = connect(url).await?;
+    let (ws, info) = connect(url).await?;
     if expected.is_some_and(|id| id.parse::<u32>() != Ok(info.home_id)) {
         return Err("wrong_home");
     }
@@ -56,6 +56,15 @@ pub(super) async fn subscribe(
     if schema < 47 || schema < info.min_schema_version {
         return Err("invalid_server_version");
     }
+    timeout(
+        Duration::from_secs(60),
+        initialize(ws, info.home_id, schema),
+    )
+    .await
+    .map_err(|_| OFFLINE)?
+}
+
+async fn initialize(mut ws: Socket, home: u32, schema: u32) -> Result<(Socket, u32, Vec<Value>)> {
     request(&mut ws,json!({"command":"initialize","messageId":"initialize","schemaVersion":schema,
         "additionalUserAgentComponents":{"zwave-js-server-python":"0.71.0","HomeAssistant":"2026.6.1"}})).await?;
     request(
@@ -71,7 +80,7 @@ pub(super) async fn subscribe(
     let Value::Array(nodes) = result["state"]["nodes"].take() else {
         return Err(OFFLINE);
     };
-    Ok((ws, info.home_id, nodes))
+    Ok((ws, home, nodes))
 }
 
 // Client.connect uses aiohttp heartbeat=55. Any inbound frame resets
@@ -153,7 +162,17 @@ mod tests {
                         &serde_json::from_str::<Value>(frame.to_text().unwrap()).unwrap(),
                         expected
                     );
-                    ws.send(Message::text(json!({"messageId":expected["messageId"],"success":true,"result":{"state":{"nodes":[]}}}).to_string())).await.unwrap();
+                    let mut result = json!({"state":{"nodes":[]}});
+                    if maximum == 49 && expected["command"] == "start_listening" {
+                        result["state"]["nodes"] =
+                            json!([{"nodeId":1,"metadata":"x".repeat(8<<20)}]);
+                    }
+                    ws.send(Message::text(
+                        json!({"messageId":expected["messageId"],"success":true,"result":result})
+                            .to_string(),
+                    ))
+                    .await
+                    .unwrap();
                 }
             };
             let ((), result) = tokio::join!(peer, subscribe(&url, Some(home)));
