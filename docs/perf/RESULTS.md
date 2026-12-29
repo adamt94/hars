@@ -1615,7 +1615,7 @@ sent to open panels when an action makes it.
 
 The x86-64 musl build (relocations packed, as the image's) on `9b20b826`
 plus this change is 15,262,824 bytes with the default features (512 fewer)
-and 16,124,328 with `--features homekit`: 395,688 over the 15,728,640 limit,
+and 16,126,120 with `--features homekit`: 397,480 over the 15,728,640 limit,
 which is for the default image and doesn't cover this feature.
 
 macOS aarch64 release build with debug assertions, so that the bridge keeps

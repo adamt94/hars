@@ -117,17 +117,21 @@ impl Aids {
 
 impl Iids {
     pub fn open(config: &Path, entry_id: &str) -> Result<Self, StoreError> {
-        let older = Store::new(config, format!("homekit.{entry_id}.iids"), 1, 1, false);
-        Self::load(&iid_store(config, entry_id), &older)
-    }
-
-    fn load(store: &Store, older: &Store) -> Result<Self, StoreError> {
-        let kept = match store.load() {
-            Ok(kept) => kept.unwrap_or_default(),
+        let store = iid_store(config, entry_id);
+        let mut changed = false;
+        // The version says what form it has.
+        let kept = match store.load::<serde_json::Value>() {
+            Ok(None) => Allocations::default(),
+            Ok(Some(kept)) => serde_json::from_value(kept).map_err(|source| StoreError::Json {
+                path: store.path().to_owned(),
+                source,
+            })?,
             // Before 2022.12 every part of every accessory had a number of
             // its own.
             Err(StoreError::TooOld { found: 1, .. }) => {
+                let older = Store::new(config, format!("homekit.{entry_id}.iids"), 1, 1, false);
                 let old: Allocations<BTreeMap<String, u64>> = older.load()?.unwrap_or_default();
+                changed = true;
                 Allocations {
                     allocations: migrate(old.allocations),
                 }
@@ -141,7 +145,7 @@ impl Iids {
         Ok(Self {
             last: last.collect(),
             kept,
-            changed: false,
+            changed,
         })
     }
 }
@@ -179,5 +183,43 @@ impl Numbers for Iids {
             self.changed = true;
             *last
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{Value, json};
+
+    /// What `_async_migrate_func` makes of the store from before 2022.12.
+    #[test]
+    fn the_older_numbers_are_kept() {
+        let name = format!("hars-homekit-iids-{:x}", rand::random::<u64>());
+        let dir = std::env::temp_dir().join(name);
+        std::fs::create_dir_all(dir.join(".storage")).unwrap();
+        let old = json!({"1_3E___": 1, "1_3E__14_": 2, "77_3E___": 9, "77_43___": 10,
+                         "77_43__25_": 11, "77_49__25_": 1});
+        let old = json!({"version": 1, "minor_version": 1, "key": "homekit.x.iids",
+                         "data": {"allocations": old}});
+        let file = dir.join(".storage/homekit.x.iids");
+        std::fs::write(&file, old.to_string()).unwrap();
+        let mut iids = Iids::open(&dir, "x").unwrap();
+        assert!(iids.changed);
+        assert_eq!(
+            json!(iids.kept.allocations),
+            json!({"1": {"3E___": 1, "3E__14_": 2},
+                   "77": {"3E___": 1, "43___": 10, "43__25_": 11}})
+        );
+        assert_eq!(iids.iid(77, "43", "", "25"), 11);
+        assert_eq!(iids.iid(77, "43", "", "8"), 12);
+        // Written, it has the new form.
+        iid_store(&dir, "x").save(&iids.kept).unwrap();
+        let file: Value = serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap();
+        assert_eq!(file["version"], 2);
+        assert_eq!(
+            json!(Iids::open(&dir, "x").unwrap().kept.allocations),
+            json!(iids.kept.allocations)
+        );
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

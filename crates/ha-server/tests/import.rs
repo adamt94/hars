@@ -4314,6 +4314,26 @@ fn a_homekit_bridge_imports_with_its_pairings() {
     let mode = std::fs::metadata(&key).unwrap().permissions().mode();
     assert_eq!(mode & 0o777, 0o600);
 
+    // The numbers' older form is one it can start on.
+    let older = json!({"allocations": {"1234_3E__14_": 2, "1234_43___": 3}});
+    let iids = "homekit.BRIDGE.iids";
+    let from = src.join(".storage").join(iids);
+    std::fs::write(&from, store(1, iids, &older).to_string()).unwrap();
+    let out = hars(&dest, &["import", src.to_str().unwrap(), "--force"]);
+    assert!(out.status.success(), "{out:?}");
+    std::fs::write(&from, files[2].1.to_string()).unwrap();
+    let out = hars(&dest, &["import", src.to_str().unwrap(), "--force"]);
+    assert!(out.status.success(), "{out:?}");
+
+    // A key that was cut off would leave a bridge nobody can use.
+    let from = src.join(".storage/homekit.BRIDGE.state");
+    let mut cut = files[0].1.clone();
+    cut["paired_clients"][controller] = "0011".into();
+    std::fs::write(&from, cut.to_string()).unwrap();
+    let out = hars(&dest, &["import", src.to_str().unwrap(), "--force"]);
+    assert!(!out.status.success());
+    assert_eq!(read_json(&key), files[0].1);
+
     // Files a bridge couldn't start on don't replace those it can.
     for (name, data, _) in &files[..3] {
         let from = src.join(".storage").join(name);

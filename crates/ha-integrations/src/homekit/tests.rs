@@ -627,6 +627,34 @@ async fn with_too_many_entities_the_known_ones_stay() {
     assert_eq!(all[149]["aid"], 1059);
 }
 
+/// Both families are listened to on one port, each by its own.
+#[tokio::test]
+async fn a_bridge_is_there_on_ipv6() {
+    if std::net::TcpListener::bind("[::1]:0").is_err() {
+        // This machine has none.
+        return;
+    }
+    let home = Home::new().await;
+    home.entries.update("bridge", |entry| {
+        entry["data"]["ip_address"] = json!(["127.0.0.1", "::1"]);
+        true
+    });
+    let task = home.start();
+    home.announced("sf", "1").await;
+    let hosts = vec!["::1".to_owned()];
+    let mut setup = Setup::start(hosts, home.port, false).await.unwrap();
+    let code = home.code().await.unwrap();
+    setup.finish(&code).await.unwrap();
+    home.announced("sf", "0").await;
+    // On the same port for IPv4.
+    let (status, _) = ask(home.port, "GET", "/accessories", "").await;
+    assert_eq!(status, 401);
+    task.abort();
+    let _ = task.await;
+    let any = super::listen("[::1]:0".parse().unwrap()).unwrap();
+    assert!(socket2::SockRef::from(&any).only_v6().unwrap());
+}
+
 /// Codes can't be guessed at any speed, on however many connections.
 #[tokio::test]
 async fn a_closed_door_answers_so() {

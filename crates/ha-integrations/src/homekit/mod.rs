@@ -31,7 +31,7 @@ use bridge::Bridge;
 use ha_core::{Hass, SetupGuard};
 use ha_registry::{DeviceInfo, Registries, format_mac};
 use serde_json::{Map, Value, json};
-use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -132,10 +132,25 @@ fn addresses(data: &Value, key: &str) -> Vec<IpAddr> {
     all.filter_map(|a| a.parse().ok()).collect()
 }
 
+fn listen(at: SocketAddr) -> std::io::Result<TcpListener> {
+    use socket2::{Domain, Socket, Type};
+    let socket = Socket::new(Domain::for_address(at), Type::STREAM, None)?;
+    if at.is_ipv6() {
+        // IPv4 has a listener of its own.
+        socket.set_only_v6(true)?;
+    }
+    #[cfg(unix)]
+    socket.set_reuse_address(true)?;
+    socket.set_nonblocking(true)?;
+    socket.bind(&at.into())?;
+    socket.listen(128)?;
+    TcpListener::from_std(socket.into())
+}
+
 async fn bind(at: SocketAddr) -> Result<TcpListener, String> {
     let mut tries = 1;
     loop {
-        match TcpListener::bind(at).await {
+        match listen(at) {
             Ok(listener) => return Ok(listener),
             Err(e) if tries == BINDS => {
                 return Err(format!("Port {} can't be used: {e}", at.port()));
@@ -315,11 +330,23 @@ async fn run(
     }
     if !mdns.ip().is_multicast() {
         // A debug build with a stand-in keeps to the machine.
-        at = vec![Ipv4Addr::LOCALHOST.into()];
-    } else if at.is_empty() {
-        at = vec![Ipv4Addr::UNSPECIFIED.into()];
+        at.retain(IpAddr::is_loopback);
+        if at.is_empty() {
+            at = vec![Ipv4Addr::LOCALHOST.into()];
+        }
     }
     let mut serving = tokio::task::JoinSet::new();
+    if at.is_empty() {
+        // `_DEFAULT_BIND`. Not every machine has IPv6.
+        at = vec![Ipv4Addr::UNSPECIFIED.into()];
+        match listen(SocketAddr::new(Ipv6Addr::UNSPECIFIED.into(), port)) {
+            Ok(listener) => _ = serving.spawn(server::serve(bridge.clone(), listener)),
+            Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
+                at.push(Ipv6Addr::UNSPECIFIED.into());
+            }
+            Err(e) => tracing::debug!("homekit: no IPv6: {e}"),
+        }
+    }
     for address in at {
         let listener = bind(SocketAddr::new(address, port)).await?;
         serving.spawn(server::serve(bridge.clone(), listener));

@@ -350,7 +350,7 @@ impl Bridge {
                 let _ = this.write_state(&old);
                 return Ok(host::refuse(state, tlv::ERROR_UNKNOWN));
             }
-            this.host.lock().controllers = new;
+            this.host.lock().pair_with(new);
             this.stir();
             this.changed.notify_one();
             Ok(answer)

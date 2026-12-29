@@ -26,6 +26,11 @@ fn uuid(id: &[u8]) -> Option<Uuid> {
     unhex(&text)?.try_into().ok()
 }
 
+/// A controller's key, if it is as long as one.
+fn public_key(bytes: &[u8]) -> Option<Vec<u8>> {
+    (bytes.len() == 32).then(|| bytes.to_vec())
+}
+
 /// As Python writes it.
 fn hyphens(id: &Uuid) -> String {
     let h = hex(id);
@@ -253,7 +258,11 @@ impl Host {
         this.version = file.get("config_version")?.as_u64()?;
         let hash = file.get("accessories_hash").and_then(Value::as_str);
         this.hash = hash.map(str::to_owned);
-        let properties = map("client_properties");
+        let properties = match file.get("client_properties") {
+            None => None,
+            // One that is damaged gives nobody rights.
+            Some(all) => Some(all.as_object()?),
+        };
         let raw = map("client_uuid_to_bytes");
         for (id, key) in map("paired_clients")? {
             let permissions = match properties {
@@ -268,7 +277,7 @@ impl Host {
             this.controllers.push(Controller {
                 id: uuid(id.as_bytes())?,
                 raw: raw.and_then(unhex),
-                key: unhex(key.as_str()?)?,
+                key: public_key(&unhex(key.as_str()?)?)?,
                 permissions: permissions as u8,
                 since: 0,
             });
@@ -323,6 +332,16 @@ impl Host {
         true
     }
 
+    /// From now on it is paired with these.
+    pub fn pair_with(&mut self, mut all: Vec<Controller>) {
+        for c in all.iter_mut().filter(|c| c.raw.is_none()) {
+            // One may have said how it writes its id meanwhile.
+            let now = self.controllers.iter().find(|now| now.who() == c.who());
+            c.raw = now.and_then(|now| now.raw.clone());
+        }
+        self.controllers = all;
+    }
+
     fn is_admin(&self, who: &Who) -> bool {
         let of = self.controllers.iter().find(|c| c.who() == *who);
         of.is_some_and(|c| c.permissions & ADMIN != 0)
@@ -347,7 +366,7 @@ impl Host {
         let mut new = Controller {
             id,
             raw,
-            key: key.to_vec(),
+            key: public_key(key).ok_or(Nonsense)?,
             permissions,
             since: self.since,
         };
@@ -553,8 +572,44 @@ mod tests {
         assert!(!host.knows(&first));
         host.controllers = host.and(&a, &[1; 32], ADMIN).unwrap();
         assert!(!host.knows(&first));
+        // What is learnt while a change is written stays.
+        host.controllers[0].raw = None;
+        let new = host.and(&a, &[1; 32], ADMIN).unwrap();
+        let mut new: Vec<_> = [&host.controllers[0], &new[1]].map(Clone::clone).into();
+        new[0].permissions = 0;
+        host.controllers[0].raw = Some(b.to_vec());
+        host.pair_with(new);
+        assert_eq!(host.controllers[0].raw.as_deref(), Some(&b[..]));
         // With the last administrator all go.
         host.controllers = host.and(&b, &[3; 32], 0).unwrap();
         assert!(without(&host.controllers, &first.id).is_empty());
+    }
+
+    #[test]
+    fn a_damaged_file_is_no_pairing() {
+        let mut host = Host::new().unwrap();
+        host.controllers = host.and(&[b'1'; 32], &[1; 32], 0).unwrap();
+        let file = host.to_json();
+        let who = |host: &Host| host.controllers[0].who();
+        assert!(!host.is_admin(&who(&host)));
+        let again = Host::load(&file).unwrap();
+        assert!(!again.is_admin(&who(&again)));
+        for damaged in [json!(null), json!([]), json!("x")] {
+            let mut file = file.clone();
+            file["client_properties"] = damaged;
+            assert!(Host::load(&file).is_none());
+        }
+        // Before there were any, all were administrators.
+        let mut older = file.clone();
+        older.as_object_mut().unwrap().remove("client_properties");
+        let older = Host::load(&older).unwrap();
+        assert!(older.is_admin(&who(&older)));
+        for key in ["", "0101", &"01".repeat(33)] {
+            let mut file = file.clone();
+            let all = file["paired_clients"].as_object_mut().unwrap();
+            all.values_mut().for_each(|k| *k = key.into());
+            assert!(Host::load(&file).is_none(), "{key}");
+            assert!(host.and(&[b'2'; 32], key.as_bytes(), 0).is_err());
+        }
     }
 }
