@@ -32,18 +32,26 @@ class MockTransport:
         self.events = asyncio.Queue()
         self.connected = []
         self.token = "mock"
+        self.extra = {}
+        self.handshakes = []
 
     async def info(self, host, port):
         return self.uid, {
             "name": "[TV] Den",
             "modelName": "Demo",
             "wifiMac": DATA["mac"],
+            **self.extra,
         }
 
     @asynccontextmanager
     async def connect(self, data):
         self.connected.append(data.copy())
+        if self.handshakes:
+            tv.check_event(self.handshakes.pop(0))
         yield self, self.token
+
+    async def close(self):
+        self.events.put_nowait(ConnectionError())
 
     async def send_json(self, msg):
         self.sent.append(msg)
@@ -163,11 +171,86 @@ class TestSamsung(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.out[-1]["params"]["state"], "setup_error")
         self.assertNotIn("mock", str(self.out))
 
-    async def test_lost_pairing(self):
-        self.t.token = "new"
+    async def advance(self, seconds):
+        loop = asyncio.get_running_loop()
+        loop.slow_callback_duration = 60  # simulated jumps below
+        now = loop.time()
+        clock = patch.object(loop, "time", return_value=now + seconds)
+        clock.start()
+        self.addCleanup(clock.stop)
+        for _ in range(5):
+            await asyncio.sleep(0)
+
+    async def test_token_renewal(self):
+        self.t.token = "fresh"
+        await self.start()
+        self.assertEqual(self.out[-1]["params"]["state"], "on")
+        self.t.events.put_nowait(ConnectionError())
+        await asyncio.sleep(0)
+        await self.advance(11)
+        self.assertEqual(self.t.connected[1]["token"], "fresh")
+        self.assertNotIn("fresh", str(self.out))
+        self.assertEqual(self.p["data"]["token"], "mock")
+
+    async def test_missing_token_and_startup(self):
+        self.p["data"].pop("token")
+        player = await self.start()
+        self.assertEqual(player.data["token"], "mock")
+        self.assertEqual(
+            [m["params"]["state"] for m in self.out if m["method"] == "state.set"],
+            ["on", "on"],
+        )
+
+    async def test_asleep_retries(self):
+        self.t.handshakes.append({"event": "ms.channel.timeOut"})
+        player = await self.start()
+        self.assertFalse(player.task.done())
+        self.assertEqual(self.out[-1]["params"]["state"], "off")
+        await self.advance(11)
+        self.assertEqual(self.out[-1]["params"]["state"], "on")
+
+    async def test_unauthorized(self):
+        self.t.handshakes.append({"event": "ms.channel.unauthorized"})
         await self.start()
         self.assertEqual(self.out[-1]["params"]["state"], "setup_error")
-        self.assertFalse(self.t.sent)
+
+    async def test_standby_no_socket(self):
+        self.t.extra["PowerState"] = "standby"
+        await self.start()
+        self.assertFalse(self.t.connected)
+        self.assertEqual(self.out[-1]["params"]["state"], "off")
+
+    async def test_standby_while_connected(self):
+        self.t.extra["PowerState"] = "on"
+        await self.start()
+        self.t.extra["PowerState"] = "standby"
+        await self.advance(11)
+        self.assertEqual(self.out[-1]["params"]["state"], "off")
+        self.assertEqual(len(self.t.connected), 1)
+
+    async def test_power_off_window(self):
+        await self.start()
+        await self.call("turn_off")
+        await asyncio.sleep(0)
+        await self.advance(11)
+        self.assertEqual(len(self.t.connected), 1)
+        await self.advance(10)
+        self.assertEqual(len(self.t.connected), 2)
+
+    async def test_encrypted_model(self):
+        self.t.extra["modelName"] = "UE48JU6400"
+        await self.flow("user", host=DATA["host"])
+        self.assertEqual((await self.flow("pairing"))["reason"], "unsupported_model")
+        self.assertFalse(self.t.connected)
+        self.t.extra.clear()
+        self.t.events.put_nowait(
+            {
+                "event": "ms.error",
+                "data": {"message": "unrecognized method value : ms.remote.control"},
+            }
+        )
+        await self.start()
+        self.assertEqual(self.out[-1]["params"]["state"], "setup_error")
 
     async def test_legacy(self):
         self.p["data"]["method"] = "encrypted"

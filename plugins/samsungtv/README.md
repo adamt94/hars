@@ -29,8 +29,11 @@ one for its wired connection. Enable network wake on the TV for power on.
 Reserve the address on a trusted LAN. The plugin checks the advertised
 UDN (or saved MAC for entries without a UDN) before using a token. These
 identifiers can be spoofed. Port 8002 uses the TV's unverified certificate,
-and 8001 is plaintext without a token. If pairing is revoked, the token
-changes or the address moves, remove the entry and pair again.
+and 8001 is plaintext without a token. An imported entry without a token may
+prompt for approval. The plugin uses new or replacement tokens for the
+current session and reconnects. It cannot write them back to existing
+entries, so approval may be needed again after reload or restart. If
+pairing is revoked or the address moves, remove the entry and pair again.
 
 ## Controls and hardware checks
 
@@ -38,14 +41,17 @@ Check both entity IDs after import and restart. Try TV, HDMI and an
 installed app from the source list, a numeric channel via `play_media`,
 volume steps, mute (a toggle), playback and `remote.send_command` with
 `KEY_HOME`. Check power off and Wake-on-LAN (unicast and broadcast).
-The plugin treats a connected remote as on. It retries ten seconds after
-disconnect and reports off with a MAC, otherwise unavailable. A TV that
-keeps its socket open in standby may still appear on.
+For TVs that report `PowerState`, the plugin checks it before opening the
+socket and every ten seconds while connected, as in HA. Other TVs rely
+on the connection closing to signal standby. The plugin retries ten
+seconds after disconnect, allowing twenty seconds after power off. It
+reports off with a MAC, otherwise unavailable.
 
 This covers manual setup and WebSocket controls. It omits SSDP discovery,
 UPnP volume level and mute feedback, art mode status, automation-based
 wake, in-place reauthorization and custom key timing. Models may ignore
-app enumeration or some keys. Send up to 80 keys including repeats per call.
+app enumeration or some keys. Send up to 25 keys including repeats per call,
+with a one-second gap between keys.
 
 Run the offline transport tests after installing dependencies with
 `python3 -m unittest discover -s plugins/samsungtv`.

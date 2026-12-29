@@ -1553,3 +1553,12 @@ seconds and waited another 15 seconds before the quiet interval.
 
 The host passed the gate. The Python child used another 20,652 KiB RSS
 without the actual aiohttp library, heartbeat traffic or reconnects.
+
+After adding standby detection we repeated the run with the mock TV
+reporting `PowerState`. The child recorded six voluntary context switches
+in 59.9 seconds (6 to 12 in Linux procfs), consistent with one check
+every ten seconds. It used 20,760 KiB RSS. Real HTTP traffic is excluded.
+
+| build and config | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
+|---|---|---|---|---|---|---|---|---|
+| default, Samsung TV with power checks | 13.34 MiB | 27 ms | 12.6 MiB | 11.0 MiB | 0.000 % | 0.00 | 5 | 30s warm-up, 60s quiet |

@@ -32,6 +32,7 @@ class Protocol(unittest.IsolatedAsyncioTestCase):
         self.data = {"host": "192.0.2.1", "port": 8002, "token": "mock"}
         self.redirect = False
         self.received = []
+        self.failure = None
 
     async def info(self, request):
         return web.json_response(
@@ -44,6 +45,10 @@ class Protocol(unittest.IsolatedAsyncioTestCase):
         self.received.append(dict(request.query))
         ws = web.WebSocketResponse()
         await ws.prepare(request)
+        if self.failure:
+            await ws.send_json({"event": self.failure})
+            await ws.close()
+            return ws
         await ws.send_json({"event": "ms.channel.connect", "data": {"token": "mock"}})
         self.received.append(await ws.receive_json())
         await ws.close()
@@ -66,3 +71,10 @@ class Protocol(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(PermissionError):
             async with self.transport.connect(self.data):
                 self.fail("redirect followed")
+
+    async def test_transient_handshake(self):
+        for event in ("ms.channel.timeOut", "ms.error"):
+            self.failure = event
+            with self.assertRaises(ConnectionError):
+                async with self.transport.connect(self.data):
+                    self.fail("unexpected connection")

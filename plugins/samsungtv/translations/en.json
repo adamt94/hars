@@ -6,6 +6,6 @@
       "pairing": {"title":"Pair the TV", "description":"Turn on your TV, submit this step and accept the prompt on the screen."}
     },
     "error": {"invalid_host":"Check the address.", "invalid_mac":"Enter a valid MAC address.", "error_pairing":"Pairing was refused. Try again.", "cannot_connect":"Could not reach the TV."},
-    "abort": {"already_configured":"This TV is already configured.", "cannot_connect":"Start setup again."}
+    "abort": {"unsupported_model":"This TV needs an encrypted remote, which is unsupported.","already_configured":"This TV is already configured.", "cannot_connect":"Start setup again."}
   }
 }

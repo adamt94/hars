@@ -74,6 +74,30 @@ async def reject_redirect(*args):
     raise PermissionError
 
 
+class UnsupportedTV(Exception):
+    """The TV needs a different remote protocol."""
+
+
+def check_event(msg):
+    event = msg.get("event")
+    if event == "ms.channel.unauthorized":
+        raise PermissionError
+    if (
+        event == "ms.error"
+        and (msg.get("data") or {}).get("message")
+        == "unrecognized method value : ms.remote.control"
+    ):
+        raise UnsupportedTV
+    if event == "ms.channel.timeOut":
+        raise ConnectionError
+
+
+def check_model(dev):
+    model = dev.get("modelName") or ""
+    if len(model) > 4 and model[4] in ("H", "J"):
+        raise UnsupportedTV
+
+
 class Transport:
     def __init__(self, session):
         self.session = session
@@ -112,12 +136,9 @@ class Transport:
                 msg = await ws.receive_json()
                 if msg["event"] == "ms.channel.connect":
                     break
-                if msg["event"] in (
-                    "ms.channel.unauthorized",
-                    "ms.channel.timeOut",
-                    "ms.error",
-                ):
-                    raise PermissionError
+                check_event(msg)
+                if msg["event"] == "ms.error":
+                    raise ConnectionError
             yield ws, (msg.get("data") or {}).get("token")
 
 
@@ -127,7 +148,7 @@ class Player:
         self.entry = p["entry_id"]
         self.uid = p.get("unique_id") or self.entry
         self.expected = p.get("unique_id")
-        self.data = p["data"]
+        self.data = p["data"].copy()
         self.title = p["title"]
         self.mac = mac(self.data.get("mac"))
         self.ws = None
@@ -164,7 +185,6 @@ class Player:
                 direct_play_pause=media,
                 device_class="tv" if media else None,
             )
-        self.publish()
         self.task = asyncio.create_task(self.run())
 
     def publish(self, error=False):
@@ -190,6 +210,54 @@ class Player:
                 attributes=attrs,
             )
 
+    async def device(self):
+        uid, dev = await self.plugin.transport.info(
+            address(self.data["host"]), self.data["port"]
+        )
+        if (self.expected and uid != self.expected) or (
+            not self.expected and mac(dev.get("wifiMac")) != self.mac
+        ):
+            raise PermissionError
+        check_model(dev)
+        # Opening the socket can wake a sleeping TV.
+        if "PowerState" in dev and dev["PowerState"] != "on":
+            raise ConnectionError
+        return dev
+
+    async def messages(self, ws, monitor):
+        # Some TVs leave the channel open in standby. Only these models
+        # report PowerState. Keep the deadline independent of push traffic.
+        loop = asyncio.get_running_loop()
+        due = loop.time() + 10 if monitor else None
+        while True:
+            if due is not None and loop.time() >= due:
+                await self.device()
+                due = loop.time() + 10
+            timer = asyncio.timeout_at(due)
+            try:
+                async with timer:
+                    msg = await ws.receive_json()
+            except TimeoutError:
+                if timer.expired():
+                    continue
+                raise
+            check_event(msg)
+            if msg.get("event") == APP_LIST:
+                payload = msg.get("data")
+                if not isinstance(payload, dict) or not isinstance(
+                    payload.get("data"), list
+                ):
+                    continue
+                self.apps = {
+                    a["name"]: a["appId"]
+                    for a in payload["data"]
+                    if isinstance(a, dict)
+                    and isinstance(a.get("name"), str)
+                    and a.get("name")
+                    and a.get("appId")
+                }
+                self.publish()
+
     async def run(self):
         while not self.closed:
             try:
@@ -201,60 +269,33 @@ class Player:
                 ):
                     raise PermissionError
                 async with asyncio.timeout(18) as deadline:
-                    uid, dev = await self.plugin.transport.info(
-                        address(d["host"]), d["port"]
-                    )
-                    if (self.expected and uid != self.expected) or (
-                        not self.expected and mac(dev.get("wifiMac")) != self.mac
-                    ):
-                        raise PermissionError
-                    if dev.get("PowerState") == "off":
-                        raise ConnectionError
+                    dev = await self.device()
                     self.frame = dev.get("FrameTVSupport") == "true"
                     async with self.plugin.transport.connect(d) as (ws, token):
-                        if (
-                            d["port"] == 8002
-                            and token
-                            and str(token) != str(d.get("token"))
-                        ):
-                            raise PermissionError
+                        if d["port"] == 8002 and token:
+                            # Entry data is read-only. Retain renewals for reconnects.
+                            d["token"] = token
                         deadline.reschedule(None)
                         self.ws = ws
-                        self.powering_off = False
                         self.publish()
                         await ws.send_json(app_command())
-                        while True:
-                            msg = await ws.receive_json()
-                            if msg.get("event") == "ms.channel.unauthorized":
-                                raise PermissionError
-                            if msg.get("event") == APP_LIST:
-                                payload = msg.get("data")
-                                if not isinstance(payload, dict) or not isinstance(
-                                    payload.get("data"), list
-                                ):
-                                    continue
-                                self.apps = {
-                                    a["name"]: a["appId"]
-                                    for a in payload["data"]
-                                    if isinstance(a, dict)
-                                    and isinstance(a.get("name"), str)
-                                    and a.get("name")
-                                    and a.get("appId")
-                                }
-                                self.publish()
-            except PermissionError:
+                        await self.messages(ws, "PowerState" in dev)
+            except (PermissionError, UnsupportedTV) as err:
                 self.ws = None
                 self.publish(True)
                 self.notify(
                     "entry.status",
                     state="setup_error",
-                    reason="Verify the WebSocket TV address and pair again.",
+                    reason="This TV needs the encrypted remote protocol."
+                    if isinstance(err, UnsupportedTV)
+                    else "Verify the WebSocket TV address and pair again.",
                 )
                 return
             except Exception:  # noqa: BLE001 - sleeping TVs drop HTTP and WebSocket connections
                 self.ws = None
                 self.publish()
-            await asyncio.sleep(10)
+            await asyncio.sleep(20 if self.powering_off else 10)
+            self.powering_off = False
 
     async def close(self):
         self.closed = True
@@ -285,7 +326,7 @@ class Player:
                 if (
                     not commands
                     or repeats < 1
-                    or len(commands) * repeats > 80
+                    or len(commands) * repeats > 25
                     or any(not re.fullmatch("KEY_[A-Za-z0-9_]+", k) for k in commands)
                 ):
                     raise ValueError
@@ -306,25 +347,30 @@ class Player:
                 keys = [f"KEY_{n}" for n in value] + ["KEY_ENTER"]
             else:
                 keys = [KEYS[service]]
-            if service == "turn_off" and self.frame:
-                await ws.send_json(key("KEY_POWER", "Press"))
+            if service == "turn_off":
+                self.powering_off = True
                 try:
-                    await asyncio.sleep(3)
+                    if self.frame:
+                        await ws.send_json(key("KEY_POWER", "Press"))
+                        try:
+                            await asyncio.sleep(3)
+                        finally:
+                            await ws.send_json(key("KEY_POWER", "Release"))
+                    else:
+                        await ws.send_json(key("KEY_POWER"))
                 finally:
-                    await ws.send_json(key("KEY_POWER", "Release"))
-            else:
-                for i, k in enumerate(keys):
-                    if i:
-                        await asyncio.sleep(0.25)
-                    if self.ws is not ws:
-                        raise ConnectionError
-                    await ws.send_json(key(k))
+                    if self.ws is ws:
+                        self.publish()
+                        await ws.close()
+                return
+            for i, k in enumerate(keys):
+                if i:
+                    await asyncio.sleep(1)
+                if self.ws is not ws:
+                    raise ConnectionError
+                await ws.send_json(key(k))
             if service in ("media_play", "media_pause"):
                 self.playing = service == "media_play"
-            if service == "turn_off" and self.ws is ws:
-                self.powering_off = True
-                self.publish()
-                await ws.close()
 
 
 def form(step, error=None):
@@ -377,6 +423,9 @@ class Plugin:
                 except Exception:  # noqa: BLE001 - some models only expose port 8001
                     port = 8001
                     uid, dev = await self.transport.info(host, port)
+                check_model(dev)
+                if dev.get("PowerState", "on") != "on":
+                    raise ConnectionError
                 if any(tv.uid == uid for tv in self.entries.values()):
                     return {"type": "abort", "reason": "already_configured"}
                 data = {
@@ -400,6 +449,9 @@ class Plugin:
                     "unique_id": uid,
                     "data": data,
                 }
+        except UnsupportedTV:
+            self.flows.pop(fid, None)
+            return {"type": "abort", "reason": "unsupported_model"}
         except PermissionError:
             return form("pairing", "error_pairing")
         except Exception:  # noqa: BLE001 - redact device details
