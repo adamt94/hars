@@ -149,6 +149,10 @@
 {"call":["light","turn_off",{"entity_id":"light.hue_white_lamp_7"}],"error":null,"puts":[[[6623462383114163,2822,0]]],"states":{"light.hue_white_lamp_7":{"attributes":{"brightness":null,"color_mode":null,"friendly_name":"Hue white lamp","supported_color_modes":["brightness"],"supported_features":0},"state":"off"}}},
 {"call":["light","toggle",{"entity_id":"light.hue_white_lamp_7"}],"error":null,"puts":[[[6623462383114163,2822,1]]],"states":{"light.hue_white_lamp_7":{"attributes":{"brightness":102.0,"color_mode":"brightness","friendly_name":"Hue white lamp","supported_color_modes":["brightness"],"supported_features":0},"state":"on"}}}
 ],
+"changed":[
+{},
+{}
+],
 "devices":[
 {"hw_version":"","identifiers":[["homekit_controller:accessory-id","00:00:00:00:00:00:aid:1"]],"manufacturer":"Philips Lighting","model":"BSB002","name":"Philips hue - 482544","serial_number":"123456","sw_version":"1.32.1932126170","via":null},
 {"hw_version":"","identifiers":[["homekit_controller:accessory-id","00:00:00:00:00:00:aid:6623462378982941"]],"manufacturer":"Philips","model":"LWB010","name":"Hue white lamp","serial_number":"6623462378982941","sw_version":"1.46.13","via":"00:00:00:00:00:00:aid:1"},

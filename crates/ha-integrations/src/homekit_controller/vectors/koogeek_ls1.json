@@ -13,6 +13,10 @@
 {"call":["light","turn_off",{"entity_id":"light.koogeek_ls1_20833f_light_strip"}],"error":null,"puts":[[[1,8,0]]],"states":{"light.koogeek_ls1_20833f_light_strip":{"attributes":{"brightness":null,"color_mode":null,"color_temp_kelvin":null,"friendly_name":"Koogeek-LS1-20833F Light Strip","hs_color":null,"max_color_temp_kelvin":6535,"min_color_temp_kelvin":2000,"rgb_color":null,"supported_color_modes":["color_temp","hs"],"supported_features":0,"xy_color":null},"state":"off"}}},
 {"call":["light","toggle",{"entity_id":"light.koogeek_ls1_20833f_light_strip"}],"error":null,"puts":[[[1,8,1]]],"states":{"light.koogeek_ls1_20833f_light_strip":{"attributes":{"brightness":102.0,"color_mode":"hs","color_temp_kelvin":null,"friendly_name":"Koogeek-LS1-20833F Light Strip","hs_color":[27.0,97.0],"max_color_temp_kelvin":6535,"min_color_temp_kelvin":2000,"rgb_color":[255,119,8],"supported_color_modes":["color_temp","hs"],"supported_features":0,"xy_color":[0.621,0.365]},"state":"on"}}}
 ],
+"changed":[
+{},
+{}
+],
 "devices":[
 {"hw_version":"","identifiers":[["homekit_controller:accessory-id","00:00:00:00:00:00:aid:1"]],"manufacturer":"Koogeek","model":"LS1","name":"Koogeek-LS1-20833F","serial_number":"AAAA011111111111","sw_version":"2.2.15","via":null}
 ],

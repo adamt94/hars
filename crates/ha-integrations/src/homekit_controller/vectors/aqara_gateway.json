@@ -15,10 +15,14 @@
 {"call":["number","set_value",{"entity_id":"number.aqara_hub_1563_volume","value":0.0}],"error":null,"puts":[[[1,65541,0]]],"states":{"number.aqara_hub_1563_volume":{"attributes":{"friendly_name":"Aqara Hub-1563 Volume","max":100,"min":0.0,"mode":"auto","step":1},"state":"0"}}},
 {"call":["number","set_value",{"entity_id":"number.aqara_hub_1563_volume","value":100}],"error":null,"puts":[[[1,65541,100]]],"states":{"number.aqara_hub_1563_volume":{"attributes":{"friendly_name":"Aqara Hub-1563 Volume","max":100,"min":0.0,"mode":"auto","step":1},"state":"100"}}},
 {"call":["number","set_value",{"entity_id":"number.aqara_hub_1563_volume","value":1.0}],"error":null,"puts":[[[1,65541,1]]],"states":{"number.aqara_hub_1563_volume":{"attributes":{"friendly_name":"Aqara Hub-1563 Volume","max":100,"min":0.0,"mode":"auto","step":1},"state":"1"}}},
-{"call":["number","set_value",{"entity_id":"number.aqara_hub_1563_volume","value":101}],"error":"ServiceValidationError","puts":[],"states":{}},
+{"call":["number","set_value",{"entity_id":"number.aqara_hub_1563_volume","value":101}],"error":"ServiceValidationError","placeholders":{"entity_id":"number.aqara_hub_1563_volume","max_value":"100","min_value":"0.0","value":101.0},"puts":[],"states":{}},
 {"call":["switch","turn_on",{"entity_id":"switch.aqara_hub_1563_pairing_mode"}],"error":null,"puts":[[[1,65538,1]]],"states":{}},
 {"call":["switch","turn_off",{"entity_id":"switch.aqara_hub_1563_pairing_mode"}],"error":null,"puts":[[[1,65538,0]]],"states":{"switch.aqara_hub_1563_pairing_mode":{"attributes":{"friendly_name":"Aqara Hub-1563 Pairing Mode"},"state":"off"}}},
 {"call":["switch","toggle",{"entity_id":"switch.aqara_hub_1563_pairing_mode"}],"error":null,"puts":[[[1,65538,1]]],"states":{"switch.aqara_hub_1563_pairing_mode":{"attributes":{"friendly_name":"Aqara Hub-1563 Pairing Mode"},"state":"on"}}}
+],
+"changed":[
+{},
+{}
 ],
 "devices":[
 {"hw_version":"","identifiers":[["homekit_controller:accessory-id","00:00:00:00:00:00:aid:1"]],"manufacturer":"Aqara","model":"ZHWA11LM","name":"Aqara Hub-1563","serial_number":"0000000123456789","sw_version":"1.4.7","via":null}

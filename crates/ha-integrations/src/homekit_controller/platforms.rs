@@ -1073,6 +1073,15 @@ impl crate::number::Number for Entity {
     fn max_value(&self) -> f64 {
         self.limit(|c| &c.max).unwrap_or(100.0)
     }
+    fn bounds_text(&self) -> (String, String) {
+        self.plan(|p| {
+            let text =
+                |n: Option<&Number>, default: f64| n.map_or(Temp::Float(default), temp).py_str();
+            let c = p.one();
+            let min = text(c.and_then(|c| some(&c.min)), 0.0);
+            (min, text(c.and_then(|c| some(&c.max)), 100.0))
+        })
+    }
     fn step(&self) -> f64 {
         self.limit(|c| &c.step).unwrap_or(1.0)
     }

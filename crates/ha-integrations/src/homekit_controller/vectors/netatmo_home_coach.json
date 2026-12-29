@@ -4,6 +4,10 @@
 "calls":[
 {"call":["button","press",{"entity_id":"button.healthy_home_coach_identify"}],"error":null,"puts":[[[1,7,1]]],"states":{}}
 ],
+"changed":[
+{},
+{}
+],
 "devices":[
 {"hw_version":"","identifiers":[["homekit_controller:accessory-id","00:00:00:00:00:00:aid:1"]],"manufacturer":"Netatmo","model":"Healthy Home Coach","name":"Healthy Home Coach","serial_number":"AAAAAAAAAAAAA","sw_version":"59","via":null}
 ],

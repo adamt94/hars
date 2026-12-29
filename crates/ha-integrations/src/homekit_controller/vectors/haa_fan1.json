@@ -11,15 +11,19 @@
 {"call":["fan","set_percentage",{"entity_id":"fan.haa_c718b3","percentage":66}],"error":null,"puts":[[[1,10,2.0]]],"states":{"fan.haa_c718b3":{"attributes":{"friendly_name":"HAA-C718B3","percentage":66,"percentage_step":33.333333333333336,"preset_mode":null,"preset_modes":[],"supported_features":49},"state":"on"}}},
 {"call":["fan","increase_speed",{"entity_id":"fan.haa_c718b3"}],"error":null,"puts":[[[1,10,3.0]]],"states":{"fan.haa_c718b3":{"attributes":{"friendly_name":"HAA-C718B3","percentage":100,"percentage_step":33.333333333333336,"preset_mode":null,"preset_modes":[],"supported_features":49},"state":"on"}}},
 {"call":["fan","decrease_speed",{"entity_id":"fan.haa_c718b3"}],"error":null,"puts":[[[1,10,2.0]]],"states":{"fan.haa_c718b3":{"attributes":{"friendly_name":"HAA-C718B3","percentage":66,"percentage_step":33.333333333333336,"preset_mode":null,"preset_modes":[],"supported_features":49},"state":"on"}}},
-{"call":["fan","oscillate",{"entity_id":"fan.haa_c718b3","oscillating":true}],"error":"ServiceNotSupported","puts":[],"states":{}},
-{"call":["fan","oscillate",{"entity_id":"fan.haa_c718b3","oscillating":false}],"error":"ServiceNotSupported","puts":[],"states":{}},
-{"call":["fan","set_direction",{"direction":"reverse","entity_id":"fan.haa_c718b3"}],"error":"ServiceNotSupported","puts":[],"states":{}},
-{"call":["fan","set_direction",{"direction":"forward","entity_id":"fan.haa_c718b3"}],"error":"ServiceNotSupported","puts":[],"states":{}},
-{"call":["fan","set_preset_mode",{"entity_id":"fan.haa_c718b3","preset_mode":"auto"}],"error":"NotValidPresetModeError","puts":[],"states":{}},
-{"call":["fan","turn_on",{"entity_id":"fan.haa_c718b3","preset_mode":"auto"}],"error":"NotValidPresetModeError","puts":[],"states":{}},
+{"call":["fan","oscillate",{"entity_id":"fan.haa_c718b3","oscillating":true}],"error":"ServiceNotSupported","placeholders":{"domain":"fan","entity_id":"fan.haa_c718b3","service":"oscillate"},"puts":[],"states":{}},
+{"call":["fan","oscillate",{"entity_id":"fan.haa_c718b3","oscillating":false}],"error":"ServiceNotSupported","placeholders":{"domain":"fan","entity_id":"fan.haa_c718b3","service":"oscillate"},"puts":[],"states":{}},
+{"call":["fan","set_direction",{"direction":"reverse","entity_id":"fan.haa_c718b3"}],"error":"ServiceNotSupported","placeholders":{"domain":"fan","entity_id":"fan.haa_c718b3","service":"set_direction"},"puts":[],"states":{}},
+{"call":["fan","set_direction",{"direction":"forward","entity_id":"fan.haa_c718b3"}],"error":"ServiceNotSupported","placeholders":{"domain":"fan","entity_id":"fan.haa_c718b3","service":"set_direction"},"puts":[],"states":{}},
+{"call":["fan","set_preset_mode",{"entity_id":"fan.haa_c718b3","preset_mode":"auto"}],"error":"NotValidPresetModeError","placeholders":{"preset_mode":"auto","preset_modes":""},"puts":[],"states":{}},
+{"call":["fan","turn_on",{"entity_id":"fan.haa_c718b3","preset_mode":"auto"}],"error":"NotValidPresetModeError","placeholders":{"preset_mode":"auto","preset_modes":""},"puts":[],"states":{}},
 {"call":["fan","set_percentage",{"entity_id":"fan.haa_c718b3","percentage":0}],"error":null,"puts":[[[1,9,0]]],"states":{"fan.haa_c718b3":{"attributes":{"friendly_name":"HAA-C718B3","percentage":0,"percentage_step":33.333333333333336,"preset_mode":null,"preset_modes":[],"supported_features":49},"state":"off"}}},
 {"call":["fan","turn_on",{"entity_id":"fan.haa_c718b3","percentage":100}],"error":null,"puts":[[[1,9,1],[1,10,3.0]]],"states":{"fan.haa_c718b3":{"attributes":{"friendly_name":"HAA-C718B3","percentage":100,"percentage_step":33.333333333333336,"preset_mode":null,"preset_modes":[],"supported_features":49},"state":"on"}}},
 {"call":["fan","toggle",{"entity_id":"fan.haa_c718b3"}],"error":null,"puts":[[[1,9,0]]],"states":{"fan.haa_c718b3":{"attributes":{"friendly_name":"HAA-C718B3","percentage":0,"percentage_step":33.333333333333336,"preset_mode":null,"preset_modes":[],"supported_features":49},"state":"off"}}}
+],
+"changed":[
+{},
+{}
 ],
 "devices":[
 {"hw_version":"","identifiers":[["homekit_controller:accessory-id","00:00:00:00:00:00:aid:1"]],"manufacturer":"José A. Jiménez Campos","model":"RavenSystem HAA","name":"HAA-C718B3","serial_number":"C718B3-1","sw_version":"5.0.18","via":null}

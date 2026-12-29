@@ -420,20 +420,30 @@ async def run(name, accessories):
                 await hass.async_block_till_done()
                 pushes.append({"push": [aid, iid, None, code], "states": since(was)})
 
+        # What the rows can do as it is now, where that isn't as at first.
+        def capabilities():
+            was = {e["entity_id"]: e["capabilities"] for e in entities}
+            now = {e.entity_id: plain(json.loads(json.dumps(e.capabilities))) for e in ereg.entities.values()}
+            return {k: now[k] for k in was if now[k] != json.loads(json.dumps(was[k]))}
+
+        changed = [capabilities()]
         calls = []
         for entity_id in sorted(first):
             domain = entity_id.split(".")[0]
             for service, data in asks_of(domain, first[entity_id]["attributes"]):
                 puts.clear()
-                was, error = states(), None
+                was, error, said = states(), None, None
                 try:
                     await hass.services.async_call(domain, service, {"entity_id": entity_id, **data}, blocking=True)
                 except Exception as e:  # noqa: BLE001 (a ValueError of an integration is an answer too)
                     error = type(e).__name__
+                    said = getattr(e, "translation_placeholders", None)
                 await hass.async_block_till_done()
                 new = {} if domain == "button" else since(was)
                 calls.append({"call": [domain, service, {"entity_id": entity_id, **data}],
-                              "puts": copy.deepcopy(puts), "error": error, "states": new})
+                              "puts": copy.deepcopy(puts), "error": error, "states": new}
+                             | ({"placeholders": said} if said else {}))
+        changed.append(capabilities())
 
         # The user names the first device, and takes the name back.
         renames = []
@@ -447,7 +457,7 @@ async def run(name, accessories):
         assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_stop(force=True)
     return {"accessories": accessories, "states": first, "entities": entities, "devices": devices,
-            "pushes": pushes, "calls": calls, "renames": renames}
+            "pushes": pushes, "calls": calls, "changed": changed, "renames": renames}
 
 
 def compact(data):

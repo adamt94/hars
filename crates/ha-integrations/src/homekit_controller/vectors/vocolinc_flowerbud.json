@@ -22,7 +22,11 @@
 {"call":["number","set_value",{"entity_id":"number.vocolinc_flowerbud_0d324b_spray_quantity","value":1}],"error":null,"puts":[[[1,38,1]]],"states":{}},
 {"call":["number","set_value",{"entity_id":"number.vocolinc_flowerbud_0d324b_spray_quantity","value":5}],"error":null,"puts":[[[1,38,5]]],"states":{"number.vocolinc_flowerbud_0d324b_spray_quantity":{"attributes":{"friendly_name":"VOCOlinc-Flowerbud-0d324b Spray Quantity","max":5,"min":1,"mode":"auto","step":1},"state":"5"}}},
 {"call":["number","set_value",{"entity_id":"number.vocolinc_flowerbud_0d324b_spray_quantity","value":2}],"error":null,"puts":[[[1,38,2]]],"states":{"number.vocolinc_flowerbud_0d324b_spray_quantity":{"attributes":{"friendly_name":"VOCOlinc-Flowerbud-0d324b Spray Quantity","max":5,"min":1,"mode":"auto","step":1},"state":"2"}}},
-{"call":["number","set_value",{"entity_id":"number.vocolinc_flowerbud_0d324b_spray_quantity","value":6}],"error":"ServiceValidationError","puts":[],"states":{}}
+{"call":["number","set_value",{"entity_id":"number.vocolinc_flowerbud_0d324b_spray_quantity","value":6}],"error":"ServiceValidationError","placeholders":{"entity_id":"number.vocolinc_flowerbud_0d324b_spray_quantity","max_value":"5","min_value":"1","value":6.0},"puts":[],"states":{}}
+],
+"changed":[
+{},
+{}
 ],
 "devices":[
 {"hw_version":"0.1","identifiers":[["homekit_controller:accessory-id","00:00:00:00:00:00:aid:1"]],"manufacturer":"VOCOlinc","model":"Flowerbud","name":"VOCOlinc-Flowerbud-0d324b","serial_number":"AM01121849000327","sw_version":"3.121.2","via":null}

@@ -8,7 +8,7 @@
 {"call":["media_player","media_play",{"entity_id":"media_player.lg_webos_tv_af80"}],"error":null,"puts":[[[1,59,11]]],"states":{}},
 {"call":["media_player","media_pause",{"entity_id":"media_player.lg_webos_tv_af80"}],"error":null,"puts":[[[1,59,11]]],"states":{}},
 {"call":["media_player","media_play_pause",{"entity_id":"media_player.lg_webos_tv_af80"}],"error":null,"puts":[[[1,59,11]]],"states":{}},
-{"call":["media_player","media_stop",{"entity_id":"media_player.lg_webos_tv_af80"}],"error":"ServiceNotSupported","puts":[],"states":{}},
+{"call":["media_player","media_stop",{"entity_id":"media_player.lg_webos_tv_af80"}],"error":"ServiceNotSupported","placeholders":{"domain":"media_player","entity_id":"media_player.lg_webos_tv_af80","service":"media_stop"},"puts":[],"states":{}},
 {"call":["media_player","toggle",{"entity_id":"media_player.lg_webos_tv_af80"}],"error":null,"puts":[[[1,52,0]]],"states":{}},
 {"call":["media_player","select_source",{"entity_id":"media_player.lg_webos_tv_af80","source":"AirPlay"}],"error":null,"puts":[[[1,53,1]]],"states":{}},
 {"call":["media_player","select_source",{"entity_id":"media_player.lg_webos_tv_af80","source":"Live TV"}],"error":null,"puts":[[[1,53,2]]],"states":{}},
@@ -21,6 +21,10 @@
 {"call":["switch","turn_on",{"entity_id":"switch.lg_webos_tv_af80_mute"}],"error":null,"puts":[[[1,82,1]]],"states":{}},
 {"call":["switch","turn_off",{"entity_id":"switch.lg_webos_tv_af80_mute"}],"error":null,"puts":[[[1,82,0]]],"states":{"switch.lg_webos_tv_af80_mute":{"attributes":{"friendly_name":"LG webOS TV AF80 Mute"},"state":"off"}}},
 {"call":["switch","toggle",{"entity_id":"switch.lg_webos_tv_af80_mute"}],"error":null,"puts":[[[1,82,1]]],"states":{"switch.lg_webos_tv_af80_mute":{"attributes":{"friendly_name":"LG webOS TV AF80 Mute"},"state":"on"}}}
+],
+"changed":[
+{},
+{}
 ],
 "devices":[
 {"hw_version":"1","identifiers":[["homekit_controller:accessory-id","00:00:00:00:00:00:aid:1"]],"manufacturer":"LG Electronics","model":"OLED55B9PUA","name":"LG webOS TV AF80","serial_number":"999AAAAAA999","sw_version":"04.71.04","via":null}

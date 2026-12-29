@@ -434,6 +434,8 @@ pub(super) struct Item {
     event: Option<LastEvent>,
     /// Whether a cover opened when it last moved.
     pub(super) opened: bool,
+    /// The capabilities its row has, for one whose own may change.
+    listed: Option<Map<String, Value>>,
     recent: Recent,
 }
 
@@ -495,6 +497,7 @@ impl Hub {
             items.push(Item {
                 event,
                 opened: true,
+                listed: None,
                 plan,
                 ident,
                 pressed,
@@ -619,12 +622,15 @@ impl Hub {
         let available = now.available;
         let item = &mut now.items[i];
         let available = item.available(available);
-        if let Some(opens) = item.plan.opens() {
+        if let Some(opens) = item.plan.opens().filter(|_| available) {
             item.opened = opens;
         }
         let (plan, ident) = (&item.plan, &item.ident);
         let system = system_unit(&self.hass);
         let mut a = plan.capability_attributes(system, available);
+        // Those of the others don't change.
+        let changes = matches!(plan.what, What::Climate { .. } | What::Television);
+        let listed = (changes && item.listed.as_ref() != Some(&a)).then(|| a.clone());
         if available {
             plan.extra(&mut a);
         }
@@ -660,6 +666,19 @@ impl Hub {
         a.insert("friendly_name".into(), json!(ident.friendly));
         if let Some(features) = plan.features() {
             a.insert("supported_features".into(), json!(features));
+        }
+        if let Some(listed) = listed {
+            if let Some(registry) = self.components.registry()
+                && registry.read_only().is_none()
+            {
+                let of = (!listed.is_empty()).then(|| Value::Object(listed.clone()));
+                let patch = EntityPatch {
+                    capabilities: Some(of),
+                    ..Default::default()
+                };
+                registry.update_entity(ident.entity_id.as_str(), patch);
+            }
+            item.listed = Some(listed);
         }
         let state = state.unwrap_or_else(|| "unknown".into());
         let context = item.recent.get(self.hass.clock());

@@ -196,6 +196,20 @@ fn rows(bench: &Bench, v: &Value, bad: &mut Vec<String>) {
     compare("devices", &now.collect(), &expected.collect(), bad);
 }
 
+/// What the rows can do, which is as it was but for what `changed`.
+fn capabilities(at: &str, bench: &Bench, v: &Value, changed: &Value, bad: &mut Vec<String>) {
+    let snapshot = bench.registry.snapshot();
+    let now = snapshot.entities.iter();
+    let now = now.map(|e| (e.entity_id.to_string(), json!(e.capabilities)));
+    let rows = v["entities"].as_array().unwrap().iter();
+    let expected = rows.map(|e| {
+        let id = e["entity_id"].as_str().unwrap();
+        let now = changed.get(id).unwrap_or(&e["capabilities"]);
+        (id.to_owned(), now.clone())
+    });
+    compare(at, &now.collect(), &expected.collect(), bad);
+}
+
 /// Waits for the states to be these, a moment.
 async fn settled(
     at: &str,
@@ -255,6 +269,7 @@ async fn replay(v: &Value) -> Vec<String> {
             return bad;
         }
     }
+    capabilities("after the pushes", &bench, v, &v["changed"][0], &mut bad);
     accessory.take();
     for step in v["calls"].as_array().unwrap() {
         let call = &step["call"];
@@ -262,6 +277,13 @@ async fn replay(v: &Value) -> Vec<String> {
         let done = bench.call(domain, service, call[2].clone()).await;
         if done.is_err() != !step["error"].is_null() {
             bad.push(format!("{call}: {done:?}"));
+        }
+        let said = match &done {
+            Err(ServiceError::Validation(e) | ServiceError::Translated(e)) => json!(e.placeholders),
+            _ => Value::Null,
+        };
+        if !same(&said, &step["placeholders"]) {
+            bad.push(format!("{call}: says {said}, not {}", step["placeholders"]));
         }
         let puts = accessory.take().into_iter().map(|(name, sent)| {
             assert_eq!(name, "PUT /characteristics");
@@ -285,6 +307,7 @@ async fn replay(v: &Value) -> Vec<String> {
             break;
         }
     }
+    capabilities("after the calls", &bench, v, &v["changed"][1], &mut bad);
     let first = &v["devices"][0]["identifiers"][0];
     let snapshot = bench.registry.snapshot();
     let mut devices = snapshot.devices.iter();
@@ -979,6 +1002,71 @@ async fn a_lock_is_asked_whether_it_did_as_it_was_told() {
     tokio::time::sleep(Duration::from_millis(30)).await;
     pass(4).await;
     until("locked", || bench.shown(id) == "locked").await;
+}
+
+/// What is due while a poll runs is not asked for once more after it.
+#[tokio::test]
+async fn a_slow_poll_is_not_followed_by_another() {
+    let c = |iid: u64, kind: &str, perms: &[&str]| json!({"iid": iid, "type": kind, "format": "uint8", "perms": perms, "value": 0});
+    let lock = json!({"iid": 10, "type": "45", "characteristics": [
+        c(11, "1D", &["pr"]), c(12, "1E", &["pr", "pw"]),
+    ]});
+    let accessory = Accessory::start(PAIRING, &with(lock)).await;
+    let bench = Bench::loaded(&accessory).await;
+    told(&accessory).await;
+    pass(45).await;
+    let data = json!({"entity_id": "lock.other"});
+    bench.call("lock", "lock", data).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    accessory.take();
+    accessory.behave(|b| b.hold = true);
+    accessory.set((9, 11), json!(1));
+    pass(11).await;
+    // The minute's poll is due while this one waits for its answer.
+    pass(24).await;
+    assert_eq!(bench.shown("lock.other"), "locking");
+    accessory.behave(|b| b.hold = false);
+    until("locked", || bench.shown("lock.other") == "locked").await;
+    let polls = || {
+        let asked = accessory.take();
+        asked
+            .iter()
+            .filter(|(name, _)| name.starts_with("GET"))
+            .count()
+    };
+    assert_eq!(polls(), 1);
+    pass(40).await;
+    assert_eq!(polls(), 0);
+    pass(12).await;
+    assert_eq!(polls(), 1);
+}
+
+/// A blind that can't be reached doesn't say which way it goes.
+#[tokio::test]
+async fn a_blind_out_of_reach_keeps_the_way_it_went() {
+    let c = |iid: u64, kind: &str, value: u64| json!({"iid": iid, "type": kind, "format": "uint8", "perms": ["pr", "pw", "ev"], "value": value});
+    let blind = json!({"iid": 10, "type": "8C", "characteristics": [
+        c(11, "72", 1), c(12, "6D", 50), c(13, "7C", 100), c(14, "24", 0),
+    ]});
+    let accessory = Accessory::start(PAIRING, &with(blind)).await;
+    let bench = Bench::loaded(&accessory).await;
+    until("subscribed", || accessory.subscribed().contains(&(9, 11))).await;
+    let id = "cover.other";
+    assert_eq!(bench.shown(id), "opening");
+    // It closes while its position can't be read.
+    accessory.set((9, 11), json!(0));
+    accessory.behave(|b| _ = b.status.insert((9, 12), -70402));
+    pass(71).await;
+    until("out of reach", || bench.shown(id) == "unavailable").await;
+    accessory.set((9, 11), json!(2));
+    accessory.behave(|b| b.status.clear());
+    pass(60).await;
+    until("stopped", || bench.shown(id) == "open").await;
+    accessory.take();
+    let data = json!({"entity_id": id});
+    bench.call("cover", "toggle", data).await.unwrap();
+    let sent = &accessory.take()[0].1[0];
+    assert_eq!((&sent["iid"], &sent["value"]), (&json!(13), &json!(0)));
 }
 
 #[tokio::test]

@@ -5,7 +5,11 @@
 {"call":["button","press",{"entity_id":"button.sense_identify"}],"error":null,"puts":[[[1,3,1]]],"states":{}},
 {"call":["lock","lock",{"entity_id":"lock.sense_lock_mechanism"}],"error":null,"puts":[[[1,12,1]]],"states":{"lock.sense_lock_mechanism":{"attributes":{"friendly_name":"SENSE   Lock Mechanism","supported_features":0},"state":"locking"}}},
 {"call":["lock","unlock",{"entity_id":"lock.sense_lock_mechanism"}],"error":null,"puts":[[[1,12,0]]],"states":{"lock.sense_lock_mechanism":{"attributes":{"friendly_name":"SENSE   Lock Mechanism","supported_features":0},"state":"unlocked"}}},
-{"call":["lock","open",{"entity_id":"lock.sense_lock_mechanism"}],"error":"ServiceNotSupported","puts":[],"states":{}}
+{"call":["lock","open",{"entity_id":"lock.sense_lock_mechanism"}],"error":"ServiceNotSupported","placeholders":{"domain":"lock","entity_id":"lock.sense_lock_mechanism","service":"open"},"puts":[],"states":{}}
+],
+"changed":[
+{},
+{}
 ],
 "devices":[
 {"hw_version":"1.3.0","identifiers":[["homekit_controller:accessory-id","00:00:00:00:00:00:aid:1"]],"manufacturer":"Schlage ","model":"BE479CAM619","name":"SENSE  ","serial_number":"AAAAAAA000","sw_version":"004.027.000","via":null}
