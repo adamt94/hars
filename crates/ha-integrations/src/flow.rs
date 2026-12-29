@@ -265,7 +265,9 @@ impl Cx<'_> {
         data.insert(key.to_owned(), Value::String(value.to_owned()));
         let state = self.entries.runtime(&entry_id).map(|r| r.state);
         if self.entries.update_data(&entry_id, data)
-            && matches!(state, Some(EntryState::Loaded | EntryState::SetupRetry))
+            && (matches!(state, Some(EntryState::Loaded | EntryState::SetupRetry))
+                // Repairing an invalid renderer location also recovers setup errors.
+                || (self.domain == "dlna_dmr" && state == Some(EntryState::SetupError)))
         {
             *self.reload = Some(entry_id);
         }

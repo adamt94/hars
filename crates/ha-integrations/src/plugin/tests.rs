@@ -4296,3 +4296,106 @@ for line in sys.stdin:
         assert!(!hass.services().has_service("sonos", name));
     }
 }
+
+#[tokio::test]
+async fn dlna_dmr_reuses_only_its_own_imported_upnp_device() {
+    let dir = temp_dir("dmr-device");
+    let mut plugin =
+        InstalledPlugin::load(&write_mock_plugin(&dir.join("plugins"), "dlna_dmr")).unwrap();
+    plugin.manifest.capabilities.entity_domains = vec!["media_player".into()];
+    let hass = Hass::new();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let device = registry.get_or_create_device(ha_registry::DeviceInfo {
+        config_entry_id: "owned".into(),
+        connections: vec![json!(["upnp", "uuid:den"])],
+        name: Some("Imported".into()),
+        ..Default::default()
+    });
+    let plugin = Arc::new(plugin);
+    for _ in 0..2 {
+        let store = entities::PluginEntityStore::new(
+            plugin.clone(),
+            Components::new(&hass, registry.clone(), Profiles::default()),
+            Arc::new(|_| Box::pin(async { Ok(()) })),
+        );
+        let register = |entry: &str| {
+            store.activate_entry(entry);
+            store
+                .upsert_device(
+                    serde_json::from_value(
+                        json!({"entry_id":entry,"identifier":"uuid:den","name":"Changed"}),
+                    )
+                    .unwrap(),
+                )
+                .unwrap()
+        };
+        assert_eq!(register("owned"), device.id);
+        store
+            .upsert_entity(protocol::EntityUpsertParams {
+                entry_id: "owned".into(),
+                domain: "media_player".into(),
+                unique_id: "uuid:den".into(),
+                device_identifier: Some("uuid:den".into()),
+                ..Default::default()
+            })
+            .unwrap();
+        let snap = registry.snapshot();
+        assert_eq!(
+            snap.entities[0].device_id.as_deref(),
+            Some(device.id.as_str())
+        );
+        assert_eq!(snap.devices[0].name.as_deref(), Some("Imported"));
+        assert_ne!(register("other"), device.id);
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn dlna_dmr_duplicate_flow_repairs_url_in_place() {
+    let dir = temp_dir("dmr-flow");
+    let plugin = write_mock_plugin(&dir.join("plugins"), "dlna_dmr");
+    let script = MOCK_PLUGIN_PY
+        .replace(r#""plug-" + inp["host"]"#, r#""uuid:den""#)
+        .replace(
+            r#"{"host": inp["host"]}"#,
+            r#"{"device_id":"uuid:den","url":inp["host"]}"#,
+        );
+    std::fs::write(plugin.join("bin/plugin.py"), script).unwrap();
+    let hass = Hass::new();
+    let entries = ConfigEntries::load(&hass, &dir);
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let plugins = PluginManager::load(&dir);
+    let flows = FlowManager::new(
+        &hass,
+        entries.clone(),
+        Components::new(&hass, registry, Profiles::default()),
+        Endpoints::default(),
+        Vec::new(),
+        None,
+    )
+    .unwrap();
+    flows.set_plugins(plugins.clone());
+    let mut id = String::new();
+    for url in ["http://192.168.1.42/old", "http://192.168.1.42/new"] {
+        let FlowResult::Form { flow_id, .. } = flows.init("dlna_dmr", SOURCE_USER).await.unwrap()
+        else {
+            panic!()
+        };
+        let result = flows
+            .configure(&flow_id, Some(vec![("host".into(), json!(url))]))
+            .await
+            .unwrap();
+        if id.is_empty() {
+            let FlowResult::CreateEntry { entry, .. } = result else {
+                panic!()
+            };
+            id = entry["entry_id"].as_str().unwrap().to_owned();
+        } else {
+            assert!(matches!(result,FlowResult::Abort{reason,..} if reason=="already_configured"));
+        }
+        assert_eq!(entries.get(&id).unwrap()["data"]["url"], url);
+    }
+    plugins.shutdown_all().await;
+    let _ = std::fs::remove_dir_all(dir);
+}

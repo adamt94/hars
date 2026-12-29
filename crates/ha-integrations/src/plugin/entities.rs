@@ -206,8 +206,7 @@ impl PluginEntityStore {
     }
 
     /// Create or update a device row strictly scoped to this plugin's domain
-    /// and `entry_id`. Matches exclusively on the plugin-namespaced identifier
-    /// `(domain, identifier)` (never `connections`) so a plugin cannot match,
+    /// and `entry_id`. Never use plugin-supplied connections to match,
     /// restore, or overwrite a live or deleted device owned by another
     /// integration under any concurrency. Holds `self.entries` across the
     /// registry write so deactivation strictly serializes with in-flight
@@ -221,6 +220,18 @@ impl PluginEntityStore {
             )
         })?;
         let device_id = if let Some(registry) = self.components.registry() {
+            // HA's DLNA rows have only an UPnP connection. Reuse a live row
+            // already linked to this entry, without writing to it or allowing
+            // a connection to claim a foreign or deleted row.
+            if self.domain == "dlna_dmr" {
+                let udn = json!(["upnp", params.identifier]);
+                if let Some(device) = registry.snapshot().devices.iter().find(|d| {
+                    d.config_entries.contains(&params.entry_id) && d.connections.contains(&udn)
+                }) {
+                    entry.devices.insert(params.identifier, device.id.clone());
+                    return Ok(device.id.clone());
+                }
+            }
             let device = registry.get_or_create_device(DeviceInfo {
                 config_entry_id: params.entry_id.clone(),
                 identifiers: vec![json!([self.domain, params.identifier])],

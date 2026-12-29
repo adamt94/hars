@@ -21,6 +21,7 @@ rule have no script yet; they are listed
 
 | Generator | Writes | HA code it runs |
 |---|---|---|
+| `python -P scripts/vectors/dlna_dmr.py > scripts/vectors/dlna_dmr.json` | `scripts/vectors/dlna_dmr.json` | HA 2026.6.1 renderer transport states, metadata and control flags with async-upnp-client 0.46.2 |
 | `python -P scripts/vectors/samsungtv.py > scripts/vectors/samsungtv.json` | `scripts/vectors/samsungtv.json` | HA 2026.6.1 Samsung TV features, sources and samsungtvws 3.0.5 WebSocket commands |
 | `python -P scripts/vectors/webostv.py > scripts/vectors/webostv.json` | `scripts/vectors/webostv.json` | HA 2026.6.1 LG webOS player attributes and feature flags with aiowebostv 0.7.5 |
 | `python -P scripts/vectors/apple_tv.py > scripts/vectors/apple_tv.json` | `scripts/vectors/apple_tv.json` | HA 2026.6.1 Apple TV media player and remote with pyatv 0.17.0 |
