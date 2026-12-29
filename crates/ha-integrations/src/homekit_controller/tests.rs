@@ -954,7 +954,8 @@ async fn a_press_like_the_last_one_is_another_press() {
     ]});
     let accessory = Accessory::start(PAIRING, &with(button)).await;
     let bench = Bench::loaded(&accessory).await;
-    told(&accessory).await;
+    let subscribed = || accessory.subscribed().contains(&(9, 11));
+    until("subscribed", subscribed).await;
     let id = "event.other";
     let shown = || bench.states()[id].clone();
     assert_eq!(shown()["state"], "unknown");
@@ -1162,7 +1163,8 @@ async fn an_event_is_its_own_button_s_and_keeps_its_last_press() {
     services.push(button(20, json!([])));
     let accessory = Accessory::start(PAIRING, &all).await;
     let bench = Bench::loaded(&accessory).await;
-    told(&accessory).await;
+    let subscribed = || accessory.subscribed().contains(&(9, 21));
+    until("subscribed", subscribed).await;
     let (first, second) = ("event.other_button_10", "event.other_button_20");
     accessory.tell(json!({"aid": 9, "iid": 21, "value": 0}));
     until("pressed", || bench.shown(second) != "unknown").await;
