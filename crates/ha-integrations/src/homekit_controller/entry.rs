@@ -2,13 +2,15 @@
 //! on Home Assistant's retry ladder, told of changes by the accessory, and
 //! polled every minute in case it didn't tell.
 
+use super::config_flow::{place, whereabouts};
+use super::finder::Finder;
 use super::hub::{Follow, Hub, register};
 use super::plan::plans;
 use super::{DOMAIN, supported};
 use crate::components::Components;
 use crate::config_entries::{EntryState, Status};
 use crate::hap::Error;
-use crate::hap::client::Client;
+use crate::hap::client::{Client, Place};
 use crate::hap::model::Id;
 use crate::hap::verify::Pairing;
 use ha_core::SetupGuard;
@@ -25,19 +27,6 @@ const SETTLE: Duration = Duration::from_secs(10);
 /// `SUBSCRIBE_COOLDOWN`.
 const SUBSCRIBE: Duration = Duration::from_millis(250);
 
-/// The accessory an entry's data is about.
-pub(super) fn client(data: &Map<String, Value>) -> Option<Client> {
-    let pairing = Pairing::parse(data)?;
-    let host = |v: &Value| v.as_str().map(str::to_owned);
-    let hosts = data.get("AccessoryIPs").and_then(Value::as_array);
-    let hosts = match hosts {
-        Some(all) => all.iter().filter_map(host).collect(),
-        None => vec![data.get("AccessoryIP").and_then(host)?],
-    };
-    let port = data.get("AccessoryPort")?.as_u64()?.try_into().ok()?;
-    Some(Client::new(pairing, hosts, port))
-}
-
 /// When its task ends (the entry was removed or reloaded), the entry's
 /// entities go: whoever stops the task waits for that.
 struct Running(Arc<Hub>);
@@ -48,11 +37,79 @@ impl Drop for Running {
     }
 }
 
+/// Keeps to where the accessory says it is. Home Assistant writes that into
+/// the entry's data unless the accessory says it isn't paired with anyone.
+async fn follow(finder: &Finder, id: &str, place: &Place, status: &Status) {
+    let mut found = finder.watch();
+    loop {
+        let said = {
+            let all = found.borrow_and_update();
+            all.iter().find(|d| d.id == id).cloned()
+        };
+        if let Some(said) = said {
+            place.moves(&said.addresses, said.port);
+            if let Some((entries, entry_id)) = status.entry()
+                && said.paired()
+            {
+                entries.update(entry_id, |entry| {
+                    let data = entry.get_mut("data").and_then(Value::as_object_mut);
+                    data.is_some_and(|data| {
+                        let mut changed = false;
+                        for (key, value) in whereabouts(&said) {
+                            if data.get(key) != Some(&value) {
+                                data.insert(key.into(), value);
+                                changed = true;
+                            }
+                        }
+                        changed
+                    })
+                });
+            }
+        }
+        loop {
+            tokio::select! {
+                more = found.changed() => match more {
+                    Ok(()) => break,
+                    Err(_) => return std::future::pending().await,
+                },
+                // Its announcement may have been lost.
+                () = place.missed() => finder.again.notify_one(),
+            }
+        }
+    }
+}
+
 pub(super) async fn run(
     components: Arc<Components>,
     entry: Map<String, Value>,
     status: Status,
     ready: SetupGuard,
+    finder: Option<Arc<Finder>>,
+) {
+    let data = entry.get("data").and_then(Value::as_object);
+    let text = |key| data.and_then(|d| d.get(key)).and_then(Value::as_str);
+    let id = text("AccessoryPairingID")
+        .unwrap_or_default()
+        .to_lowercase();
+    let place = Arc::new(data.map_or_else(|| Place::new(Vec::new(), 0), place));
+    let follow = async {
+        match &finder {
+            Some(finder) => follow(finder, &id, &place, &status).await,
+            None => std::future::pending().await,
+        }
+    };
+    tokio::select! {
+        () = follow => {}
+        () = live(components, &entry, &status, ready, &place) => {}
+    }
+}
+
+async fn live(
+    components: Arc<Components>,
+    entry: &Map<String, Value>,
+    status: &Status,
+    ready: SetupGuard,
+    place: &Arc<Place>,
 ) {
     let mut ready = Some(ready);
     let text = |key: &str| entry.get(key).and_then(Value::as_str).unwrap_or_default();
@@ -83,15 +140,17 @@ pub(super) async fn run(
     let disable_new = entry.get("pref_disable_new_entities") == Some(&json!(true));
     let mut tries = 0u32;
     loop {
-        let Some(client) = client(data).map(Arc::new) else {
+        let Some(keys) = Pairing::parse(data).filter(|_| !place.now().0.is_empty()) else {
             return refused("The entry's pairing data is incomplete".into());
         };
+        let client = Arc::new(Client::new(keys, place.clone()));
         let hub: OnceLock<Running> = OnceLock::new();
-        let link = client.run(|news| {
+        let tell = |news| {
             if let Some(Running(hub)) = hub.get() {
                 hub.news(news);
             }
-        });
+        };
+        let link = client.run(&tell);
         let set_up = async {
             let mut all = client.accessories().await?;
             // The list may hold old values: some accessories only look
@@ -161,7 +220,11 @@ pub(super) async fn run(
         tries += 1;
         let jitter = Duration::from_micros(rand::random_range(50_000..500_001));
         let wait = Duration::from_secs(wait) + jitter;
-        components.hass().setup_retry_wait(wait).await;
+        // Home Assistant sets it up once more when it is found elsewhere.
+        tokio::select! {
+            () = components.hass().setup_retry_wait(wait) => {}
+            () = place.moved() => {}
+        }
         status.set(EntryState::SetupInProgress, None);
     }
 }

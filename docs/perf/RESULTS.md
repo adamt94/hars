@@ -1494,6 +1494,14 @@ player entities (2026-12-29, on `039b2d2e`), the same x86-64 build is
 accessories: 10.3 MiB without an entry, 12.1 MiB with it (11.8 before its
 first service call), and 0.00 s of CPU in 60 s.
 
+With pairing and the mDNS listener that an entry or an open flow has
+(2026-12-29, on `1990680a`), the same x86-64 build is 15,217,768 bytes with
+the default features and 15,709,928 with `homekit` (+492,160): 18,712 bytes
+under the limit. The same macOS measurement, with debug assertions so that the
+listener asks a loopback port instead of the network: 10.8 MiB without an
+entry, 13.0 MiB with it, and 0.00 s of CPU in 60 s. On a real network each
+mDNS packet wakes the listener, as Google Cast's does.
+
 ### Android TV Remote, 2026-12-29
 
 The Linux aarch64 default release measured 13,988,592 bytes in the

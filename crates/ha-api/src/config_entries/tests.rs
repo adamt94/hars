@@ -34,6 +34,8 @@ fn expected_handlers() -> &'static [&'static str] {
         &[
             "cast",
             "esphome",
+            #[cfg(feature = "homekit")]
+            "homekit_controller",
             "hue",
             "lifx",
             "matter",
@@ -48,6 +50,8 @@ fn expected_handlers() -> &'static [&'static str] {
         &[
             "cast",
             "esphome",
+            #[cfg(feature = "homekit")]
+            "homekit_controller",
             "hue",
             "lifx",
             "matter",
@@ -1596,7 +1600,11 @@ async fn the_dialog_lists_what_can_be_added() {
         .collect();
     assert_eq!(result["core"]["integration"], Value::Object(expected));
     assert_eq!(result["core"]["helper"], json!({}));
-    assert_eq!(result["core"]["translated_name"], json!([]));
+    let translated: &[&str] = match cfg!(feature = "homekit") {
+        true => &["homekit_controller"],
+        false => &[],
+    };
+    assert_eq!(result["core"]["translated_name"], json!(translated));
     // The generated table is HA's, for every integration it describes.
     for (domain, description, translated) in crate::manifests_data::DESCRIPTIONS {
         let got: Value = serde_json::from_str(description).unwrap();
@@ -1618,6 +1626,9 @@ async fn the_dialog_lists_what_can_be_added() {
             .as_object_mut()
             .unwrap()
             .remove("component.mqtt.title");
+    }
+    if expected_handlers().contains(&"homekit_controller") {
+        names["component.homekit_controller.title"] = json!("HomeKit Device");
     }
     if expected_handlers().contains(&"tplink") {
         names["component.tplink.title"] = ha["known"]["tplink"]["description"]["name"].clone();

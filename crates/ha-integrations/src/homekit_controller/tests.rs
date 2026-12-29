@@ -20,6 +20,7 @@ struct Bench {
     entries: Arc<ConfigEntries>,
     components: Arc<Components>,
     entry: Map<String, Value>,
+    shared: Shared,
     task: Option<tokio::task::JoinHandle<()>>,
 }
 
@@ -59,13 +60,20 @@ impl Bench {
             entries,
             components,
             entry,
+            // Nobody answers there.
+            shared: Shared::at("127.0.0.1:9".parse().unwrap(), Duration::ZERO),
             task: None,
         }
     }
 
     fn run(&mut self) {
         let status = Status::new(self.entries.clone(), "entry");
-        self.task = Some(spawn(&self.components, self.entry.clone(), status));
+        self.task = Some(spawn(
+            &self.components,
+            self.entry.clone(),
+            &self.shared,
+            status,
+        ));
     }
 
     async fn stop(&mut self) {
@@ -778,7 +786,8 @@ async fn one_that_never_stops_talking_is_cut_off() {
     let mut data = accessory.entry();
     let port = listener.local_addr().unwrap().port();
     data.insert("AccessoryPort".into(), port.into());
-    let client = entry::client(&data).unwrap();
+    let keys = Pairing::parse(&data).unwrap();
+    let client = Client::new(keys, Arc::new(config_flow::place(&data)));
     let flood = async {
         let (mut stream, _) = listener.accept().await.unwrap();
         let mut sent = 0;
@@ -789,7 +798,7 @@ async fn one_that_never_stops_talking_is_cut_off() {
     };
     tokio::select! {
         () = flood => {}
-        () = client.run(|_| {}) => {}
+        () = client.run(&|_| {}) => {}
         () = tokio::time::sleep(Duration::from_secs(20)) => panic!("still listening"),
     }
 }

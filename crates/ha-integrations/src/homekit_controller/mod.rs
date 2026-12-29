@@ -8,24 +8,34 @@
 //! [`plan`] say which, [`hub`] runs them and [`platforms`] has what the
 //! larger ones show and do.
 //!
-//! Not yet: pairing from Settings, and finding an accessory again whose
-//! address changed; cameras and alarms (their rows are left as Home
+//! [`config_flow`] pairs with an accessory from Settings, and [`finder`]
+//! knows where accessories are: an entry follows its own.
+//!
+//! Not yet: cameras and alarms (their rows are left as Home
 //! Assistant made them); accessories on Bluetooth and Thread. An
 //! accessory's new parts appear once its entry is reloaded. The identifiers
 //! that Home Assistant itself gave up in 2022 are not migrated: it does
 //! that when it last starts before an import.
 
+pub(crate) mod config_flow;
 mod entry;
+mod finder;
 mod hub;
 mod kinds;
 mod plan;
 mod platforms;
 
 #[cfg(test)]
+mod flow_tests;
+#[cfg(test)]
 mod tests;
 
 use crate::components::Components;
 use crate::config_entries::Status;
+use crate::hap::client::Client;
+use crate::hap::verify::Pairing;
+pub(crate) use config_flow::{HANDLER, Unclaimed};
+pub use finder::Shared;
 use serde_json::{Map, Value};
 use std::sync::Arc;
 
@@ -84,6 +94,7 @@ pub fn entry_supported(entry: &Map<String, Value>) -> bool {
 pub(crate) fn spawn(
     components: &Arc<Components>,
     entry: Map<String, Value>,
+    shared: &Shared,
     status: Status,
 ) -> tokio::task::JoinHandle<()> {
     let _ = (
@@ -100,22 +111,39 @@ pub(crate) fn spawn(
         components.switches(),
     );
     let ready = components.hass().setup_guard();
-    tokio::spawn(entry::run(components.clone(), entry, status, ready))
+    let finder = supported(
+        entry
+            .get("data")
+            .and_then(Value::as_object)
+            .unwrap_or(&Map::new()),
+    )
+    .then(|| shared.finder());
+    tokio::spawn(entry::run(components.clone(), entry, status, ready, finder))
 }
 
 /// `async_remove_entry`: the accessory forgets the pairing, and can be
 /// paired again.
 pub(crate) async fn unpair(entry: &Map<String, Value>) {
-    let data = entry.get("data").and_then(Value::as_object);
-    let client = data.filter(|d| supported(d)).and_then(entry::client);
-    let Some(client) = client else { return };
+    let Some(data) = entry.get("data").and_then(Value::as_object) else {
+        return;
+    };
+    if supported(data) {
+        let title = entry.get("title").and_then(Value::as_str);
+        forget(data, title.unwrap_or_default()).await;
+    }
+}
+
+/// Ends the pairing with these keys.
+async fn forget(data: &Map<String, Value>, title: &str) {
+    let Some(pairing) = Pairing::parse(data) else {
+        return;
+    };
+    let client = Client::new(pairing, Arc::new(config_flow::place(data)));
     let done = tokio::select! {
         done = client.unpair() => done,
-        () = client.run(|_| {}) => return,
+        () = client.run(&|_| {}) => return,
     };
     if let Err(why) = done {
-        let title = entry.get("title").and_then(Value::as_str);
-        let title = title.unwrap_or_default();
         tracing::warn!(
             "Accessory {title} was removed from hars but could not be unpaired ({why}). \
              It may need resetting before you can use it with HomeKit again"

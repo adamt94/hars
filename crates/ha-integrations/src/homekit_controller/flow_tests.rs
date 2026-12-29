@@ -1,0 +1,575 @@
+//! Finding accessories and pairing with them, against stand-ins for the
+//! mDNS group and an accessory on 127.0.0.1. `vectors/flow.json` is what
+//! Home Assistant 2026.6.1's flow made of the same announcements, answers
+//! and inputs (`scripts/vectors/homekit.py`).
+
+use super::finder::{Description, Shared};
+use super::*;
+use crate::config_entries::{ConfigEntries, EntryState};
+use crate::flow::{Error, FlowResult, Manager, SOURCE_USER, schema_json};
+use crate::hap::accessory::Accessory;
+use crate::mdns::{Browser, Event};
+use ha_core::{EntityId, Hass};
+use ha_registry::{EntityPatch, Registry};
+use parking_lot::Mutex;
+use serde_json::json;
+use std::net::{IpAddr, SocketAddr};
+use std::time::Duration;
+use tokio::net::UdpSocket;
+use tokio::time::Instant;
+
+const KIND: &str = "_hap._tcp.local.";
+const ID: &str = "02:00:5E:10:00:01";
+const CODE: &str = "031-45-154";
+
+fn vectors() -> Value {
+    serde_json::from_str(include_str!("vectors/flow.json")).unwrap()
+}
+
+/// The announcement of a service: name, `TXT` record, addresses, port.
+fn announce(service: &Value, ttl: u32) -> Vec<u8> {
+    fn name(labels: &[&str]) -> Vec<u8> {
+        let label = |l: &&str| [&[l.len() as u8], l.as_bytes()].concat();
+        let mut out: Vec<u8> = labels.iter().flat_map(label).collect();
+        out.push(0);
+        out
+    }
+    let instance = service[0].as_str().unwrap();
+    let kind = ["_hap", "_tcp", "local"];
+    let whole = name(&[instance, "_hap", "_tcp", "local"]);
+    let host = name(&[&format!("host-{}", service[3]), "local"]);
+    let port = service[3].as_u64().unwrap() as u16;
+    let text = service[1].as_object().unwrap().iter().flat_map(|(k, v)| {
+        let entry = format!("{k}={}", v.as_str().unwrap());
+        [&[entry.len() as u8], entry.as_bytes()].concat()
+    });
+    let mut records = vec![
+        (name(&kind), 12, whole.clone()),
+        (
+            whole.clone(),
+            33,
+            [&[0; 4], &port.to_be_bytes()[..], &host].concat(),
+        ),
+        (whole, 16, text.collect()),
+    ];
+    for address in service[2].as_array().unwrap() {
+        records.push(match address.as_str().unwrap().parse().unwrap() {
+            IpAddr::V4(a) => (host.clone(), 1, a.octets().to_vec()),
+            IpAddr::V6(a) => (host.clone(), 28, a.octets().to_vec()),
+        });
+    }
+    let mut packet = vec![0, 0, 0x84, 0, 0, 0, 0, records.len() as u8, 0, 0, 0, 0];
+    for (name, kind, data) in records {
+        packet.extend(name);
+        packet.extend([0, kind, 0, 1]);
+        packet.extend(ttl.to_be_bytes());
+        packet.extend((data.len() as u16).to_be_bytes());
+        packet.extend(data);
+    }
+    packet
+}
+
+/// Tells whoever asks of these services.
+struct Network {
+    at: SocketAddr,
+    socket: Arc<UdpSocket>,
+    services: Arc<Mutex<Vec<Value>>>,
+    /// Who asked last.
+    asker: Arc<Mutex<Option<SocketAddr>>>,
+    task: tokio::task::JoinHandle<()>,
+}
+
+impl Drop for Network {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
+impl Network {
+    async fn new(services: Vec<Value>) -> Self {
+        let socket = Arc::new(UdpSocket::bind("127.0.0.1:0").await.unwrap());
+        let services = Arc::new(Mutex::new(services));
+        let asker = Arc::<Mutex<Option<SocketAddr>>>::default();
+        let (heard, all, last) = (socket.clone(), services.clone(), asker.clone());
+        let task = tokio::spawn(async move {
+            let mut packet = [0; 1500];
+            loop {
+                let (_, from) = heard.recv_from(&mut packet).await.unwrap();
+                *last.lock() = Some(from);
+                let all = all.lock().clone();
+                for service in all {
+                    heard
+                        .send_to(&announce(&service, 4500), from)
+                        .await
+                        .unwrap();
+                }
+            }
+        });
+        Self {
+            at: socket.local_addr().unwrap(),
+            socket,
+            services,
+            asker,
+            task,
+        }
+    }
+
+    fn shared(&self) -> Arc<Shared> {
+        let SocketAddr::V4(at) = self.at else {
+            unreachable!()
+        };
+        Arc::new(Shared::at(at, Duration::from_millis(150)))
+    }
+
+    /// Says it to whoever has asked, without being asked again.
+    async fn say(&self, service: &Value) {
+        *self.services.lock() = vec![service.clone()];
+        let asker = self.asker.lock().unwrap();
+        let packet = announce(service, 4500);
+        self.socket.send_to(&packet, asker).await.unwrap();
+    }
+}
+
+/// How an accessory says where it is.
+fn lamp(accessory: &Accessory) -> Value {
+    let paired = if accessory.paired() { "0" } else { "1" };
+    let text = json!({"id": ID, "c#": "3", "sf": paired, "ci": "5", "ff": "0"});
+    json!(["Lamp", text, ["127.0.0.1"], accessory.port()])
+}
+
+fn database() -> Value {
+    let c = |iid: u64, kind: &str, format: &str, perms: &[&str], value: Value| json!({"iid": iid, "type": kind, "format": format, "perms": perms, "value": value});
+    json!([{"aid": 1, "services": [
+        {"iid": 1, "type": "3E", "characteristics": [
+            c(3, "23", "string", &["pr"], json!("The Lamp")),
+        ]},
+        {"iid": 10, "type": "47", "characteristics": [
+            c(11, "25", "bool", &["pr", "pw", "ev"], json!(false)),
+        ]},
+    ]}])
+}
+
+struct Home {
+    hass: Hass,
+    registry: Arc<Registry>,
+    entries: Arc<ConfigEntries>,
+    components: Arc<Components>,
+    shared: Arc<Shared>,
+    flows: Arc<Manager>,
+}
+
+impl Home {
+    fn new(network: &Network, entries: Vec<Map<String, Value>>) -> Self {
+        let hass = Hass::new();
+        let registry = Registry::in_memory(&hass, Default::default());
+        let entries = ConfigEntries::in_memory(&hass, entries);
+        let profiles = crate::light::Profiles::default();
+        let components = Components::new(&hass, registry.clone(), profiles);
+        let shared = network.shared();
+        let endpoints = crate::Endpoints {
+            homekit: shared.clone(),
+            ..Default::default()
+        };
+        let flows = Manager::new(
+            &hass,
+            entries.clone(),
+            components.clone(),
+            endpoints,
+            Vec::new(),
+            None,
+        );
+        Self {
+            hass,
+            registry,
+            entries,
+            components,
+            shared,
+            flows: flows.unwrap(),
+        }
+    }
+
+    async fn start(&self) -> FlowResult {
+        self.flows.init(DOMAIN, SOURCE_USER).await.unwrap()
+    }
+
+    async fn answer(&self, flow: &FlowResult, input: Value) -> Result<FlowResult, Error> {
+        let FlowResult::Form { flow_id, .. } = flow else {
+            panic!("no form: {flow:?}");
+        };
+        let input = input.as_object().unwrap().clone().into_iter().collect();
+        self.flows.configure(flow_id, Some(input)).await
+    }
+
+    /// Up to the form that asks for the code.
+    async fn half(&self) -> FlowResult {
+        let choice = self.start().await;
+        let asks = self.answer(&choice, json!({"device": "Lamp"})).await;
+        asks.unwrap()
+    }
+
+    fn shown(&self, id: &str) -> String {
+        let state = self.hass.states().get(&EntityId::parse(id).unwrap());
+        state.map_or("none".into(), |s| s.state.to_string())
+    }
+
+    fn data(&self) -> Value {
+        self.entries.list().unwrap()[0]["data"].clone()
+    }
+}
+
+/// A result as the generator writes Home Assistant's.
+fn told(result: &FlowResult) -> Value {
+    match result {
+        FlowResult::Form {
+            step_id,
+            schema,
+            errors,
+            description_placeholders,
+            ..
+        } => {
+            let errors = errors.as_ref().map(|all| {
+                let all = all.iter().map(|(k, v)| (k.to_string(), json!(v)));
+                all.collect::<Map<_, _>>()
+            });
+            json!({
+                "type": "form", "step_id": step_id, "errors": errors,
+                "description_placeholders": description_placeholders,
+                "data_schema": schema_json(schema.as_deref()),
+            })
+        }
+        FlowResult::Abort {
+            reason,
+            description_placeholders,
+            ..
+        } => json!({
+            "type": "abort", "reason": reason,
+            "description_placeholders": description_placeholders,
+        }),
+        FlowResult::CreateEntry { title, entry, .. } => {
+            let mut data = entry["data"].clone();
+            for made_up in ["iOSPairingId", "iOSDeviceLTSK", "iOSDeviceLTPK"] {
+                data[made_up] = json!(data[made_up].as_str().unwrap().len());
+            }
+            json!({
+                "type": "create_entry", "title": title, "data": data,
+                "description_placeholders": null, "unique_id": entry["unique_id"],
+            })
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+async fn until(what: &str, done: impl Fn() -> bool) {
+    for _ in 0..2000 {
+        if done() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    panic!("not in time: {what}");
+}
+
+#[tokio::test]
+async fn announcements_say_what_they_do_to_aiohomekit() {
+    let v = vectors();
+    let services = v["services"].as_array().unwrap();
+    for (service, expected) in services.iter().zip(v["parsed"].as_array().unwrap()) {
+        let mut browser = Browser::new(KIND, &["id", "c#", "sf", "ff", "ci"], true);
+        let events = browser.receive(&announce(service, 4500), Instant::now());
+        let found = events.iter().find_map(|e| match e {
+            Event::Found(service) => Some(Description::new(service)),
+            Event::Lost(_) => None,
+        });
+        let found = found.flatten();
+        // One with IPv6 alone is only told of once it was asked for the
+        // other.
+        if service[0] == "Six" {
+            continue;
+        }
+        let Some(found) = found else {
+            assert_eq!(*expected, Value::Null, "{service}");
+            continue;
+        };
+        let status = expected["status"].as_u64().unwrap();
+        assert_eq!(json!(found.name), expected["name"]);
+        assert_eq!(json!(found.id), expected["id"]);
+        assert_eq!(json!(found.addresses), expected["addresses"]);
+        assert_eq!(json!(found.port), expected["port"]);
+        assert_eq!(json!(found.config), expected["config_num"]);
+        assert_eq!(json!(found.category), expected["category"]);
+        assert_eq!(found.paired(), status & 1 == 0, "{service}");
+        let features = expected["features"].as_u64().unwrap();
+        assert_eq!(found.with_auth(), features & 1 == 1, "{service}");
+    }
+}
+
+async fn replay(case: Value) -> Vec<String> {
+    let accessory = Accessory::start(ID, &database()).await;
+    accessory.reset();
+    let network = Network::new(vec![lamp(&accessory)]).await;
+    let home = Home::new(&network, Vec::new());
+    let replies = case["replies"].as_array().unwrap().iter();
+    let replies = replies.map(|r| r.as_str().map(str::to_owned)).collect();
+    accessory.behave(|b| b.setup = replies);
+    let mut result = home.start().await;
+    let mut results = vec![told(&result)];
+    for input in case["inputs"].as_array().unwrap() {
+        if !matches!(result, FlowResult::Form { .. }) {
+            break;
+        }
+        result = home.answer(&result, input.clone()).await.unwrap();
+        results.push(told(&result));
+    }
+    let mut bad = Vec::new();
+    let expected = case["results"].as_array().unwrap();
+    for (ours, theirs) in results.iter_mut().zip(expected) {
+        if theirs["type"] == "create_entry" {
+            assert_eq!(ours["data"]["AccessoryIP"], "127.0.0.1");
+            assert_eq!(ours["data"]["AccessoryIPs"], json!(["127.0.0.1"]));
+            assert_eq!(ours["data"]["AccessoryPort"], accessory.port());
+            for key in ["AccessoryIP", "AccessoryIPs", "AccessoryPort"] {
+                ours["data"][key] = theirs["data"][key].clone();
+            }
+        }
+        if ours != theirs {
+            bad.push(format!("{}\n  is {ours}\n  not {theirs}", case["replies"]));
+        }
+    }
+    if results.len() != expected.len() || json!(accessory.states()) != case["asked"] {
+        let asked = accessory.states();
+        bad.push(format!("{}: asked {asked:?}", case["replies"]));
+    }
+    bad
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flows_go_as_home_assistant_s_do() {
+    let v = vectors();
+    let services = v["services"].as_array().unwrap().clone();
+    let ours = services.iter().filter(|s| s[0] == "Ours").cloned();
+    for (services, expected) in [(ours.collect(), &v["nothing"]), (services, &v["choice"])] {
+        let mut services: Vec<Value> = services;
+        // One with IPv6 alone comes after its questions went unanswered.
+        services.retain(|s| s[0] != "Six");
+        let mut expected = expected.clone();
+        if let Some(options) = expected.pointer_mut("/data_schema/0/options") {
+            options.as_array_mut().unwrap().retain(|o| o[0] != "Six");
+        }
+        let network = Network::new(services).await;
+        let home = Home::new(&network, Vec::new());
+        assert_eq!(told(&home.start().await), expected);
+    }
+    let cases = v["cases"].as_array().unwrap().iter();
+    let cases = cases.map(|case| tokio::spawn(replay(case.clone())));
+    let mut bad = Vec::new();
+    for case in futures_util::future::join_all(cases).await {
+        bad.extend(case.unwrap());
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// The user looks for the code while the accessory hangs up.
+#[tokio::test]
+async fn a_connection_lost_while_the_code_is_typed_is_made_again() {
+    let accessory = Accessory::start(ID, &database()).await;
+    accessory.reset();
+    let network = Network::new(vec![lamp(&accessory)]).await;
+    let home = Home::new(&network, Vec::new());
+    let asks = home.half().await;
+    accessory.turn(false);
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    accessory.turn(true);
+    let done = home.answer(&asks, json!({"pairing_code": CODE})).await;
+    assert!(
+        matches!(done, Ok(FlowResult::CreateEntry { .. })),
+        "{done:?}"
+    );
+    assert_eq!(home.shown("switch.the_lamp"), "off");
+}
+
+/// Whoever closes the dialog, or goes away, while the accessory pairs
+/// leaves it as it was.
+#[tokio::test]
+async fn a_pairing_nobody_gets_to_use_ends() {
+    for closes in [true, false] {
+        let accessory = Accessory::start(ID, &database()).await;
+        accessory.reset();
+        let network = Network::new(vec![lamp(&accessory)]).await;
+        let home = Home::new(&network, Vec::new());
+        let asks = home.half().await;
+        let FlowResult::Form { flow_id, .. } = &asks else {
+            unreachable!()
+        };
+        accessory.behave(|b| b.hold = true);
+        let answer = home.answer(&asks, json!({"pairing_code": CODE}));
+        let leave = async {
+            until("the proof", || accessory.states().contains(&3)).await;
+            // Its last answer is on the way.
+            accessory.behave(|b| b.hold = false);
+            until("the keys", || accessory.states().contains(&5)).await;
+            if closes {
+                home.flows.abort(flow_id).unwrap();
+                std::future::pending::<()>().await;
+            }
+        };
+        tokio::select! {
+            done = answer => assert_eq!(done, Err(Error::UnknownFlow)),
+            () = leave => {}
+        }
+        until("the end of the pairing", || !accessory.paired()).await;
+        assert_eq!(home.entries.list().unwrap().len(), 0);
+        assert!(accessory.take().iter().any(|(r, _)| r == "POST /pairings"));
+    }
+}
+
+/// An accessory that was reset and paired again keeps its entities, and its
+/// old entry goes.
+#[tokio::test]
+async fn an_accessory_paired_anew_replaces_its_entry() {
+    let accessory = Accessory::start(ID, &database()).await;
+    let network = Network::new(vec![lamp(&accessory)]).await;
+    let home = Home::new(&network, Vec::new());
+    accessory.reset();
+    network.services.lock()[0] = lamp(&accessory);
+    let pair = async || {
+        let asks = home.half().await;
+        let done = home.answer(&asks, json!({"pairing_code": CODE})).await;
+        let FlowResult::CreateEntry { entry, .. } = done.unwrap() else {
+            panic!("no entry");
+        };
+        entry["entry_id"].as_str().unwrap().to_owned()
+    };
+    let first = pair().await;
+    home.components.registry_edit(|| {
+        let (from, to) = ("switch.the_lamp", "switch.kettle");
+        let (patch, follows) = (EntityPatch::default(), &crate::components::follows);
+        let done = home.registry.rename_entity(from, to, &patch, follows);
+        done.unwrap();
+    });
+    until("the new name", || home.shown("switch.kettle") == "off").await;
+
+    accessory.reset();
+    accessory.turn(false);
+    accessory.turn(true);
+    accessory.take();
+    let second = pair().await;
+    assert_ne!(first, second);
+    let entries = home.entries.list().unwrap();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0]["entry_id"], json!(second));
+    let runtime = home.entries.runtime(&second).unwrap();
+    assert_eq!(runtime.state, EntryState::Loaded);
+    assert_eq!(home.shown("switch.kettle"), "off");
+    assert_eq!(home.shown("switch.the_lamp"), "none");
+    let snapshot = home.registry.snapshot();
+    assert_eq!(snapshot.entities.len(), 1);
+    assert_eq!(
+        snapshot.entities[0].config_entry_id.as_deref(),
+        Some(&*second)
+    );
+    assert_eq!(home.flows.tasks(), 1);
+    // The new pairing isn't taken for the old one's.
+    assert!(accessory.paired());
+}
+
+#[tokio::test]
+async fn an_entry_follows_its_accessory() {
+    let first = Accessory::start(ID, &database()).await;
+    let entry = json!({
+        "entry_id": "entry", "domain": DOMAIN, "title": "Test", "version": 1,
+        "minor_version": 1, "unique_id": ID.to_lowercase(), "data": first.entry(),
+    });
+    let entry = entry.as_object().unwrap().clone();
+    let network = Network::new(vec![lamp(&first)]).await;
+    let home = Home::new(&network, vec![entry.clone()]);
+    let status = Status::new(home.entries.clone(), "entry");
+    let task = spawn(&home.components, entry, &home.shared, status);
+    until("the lamp", || home.shown("switch.the_lamp") == "off").await;
+    // It is where the entry says: nothing is written.
+    let changed = || home.entries.list().unwrap()[0].contains_key("modified_at");
+    assert!(!changed());
+
+    // The router gives it another address.
+    let second = Accessory::start(ID, &database()).await;
+    second.set((1, 11), json!(true));
+    first.turn(false);
+    network.say(&lamp(&second)).await;
+    until("the move", || second.connections() == 1).await;
+    // A poll shows it, as nobody told of the change.
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(71)).await;
+    tokio::time::resume();
+    until("the lamp", || home.shown("switch.the_lamp") == "on").await;
+    assert_eq!(home.data()["AccessoryPort"], second.port());
+    assert!(changed());
+
+    // One that is there but not paired is not where the entry's is.
+    let mut other = lamp(&second);
+    other[1]["sf"] = json!("1");
+    other[3] = json!(first.port());
+    network.say(&other).await;
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!(home.data()["AccessoryPort"], second.port());
+
+    // Nobody looks for accessories when there is no entry.
+    task.abort();
+    let _ = task.await;
+    assert!(!home.shared.looks());
+}
+
+/// An accessory that moved and whose word of it was lost is asked for.
+#[tokio::test]
+async fn an_accessory_out_of_reach_is_looked_for() {
+    let first = Accessory::start(ID, &database()).await;
+    let entry = json!({
+        "entry_id": "entry", "domain": DOMAIN, "title": "Test", "version": 1,
+        "minor_version": 1, "unique_id": ID.to_lowercase(), "data": first.entry(),
+    });
+    let entry = entry.as_object().unwrap().clone();
+    let network = Network::new(vec![lamp(&first)]).await;
+    let home = Home::new(&network, vec![entry.clone()]);
+    home.flows.run_entry(entry);
+    until("the lamp", || home.shown("switch.the_lamp") == "off").await;
+    let second = Accessory::start(ID, &database()).await;
+    network.services.lock()[0] = lamp(&second);
+    first.turn(false);
+    // It isn't there any more, and is asked for a minute after the first
+    // questions.
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    for _ in 0..7 {
+        tokio::time::pause();
+        tokio::time::advance(Duration::from_secs(10)).await;
+        tokio::time::resume();
+        tokio::time::sleep(Duration::from_millis(30)).await;
+    }
+    until("the move", || second.connections() == 1).await;
+    assert_eq!(home.data()["AccessoryPort"], second.port());
+}
+
+/// A set-up that waits for its next try doesn't once the accessory is found
+/// elsewhere.
+#[tokio::test]
+async fn an_accessory_found_elsewhere_is_set_up_at_once() {
+    let gone = Accessory::start(ID, &database()).await;
+    gone.turn(false);
+    let there = Accessory::start(ID, &database()).await;
+    let entry = json!({
+        "entry_id": "entry", "domain": DOMAIN, "title": "Test", "version": 1,
+        "minor_version": 1, "unique_id": ID.to_lowercase(), "data": gone.entry(),
+    });
+    let entry = entry.as_object().unwrap().clone();
+    let network = Network::new(Vec::new()).await;
+    let home = Home::new(&network, vec![entry.clone()]);
+    home.flows.run_entry(entry);
+    until("a try", || network.asker.lock().is_some()).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(11)).await;
+    tokio::time::resume();
+    let state = || home.entries.runtime("entry").map(|r| r.state);
+    until("the wait", || state() == Some(EntryState::SetupRetry)).await;
+    let from = std::time::Instant::now();
+    network.say(&lamp(&there)).await;
+    until("the lamp", || home.shown("switch.the_lamp") == "off").await;
+    assert!(from.elapsed() < Duration::from_secs(4));
+}

@@ -1,9 +1,11 @@
 //! An accessory on 127.0.0.1, for the tests: the other side of the
 //! handshake and the session, serving a database.
 
+use super::derive;
 use super::http::{Message, Parser};
 use super::model::Id;
 use super::session::Half;
+use super::srp;
 use super::tlv::{self, Tlv};
 use super::verify::{Keys, handshake_key, open, seal};
 use parking_lot::Mutex;
@@ -11,7 +13,7 @@ use ring::agreement::{EphemeralPrivateKey, UnparsedPublicKey, X25519, agree_ephe
 use ring::rand::SystemRandom;
 use ring::signature::{Ed25519KeyPair, KeyPair};
 use serde_json::{Map, Value, json};
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -37,6 +39,15 @@ pub(crate) struct Behaviour {
     pub put: Option<(&'static str, &'static str)>,
     /// What it says of these instead of a value.
     pub status: HashMap<Id, i64>,
+    /// What it answers the next messages of a pair-setup, in hex: nothing
+    /// for "gone", and for `None` what it should.
+    pub setup: VecDeque<Option<String>>,
+}
+
+/// The accessory's side of a pair-setup.
+struct Pairing {
+    srp: srp::Server,
+    key: [u8; 64],
 }
 
 struct Inner {
@@ -50,6 +61,11 @@ struct Inner {
     events: tokio::sync::broadcast::Sender<Value>,
     subscribed: Mutex<HashSet<Id>>,
     connections: Mutex<usize>,
+    /// The controller's public key, while it is paired.
+    controller: Mutex<Option<Vec<u8>>>,
+    pairing: Mutex<Option<Pairing>>,
+    /// The states of the pair-setup messages it got.
+    states: Mutex<Vec<u8>>,
     /// Off, no connection is taken and those there are end.
     on: watch::Sender<bool>,
 }
@@ -59,6 +75,11 @@ pub(crate) struct Accessory(Arc<Inner>);
 
 fn seed(from: u8) -> Vec<u8> {
     (from..from + 32).collect()
+}
+
+fn public(seed: &[u8]) -> Vec<u8> {
+    let pair = Ed25519KeyPair::from_seed_unchecked(seed).unwrap();
+    pair.public_key().as_ref().to_vec()
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -81,6 +102,9 @@ impl Accessory {
             events: tokio::sync::broadcast::Sender::new(64),
             subscribed: Mutex::default(),
             connections: Mutex::default(),
+            controller: Mutex::new(Some(public(&seed(32)))),
+            pairing: Mutex::default(),
+            states: Mutex::default(),
             on: watch::Sender::new(true),
         }));
         let serving = this.clone();
@@ -105,10 +129,7 @@ impl Accessory {
 
     /// The data of an entry that is paired with it.
     pub fn entry(&self) -> Map<String, Value> {
-        let public = |seed: &[u8]| {
-            let pair = Ed25519KeyPair::from_seed_unchecked(seed).unwrap();
-            hex(pair.public_key().as_ref())
-        };
+        let public = |seed: &[u8]| hex(&public(seed));
         let data = json!({
             "AccessoryPairingID": self.0.id,
             "AccessoryLTPK": public(&seed(0)),
@@ -125,6 +146,23 @@ impl Accessory {
 
     pub fn behave(&self, change: impl FnOnce(&mut Behaviour)) {
         change(&mut self.0.behaviour.lock());
+    }
+
+    /// It was reset: whoever has the code can pair with it.
+    pub fn reset(&self) {
+        *self.0.controller.lock() = None;
+    }
+
+    pub fn paired(&self) -> bool {
+        self.0.controller.lock().is_some()
+    }
+
+    pub fn port(&self) -> u16 {
+        self.0.port
+    }
+
+    pub fn states(&self) -> Vec<u8> {
+        self.0.states.lock().clone()
     }
 
     /// Goes off the network, or back on it.
@@ -177,7 +215,15 @@ impl Accessory {
     /// `POST /pair-verify` twice. `None` if the controller isn't let in.
     async fn verify(&self, stream: &mut TcpStream) -> Option<Keys> {
         let mut parser = Parser::default();
-        let m1 = plain_request(stream, &mut parser).await?;
+        let mut m1 = plain_request(stream, &mut parser).await?;
+        while m1.first[1] == "/pair-setup" {
+            let answer = self.set_up(&m1.body)?;
+            while self.0.behaviour.lock().hold {
+                tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+            }
+            plain_answer(stream, &answer).await?;
+            m1 = plain_request(stream, &mut parser).await?;
+        }
         assert_eq!(m1.first[..2], ["POST".to_owned(), "/pair-verify".into()]);
         let theirs = Tlv::decode(&m1.body, &[])?.get(tlv::PUBLIC_KEY)?.to_vec();
         let secret = EphemeralPrivateKey::generate(&X25519, &SystemRandom::new()).ok()?;
@@ -201,12 +247,14 @@ impl Accessory {
         let proof = open(&key, b"PV-Msg03", m3.get(tlv::ENCRYPTED_DATA)?.to_vec())?;
         let proof = Tlv::decode(&proof, &[])?;
         let id = proof.get(tlv::IDENTIFIER)?;
-        let known = Ed25519KeyPair::from_seed_unchecked(&seed(32)).ok()?;
+        let known = self.0.controller.lock().clone();
         let said = [&theirs, id, &ours].concat();
-        ring::signature::UnparsedPublicKey::new(&ring::signature::ED25519, known.public_key())
-            .verify(&said, proof.get(tlv::SIGNATURE)?)
-            .unwrap();
-        if self.0.behaviour.lock().forgot {
+        let known = known.is_some_and(|known| {
+            ring::signature::UnparsedPublicKey::new(&ring::signature::ED25519, known)
+                .verify(&said, proof.get(tlv::SIGNATURE).unwrap())
+                .is_ok()
+        });
+        if !known || self.0.behaviour.lock().forgot {
             let refused: &[u8] = &[tlv::ERROR_AUTHENTICATION];
             let m4 = tlv::encode(&[(tlv::STATE, &[4]), (tlv::ERROR, refused)]);
             plain_answer(stream, &m4).await?;
@@ -214,6 +262,74 @@ impl Accessory {
         }
         plain_answer(stream, &tlv::encode(&[(tlv::STATE, &[4])])).await?;
         Some(Keys::new(&shared))
+    }
+
+    /// The answer to a message of a pair-setup with the code 031-45-154.
+    fn set_up(&self, sent: &[u8]) -> Option<Vec<u8>> {
+        let sent = Tlv::decode(sent, &[])?;
+        let state = sent.get(tlv::STATE)?[0];
+        self.0.states.lock().push(state);
+        let mut pairing = self.0.pairing.lock();
+        let answer = match state {
+            1 => {
+                let salt = std::array::from_fn(|i| i as u8);
+                let srp = srp::Server::new("031-45-154", salt);
+                let answer = tlv::encode(&[
+                    (tlv::STATE, &[2]),
+                    (tlv::SALT, &salt),
+                    (tlv::PUBLIC_KEY, &srp.public),
+                ]);
+                let key = [0; 64];
+                *pairing = Some(Pairing { srp, key });
+                answer
+            }
+            3 => {
+                let pairing = pairing.as_mut()?;
+                let (public, proof) = (sent.get(tlv::PUBLIC_KEY)?, sent.get(tlv::PROOF)?);
+                match pairing.srp.agree(public, proof) {
+                    Some((key, proof)) => {
+                        pairing.key = key;
+                        tlv::encode(&[(tlv::STATE, &[4]), (tlv::PROOF, &proof)])
+                    }
+                    None => tlv::encode(&[
+                        (tlv::STATE, &[4]),
+                        (tlv::ERROR, &[tlv::ERROR_AUTHENTICATION]),
+                    ]),
+                }
+            }
+            _ => {
+                let secret = pairing.as_ref()?.key;
+                let key = derive(
+                    &secret,
+                    b"Pair-Setup-Encrypt-Salt",
+                    b"Pair-Setup-Encrypt-Info",
+                );
+                let said = open(&key, b"PS-Msg05", sent.get(tlv::ENCRYPTED_DATA)?.to_vec())?;
+                let said = Tlv::decode(&said, &[])?;
+                let says = derive(
+                    &secret,
+                    b"Pair-Setup-Accessory-Sign-Salt",
+                    b"Pair-Setup-Accessory-Sign-Info",
+                );
+                let pair = Ed25519KeyPair::from_seed_unchecked(&seed(0)).ok()?;
+                let (id, ours) = (self.0.id.as_bytes(), pair.public_key().as_ref());
+                let signature = pair.sign(&[&says, id, ours].concat());
+                let says = tlv::encode(&[
+                    (tlv::IDENTIFIER, id),
+                    (tlv::PUBLIC_KEY, ours),
+                    (tlv::SIGNATURE, signature.as_ref()),
+                ]);
+                let said = said.get(tlv::PUBLIC_KEY)?.to_vec();
+                *self.0.controller.lock() = Some(said);
+                let sealed = seal(&key, b"PS-Msg06", says)?;
+                tlv::encode(&[(tlv::STATE, &[6]), (tlv::ENCRYPTED_DATA, &sealed)])
+            }
+        };
+        match self.0.behaviour.lock().setup.pop_front().flatten() {
+            Some(gone) if gone == "gone" => None,
+            Some(other) => super::verify::unhex(&other),
+            None => Some(answer),
+        }
     }
 
     async fn serve(&self, mut stream: TcpStream) -> Option<()> {
@@ -277,6 +393,7 @@ impl Accessory {
         if name == "POST /pairings" {
             let asked = Tlv::decode(&request.body, &[])?;
             assert_eq!(asked.get(tlv::METHOD), Some(&[tlv::REMOVE_PAIRING][..]));
+            *self.0.controller.lock() = None;
             let answer = tlv::encode(&[(tlv::STATE, &[2])]);
             let kind = "application/pairing+tlv8";
             return Some(response("HTTP/1.1 200 OK", kind, &answer));

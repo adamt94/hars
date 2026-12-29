@@ -23,6 +23,7 @@ pub mod lifx;
 pub mod light;
 pub mod lock;
 mod matter;
+mod mdns;
 pub mod media_player;
 pub mod met;
 pub mod mobile_app;
@@ -135,6 +136,9 @@ pub struct Endpoints {
     /// login to one (in memory only).
     #[cfg(feature = "tplink")]
     pub tplink: Arc<tplink::Shared>,
+    /// Where HomeKit accessories are looked for.
+    #[cfg(feature = "homekit")]
+    pub homekit: Arc<homekit_controller::Shared>,
 }
 
 impl std::fmt::Debug for Endpoints {
@@ -166,6 +170,8 @@ impl Default for Endpoints {
             mqtt: mqtt::client::tcp(),
             #[cfg(feature = "tplink")]
             tplink: Arc::default(),
+            #[cfg(feature = "homekit")]
+            homekit: Arc::default(),
         }
     }
 }
@@ -539,7 +545,7 @@ pub fn start(
             None => config_entries::Status::none(),
         };
         tasks.push(Running::start(&entry_id, status, |status| {
-            homekit_controller::spawn(&components, entry, status)
+            homekit_controller::spawn(&components, entry, &endpoints.homekit, status)
         }));
         running.extend(homekit_controller::COMPONENTS);
     }

@@ -514,9 +514,12 @@ ids, addresses, names and coordinates replaced with fake ones
       row, state, push and service call matches HA 2026.6.1.
 - [x] `homekit_controller`: climate, cover, lock, fan, humidifier, number,
       select, event and media player entities, matched to HA the same way.
-- [ ] `homekit_controller`: pairing in the UI; following an accessory's
-      address and its new parts by mDNS; camera and alarm; device triggers;
-      accessories on Bluetooth and Thread.
+- [x] `homekit_controller`: pairing in the UI with a setup code, every step
+      and error matched to HA's flow; following an accessory's address by
+      mDNS.
+- [ ] `homekit_controller`: an accessory's new parts without a reload; camera
+      and alarm; device triggers; accessories on Bluetooth and Thread; offering
+      accessories by itself.
 - [ ] `homekit`: hars as a bridge in Apple Home.
 - [ ] `tplink`: AES and KLAP over HTTPS; cameras, hubs and
       their children, vacuums, chimes, thermostats; light

@@ -21,7 +21,7 @@ pub(crate) struct Pairing {
     controller_secret: Vec<u8>,
 }
 
-fn unhex(text: &str) -> Option<Vec<u8>> {
+pub(super) fn unhex(text: &str) -> Option<Vec<u8>> {
     let digits = text.as_bytes();
     (digits.len() % 2 == 0).then_some(())?;
     let digit = |b: &u8| char::from(*b).to_digit(16).map(|d| d as u8);

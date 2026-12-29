@@ -614,9 +614,10 @@ and to the diagram above in the same pull request.
   `ha-server` enables the Kasa and Tapo clients in `ha-integrations`. Their
   protocol dependencies and polling tasks are absent from default builds.
   The optional `homekit` feature enables `ha_integrations::hap` (the HomeKit
-  Accessory Protocol: handshake, session, accessory database) and
+  Accessory Protocol: handshakes, session, accessory database) and
   `homekit_controller`, which runs on it. Each entry is one task with one
-  connection.
+  connection. While there is an entry or an open flow, one task listens for
+  accessories; its mDNS browser (`mdns`) is the one Google Cast uses.
   See [PERF.md](PERF.md#rules). Third-party integrations run out-of-process over NDJSON JSON-RPC
   (`ha_integrations::plugin`, [ADR 0011](adr/0011-plugin-system.md)): static
   binaries over `stdio` or sidecar containers over Unix sockets, managed via

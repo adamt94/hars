@@ -29,7 +29,8 @@
 //! - A handler must abort when its unique id is configured
 //!   ([`Cx::abort_if_unique_id_configured`]). If one asks for an entry
 //!   anyway the flow aborts with `already_configured`; HA replaces the old
-//!   entry and logs that the integration should have aborted.
+//!   entry and logs that the integration should have aborted. Only
+//!   `homekit_controller`'s old entry is replaced here too.
 //! - The flow leaves the list when its entry is made, before the entry's
 //!   setup ends (HA removes it after).
 //! - A flow deleted while one of its steps runs (a request waiting for a
@@ -88,6 +89,8 @@ pub const EXPIRES: Duration = Duration::from_secs(60 * 60);
 pub const HANDLERS: &[&Handler] = &[
     &crate::cast::config_flow::HANDLER,
     &crate::esphome::config_flow::HANDLER,
+    #[cfg(feature = "homekit")]
+    &crate::homekit_controller::HANDLER,
     &crate::hue::config_flow::HANDLER,
     &crate::lifx::config_flow::HANDLER,
     &crate::matter::config_flow::HANDLER,
@@ -194,6 +197,10 @@ pub struct Cx<'a> {
     pub(crate) entries: &'a ConfigEntries,
     #[cfg(feature = "tplink")]
     pub(crate) pending_secret: &'a mut Option<crate::tplink::tpap::Pending>,
+    /// The keys of a new pairing, which it has to end if no entry comes of
+    /// it.
+    #[cfg(feature = "homekit")]
+    pub(crate) pairing: &'a mut Option<crate::homekit_controller::Unclaimed>,
     domain: &'a str,
     unique_id: &'a mut Option<String>,
     /// An entry to reload once the step has answered
@@ -387,6 +394,9 @@ pub struct Field {
 pub enum Kind {
     /// `str`.
     Str,
+    /// `vol.All(str, vol.Strip)`.
+    #[cfg(feature = "homekit")]
+    Stripped,
     /// `bool`.
     Bool,
     /// `int` within `min..=max` (e.g. `cv.port`: `1..=65535`).
@@ -651,6 +661,9 @@ impl Field {
     fn json(&self) -> Value {
         let mut field = match &self.kind {
             Kind::Str => json!({"type": "string", "name": self.name, "required": self.required}),
+            #[cfg(feature = "homekit")]
+            Kind::Stripped => json!({"type": "string", "name": self.name,
+                                     "required": self.required, "strip": true}),
             Kind::Bool => json!({"type": "boolean", "name": self.name, "required": self.required}),
             Kind::IntRange { .. } => {
                 json!({"type": "integer", "name": self.name, "required": self.required})
@@ -685,6 +698,11 @@ impl Field {
     fn check(&self, value: &Value) -> Result<Value, String> {
         match &self.kind {
             Kind::Selector(selector) => selector.check(value),
+            #[cfg(feature = "homekit")]
+            Kind::Stripped => match value.as_str() {
+                Some(text) => Ok(json!(text.trim())),
+                None => Err("expected str".into()),
+            },
             _ => self.check_plain(value).map(|()| value.clone()),
         }
     }
@@ -693,6 +711,8 @@ impl Field {
     fn check_plain(&self, value: &Value) -> Result<(), String> {
         match &self.kind {
             Kind::Selector(_) => Ok(()),
+            #[cfg(feature = "homekit")]
+            Kind::Stripped => self.check(value).map(|_| ()),
             Kind::Str if value.is_string() => Ok(()),
             Kind::Str => Err("expected str".into()),
             Kind::Bool if value.is_boolean() => Ok(()),
@@ -1462,6 +1482,8 @@ impl Manager {
         };
         #[cfg(feature = "tplink")]
         let mut pending_secret = None;
+        #[cfg(feature = "homekit")]
+        let mut pairing = None;
         let mut reload = None;
         let step = {
             let mut cx = Cx {
@@ -1474,6 +1496,8 @@ impl Manager {
                 reload: &mut reload,
                 #[cfg(feature = "tplink")]
                 pending_secret: &mut pending_secret,
+                #[cfg(feature = "homekit")]
+                pairing: &mut pairing,
             };
             // A flow deleted while its step runs: the step ends there, as
             // its reply would be `UnknownFlow` anyway. (HA lets the step run
@@ -1503,7 +1527,10 @@ impl Manager {
         // Held from adding an entry until its task can be found and
         // stopped, so a removal comes before both or after both.
         let adding = match step {
-            Step::CreateEntry { .. } => Some(self.lifecycle.lock().await),
+            Step::CreateEntry { .. } => Some(match &unique_id {
+                Some(id) if replaces(&domain) => self.make_way(&domain, id).await,
+                _ => self.lifecycle.lock().await,
+            }),
             _ => None,
         };
         let (title, entry, replaced) = {
@@ -1597,11 +1624,12 @@ impl Manager {
             if let Some(unique_id) = &unique_id {
                 // An entry that is set up is found before an ignored one.
                 match self.entries.find_unique(domain.as_ref(), unique_id) {
-                    // An ignored entry for the same thing makes way, as
+                    // An ignored entry for the same thing makes way (or
+                    // one of an accessory that was paired anew), as
                     // in HA (`async_finish_flow`): it leaves the list
                     // now; what the registries hold for it goes, and its
                     // removal is told, once the new entry is set up.
-                    Some(old) if crate::config_entries::ignored(&old) => {
+                    Some(old) if crate::config_entries::ignored(&old) || replaces(&domain) => {
                         if let Some(id) = old.get("entry_id").and_then(Value::as_str) {
                             replaced = self.entries.take(id);
                         }
@@ -1630,6 +1658,10 @@ impl Manager {
             #[cfg(feature = "tplink")]
             if let Some(secret) = pending_secret {
                 secret.commit()
+            }
+            #[cfg(feature = "homekit")]
+            if let Some(pairing) = pairing {
+                pairing.claim();
             }
             (title, entry, replaced)
         };
@@ -1844,7 +1876,12 @@ impl Manager {
             #[cfg(feature = "homekit")]
             Some(crate::homekit_controller::DOMAIN) => (
                 Running::start_told(entry_id, status, attempted, |status| {
-                    crate::homekit_controller::spawn(&self.components, entry.clone(), status)
+                    crate::homekit_controller::spawn(
+                        &self.components,
+                        entry.clone(),
+                        &self.endpoints.homekit,
+                        status,
+                    )
                 }),
                 crate::homekit_controller::COMPONENTS
                     .iter()
@@ -1999,6 +2036,35 @@ impl Manager {
                 }
                 _ => return removing,
             }
+        }
+    }
+
+    /// The turn of the entry that a new one for the same thing replaces,
+    /// which is stopped. Its rows stay for the new one to take over.
+    async fn make_way(&self, domain: &str, unique_id: &str) -> tokio::sync::MutexGuard<'_, ()> {
+        let find = || {
+            let old = self.entries.find_unique(domain, unique_id)?;
+            Some(old.get("entry_id")?.as_str()?.to_owned())
+        };
+        loop {
+            let old = find();
+            let turn = self.turn(old.as_deref().unwrap_or_default()).await;
+            if find() != old {
+                continue;
+            }
+            let task = {
+                let mut tasks = self.tasks.lock();
+                let i = tasks.iter().position(|r| Some(&r.entry_id) == old.as_ref());
+                i.map(|i| tasks.swap_remove(i).task)
+            };
+            if let (Some(old), Some(task)) = (old, task) {
+                task.abort();
+                let _ = task.await;
+                let _one = switchbot_cloud::SETUP.lock();
+                self.unload_entities(&old, true);
+                self.entries.set_state(&old, EntryState::NotLoaded, None);
+            }
+            return turn;
         }
     }
 
@@ -2204,6 +2270,12 @@ impl Manager {
     pub(crate) fn tasks(&self) -> usize {
         self.tasks.lock().len()
     }
+}
+
+/// Whether a flow's entry replaces the one there is for the same thing: an
+/// accessory only pairs once its last pairing is gone.
+fn replaces(domain: &str) -> bool {
+    cfg!(feature = "homekit") && domain == "homekit_controller"
 }
 
 /// Drop flow `i`; an empty list gives its memory back.

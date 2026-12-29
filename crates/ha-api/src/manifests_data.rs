@@ -93,6 +93,8 @@ pub(crate) const MANIFESTS: &[(&str, &str)] = &[
 pub(crate) const DESCRIPTIONS: &[(&str, &str, bool)] = &[
     ("cast", r#"{"integration_type":"hub","config_flow":true,"iot_class":"local_polling","name":"Google Cast"}"#, false),
     ("esphome", r#"{"name":"ESPHome","integration_type":"device","config_flow":true,"iot_class":"local_push"}"#, false),
+    #[cfg(feature = "homekit")]
+    ("homekit_controller", r#"{"integration_type":"device","config_flow":true,"iot_class":"local_push"}"#, true),
     ("hue", r#"{"integration_type":"hub","config_flow":true,"iot_class":"local_push","name":"Philips Hue"}"#, false),
     ("lifx", r#"{"name":"LIFX","integration_type":"device","config_flow":true,"iot_class":"local_polling"}"#, false),
     ("matter", r#"{"name":"Matter","integration_type":"hub","config_flow":true,"iot_class":"local_push"}"#, false),
