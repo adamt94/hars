@@ -1,4 +1,90 @@
 {
+ "descriptions": {
+  "notify": {
+   "persistent_notification": {
+    "fields": {
+     "data": {
+      "example": "platform specific",
+      "selector": {
+       "object": {
+        "multiple": false
+       }
+      }
+     },
+     "message": {
+      "example": "The garage door has been open for 10 minutes.",
+      "required": true,
+      "selector": {
+       "text": {
+        "multiline": false,
+        "multiple": false
+       }
+      }
+     },
+     "title": {
+      "example": "Your Garage Door Friend",
+      "selector": {
+       "text": {
+        "multiline": false,
+        "multiple": false
+       }
+      }
+     }
+    }
+   }
+  },
+  "persistent_notification": {
+   "create": {
+    "fields": {
+     "message": {
+      "example": "Please check your configuration.yaml.",
+      "required": true,
+      "selector": {
+       "text": {
+        "multiline": false,
+        "multiple": false
+       }
+      }
+     },
+     "notification_id": {
+      "example": 1234,
+      "selector": {
+       "text": {
+        "multiline": false,
+        "multiple": false
+       }
+      }
+     },
+     "title": {
+      "example": "Test notification",
+      "selector": {
+       "text": {
+        "multiline": false,
+        "multiple": false
+       }
+      }
+     }
+    }
+   },
+   "dismiss": {
+    "fields": {
+     "notification_id": {
+      "example": 1234,
+      "required": true,
+      "selector": {
+       "text": {
+        "multiline": false,
+        "multiple": false
+       }
+      }
+     }
+    }
+   },
+   "dismiss_all": {
+    "fields": {}
+   }
+  }
+ },
  "subscribe": {
   "sub": "panel",
   "msg": {
@@ -788,6 +874,750 @@
    "ws": {
     "user": "admin",
     "msg": {
+     "type": "call_service",
+     "domain": "persistent_notification",
+     "service": "dismiss_all"
+    }
+   },
+   "replies": [
+    {
+     "type": "result",
+     "success": true,
+     "result": {}
+    }
+   ],
+   "events": [
+    {
+     "sub": "panel",
+     "event": {
+      "type": "removed",
+      "notifications": {
+       "<id>": {
+        "message": "5",
+        "notification_id": "<id>",
+        "title": "6",
+        "created_at": "<time>"
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "ws": {
+    "user": "admin",
+    "msg": {
+     "type": "call_service",
+     "domain": "notify",
+     "service": "persistent_notification",
+     "service_data": {
+      "message": "5",
+      "data": {
+       "notification_id": 5
+      }
+     }
+    }
+   },
+   "replies": [
+    {
+     "type": "result",
+     "success": true,
+     "result": {}
+    }
+   ],
+   "events": [
+    {
+     "sub": "panel",
+     "event": {
+      "type": "added",
+      "notifications": {
+       "5": {
+        "message": "5",
+        "notification_id": 5,
+        "title": null,
+        "created_at": "<time>"
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "ws": {
+    "user": "admin",
+    "msg": {
+     "type": "call_service",
+     "domain": "notify",
+     "service": "persistent_notification",
+     "service_data": {
+      "message": "'5'",
+      "data": {
+       "notification_id": "5"
+      }
+     }
+    }
+   },
+   "replies": [
+    {
+     "type": "result",
+     "success": true,
+     "result": {}
+    }
+   ],
+   "events": [
+    {
+     "sub": "panel",
+     "event": {
+      "type": "added",
+      "notifications": {
+       "5": {
+        "message": "'5'",
+        "notification_id": "5",
+        "title": null,
+        "created_at": "<time>"
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "ws": {
+    "user": "admin",
+    "msg": {
+     "type": "call_service",
+     "domain": "notify",
+     "service": "persistent_notification",
+     "service_data": {
+      "message": "5.0",
+      "data": {
+       "notification_id": 5.0
+      }
+     }
+    }
+   },
+   "replies": [
+    {
+     "type": "result",
+     "success": true,
+     "result": {}
+    }
+   ],
+   "events": [
+    {
+     "sub": "panel",
+     "event": {
+      "type": "added",
+      "notifications": {
+       "5.0": {
+        "message": "5.0",
+        "notification_id": 5.0,
+        "title": null,
+        "created_at": "<time>"
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "ws": {
+    "user": "admin",
+    "msg": {
+     "type": "call_service",
+     "domain": "notify",
+     "service": "persistent_notification",
+     "service_data": {
+      "message": "1.5",
+      "data": {
+       "notification_id": 1.5
+      }
+     }
+    }
+   },
+   "replies": [
+    {
+     "type": "result",
+     "success": true,
+     "result": {}
+    }
+   ],
+   "events": [
+    {
+     "sub": "panel",
+     "event": {
+      "type": "added",
+      "notifications": {
+       "1.5": {
+        "message": "1.5",
+        "notification_id": 1.5,
+        "title": null,
+        "created_at": "<time>"
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "ws": {
+    "user": "admin",
+    "msg": {
+     "type": "call_service",
+     "domain": "notify",
+     "service": "persistent_notification",
+     "service_data": {
+      "message": "True",
+      "data": {
+       "notification_id": true
+      }
+     }
+    }
+   },
+   "replies": [
+    {
+     "type": "result",
+     "success": true,
+     "result": {}
+    }
+   ],
+   "events": [
+    {
+     "sub": "panel",
+     "event": {
+      "type": "added",
+      "notifications": {
+       "true": {
+        "message": "True",
+        "notification_id": true,
+        "title": null,
+        "created_at": "<time>"
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "ws": {
+    "user": "admin",
+    "msg": {
+     "type": "call_service",
+     "domain": "notify",
+     "service": "persistent_notification",
+     "service_data": {
+      "message": "1",
+      "data": {
+       "notification_id": 1
+      }
+     }
+    }
+   },
+   "replies": [
+    {
+     "type": "result",
+     "success": true,
+     "result": {}
+    }
+   ],
+   "events": [
+    {
+     "sub": "panel",
+     "event": {
+      "type": "added",
+      "notifications": {
+       "1": {
+        "message": "1",
+        "notification_id": 1,
+        "title": null,
+        "created_at": "<time>"
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "ws": {
+    "user": "admin",
+    "msg": {
+     "type": "call_service",
+     "domain": "notify",
+     "service": "persistent_notification",
+     "service_data": {
+      "message": "False",
+      "data": {
+       "notification_id": false
+      }
+     }
+    }
+   },
+   "replies": [
+    {
+     "type": "result",
+     "success": true,
+     "result": {}
+    }
+   ],
+   "events": [
+    {
+     "sub": "panel",
+     "event": {
+      "type": "added",
+      "notifications": {
+       "false": {
+        "message": "False",
+        "notification_id": false,
+        "title": null,
+        "created_at": "<time>"
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "ws": {
+    "user": "admin",
+    "msg": {
+     "type": "call_service",
+     "domain": "notify",
+     "service": "persistent_notification",
+     "service_data": {
+      "message": "''",
+      "data": {
+       "notification_id": ""
+      }
+     }
+    }
+   },
+   "replies": [
+    {
+     "type": "result",
+     "success": true,
+     "result": {}
+    }
+   ],
+   "events": [
+    {
+     "sub": "panel",
+     "event": {
+      "type": "added",
+      "notifications": {
+       "": {
+        "message": "''",
+        "notification_id": "",
+        "title": null,
+        "created_at": "<time>"
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "ws": {
+    "user": "admin",
+    "msg": {
+     "type": "call_service",
+     "domain": "notify",
+     "service": "persistent_notification",
+     "service_data": {
+      "message": "None",
+      "data": {
+       "notification_id": null
+      }
+     }
+    }
+   },
+   "replies": [
+    {
+     "type": "result",
+     "success": true,
+     "result": {}
+    }
+   ],
+   "events": [
+    {
+     "sub": "panel",
+     "event": {
+      "type": "added",
+      "notifications": {
+       "<id>": {
+        "message": "None",
+        "notification_id": "<id>",
+        "title": null,
+        "created_at": "<time>"
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "ws": {
+    "user": "admin",
+    "msg": {
+     "type": "persistent_notification/get"
+    }
+   },
+   "replies": [
+    {
+     "type": "result",
+     "success": true,
+     "result": [
+      {
+       "message": "5.0",
+       "notification_id": 5.0,
+       "title": null,
+       "created_at": "<time>"
+      },
+      {
+       "message": "'5'",
+       "notification_id": "5",
+       "title": null,
+       "created_at": "<time>"
+      },
+      {
+       "message": "1.5",
+       "notification_id": 1.5,
+       "title": null,
+       "created_at": "<time>"
+      },
+      {
+       "message": "1",
+       "notification_id": 1,
+       "title": null,
+       "created_at": "<time>"
+      },
+      {
+       "message": "False",
+       "notification_id": false,
+       "title": null,
+       "created_at": "<time>"
+      },
+      {
+       "message": "''",
+       "notification_id": "",
+       "title": null,
+       "created_at": "<time>"
+      },
+      {
+       "message": "None",
+       "notification_id": "<id>",
+       "title": null,
+       "created_at": "<time>"
+      }
+     ]
+    }
+   ],
+   "events": []
+  },
+  {
+   "ws": {
+    "user": "admin",
+    "msg": {
+     "type": "call_service",
+     "domain": "persistent_notification",
+     "service": "dismiss",
+     "service_data": {
+      "notification_id": 5
+     }
+    }
+   },
+   "replies": [
+    {
+     "type": "result",
+     "success": true,
+     "result": {}
+    }
+   ],
+   "events": [
+    {
+     "sub": "panel",
+     "event": {
+      "type": "removed",
+      "notifications": {
+       "5": {
+        "message": "'5'",
+        "notification_id": "5",
+        "title": null,
+        "created_at": "<time>"
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "ws": {
+    "user": "admin",
+    "msg": {
+     "type": "persistent_notification/get"
+    }
+   },
+   "replies": [
+    {
+     "type": "result",
+     "success": true,
+     "result": [
+      {
+       "message": "5.0",
+       "notification_id": 5.0,
+       "title": null,
+       "created_at": "<time>"
+      },
+      {
+       "message": "1.5",
+       "notification_id": 1.5,
+       "title": null,
+       "created_at": "<time>"
+      },
+      {
+       "message": "1",
+       "notification_id": 1,
+       "title": null,
+       "created_at": "<time>"
+      },
+      {
+       "message": "False",
+       "notification_id": false,
+       "title": null,
+       "created_at": "<time>"
+      },
+      {
+       "message": "''",
+       "notification_id": "",
+       "title": null,
+       "created_at": "<time>"
+      },
+      {
+       "message": "None",
+       "notification_id": "<id>",
+       "title": null,
+       "created_at": "<time>"
+      }
+     ]
+    }
+   ],
+   "events": []
+  },
+  {
+   "ws": {
+    "user": "admin",
+    "msg": {
+     "type": "call_service",
+     "domain": "notify",
+     "service": "persistent_notification",
+     "service_data": {
+      "message": "x",
+      "data": {
+       "notification_id": []
+      }
+     }
+    }
+   },
+   "replies": [
+    {
+     "type": "result",
+     "success": false,
+     "error": {
+      "code": "unknown_error",
+      "message": "cannot use 'list' as a dict key (unhashable type: 'list')"
+     }
+    }
+   ],
+   "events": []
+  },
+  {
+   "ws": {
+    "user": "admin",
+    "msg": {
+     "type": "call_service",
+     "domain": "notify",
+     "service": "persistent_notification",
+     "service_data": {
+      "message": "x",
+      "data": {
+       "notification_id": [
+        "a"
+       ]
+      }
+     }
+    }
+   },
+   "replies": [
+    {
+     "type": "result",
+     "success": false,
+     "error": {
+      "code": "unknown_error",
+      "message": "cannot use 'list' as a dict key (unhashable type: 'list')"
+     }
+    }
+   ],
+   "events": []
+  },
+  {
+   "ws": {
+    "user": "admin",
+    "msg": {
+     "type": "call_service",
+     "domain": "notify",
+     "service": "persistent_notification",
+     "service_data": {
+      "message": "x",
+      "data": {
+       "notification_id": {}
+      }
+     }
+    }
+   },
+   "replies": [
+    {
+     "type": "result",
+     "success": false,
+     "error": {
+      "code": "unknown_error",
+      "message": "cannot use 'dict' as a dict key (unhashable type: 'dict')"
+     }
+    }
+   ],
+   "events": []
+  },
+  {
+   "ws": {
+    "user": "admin",
+    "msg": {
+     "type": "call_service",
+     "domain": "notify",
+     "service": "persistent_notification",
+     "service_data": {
+      "message": "x",
+      "data": {
+       "notification_id": {
+        "a": 1
+       }
+      }
+     }
+    }
+   },
+   "replies": [
+    {
+     "type": "result",
+     "success": false,
+     "error": {
+      "code": "unknown_error",
+      "message": "cannot use 'dict' as a dict key (unhashable type: 'dict')"
+     }
+    }
+   ],
+   "events": []
+  },
+  {
+   "ws": {
+    "user": "admin",
+    "msg": {
+     "type": "call_service",
+     "domain": "persistent_notification",
+     "service": "dismiss_all"
+    }
+   },
+   "replies": [
+    {
+     "type": "result",
+     "success": true,
+     "result": {}
+    }
+   ],
+   "events": [
+    {
+     "sub": "panel",
+     "event": {
+      "type": "removed",
+      "notifications": {
+       "5": {
+        "message": "5.0",
+        "notification_id": 5.0,
+        "title": null,
+        "created_at": "<time>"
+       },
+       "1.5": {
+        "message": "1.5",
+        "notification_id": 1.5,
+        "title": null,
+        "created_at": "<time>"
+       },
+       "true": {
+        "message": "1",
+        "notification_id": 1,
+        "title": null,
+        "created_at": "<time>"
+       },
+       "false": {
+        "message": "False",
+        "notification_id": false,
+        "title": null,
+        "created_at": "<time>"
+       },
+       "": {
+        "message": "''",
+        "notification_id": "",
+        "title": null,
+        "created_at": "<time>"
+       },
+       "<id>": {
+        "message": "None",
+        "notification_id": "<id>",
+        "title": null,
+        "created_at": "<time>"
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "ws": {
+    "user": "user",
+    "msg": {
+     "type": "call_service",
+     "domain": "persistent_notification",
+     "service": "create",
+     "service_data": {
+      "message": 5,
+      "title": 6
+     }
+    }
+   },
+   "replies": [
+    {
+     "type": "result",
+     "success": true,
+     "result": {}
+    }
+   ],
+   "events": [
+    {
+     "sub": "panel",
+     "event": {
+      "type": "added",
+      "notifications": {
+       "<id>": {
+        "message": "5",
+        "notification_id": "<id>",
+        "title": "6",
+        "created_at": "<time>"
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "ws": {
+    "user": "admin",
+    "msg": {
      "type": "persistent_notification/get",
      "x": 1
     }
@@ -798,7 +1628,7 @@
      "success": false,
      "error": {
       "code": "invalid_format",
-      "message": "extra keys not allowed. Got {'id': 26, 'type': 'persistent_notification/get', 'x': 1}"
+      "message": "extra keys not allowed. Got {'id': 44, 'type': 'persistent_notification/get', 'x': 1}"
      }
     }
    ],

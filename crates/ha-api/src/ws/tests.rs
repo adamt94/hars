@@ -212,9 +212,13 @@ impl Client {
 
 /// A login for the owner, through the same code paths the HTTP views use.
 pub(crate) fn token(auth: &Auth) -> (String, String) {
+    token_of(auth, "alex", "secret")
+}
+
+fn token_of(auth: &Auth, name: &str, password: &str) -> (String, String) {
     const CLIENT: &str = "http://127.0.0.1:8123/";
     let flow = auth.start_login_flow(CLIENT, None);
-    let user = auth.check_password("alex", "secret").unwrap();
+    let user = auth.check_password(name, password).unwrap();
     let code = auth.finish_login_flow(&flow, CLIENT, &user, None).unwrap();
     let t = auth.exchange_code(Some(CLIENT), Some(&code), None).unwrap();
     (t.access_token, t.refresh_token.unwrap())
@@ -1647,6 +1651,14 @@ async fn persistent_notification_matches_home_assistant() {
     let s = server().await;
     ha_components::persistent_notification::register(&s.hass);
     let mut admin = Client::authed(&s, &token(&s.auth).0).await;
+    s.auth.add_user("user", "pw").unwrap();
+    let mut user = Client::authed(&s, &token_of(&s.auth, "user", "pw").0).await;
+    let described = admin.call(json!({"id": 1, "type": "get_services"})).await;
+    for (domain, actions) in v["descriptions"].as_object().unwrap() {
+        for (action, want) in actions.as_object().unwrap() {
+            assert_eq!(described["result"][domain][action], *want, "{action}");
+        }
+    }
     let mut panel = Client::authed(&s, &token(&s.auth).0).await;
     panel
         .send(json!({"id": 1, "type": "persistent_notification/subscribe"}))
@@ -1654,25 +1666,26 @@ async fn persistent_notification_matches_home_assistant() {
     for first in v["subscribe"]["first"].as_array().unwrap() {
         assert_eq!(panel.recv().await, *first);
     }
+    // Each user's messages are numbered from 1, as the script's.
+    let mut admin = Client::authed(&s, &token(&s.auth).0).await;
+    let (mut admin_id, mut user_id) = (0, 0);
     for (i, step) in v["steps"].as_array().unwrap().iter().enumerate() {
-        // The one id that is in an error's text.
-        let id = i as u64 + 1;
+        let (client, id) = match step["ws"]["user"].as_str().unwrap() {
+            "admin" => (&mut admin, &mut admin_id),
+            "user" => (&mut user, &mut user_id),
+            other => panic!("{other}"),
+        };
+        *id += 1;
         let mut msg = step["ws"]["msg"].clone();
-        msg["id"] = json!(id);
-        let mut expected = step["replies"][0].clone();
-        if msg.get("x").is_some() {
-            expected["error"]["message"] = json!(format!(
-                "extra keys not allowed. Got {{'id': {id}, 'type': 'persistent_notification/get', 'x': 1}}"
-            ));
-        }
-        let reply = plain_notifications(admin.call(msg.clone()).await);
-        assert_eq!(reply, expected, "{msg}");
+        msg["id"] = json!(*id);
+        let reply = plain_notifications(client.call(msg.clone()).await);
+        assert_eq!(reply, step["replies"][0], "{msg}");
         for event in step["events"].as_array().unwrap() {
             let told = plain_notifications(panel.recv().await);
             assert_eq!(told["event"], event["event"], "{msg}");
         }
         // Nothing else was said.
-        let ping = panel.call(json!({"id": id + 1, "type": "ping"})).await;
+        let ping = panel.call(json!({"id": i + 2, "type": "ping"})).await;
         assert_eq!(ping["type"], "pong", "{msg}: {ping}");
     }
     // A panel that comes later is told what there is; one that left, nothing.

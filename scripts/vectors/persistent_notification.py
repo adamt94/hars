@@ -9,8 +9,10 @@ Runs on `config_flow.py`'s Home Assistant 2026.6.1 (its `run`), with
 `persistent_notification` and `notify` set up, and writes
 crates/ha-api/src/ws/vectors/persistent_notification.json: what each action
 and `persistent_notification/get` answer, and what a
-`persistent_notification/subscribe` is told after each. Random ids are
-`<id>` and times `<time>`. Run it twice: the output must not change.
+`persistent_notification/subscribe` is told after each; and the actions'
+descriptions, as `get_services` has them (these also need `hassil==3.5.0`
+and `home-assistant-intents==2026.6.1`). Random ids are `<id>` and times
+`<time>`. Run it twice: the output must not change.
 """
 
 import asyncio
@@ -65,6 +67,19 @@ STEPS = [
     call("dismiss", {}),
     call("persistent_notification", {"title": "x"}, "notify"),
     call("persistent_notification", {"message": "x", "data": 5}, "notify"),
+    # An id inside `data` is taken as it is: 5 isn't "5", but is 5.0.
+    call("dismiss_all"),
+    *(call("persistent_notification", {"message": repr(i), "data": {"notification_id": i}},
+           "notify")
+      for i in (5, "5", 5.0, 1.5, True, 1, False, "", None)),
+    GET,
+    call("dismiss", {"notification_id": 5}),
+    GET,
+    *(call("persistent_notification", {"message": "x", "data": {"notification_id": i}},
+           "notify")
+      for i in ([], ["a"], {}, {"a": 1})),
+    call("dismiss_all"),
+    call("create", {"message": 5, "title": 6}, user="user"),
     cf.ws({"type": f"{DOMAIN}/get", "x": 1}),
     cf.ws({"type": f"{DOMAIN}/get"}, "user"),
 ]
@@ -84,6 +99,19 @@ async def main():
         await start(hass)
 
     HomeAssistant.async_start = with_notifications
+    described = {}
+    stop = HomeAssistant.async_stop
+
+    async def describe(hass, **kwargs):
+        from homeassistant.helpers.service import async_get_all_descriptions
+
+        all_ = await async_get_all_descriptions(hass)
+        ours = {DOMAIN: all_[DOMAIN], "notify": {DOMAIN: all_["notify"][DOMAIN]}}
+        # Sorted: a selector's defaults come in a set's order.
+        described.update(json.loads(json.dumps(ours, sort_keys=True)))
+        await stop(hass, **kwargs)
+
+    HomeAssistant.async_stop = describe
     result = await cf.run([("panel", {"type": f"{DOMAIN}/subscribe"})],
                           json.loads(json.dumps(STEPS)))
     for step in result["steps"]:
@@ -91,7 +119,8 @@ async def main():
         for reply in step["replies"]:
             if isinstance(reply.get("result"), dict):
                 reply["result"].pop("context", None)
-    cf.write(OUT, {"subscribe": result["subscriptions"][0], "steps": result["steps"]})
+    cf.write(OUT, {"descriptions": described, "subscribe": result["subscriptions"][0],
+                   "steps": result["steps"]})
 
 
 if __name__ == "__main__":
