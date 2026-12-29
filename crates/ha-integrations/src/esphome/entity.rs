@@ -679,6 +679,7 @@ impl LightHandle {
             on: st.state,
             color_mode: mode,
             brightness: Some(brightness),
+            brightness_part: 0.0,
             color_temp_kelvin,
             min_color_temp_kelvin: self.min_kelvin,
             max_color_temp_kelvin: self.max_kelvin,

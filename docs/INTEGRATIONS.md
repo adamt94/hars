@@ -25,6 +25,7 @@ using it.
 | [Google Cast](#google-cast) | `cast` | Local, found by mDNS, pushed over TLS | The UI, or import |
 | [Philips Hue](#philips-hue) | `hue` | Local, pushed by the bridge | The UI, or import |
 | [TP-Link Smart Home](#tp-link-smart-home) | `tplink` | Local, polled every 5 s | The UI, or import, with the `tplink` build feature |
+| [HomeKit Device](#homekit-device) | `homekit_controller` | Local, pushed, and polled every 60 s | Import, with the `homekit` build feature |
 | [LIFX](#lifx) | `lifx` | Local, polled every 10 s | The UI, or import |
 | [SwitchBot Cloud](#switchbot-cloud) | `switchbot_cloud` | Cloud, polled every 600 s | The UI, or import |
 | [Matter](#matter) | `matter` | Local push from Matter Server | The UI, or import |
@@ -317,6 +318,37 @@ W, and today's and this month's energy in kWh. TPAP needs the account again
 after a restart, so it is kept in a plaintext file under `.storage/tplink.*`
 (mode 0600 on Unix), which goes with the entry. To change the credentials,
 remove the plug and add it again.
+
+### HomeKit Device
+
+Accessories made for Apple Home that are paired with Home Assistant instead,
+controlled on your own network. The default binary doesn't have it: build with
+`cargo build --release --locked -p ha-server --features homekit`, and keep the
+feature when you upgrade.
+
+`hars import` brings Home Assistant's `homekit_controller` entries over with
+the keys they hold: nothing has to be paired again. Stop Home Assistant before
+you start hars. An accessory accepts both, but each would control it.
+
+hars runs the switches, outlets, faucets, valves, lights, sensors, binary
+sensors and buttons of an accessory, or of each accessory behind a bridge,
+with the entities they have in Home Assistant 2026.6.1. An accessory tells
+hars of changes at once, and is also asked every minute. After three polls
+without an answer its entities are `unavailable`.
+
+**Deleting an entry unpairs the accessory**, as in Home Assistant, so that it
+can be paired again. If the accessory can't be reached at that moment, reset it
+before you pair it with something else.
+
+Not yet in hars:
+
+- Pairing an accessory in the UI, and finding one again whose address changed.
+  Give your accessories fixed addresses in your router.
+- Thermostats, covers, locks, fans, humidifiers, numbers, selects, events,
+  televisions, cameras and alarms. Their imported entities stay in the registry
+  and have no state.
+- Accessories on Bluetooth or Thread. The import report names them.
+- What an update adds to an accessory, until you reload its entry.
 
 ### LIFX
 

@@ -1289,9 +1289,9 @@ fn a_device_change_enables_what_its_disable_disabled() {
 /// A device with legacy-named entities (`has_entity_name` false) can be
 /// named when HA's `async_device_modified` writes no name for them: their
 /// rows stay as they are. One whose own name starts with the device's and
-/// has no name the user gave would be given one: that is refused.
+/// has no name the user gave is given one.
 #[test]
-fn a_device_with_legacy_named_entities_is_named_where_ha_writes_no_name() {
+fn a_device_with_legacy_named_entities_is_named_as_ha_names_it() {
     let hass = Hass::new();
     let legacy = |id: &str, original: &str, name: Option<&str>| {
         Arc::new(Entity {
@@ -1346,15 +1346,34 @@ fn a_device_with_legacy_named_entities_is_named_where_ha_writes_no_name() {
     // An integration whose entities don't follow is still refused.
     assert_eq!(
         reg.update_device("dev", &named("Bridge"), &|_| false).err(),
-        Some(DeviceRefusal::Rename(Some("hue".into())))
+        Some(DeviceRefusal::Rename("hue".into()))
     );
 
-    let reg = registry(vec![legacy("switch.wake", "Hue Bridge Wake up", None)]);
+    let reg = registry(vec![
+        legacy("switch.wake", "Hue Bridge Wake up", None),
+        legacy("switch.main", "Hue Bridge", None),
+    ]);
+    let mut rx = hass.bus().subscribe();
+    reg.update_device("dev", &named("Hub"), &follows).unwrap();
+    let names = |reg: &Registry| {
+        let r = reg.snapshot();
+        let names = r.entities.iter().map(|e| e.name.clone().unwrap());
+        names.collect::<Vec<_>>()
+    };
+    assert_eq!(names(&reg), ["Hub Wake up", "Hub"]);
     assert_eq!(
-        reg.update_device("dev", &named("Hub"), &follows).err(),
-        Some(DeviceRefusal::Rename(None))
+        events(&mut rx)[1].1,
+        json!({"action": "update", "entity_id": "switch.wake", "changes": {"name": null}})
     );
-    assert_eq!(reg.snapshot().devices[0].name_by_user, None);
+    // Another spelling of the same name is a name too.
+    let reg_case = registry(vec![legacy("switch.wake", "Hue Bridge Wake up", None)]);
+    reg_case
+        .update_device("dev", &named("HUE bridge"), &follows)
+        .unwrap();
+    assert_eq!(names(&reg_case), ["HUE bridge Wake up"]);
+    // From then on the name is the user's.
+    reg.update_device("dev", &named("Den"), &follows).unwrap();
+    assert_eq!(names(&reg), ["Hub Wake up", "Hub"]);
 }
 
 /// A name that would touch a legacy-named row (its unprefixed name

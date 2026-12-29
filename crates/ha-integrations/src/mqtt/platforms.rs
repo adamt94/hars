@@ -75,6 +75,7 @@ impl LightNative {
             on: self.on == Some(true),
             color_mode: Some(self.mode),
             brightness: self.brightness,
+            brightness_part: 0.0,
             color_temp_kelvin: self.kelvin,
             min_color_temp_kelvin: l.min_kelvin,
             max_color_temp_kelvin: l.max_kelvin,

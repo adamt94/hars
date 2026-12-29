@@ -165,6 +165,9 @@ pub struct LightState {
     /// The mode it's in (ignored while off).
     pub color_mode: Option<ColorMode>,
     pub brightness: Option<i64>,
+    /// What `brightness` leaves out, below 1: some integrations' is no
+    /// whole number, and steps go from there.
+    pub brightness_part: f64,
     pub color_temp_kelvin: Option<i64>,
     pub min_color_temp_kelvin: i64,
     pub max_color_temp_kelvin: i64,
@@ -346,6 +349,8 @@ pub struct Params {
     pub brightness_step_pct: Option<f64>,
     pub transition: Option<f64>,
     pub brightness: Option<i64>,
+    /// As [`LightState::brightness_part`], of a step from such a one.
+    pub brightness_part: f64,
     pub color_temp_kelvin: Option<i64>,
     pub hs_color: Option<(f64, f64)>,
     pub rgb_color: Option<[i64; 3]>,
@@ -392,6 +397,7 @@ impl Params {
             brightness_step_pct: f("brightness_step_pct"),
             transition: f("transition"),
             brightness: i("brightness"),
+            brightness_part: 0.0,
             color_temp_kelvin: i("color_temp_kelvin"),
             hs_color: pairf("hs_color"),
             rgb_color: ints3("rgb_color"),
@@ -466,19 +472,20 @@ pub fn process_turn_on(
     use color::*;
     let mut p = params.clone();
     if !p.is_empty() && (p.brightness_step.is_some() || p.brightness_step_pct.is_some()) {
-        let base = if s.on {
-            s.brightness.filter(|b| *b != 0).unwrap_or(0)
-        } else {
-            0
+        let base = match s.brightness {
+            Some(b) if s.on => b as f64 + s.brightness_part,
+            _ => 0.0,
         };
         let b = if let Some(step) = p.brightness_step.take() {
-            base + step
+            base + step as f64
         } else {
             let step_pct = p.brightness_step_pct.take().unwrap_or(0.0);
-            let pct = (base as f64 / 255.0 * 100.0).round_ties_even();
-            ((pct + step_pct) / 100.0 * 255.0).round_ties_even() as i64
+            let pct = (base / 255.0 * 100.0).round_ties_even();
+            ((pct + step_pct) / 100.0 * 255.0).round_ties_even()
         };
-        p.brightness = Some(b.clamp(0, 255));
+        let b = b.clamp(0.0, 255.0);
+        p.brightness = Some(b as i64);
+        p.brightness_part = b.fract();
         preprocess(&mut p, profiles);
     }
     if (p.is_empty() || !s.on) || p.transition.is_none() {
@@ -589,7 +596,7 @@ pub fn process_turn_on(
 
 /// Whether processed parameters turn the light off (brightness or white 0).
 pub fn is_off(p: &Params) -> bool {
-    p.brightness == Some(0) || p.white == Some(White::Level(Some(0)))
+    (p.brightness == Some(0) && p.brightness_part == 0.0) || p.white == Some(White::Level(Some(0)))
 }
 
 /// `filter_turn_on_params`.

@@ -295,7 +295,7 @@ impl Sensor {
     /// The sensor component's `state`: a number where one is expected, in
     /// the unit shown.
     pub fn state(&self, s: &Status) -> Option<String> {
-        let mut v = match self.value(s)? {
+        let v = match self.value(s)? {
             Shown::Text(text) if self.class == Some("enum") => return Some(text.to_owned()),
             Shown::Text(text) if self.class.is_none() && self.state_class.is_none() => {
                 return Some(text.to_owned());
@@ -307,17 +307,7 @@ impl Sensor {
             },
             Shown::Number(v) => v,
         };
-        if let (Some(native), Some(unit)) = (&self.native, &self.unit)
-            && *native != unit.as_str()
-            && let Some(class) = self.units().class
-            && let Some(converted) = class.convert(v.get(), native, unit)
-        {
-            v = Temp::Float(converted);
-        }
-        Some(match v {
-            Temp::Int(i) => i.to_string(),
-            Temp::Float(f) => crate::num::py_format(f, 15),
-        })
+        Some(self.units().state(v, self.unit.as_deref()))
     }
 }
 

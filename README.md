@@ -21,6 +21,7 @@ to choose a message based on a sensor reading. Use `if`, `then` and optional
 
 - Add **ESPHome, Google Cast, Philips Hue, LIFX, Matter, MQTT, Shelly, SwitchBot Cloud and Tuya** in Settings.
 - With the `tplink` feature, add or import Kasa and Tapo plugs, switches, fans, dimmers, bulbs and strips over XOR, KLAP or SMART AES.
+- With the `homekit` feature, import HomeKit accessories paired with Home Assistant: switches, outlets, valves, lights and sensors.
 - Add or import online Shelly Gen1 single-relay switches and plugs for local control and metering.
 - Add MQTT brokers with verified TLS in Settings or import a broker with a custom CA certificate.
 - Set an MQTT thermostat's mode, power, temperature and fan speed, and see its current temperature and activity.

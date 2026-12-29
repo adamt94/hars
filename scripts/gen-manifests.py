@@ -25,7 +25,7 @@ import zipfile
 DOMAINS = set(
     """api auth automation binary_sensor brands button cast climate config cover
     default_config device_tracker esphome event fan frontend group history
-    homeassistant http hue humidifier image input_boolean labs lifx light lock logbook lovelace
+    homeassistant homekit_controller http hue humidifier image input_boolean labs lifx light lock logbook lovelace
     matter media_player met mobile_app mqtt notify number onboarding person
     persistent_notification recorder remote repairs scene script select sensor
     shelly sun switch switchbot_cloud system_log tplink tuya vacuum weather websocket_api zone
@@ -35,6 +35,9 @@ DOMAINS = set(
 
 # What hars has a config flow for, or will next (docs/ROADMAP.md).
 FLOW_DOMAINS = {"cast", "esphome", "hue", "lifx", "matter", "mqtt", "shelly", "switchbot_cloud", "tplink", "tuya"}
+
+# Only in builds with the feature that runs them.
+GATED = {"homekit_controller": "homekit"}
 
 
 def main(wheel):
@@ -54,6 +57,8 @@ def main(wheel):
         m["overwrites_built_in"] = False
         text = json.dumps(m, separators=(",", ":"), ensure_ascii=False)
         assert '"#' not in text
+        if d in GATED:
+            out.append(f'    #[cfg(feature = "{GATED[d]}")]')
         out.append(f'    ("{d}", r#"{text}"#),')
     out.append("];")
     listed = json.loads(z.read("homeassistant/generated/integrations.json"))

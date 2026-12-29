@@ -1467,3 +1467,22 @@ request worker to exit before measuring 60 quiet seconds.
 The host passed the resource gate. Its figures exclude the Python child,
 which used 25,164 KiB RSS after the request with a mocked SoCo library.
 This run does not measure the real library or physical speaker traffic.
+
+### Optional HomeKit Device, 2026-12-28
+
+Cross-compiled x86-64 musl release with packed relocations on `eed10e3f`
+plus this change: 15,182,632 bytes with the default features and 15,431,016
+with `--features homekit` (+248,384), both under the 15 MiB limit.
+
+An entry is one task and one connection. The accessory is asked once a minute,
+as Home Assistant does, and pushes the rest.
+
+macOS aarch64 release build with `--features homekit`, 25 s after start and
+again after 60 s idle, with `homekit-accessory.py` (a bridge of 4 accessories,
+9 entities). `ps` counts CPU in hundredths of a second. This isn't the
+`scripts/perf.sh` gate, which CI runs on the default build.
+
+| entry | RSS | CPU used in the 60 s |
+|---|---|---|
+| none | 10.3, then 10.3 MiB | 0.00 s |
+| HomeKit, 4 accessories | 11.2, then 11.2 MiB | 0.00 s |

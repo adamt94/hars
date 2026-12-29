@@ -2053,7 +2053,10 @@ async fn what_running_entities_cant_follow_is_refused() {
             ))
             .await,
     );
-    assert!(said.contains("carry its name"), "{said}");
+    assert_eq!(
+        said,
+        "hars can't rename a device of the mobile_app integration yet"
+    );
     let msg = json!({"type": "config/entity_registry/update", "entity_id": "weather.phone",
                      "new_entity_id": "weather.lamp", "area_id": "hall"});
     let said = refused(admin.call(&msg).await);

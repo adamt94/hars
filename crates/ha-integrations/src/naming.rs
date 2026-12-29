@@ -82,19 +82,14 @@ impl<'a> Names<'a> {
                     .and_then(|a| self.registries.areas.iter().find(|x| x.id == a))
                     .map(|a| a.name.as_str());
                 let parts: Vec<&str> = [area, Some(device), name].into_iter().flatten().collect();
-                let base = format!("{domain}.{}", ha_components::slugify(&parts.join(" ")));
                 let mut given = self.given.lock();
-                let taken = |id: &str| {
-                    self.registries.entities.iter().any(|e| e.entity_id == id)
-                        || given.iter().any(|g| g == id)
-                        || EntityId::parse(id).is_ok_and(|i| self.hass.states().get(&i).is_some())
-                };
-                let id = (1..)
-                    .map(|n| match n {
-                        1 => base.clone(),
-                        n => format!("{base}_{n}"),
-                    })
-                    .find(|id| !taken(id))?;
+                let id = ha_registry::available_entity_id_except(
+                    self.registries,
+                    self.hass,
+                    domain,
+                    &parts.join(" "),
+                    &given,
+                );
                 given.push(id.clone());
                 id
             }

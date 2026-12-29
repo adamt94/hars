@@ -36,7 +36,7 @@ CLASSES = [
     "battery", "carbon_dioxide", "carbon_monoxide", "conductivity", "current", "distance",
     "duration", "energy", "frequency", "humidity", "illuminance", "ph", "pm1", "pm10", "pm25",
     "power", "precipitation", "precipitation_intensity", "pressure", "temperature",
-    "volatile_organic_compounds", "voltage", "weight", "wind_direction", "wind_speed",
+    "sound_pressure", "volatile_organic_compounds", "voltage", "weight", "wind_direction", "wind_speed",
 ]
 
 

@@ -4,6 +4,7 @@
 //! conversions between them, the unit a new sensor is first shown in, the
 //! one the user or HA's options then give it, and its display precision.
 
+use crate::climate::Temp;
 use ha_core::Hass;
 use ha_registry::Entity;
 use serde_json::{Value, json};
@@ -258,6 +259,20 @@ impl Units<'_> {
                 unit,
                 options: None,
             },
+        }
+    }
+
+    /// `SensorEntity.state` of a number, shown in `unit`.
+    pub fn state(&self, mut v: Temp, unit: Option<&str>) -> String {
+        if let (Some(class), Some(native), Some(unit)) = (self.class, self.native, unit)
+            && native != unit
+            && let Some(converted) = class.convert(v.get(), native, unit)
+        {
+            v = Temp::Float(converted);
+        }
+        match v {
+            Temp::Int(i) => i.to_string(),
+            Temp::Float(f) => crate::num::py_format(f, 15),
         }
     }
 

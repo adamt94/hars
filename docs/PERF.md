@@ -79,7 +79,7 @@ state change.
    frontend) is served from disk. *Why:* compiled-in bytes are file-backed
    pages the kernel can drop; parsed copies are heap that stays.
 10. **Feature-gate heavy integrations.** The Kasa and Tapo clients use the optional
-    `tplink` feature ([ADR 0005](adr/0005-integrations-compiled-in.md)).
+    `tplink` feature, and HomeKit the optional `homekit` ([ADR 0005](adr/0005-integrations-compiled-in.md)).
     An integration that adds more than 512 KiB to the release binary, or
     brings a dependency tree nothing else uses (an MQTT or Zigbee stack),
     goes in its own crate behind a Cargo feature, on by default. *Why:*

@@ -11,7 +11,8 @@
 mod live;
 pub use live::{
     AreaRefusal, DeviceInfo, DevicePatch, DeviceRefusal, EntityPatch, EntryInfo, EntryLookup,
-    Lookup, NewArea, Registry, RenameRefusal, WeakLookup, available_entity_id, format_mac,
+    Lookup, NewArea, Registry, RenameRefusal, WeakLookup, available_entity_id,
+    available_entity_id_except, format_mac,
 };
 
 use ha_core::storage::{Store, StoreError};

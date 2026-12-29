@@ -143,13 +143,10 @@ fn update(conn: &Conn, id: u64, msg: &Map<String, Value>) -> Result<(), Invalid>
         Err(DeviceRefusal::Disable) => {
             cant("hars can't disable or enable a device yet");
         }
-        Err(DeviceRefusal::Rename(Some(platform))) => {
+        Err(DeviceRefusal::Rename(platform)) => {
             cant(&format!(
                 "hars can't rename a device of the {platform} integration yet"
             ));
-        }
-        Err(DeviceRefusal::Rename(None)) => {
-            cant("hars can't rename a device whose entities carry its name in their own yet");
         }
     }
     Ok(())
