@@ -442,7 +442,7 @@ async fn run(
         components: components.clone(),
         domain_of: domain_of.clone(),
     };
-    let _listed = Listed::new(shared, live);
+    let _listed = Listed::new(shared, live.clone());
 
     loop {
         let due = bridge.next_due();
@@ -452,16 +452,8 @@ async fn run(
                 let Some(again) = bridge.state_changed(&event) else {
                     continue;
                 };
-                let (this, of) = (bridge.clone(), domain_of.clone());
-                let registries = components.registries();
-                let renewed = tokio::task::spawn_blocking(move || {
-                    this.renew(&again, &registries, &*of);
-                    this.count()
-                });
-                if renewed.await.unwrap_or(false) {
-                    bridge.save();
-                    what.send_replace(said(&bridge, &host, &known, port));
-                }
+                // The rest goes on meanwhile.
+                tokio::spawn(live.clone().reload(again));
             }
             () = async { tokio::time::sleep_until(due.unwrap_or_else(tokio::time::Instant::now)).await },
                 if due.is_some() => bridge.run_due(),

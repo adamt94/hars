@@ -545,6 +545,11 @@ impl Bridge {
             tracing::error!("Unable to generate unique aid allocation for {id}");
             return false;
         };
+        if parts.all.iter().any(|p| p.accessory.aid == aid) {
+            // The entity had another id, and is served under that one.
+            tracing::error!("Failed to create a HomeKit accessory for {id}: it has one");
+            return false;
+        }
         let mut config = self.wanted.entities.get(id).cloned().unwrap_or_default();
         about::describe(&mut config, id, registries, domain_of, &|d| {
             (self.name_of)(d).map(str::to_owned)
@@ -762,10 +767,11 @@ impl Bridge {
         registries: &Registries,
         domain_of: &dyn Fn(&str) -> Option<String>,
     ) {
+        // Locked first: a change after this one finds the new accessory.
+        let mut parts = self.parts.lock();
         let Some(state) = self.hass.states().get(entity) else {
             return;
         };
-        let mut parts = self.parts.lock();
         let Some(place) = parts.all.iter().position(|p| p.entity == *entity) else {
             return;
         };
@@ -834,14 +840,19 @@ impl Bridge {
 
     /// `async_unpair`: whether it could be written down.
     pub async fn unpair(self: &Arc<Self>) -> bool {
-        self.show_again.store(true, Ordering::Release);
-        let nobody = |_: &mut Host| Ok((Vec::new(), Some(Vec::new())));
-        // Any answer is that it failed.
-        let done = self.pair(0, nobody).await.is_ok_and(|said| said.is_empty());
-        if !done {
-            self.show_again.store(false, Ordering::Release);
-        }
-        done
+        let this = self.clone();
+        // To its end, though whoever called is gone meanwhile.
+        let work = tokio::spawn(async move {
+            this.show_again.store(true, Ordering::Release);
+            let nobody = |_: &mut Host| Ok((Vec::new(), Some(Vec::new())));
+            // Any answer is that it failed.
+            let done = this.pair(0, nobody).await.is_ok_and(|said| said.is_empty());
+            if !done {
+                this.show_again.store(false, Ordering::Release);
+            }
+            done
+        });
+        work.await.unwrap_or(false)
     }
 
     #[cfg(test)]

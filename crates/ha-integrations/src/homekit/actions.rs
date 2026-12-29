@@ -78,14 +78,7 @@ impl Live {
         }
         if bridge.is_alone() {
             // There is no bridge to take it out of.
-            self.change(move |live| {
-                let registries = live.components.registries();
-                for id in &ids {
-                    live.bridge.renew(id, &registries, &*live.domain_of);
-                }
-            })
-            .await;
-            return;
+            return self.renew(ids).await;
         }
         let gone = self
             .change(move |live| {
@@ -104,6 +97,24 @@ impl Live {
             })
             .await;
         }
+    }
+
+    /// `async_reload_accessories`: once a reset has come to its end.
+    pub async fn reload(self, id: EntityId) {
+        let _one = self.bridge.resetting.lock().await;
+        if self.bridge.runs() {
+            self.renew(vec![id]).await;
+        }
+    }
+
+    async fn renew(&self, ids: Vec<EntityId>) {
+        self.change(move |live| {
+            let registries = live.components.registries();
+            for id in &ids {
+                live.bridge.renew(id, &registries, &*live.domain_of);
+            }
+        })
+        .await;
     }
 
     /// Changes what is served, and says so if it did.

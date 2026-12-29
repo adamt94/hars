@@ -1271,6 +1271,65 @@ async fn a_reload_starts_the_bridges_anew() {
     reset.unwrap();
     home.until(running).await;
     assert!(!Arc::ptr_eq(&of(), &bridge));
+
+    // Also one that begins while the reload waits for its turn, of a bridge
+    // that wasn't there yet when it was asked for.
+    let bridge = of();
+    let count = || bridge.entities().len();
+    let held = flows.hold_lifecycle().await;
+    let hidden = std::mem::take(&mut *home.shared.bridges.lock());
+    let mut reload = Box::pin(flows.reload("bridge"));
+    assert!(reload.as_mut().now_or_never().is_none());
+    *home.shared.bridges.lock() = hidden;
+    let reset = async {
+        let data = json!({"entity_id": "switch.lamp"});
+        let data = data.as_object().unwrap().clone();
+        let services = home
+            .hass
+            .call_service(DOMAIN, "reset_accessory", data, None, false, None);
+        services.await.unwrap();
+    };
+    let go = async {
+        home.until(|| count() == 1).await;
+        drop(held);
+    };
+    let reload = async {
+        reload.await;
+        assert_eq!(count(), 2);
+    };
+    tokio::join!(reset, go, reload);
+}
+
+/// `_reset_lock`: an accessory that has to be made anew meanwhile waits.
+#[tokio::test]
+async fn a_reset_holds_back_what_changes_its_shape() {
+    let home = Home::new().await;
+    let _task = home.start();
+    home.until(|| home.shared.bridges.lock().len() == 1).await;
+    let bridge = home.shared.bridges.lock()[0].bridge.clone();
+    let outlet = || {
+        let all = bridge.database(false);
+        let all = all["accessories"].as_array().unwrap().iter();
+        all.flat_map(|a| a["services"].as_array().unwrap().clone())
+            .any(|s| s["type"] == "47")
+    };
+    let data = json!({"entity_id": "switch.lamp"});
+    let data = data.as_object().unwrap().clone();
+    let reset = home
+        .hass
+        .call_service(DOMAIN, "reset_accessory", data, None, false, None);
+    let change = async {
+        home.until(|| bridge.entities() == ["switch.other"]).await;
+        let other = json!(["switch.other", "on", {"device_class": "outlet"}]);
+        set(&home.hass, &other);
+        while bridge.entities().len() == 1 {
+            assert!(!outlet());
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        home.until(outlet).await;
+    };
+    let (reset, ()) = tokio::join!(reset, change);
+    reset.unwrap();
 }
 
 /// An entity that has another id than when the bridge started, and one that
@@ -1315,6 +1374,26 @@ async fn what_is_reset_is_the_same_accessory() {
     assert_eq!(bridge.entities(), ["light.new"]);
     assert_eq!(aid(&bridge), before);
 
+    // One whose id is another's meanwhile isn't served twice.
+    let rows = |of: [&str; 2]| Registries {
+        entities: ["x", "y"]
+            .into_iter()
+            .zip(of)
+            .flat_map(|(unique, id)| {
+                let mut row = (*row(id).entities[0]).clone();
+                row.unique_id = Some(unique.into());
+                [Arc::new(row)]
+            })
+            .collect(),
+        ..Default::default()
+    };
+    set(&hass, &json!(["light.b", "on", {}]));
+    let (bridge, _dir) = start("bridge", &rows(["light.new", "light.b"]));
+    let gone = bridge.take_out(std::slice::from_ref(&new), &rows(["light.new", "light.b"]));
+    bridge.put_back(gone, &rows(["light.c", "light.new"]), &domain_of);
+    assert_eq!(bridge.entities(), ["light.b"]);
+    hass.remove_state(&EntityId::parse("light.b").unwrap());
+
     hass.remove_state(&new);
     let cover = EntityId::parse("cover.gate").unwrap();
     let there = json!(["cover.gate", "open", {"supported_features": 3}]);
@@ -1341,6 +1420,11 @@ async fn an_unpairing_that_fails_shows_no_code_later() {
     std::fs::rename(&there, &away).unwrap();
     std::fs::write(&there, "").unwrap();
     assert!(!bridge.unpair().await);
+    assert!(bridge.unpair().now_or_never().is_none());
+    tokio::task::yield_now().await;
+    let left = &bridge.show_again;
+    home.until(|| !left.load(std::sync::atomic::Ordering::Relaxed))
+        .await;
     std::fs::remove_file(&there).unwrap();
     std::fs::rename(&away, &there).unwrap();
     let code = home.code().await.unwrap();
