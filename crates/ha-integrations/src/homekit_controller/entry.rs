@@ -14,9 +14,10 @@ use crate::hap::verify::Pairing;
 use ha_core::SetupGuard;
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
+use std::pin::Pin;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
-use tokio::time::{Instant, MissedTickBehavior};
+use tokio::time::Instant;
 
 const POLL: Duration = Duration::from_secs(60);
 /// `DEBOUNCE_COOLDOWN`: a poll comes this long after it is due.
@@ -165,29 +166,116 @@ pub(super) async fn run(
     }
 }
 
+/// When to poll: `Debouncer`, which Home Assistant asks every minute and
+/// for a command. A poll comes ten seconds after it is asked for, or, soon
+/// after another, when that is ten seconds ago. What is due while one runs
+/// is dropped.
+struct Polls {
+    /// The next minute that asks for one.
+    minute: Instant,
+    timer: Option<Instant>,
+    /// Whether to poll when the timer goes off.
+    wanted: bool,
+    running: bool,
+}
+
+impl Polls {
+    fn new(now: Instant) -> Self {
+        Self {
+            minute: now + POLL,
+            timer: None,
+            wanted: false,
+            running: false,
+        }
+    }
+
+    fn want(&mut self, at: Instant) {
+        self.wanted = true;
+        self.timer.get_or_insert(at + SETTLE);
+    }
+
+    /// Catches up with the time. Whether a poll starts.
+    fn pass(&mut self, now: Instant) -> bool {
+        loop {
+            match self.timer.filter(|timer| *timer <= now) {
+                Some(timer) if timer <= self.minute => {
+                    self.timer = None;
+                    if std::mem::take(&mut self.wanted) && !self.running {
+                        self.running = true;
+                        return true;
+                    }
+                }
+                _ if self.minute <= now => {
+                    self.want(self.minute);
+                    self.minute += POLL;
+                }
+                _ => return false,
+            }
+        }
+    }
+
+    fn done(&mut self, now: Instant) {
+        self.running = false;
+        self.timer = Some(now + SETTLE);
+    }
+
+    /// When the next poll is, unless one is asked for sooner: there is no
+    /// need to wake for the minute itself.
+    fn next(&self) -> Instant {
+        match self.timer {
+            Some(timer) if self.wanted || timer > self.minute => timer,
+            _ => self.minute + SETTLE,
+        }
+    }
+}
+
 /// Follows an accessory that is set up. Never ends.
 async fn watch(hub: &Hub, client: &Client) {
-    let due = Instant::now() + POLL + SETTLE;
-    let mut due = tokio::time::interval_at(due, POLL);
-    due.set_missed_tick_behavior(MissedTickBehavior::Skip);
+    let mut polls = Polls::new(Instant::now());
     let told = hub.ids(|p| p.it.events);
     let polled = hub.ids(|p| p.polled());
+    let mut running: Option<Pin<Box<dyn Future<Output = ()> + Send + '_>>> = None;
     // Not every accessory can tell. One that fails at being asked to is
     // only polled from then on, or asking could be what cuts it off.
     let mut tells = !told.is_empty();
     tokio::time::sleep(SUBSCRIBE).await;
     hub.connected.notify_one();
     loop {
-        tokio::select! {
-            () = hub.connected.notified(), if tells => {
+        let run = async {
+            match running.as_mut() {
+                Some(poll) => poll.await,
+                None => std::future::pending().await,
+            }
+        };
+        let starts = tokio::select! {
+            () = hub.connected.notified(), if tells && !polls.running => {
                 if client.connected()
                     && let Err(why) = client.subscribe(&told).await
                 {
                     tracing::info!("HomeKit: {why}; it is only polled from now on");
                     tells = false;
                 }
+                false
             }
-            _ = due.tick() => poll(hub, client, &polled).await,
+            () = hub.ask.notified() => {
+                let now = Instant::now();
+                let starts = polls.pass(now);
+                polls.want(now);
+                starts
+            }
+            () = tokio::time::sleep_until(polls.next()), if !polls.running => {
+                polls.pass(Instant::now())
+            }
+            () = run => {
+                let now = Instant::now();
+                polls.pass(now);
+                polls.done(now);
+                running = None;
+                false
+            }
+        };
+        if starts {
+            running = Some(Box::pin(poll(hub, client, &polled)));
         }
     }
 }
@@ -204,6 +292,46 @@ async fn poll(hub: &Hub, client: &Client, ids: &[Id]) {
         Err(why) => {
             tracing::debug!("HomeKit: {why}");
             hub.failed();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The seconds at which polls start that take so long, of an accessory
+    /// that is also asked for one at these seconds.
+    fn polls(asks: &[u64], takes: u64, until: u64) -> Vec<u64> {
+        let from = Instant::now();
+        let at = |s: u64| from + Duration::from_secs(s);
+        let (mut polls, mut started) = (Polls::new(from), Vec::new());
+        for now in 1..=until {
+            if polls.running && started.last().is_some_and(|s| s + takes == now) {
+                polls.pass(at(now));
+                polls.done(at(now));
+            }
+            let mut starts = polls.pass(at(now));
+            if asks.contains(&now) {
+                polls.want(at(now));
+                starts |= polls.pass(at(now));
+            }
+            if starts {
+                started.push(now);
+            }
+            assert!(polls.running || polls.next() > at(now));
+        }
+        started
+    }
+
+    #[test]
+    fn polls_come_when_home_assistant_s_do() {
+        let cases: Value = serde_json::from_str(include_str!("vectors/polls.json")).unwrap();
+        for case in cases.as_array().unwrap() {
+            let asks = case["asks"].as_array().unwrap().iter();
+            let asks: Vec<u64> = asks.filter_map(Value::as_u64).collect();
+            let started = polls(&asks, case["takes"].as_u64().unwrap(), 199);
+            assert_eq!(json!(started), case["polls"], "{case}");
         }
     }
 }

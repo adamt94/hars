@@ -14,13 +14,17 @@ $V up --seed "$SEED"        # HARS_BIN: the binary with the feature
 
 1. `GET /api/states`: `switch.plug` with `outlet_in_use`, `light.lamp`,
    `sensor.room_temperature`, `sensor.room_humidity`, `sensor.room_battery`
-   and an identify button for each accessory.
+   `climate.heating`, `cover.blind`, `event.remote` and an identify button
+   for each accessory.
 2. In Settings > Devices & services, open HomeKit Device: a bridge, and
-   three devices connected through it.
+   six devices connected through it.
 3. Switch the plug, dim the lamp and pick a colour: the stand-in prints
    what it was sent, and the states follow.
 4. `echo 23.4 >&9`: the temperature follows at once, not at the next poll.
-5. Stop the stand-in: after three polls (some 3 to 4 minutes) everything is
+5. Set the thermostat to heat at 22.5 °C and the blind to 40%: both are
+   printed, and the states follow. `echo press >&9`: `event.remote` has the
+   time and `single_press`; again, and it has the new time.
+6. Stop the stand-in: after three polls (some 3 to 4 minutes) everything is
    `unavailable`. Start it again: it is back within a minute.
-6. Delete the entry: the stand-in is unpaired (its `accessory.state` has no
+7. Delete the entry: the stand-in is unpaired (its `accessory.state` has no
    `paired_clients`), and the entities are gone.

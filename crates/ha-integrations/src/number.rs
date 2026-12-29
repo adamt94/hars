@@ -48,6 +48,11 @@ pub trait Number: Send + Sync {
     fn bounds(&self) -> (f64, f64) {
         (self.min_value(), self.max_value())
     }
+    /// [`Self::bounds`] as Python writes them.
+    fn bounds_text(&self) -> (String, String) {
+        let (min, max) = self.bounds();
+        (crate::sun::py_float(min), crate::sun::py_float(max))
+    }
     fn step(&self) -> f64 {
         calculate_step(self.min_value(), self.max_value(), None)
     }
@@ -118,8 +123,7 @@ impl Numbers {
                         let (min, max) = n.bounds();
                         if !value.is_finite() || value < min || value > max {
                             let val_s = crate::sun::py_float(value);
-                            let min_s = crate::sun::py_float(min);
-                            let max_s = crate::sun::py_float(max);
+                            let (min_s, max_s) = n.bounds_text();
                             let mut p = Map::new();
                             // HA passes the coerced float directly for `value`, and `str()`
                             // for `min_value` / `max_value` (components/number/__init__.py).

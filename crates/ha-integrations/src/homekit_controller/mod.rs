@@ -4,11 +4,12 @@
 //! [`crate::hap`].
 //!
 //! Entries made by Home Assistant run on the keys they hold. Of what an
-//! accessory has, the switches, outlets, faucets, valves, lights, sensors,
-//! binary sensors and buttons are entities ([`kinds`], [`plan`]).
+//! accessory has, all but cameras and alarms are entities: [`kinds`] and
+//! [`plan`] say which, [`hub`] runs them and [`platforms`] has what the
+//! larger ones show and do.
 //!
 //! Not yet: pairing from Settings, and finding an accessory again whose
-//! address changed; the other platforms (their rows are left as Home
+//! address changed; cameras and alarms (their rows are left as Home
 //! Assistant made them); accessories on Bluetooth and Thread. An
 //! accessory's new parts appear once its entry is reloaded. The identifiers
 //! that Home Assistant itself gave up in 2022 are not migrated: it does
@@ -18,6 +19,7 @@ mod entry;
 mod hub;
 mod kinds;
 mod plan;
+mod platforms;
 
 #[cfg(test)]
 mod tests;
@@ -30,12 +32,36 @@ use std::sync::Arc;
 pub const DOMAIN: &str = "homekit_controller";
 /// `IDENTIFIER_ACCESSORY_ID`: the domain of its devices' identifiers.
 const ACCESSORY_ID: &str = "homekit_controller:accessory-id";
-const PLATFORMS: &[&str] = &["binary_sensor", "button", "light", "sensor", "switch"];
+const PLATFORMS: &[&str] = &[
+    "binary_sensor",
+    "button",
+    "climate",
+    "cover",
+    "event",
+    "fan",
+    "humidifier",
+    "light",
+    "lock",
+    "media_player",
+    "number",
+    "select",
+    "sensor",
+    "switch",
+];
 pub const COMPONENTS: &[&str] = &[
     DOMAIN,
     "binary_sensor",
     "button",
+    "climate",
+    "cover",
+    "event",
+    "fan",
+    "humidifier",
     "light",
+    "lock",
+    "media_player",
+    "number",
+    "select",
     "sensor",
     "switch",
 ];
@@ -62,7 +88,15 @@ pub(crate) fn spawn(
 ) -> tokio::task::JoinHandle<()> {
     let _ = (
         components.buttons(),
+        components.climates(),
+        components.covers(),
+        components.fans(),
+        components.humidifiers(),
         components.lights(),
+        components.locks(),
+        components.media_players(),
+        components.numbers(),
+        components.selects(),
         components.switches(),
     );
     let ready = components.hass().setup_guard();

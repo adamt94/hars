@@ -13,6 +13,10 @@
 {"call":["light","turn_off",{"entity_id":"light.mss565_28da_dimmer_switch"}],"error":null,"puts":[[[1,13,0]]],"states":{"light.mss565_28da_dimmer_switch":{"attributes":{"brightness":null,"color_mode":null,"friendly_name":"MSS565-28da Dimmer Switch","supported_color_modes":["brightness"],"supported_features":0},"state":"off"}}},
 {"call":["light","toggle",{"entity_id":"light.mss565_28da_dimmer_switch"}],"error":null,"puts":[[[1,13,1]]],"states":{"light.mss565_28da_dimmer_switch":{"attributes":{"brightness":102.0,"color_mode":"brightness","friendly_name":"MSS565-28da Dimmer Switch","supported_color_modes":["brightness"],"supported_features":0},"state":"on"}}}
 ],
+"changed":[
+{},
+{}
+],
 "devices":[
 {"hw_version":"4.0.0","identifiers":[["homekit_controller:accessory-id","00:00:00:00:00:00:aid:1"]],"manufacturer":"Meross","model":"MSS565","name":"MSS565-28da","serial_number":"BB1121","sw_version":"4.1.9","via":null}
 ],

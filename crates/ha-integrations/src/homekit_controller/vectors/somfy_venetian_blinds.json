@@ -1,0 +1,44 @@
+{"accessories":[
+{"aid":1,"services":[{"characteristics":[{"description":"Name","format":"string","iid":2,"maxLen":64,"perms":["pr"],"type":"00000023-0000-1000-8000-0026BB765291","value":"VELUX Internal Cover"},{"description":"Manufacturer","format":"string","iid":3,"maxLen":64,"perms":["pr"],"type":"00000020-0000-1000-8000-0026BB765291","value":"Netatmo"},{"description":"Model","format":"string","iid":4,"maxLen":64,"perms":["pr"],"type":"00000021-0000-1000-8000-0026BB765291","value":"VELUX Internal Cover"},{"description":"Serial Number","format":"string","iid":5,"maxLen":64,"perms":["pr"],"type":"00000030-0000-1000-8000-0026BB765291","value":"**REDACTED**"},{"description":"Identify","format":"bool","iid":7,"perms":["pw"],"type":"00000014-0000-1000-8000-0026BB765291"},{"description":"Firmware Revision","format":"string","iid":6,"maxLen":64,"perms":["pr"],"type":"00000052-0000-1000-8000-0026BB765291","value":"0.0.0"},{"format":"data","iid":15,"perms":["pr"],"type":"00000220-0000-1000-8000-0026BB765291","value":"+nvrOv1cCQU="}],"iid":1,"type":"0000003E-0000-1000-8000-0026BB765291"},{"characteristics":[{"description":"Name","format":"string","iid":9,"maxLen":64,"perms":["pr"],"type":"00000023-0000-1000-8000-0026BB765291","value":"Venetian Blinds"},{"description":"Target Position","format":"uint8","iid":11,"maxValue":100,"minStep":1,"minValue":0,"perms":["pr","pw","ev"],"type":"0000007C-0000-1000-8000-0026BB765291","unit":"percentage","value":0},{"description":"Current Position","format":"uint8","iid":10,"maxValue":100,"minStep":1,"minValue":0,"perms":["pr","ev"],"type":"0000006D-0000-1000-8000-0026BB765291","unit":"percentage","value":0},{"description":"Position State","format":"uint8","iid":12,"maxValue":2,"minStep":1,"minValue":0,"perms":["pr","ev"],"type":"00000072-0000-1000-8000-0026BB765291","value":2},{"description":"Current Horizontal Tilt Angle","format":"int","iid":13,"maxValue":90,"minStep":1,"minValue":-90,"perms":["pr","ev"],"type":"0000006C-0000-1000-8000-0026BB765291","unit":"arcdegrees","value":90},{"description":"Target Horizontal Tilt Angle","format":"int","iid":14,"maxValue":90,"minStep":1,"minValue":-90,"perms":["pr","pw","ev"],"type":"0000007B-0000-1000-8000-0026BB765291","unit":"arcdegrees","value":90}],"iid":8,"type":"0000008C-0000-1000-8000-0026BB765291"}]}
+],
+"calls":[
+{"call":["button","press",{"entity_id":"button.velux_internal_cover_identify"}],"error":null,"puts":[[[1,7,1]]],"states":{}},
+{"call":["cover","open_cover",{"entity_id":"cover.velux_internal_cover_venetian_blinds"}],"error":null,"puts":[[[1,11,100]]],"states":{}},
+{"call":["cover","close_cover",{"entity_id":"cover.velux_internal_cover_venetian_blinds"}],"error":null,"puts":[[[1,11,0]]],"states":{}},
+{"call":["cover","stop_cover",{"entity_id":"cover.velux_internal_cover_venetian_blinds"}],"error":"ServiceNotSupported","placeholders":{"domain":"cover","entity_id":"cover.velux_internal_cover_venetian_blinds","service":"stop_cover"},"puts":[],"states":{}},
+{"call":["cover","set_cover_position",{"entity_id":"cover.velux_internal_cover_venetian_blinds","position":37}],"error":null,"puts":[[[1,11,37]]],"states":{}},
+{"call":["cover","toggle",{"entity_id":"cover.velux_internal_cover_venetian_blinds"}],"error":null,"puts":[[[1,11,100]]],"states":{}},
+{"call":["cover","open_cover_tilt",{"entity_id":"cover.velux_internal_cover_venetian_blinds"}],"error":null,"puts":[],"states":{}},
+{"call":["cover","close_cover_tilt",{"entity_id":"cover.velux_internal_cover_venetian_blinds"}],"error":null,"puts":[],"states":{}},
+{"call":["cover","stop_cover_tilt",{"entity_id":"cover.velux_internal_cover_venetian_blinds"}],"error":"ServiceNotSupported","placeholders":{"domain":"cover","entity_id":"cover.velux_internal_cover_venetian_blinds","service":"stop_cover_tilt"},"puts":[],"states":{}},
+{"call":["cover","set_cover_tilt_position",{"entity_id":"cover.velux_internal_cover_venetian_blinds","tilt_position":30}],"error":null,"puts":[[[1,14,-36]]],"states":{}},
+{"call":["cover","toggle_cover_tilt",{"entity_id":"cover.velux_internal_cover_venetian_blinds"}],"error":null,"puts":[],"states":{}}
+],
+"changed":[
+{},
+{}
+],
+"devices":[
+{"hw_version":"","identifiers":[["homekit_controller:accessory-id","00:00:00:00:00:00:aid:1"]],"manufacturer":"Netatmo","model":"VELUX Internal Cover","name":"VELUX Internal Cover","serial_number":"**REDACTED**","sw_version":"0.0.0","via":null}
+],
+"entities":[
+{"capabilities":null,"device":"00:00:00:00:00:00:aid:1","disabled_by":null,"entity_category":"diagnostic","entity_id":"button.velux_internal_cover_identify","has_entity_name":false,"object_id_base":"VELUX Internal Cover Identify","options":{},"original_device_class":"identify","original_icon":null,"original_name":"VELUX Internal Cover Identify","platform":"homekit_controller","supported_features":0,"translation_key":null,"unique_id":"00:00:00:00:00:00_1_1_7","unit_of_measurement":null},
+{"capabilities":null,"device":"00:00:00:00:00:00:aid:1","disabled_by":null,"entity_category":null,"entity_id":"cover.velux_internal_cover_venetian_blinds","has_entity_name":false,"object_id_base":"VELUX Internal Cover Venetian Blinds","options":{},"original_device_class":null,"original_icon":null,"original_name":"VELUX Internal Cover Venetian Blinds","platform":"homekit_controller","supported_features":183,"translation_key":null,"unique_id":"00:00:00:00:00:00_1_8","unit_of_measurement":null}
+],
+"pushes":[
+{"push":[1,11,3],"states":{}},
+{"push":[1,10,3],"states":{"cover.velux_internal_cover_venetian_blinds":{"attributes":{"current_position":3,"current_tilt_position":100,"friendly_name":"VELUX Internal Cover Venetian Blinds","is_closed":false,"supported_features":183},"state":"open"}}},
+{"push":[1,12,0],"states":{"cover.velux_internal_cover_venetian_blinds":{"attributes":{"current_position":3,"current_tilt_position":100,"friendly_name":"VELUX Internal Cover Venetian Blinds","is_closed":false,"supported_features":183},"state":"closing"}}},
+{"push":[1,13,-90],"states":{"cover.velux_internal_cover_venetian_blinds":{"attributes":{"current_position":3,"current_tilt_position":0,"friendly_name":"VELUX Internal Cover Venetian Blinds","is_closed":false,"supported_features":183},"state":"closing"}}},
+{"push":[1,14,-90],"states":{}},
+{"push":[1,10,null,-70402],"states":{"cover.velux_internal_cover_venetian_blinds":{"attributes":{"friendly_name":"VELUX Internal Cover Venetian Blinds","supported_features":183},"state":"unavailable"}}},
+{"push":[1,10,null,0],"states":{"cover.velux_internal_cover_venetian_blinds":{"attributes":{"current_position":3,"current_tilt_position":0,"friendly_name":"VELUX Internal Cover Venetian Blinds","is_closed":false,"supported_features":183},"state":"closing"}}}
+],
+"renames":[
+{"name":"Den Thing","names":{"button.velux_internal_cover_identify":"Den Thing Identify","cover.velux_internal_cover_venetian_blinds":"Den Thing Venetian Blinds"},"states":{"button.velux_internal_cover_identify":{"attributes":{"device_class":"identify","friendly_name":"Den Thing Identify"},"state":"<time>"},"cover.velux_internal_cover_venetian_blinds":{"attributes":{"current_position":3,"current_tilt_position":0,"friendly_name":"Den Thing Venetian Blinds","is_closed":false,"supported_features":183},"state":"closing"}}},
+{"name":null,"names":{"button.velux_internal_cover_identify":"Den Thing Identify","cover.velux_internal_cover_venetian_blinds":"Den Thing Venetian Blinds"},"states":{}}
+],
+"states":{
+"button.velux_internal_cover_identify":{"attributes":{"device_class":"identify","friendly_name":"VELUX Internal Cover Identify"},"state":"unknown"},
+"cover.velux_internal_cover_venetian_blinds":{"attributes":{"current_position":0,"current_tilt_position":100,"friendly_name":"VELUX Internal Cover Venetian Blinds","is_closed":true,"supported_features":183},"state":"closed"}
+}}

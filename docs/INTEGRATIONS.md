@@ -332,9 +332,10 @@ feature when you upgrade.
 the keys they hold: nothing has to be paired again. Stop Home Assistant before
 you start hars. An accessory accepts both, but each would control it.
 
-hars runs the switches, outlets, faucets, valves, lights, sensors, binary
-sensors and buttons of an accessory, or of each accessory behind a bridge,
-with the entities they have in Home Assistant 2026.6.1. An accessory tells
+hars runs the switches, outlets, faucets, valves, lights, thermostats, covers,
+locks, fans, air purifiers, humidifiers, televisions, doorbells and remotes,
+sensors, buttons, numbers and selects of an accessory, or of each accessory
+behind a bridge, with the entities they have in Home Assistant 2026.6.1. An accessory tells
 hars of changes at once, and is also asked every minute. After three polls
 without an answer its entities are `unavailable`.
 
@@ -346,9 +347,9 @@ Not yet in hars:
 
 - Pairing an accessory in the UI, and finding one again whose address changed.
   Give your accessories fixed addresses in your router.
-- Thermostats, covers, locks, fans, humidifiers, numbers, selects, events,
-  televisions, cameras and alarms. Their imported entities stay in the registry
-  and have no state.
+- Cameras and alarms. Their imported entities stay in the registry and have no
+  state.
+- Device triggers. Use the event entities of doorbells and remotes instead.
 - Accessories on Bluetooth or Thread. The import report names them.
 - What an update adds to an accessory, until you reload its entry.
 

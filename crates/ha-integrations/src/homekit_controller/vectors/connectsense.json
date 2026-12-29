@@ -10,6 +10,10 @@
 {"call":["switch","turn_off",{"entity_id":"switch.inwall_outlet_0394de_outlet_b"}],"error":null,"puts":[[[1,26,0]]],"states":{"switch.inwall_outlet_0394de_outlet_b":{"attributes":{"friendly_name":"InWall Outlet-0394DE Outlet B","outlet_in_use":false},"state":"off"}}},
 {"call":["switch","toggle",{"entity_id":"switch.inwall_outlet_0394de_outlet_b"}],"error":null,"puts":[[[1,26,1]]],"states":{"switch.inwall_outlet_0394de_outlet_b":{"attributes":{"friendly_name":"InWall Outlet-0394DE Outlet B","outlet_in_use":false},"state":"on"}}}
 ],
+"changed":[
+{},
+{}
+],
 "devices":[
 {"hw_version":"","identifiers":[["homekit_controller:accessory-id","00:00:00:00:00:00:aid:1"]],"manufacturer":"ConnectSense","model":"CS-IWO","name":"InWall Outlet-0394DE","serial_number":"1020301376","sw_version":"1.0.0","via":null}
 ],

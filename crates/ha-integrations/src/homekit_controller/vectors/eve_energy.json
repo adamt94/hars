@@ -10,6 +10,10 @@
 {"call":["switch","turn_off",{"entity_id":"switch.eve_energy_50ff_lock_physical_controls"}],"error":null,"puts":[[[1,36,0]]],"states":{"switch.eve_energy_50ff_lock_physical_controls":{"attributes":{"friendly_name":"Eve Energy 50FF Lock Physical Controls"},"state":"off"}}},
 {"call":["switch","toggle",{"entity_id":"switch.eve_energy_50ff_lock_physical_controls"}],"error":null,"puts":[[[1,36,1]]],"states":{"switch.eve_energy_50ff_lock_physical_controls":{"attributes":{"friendly_name":"Eve Energy 50FF Lock Physical Controls"},"state":"on"}}}
 ],
+"changed":[
+{},
+{}
+],
 "devices":[
 {"hw_version":"1.0.0","identifiers":[["homekit_controller:accessory-id","00:00:00:00:00:00:aid:1"]],"manufacturer":"Elgato","model":"Eve Energy 20EAO8601","name":"Eve Energy 50FF","serial_number":"AA00A0A00000","sw_version":"1.2.9","via":null}
 ],

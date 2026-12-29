@@ -7,10 +7,12 @@ use super::{ACCESSORY_ID, DOMAIN};
 use crate::climate::Temp;
 use crate::components::Components;
 use crate::context::Recent;
+use crate::event::LastEvent;
 use crate::hap::client::{Client, News};
-use crate::hap::model::{Accessory, Id, Uuid};
+use crate::hap::model::{Accessory, Characteristic, Id, Uuid};
 use crate::light::{self, BoxFuture, ColorMode, LightState, Params, TurnOff};
 use crate::num;
+use crate::sensor::system_unit;
 use crate::sensor::units::{self, Units};
 use ha_core::{Clock, Context, EntityId, Hass, ServiceError};
 use ha_registry::{DeviceInfo, EntityPatch, Registries, Registry};
@@ -47,14 +49,24 @@ fn is(v: &Value, number: i64) -> bool {
 }
 
 impl Plan {
-    fn value(&self, kind: Uuid) -> &Value {
+    pub(super) fn value(&self, kind: Uuid) -> &Value {
         value(&self.parts, kind)
     }
 
+    /// Its service's characteristic of a kind.
+    pub(super) fn characteristic(&self, kind: Uuid) -> Option<&Characteristic> {
+        let mut parts = self.parts.iter().rev();
+        parts.find(|p| p.own && p.it.kind == kind).map(|p| &p.it)
+    }
+
     /// The characteristic of an entity that is of a single one.
-    fn single(&self) -> &Value {
+    pub(super) fn one(&self) -> Option<&Characteristic> {
         let part = self.parts.iter().find(|p| Some(p.it.iid) == self.iid);
-        part.map_or(&Value::Null, |p| &p.it.value)
+        part.map(|p| &p.it)
+    }
+
+    fn single(&self) -> &Value {
+        self.one().map_or(&Value::Null, |c| &c.value)
     }
 
     fn is_on(&self) -> Option<bool> {
@@ -65,7 +77,7 @@ impl Plan {
             What::Light(_) => on(self.value(ON)),
             What::Binary("motion", kind) => Some(*self.value(*kind) == json!(true)),
             What::Binary(_, kind) => Some(is(self.value(*kind), 1)),
-            What::Button(_) | What::Sensor { .. } => None,
+            _ => None,
         }
     }
 
@@ -175,6 +187,15 @@ impl Plan {
         a
     }
 
+    fn capability_attributes(&self, system: &str, available: bool) -> Map<String, Value> {
+        let mut a = match &self.what {
+            What::Light(of) => return self.light_attributes(of, available),
+            what => what.capabilities(),
+        };
+        self.capabilities(system, &mut a);
+        a
+    }
+
     /// `extra_state_attributes`.
     fn extra(&self, a: &mut Map<String, Value>) {
         let mut add = |key: &str, v: &Value, of: fn(&Value) -> Value| {
@@ -254,16 +275,13 @@ pub(super) fn register(
             original_device_class: text(plan.what.device_class()),
             original_icon: Some(plan.icon(true)),
             original_name: text(Some(&plan.name)),
-            supported_features: Some(0),
+            supported_features: Some(plan.features().unwrap_or(0).into()),
             translation_key: text(plan.what.translation_key()),
             unit_of_measurement: Some(None),
             pref_disable_new: disable_new,
             ..Default::default()
         };
-        let capabilities = match &plan.what {
-            What::Light(of) => plan.light_attributes(of, false),
-            what => what.capabilities(),
-        };
+        let capabilities = plan.capability_attributes(system_unit(hass), false);
         patch.capabilities =
             Some((!capabilities.is_empty()).then_some(Value::Object(capabilities)));
         let sensor = matches!(plan.what, What::Sensor { .. });
@@ -407,11 +425,17 @@ fn ident(
 // ---- the entities ----
 
 /// An entity that runs.
-struct Item {
-    plan: Plan,
+pub(super) struct Item {
+    pub(super) plan: Plan,
     ident: Ident,
     /// A button's last press.
     pressed: Option<String>,
+    /// An event's last time.
+    event: Option<LastEvent>,
+    /// Whether a cover opened when it last moved.
+    pub(super) opened: bool,
+    /// The capabilities its row has, for one whose own may change.
+    listed: Option<Map<String, Value>>,
     recent: Recent,
 }
 
@@ -434,6 +458,8 @@ pub(super) struct Hub {
     places: Vec<(Id, u32, u32)>,
     /// The connection is there again.
     pub connected: tokio::sync::Notify,
+    /// Something was told to do what it may not tell of.
+    pub ask: tokio::sync::Notify,
 }
 
 impl Hub {
@@ -465,8 +491,13 @@ impl Hub {
                 What::Button(_) => crate::button::restore(hass, &ident.entity_id),
                 _ => None,
             };
+            let event = matches!(plan.what, What::Event { .. })
+                .then(|| LastEvent::register(hass, &ident.entity_id));
             plan.parts.shrink_to_fit();
             items.push(Item {
+                event,
+                opened: true,
+                listed: None,
                 plan,
                 ident,
                 pressed,
@@ -498,6 +529,7 @@ impl Hub {
             client,
             places,
             connected: tokio::sync::Notify::new(),
+            ask: tokio::sync::Notify::new(),
         });
         {
             let mut now = hub.now.lock();
@@ -545,7 +577,15 @@ impl Hub {
         let c = &self.components;
         match item.plan.what.platform() {
             "button" => c.buttons().add(entity()),
+            "climate" => c.climates().add(entity()),
+            "cover" => c.covers().add(entity()),
+            "fan" => c.fans().add(entity()),
+            "humidifier" => c.humidifiers().add(entity()),
             "light" => c.lights().add(entity()),
+            "lock" => c.locks().add(entity()),
+            "media_player" => c.media_players().add(entity()),
+            "number" => c.numbers().add(entity()),
+            "select" => c.selects().add(entity()),
             "switch" => c.switches().add(entity()),
             _ => {}
         }
@@ -558,7 +598,16 @@ impl Hub {
                 c.buttons().remove(id);
                 self.hass.restore().unregister(&self.hass, id.as_str());
             }
+            "climate" => c.climates().remove(id),
+            "cover" => c.covers().remove(id),
+            "event" => self.hass.restore().unregister(&self.hass, id.as_str()),
+            "fan" => c.fans().remove(id),
+            "humidifier" => c.humidifiers().remove(id),
             "light" => c.lights().remove(id),
+            "lock" => c.locks().remove(id),
+            "media_player" => c.media_players().remove(id),
+            "number" => c.numbers().remove(id),
+            "select" => c.selects().remove(id),
             "switch" => c.switches().remove(id),
             _ => {}
         }
@@ -573,11 +622,15 @@ impl Hub {
         let available = now.available;
         let item = &mut now.items[i];
         let available = item.available(available);
+        if let Some(opens) = item.plan.opens().filter(|_| available) {
+            item.opened = opens;
+        }
         let (plan, ident) = (&item.plan, &item.ident);
-        let mut a = match &plan.what {
-            What::Light(of) => plan.light_attributes(of, available),
-            what => what.capabilities(),
-        };
+        let system = system_unit(&self.hass);
+        let mut a = plan.capability_attributes(system, available);
+        // Those of the others don't change.
+        let changes = matches!(plan.what, What::Climate { .. } | What::Television);
+        let listed = (changes && item.listed.as_ref() != Some(&a)).then(|| a.clone());
         if available {
             plan.extra(&mut a);
         }
@@ -585,9 +638,21 @@ impl Hub {
             _ if !available => Some("unavailable".to_owned()),
             What::Button(_) => item.pressed.clone(),
             What::Sensor { .. } => plan.reading(ident.unit.as_deref()),
-            _ => plan
+            What::Event { .. } => item.event.as_ref().map(|event| {
+                event.attributes(&mut a);
+                event.state()
+            }),
+            What::Switch(_)
+            | What::Valve
+            | What::CharacteristicSwitch(_)
+            | What::Light(_)
+            | What::Binary(..) => plan
                 .is_on()
                 .map(|on| if on { "on" } else { "off" }.to_owned()),
+            _ => match plan.state(system, &mut a) {
+                Some(state) => state,
+                None => return,
+            },
         };
         if let Some(unit) = &ident.unit {
             a.insert("unit_of_measurement".into(), json!(unit));
@@ -599,8 +664,21 @@ impl Hub {
             a.insert("icon".into(), json!(icon));
         }
         a.insert("friendly_name".into(), json!(ident.friendly));
-        if matches!(plan.what, What::Light(_)) {
-            a.insert("supported_features".into(), json!(0));
+        if let Some(features) = plan.features() {
+            a.insert("supported_features".into(), json!(features));
+        }
+        if let Some(listed) = listed {
+            if let Some(registry) = self.components.registry()
+                && registry.read_only().is_none()
+            {
+                let of = (!listed.is_empty()).then(|| Value::Object(listed.clone()));
+                let patch = EntityPatch {
+                    capabilities: Some(of),
+                    ..Default::default()
+                };
+                registry.update_entity(ident.entity_id.as_str(), patch);
+            }
+            item.listed = Some(listed);
         }
         let state = state.unwrap_or_else(|| "unknown".into());
         let context = item.recent.get(self.hass.clock());
@@ -637,8 +715,21 @@ impl Hub {
             let from = self.places.partition_point(|(of, ..)| of < id);
             let places = self.places[from..].iter().take_while(|(of, ..)| of == id);
             for (_, i, part) in places {
-                let part = &mut now.items[*i as usize].plan.parts[*part as usize];
-                if part.it.change(said) {
+                let item = &mut now.items[*i as usize];
+                let part = &mut item.plan.parts[*part as usize];
+                let changed = part.it.change(said) && !part.aside;
+                // The same press again is another one.
+                let pressed = part.own
+                    && said.contains_key("value")
+                    && item.event.as_mut().is_some_and(|event| {
+                        let presses = ["single_press", "double_press", "long_press"];
+                        let press = part.it.value.as_u64().and_then(|v| presses.get(v as usize));
+                        let What::Event { types, .. } = &item.plan.what else {
+                            return false;
+                        };
+                        press.is_some_and(|press| event.trigger(&self.hass, types, press, None))
+                    });
+                if changed || pressed {
                     write.push(*i as usize);
                 }
             }
@@ -707,10 +798,15 @@ impl Hub {
             now.items[i].ident = fresh;
             if moved {
                 let item = &mut now.items[i];
+                // What it listed since its row moved reached no row.
+                item.listed = None;
                 if matches!(item.plan.what, What::Button(_))
                     && let Some(last) = crate::button::restored(&self.hass, &item.ident.entity_id)
                 {
                     item.pressed = last;
+                }
+                if let Some(last) = item.event.take() {
+                    item.event = Some(last.moved(&self.hass, &item.ident.entity_id));
                 }
                 self.serve(i, &now.items[i]);
             }
@@ -722,7 +818,7 @@ impl Hub {
 impl Item {
     /// `HomeKitEntity.available`.
     fn available(&self, connected: bool) -> bool {
-        let reached = |p: &Part| !p.own || !p.followed() || p.it.available();
+        let reached = |p: &Part| !p.own || p.aside || !p.followed() || p.it.available();
         connected && self.plan.parts.iter().all(reached)
     }
 }
@@ -741,29 +837,38 @@ impl crate::components::Follower for Follow {
 
 /// An entity, as its component knows it: by the id it had when it was
 /// handed over (one whose id changes is handed over again).
-struct Entity {
+pub(super) struct Entity {
     hub: Arc<Hub>,
     i: usize,
-    id: EntityId,
+    pub(super) id: EntityId,
 }
 
 impl Entity {
-    fn with<T>(&self, of: impl FnOnce(&Item) -> T) -> T {
+    pub(super) fn hass(&self) -> &Hass {
+        &self.hub.hass
+    }
+
+    /// `async_request_update`.
+    pub(super) fn ask_soon(&self) {
+        self.hub.ask.notify_one();
+    }
+
+    pub(super) fn with<T>(&self, of: impl FnOnce(&Item) -> T) -> T {
         of(&self.hub.now.lock().items[self.i])
     }
 
-    fn is_available(&self) -> bool {
+    pub(super) fn is_available(&self) -> bool {
         let now = self.hub.now.lock();
         now.items[self.i].available(now.available)
     }
 
-    fn remember(&self, clock: &Clock, context: &Context) {
+    pub(super) fn remember(&self, clock: &Clock, context: &Context) {
         self.hub.now.lock().items[self.i].recent = Recent::new(clock, context.clone());
     }
 
     /// `async_put_characteristics`. What the accessory takes is shown at
     /// once.
-    async fn put(&self, values: Vec<(Uuid, Value)>) -> Result<(), ServiceError> {
+    pub(super) async fn put(&self, values: Vec<(Uuid, Value)>) -> Result<(), ServiceError> {
         let values: Result<Vec<(Id, Value, bool)>, ServiceError> = self.with(|item| {
             let one = |(kind, value): &(Uuid, Value)| {
                 let mut parts = item.plan.parts.iter().rev();

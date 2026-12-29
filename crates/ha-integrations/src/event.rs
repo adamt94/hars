@@ -23,23 +23,36 @@ pub struct LastEvent {
 
 impl LastEvent {
     pub fn register(hass: &Hass, id: &EntityId) -> Self {
+        let (at, data) = Self::kept(hass, id).unwrap_or_default();
+        Self::new(hass, id, at, data)
+    }
+
+    /// The entity is added again under another id: it keeps its last event
+    /// unless one was kept under that id.
+    #[cfg(feature = "homekit")]
+    pub fn moved(self, hass: &Hass, id: &EntityId) -> Self {
+        let kept = Self::kept(hass, id);
+        let (at, data) = kept.unwrap_or_else(|| (self.at, std::mem::take(&mut self.extra.lock())));
+        Self::new(hass, id, at, data)
+    }
+
+    /// What was stored under an id.
+    fn kept(hass: &Hass, id: &EntityId) -> Option<(Option<jiff::Timestamp>, Extra)> {
         let restore = hass.restore();
-        let mut at = None;
-        let mut data = Extra::default();
-        if let Some(extra) = restore.last_extra_data(id.as_str())
-            && let (Some(kind), Some(attrs)) = (
-                extra.get("last_event_type"),
-                extra.get("last_event_attributes"),
-            )
-            && let Some(state) = restore.last_state(id.as_str())
-        {
-            at = state["state"].as_str().and_then(|s| s.parse().ok());
-            data.kind = kind.as_str().map(SmolStr::new);
-            data.attributes = attrs.as_object().cloned();
-        }
+        let extra = restore.last_extra_data(id.as_str())?;
+        let data = Extra {
+            kind: extra.get("last_event_type")?.as_str().map(SmolStr::new),
+            attributes: extra.get("last_event_attributes")?.as_object().cloned(),
+        };
+        let state = restore.last_state(id.as_str())?;
+        let at = state["state"].as_str().and_then(|s| s.parse().ok());
+        Some((at, data))
+    }
+
+    fn new(hass: &Hass, id: &EntityId, at: Option<jiff::Timestamp>, data: Extra) -> Self {
         let extra = Arc::new(Mutex::new(data));
         let saved = extra.clone();
-        restore.register(
+        hass.restore().register(
             id.as_str(),
             Some(Arc::new(move || {
                 let data = saved.lock();

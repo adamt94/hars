@@ -196,6 +196,20 @@ fn rows(bench: &Bench, v: &Value, bad: &mut Vec<String>) {
     compare("devices", &now.collect(), &expected.collect(), bad);
 }
 
+/// What the rows can do, which is as it was but for what `changed`.
+fn capabilities(at: &str, bench: &Bench, v: &Value, changed: &Value, bad: &mut Vec<String>) {
+    let snapshot = bench.registry.snapshot();
+    let now = snapshot.entities.iter();
+    let now = now.map(|e| (e.entity_id.to_string(), json!(e.capabilities)));
+    let rows = v["entities"].as_array().unwrap().iter();
+    let expected = rows.map(|e| {
+        let id = e["entity_id"].as_str().unwrap();
+        let now = changed.get(id).unwrap_or(&e["capabilities"]);
+        (id.to_owned(), now.clone())
+    });
+    compare(at, &now.collect(), &expected.collect(), bad);
+}
+
 /// Waits for the states to be these, a moment.
 async fn settled(
     at: &str,
@@ -255,6 +269,7 @@ async fn replay(v: &Value) -> Vec<String> {
             return bad;
         }
     }
+    capabilities("after the pushes", &bench, v, &v["changed"][0], &mut bad);
     accessory.take();
     for step in v["calls"].as_array().unwrap() {
         let call = &step["call"];
@@ -262,6 +277,13 @@ async fn replay(v: &Value) -> Vec<String> {
         let done = bench.call(domain, service, call[2].clone()).await;
         if done.is_err() != !step["error"].is_null() {
             bad.push(format!("{call}: {done:?}"));
+        }
+        let said = match &done {
+            Err(ServiceError::Validation(e) | ServiceError::Translated(e)) => json!(e.placeholders),
+            _ => Value::Null,
+        };
+        if !same(&said, &step["placeholders"]) {
+            bad.push(format!("{call}: says {said}, not {}", step["placeholders"]));
         }
         let puts = accessory.take().into_iter().map(|(name, sent)| {
             assert_eq!(name, "PUT /characteristics");
@@ -285,6 +307,7 @@ async fn replay(v: &Value) -> Vec<String> {
             break;
         }
     }
+    capabilities("after the calls", &bench, v, &v["changed"][1], &mut bad);
     let first = &v["devices"][0]["identifiers"][0];
     let snapshot = bench.registry.snapshot();
     let mut devices = snapshot.devices.iter();
@@ -334,11 +357,16 @@ accessories! {
     connectsense
     ecobee3
     eve_energy
+    haa_fan1
+    home_assistant_bridge_basic_cover
     hue_bridge
     koogeek_ls1
+    lg_tv
     mss565
     nanoleaf_strip_nl55
     netatmo_home_coach
+    schlage_sense
+    somfy_venetian_blinds
     vocolinc_flowerbud
 }
 
@@ -896,4 +924,333 @@ async fn many_of_a_name_get_a_number_each() {
     let accessory = Accessory::start(PAIRING, &all).await;
     let bench = Bench::loaded(&accessory).await;
     assert_eq!(bench.shown("switch.plug_501"), "on");
+}
+
+/// A bridge with another accessory of one service.
+fn with(service: Value) -> Value {
+    let mut all = bridge();
+    let mut other = all[1].clone();
+    other["aid"] = json!(9);
+    other["services"][0]["characteristics"][1]["value"] = json!("Other");
+    other["services"][1] = service;
+    all.as_array_mut().unwrap().push(other);
+    all
+}
+
+#[tokio::test]
+async fn a_press_like_the_last_one_is_another_press() {
+    let button = json!({"iid": 10, "type": "89", "characteristics": [
+        {"iid": 11, "type": "73", "format": "uint8", "perms": ["pr", "ev"], "value": null,
+         "valid-values": [0, 2]},
+    ]});
+    let accessory = Accessory::start(PAIRING, &with(button)).await;
+    let bench = Bench::loaded(&accessory).await;
+    told(&accessory).await;
+    let id = "event.other";
+    let shown = || bench.states()[id].clone();
+    assert_eq!(shown()["state"], "unknown");
+    let types = json!(["single_press", "long_press"]);
+    assert_eq!(shown()["attributes"]["event_types"], types);
+    let mut last = shown();
+    for _ in 0..2 {
+        tokio::time::sleep(Duration::from_millis(3)).await;
+        accessory.tell(json!({"aid": 9, "iid": 11, "value": 2}));
+        until("pressed", || shown() != last).await;
+        last = shown();
+        assert_eq!(last["attributes"]["event_type"], "long_press");
+    }
+    // One it can't have is none, and nor is what a poll finds.
+    accessory.tell(json!({"aid": 9, "iid": 11, "value": 1}));
+    accessory.take();
+    pass(70).await;
+    until("polled", || !accessory.asked().is_empty()).await;
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    let polled = accessory.take();
+    assert!(polled.iter().all(|(name, _)| !name.contains("9.11")));
+    assert_eq!(shown(), last);
+}
+
+#[tokio::test]
+async fn a_lock_is_asked_whether_it_did_as_it_was_told() {
+    let c = |iid: u64, kind: &str, perms: &[&str]| json!({"iid": iid, "type": kind, "format": "uint8", "perms": perms, "value": 0});
+    let lock = json!({"iid": 10, "type": "45", "characteristics": [
+        c(11, "1D", &["pr"]), c(12, "1E", &["pr", "pw"]),
+    ]});
+    let accessory = Accessory::start(PAIRING, &with(lock)).await;
+    let bench = Bench::loaded(&accessory).await;
+    told(&accessory).await;
+    let id = "lock.other";
+    assert_eq!(bench.shown(id), "unlocked");
+    let data = json!({"entity_id": id});
+    bench.call("lock", "lock", data).await.unwrap();
+    assert_eq!(bench.shown(id), "locking");
+    accessory.set((9, 11), json!(1));
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    pass(11).await;
+    until("locked", || bench.shown(id) == "locked").await;
+    // The minute's poll comes when it would have.
+    accessory.set((9, 11), json!(0));
+    pass(50).await;
+    assert_eq!(bench.shown(id), "locked");
+    pass(10).await;
+    until("unlocked", || bench.shown(id) == "locking").await;
+    // One that asks soon after a poll waits until that is ten seconds ago.
+    pass(7).await;
+    let data = json!({"entity_id": id});
+    bench.call("lock", "lock", data).await.unwrap();
+    accessory.set((9, 11), json!(1));
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    pass(4).await;
+    until("locked", || bench.shown(id) == "locked").await;
+}
+
+/// What is due while a poll runs is not asked for once more after it.
+#[tokio::test]
+async fn a_slow_poll_is_not_followed_by_another() {
+    let c = |iid: u64, kind: &str, perms: &[&str]| json!({"iid": iid, "type": kind, "format": "uint8", "perms": perms, "value": 0});
+    let lock = json!({"iid": 10, "type": "45", "characteristics": [
+        c(11, "1D", &["pr"]), c(12, "1E", &["pr", "pw"]),
+    ]});
+    let accessory = Accessory::start(PAIRING, &with(lock)).await;
+    let bench = Bench::loaded(&accessory).await;
+    told(&accessory).await;
+    pass(45).await;
+    let data = json!({"entity_id": "lock.other"});
+    bench.call("lock", "lock", data).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    accessory.take();
+    accessory.behave(|b| b.hold = true);
+    accessory.set((9, 11), json!(1));
+    pass(11).await;
+    // The minute's poll is due while this one waits for its answer.
+    pass(24).await;
+    assert_eq!(bench.shown("lock.other"), "locking");
+    accessory.behave(|b| b.hold = false);
+    until("locked", || bench.shown("lock.other") == "locked").await;
+    let polls = || {
+        let asked = accessory.take();
+        asked
+            .iter()
+            .filter(|(name, _)| name.starts_with("GET"))
+            .count()
+    };
+    assert_eq!(polls(), 1);
+    pass(40).await;
+    assert_eq!(polls(), 0);
+    pass(12).await;
+    assert_eq!(polls(), 1);
+}
+
+/// A blind that can't be reached doesn't say which way it goes.
+#[tokio::test]
+async fn a_blind_out_of_reach_keeps_the_way_it_went() {
+    let c = |iid: u64, kind: &str, value: u64| json!({"iid": iid, "type": kind, "format": "uint8", "perms": ["pr", "pw", "ev"], "value": value});
+    let blind = json!({"iid": 10, "type": "8C", "characteristics": [
+        c(11, "72", 1), c(12, "6D", 50), c(13, "7C", 100), c(14, "24", 0),
+    ]});
+    let accessory = Accessory::start(PAIRING, &with(blind)).await;
+    let bench = Bench::loaded(&accessory).await;
+    until("subscribed", || accessory.subscribed().contains(&(9, 11))).await;
+    let id = "cover.other";
+    assert_eq!(bench.shown(id), "opening");
+    // It closes while its position can't be read.
+    accessory.set((9, 11), json!(0));
+    accessory.behave(|b| _ = b.status.insert((9, 12), -70402));
+    pass(71).await;
+    until("out of reach", || bench.shown(id) == "unavailable").await;
+    accessory.set((9, 11), json!(2));
+    accessory.behave(|b| b.status.clear());
+    pass(60).await;
+    until("stopped", || bench.shown(id) == "open").await;
+    accessory.take();
+    let data = json!({"entity_id": id});
+    bench.call("cover", "toggle", data).await.unwrap();
+    let sent = &accessory.take()[0].1[0];
+    assert_eq!((&sent["iid"], &sent["value"]), (&json!(13), &json!(0)));
+}
+
+/// Limits that change while the row has a new id the entity doesn't know of
+/// yet are the row's once it does.
+#[tokio::test]
+async fn limits_that_change_during_a_rename_reach_the_row() {
+    let c = |iid: u64, kind: &str, value: u64, min: u64, max: u64| json!({"iid": iid, "type": kind, "format": "float", "perms": ["pr", "pw", "ev"], "value": value, "minValue": min, "maxValue": max});
+    let thermostat = json!({"iid": 10, "type": "4A", "characteristics": [
+        c(11, "0F", 1, 0, 2), c(12, "33", 1, 0, 3), c(13, "11", 20, 0, 50),
+        c(14, "35", 21, 10, 30), c(15, "12", 18, 5, 25), c(16, "0D", 24, 15, 35),
+    ]});
+    let accessory = Accessory::start(PAIRING, &with(thermostat)).await;
+    let bench = Bench::loaded(&accessory).await;
+    let subscribed = || accessory.subscribed().contains(&(9, 12));
+    until("subscribed", subscribed).await;
+    let limits = |id: &str| {
+        let snapshot = bench.registry.snapshot();
+        let row = snapshot.entities.iter().find(|e| e.entity_id == *id);
+        let can = json!(row.unwrap().capabilities);
+        (can["min_temp"].as_f64(), can["max_temp"].as_f64())
+    };
+    let (from, to) = ("climate.other", "climate.hall");
+    assert_eq!(limits(from), (Some(10.0), Some(30.0)));
+    let follows = &crate::components::follows;
+    let patch = EntityPatch::default();
+    bench
+        .registry
+        .rename_entity(from, to, &patch, follows)
+        .unwrap();
+    accessory.tell(json!({"aid": 9, "iid": 12, "value": 3}));
+    until("on auto", || bench.shown(from) == "heat_cool").await;
+    bench.components.registry_edit(|| ());
+    assert_eq!(bench.shown(to), "heat_cool");
+    assert_eq!(limits(to), (Some(5.0), Some(35.0)));
+}
+
+#[tokio::test]
+async fn limits_no_real_one_has_do_no_harm() {
+    let c = |iid: u64, kind: &str, value: Value| json!({"iid": iid, "type": kind, "format": "float", "perms": ["pr", "pw"], "value": value, "minValue": -1e300, "maxValue": 1e300, "minStep": 1e-300});
+    let fan = json!({"iid": 10, "type": "B7", "characteristics": [
+        c(11, "B0", json!(1)), c(12, "29", json!(1e300)),
+    ]});
+    let blind = json!({"iid": 10, "type": "8C", "characteristics": [
+        c(11, "72", json!(2)), c(12, "6D", json!(1e300)), c(13, "7C", json!(0)),
+        c(14, "6E", json!(1e300)), c(15, "7D", json!(-1e300)),
+    ]});
+    for (service, id, call, data) in [
+        (
+            fan,
+            "fan.other",
+            "set_percentage",
+            json!({"percentage": 50}),
+        ),
+        (
+            blind,
+            "cover.other",
+            "set_cover_tilt_position",
+            json!({"tilt_position": 50}),
+        ),
+    ] {
+        let accessory = Accessory::start(PAIRING, &with(service)).await;
+        let bench = Bench::loaded(&accessory).await;
+        assert_ne!(bench.shown(id), "none");
+        let mut data = data;
+        data["entity_id"] = json!(id);
+        bench
+            .call(id.split('.').next().unwrap(), call, data)
+            .await
+            .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn an_event_is_its_own_button_s_and_keeps_its_last_press() {
+    let button = |iid: u64, linked: Value| {
+        json!({"iid": iid, "type": "89", "linked": linked, "characteristics": [
+            {"iid": iid + 1, "type": "73", "format": "uint8", "perms": ["pr", "ev"]},
+            {"iid": iid + 2, "type": "23", "format": "string", "perms": ["pr"],
+             "value": format!("Button {iid}")},
+        ]})
+    };
+    let mut all = with(button(10, json!([20])));
+    let services = all[2]["services"].as_array_mut().unwrap();
+    services.push(button(20, json!([])));
+    let accessory = Accessory::start(PAIRING, &all).await;
+    let bench = Bench::loaded(&accessory).await;
+    told(&accessory).await;
+    let (first, second) = ("event.other_button_10", "event.other_button_20");
+    accessory.tell(json!({"aid": 9, "iid": 21, "value": 0}));
+    until("pressed", || bench.shown(second) != "unknown").await;
+    assert_eq!(bench.shown(first), "unknown");
+    let pressed = bench.states()[second].clone();
+    bench.components.registry_edit(|| {
+        let (to, patch) = ("event.moved", EntityPatch::default());
+        let follows = &crate::components::follows;
+        let registry = &bench.registry;
+        registry.rename_entity(second, to, &patch, follows).unwrap();
+    });
+    until("moved", || bench.shown("event.moved") != "none").await;
+    let now = bench.states()["event.moved"].clone();
+    assert_eq!(now["state"], pressed["state"]);
+    assert_eq!(now["attributes"], pressed["attributes"]);
+}
+
+#[test]
+fn a_television_has_no_more_inputs_than_can_be() {
+    let inputs = |n: u64| {
+        let input = |i: u64| {
+            json!({"iid": 100 + i, "type": "D9", "characteristics": [
+                {"iid": 1000 + i, "type": "E3", "perms": ["pr"], "format": "string"},
+            ]})
+        };
+        let linked: Vec<u64> = (100..100 + n).collect();
+        let first = [
+            json!({"iid": 1, "type": "3E", "characteristics": []}),
+            json!({"iid": 2, "type": "D8", "linked": linked, "characteristics": [
+                {"iid": 3, "type": "B0", "perms": ["pr"], "format": "uint8"},
+            ]}),
+        ];
+        let services: Vec<Value> = first.into_iter().chain((0..n).map(input)).collect();
+        let all = json!({"accessories": [{"aid": 1, "services": services}]});
+        crate::hap::model::parse(all.to_string().as_bytes()).unwrap()
+    };
+    assert_eq!(plan::plans(PAIRING, &inputs(100)).unwrap().len(), 1);
+    assert!(plan::plans(PAIRING, &inputs(101)).is_none());
+}
+
+/// Home Assistant raises an error for these, and so has no state.
+#[tokio::test]
+async fn a_fan_without_a_range_of_speeds_shows_none() {
+    for (min, max, step) in [(1, 1, 1), (0, 100, 1000)] {
+        let fan = json!({"iid": 10, "type": "B7", "characteristics": [
+            {"iid": 11, "type": "B0", "format": "uint8", "perms": ["pr"], "value": 1},
+            {"iid": 12, "type": "29", "format": "float", "perms": ["pr"], "value": 1,
+             "minValue": min, "maxValue": max, "minStep": step},
+        ]});
+        let accessory = Accessory::start(PAIRING, &with(fan)).await;
+        let bench = Bench::loaded(&accessory).await;
+        assert_eq!(bench.shown("switch.plug"), "off");
+        assert_eq!(bench.shown("fan.other"), "none");
+    }
+}
+
+#[tokio::test]
+async fn a_fan_turns_only_the_ways_there_are() {
+    let fan = json!({"iid": 10, "type": "B7", "characteristics": [
+        {"iid": 11, "type": "B0", "format": "uint8", "perms": ["pr", "pw"], "value": 1},
+        {"iid": 12, "type": "28", "format": "int", "perms": ["pr", "pw"], "value": 0},
+    ]});
+    let accessory = Accessory::start(PAIRING, &with(fan)).await;
+    let bench = Bench::loaded(&accessory).await;
+    told(&accessory).await;
+    accessory.take();
+    let turn = |way| json!({"entity_id": "fan.other", "direction": way});
+    let done = bench.call("fan", "set_direction", turn("backwards")).await;
+    assert!(done.is_err());
+    assert!(accessory.take().is_empty());
+    let done = bench.call("fan", "set_direction", turn("reverse")).await;
+    done.unwrap();
+    let state = bench.states()["fan.other"].clone();
+    assert_eq!(state["attributes"]["direction"], "reverse");
+}
+
+#[tokio::test]
+async fn a_change_has_the_context_of_its_call() {
+    let tv = json!({"iid": 10, "type": "D8", "characteristics": [
+        {"iid": 11, "type": "B0", "format": "uint8", "perms": ["pr", "pw"], "value": 1},
+    ]});
+    let accessory = Accessory::start(PAIRING, &with(tv)).await;
+    let bench = Bench::loaded(&accessory).await;
+    let context = ha_core::Context::new();
+    let data = json!({"entity_id": "media_player.other"});
+    let data = data.as_object().unwrap().clone();
+    let done = bench.hass.call_service(
+        "media_player",
+        "turn_off",
+        data,
+        None,
+        false,
+        Some(context.clone()),
+    );
+    done.await.unwrap();
+    let id = EntityId::parse("media_player.other").unwrap();
+    let state = bench.hass.states().get(&id).unwrap();
+    assert_eq!(state.state, "off");
+    assert_eq!(state.context.id, context.id);
 }
