@@ -126,6 +126,8 @@ enum Role {
     Main,
     Battery,
     Charging,
+    /// It shows something of it.
+    Linked,
 }
 
 /// The battery of what an entity is part of.
@@ -542,6 +544,8 @@ impl Bridge {
             available: state.state != "unavailable",
             due: Vec::new(),
         };
+        // As `run` does, after what it is linked with was shown.
+        part.update(&self.hass, &mut Vec::new(), state);
         self.first_battery(&mut part, state);
         // Whoever follows one that is made anew hears of what it shows.
         self.publish(std::mem::take(&mut part.accessory.news), None);
@@ -550,6 +554,9 @@ impl Bridge {
             of.push((aid, role));
         };
         watch(&part.entity, Role::Main);
+        for entity in part.thing.follows() {
+            watch(&entity, Role::Linked);
+        }
         if let Some(battery) = &part.battery {
             if let Some(sensor) = &battery.sensor {
                 watch(sensor, Role::Battery);
@@ -658,6 +665,8 @@ impl Bridge {
                     {
                         let more: &[&str] = match new.entity_id.domain() {
                             "light" => &LIGHT_SHAPE,
+                            "fan" => &["percentage_step", "preset_modes"],
+                            "humidifier" => &["max_humidity", "min_humidity"],
                             _ => &[],
                         };
                         let mut shape = SHAPE.iter().chain(more);
@@ -669,6 +678,11 @@ impl Bridge {
                     part.update(&self.hass, &mut calls, new);
                 }
                 (_, None) => {}
+                (Role::Linked, Some(new)) => {
+                    part.desk(&self.hass, &mut calls, |thing, desk| {
+                        thing.linked(desk, new)
+                    });
+                }
                 (Role::Battery, Some(new)) => {
                     let Some(battery) = &part.battery else {
                         continue;
@@ -996,6 +1010,7 @@ impl Bridge {
                 part.desk(&self.hass, &mut calls, |thing, desk| {
                     thing.all_written(desk, &all);
                 });
+                self.publish(std::mem::take(&mut part.accessory.news), None);
             }
         }
         self.act(calls);
@@ -1072,7 +1087,7 @@ pub(super) fn state_file(config: &std::path::Path, entry_id: &str) -> PathBuf {
     config.join(".storage").join(name)
 }
 
-/// `_async_configure_linked_sensors`: the battery of the same device.
+/// `_async_configure_linked_sensors`: what else of the same device it shows.
 fn link(config: &mut Config, state: &State, row: &ha_registry::Entity, registries: &Registries) {
     let class = |e: &ha_registry::Entity| {
         let own = e.device_class.clone().filter(|c| !c.is_empty());
@@ -1082,10 +1097,7 @@ fn link(config: &mut Config, state: &State, row: &ha_registry::Entity, registrie
     if matches!(class(row).as_deref(), Some("battery_charging" | "battery")) {
         return;
     }
-    let mut look = |attribute: &str, domain: &str, of: &str, key: &str| {
-        if state.attributes.contains_key(attribute) || config.contains_key(key) {
-            return;
-        }
+    let find = |domain: &str, of: &str| {
         let mut all = registries.entities.iter().rev();
         let found = all.find(|e| {
             e.device_id.as_ref() == Some(device)
@@ -1093,20 +1105,33 @@ fn link(config: &mut Config, state: &State, row: &ha_registry::Entity, registrie
                 && e.entity_id.split('.').next() == Some(domain)
                 && class(e).as_deref() == Some(of)
         });
-        if let Some(found) = found {
-            config.insert(key.into(), found.entity_id.clone().into());
+        found.map(|e| Value::from(e.entity_id.as_str()))
+    };
+    let mut look = |key: &str, domain: &str, of: &str| {
+        if config.contains_key(key) {
+            return;
+        }
+        if let Some(found) = find(domain, of) {
+            config.insert(key.into(), found);
         }
     };
-    look(
-        "battery_charging",
-        "binary_sensor",
-        "battery_charging",
-        "linked_battery_charging_sensor",
-    );
-    look(
-        "battery_level",
-        "sensor",
-        "battery",
-        "linked_battery_sensor",
-    );
+    let has = |attribute: &str| state.attributes.contains_key(attribute);
+    if !has("battery_charging") {
+        let key = "linked_battery_charging_sensor";
+        look(key, "binary_sensor", "battery_charging");
+    }
+    if !has("battery_level") {
+        look("linked_battery_sensor", "sensor", "battery");
+    }
+    let domain = state.entity_id.domain();
+    if matches!(domain, "fan" | "humidifier") {
+        look("linked_humidity_sensor", "sensor", "humidity");
+    }
+    if domain == "fan" {
+        look("linked_temperature_sensor", "sensor", "temperature");
+        look("linked_pm25_sensor", "sensor", "pm25");
+        if !config.contains_key("type") && find("sensor", "pm25").is_some() {
+            config.insert("type".into(), "air_purifier".into());
+        }
+    }
 }

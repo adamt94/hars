@@ -307,6 +307,11 @@ async fn one_accessory_is_served_as_by_home_assistant() {
     replay(include_str!("vectors/without_locks.json")).await;
 }
 
+#[tokio::test(start_paused = true)]
+async fn what_moves_blows_and_guards_is_served_as_by_home_assistant() {
+    replay(include_str!("vectors/rig.json")).await;
+}
+
 const TIME: Duration = Duration::from_secs(5);
 
 /// A bridge that runs, with a stand-in for the mDNS group.
