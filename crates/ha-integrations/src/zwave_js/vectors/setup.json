@@ -1,0 +1,212 @@
+{
+  "discovery": [
+    {
+      "values": [
+        {
+          "commandClass": 37,
+          "endpoint": 0,
+          "property": "currentValue",
+          "metadata": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "platform": "switch"
+    },
+    {
+      "values": [
+        {
+          "commandClass": 37,
+          "endpoint": 0,
+          "property": "currentValue",
+          "metadata": {
+            "type": "boolean"
+          }
+        },
+        {
+          "commandClass": 38,
+          "endpoint": 0,
+          "property": "currentValue",
+          "metadata": {
+            "type": "number"
+          }
+        }
+      ],
+      "platform": "switch"
+    },
+    {
+      "values": [
+        {
+          "commandClass": 37,
+          "endpoint": 0,
+          "property": "currentValue",
+          "metadata": {
+            "type": "boolean"
+          }
+        },
+        {
+          "commandClass": 51,
+          "endpoint": 0,
+          "property": "currentColor",
+          "metadata": {
+            "type": "any"
+          }
+        }
+      ],
+      "platform": "light"
+    },
+    {
+      "values": [
+        {
+          "commandClass": 37,
+          "endpoint": 0,
+          "property": "currentValue",
+          "metadata": {
+            "type": "boolean"
+          }
+        },
+        {
+          "commandClass": 38,
+          "endpoint": 0,
+          "property": "currentValue",
+          "metadata": {
+            "type": "number"
+          }
+        },
+        {
+          "commandClass": 51,
+          "endpoint": 0,
+          "property": "currentColor",
+          "metadata": {
+            "type": "any"
+          }
+        }
+      ],
+      "platform": "switch"
+    }
+  ],
+  "command": {
+    "command": "node.set_value",
+    "nodeId": 7,
+    "valueId": {
+      "commandClass": 37,
+      "property": "targetValue",
+      "endpoint": 0
+    },
+    "value": true
+  },
+  "form": {
+    "example_server_url": "ws://localhost:3000",
+    "server_instructions": "https://www.home-assistant.io/integrations/zwave_js/#advanced-installation-instructions"
+  },
+  "title": "Z-Wave JS",
+  "data": {
+    "url": "ws://localhost:3000",
+    "usb_path": null,
+    "socket_path": null,
+    "s0_legacy_key": null,
+    "s2_access_control_key": null,
+    "s2_authenticated_key": null,
+    "s2_unauthenticated_key": null,
+    "lr_s2_access_control_key": null,
+    "lr_s2_authenticated_key": null,
+    "use_addon": false,
+    "integration_created_addon": false
+  },
+  "device": "42-7",
+  "switch": "42.7-37-0-currentValue",
+  "states": [
+    null,
+    "off",
+    "on"
+  ],
+  "sessions": [
+    {
+      "greeting": {
+        "type": "version",
+        "homeId": 42,
+        "minSchemaVersion": 1,
+        "maxSchemaVersion": 47,
+        "driverVersion": "15.0.0",
+        "serverVersion": "3.0.0"
+      },
+      "requests": [
+        {
+          "command": "initialize",
+          "messageId": "initialize",
+          "schemaVersion": 47,
+          "additionalUserAgentComponents": {
+            "zwave-js-server-python": "0.71.0",
+            "HomeAssistant": "2026.6.1"
+          }
+        },
+        {
+          "command": "driver.get_log_config",
+          "messageId": "get-initial-log-config"
+        },
+        {
+          "command": "start_listening",
+          "messageId": "start-listening"
+        }
+      ]
+    },
+    {
+      "greeting": {
+        "type": "version",
+        "homeId": 42,
+        "minSchemaVersion": 1,
+        "maxSchemaVersion": 48,
+        "driverVersion": "15.0.0",
+        "serverVersion": "3.0.0"
+      },
+      "requests": [
+        {
+          "command": "initialize",
+          "messageId": "initialize",
+          "schemaVersion": 48,
+          "additionalUserAgentComponents": {
+            "zwave-js-server-python": "0.71.0",
+            "HomeAssistant": "2026.6.1"
+          }
+        },
+        {
+          "command": "driver.get_log_config",
+          "messageId": "get-initial-log-config"
+        },
+        {
+          "command": "start_listening",
+          "messageId": "start-listening"
+        }
+      ]
+    },
+    {
+      "greeting": {
+        "type": "version",
+        "homeId": 42,
+        "minSchemaVersion": 1,
+        "maxSchemaVersion": 49,
+        "driverVersion": "15.0.0",
+        "serverVersion": "3.0.0"
+      },
+      "requests": [
+        {
+          "command": "initialize",
+          "messageId": "initialize",
+          "schemaVersion": 48,
+          "additionalUserAgentComponents": {
+            "zwave-js-server-python": "0.71.0",
+            "HomeAssistant": "2026.6.1"
+          }
+        },
+        {
+          "command": "driver.get_log_config",
+          "messageId": "get-initial-log-config"
+        },
+        {
+          "command": "start_listening",
+          "messageId": "start-listening"
+        }
+      ]
+    }
+  ]
+}

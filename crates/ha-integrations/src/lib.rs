@@ -21,6 +21,7 @@ pub mod homekit_controller;
 pub mod hue;
 pub mod humidifier;
 pub mod image;
+mod json_socket;
 pub mod lifx;
 pub mod light;
 pub mod lock;
@@ -51,6 +52,7 @@ pub mod tplink;
 pub mod tuya;
 pub mod vacuum;
 pub mod weather;
+mod zwave_js;
 
 use ha_core::Hass;
 use ha_registry::Registries;
@@ -65,6 +67,7 @@ pub const SUPPORTED: &[&str] = &[
     switchbot_cloud::DOMAIN,
     lifx::DOMAIN,
     matter::DOMAIN,
+    zwave_js::DOMAIN,
     #[cfg(feature = "mqtt")]
     mqtt::DOMAIN,
     #[cfg(feature = "homekit")]
@@ -537,6 +540,17 @@ pub fn start(
             matter::spawn(&components, entry, status)
         }));
         running.extend(matter::COMPONENTS);
+    }
+    for entry in enabled(zwave_js::DOMAIN).cloned().collect::<Vec<_>>() {
+        let entry_id = field(&entry, "entry_id").unwrap_or_default();
+        let status = match store {
+            Some(store) => config_entries::Status::new(store.clone(), &entry_id),
+            None => config_entries::Status::none(),
+        };
+        tasks.push(Running::start(&entry_id, status, |status| {
+            zwave_js::spawn(&components, entry, status)
+        }));
+        running.extend(zwave_js::COMPONENTS);
     }
     #[cfg(feature = "homekit")]
     for entry in enabled(homekit_controller::DOMAIN)

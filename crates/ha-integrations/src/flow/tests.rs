@@ -2461,3 +2461,129 @@ async fn matter_server_flow_snapshot_command_push_and_loss() {
         "unavailable"
     );
 }
+
+#[tokio::test]
+async fn zwave_js_manual_setup_and_push() {
+    use futures_util::{SinkExt, StreamExt};
+    use tokio_tungstenite::{accept_async, tungstenite::Message};
+    let home = home().await;
+    let mut expected: Value =
+        serde_json::from_str(include_str!("../zwave_js/vectors/setup.json")).unwrap();
+    let FlowResult::Form {
+        flow_id,
+        step_id,
+        schema,
+        description_placeholders,
+        ..
+    } = home.flows.init("zwave_js", SOURCE_USER).await.unwrap()
+    else {
+        panic!()
+    };
+    assert_eq!(step_id, "manual");
+    assert_eq!(
+        schema_json(schema.as_deref())[0]["default"],
+        expected["data"]["url"]
+    );
+    assert_eq!(json!(description_placeholders), expected["form"]);
+    let submit = |url: &str| Some(vec![("url".to_owned(), json!(url))]);
+    let FlowResult::Form { errors, .. } = home
+        .flows
+        .configure(&flow_id, submit("http://localhost"))
+        .await
+        .unwrap()
+    else {
+        panic!()
+    };
+    assert_eq!(errors.unwrap()[0].1, "invalid_ws_url");
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}", listener.local_addr().unwrap());
+    let (close, closed) = tokio::sync::oneshot::channel();
+    let command = expected["command"].take();
+    let session = expected["sessions"][2].take();
+    let server = tokio::spawn(async move {
+        for probe in [true, false] {
+            let mut ws = accept_async(listener.accept().await.unwrap().0)
+                .await
+                .unwrap();
+            ws.send(Message::text(session["greeting"].to_string()))
+                .await
+                .unwrap();
+            if probe {
+                continue;
+            }
+            for request in session["requests"].as_array().unwrap() {
+                let frame = ws.next().await.unwrap().unwrap();
+                let message: Value = serde_json::from_str(frame.to_text().unwrap()).unwrap();
+                assert_eq!(&message, request);
+                let result = match message["command"].as_str().unwrap() {
+                    "start_listening" => {
+                        json!({"state":{"controller":{"homeId":42},"nodes":[{"nodeId":7,"name":"Test plug","ready":true,"values":[
+                            {"commandClass":37,"endpoint":0,"property":"currentValue","value":false},
+                            {"commandClass":37,"endpoint":0,"property":"targetValue","value":false}
+                        ]}]}})
+                    }
+                    "driver.get_log_config" => json!({"config":{}}),
+                    _ => json!({}),
+                };
+                ws.send(Message::text(json!({"type":"result","messageId":message["messageId"],"success":true,"result":result}).to_string())).await.unwrap();
+            }
+            let frame = ws.next().await.unwrap().unwrap();
+            let mut call: Value = serde_json::from_str(frame.to_text().unwrap()).unwrap();
+            let id = call.as_object_mut().unwrap().remove("messageId").unwrap();
+            assert_eq!(call, command);
+            for msg in [
+                json!({"type":"event","event":{"source":"node","nodeId":7,"event":"value updated","args":{"commandClass":37,"property":"currentValue","endpoint":0,"newValue":true}}}),
+                json!({"type":"result","messageId":id,"success":true,"result":{"result":{"status":255}}}),
+            ] {
+                ws.send(Message::text(msg.to_string())).await.unwrap();
+            }
+            closed.await.unwrap();
+            return;
+        }
+    });
+    let result = home.flows.configure(&flow_id, submit(&url)).await.unwrap();
+    let id = entry_id(&result);
+    let entry = home.entries.get(&id).unwrap();
+    expected["data"]["url"] = json!(url);
+    assert_eq!(entry["title"], expected["title"]);
+    assert_eq!(entry["data"], expected["data"]);
+    let (devices, entities) = rows(&home.registry, &id);
+    assert_eq!(
+        devices[0]["identifiers"][0],
+        json!(["zwave_js", expected["device"]])
+    );
+    assert_eq!(entities[0]["unique_id"], expected["switch"]);
+    assert_eq!(entry["unique_id"], "42");
+    assert_eq!(
+        state(&home.hass, "switch.test_plug")["state"],
+        expected["states"][1]
+    );
+    home.hass
+        .call_service(
+            "switch",
+            "turn_on",
+            Map::from_iter([("entity_id".into(), json!("switch.test_plug"))]),
+            None,
+            false,
+            None,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        state(&home.hass, "switch.test_plug")["state"],
+        expected["states"][2]
+    );
+    close.send(()).unwrap();
+    server.await.unwrap();
+    tokio::time::timeout(std::time::Duration::from_secs(3), async {
+        while home.entries.runtime(&id).unwrap().state != EntryState::SetupRetry {
+            tokio::task::yield_now().await
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(
+        state(&home.hass, "switch.test_plug")["state"],
+        "unavailable"
+    );
+}

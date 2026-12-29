@@ -118,15 +118,17 @@ impl PluginEntityStore {
         }
     }
 
-    /// Reuse the same scoped adapters for the built-in Matter client.
-    pub(crate) fn matter(components: Arc<Components>, call_plugin: CallPluginFn) -> Self {
+    /// Reuse the same scoped adapters for built-in push clients.
+    pub(crate) fn builtin(
+        domain: &'static str,
+        platforms: &[&str],
+        components: Arc<Components>,
+        call_plugin: CallPluginFn,
+    ) -> Self {
         Self {
-            domain: crate::matter::DOMAIN.into(),
+            domain: domain.into(),
             domain_scoped_ids: false,
-            domains: crate::matter::COMPONENTS[1..]
-                .iter()
-                .map(|s| (*s).into())
-                .collect(),
+            domains: platforms[1..].iter().map(|s| (*s).into()).collect(),
             components,
             call_plugin,
             entries: Mutex::default(),
@@ -572,22 +574,23 @@ impl PluginEntityStore {
                     .and_then(|d| d.name_by_user.clone().or_else(|| d.name.clone()))
             })
         });
-        let friendly_name = if self.domain == crate::matter::DOMAIN {
-            let rows = self.components.registries();
-            rows.entities
-                .iter()
-                .find(|row| row.entity_id == entity_id.as_str())
-                .map(|row| {
-                    let device = rows.device_name_of(row).unwrap_or_default();
-                    match row.name.as_deref().or(params.name.as_deref()) {
-                        Some(label) => format!("{device} {label}").trim().to_owned(),
-                        None => device.to_owned(),
-                    }
-                })
-                .or(friendly_name)
-        } else {
-            friendly_name
-        };
+        let friendly_name =
+            if self.domain == crate::matter::DOMAIN || self.domain == crate::zwave_js::DOMAIN {
+                let rows = self.components.registries();
+                rows.entities
+                    .iter()
+                    .find(|row| row.entity_id == entity_id.as_str())
+                    .map(|row| {
+                        let device = rows.device_name_of(row).unwrap_or_default();
+                        match row.name.as_deref().or(params.name.as_deref()) {
+                            Some(label) => format!("{device} {label}").trim().to_owned(),
+                            None => device.to_owned(),
+                        }
+                    })
+                    .or(friendly_name)
+            } else {
+                friendly_name
+            };
         let mut base_attrs = Attributes::new();
         if let Some(name) = &friendly_name {
             base_attrs.insert("friendly_name".into(), json!(name));

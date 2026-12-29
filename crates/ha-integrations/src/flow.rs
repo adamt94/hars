@@ -101,6 +101,7 @@ pub const HANDLERS: &[&Handler] = &[
     #[cfg(feature = "tplink")]
     &crate::tplink::HANDLER,
     &crate::tuya::config_flow::HANDLER,
+    &crate::zwave_js::config_flow::HANDLER,
 ];
 
 /// `SOURCE_USER`.
@@ -1949,6 +1950,16 @@ impl Manager {
                     crate::matter::spawn(&self.components, entry.clone(), status)
                 }),
                 crate::matter::COMPONENTS
+                    .iter()
+                    .copied()
+                    .map(Cow::Borrowed)
+                    .collect(),
+            ),
+            Some(crate::zwave_js::DOMAIN) => (
+                Running::start_told(entry_id, status, attempted, |status| {
+                    crate::zwave_js::spawn(&self.components, entry.clone(), status)
+                }),
+                crate::zwave_js::COMPONENTS
                     .iter()
                     .copied()
                     .map(Cow::Borrowed)

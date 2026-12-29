@@ -8,7 +8,12 @@ async fn cluster_discovery_matches_ha_and_removal_detaches_adapters() {
     let hass = Hass::new();
     let registry = Registry::in_memory(&hass, Default::default());
     let components = Components::new(&hass, registry.clone(), Profiles::default());
-    let store = PluginEntityStore::matter(components, Arc::new(|_| panic!("unexpected command")));
+    let store = PluginEntityStore::builtin(
+        DOMAIN,
+        COMPONENTS,
+        components,
+        Arc::new(|_| panic!("unexpected command")),
+    );
     store.activate_entry("test");
     let entry = Entry {
         id: "test".into(),
