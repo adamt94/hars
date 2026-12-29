@@ -4,7 +4,7 @@
 
 use super::about;
 use super::ids::{Aids, Iids, aid_store, iid_store};
-use super::kinds::{Call, Config, Desk, Later, Thing, choose, text};
+use super::kinds::{Act, Config, Desk, Later, Thing, choose, text};
 use crate::hap::host::{self, Door, Host, Nonsense, Who};
 use crate::hap::served::{Accessory, At, News};
 use crate::hap::tlv;
@@ -214,7 +214,7 @@ impl Part {
     fn desk<T>(
         &mut self,
         hass: &Hass,
-        calls: &mut Vec<Call>,
+        calls: &mut Vec<Act>,
         work: impl FnOnce(&mut dyn Thing, &mut Desk<'_>) -> T,
     ) -> T {
         let mut later = Vec::new();
@@ -240,7 +240,7 @@ impl Part {
     }
 
     /// `async_update_state_callback`.
-    fn update(&mut self, hass: &Hass, calls: &mut Vec<Call>, state: &State) {
+    fn update(&mut self, hass: &Hass, calls: &mut Vec<Act>, state: &State) {
         if matches!(state.state.as_str(), "unavailable" | "unknown") {
             return;
         }
@@ -1019,7 +1019,7 @@ impl Bridge {
     // ---- actions and time ----
 
     /// `async_call_service`.
-    fn act(&self, calls: Vec<Call>) {
+    fn act(&self, calls: Vec<Act>) {
         if calls.is_empty() {
             return;
         }
@@ -1030,9 +1030,13 @@ impl Bridge {
         }
         let hass = self.hass.clone();
         tokio::spawn(async move {
-            let calls = all.into_iter().map(|(call, context, now)| {
+            let calls = all.into_iter().map(|(act, context, now)| {
                 let hass = &hass;
                 async move {
+                    let call = match act {
+                        Act::Call(call) => call,
+                        Act::Fire(kind) => return hass.bus().fire(Event::new(kind, now, context)),
+                    };
                     let (domain, service) = (call.domain, call.service.as_str());
                     let own = Value::from(call.entity.as_str());
                     let said = json!({

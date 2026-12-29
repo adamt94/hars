@@ -53,6 +53,14 @@ pub(super) struct Call {
     pub value: Value,
 }
 
+/// What a controller's change leads to, in order.
+#[derive(Debug, Clone)]
+pub(super) enum Act {
+    Call(Call),
+    /// An event for automations.
+    Fire(ha_core::EventKind),
+}
+
 /// When an accessory wants [`Thing::due`]: once more, or instead of what it
 /// wanted before.
 #[derive(Debug, Clone, Copy)]
@@ -66,21 +74,21 @@ pub(super) struct Desk<'a> {
     pub hass: &'a Hass,
     pub entity: &'a EntityId,
     pub accessory: &'a mut Accessory,
-    pub calls: &'a mut Vec<Call>,
+    pub calls: &'a mut Vec<Act>,
     /// When the accessory wants [`Thing::due`].
     pub later: &'a mut Vec<Later>,
 }
 
 impl Desk<'_> {
     pub fn call(&mut self, domain: &'static str, service: &str, data: Value, value: Value) {
-        self.calls.push(Call {
+        self.calls.push(Act::Call(Call {
             entity: self.entity.clone(),
             name: self.accessory.name.clone(),
             domain,
             service: service.to_owned(),
             data: data.as_object().cloned().unwrap_or_default(),
             value,
-        });
+        }));
     }
 
     /// One for the accessory's own entity.

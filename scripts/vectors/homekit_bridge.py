@@ -633,6 +633,12 @@ MEDIA_STEPS = [
         ("on", "Many 3"), ("standby", "Many 92"), ("on", "Many 89"))),
     *(now_("remote.hub", s, current_activity=a) for s, a in (
         ("on", "Listen"), ("off", None), ("on", "Watch: TV"))),
+    # One request, in order.
+    written("media_player.tv", to("Active", 1), to(KEY, 4), to("Mute", True)),
+    # It keeps what it could do when it was made.
+    now_("media_player.tv_plain", "unavailable"),
+    now_("media_player.tv_plain", "on", supported_features=128 | 1 | 16384),
+    written("media_player.tv_plain", to(KEY, 11)),
     # Inputs that change while it is away: it is made with the old ones.
     now_("media_player.tv", "unavailable"),
     now_("media_player.tv", "on", source="New", source_list=["New", "HDMI 1"]),

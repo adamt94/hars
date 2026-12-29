@@ -2,9 +2,9 @@
 //! remotes with activities (`type_remotes.py`).
 
 use super::about::clean;
-use super::kinds::{Config, Desk, Thing, features, truthy};
+use super::kinds::{Act, Config, Desk, Thing, features, truthy};
 use crate::hap::served::{Accessory, At, Num, Numbers};
-use ha_core::{Context, Event, EventKind, State};
+use ha_core::{EventKind, State};
 use serde_json::{Value, json};
 
 /// `MAXIMUM_SOURCES`.
@@ -170,8 +170,12 @@ pub(super) struct Television {
     input: At,
     /// It is a media player, not a remote.
     player: bool,
+    /// It could play and pause when the accessory was made.
+    plays: bool,
     /// The inputs it is shown with, by the names Apple Home gets.
     sources: Vec<String>,
+    /// The list of its inputs that `names` is of.
+    list: Vec<Value>,
     /// The inputs it had last, and what each is called in the house.
     names: Vec<(String, String)>,
     speaker: Option<Speaker>,
@@ -189,6 +193,8 @@ impl Television {
             key: a.find(service, "RemoteKey"),
             input: a.find(service, "ActiveIdentifier"),
             player,
+            plays: player && has(PLAY | PAUSE),
+            list: Vec::new(),
             sources: Vec::new(),
             names: Vec::new(),
             speaker: None,
@@ -231,9 +237,10 @@ impl Television {
         };
         let all = state.attributes.get(key).and_then(Value::as_array);
         let all = all.map(Vec::as_slice).unwrap_or_default();
-        if all.is_empty() {
+        if all.is_empty() || self.list == all {
             return;
         }
+        self.list = all.to_vec();
         self.names.clear();
         for source in all.iter().filter_map(Value::as_str) {
             let name = clean(source);
@@ -276,8 +283,7 @@ impl Television {
         let state = desk.hass.states().get(desk.entity);
         if let Some(state) = state
             && key == "play_pause"
-            && self.player
-            && features(&state) & (PLAY | PAUSE) != 0
+            && self.plays
         {
             let service = match state.state.as_str() {
                 "playing" => "media_pause",
@@ -292,9 +298,7 @@ impl Television {
             name: "homekit_tv_remote_key_pressed".into(),
             data: json!({"key_name": key, "entity_id": desk.entity}),
         };
-        let now = desk.hass.clock().now();
-        let event = Event::new(pressed, now, Context::at(now));
-        desk.hass.bus().fire(event);
+        desk.calls.push(Act::Fire(pressed));
     }
 }
 

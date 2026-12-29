@@ -16421,6 +16421,161 @@
   },
   {
    "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     59,
+     {
+      "display_name": "tv",
+      "entity_id": "media_player.tv",
+      "service": "turn_on",
+      "value": null
+     }
+    ],
+    [
+     "call_service",
+     59,
+     {
+      "domain": "media_player",
+      "service": "turn_on",
+      "service_data": {
+       "entity_id": "media_player.tv"
+      }
+     }
+    ],
+    [
+     "homekit_tv_remote_key_pressed",
+     60,
+     {
+      "entity_id": "media_player.tv",
+      "key_name": "arrow_up"
+     }
+    ],
+    [
+     "homekit_state_change",
+     61,
+     {
+      "display_name": "tv",
+      "entity_id": "media_player.tv",
+      "service": "volume_mute",
+      "value": null
+     }
+    ],
+    [
+     "call_service",
+     61,
+     {
+      "domain": "media_player",
+      "service": "volume_mute",
+      "service_data": {
+       "entity_id": "media_player.tv",
+       "is_volume_muted": true
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     3129509935,
+     13,
+     4,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 3129509935,
+      "iid": 9,
+      "value": 1
+     },
+     {
+      "aid": 3129509935,
+      "iid": 13,
+      "value": 4
+     },
+     {
+      "aid": 3129509935,
+      "iid": 36,
+      "value": true
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "state": [
+    "media_player.tv_plain",
+    "unavailable",
+    {
+     "device_class": "tv",
+     "supported_features": 128
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     633152004,
+     9,
+     1,
+     false
+    ]
+   ],
+   "own": [
+    [
+     633152004,
+     9,
+     1,
+     false
+    ]
+   ],
+   "state": [
+    "media_player.tv_plain",
+    "on",
+    {
+     "device_class": "tv",
+     "supported_features": 16513
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_tv_remote_key_pressed",
+     62,
+     {
+      "entity_id": "media_player.tv_plain",
+      "key_name": "play_pause"
+     }
+    ]
+   ],
+   "news": [
+    [
+     633152004,
+     13,
+     11,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 633152004,
+      "iid": 13,
+      "value": 11
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
    "state": [
     "media_player.tv",
     "unavailable",
@@ -16478,7 +16633,7 @@
    "calls": [
     [
      "homekit_state_change",
-     59,
+     63,
      {
       "display_name": "tv",
       "entity_id": "media_player.tv",
@@ -16488,7 +16643,7 @@
     ],
     [
      "call_service",
-     59,
+     63,
      {
       "domain": "media_player",
       "service": "select_source",
@@ -26346,7 +26501,7 @@
           0,
           1
          ],
-         "value": 0
+         "value": 1
         },
         {
          "format": "uint32",
