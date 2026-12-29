@@ -1621,6 +1621,9 @@ Covers, fans, air purifiers, humidifiers and alarms add 30,528 to that
 (16,163,624) and nothing to the default build.
 Thermostats, water heaters, media players, remotes and doorbells add another
 41,408 (16,205,032).
+Adding a bridge in Settings, its options, texts and QR code add 66,624
+(16,271,656), and nothing to the default build. The QR code is kept, about
+5 KB, only while a bridge isn't paired.
 
 macOS aarch64 release build with debug assertions, so that the bridge keeps
 to 127.0.0.1. The stand-in accessory's entry is there in both runs; the
