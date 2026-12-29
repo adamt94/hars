@@ -1624,6 +1624,118 @@
    ]
   },
   {
+   "aid": 1527576596,
+   "services": [
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 2,
+       "perms": [
+        "pw"
+       ],
+       "type": "14"
+      },
+      {
+       "format": "string",
+       "iid": 3,
+       "perms": [
+        "pr"
+       ],
+       "type": "20",
+       "value": "Home Assistant Cover"
+      },
+      {
+       "format": "string",
+       "iid": 4,
+       "perms": [
+        "pr"
+       ],
+       "type": "21",
+       "value": "Cover"
+      },
+      {
+       "format": "string",
+       "iid": 5,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "unsure"
+      },
+      {
+       "format": "string",
+       "iid": 6,
+       "perms": [
+        "pr"
+       ],
+       "type": "30",
+       "value": "cover.unsure"
+      },
+      {
+       "format": "string",
+       "iid": 7,
+       "perms": [
+        "pr"
+       ],
+       "type": "52",
+       "value": "2026.6.1"
+      }
+     ],
+     "iid": 1,
+     "type": "3E"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "uint8",
+       "iid": 9,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "E",
+       "valid-values": [
+        0,
+        1,
+        2,
+        3,
+        4
+       ],
+       "value": 0
+      },
+      {
+       "format": "uint8",
+       "iid": 10,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "32",
+       "valid-values": [
+        0,
+        1
+       ],
+       "value": 0
+      },
+      {
+       "format": "bool",
+       "iid": 11,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "24",
+       "value": true
+      }
+     ],
+     "iid": 8,
+     "type": "41"
+    }
+   ]
+  },
+  {
    "aid": 4184959174,
    "services": [
     {
@@ -3984,6 +4096,7 @@
   "cover.none": 2471342864,
   "cover.shutter": 462081067,
   "cover.slats": 1759894033,
+  "cover.unsure": 1527576596,
   "cover.window": 4184959174,
   "cover.window_basic": 1772775627,
   "fan.basic": 4042798850,
@@ -4035,6 +4148,9 @@
     "cover.garage": {
      "linked_obstruction_sensor": "binary_sensor.blocked"
     },
+    "cover.unsure": {
+     "linked_obstruction_sensor": "sensor.zero"
+    },
     "fan.one": {
      "type": "fan"
     },
@@ -4078,7 +4194,7 @@
   },
   "title": "Rig:21067"
  },
- "hash": "14982312192f3c564897b5d82961d5f7db01ad40b4dd1180cfabe68d21e4dacc71ac1260206f1b2e99ae76b9658922dec3c66a34ed89172cbc4de71065c076d1",
+ "hash": "ebabdc7ebb39369a6e3315e719e3e19baced6aae3e123f22d003b34716698bac6bcb7a757577b838e4ed8c7332595bc0bed5a29ff8959f195713d28dca52816e",
  "iids": {
   "1": {
    "3E__14_": 2,
@@ -4136,6 +4252,18 @@
    "B7__29_": 10,
    "B7__B0_": 9,
    "B7___": 8
+  },
+  "1527576596": {
+   "3E__14_": 2,
+   "3E__20_": 3,
+   "3E__21_": 4,
+   "3E__23_": 5,
+   "3E__30_": 6,
+   "3E__52_": 7,
+   "41__24_": 11,
+   "41__32_": 10,
+   "41__E_": 9,
+   "41___": 8
   },
   "1692715134": {
    "3E__14_": 2,
@@ -5217,6 +5345,17 @@
     "current_tilt_position": 33,
     "device_class": "blind",
     "supported_features": 128
+   }
+  ],
+  [
+   "cover.unsure",
+   "unknown",
+   {
+    "current_position": null,
+    "current_tilt_position": null,
+    "device_class": "garage",
+    "obstruction-detected": true,
+    "supported_features": 3
    }
   ],
   [
@@ -14752,6 +14891,12 @@
    "answer": null,
    "news": [
     [
+     1527576596,
+     11,
+     false,
+     false
+    ],
+    [
      2593789305,
      16,
      60,
@@ -14765,6 +14910,12 @@
     ]
    ],
    "own": [
+    [
+     1527576596,
+     11,
+     false,
+     false
+    ],
     [
      2593789305,
      16,
@@ -16069,6 +16220,116 @@
      "device_class": "humidifier",
      "max_humidity": 80,
      "min_humidity": 30
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     3660660588,
+     10,
+     60,
+     false
+    ],
+    [
+     3660660588,
+     12,
+     true,
+     false
+    ]
+   ],
+   "own": [
+    [
+     3660660588,
+     10,
+     60,
+     false
+    ],
+    [
+     3660660588,
+     12,
+     true,
+     false
+    ]
+   ],
+   "state": [
+    "fan.modes",
+    "on",
+    {
+     "percentage": 60,
+     "percentage_step": 1,
+     "preset_mode": "Auto",
+     "preset_modes": [
+      "Auto",
+      "Sleep!",
+      "turbo"
+     ],
+     "supported_features": 57
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     3660660588,
+     9,
+     0,
+     false
+    ]
+   ],
+   "own": [
+    [
+     3660660588,
+     9,
+     0,
+     false
+    ]
+   ],
+   "state": [
+    "fan.modes",
+    "off",
+    {
+     "percentage": 0,
+     "percentage_step": 1.0,
+     "preset_mode": "Auto",
+     "preset_modes": [
+      "Auto",
+      "Sleep!",
+      "turbo"
+     ],
+     "supported_features": 57
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     4042798850,
+     9,
+     0,
+     false
+    ]
+   ],
+   "own": [
+    [
+     4042798850,
+     9,
+     0,
+     false
+    ]
+   ],
+   "state": [
+    "fan.basic",
+    "off",
+    {
+     "preset_modes": null,
+     "supported_features": 48
     }
    ],
    "version": 2
@@ -17681,6 +17942,118 @@
        ],
        "iid": 8,
        "type": "8C"
+      }
+     ]
+    },
+    {
+     "aid": 1527576596,
+     "services": [
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 2,
+         "perms": [
+          "pw"
+         ],
+         "type": "14"
+        },
+        {
+         "format": "string",
+         "iid": 3,
+         "perms": [
+          "pr"
+         ],
+         "type": "20",
+         "value": "Home Assistant Cover"
+        },
+        {
+         "format": "string",
+         "iid": 4,
+         "perms": [
+          "pr"
+         ],
+         "type": "21",
+         "value": "Cover"
+        },
+        {
+         "format": "string",
+         "iid": 5,
+         "perms": [
+          "pr"
+         ],
+         "type": "23",
+         "value": "unsure"
+        },
+        {
+         "format": "string",
+         "iid": 6,
+         "perms": [
+          "pr"
+         ],
+         "type": "30",
+         "value": "cover.unsure"
+        },
+        {
+         "format": "string",
+         "iid": 7,
+         "perms": [
+          "pr"
+         ],
+         "type": "52",
+         "value": "2026.6.1"
+        }
+       ],
+       "iid": 1,
+       "type": "3E"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "uint8",
+         "iid": 9,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "E",
+         "valid-values": [
+          0,
+          1,
+          2,
+          3,
+          4
+         ],
+         "value": 0
+        },
+        {
+         "format": "uint8",
+         "iid": 10,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "32",
+         "valid-values": [
+          0,
+          1
+         ],
+         "value": 0
+        },
+        {
+         "format": "bool",
+         "iid": 11,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "24",
+         "value": false
+        }
+       ],
+       "iid": 8,
+       "type": "41"
       }
      ]
     },

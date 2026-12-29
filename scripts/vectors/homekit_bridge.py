@@ -324,6 +324,7 @@ RIG = {
     "cover.none": ("open", cover("shade", 16)),
     "cover.shutter": ("closing", cover(None, 1 | 2 | 8 | 128, None, 100)),
     "cover.slats": ("open", cover("blind", 128, None, 33)),
+    "cover.unsure": ("unknown", cover("garage", 1 | 2, **{"obstruction-detected": True})),
     "cover.window": ("opening", cover("window", 1 | 2 | 4 | 8, 20)),
     "cover.window_basic": ("open", cover("window", 1 | 2)),
     "fan.basic": ("off", {"supported_features": 48}),
@@ -353,6 +354,7 @@ RIG = {
 RIG_CONFIG = {
     "alarm_control_panel.home": {"code": "4321"},
     "cover.garage": {"linked_obstruction_sensor": "binary_sensor.blocked"},
+    "cover.unsure": {"linked_obstruction_sensor": "sensor.zero"},
     "fan.pure": {"type": "air_purifier", "linked_humidity_sensor": "sensor.fan_humidity",
                  "linked_pm25_sensor": "sensor.fan_pm25",
                  "linked_temperature_sensor": "sensor.fan_temperature",
@@ -447,6 +449,10 @@ RIG_STEPS = [
                    shown(e, "off"), shown(e, "on", humidity=33.3, current_humidity=20),
                    shown(e, "on", humidity=None, current_humidity=None))),
     shown("humidifier.lost", "on"),
+    # Equal in Python: the speed stays.
+    shown("fan.modes", "on", percentage=60),
+    shown("fan.modes", "off", percentage=0, percentage_step=1.0),
+    shown("fan.basic", "off", preset_modes=None),
     # Made anew.
     shown("fan.basic", "on", percentage_step=1),
     shown("fan.modes", "on", preset_modes=["a"]),

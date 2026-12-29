@@ -493,11 +493,19 @@ impl Type {
             }
             Self::Humidifier => Box::new(Humidifier::new(desk, numbers, state, config)?),
         };
-        thing.update(desk, state);
+        // Of two that say the same, the later one counts: a humidifier's
+        // sensor, but a garage door itself.
+        let first = self == Self::Humidifier;
+        if first {
+            thing.update(desk, state);
+        }
         for entity in thing.follows() {
             if let Some(there) = desk.hass.states().get(&entity) {
                 thing.linked(desk, &there);
             }
+        }
+        if !first {
+            thing.update(desk, state);
         }
         Some(thing)
     }

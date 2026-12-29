@@ -312,6 +312,26 @@ async fn what_moves_blows_and_guards_is_served_as_by_home_assistant() {
     replay(include_str!("vectors/rig.json")).await;
 }
 
+/// Home Assistant looks for linked sensors when a bridge starts, not when an
+/// accessory is made again.
+#[tokio::test(start_paused = true)]
+async fn an_accessory_made_again_stays_what_it_was() {
+    let run = start(include_str!("vectors/rig.json"));
+    let fan = EntityId::parse("fan.linked").unwrap();
+    let database = || run.bridge.database(false)["accessories"].clone();
+    let before = database();
+    let mut without = Registries {
+        entities: run.registries.entities.clone(),
+        devices: run.registries.devices.clone(),
+        ..Registries::default()
+    };
+    without
+        .entities
+        .retain(|e| !e.entity_id.starts_with("sensor."));
+    run.bridge.renew(&fan, &without, &domain_of);
+    same(&database(), &before, "made again");
+}
+
 const TIME: Duration = Duration::from_secs(5);
 
 /// A bridge that runs, with a stand-in for the mDNS group.

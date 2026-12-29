@@ -10,7 +10,7 @@ use crate::hap::served::{Accessory, At, News};
 use crate::hap::tlv;
 use crate::homekit_controller::Names;
 use ha_core::entityfilter::{EntityFilter, FilterLists};
-use ha_core::py::str_json;
+use ha_core::py::{eq_json, str_json};
 use ha_core::storage::write_atomic;
 use ha_core::{Context, EntityId, Event, EventKind, Hass, State};
 use ha_registry::Registries;
@@ -150,6 +150,8 @@ struct Part {
     battery: Option<Battery>,
     available: bool,
     due: Vec<Instant>,
+    /// What [`link`] found when the bridge started.
+    links: Config,
 }
 
 #[derive(Default)]
@@ -429,7 +431,7 @@ impl Bridge {
                 continue;
             }
             if alone {
-                let made = self.create(&mut parts, state, registries, domain_of);
+                let made = self.create(&mut parts, state, registries, domain_of, None);
                 if !made {
                     tracing::error!(
                         "HomeKit {} cannot startup: entity not supported: {id}",
@@ -438,7 +440,7 @@ impl Bridge {
                 }
                 break;
             }
-            self.create(&mut parts, state, registries, domain_of);
+            self.create(&mut parts, state, registries, domain_of, None);
         }
         if alone && parts.all.is_empty() {
             tracing::error!(
@@ -455,13 +457,15 @@ impl Bridge {
         any
     }
 
-    /// `add_bridge_accessory`.
+    /// `add_bridge_accessory`. `links` are those of the accessory it is made
+    /// again from.
     fn create(
         &self,
         parts: &mut Parts,
         state: &State,
         registries: &Registries,
         domain_of: &dyn Fn(&str) -> Option<String>,
+        links: Option<Config>,
     ) -> bool {
         let id = state.entity_id.as_str();
         let alone = self.wanted.alone;
@@ -499,9 +503,11 @@ impl Bridge {
         about::describe(&mut config, id, registries, domain_of, &|d| {
             (self.name_of)(d).map(str::to_owned)
         });
-        if let Some(row) = row {
-            link(&mut config, state, row, registries);
-        }
+        let links = links.unwrap_or_else(|| match row {
+            Some(row) => link(&config, state, row, registries),
+            None => Config::new(),
+        });
+        config.extend(links.clone());
         let Some(kind) = choose(state, &config) else {
             match super::kinds::not_yet(domain) {
                 true => tracing::warn!(
@@ -543,6 +549,7 @@ impl Bridge {
             battery,
             available: state.state != "unavailable",
             due: Vec::new(),
+            links,
         };
         // As `run` does, after what it is linked with was shown.
         part.update(&self.hass, &mut Vec::new(), state);
@@ -670,7 +677,10 @@ impl Bridge {
                             _ => &[],
                         };
                         let mut shape = SHAPE.iter().chain(more);
-                        if shape.any(|key| old.attributes.get(*key) != new.attributes.get(*key)) {
+                        let of = |state: &State, key: &str| {
+                            state.attributes.get(key).cloned().unwrap_or_default()
+                        };
+                        if shape.any(|key| !eq_json(&of(old, key), &of(new, key))) {
                             again = true;
                             continue;
                         }
@@ -723,7 +733,8 @@ impl Bridge {
             of.retain(|(aid, _)| *aid != old.accessory.aid);
         }
         parts.by_entity.retain(|_, of| !of.is_empty());
-        self.create(&mut parts, &state, registries, domain_of);
+        let links = Some(old.links);
+        self.create(&mut parts, &state, registries, domain_of, links);
         drop(parts);
         self.save_numbers();
     }
@@ -1088,14 +1099,22 @@ pub(super) fn state_file(config: &std::path::Path, entry_id: &str) -> PathBuf {
 }
 
 /// `_async_configure_linked_sensors`: what else of the same device it shows.
-fn link(config: &mut Config, state: &State, row: &ha_registry::Entity, registries: &Registries) {
+fn link(
+    config: &Config,
+    state: &State,
+    row: &ha_registry::Entity,
+    registries: &Registries,
+) -> Config {
+    let mut links = Config::new();
     let class = |e: &ha_registry::Entity| {
         let own = e.device_class.clone().filter(|c| !c.is_empty());
         own.or_else(|| e.original_device_class.clone())
     };
-    let Some(device) = &row.device_id else { return };
+    let Some(device) = &row.device_id else {
+        return links;
+    };
     if matches!(class(row).as_deref(), Some("battery_charging" | "battery")) {
-        return;
+        return links;
     }
     let find = |domain: &str, of: &str| {
         let mut all = registries.entities.iter().rev();
@@ -1112,7 +1131,7 @@ fn link(config: &mut Config, state: &State, row: &ha_registry::Entity, registrie
             return;
         }
         if let Some(found) = find(domain, of) {
-            config.insert(key.into(), found);
+            links.insert(key.into(), found);
         }
     };
     let has = |attribute: &str| state.attributes.contains_key(attribute);
@@ -1131,7 +1150,8 @@ fn link(config: &mut Config, state: &State, row: &ha_registry::Entity, registrie
         look("linked_temperature_sensor", "sensor", "temperature");
         look("linked_pm25_sensor", "sensor", "pm25");
         if !config.contains_key("type") && find("sensor", "pm25").is_some() {
-            config.insert("type".into(), "air_purifier".into());
+            links.insert("type".into(), "air_purifier".into());
         }
     }
+    links
 }
