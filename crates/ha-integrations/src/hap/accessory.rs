@@ -31,8 +31,8 @@ pub(crate) struct Behaviour {
     pub deaf: Option<u64>,
     /// Takes its time over every answer until this is off again.
     pub hold: bool,
-    /// Says this right after the next answer, in one go with it.
-    pub then: Option<Value>,
+    /// Says these right after the next answer, in one go with it.
+    pub then: Vec<Value>,
     /// Ends the connection after the next answer.
     pub leave: bool,
     /// Answers `PUT`s with this head and body.
@@ -367,7 +367,7 @@ impl Accessory {
                             tokio::time::sleep(std::time::Duration::from_millis(1)).await;
                         }
                         let mut answer = out.seal(&answer).unwrap();
-                        if let Some(said) = self.0.behaviour.lock().then.take() {
+                        for said in std::mem::take(&mut self.0.behaviour.lock().then) {
                             answer.extend(out.seal(&event(&said)).unwrap());
                         }
                         // In pieces that end anywhere.

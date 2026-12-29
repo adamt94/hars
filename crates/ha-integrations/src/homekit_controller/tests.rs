@@ -710,14 +710,14 @@ async fn news_counts_in_the_order_it_came() {
     told(&accessory).await;
     // It is turned on just after a poll found it off.
     let on = json!({"aid": 7, "iid": 11, "value": true});
-    accessory.behave(|b| b.then = Some(on));
+    accessory.behave(|b| b.then = vec![on]);
     pass(70).await;
     until("on", || bench.shown(PLUG) == "on").await;
     tokio::time::sleep(Duration::from_millis(50)).await;
     assert_eq!(bench.shown(PLUG), "on");
     // And off just after it did as it was told.
     let off = json!({"aid": 7, "iid": 11, "value": false});
-    accessory.behave(|b| b.then = Some(off));
+    accessory.behave(|b| b.then = vec![off]);
     turn(&bench, true).await.unwrap().unwrap();
     until("off", || bench.shown(PLUG) == "off").await;
     tokio::time::sleep(Duration::from_millis(50)).await;

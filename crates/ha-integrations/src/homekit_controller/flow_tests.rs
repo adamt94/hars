@@ -1156,7 +1156,9 @@ async fn numbers_are_whose_they_are_now() {
     let asked = accessory.asked().len();
     accessory.behave(|behaviour| {
         behaviour.hold = true;
-        behaviour.then = Some(json!({"aid": 1, "iid": 21, "value": 0}));
+        let said = |iid: u64, value: u64| json!({"aid": 1, "iid": iid, "value": value});
+        // The second switch is off for a moment.
+        behaviour.then = vec![said(21, 0), said(11, 0), said(11, 1)];
     });
     network.say(&says("4")).await;
     until("the question", || accessory.asked().len() > asked).await;
@@ -1187,8 +1189,19 @@ async fn numbers_are_whose_they_are_now() {
         })
     })
     .await;
+    let mut seconds = Vec::new();
     while let Ok(event) = events.try_recv() {
+        if let ha_core::EventKind::StateChanged {
+            entity_id,
+            new_state: Some(new),
+            ..
+        } = &event.kind
+            && entity_id.as_str() == second
+        {
+            seconds.push(new.state.to_string());
+        }
         let said = format!("{event:?}");
         assert!(!said.contains(r#""event_type": String("#), "{said}");
     }
+    assert_eq!(seconds, ["off", "on"]);
 }

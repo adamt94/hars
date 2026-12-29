@@ -459,9 +459,9 @@ struct Now {
     accessories: Vec<u64>,
     /// The platforms it brought up: they stay up.
     platforms: Vec<&'static str>,
-    /// What was said since the accessory listed what it has, until its
-    /// entities are changed to match.
-    waiting: Option<Changes>,
+    /// What was said since the accessory listed what it has, one time after
+    /// the other, until its entities are changed to match.
+    waiting: Option<Vec<Changes>>,
     /// How many polls there were.
     polls: u64,
 }
@@ -631,8 +631,7 @@ impl Hub {
         places.sort_unstable();
         places.shrink_to_fit();
         now.places = places;
-        let waiting = now.waiting.take();
-        self.change(&mut now, waiting.unwrap_or_default());
+        self.catch_up(&mut now);
     }
 
     /// Those that came with a change are written and open to the services.
@@ -650,8 +649,14 @@ impl Hub {
     /// The accessory's list was of no use: things are as they were.
     pub fn release(&self) {
         let mut now = self.now.lock();
-        let waiting = now.waiting.take();
-        self.change(&mut now, waiting.unwrap_or_default());
+        self.catch_up(&mut now);
+    }
+
+    /// Each is a change of its own, as it would have been.
+    fn catch_up(&self, now: &mut Now) {
+        for changes in now.waiting.take().unwrap_or_default() {
+            self.change(now, changes);
+        }
     }
 
     pub fn polls(&self) -> u64 {
@@ -869,7 +874,7 @@ impl Hub {
             self.write(&mut now, i);
         }
         match &mut now.waiting {
-            Some(waiting) => waiting.extend(changes),
+            Some(waiting) => waiting.push(changes),
             None => self.change(&mut now, changes),
         }
     }
