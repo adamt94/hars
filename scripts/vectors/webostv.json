@@ -1,0 +1,49 @@
+{
+  "external_speaker": [
+    "paused",
+    24377,
+    {
+      "is_volume_muted": false,
+      "sound_output": "external_speaker",
+      "source": "Stream",
+      "source_list": [
+        "Console",
+        "Live TV",
+        "Stream"
+      ],
+      "volume_level": 0.32
+    }
+  ],
+  "lineout": [
+    "idle",
+    23345,
+    {
+      "is_volume_muted": false,
+      "sound_output": "lineout",
+      "source": "Console",
+      "source_list": [
+        "Console",
+        "Live TV",
+        "Stream"
+      ],
+      "volume_level": 0.32
+    }
+  ],
+  "tv_speaker": [
+    "playing",
+    24381,
+    {
+      "is_volume_muted": false,
+      "media_content_type": "channel",
+      "media_title": "News",
+      "sound_output": "tv_speaker",
+      "source": "Live TV",
+      "source_list": [
+        "Console",
+        "Live TV",
+        "Stream"
+      ],
+      "volume_level": 0.32
+    }
+  ]
+}

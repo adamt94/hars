@@ -23,6 +23,7 @@ using it.
 | [ESPHome](#esphome) | `esphome` | Local, pushed over TCP (plaintext or Noise) | The UI, or import |
 | [Android TV Remote](#android-tv-remote) | `androidtv_remote` | Local TLS with protobuf | Install the plugin after import or before PIN setup |
 | [Apple TV](#apple-tv) | `apple_tv` | Local AirPlay, Companion and MRP | Install the plugin after import or before PIN setup |
+| [LG webOS TV](#lg-webos-tv) | `webostv` | Local WebSocket, optional Wake-on-LAN | Install the plugin after import or before pairing |
 | [Sonos](#sonos) | `sonos` | Local UPnP events and SOAP | Install the plugin after import or before UI setup |
 | [Google Cast](#google-cast) | `cast` | Local, found by mDNS, pushed over TLS | The UI, or import |
 | [Philips Hue](#philips-hue) | `hue` | Local, pushed by the bridge | The UI, or import |
@@ -494,6 +495,13 @@ Install the [Apple TV plugin](../plugins/apple_tv/README.md) and enter the
 device IPv4 address and each PIN, or import a paired v1 entry. The remote
 controls the connection and navigation. The media player shows now-playing
 data and offers playback, power, app and volume controls as supported by the TV.
+
+### LG webOS TV
+
+Install the [LG webOS plugin](../plugins/webostv/README.md) and approve
+pairing on the TV or import a paired v1 entry. The media player controls
+apps, inputs, channels, playback and volume. Supply a MAC address during
+setup for Wake-on-LAN.
 
 ### Sonos
 

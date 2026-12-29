@@ -1,0 +1,2 @@
+aiowebostv==0.7.5
+wakeonlan==3.3.0
