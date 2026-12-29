@@ -23,6 +23,7 @@ using it.
 | [ESPHome](#esphome) | `esphome` | Local, pushed over TCP (plaintext or Noise) | The UI, or import |
 | [Android TV Remote](#android-tv-remote) | `androidtv_remote` | Local TLS with protobuf | Install the plugin after import or before PIN setup |
 | [Apple TV](#apple-tv) | `apple_tv` | Local AirPlay, Companion and MRP | Install the plugin after import or before PIN setup |
+| [DLNA Digital Media Renderer](#dlna-digital-media-renderer) | `dlna_dmr` | Local UPnP events and SOAP | Install the plugin after import or before URL setup |
 | [Samsung TV](#samsung-tv) | `samsungtv` | Local WebSocket and Wake-on-LAN | Install the plugin after import or before pairing |
 | [LG webOS TV](#lg-webos-tv) | `webostv` | Local WebSocket, optional Wake-on-LAN | Install the plugin after import or before pairing |
 | [Sonos](#sonos) | `sonos` | Local UPnP events and SOAP | Install the plugin after import or before UI setup |
@@ -496,6 +497,12 @@ Install the [Apple TV plugin](../plugins/apple_tv/README.md) and enter the
 device IPv4 address and each PIN, or import a paired v1 entry. The remote
 controls the connection and navigation. The media player shows now-playing
 data and offers playback, power, app and volume controls as supported by the TV.
+
+### DLNA Digital Media Renderer
+
+Install the [DLNA renderer plugin](../plugins/dlna_dmr/README.md) and
+enter the device description URL or import a v1 entry. The player reports
+transport state and track metadata and controls playback and volume.
 
 ### Samsung TV
 

@@ -1562,3 +1562,20 @@ every ten seconds. It used 20,760 KiB RSS. Real HTTP traffic is excluded.
 | build and config | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
 |---|---|---|---|---|---|---|---|---|
 | default, Samsung TV with power checks | 13.34 MiB | 27 ms | 12.6 MiB | 11.0 MiB | 0.000 % | 0.00 | 5 | 30s warm-up, 60s quiet |
+
+### DLNA Digital Media Renderer, 2026-12-29
+
+We installed the plugin on the same Linux aarch64 default release host as
+the Samsung run (13,988,592 bytes, before the HomeKit merge). A v1 entry
+used a mock renderer with a constant track and volume. We checked the
+player via REST after 15 seconds, then allowed another 15 seconds before
+the quiet interval.
+
+| build and config | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
+|---|---|---|---|---|---|---|---|---|
+| default, DLNA before suppressing duplicate states | 13.34 MiB | 15 ms | 12.6 MiB | 11.0 MiB | 0.000 % | 0.10 | 5 | 30s warm-up, 60s quiet |
+| default, DLNA after suppressing duplicate states | 13.34 MiB | 16 ms | 12.8 MiB | 11.2 MiB | 0.000 % | 0.00 | 5 | 30s warm-up, 60s quiet |
+
+The host passed both runs. The separate Python child still refreshes the
+profile every ten seconds and used 23,336 KiB RSS in the second run.
+This excludes the actual UPnP library, event listener and network traffic.

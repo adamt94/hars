@@ -1,0 +1,82 @@
+{
+  "NO_MEDIA_PRESENT": [
+    21054,
+    "idle",
+    {
+      "is_volume_muted": false,
+      "media_content_type": "music",
+      "media_title": "Track",
+      "volume_level": 0.32
+    }
+  ],
+  "PAUSED_PLAYBACK": [
+    21054,
+    "paused",
+    {
+      "is_volume_muted": false,
+      "media_content_type": "music",
+      "media_title": "Track",
+      "volume_level": 0.32
+    }
+  ],
+  "PAUSED_RECORDING": [
+    21054,
+    "paused",
+    {
+      "is_volume_muted": false,
+      "media_content_type": "music",
+      "media_title": "Track",
+      "volume_level": 0.32
+    }
+  ],
+  "PLAYING": [
+    21055,
+    "playing",
+    {
+      "is_volume_muted": false,
+      "media_content_type": "music",
+      "media_title": "Track",
+      "volume_level": 0.32
+    }
+  ],
+  "RECORDING": [
+    21054,
+    "idle",
+    {
+      "is_volume_muted": false,
+      "media_content_type": "music",
+      "media_title": "Track",
+      "volume_level": 0.32
+    }
+  ],
+  "STOPPED": [
+    21054,
+    "idle",
+    {
+      "is_volume_muted": false,
+      "media_content_type": "music",
+      "media_title": "Track",
+      "volume_level": 0.32
+    }
+  ],
+  "TRANSITIONING": [
+    21054,
+    "playing",
+    {
+      "is_volume_muted": false,
+      "media_content_type": "music",
+      "media_title": "Track",
+      "volume_level": 0.32
+    }
+  ],
+  "VENDOR_DEFINED": [
+    21054,
+    "unknown",
+    {
+      "is_volume_muted": false,
+      "media_content_type": "music",
+      "media_title": "Track",
+      "volume_level": 0.32
+    }
+  ]
+}

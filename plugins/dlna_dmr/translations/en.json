@@ -1,0 +1,8 @@
+{
+  "title": "DLNA Digital Media Renderer",
+  "config": {
+    "step": {"user":{"title":"DLNA Digital Media Renderer","description":"Enter the device description URL with its private IPv4 address.","data":{"url":"Device description URL"}}},
+    "error":{"invalid_url":"Use an HTTP or HTTPS URL with a private IPv4 address.","cannot_connect":"Cannot read the device description.","not_dmr":"This device is not a DLNA media renderer."},
+    "abort":{"already_configured":"This renderer is already configured.","already_in_progress":"Setup is already in progress."}
+  }
+}
