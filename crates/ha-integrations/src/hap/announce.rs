@@ -3,7 +3,7 @@
 //! what it says changes, when it is asked for, and when it goes.
 
 use crate::mdns::{A, AAAA, IN, PACKET, PTR, Reader, SOCKET, SRV, TXT, listen, write_name};
-use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, SocketAddrV4};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::UdpSocket;
@@ -33,7 +33,7 @@ pub(crate) struct Said {
     /// Its service's, without the kind.
     pub name: String,
     pub host: String,
-    /// None for the machine's own on the network.
+    /// `0.0.0.0` and `::` stand for the machine's own.
     pub addresses: Vec<IpAddr>,
     pub port: u16,
     pub text: Vec<String>,
@@ -89,20 +89,23 @@ impl Said {
         format!("{}.{KIND}", self.name)
     }
 
-    /// Whether it has such an address. Its own is an IPv4 address.
+    /// Whether it may have such an address.
     fn has(&self, of: fn(&IpAddr) -> bool) -> bool {
-        match &self.addresses[..] {
-            [] => of(&Ipv4Addr::LOCALHOST.into()),
-            all => all.iter().any(of),
-        }
+        self.addresses.iter().any(of)
     }
 
-    /// Where it is. `at` is where it is said.
+    /// Where it is, if that is known. `at` is where it is said.
     fn where_is(&self, at: SocketAddrV4) -> Option<Vec<IpAddr>> {
-        match &self.addresses[..] {
-            [] => Some(vec![own_address(at)?.into()]),
-            all => Some(all.to_vec()),
+        let mut all = Vec::with_capacity(self.addresses.len());
+        for address in &self.addresses {
+            let address = match address {
+                IpAddr::V4(a) if a.is_unspecified() => own_address(at).map(IpAddr::V4),
+                IpAddr::V6(a) if a.is_unspecified() => own_address_v6().map(IpAddr::V6),
+                address => Some(*address),
+            };
+            all.extend(address.filter(|a| !all.contains(a)));
         }
+        (!all.is_empty()).then_some(all)
     }
 
     /// Reads a packet. `None` if it doesn't ask for this.
@@ -259,6 +262,23 @@ pub(crate) fn own_address(at: SocketAddrV4) -> Option<Ipv4Addr> {
         IpAddr::V4(address) if !address.is_unspecified() => Some(address),
         _ => None,
     }
+}
+
+/// The same for IPv6: that which leads to the site's mDNS group, or else out
+/// to the internet.
+fn own_address_v6() -> Option<Ipv6Addr> {
+    let to = [
+        Ipv6Addr::new(0xff05, 0, 0, 0, 0, 0, 0, 0xfb),
+        Ipv6Addr::new(0x2001, 0xdb8, 0, 0, 0, 0, 0, 1),
+    ];
+    to.into_iter().find_map(|to| {
+        let socket = std::net::UdpSocket::bind((Ipv6Addr::UNSPECIFIED, 0)).ok()?;
+        socket.connect((to, 5353)).ok()?;
+        match socket.local_addr().ok()?.ip() {
+            IpAddr::V6(a) if !a.is_unspecified() && !a.is_loopback() => Some(a),
+            _ => None,
+        }
+    })
 }
 
 /// The socket it is said on, and what to take back when that ends.
@@ -498,6 +518,19 @@ mod tests {
         assert_eq!(answer[4..8], [0, 0, 0, 1]);
         let end = [&[0, 16, 0x20, 1, 0xd, 0xb8][..], &[0; 11], &[7]].concat();
         assert!(answer.ends_with(&end));
+        // One that listens on IPv6 alone never says an IPv4 address.
+        let own = |all: &[&str]| Said {
+            addresses: all.iter().map(|a| a.parse().unwrap()).collect(),
+            ..said.clone()
+        };
+        let at = SocketAddrV4::new(Ipv4Addr::LOCALHOST, 9);
+        let six = own(&["::"]);
+        assert!(six.asked(&asks("0123-hap.local.", A)).is_none());
+        let known = six.where_is(at).unwrap_or_default();
+        assert!(known.iter().all(IpAddr::is_ipv6));
+        let four = own(&["0.0.0.0", "127.0.0.1"]).where_is(at);
+        assert_eq!(four.unwrap(), [IpAddr::from([127, 0, 0, 1])]);
+        assert_eq!(own(&[]).where_is(at), None);
         // A plain DNS program gets its question back.
         let question = asks("0123-hap.local.", A);
         let asked = said.asked(&question).unwrap();

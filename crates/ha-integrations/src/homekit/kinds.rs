@@ -141,6 +141,8 @@ pub(super) enum Type {
     Switch,
     Vacuum,
     Mower,
+    /// A switch that is one: its category and the valve's type.
+    ValveSwitch(u8, i64),
     /// Its category and the valve's type.
     Valve(u8, i64),
     Select,
@@ -187,10 +189,10 @@ pub(super) fn choose(state: &State, config: &Config) -> Option<Type> {
         }
         "switch" => match text(config, "type") {
             Some("outlet") => Type::Outlet,
-            Some("faucet") => Type::Valve(category::FAUCET, 3),
-            Some("shower") => Type::Valve(category::SHOWER_HEAD, 2),
-            Some("sprinkler") => Type::Valve(category::SPRINKLER, 1),
-            Some("valve") => Type::Valve(category::FAUCET, 0),
+            Some("faucet") => Type::ValveSwitch(category::FAUCET, 3),
+            Some("shower") => Type::ValveSwitch(category::SHOWER_HEAD, 2),
+            Some("sprinkler") => Type::ValveSwitch(category::SPRINKLER, 1),
+            Some("valve") => Type::ValveSwitch(category::FAUCET, 0),
             Some(_) => Type::Switch,
             None if class == Some("outlet") => Type::Outlet,
             None => Type::Switch,
@@ -215,7 +217,7 @@ impl Type {
             Self::Lock => category::DOOR_LOCK,
             Self::Outlet => category::OUTLET,
             Self::Switch | Self::Vacuum | Self::Mower | Self::Select => category::SWITCH,
-            Self::Valve(category, _) => category,
+            Self::ValveSwitch(category, _) | Self::Valve(category, _) => category,
             Self::Binary
             | Self::Temperature
             | Self::Humidity
@@ -246,7 +248,8 @@ impl Type {
             Self::Switch => "Switch",
             Self::Vacuum => "Vacuum",
             Self::Mower => "LawnMower",
-            Self::Valve(..) => "ValveSwitch",
+            Self::ValveSwitch(..) => "ValveSwitch",
+            Self::Valve(..) => "Valve",
             Self::Select => "SelectSwitch",
         }
     }
@@ -379,7 +382,9 @@ impl Type {
                 }
                 Box::new(Select { options: all })
             }
-            Self::Valve(_, kind) => Box::new(Valve::new(desk, numbers, kind, config)),
+            Self::ValveSwitch(_, kind) | Self::Valve(_, kind) => {
+                Box::new(Valve::new(desk, numbers, kind, config))
+            }
         };
         thing.update(desk, state);
         Some(thing)

@@ -655,6 +655,57 @@ async fn a_bridge_is_there_on_ipv6() {
     assert!(socket2::SockRef::from(&any).only_v6().unwrap());
 }
 
+/// What can't be read isn't left out, which would open the bridge to every
+/// network.
+#[test]
+fn addresses_are_all_used_or_none() {
+    let of = |all: Value| super::addresses(&json!({"ip_address": all}), "ip_address");
+    let text = |all: Value| {
+        let all = of(all).unwrap();
+        all.iter().map(|a| a.ip().to_string()).collect::<Vec<_>>()
+    };
+    assert!(text(json!(null)).is_empty() && text(json!([])).is_empty());
+    assert_eq!(text(json!("192.0.2.1")), ["192.0.2.1"]);
+    assert_eq!(text(json!(["::", "192.0.2.1"])), ["::", "192.0.2.1"]);
+    for bad in [
+        "",
+        "localhost",
+        "fe80::1%no-such-net",
+        "192.0.2.1%lo",
+        "x%y",
+    ] {
+        assert!(of(json!(["192.0.2.1", bad])).is_err(), "{bad}");
+    }
+    assert!(of(json!(5)).is_err());
+    // An interface by its number, which every system takes.
+    if let Ok(scoped) = of(json!("fe80::1%1")) {
+        assert_eq!(scoped, ["[fe80::1%1]:0".parse().unwrap()]);
+    }
+}
+
+/// `get_accessory`'s types, as the device registry has them.
+#[tokio::test]
+async fn a_valve_says_which_it_is() {
+    for (id, config, model) in [
+        ("valve.garden", json!({}), "Valve"),
+        ("switch.garden", json!({"type": "valve"}), "ValveSwitch"),
+        ("switch.garden", json!({"type": "sprinkler"}), "ValveSwitch"),
+        ("switch.garden", json!({}), "Switch"),
+    ] {
+        let (hass, dir) = (Hass::new(), Dir::new());
+        set(&hass, &json!([id, "off", {}]));
+        let entry = json!({"entry_id": "bridge", "title": "", "data": {"name": "Test"},
+            "options": {"mode": "accessory", "filter": {"include_entities": [id]},
+                        "entity_config": {id: config}}});
+        let running = Arc::new(AtomicBool::new(true));
+        let entry = entry.as_object().unwrap();
+        let bridge = Bridge::load(&hass, entry, dir.0.clone(), names, running).unwrap();
+        let states = hass.subscribe_state_changes().snapshot;
+        assert!(bridge.build(&states, &Registries::default(), &domain_of));
+        assert_eq!(bridge.model(), model, "{id} {config}");
+    }
+}
+
 /// Codes can't be guessed at any speed, on however many connections.
 #[tokio::test]
 async fn a_closed_door_answers_so() {

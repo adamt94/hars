@@ -31,7 +31,7 @@ use bridge::Bridge;
 use ha_core::{Hass, SetupGuard};
 use ha_registry::{DeviceInfo, Registries, format_mac};
 use serde_json::{Map, Value, json};
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, ToSocketAddrs};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -121,15 +121,32 @@ fn instance_id(config_dir: &Path) -> String {
     })
 }
 
-/// The addresses under `key`: one, or a list.
-fn addresses(data: &Value, key: &str) -> Vec<IpAddr> {
+/// The addresses under `key`: one, or a list. One that can't be used isn't
+/// left out: without it the bridge might listen everywhere.
+fn addresses(data: &Value, key: &str) -> Result<Vec<SocketAddr>, String> {
     let all = match data.get(key) {
         Some(Value::Array(all)) => all.as_slice(),
+        Some(Value::Null) | None => &[],
         Some(one) => std::slice::from_ref(one),
-        None => &[],
     };
-    let all = all.iter().filter_map(Value::as_str);
-    all.filter_map(|a| a.parse().ok()).collect()
+    let read = |one: &Value| {
+        let text = one.as_str()?;
+        if let Ok(address) = text.parse::<IpAddr>() {
+            return Some(SocketAddr::new(address, 0));
+        }
+        // With the interface it is on, which the system knows the number
+        // of. A name isn't looked up.
+        let (address, _) = text.split_once('%')?;
+        address.parse::<Ipv6Addr>().ok()?;
+        let mut found = (text, 0).to_socket_addrs().ok()?;
+        // macOS says 0 for one that isn't there.
+        found.find(|a| matches!(a, SocketAddr::V6(a) if a.scope_id() != 0))
+    };
+    let all = all.iter().map(|one| {
+        let why = || format!("{key} {one} is no address of this machine");
+        read(one).ok_or_else(why)
+    });
+    all.collect()
 }
 
 fn listen(at: SocketAddr) -> std::io::Result<TcpListener> {
@@ -322,33 +339,34 @@ async fn run(
     let mdns = shared.mdns();
     let port = data.get("port").and_then(Value::as_u64);
     let port = port.and_then(|p| u16::try_from(p).ok()).unwrap_or(PORT);
-    let mut at = addresses(&data, "ip_address");
-    // Where it says it is: as it is told to, or where it listens.
-    let mut known = addresses(&data, "advertise_ip");
-    if known.is_empty() && at.iter().all(|a| !a.is_unspecified()) {
-        known.clone_from(&at);
-    }
+    let mut at = addresses(&data, "ip_address")?;
+    let mut known = addresses(&data, "advertise_ip")?;
     if !mdns.ip().is_multicast() {
         // A debug build with a stand-in keeps to the machine.
-        at.retain(IpAddr::is_loopback);
+        at.retain(|a| a.ip().is_loopback());
         if at.is_empty() {
-            at = vec![Ipv4Addr::LOCALHOST.into()];
+            at = vec![(Ipv4Addr::LOCALHOST, 0).into()];
         }
     }
     let mut serving = tokio::task::JoinSet::new();
     if at.is_empty() {
         // `_DEFAULT_BIND`. Not every machine has IPv6.
-        at = vec![Ipv4Addr::UNSPECIFIED.into()];
-        match listen(SocketAddr::new(Ipv6Addr::UNSPECIFIED.into(), port)) {
+        at = vec![(Ipv4Addr::UNSPECIFIED, 0).into()];
+        let six = SocketAddr::from((Ipv6Addr::UNSPECIFIED, port));
+        match listen(six) {
             Ok(listener) => _ = serving.spawn(server::serve(bridge.clone(), listener)),
-            Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
-                at.push(Ipv6Addr::UNSPECIFIED.into());
-            }
+            Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => at.push(six),
             Err(e) => tracing::debug!("homekit: no IPv6: {e}"),
         }
     }
-    for address in at {
-        let listener = bind(SocketAddr::new(address, port)).await?;
+    // Where it says it is: as it is told to, or where it listens.
+    if known.is_empty() {
+        known.clone_from(&at);
+    }
+    let known: Vec<IpAddr> = known.iter().map(SocketAddr::ip).collect();
+    for mut address in at {
+        address.set_port(port);
+        let listener = bind(address).await?;
         serving.spawn(server::serve(bridge.clone(), listener));
     }
     bridge.count();

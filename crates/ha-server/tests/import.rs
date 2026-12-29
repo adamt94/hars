@@ -4259,12 +4259,14 @@ fn a_homekit_bridge_imports_with_its_pairings() {
             .unwrap()
             .push(entry.clone());
     });
-    let secret = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+    // The first test vector of RFC 8032.
+    let secret = "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60";
+    let public = "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a";
     let controller = "00112233-4455-6677-8899-aabbccddeeff";
     let state = json!({
         "mac": "02:00:5E:00:53:01", "config_version": 7, "private_key": secret,
-        "public_key": secret, "accessories_hash": "0a",
-        "paired_clients": {controller: secret},
+        "public_key": public, "accessories_hash": "0a",
+        "paired_clients": {controller: public},
         "client_properties": {controller: {"permissions": 1}},
         "client_uuid_to_bytes": {}
     });
@@ -4325,14 +4327,22 @@ fn a_homekit_bridge_imports_with_its_pairings() {
     let out = hars(&dest, &["import", src.to_str().unwrap(), "--force"]);
     assert!(out.status.success(), "{out:?}");
 
-    // A key that was cut off would leave a bridge nobody can use.
+    // Damaged keys would leave a bridge nobody can use.
     let from = src.join(".storage/homekit.BRIDGE.state");
-    let mut cut = files[0].1.clone();
-    cut["paired_clients"][controller] = "0011".into();
-    std::fs::write(&from, cut.to_string()).unwrap();
-    let out = hars(&dest, &["import", src.to_str().unwrap(), "--force"]);
-    assert!(!out.status.success());
-    assert_eq!(read_json(&key), files[0].1);
+    let damaged = [
+        json!({"paired_clients": {controller: "0011"}}),
+        json!({"mac": "\u{e9}12345"}),
+        json!({"private_key": public}),
+    ];
+    for part in damaged {
+        let mut state = files[0].1.clone();
+        let state = state.as_object_mut().unwrap();
+        state.extend(part.as_object().unwrap().clone());
+        std::fs::write(&from, json!(state).to_string()).unwrap();
+        let out = hars(&dest, &["import", src.to_str().unwrap(), "--force"]);
+        assert!(!out.status.success(), "{part}");
+        assert_eq!(read_json(&key), files[0].1);
+    }
 
     // Files a bridge couldn't start on don't replace those it can.
     for (name, data, _) in &files[..3] {

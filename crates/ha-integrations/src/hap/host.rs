@@ -31,6 +31,15 @@ fn public_key(bytes: &[u8]) -> Option<Vec<u8>> {
     (bytes.len() == 32).then(|| bytes.to_vec())
 }
 
+/// `XX:XX:XX:XX:XX:XX`.
+fn is_mac(text: &str) -> bool {
+    let mut pairs = 0;
+    text.split(':').all(|pair| {
+        pairs += 1;
+        pair.len() == 2 && pair.bytes().all(|b| b.is_ascii_hexdigit())
+    }) && pairs == 6
+}
+
 /// As Python writes it.
 fn hyphens(id: &Uuid) -> String {
     let h = hex(id);
@@ -254,7 +263,13 @@ impl Host {
     pub fn load(file: &Value) -> Option<Self> {
         let map = |key: &str| file.get(key).and_then(Value::as_object);
         let seed = unhex(file.get("private_key")?.as_str()?)?;
-        let mut this = Self::with(file.get("mac")?.as_str()?.to_owned(), seed.try_into().ok()?)?;
+        let mac = file.get("mac")?.as_str().filter(|mac| is_mac(mac))?;
+        let mut this = Self::with(mac.to_owned(), seed.try_into().ok()?)?;
+        let public = unhex(file.get("public_key")?.as_str()?)?;
+        if public != this.pair.public_key().as_ref() {
+            // Controllers know it by this one.
+            return None;
+        }
         this.version = file.get("config_version")?.as_u64()?;
         let hash = file.get("accessories_hash").and_then(Value::as_str);
         this.hash = hash.map(str::to_owned);
@@ -598,6 +613,17 @@ mod tests {
             let mut file = file.clone();
             file["client_properties"] = damaged;
             assert!(Host::load(&file).is_none());
+        }
+        for (key, damaged) in [
+            ("mac", "\u{e9}12345"),
+            ("mac", "00:11:22:33:44"),
+            ("mac", "00:11:22:33:44:5\u{e9}"),
+            ("private_key", &"01".repeat(32)),
+            ("public_key", &"01".repeat(32)),
+        ] {
+            let mut file = file.clone();
+            file[key] = damaged.into();
+            assert!(Host::load(&file).is_none(), "{key} {damaged}");
         }
         // Before there were any, all were administrators.
         let mut older = file.clone();
