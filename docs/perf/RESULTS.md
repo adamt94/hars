@@ -1659,3 +1659,17 @@ after 55 seconds without an incoming frame.
 | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
 |---|---|---|---|---|---|---|---|
 | 12.85 MiB | 30 ms | 8.8 MiB | 8.8 MiB | 0.000 % | 0.07 | 12 | 15s warm-up, 60s quiet |
+
+### SmartThings plugin, 2026-12-29
+
+The Linux aarch64 musl release built on `a1baba31` with the SmartThings
+shutdown changes measured 13,477,216 bytes. With the plugin installed and
+a v3 entry using the offline test backend's mock SSE session,
+`PERF_GATE=1 scripts/perf.sh` in `rust:1` passed every budget gate.
+
+| build and config | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
+|---|---|---|---|---|---|---|---|---|
+| default, SmartThings | 12.85 MiB | 42 ms | 9.6 MiB | 9.6 MiB | 0.000 % | 0.00 | 12 | 30s warm-up, 60s quiet |
+
+The separate Python child used 34,416 KiB RSS including the test harness
+and excluding live TLS and cloud traffic.

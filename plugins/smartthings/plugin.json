@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "domain": "smartthings",
+  "name": "SmartThings",
+  "version": "0.1.0",
+  "iot_class": "cloud_push",
+  "config_flow": true,
+  "documentation": "https://www.home-assistant.io/integrations/smartthings",
+  "description": "Control Samsung appliances, SmartThings hubs and scenes via pysmartthings",
+  "transport": {"type": "stdio", "command": "bin/hars-smartthings", "args": []},
+  "capabilities": {
+    "entity_domains": [
+      "switch",
+      "light",
+      "climate",
+      "select",
+      "number",
+      "button",
+      "fan",
+      "cover",
+      "lock",
+      "vacuum",
+      "media_player",
+      "scene",
+      "event",
+      "sensor",
+      "binary_sensor"
+    ],
+    "domain_scoped_ids": true,
+    "config_entry_version": 3
+  }
+}

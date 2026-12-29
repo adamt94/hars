@@ -1061,6 +1061,9 @@ integration items below for users.
   household, v1 imports, local push, groups, favorites and queue controls.
   Queue reads are paged and bounded to the host response budget. Media
   browsing, announcements and multiple households remain outside this scope.
+- SmartThings ([#113](https://github.com/adamt94/hars/issues/113)) supports
+  v3 imports, OAuth2 token rotation, SSE push (or PAT polling), appliances,
+  hub devices and scenes via the [SmartThings plugin](../plugins/smartthings/README.md).
 - Google Cast ([#97](https://github.com/adamt94/hars/issues/97)): a CastV2
   client over TLS, mDNS discovery and known hosts, speaker groups (static and
   dynamic) and stereo pairs, the config flow, `hars import` compatibility
