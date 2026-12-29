@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "domain": "androidtv_remote",
+  "name": "Android TV Remote",
+  "version": "0.1.0",
+  "iot_class": "local_push",
+  "config_flow": true,
+  "documentation": "https://www.home-assistant.io/integrations/androidtv_remote",
+  "description": "Pair with Android TV Remote Service over local TLS",
+  "transport": {"type": "stdio", "command": "bin/hars-androidtv-remote", "args": []},
+  "capabilities": {
+    "entity_domains": ["media_player", "remote"],
+    "domain_scoped_ids": true,
+    "config_entry_version": 1
+  }
+}

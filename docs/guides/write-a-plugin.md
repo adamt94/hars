@@ -72,6 +72,14 @@ Send without `"id"` for fire-and-forget, or include `"id"` to receive `{"result"
 
 - **`device.upsert`**: `{"entry_id", "identifier", "name", "manufacturer", "model", "sw_version", "suggested_area"}` (devices are matched strictly by `(domain, identifier)` so plugins cannot collide with other integrations)
 - **`entity.upsert`**: `{"entry_id", "unique_id", "domain", "device_identifier", "name", "original_icon", "device_class", "unit_of_measurement", "supported_features", "supported_color_modes": [...], "source_list": [...], "sound_mode_list": [...], "volume_step": 0.1}` (domain-specific fields like `options`, `min_value`/`max_value`/`step`/`mode`, `code_format`, `preset_modes`/`speed_count`, `fan_speed_list`, `source_list`/`sound_mode_list`/`volume_step`, `hvac_modes`/`fan_modes`/`swing_modes`/`swing_horizontal_modes`/`min_temp`/`max_temp`/`target_temp_step`/`min_humidity`/`max_humidity`/`target_humidity_step` are optional)
+  A media player with a native play/pause key can set `direct_play_pause`
+  to `true` on upsert to receive `media_play_pause` directly. Otherwise the
+  host chooses play or pause from the player's state.
+  Set `capabilities.domain_scoped_ids` to `true` in the manifest when two
+  domains share an HA unique ID. Prefix every wire ID with its domain and
+  a colon (for example `remote:aa:bb` and `media_player:aa:bb`). Only the
+  registry strips this prefix. State updates and service calls use the
+  full wire ID. Leave this capability off for existing unprefixed plugins.
 - **`state.set`**: `{"entry_id", "unique_id", "state", "attributes": {...}}`
 - **`entry.status`**: `{"entry_id", "state": "loaded" | "setup_retry" | "setup_error", "reason": "..."}`
 - **`log`**: `{"level": "info" | "warn" | "error" | "debug", "message": "..."}`

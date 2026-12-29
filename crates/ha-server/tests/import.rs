@@ -184,6 +184,30 @@ fn http(
 }
 
 #[test]
+fn imports_android_tv_identity_as_private_opaque_files() {
+    let src = temp("tv-src");
+    let dest = temp("tv-dest");
+    ha_config(&src);
+    let files = ["androidtv_remote_cert.pem", "androidtv_remote_key.pem"];
+    for file in files {
+        std::fs::write(src.join(".storage").join(file), file).unwrap();
+    }
+    let out = hars(&dest, &["import", src.to_str().unwrap()]);
+    assert!(out.status.success(), "{out:?}");
+    for file in files {
+        let path = dest.join(".storage").join(file);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), file);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(path.metadata().unwrap().permissions().mode() & 0o777, 0o600);
+        }
+    }
+    let _ = std::fs::remove_dir_all(src);
+    let _ = std::fs::remove_dir_all(dest);
+}
+
+#[test]
 fn imports_an_ha_install_and_keeps_its_sessions() {
     let src = temp("src");
     let dest = temp("dest");

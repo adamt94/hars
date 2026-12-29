@@ -21,6 +21,7 @@ using it.
 | Integration | Domain | Connection | Add it by |
 |---|---|---|---|
 | [ESPHome](#esphome) | `esphome` | Local, pushed over TCP (plaintext or Noise) | The UI, or import |
+| [Android TV Remote](#android-tv-remote) | `androidtv_remote` | Local TLS with protobuf | Install the plugin after import or before PIN setup |
 | [Sonos](#sonos) | `sonos` | Local UPnP events and SOAP | Install the plugin after import or before UI setup |
 | [Google Cast](#google-cast) | `cast` | Local, found by mDNS, pushed over TLS | The UI, or import |
 | [Philips Hue](#philips-hue) | `hue` | Local, pushed by the bridge | The UI, or import |
@@ -476,6 +477,14 @@ Not yet: other Gen1 models and platforms, battery-powered sleeping Gen2/3/4 devi
 with outbound WebSocket wakeups, `update`/`climate`/`number`/`select`/`text`/
 `valve` platforms, BLU/BTHome gateways, zeroconf discovery, and reauth/options
 flows.
+
+### Android TV Remote
+
+Install the [Android TV Remote plugin](../plugins/androidtv_remote/README.md)
+for Remote Service v2. Enter the host and on-screen PIN or import an HA v1
+entry with its certificate and key. The media player and remote show power
+and foreground app and support navigation, volume, playback and app launch.
+The TV does not supply track metadata through this protocol.
 
 ### Sonos
 

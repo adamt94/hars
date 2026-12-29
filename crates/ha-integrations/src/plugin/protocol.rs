@@ -295,6 +295,9 @@ pub struct EntityUpsertParams {
     pub sound_mode_list: Option<Vec<String>>,
     #[serde(default)]
     pub volume_step: Option<f64>,
+    /// Forward a native toggle key instead of inferring play or pause from state.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub direct_play_pause: bool,
     /// For `climate` entities: HVAC/fan/swing modes and temperature/humidity
     /// bounds and steps (`preset_modes` is shared with `fan`).
     #[serde(default)]

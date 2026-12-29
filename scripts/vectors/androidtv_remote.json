@@ -1,0 +1,50 @@
+{
+  "calls": [
+    [
+      "send_launch_app_command",
+      "org.example"
+    ],
+    [
+      "send_key_command",
+      "DPAD_UP",
+      "SHORT"
+    ],
+    [
+      "send_key_command",
+      "MEDIA_NEXT",
+      "SHORT"
+    ],
+    [
+      "send_key_command",
+      "MEDIA_PLAY_PAUSE",
+      "SHORT"
+    ],
+    [
+      "send_key_command",
+      "VOLUME_MUTE",
+      "SHORT"
+    ]
+  ],
+  "media_player": {
+    "attributes": {
+      "app_id": "org.example",
+      "app_name": "Example",
+      "is_volume_muted": false,
+      "volume_level": 0.45
+    },
+    "state": "on",
+    "supported_features": 22457,
+    "unique_id": "02:00:00:00:ab:cd"
+  },
+  "remote": {
+    "attributes": {
+      "activity_list": [
+        "Example"
+      ],
+      "current_activity": "Example"
+    },
+    "state": "on",
+    "supported_features": 4,
+    "unique_id": "02:00:00:00:ab:cd"
+  }
+}
