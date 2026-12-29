@@ -1029,6 +1029,9 @@ integration items below for users.
 - Apple TV ([#103](https://github.com/adamt94/hars/issues/103)) supports
   PIN setup, v1 imports, local push, media player and remote controls via
   the [optional plugin](../plugins/apple_tv/README.md).
+- LG webOS TV ([#104](https://github.com/adamt94/hars/issues/104)) supports
+  pairing, v1 imports, WebSocket updates, media player controls and optional
+  network wake via the [webOS plugin](../plugins/webostv/README.md).
 - Sonos ([#102](https://github.com/adamt94/hars/issues/102)) is available
   through the [optional plugin](../plugins/sonos/README.md). It handles one
   household, v1 imports, local push, groups, favorites and queue controls.

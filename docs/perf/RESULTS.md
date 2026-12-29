@@ -1524,3 +1524,17 @@ before the quiet interval.
 
 The host passed the resource gate. The Python child used another 24,796 KiB
 RSS with a mock client. This excludes real pyatv and device traffic.
+
+### LG webOS TV, 2026-12-29
+
+The optional plugin runs separately from the unchanged Linux aarch64
+default release (13,988,592 bytes). With a v1 entry and mock WebSocket
+client, we checked the player's volume via REST after 15 seconds and
+allowed another 15 seconds before measuring.
+
+| build and config | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
+|---|---|---|---|---|---|---|---|---|
+| default, LG webOS | 13.34 MiB | 15 ms | 12.7 MiB | 11.1 MiB | 0.000 % | 0.00 | 5 | 30s warm-up, 60s quiet |
+
+The host passed the resource gate. The Python child used another 23,716 KiB
+RSS. This excludes aiowebostv itself, real traffic and disconnected retries.

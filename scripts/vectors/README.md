@@ -21,6 +21,7 @@ rule have no script yet; they are listed
 
 | Generator | Writes | HA code it runs |
 |---|---|---|
+| `python -P scripts/vectors/webostv.py > scripts/vectors/webostv.json` | `scripts/vectors/webostv.json` | HA 2026.6.1 LG webOS player attributes and feature flags with aiowebostv 0.7.5 |
 | `python -P scripts/vectors/apple_tv.py > scripts/vectors/apple_tv.json` | `scripts/vectors/apple_tv.json` | HA 2026.6.1 Apple TV media player and remote with pyatv 0.17.0 |
 | `python -P scripts/vectors/image.py` | `ha-api/src/vectors/image.json` | HA 2026.6.1 ImageEntity timestamp, picture URL, token window and recorder exclusions |
 | `onboarding.py` | `ha-api/src/onboarding/vectors/` | HA 2026.6.1's core with `http`, `auth`, `websocket_api`, `person`, `sun`, `analytics`, `onboarding` and `config`'s `config/core/*` and `config_entries/*` commands, booted in a temporary directory: every call the onboarding pages make, the states and the `.storage` files left (aiohasupervisor 0.4.3, PyMetno 0.13.0) |
