@@ -80,6 +80,13 @@ STEPS = [
       for i in ([], ["a"], {}, {"a": 1})),
     call("dismiss_all"),
     call("create", {"message": 5, "title": 6}, user="user"),
+    # Numbers become text as Python writes them.
+    *(call("create", {"message": i, "title": i, "notification_id": i}) for i in (0.00001, 1e16, 2.0, True)),
+    call("dismiss", {"notification_id": "1e-05"}),
+    call("dismiss", {"notification_id": 1e16}),
+    GET,
+    call("dismiss", {"notification_id": True}),
+    call("dismiss", {"notification_id": 2.0}),
     cf.ws({"type": f"{DOMAIN}/get", "x": 1}),
     cf.ws({"type": f"{DOMAIN}/get"}, "user"),
 ]

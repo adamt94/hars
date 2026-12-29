@@ -58,6 +58,7 @@ const BARE_OK: &[&str] = &[
     "logbook",
     "lovelace",
     "mobile_app",
+    "notify",
     "onboarding",
     "persistent_notification",
     "person",
@@ -212,7 +213,7 @@ mod tests {
     #[test]
     fn unknown_domains_are_ignored_even_when_bare() {
         let config = load(
-            "mqtt:\nsensor:\n  - platform: template\nlogger:\n  default: info\ncounter:\npersistent_notification:\n",
+            "mqtt:\nsensor:\n  - platform: template\nlogger:\n  default: info\ncounter:\npersistent_notification:\nnotify:\n",
         );
         assert_eq!(
             ignored(&config),
