@@ -338,10 +338,28 @@ fn loads(platform: &str, all: &[Accessory]) -> bool {
     services().any(|s| by_service(s) || s.characteristics.iter().any(by_characteristic))
 }
 
-/// The most characteristics looked through to make a pairing's entities,
-/// each of which goes through its service's: several times what the
-/// largest bridges need.
-const MOST_LOOKS: usize = 400_000;
+/// The most a pairing's entities may take, in characteristics: each has
+/// its own of those it is about. It is several times what the largest
+/// bridges need, and some 50 MB.
+const MOST_PARTS: usize = 200_000;
+
+/// What a text or another value takes, in characteristics.
+fn weight(v: &Value) -> usize {
+    let bytes = match v {
+        Value::String(text) => text.len(),
+        Value::Array(_) | Value::Object(_) => v.to_string().len() * 8,
+        _ => 0,
+    };
+    bytes / 128
+}
+
+/// What an entity of all of a service, and of those linked to it, takes.
+fn weigh(accessory: &Accessory, (service, linked): &(&Service, Vec<&Service>)) -> usize {
+    let one = |c: &Characteristic| 1 + weight(&c.value) + c.valid.len() / 16;
+    let all = |s: &Service| 1 + s.characteristics.iter().map(one).sum::<usize>();
+    let name = weight(&Value::String(accessory.info(NAME)));
+    all(service) + linked.iter().map(|s| all(s)).sum::<usize>() + name
+}
 
 /// Every entity of a pairing's accessories, platform by platform. `None`
 /// for accessories no real one is like, which would take all there is.
@@ -357,14 +375,16 @@ pub(super) fn plans(pairing: &str, all: &[Accessory]) -> Option<Vec<Plan>> {
                     services.filter(|s| ids.contains(&s.iid)).collect()
                 }
             };
-            each.push((accessory, (service, linked)));
+            let service = (service, linked);
+            let weight = weigh(accessory, &service);
+            each.push((accessory, service, weight));
         }
     }
-    let mut looks = 0;
-    let mut look = |(service, linked): &(&Service, Vec<&Service>)| {
-        let linked = linked.iter().map(|s| s.characteristics.len() + 1);
-        looks += service.characteristics.len() + linked.sum::<usize>();
-        looks <= MOST_LOOKS
+    let mut left = MOST_PARTS;
+    let mut fits = |weight: usize| {
+        let rest = left.checked_sub(weight);
+        left = rest.unwrap_or(0);
+        rest.is_some()
     };
     let mut out: Vec<Plan> = Vec::new();
     for platform in super::PLATFORMS {
@@ -372,18 +392,18 @@ pub(super) fn plans(pairing: &str, all: &[Accessory]) -> Option<Vec<Plan>> {
             continue;
         }
         let from = out.len();
-        for (accessory, service) in &each {
+        for (accessory, service, weight) in &each {
             if let Some(what) = of_service(platform, service.0) {
-                if !look(service) {
+                if !fits(*weight) {
                     return None;
                 }
                 out.push(plan(pairing, accessory, service, None, what));
             }
         }
-        for (accessory, service) in &each {
+        for (accessory, service, weight) in &each {
             for c in &service.0.characteristics {
                 if let Some(what) = of_characteristic(platform, service.0, c.kind) {
-                    if !look(service) {
+                    if !fits(*weight) {
                         return None;
                     }
                     out.push(plan(pairing, accessory, service, Some(c), what));

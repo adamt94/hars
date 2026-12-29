@@ -725,15 +725,18 @@ async fn a_failed_write_is_not_shown() {
         ("HTTP/1.1 207 Multi-Status", silent, false),
         ("HTTP/1.1 400 Bad Request", "", false),
         ("HTTP/1.1 500 Error", "{}", false),
-        // Home Assistant doesn't fail the call for these.
+        // Home Assistant doesn't fail the call for these. The accessory
+        // lists what went wrong, and what it lists isn't taken as set.
         ("HTTP/1.1 500 Error", listed, true),
+        ("HTTP/1.1 500 Error", r#"{"characteristics": []}"#, true),
+        ("HTTP/1.1 207 Multi-Status", listed, true),
     ] {
         accessory.behave(|b| b.put = Some((head, body)));
         let done = turn(&bench, true).await.unwrap();
         assert_eq!(done.is_ok(), fine, "{head} {body}: {done:?}");
         assert_eq!(bench.shown(PLUG), "off", "{head} {body}");
     }
-    accessory.behave(|b| b.put = Some(("HTTP/1.1 207 Multi-Status", listed)));
+    accessory.behave(|b| b.put = None);
     turn(&bench, true).await.unwrap().unwrap();
     assert_eq!(bench.shown(PLUG), "on");
     assert_eq!(accessory.connections(), 1);
@@ -775,4 +778,50 @@ fn accessories_no_real_one_is_like_are_refused() {
     };
     assert_eq!(plan::plans(PAIRING, &identify(100)).unwrap().len(), 100);
     assert!(plan::plans(PAIRING, &identify(4096)).is_none());
+    // Its name is in each of its entities'.
+    let named = |name: String| {
+        let info = json!({"iid": 1, "type": "3E", "characteristics": [
+            {"iid": 2, "type": "23", "perms": ["pr"], "format": "string", "value": name},
+        ]});
+        let switch = |i: u64| {
+            json!({"iid": i, "type": "49", "characteristics": [
+                {"iid": i + 1, "type": "25", "perms": ["pr"], "format": "bool"},
+            ]})
+        };
+        let services = std::iter::once(info).chain((10..4000).step_by(2).map(switch));
+        let services: Vec<Value> = services.collect();
+        let all = json!({"accessories": [{"aid": 1, "services": services}]});
+        crate::hap::model::parse(all.to_string().as_bytes()).unwrap()
+    };
+    let fine = named("n".repeat(64));
+    assert_eq!(plan::plans(PAIRING, &fine).unwrap().len(), 1995);
+    assert!(plan::plans(PAIRING, &named("n".repeat(1 << 20))).is_none());
+}
+
+#[tokio::test]
+async fn one_accessory_that_will_not_tell_does_not_silence_the_others() {
+    let mut all = bridge();
+    let mut other = all[1].clone();
+    other["aid"] = json!(3);
+    all.as_array_mut().unwrap().insert(1, other);
+    let accessory = Accessory::start(PAIRING, &all).await;
+    accessory.behave(|b| b.deaf = Some(3));
+    let _bench = Bench::loaded(&accessory).await;
+    told(&accessory).await;
+}
+
+#[tokio::test]
+async fn one_with_nothing_to_ask_is_there_while_its_connection_is() {
+    let accessory = Accessory::start(PAIRING, &json!([bridge()[0]])).await;
+    let bench = Bench::loaded(&accessory).await;
+    let shown = || bench.shown("button.bridge_identify");
+    assert_eq!(shown(), "unknown");
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    accessory.turn(false);
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    pass(70).await;
+    until("gone", || shown() == "unavailable").await;
+    accessory.turn(true);
+    pass(60).await;
+    until("back", || shown() == "unknown").await;
 }

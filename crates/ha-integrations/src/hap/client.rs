@@ -31,7 +31,7 @@ const MOST: usize = 49;
 pub(crate) enum News {
     /// The connection is there (again).
     Connected,
-    Changes(Vec<(Id, Map<String, Value>)>),
+    Changes(Said),
 }
 
 struct Call {
@@ -44,35 +44,70 @@ struct Call {
 /// with the events around it, and whether or not who asked still waits.
 enum Means {
     Nothing,
-    /// The values of these.
-    Values(Vec<Id>),
-    /// These are set, but for those it refuses.
+    /// The values of these: a part of a poll, which is told of as a whole.
+    Values {
+        ids: Vec<Id>,
+        first: bool,
+        last: bool,
+    },
+    /// These are set, but for those it has something to say of.
     Set(Vec<(Id, Value)>),
 }
 
-impl Means {
-    fn news(self, answer: &Message) -> Option<Vec<(Id, Map<String, Value>)>> {
-        match self {
-            Self::Nothing => None,
-            Self::Values(ids) => {
-                let data = serde_json::from_slice(&answer.body).ok()?;
+/// What an accessory says of its characteristics.
+type Said = Vec<(Id, Map<String, Value>)>;
+
+/// Puts answers and events in order for whoever follows the news.
+struct Teller<'a, F: Fn(News)> {
+    news: &'a F,
+    /// A poll's answers so far, but for what was heard of since.
+    poll: Said,
+}
+
+impl<F: Fn(News)> Teller<'_, F> {
+    fn tell(&mut self, said: Said) {
+        if !said.is_empty() {
+            self.poll
+                .retain(|(id, _)| !said.iter().any(|(of, _)| of == id));
+            (self.news)(News::Changes(said));
+        }
+    }
+
+    fn answer(&mut self, means: Means, answer: &Message) {
+        match means {
+            Means::Nothing => {}
+            Means::Values { ids, first, last } => {
+                if first {
+                    self.poll.clear();
+                }
                 let fine = !(400..500).contains(&answer.status());
-                fine.then(|| model::changes(data, &ids))
+                if let Ok(data) = serde_json::from_slice(&answer.body)
+                    && fine
+                {
+                    self.poll.extend(model::changes(data, &ids));
+                    if last {
+                        let whole = std::mem::take(&mut self.poll);
+                        self.tell(whole);
+                    }
+                }
             }
-            Self::Set(values) => {
-                let refused = refused(answer).ok()?;
-                let taken = values.into_iter().filter(|(id, _)| !refused.contains(id));
-                let said = |value| Map::from_iter([("value".to_owned(), value)]);
-                Some(taken.map(|(id, value)| (id, said(value))).collect())
+            Means::Set(values) => {
+                if let Ok(listed) = listed(answer)
+                    && answer.status() < 400
+                {
+                    let taken = values.into_iter().filter(|(id, _)| !listed.contains(id));
+                    let said = |value| Map::from_iter([("value".to_owned(), value)]);
+                    self.tell(taken.map(|(id, value)| (id, said(value))).collect());
+                }
             }
         }
-        .filter(|news| !news.is_empty())
     }
 }
 
-/// Those that an answer to a `PUT` says were refused. One that names none
-/// of them is no success.
-fn refused(answer: &Message) -> Result<Vec<Id>, Error> {
+/// Those that an answer to a write lists, which it does when something
+/// went wrong. Of one it says is fine aiohomekit doesn't take the value
+/// either. An answer that says nothing of any is no success.
+fn listed(answer: &Message) -> Result<Vec<Id>, Error> {
     if answer.status() == 204 {
         return Ok(Vec::new());
     }
@@ -87,15 +122,11 @@ fn refused(answer: &Message) -> Result<Vec<Id>, Error> {
             false => bad("The device refused the request"),
         };
     }
-    let mut refused = Vec::new();
-    for (id, said) in model::changes(data, &[]) {
-        match said.get("status").and_then(Value::as_i64) {
-            Some(0) if answer.status() < 400 => {}
-            Some(_) => refused.push(id),
-            None => return bad("The device didn't say what became of the request"),
-        }
+    let all = model::changes(data, &[]);
+    match all.iter().all(|(_, said)| said.contains_key("status")) {
+        true => Ok(all.into_iter().map(|(id, _)| id).collect()),
+        false => bad("The device didn't say what became of the request"),
     }
-    Ok(refused)
 }
 
 #[derive(Clone)]
@@ -226,6 +257,10 @@ impl Client {
             return Error::Disconnected("No session".into());
         };
         let (mut sealed, mut parser) = (Vec::new(), Parser::default());
+        let mut teller = Teller {
+            news,
+            poll: Vec::new(),
+        };
         let mut asked: Option<(oneshot::Sender<Message>, Means, Instant)> = None;
         loop {
             let late = asked.as_ref().map(|(.., at)| *at);
@@ -239,12 +274,10 @@ impl Client {
                         if message.is_event() {
                             // One that can't be read is passed over.
                             if let Ok(said) = serde_json::from_slice(&message.body) {
-                                news(News::Changes(model::changes(said, &[])));
+                                teller.tell(model::changes(said, &[]));
                             }
                         } else if let Some((reply, means, _)) = asked.take() {
-                            if let Some(changes) = means.news(&message) {
-                                news(News::Changes(changes));
-                            }
+                            teller.answer(means, &message);
                             let _ = reply.send(message);
                         } else {
                             return Err(Error::Disconnected("An answer to nothing".into()));
@@ -342,24 +375,34 @@ impl Client {
         format!("/characteristics?id={}", list.join(","))
     }
 
-    /// Asks for these characteristics' values, which come as news.
+    /// Asks for these characteristics' values, which come as news, all at
+    /// once.
     pub async fn poll(&self, ids: &[Id]) -> Result<(), Error> {
-        for ids in ids.chunks(MOST) {
-            let means = Means::Values(ids.to_vec());
+        let parts = ids.chunks(MOST).len();
+        let mut left = http::MOST_BODY;
+        for (i, ids) in ids.chunks(MOST).enumerate() {
+            let means = Means::Values {
+                ids: ids.to_vec(),
+                first: i == 0,
+                last: i + 1 == parts,
+            };
             let reply = self.request("GET", &Self::target(ids), None, means).await?;
             let read = serde_json::from_slice::<serde::de::IgnoredAny>(&reply.body);
             read.map_err(|e| Error::Malformed(e.to_string()))?;
+            left = Self::fits(left, &reply)?;
         }
         Ok(())
     }
 
     /// The values of these characteristics, for whoever has yet to follow
     /// the news.
-    pub async fn read(&self, ids: &[Id]) -> Result<Vec<(Id, Map<String, Value>)>, Error> {
+    pub async fn read(&self, ids: &[Id]) -> Result<Said, Error> {
         let mut all = Vec::with_capacity(ids.len());
+        let mut left = http::MOST_BODY;
         for ids in ids.chunks(MOST) {
             let target = Self::target(ids);
             let reply = self.request("GET", &target, None, Means::Nothing).await?;
+            left = Self::fits(left, &reply)?;
             let data = serde_json::from_slice(&reply.body);
             let data = data.map_err(|e| Error::Malformed(e.to_string()))?;
             all.extend(model::changes(data, ids));
@@ -367,16 +410,23 @@ impl Client {
         Ok(all)
     }
 
-    async fn put(&self, all: Vec<Value>, means: Means) -> Result<(), Error> {
+    /// Several answers together are no more than one can be.
+    fn fits(left: usize, reply: &Message) -> Result<usize, Error> {
+        let left = left.checked_sub(reply.body.len());
+        left.ok_or_else(|| Error::Malformed("Its values are too long".into()))
+    }
+
+    async fn put(&self, all: Vec<Value>, means: Means) -> Result<Message, Error> {
         let body = json!({"characteristics": all}).to_string();
         let body = Some((JSON, body.as_bytes()));
         let reply = self.request("PUT", "/characteristics", body, means).await?;
-        let answer = refused(&reply).map(|_| ());
-        if answer.is_err() && serde_json::from_slice::<serde::de::IgnoredAny>(&reply.body).is_err()
-        {
+        let read = serde_json::from_slice::<serde::de::IgnoredAny>(&reply.body);
+        if reply.status() != 204 && read.is_err() {
             self.hang_up.notify_waiters();
+            let why = "Session closed after receiving malformed response from device";
+            return Err(Error::Disconnected(why.into()));
         }
-        answer
+        Ok(reply)
     }
 
     /// Sets characteristics. Those that the accessory takes and that can
@@ -387,10 +437,12 @@ impl Client {
         let all = values.iter().map(one).collect();
         let shown = values.into_iter().filter(|(.., readable)| *readable);
         let shown = shown.map(|(id, value, _)| (id, value)).collect();
-        self.put(all, Means::Set(shown)).await
+        let reply = self.put(all, Means::Set(shown)).await?;
+        listed(&reply).map(|_| ())
     }
 
     /// Asks to be told of changes: an accessory at a time, as iOS does.
+    /// What one of a bridge's won't tell is no reason not to ask the next.
     pub async fn subscribe(&self, ids: &[Id]) -> Result<(), Error> {
         for ids in ids.chunk_by(|a, b| a.0 == b.0) {
             let one = |(aid, iid): &Id| json!({"aid": aid, "iid": iid, "ev": true});
@@ -461,4 +513,47 @@ async fn plain(stream: &mut TcpStream, host: &str, body: &[u8]) -> Result<Vec<u8
     let late = || Error::Disconnected("Timeout while waiting for response".into());
     let done = tokio::time::timeout(ANSWER, exchange).await;
     done.unwrap_or_else(|_| Err(late()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::RefCell;
+
+    #[test]
+    fn a_poll_in_parts_is_told_as_a_whole_with_nothing_older_than_an_event() {
+        let told = RefCell::new(Vec::new());
+        let news = |news| {
+            if let News::Changes(said) = news {
+                let short = said
+                    .into_iter()
+                    .map(|((_, iid), said)| (iid, said["value"].clone()));
+                told.borrow_mut().push(short.collect::<Vec<_>>());
+            }
+        };
+        let mut teller = Teller {
+            news: &news,
+            poll: Vec::new(),
+        };
+        let listed = |all: &[(u64, i32)]| {
+            let one = |(iid, v): &(u64, i32)| json!({"aid": 1, "iid": iid, "value": v});
+            json!({"characteristics": all.iter().map(one).collect::<Vec<_>>()})
+        };
+        let part = |teller: &mut Teller<_>, first, last, all: &[(u64, i32)]| {
+            let answer = Message {
+                first: ["HTTP/1.1".into(), "200".into(), "OK".into()],
+                body: listed(all).to_string().into_bytes(),
+            };
+            let ids = all.iter().map(|(iid, _)| (1, *iid)).collect();
+            teller.answer(Means::Values { ids, first, last }, &answer);
+        };
+        // One that was given up halfway leaves nothing behind.
+        part(&mut teller, true, false, &[(9, 9)]);
+        part(&mut teller, true, false, &[(1, 10), (2, 20)]);
+        assert!(told.borrow().is_empty());
+        teller.tell(model::changes(listed(&[(2, 21)]), &[]));
+        part(&mut teller, false, true, &[(3, 30)]);
+        let expected = [vec![(2, json!(21))], vec![(1, json!(10)), (3, json!(30))]];
+        assert_eq!(*told.borrow(), expected);
+    }
 }

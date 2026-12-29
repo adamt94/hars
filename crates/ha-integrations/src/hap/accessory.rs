@@ -25,6 +25,8 @@ pub(crate) struct Behaviour {
     pub silent: bool,
     /// Answers `PUT`s that ask for events with an error.
     pub no_events: bool,
+    /// Refuses to tell of this accessory of its own.
+    pub deaf: Option<u64>,
     /// Takes its time over every answer until this is off again.
     pub hold: bool,
     /// Says this right after the next answer, in one go with it.
@@ -291,6 +293,11 @@ impl Accessory {
             }
         } else {
             assert_eq!(name, "PUT /characteristics");
+            let of = |aid| sent[0]["aid"] == aid && sent[0].get("ev").is_some();
+            if behaviour.deaf.is_some_and(of) {
+                let head = "HTTP/1.1 207 Multi-Status";
+                return Some(response(head, kind, br#"{"status": -70406}"#));
+            }
             if let Some((head, body)) = behaviour.put {
                 return Some(response(head, kind, body.as_bytes()));
             }

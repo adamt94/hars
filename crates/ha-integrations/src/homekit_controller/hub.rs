@@ -659,6 +659,16 @@ impl Hub {
         }
     }
 
+    /// There is nothing to ask it: it is there if its connection is.
+    pub fn look(&self) {
+        let mut now = self.now.lock();
+        if self.set_available(&mut now, self.client.connected()) {
+            for i in 0..now.items.len() {
+                self.write(&mut now, i);
+            }
+        }
+    }
+
     /// It answered a poll, and what it said was news.
     pub fn answered(&self) {
         self.now.lock().failures = 0;

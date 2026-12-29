@@ -187,15 +187,23 @@ async fn watch(hub: &Hub, client: &Client) {
                     tells = false;
                 }
             }
-            _ = due.tick() => match client.poll(&polled).await {
-                Ok(()) => hub.answered(),
-                // Home Assistant only logs these.
-                Err(Error::Malformed(why)) => tracing::warn!("HomeKit: {why}"),
-                Err(why) => {
-                    tracing::debug!("HomeKit: {why}");
-                    hub.failed();
-                }
-            },
+            _ = due.tick() => poll(hub, client, &polled).await,
+        }
+    }
+}
+
+/// `async_update`.
+async fn poll(hub: &Hub, client: &Client, ids: &[Id]) {
+    if ids.is_empty() {
+        return hub.look();
+    }
+    match client.poll(ids).await {
+        Ok(()) => hub.answered(),
+        // Home Assistant only logs these.
+        Err(Error::Malformed(why)) => tracing::warn!("HomeKit: {why}"),
+        Err(why) => {
+            tracing::debug!("HomeKit: {why}");
+            hub.failed();
         }
     }
 }
