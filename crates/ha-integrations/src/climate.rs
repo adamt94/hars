@@ -655,8 +655,9 @@ impl Climates {
                     async move {
                         let target = call.entity_ids()?;
                         let indirect = registries.get().target_entities(&call.data);
-                        let chosen =
-                            chosen(&climates.items.read(), &target, &indirect, required, name)?;
+                        // Not under the lock: an entity may have its own.
+                        let items = climates.items.read().clone();
+                        let chosen = chosen(&items, &target, &indirect, required, name)?;
                         for c in &chosen {
                             c.set_context(&clock, &call.context);
                         }

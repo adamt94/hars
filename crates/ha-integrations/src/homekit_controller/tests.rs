@@ -965,6 +965,12 @@ async fn a_lock_is_asked_whether_it_did_as_it_was_told() {
     tokio::time::sleep(Duration::from_millis(30)).await;
     pass(11).await;
     until("locked", || bench.shown(id) == "locked").await;
+    // The minute's poll comes when it would have.
+    accessory.set((9, 11), json!(0));
+    pass(50).await;
+    assert_eq!(bench.shown(id), "locked");
+    pass(10).await;
+    until("unlocked", || bench.shown(id) == "locking").await;
 }
 
 #[tokio::test]
@@ -1000,5 +1006,76 @@ async fn limits_no_real_one_has_do_no_harm() {
             .call(id.split('.').next().unwrap(), call, data)
             .await
             .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn an_event_is_its_own_button_s_and_keeps_its_last_press() {
+    let button = |iid: u64, linked: Value| {
+        json!({"iid": iid, "type": "89", "linked": linked, "characteristics": [
+            {"iid": iid + 1, "type": "73", "format": "uint8", "perms": ["pr", "ev"]},
+            {"iid": iid + 2, "type": "23", "format": "string", "perms": ["pr"],
+             "value": format!("Button {iid}")},
+        ]})
+    };
+    let mut all = with(button(10, json!([20])));
+    let services = all[2]["services"].as_array_mut().unwrap();
+    services.push(button(20, json!([])));
+    let accessory = Accessory::start(PAIRING, &all).await;
+    let bench = Bench::loaded(&accessory).await;
+    told(&accessory).await;
+    let (first, second) = ("event.other_button_10", "event.other_button_20");
+    accessory.tell(json!({"aid": 9, "iid": 21, "value": 0}));
+    until("pressed", || bench.shown(second) != "unknown").await;
+    assert_eq!(bench.shown(first), "unknown");
+    let pressed = bench.states()[second].clone();
+    bench.components.registry_edit(|| {
+        let (to, patch) = ("event.moved", EntityPatch::default());
+        let follows = &crate::components::follows;
+        let registry = &bench.registry;
+        registry.rename_entity(second, to, &patch, follows).unwrap();
+    });
+    until("moved", || bench.shown("event.moved") != "none").await;
+    let now = bench.states()["event.moved"].clone();
+    assert_eq!(now["state"], pressed["state"]);
+    assert_eq!(now["attributes"], pressed["attributes"]);
+}
+
+#[test]
+fn a_television_has_no_more_inputs_than_can_be() {
+    let inputs = |n: u64| {
+        let input = |i: u64| {
+            json!({"iid": 100 + i, "type": "D9", "characteristics": [
+                {"iid": 1000 + i, "type": "E3", "perms": ["pr"], "format": "string"},
+            ]})
+        };
+        let linked: Vec<u64> = (100..100 + n).collect();
+        let first = [
+            json!({"iid": 1, "type": "3E", "characteristics": []}),
+            json!({"iid": 2, "type": "D8", "linked": linked, "characteristics": [
+                {"iid": 3, "type": "B0", "perms": ["pr"], "format": "uint8"},
+            ]}),
+        ];
+        let services: Vec<Value> = first.into_iter().chain((0..n).map(input)).collect();
+        let all = json!({"accessories": [{"aid": 1, "services": services}]});
+        crate::hap::model::parse(all.to_string().as_bytes()).unwrap()
+    };
+    assert_eq!(plan::plans(PAIRING, &inputs(100)).unwrap().len(), 1);
+    assert!(plan::plans(PAIRING, &inputs(101)).is_none());
+}
+
+/// Home Assistant raises an error for these, and so has no state.
+#[tokio::test]
+async fn a_fan_without_a_range_of_speeds_shows_none() {
+    for (min, max, step) in [(1, 1, 1), (0, 100, 1000)] {
+        let fan = json!({"iid": 10, "type": "B7", "characteristics": [
+            {"iid": 11, "type": "B0", "format": "uint8", "perms": ["pr"], "value": 1},
+            {"iid": 12, "type": "29", "format": "float", "perms": ["pr"], "value": 1,
+             "minValue": min, "maxValue": max, "minStep": step},
+        ]});
+        let accessory = Accessory::start(PAIRING, &with(fan)).await;
+        let bench = Bench::loaded(&accessory).await;
+        assert_eq!(bench.shown("switch.plug"), "off");
+        assert_eq!(bench.shown("fan.other"), "none");
     }
 }

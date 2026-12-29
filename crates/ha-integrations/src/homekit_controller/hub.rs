@@ -700,7 +700,8 @@ impl Hub {
                 let part = &mut item.plan.parts[*part as usize];
                 let changed = part.it.change(said) && !part.aside;
                 // The same press again is another one.
-                let pressed = said.contains_key("value")
+                let pressed = part.own
+                    && said.contains_key("value")
                     && item.event.as_mut().is_some_and(|event| {
                         let presses = ["single_press", "double_press", "long_press"];
                         let press = part.it.value.as_u64().and_then(|v| presses.get(v as usize));
@@ -783,8 +784,8 @@ impl Hub {
                 {
                     item.pressed = last;
                 }
-                if item.event.is_some() {
-                    item.event = Some(LastEvent::register(&self.hass, &item.ident.entity_id));
+                if let Some(last) = item.event.take() {
+                    item.event = Some(last.moved(&self.hass, &item.ident.entity_id));
                 }
                 self.serve(i, &now.items[i]);
             }

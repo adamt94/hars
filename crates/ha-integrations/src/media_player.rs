@@ -501,8 +501,9 @@ impl MediaPlayers {
                         };
                         let target = call.entity_ids()?;
                         let indirect = reg.get().target_entities(&call.data);
-                        let list =
-                            chosen(&players.items.read(), &target, &indirect, required, name)?;
+                        // Not under the lock: an entity may have its own.
+                        let items = players.items.read().clone();
+                        let list = chosen(&items, &target, &indirect, required, name)?;
                         let data = &call.data;
                         // Single-target fast path (no fan-out buffers); multi-target runs
                         // concurrently in bounded batches (<= 32) so unrelated targets start

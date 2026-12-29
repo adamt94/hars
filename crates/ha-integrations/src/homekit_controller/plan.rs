@@ -588,6 +588,10 @@ const MOST_ENTITIES: usize = 3_000;
 /// recorded accessories, that is 2 at most.
 const MOST_FOLLOWERS: usize = 20;
 
+/// The most inputs of a television: the specification's most services of an
+/// accessory. All their names are in each of its states.
+const MOST_INPUTS: usize = 100;
+
 /// What a value takes, in characteristics: a text is short.
 fn weight(v: &Value) -> usize {
     v.as_str().map_or(0, |text| text.len() / 128)
@@ -640,7 +644,9 @@ pub(super) fn plans(pairing: &str, all: &[Accessory]) -> Option<Vec<Plan>> {
                 // A numbered button is another service than what numbers it.
                 let other = at.get(&std::ptr::from_ref(of)).map(|i| &each[*i]);
                 let (service, weight) = other.map_or((service, weight), |(_, s, w)| (s, w));
-                if !fits(*weight) {
+                let input = |s: &&&Service| s.kind == service::INPUT_SOURCE;
+                let inputs = service.1.iter().filter(input).count();
+                if !fits(*weight) || (what == What::Television && inputs > MOST_INPUTS) {
                     return None;
                 }
                 out.push(plan(pairing, accessory, service, None, what));

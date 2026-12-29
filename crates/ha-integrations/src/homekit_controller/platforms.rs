@@ -75,9 +75,11 @@ pub(super) fn clamp(c: &Characteristic, all: impl IntoIterator<Item = i64>) -> V
 }
 
 /// `ranged_value_to_percentage`, and back.
-fn percentage((low, high): (i64, i64), value: f64) -> i64 {
+/// `None` for a range of nothing, which Home Assistant divides by.
+fn percentage((low, high): (i64, i64), value: f64) -> Option<i64> {
     let (low, high) = (low as f64, high as f64);
-    ((value - (low - 1.0)) * 100.0 / (high - low + 1.0)).floor() as i64
+    let steps = high - low + 1.0;
+    (steps != 0.0).then(|| ((value - (low - 1.0)) * 100.0 / steps).floor() as i64)
 }
 
 fn ranged((low, high): (i64, i64), percentage: f64) -> i64 {
@@ -337,11 +339,8 @@ impl Plan {
                 }
                 if self.feature(SET_SPEED) {
                     add("percentage", json!(self.fan_percentage()?));
-                    let step = match self.fan_steps() {
-                        0 => Value::Null,
-                        n => json!(100.0 / n as f64),
-                    };
-                    add("percentage_step", step);
+                    let steps = Some(self.fan_steps()).filter(|n| *n != 0)?;
+                    add("percentage_step", json!(100.0 / steps as f64));
                 }
                 if self.feature(SET_SPEED | PRESET_MODE) {
                     let auto = self.int(*preset) == Some(1);
@@ -540,7 +539,7 @@ impl Plan {
             return Some(if auto { "auto" } else { "on" });
         }
         let speed = self.value(ROTATION_SPEED).as_f64()?;
-        Some(match percentage(self.speed_range()?, speed) {
+        Some(match percentage(self.speed_range()?, speed)? {
             67.. => "high",
             34.. => "medium",
             1.. => "low",
@@ -688,7 +687,7 @@ impl Plan {
             return Some(0);
         }
         let speed = self.value(ROTATION_SPEED).as_f64()?;
-        Some(percentage(self.speed_range()?, speed))
+        percentage(self.speed_range()?, speed)
     }
 
     /// `speed_count`.

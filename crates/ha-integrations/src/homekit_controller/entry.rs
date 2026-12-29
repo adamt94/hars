@@ -167,7 +167,10 @@ pub(super) async fn run(
 
 /// Follows an accessory that is set up. Never ends.
 async fn watch(hub: &Hub, client: &Client) {
+    // When to poll for the minute that is over by then, and for what asked
+    // for it.
     let mut due = Instant::now() + POLL + SETTLE;
+    let mut asked: Option<Instant> = None;
     let told = hub.ids(|p| p.it.events);
     let polled = hub.ids(|p| p.polled());
     // Not every accessory can tell. One that fails at being asked to is
@@ -185,10 +188,17 @@ async fn watch(hub: &Hub, client: &Client) {
                     tells = false;
                 }
             }
-            () = hub.ask.notified() => due = due.min(Instant::now() + SETTLE),
-            () = tokio::time::sleep_until(due) => {
-                due = Instant::now() + POLL;
+            () = hub.ask.notified() => {
+                asked.get_or_insert_with(|| Instant::now() + SETTLE);
+            }
+            () = tokio::time::sleep_until(asked.map_or(due, |asked| asked.min(due))) => {
+                asked = None;
                 poll(hub, client, &polled).await;
+                // That was also for the minutes that were over.
+                let now = Instant::now();
+                while due <= now + SETTLE {
+                    due += POLL;
+                }
             }
         }
     }

@@ -4,11 +4,12 @@
 //! [`crate::hap`].
 //!
 //! Entries made by Home Assistant run on the keys they hold. Of what an
-//! accessory has, the switches, outlets, faucets, valves, lights, sensors,
-//! binary sensors and buttons are entities ([`kinds`], [`plan`]).
+//! accessory has, all but cameras and alarms are entities: [`kinds`] and
+//! [`plan`] say which, [`hub`] runs them and [`platforms`] has what the
+//! larger ones show and do.
 //!
 //! Not yet: pairing from Settings, and finding an accessory again whose
-//! address changed; the other platforms (their rows are left as Home
+//! address changed; cameras and alarms (their rows are left as Home
 //! Assistant made them); accessories on Bluetooth and Thread. An
 //! accessory's new parts appear once its entry is reloaded. The identifiers
 //! that Home Assistant itself gave up in 2022 are not migrated: it does
