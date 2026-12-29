@@ -956,8 +956,20 @@ impl Bridge {
                 None => continue,
             };
             let (aid, iid) = id(one)?;
+            // The last word on each: one can be written twice.
             let mut result = |status: i64| {
-                results.push(json!({"aid": aid, "iid": iid, "status": status}));
+                let one = json!({"aid": aid, "iid": iid, "status": status});
+                let known = |r: &Value| r["aid"] == aid && r["iid"] == iid;
+                match results.iter().position(known) {
+                    Some(place) => {
+                        results[place] = one;
+                        place
+                    }
+                    None => {
+                        results.push(one);
+                        results.len() - 1
+                    }
+                }
             };
             if value.is_null() {
                 result(status::INVALID);
@@ -984,7 +996,7 @@ impl Bridge {
                 result(status::FAILED);
                 continue;
             };
-            result(0);
+            let place = result(0);
             let Some(part) = part else { continue };
             if at.0 == INFORMATION {
                 // "Identify" is all there is to write: nothing does it.
@@ -996,7 +1008,6 @@ impl Bridge {
                 desk.failed
             });
             self.publish(std::mem::take(&mut part.accessory.news), None);
-            let place = results.len() - 1;
             if failed {
                 results[place]["status"] = json!(status::FAILED);
             } else if changed {

@@ -660,6 +660,8 @@ MEDIA_STEPS = [
     {"accessories": True},
     # Whether what is gone plays can't be told.
     {"gone": "media_player.tv"},
+    written("media_player.tv", to(KEY, 11), to(KEY, 4)),
+    written("media_player.tv", to(KEY, 4), to(KEY, 11)),
     written("media_player.tv", to(KEY, 11), to("Mute", False)),
     written("media_player.tv", to(KEY, 4)),
 ]
