@@ -2,14 +2,17 @@
 //! (`homekit_bridge.py`), and against `homekit_controller`'s side of the
 //! protocol.
 
-use super::bridge::Bridge;
+use super::bridge::{Bridge, Running};
 use super::{DOMAIN, forget, spawn};
 use crate::components::Components;
 use crate::config_entries::{ConfigEntries, Status};
 use crate::hap::client::{Client, News, Place};
+use crate::hap::host::{self, Who};
 use crate::hap::http::{Parser, request};
+use crate::hap::session::Half;
 use crate::hap::setup::{Kind, Setup};
-use crate::hap::verify::Pairing;
+use crate::hap::tlv;
+use crate::hap::verify::{Pairing, Verify};
 use crate::homekit_controller::Shared;
 use crate::mdns::{Browser, Event as Seen};
 
@@ -19,7 +22,9 @@ use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use std::time::Duration;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpStream, UdpSocket};
 use tokio::time::Instant;
 
@@ -93,7 +98,8 @@ struct Run {
     changes: ha_core::StateChanges,
     bridge: Arc<Bridge>,
     registries: Registries,
-    _dir: Dir,
+    running: Running,
+    dir: Dir,
 }
 
 /// The services the vectors' Home Assistant had.
@@ -121,7 +127,8 @@ fn start(text: &str) -> Run {
     services(&hass, &v);
     let dir = Dir::new();
     let entry = v["entry"].as_object().unwrap();
-    let bridge = Bridge::load(&hass, entry, dir.0.clone(), names).unwrap();
+    let running = Running(Arc::new(AtomicBool::new(true)));
+    let bridge = Bridge::load(&hass, entry, dir.0.clone(), names, running.0.clone()).unwrap();
     let registries = registries(&v);
     let mut changes = hass.subscribe_state_changes();
     let states = std::mem::take(&mut changes.snapshot);
@@ -142,7 +149,8 @@ fn start(text: &str) -> Run {
         changes,
         bridge: Arc::new(bridge),
         registries,
-        _dir: dir,
+        running,
+        dir,
     }
 }
 
@@ -185,8 +193,8 @@ async fn replay(text: &str) {
     let bridge = run.bridge.clone();
     let v = run.v.clone();
     // Another is told of all there is, and what it was told as a whole.
-    let (own, _) = bridge.enter([1; 16]);
-    let (other, _) = bridge.enter([2; 16]);
+    let (own, _) = bridge.enter(Who::any(1));
+    let (other, _) = bridge.enter(Who::any(2));
     same(
         &bridge.database(true)["accessories"],
         &v["accessories"],
@@ -417,7 +425,6 @@ impl Home {
 
 /// The answer's status and body to one request on a line of its own.
 async fn ask(port: u16, method: &str, target: &str, body: &str) -> (u16, String) {
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let mut line = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
     let body = Some(("application/hap+json", body.as_bytes()));
     line.write_all(&request(method, target, "127.0.0.1", body))
@@ -430,6 +437,213 @@ async fn ask(port: u16, method: &str, target: &str, body: &str) -> (u16, String)
             return (answer.status(), String::from_utf8(answer.body).unwrap());
         }
     }
+}
+
+/// A session whose bytes the test sends itself.
+struct Line {
+    stream: TcpStream,
+    from: Half,
+    to: Half,
+    sealed: Vec<u8>,
+    parser: Parser,
+}
+
+impl Line {
+    async fn new(home: &Home, pairing: &Pairing) -> Self {
+        let mut stream = TcpStream::connect(("127.0.0.1", home.port)).await.unwrap();
+        let mut parser = Parser::default();
+        let (verify, first) = Verify::start().unwrap();
+        let reply = step(&mut stream, &mut parser, &first).await;
+        let (last, keys) = verify.answer(&reply, pairing).unwrap();
+        Verify::done(&step(&mut stream, &mut parser, &last).await).unwrap();
+        Self {
+            stream,
+            from: Half::new(&keys.to_controller).unwrap(),
+            to: Half::new(&keys.to_accessory).unwrap(),
+            sealed: Vec::new(),
+            parser,
+        }
+    }
+
+    async fn send(&mut self, bytes: &[u8]) {
+        let sealed = self.to.seal(bytes).unwrap();
+        // It may be closed already.
+        let _ = self.stream.write_all(&sealed).await;
+    }
+
+    /// The next answer's status and body, or `None` at the end.
+    async fn read(&mut self) -> Option<(u16, Vec<u8>)> {
+        loop {
+            if let Some(answer) = self.parser.next().unwrap() {
+                return Some((answer.status(), answer.body));
+            }
+            let read = self.stream.read_buf(&mut self.sealed);
+            let read = tokio::time::timeout(TIME, read).await.unwrap();
+            if read.unwrap_or(0) == 0 {
+                return None;
+            }
+            let into = &mut self.parser.buffer;
+            self.from.open(&mut self.sealed, into).unwrap();
+        }
+    }
+}
+
+async fn step(stream: &mut TcpStream, parser: &mut Parser, body: &[u8]) -> Vec<u8> {
+    let body = Some(("application/pairing+tlv8", body));
+    let sent = request("POST", "/pair-verify", "it", body);
+    stream.write_all(&sent).await.unwrap();
+    loop {
+        if let Some(answer) = parser.next().unwrap() {
+            return answer.body;
+        }
+        assert!(stream.read_buf(&mut parser.buffer).await.unwrap() > 0);
+    }
+}
+
+/// "Identify" is a characteristic that every accessory has, and that can be
+/// written.
+#[tokio::test(start_paused = true)]
+async fn to_identify_does_nothing_in_the_house() {
+    for text in [
+        include_str!("vectors/house.json"),
+        include_str!("vectors/gate.json"),
+    ] {
+        let mut run = start(text);
+        let (from, _) = run.bridge.enter(Who::any(1));
+        let mut events = run.hass.bus().subscribe();
+        let mut all = 0;
+        for a in run.bridge.database(false)["accessories"]
+            .as_array()
+            .unwrap()
+        {
+            let about = &a["services"][0];
+            assert_eq!(about["type"], "3E");
+            let about = about["characteristics"].as_array().unwrap();
+            let identify = about.iter().find(|c| c["type"] == "14").unwrap();
+            for value in [json!(true), json!(false), json!(1)] {
+                let write = json!({"aid": a["aid"], "iid": identify["iid"], "value": value});
+                let write = json!({"characteristics": [write]});
+                assert_eq!(run.bridge.write(from, &write), Ok(None));
+            }
+            all += 1;
+        }
+        assert!(all > 0);
+        while let Some(due) = run.bridge.next_due() {
+            tokio::time::advance(due - Instant::now()).await;
+            run.bridge.run_due();
+        }
+        for _ in 0..20 {
+            tokio::task::yield_now().await;
+        }
+        assert!(events.try_recv().is_err());
+        assert!(run.changes.try_recv().is_none());
+    }
+}
+
+#[tokio::test]
+async fn a_pairing_that_cannot_be_kept_is_refused() {
+    let run = start(include_str!("vectors/gate.json"));
+    let bridge = &run.bridge;
+    let add = |n: u8| {
+        move |host: &mut host::Host| {
+            let id = [b'0' + n; 32];
+            Ok((b"done".to_vec(), Some(host.and(&id, &[n; 32], 1)?)))
+        }
+    };
+    assert_eq!(bridge.pair(2, add(1)).await.unwrap(), b"done");
+    let known = bridge.host.lock().controllers[0].who();
+    let (id, _) = bridge.enter(known);
+    assert!(bridge.welcome(id));
+
+    // The file can't be replaced.
+    let file = run.dir.0.join(".storage/homekit.bridge.state");
+    let kept = std::fs::read(&file).unwrap();
+    std::fs::remove_file(&file).unwrap();
+    std::fs::create_dir(&file).unwrap();
+    let refused = host::refuse(2, tlv::ERROR_UNKNOWN);
+    assert_eq!(bridge.pair(2, add(2)).await.unwrap(), refused);
+    let none = |_: &mut host::Host| Ok((b"done".to_vec(), Some(Vec::new())));
+    assert_eq!(bridge.pair(2, none).await.unwrap(), refused);
+    // It is as the controllers were told.
+    assert_eq!(bridge.host.lock().controllers.len(), 1);
+    assert!(bridge.welcome(id));
+
+    // Stopped, it doesn't write over what comes after it.
+    std::fs::remove_dir(&file).unwrap();
+    drop(run.running);
+    bridge.save().await.unwrap();
+    assert_eq!(bridge.pair(2, add(2)).await.unwrap(), refused);
+    assert!(!file.exists() && !kept.is_empty());
+}
+
+#[tokio::test]
+async fn a_session_takes_only_so_much() {
+    let run = start(include_str!("vectors/gate.json"));
+    let (id, _) = run.bridge.enter(Who::any(1));
+    let prepare = |pid: u32| run.bridge.prepare(id, &json!({"ttl": 60_000, "pid": pid}));
+    let taken = (0..100).filter(|pid| prepare(*pid)["status"] == 0).count();
+    assert_eq!(taken, 16);
+    let asked = |aid: u32| (0..1000).map(move |iid| json!({"aid": aid, "iid": iid, "ev": true}));
+    for aid in 0..20 {
+        let asked = json!({"characteristics": asked(aid).collect::<Value>()});
+        assert_eq!(run.bridge.write(id, &asked), Ok(None));
+    }
+    assert_eq!(run.bridge.subscriptions(id), 8192);
+}
+
+/// Apple Home forgets what a bridge leaves out.
+#[tokio::test]
+async fn with_too_many_entities_the_known_ones_stay() {
+    let dir = Dir::new();
+    let hass = Hass::new();
+    let known: Vec<_> = (0..60).map(|n| format!("switch.z{n:03}")).collect();
+    let allocations: Map<String, Value> = known
+        .iter()
+        .enumerate()
+        .map(|(n, id)| (id.clone(), json!(1000 + n)))
+        .collect();
+    let aids = json!({"version": 1, "minor_version": 1, "key": "homekit.bridge.aids",
+                      "data": {"allocations": allocations}});
+    let file = dir.0.join(".storage/homekit.bridge.aids");
+    std::fs::write(file, aids.to_string()).unwrap();
+    let new = (0..200).map(|n| format!("switch.a{n:03}"));
+    for id in known.iter().cloned().chain(new) {
+        set(&hass, &json!([id, "off", {}]));
+    }
+    let entry = json!({"entry_id": "bridge", "title": "", "data": {"name": "Test"},
+                       "options": {"filter": {"include_domains": ["switch"]}}});
+    let running = Arc::new(AtomicBool::new(true));
+    let entry = entry.as_object().unwrap();
+    let bridge = Bridge::load(&hass, entry, dir.0.clone(), names, running).unwrap();
+    let states = hass.subscribe_state_changes().snapshot;
+    bridge.build(&states, &Registries::default(), &domain_of);
+    let all = bridge.database(false);
+    let all: Vec<_> = all["accessories"].as_array().unwrap().iter().collect();
+    assert_eq!(all.len(), 150);
+    for n in 0..60 {
+        assert!(all.iter().any(|a| a["aid"] == 1000 + n), "{n}");
+    }
+    // They are served in the order they always are.
+    assert_eq!(all[149]["aid"], 1059);
+}
+
+/// Codes can't be guessed at any speed, on however many connections.
+#[tokio::test]
+async fn a_closed_door_answers_so() {
+    let home = Home::new().await;
+    let task = home.start();
+    home.announced("sf", "1").await;
+    let mut refusals = Vec::new();
+    for _ in 0..7 {
+        let setup = Setup::start(vec!["127.0.0.1".into()], home.port, false).await;
+        let refusal = match setup {
+            Ok(mut setup) => setup.finish("000-00-000").await.unwrap_err(),
+            Err(refusal) => refusal,
+        };
+        refusals.push(matches!(refusal.kind, Kind::Authentication));
+    }
+    assert_eq!(refusals, [true, true, true, true, true, false, false]);
+    task.abort();
 }
 
 #[tokio::test]
@@ -471,13 +685,18 @@ async fn a_controller_pairs_reads_writes_and_leaves() {
     } else {
         "111-22-333"
     };
+    // Who is slow isn't put off by another that fails meanwhile.
+    let mut slow = home.setup().await;
     let refusal = home.setup().await.finish(wrong).await.unwrap_err();
     assert!(
         matches!(refusal.kind, Kind::Authentication),
         "{}",
         refusal.why
     );
-    let mut keys = home.setup().await.finish(&code).await.unwrap();
+    let mut late = home.setup().await;
+    let mut keys = slow.finish(&code).await.unwrap();
+    let refusal = late.finish(&code).await.unwrap_err();
+    assert!(matches!(refusal.kind, Kind::Unavailable), "{}", refusal.why);
     home.announced("sf", "0").await;
     assert_eq!(home.code().await, None);
     let state = home.state();
@@ -560,17 +779,66 @@ async fn a_controller_pairs_reads_writes_and_leaves() {
             ("turn_on".into(), json!({"entity_id": "switch.lamp"}))
         );
 
-        client.unpair().await.unwrap();
+        lamp
     };
-    tokio::select! {
-        () = test => {}
+    let lamp = tokio::select! {
+        lamp = test => lamp,
         () = client.run(&tell) => panic!(),
-    }
+    };
+
+    // It starts again as it was: the controller is still paired.
+    task.abort();
+    let _ = task.await;
+    let task = home.start();
+    home.announced("sf", "0").await;
+    let pairing = Pairing::parse(&keys).unwrap();
+    let mut first = Line::new(&home, &pairing).await;
+    let mut second = Line::new(&home, &pairing).await;
+    let write = json!({"characteristics": [{"aid": lamp.0, "iid": lamp.1, "value": true}]});
+    let write = write.to_string();
+    let write = request(
+        "PUT",
+        "/characteristics",
+        "it",
+        Some(("application/hap+json", write.as_bytes())),
+    );
+    let mut events = home.hass.bus().subscribe();
+    first.send(&write).await;
+    assert_eq!(first.read().await.unwrap().0, 204);
+    let mut called = || {
+        std::iter::from_fn(|| events.try_recv().ok())
+            .filter(|e| matches!(e.kind, EventKind::CallService { .. }))
+            .count()
+    };
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!(called(), 1);
+
+    // Once it is removed nothing is done for it, though it was sent along
+    // with the removal, or on another connection.
+    let id = pairing.controller_id.as_bytes();
+    let remove = tlv::encode(&[
+        (tlv::STATE, &[1]),
+        (tlv::METHOD, &[tlv::REMOVE_PAIRING]),
+        (tlv::IDENTIFIER, id),
+    ]);
+    let remove = request(
+        "POST",
+        "/pairings",
+        "it",
+        Some(("application/pairing+tlv8", &remove)),
+    );
+    first.send(&[remove, write.clone()].concat()).await;
+    let gone = first.read().await.unwrap();
+    assert_eq!(gone, (200, tlv::encode(&[(tlv::STATE, &[2])])));
+    assert_eq!(first.read().await, None);
+    second.send(&write).await;
+    assert_eq!(second.read().await, None);
+    assert_eq!(called(), 0);
     home.announced("sf", "1").await;
     assert!(home.code().await.is_some());
     assert_eq!(home.state()["paired_clients"], json!({}));
 
-    // It starts again as it was, and goes with its files.
+    // Unpaired it starts with another code, and goes with its files.
     let (was, at) = (home.state(), home.code().await);
     task.abort();
     let _ = task.await;
@@ -582,7 +850,7 @@ async fn a_controller_pairs_reads_writes_and_leaves() {
     assert_eq!(home.state(), was);
     task.abort();
     let _ = task.await;
-    forget(&home.entries, "bridge");
+    forget(&home.entries, "bridge").await;
     let left = std::fs::read_dir(home.dir.0.join(".storage")).unwrap();
     let left = left.map(|f| f.unwrap().file_name().into_string().unwrap());
     let left: Vec<_> = left.filter(|f| f.starts_with("homekit.")).collect();

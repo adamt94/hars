@@ -4260,19 +4260,27 @@ fn a_homekit_bridge_imports_with_its_pairings() {
             .push(entry.clone());
     });
     let secret = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
-    let state = json!({"mac": "02:00:5E:00:53:01", "config_version": 7, "private_key": secret});
-    let numbers = json!({"allocations": {"light.lamp": 1234}});
+    let controller = "00112233-4455-6677-8899-aabbccddeeff";
+    let state = json!({
+        "mac": "02:00:5E:00:53:01", "config_version": 7, "private_key": secret,
+        "public_key": secret, "accessories_hash": "0a",
+        "paired_clients": {controller: secret},
+        "client_properties": {controller: {"permissions": 1}},
+        "client_uuid_to_bytes": {}
+    });
+    let aids = json!({"allocations": {"light.lamp": 1234}});
+    let iids = json!({"allocations": {"1234": {"3E___14_": 2, "43___": 3}}});
     let store = |version: u32, key: &str, data: &Value| json!({"version": version, "minor_version": 1, "key": key, "data": data});
     let files = [
         ("homekit.BRIDGE.state", state, 0o600),
         (
             "homekit.BRIDGE.aids",
-            store(1, "homekit.BRIDGE.aids", &numbers),
+            store(1, "homekit.BRIDGE.aids", &aids),
             0o644,
         ),
         (
             "homekit.BRIDGE.iids",
-            store(2, "homekit.BRIDGE.iids", &numbers),
+            store(2, "homekit.BRIDGE.iids", &iids),
             0o644,
         ),
         (
@@ -4297,4 +4305,29 @@ fn a_homekit_bridge_imports_with_its_pairings() {
     let bridge = entries.iter().find(|e| e["entry_id"] == "BRIDGE").unwrap();
     assert_eq!(bridge["supported"], true);
     assert!(!report.to_string().contains(secret));
+
+    // The key is for the user alone, also when it was there before.
+    let key = dest.join(".storage/homekit.BRIDGE.state");
+    std::fs::set_permissions(&key, std::fs::Permissions::from_mode(0o644)).unwrap();
+    let out = hars(&dest, &["import", src.to_str().unwrap()]);
+    assert!(out.status.success(), "{out:?}");
+    let mode = std::fs::metadata(&key).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600);
+
+    // Files a bridge couldn't start on don't replace those it can.
+    for (name, data, _) in &files[..3] {
+        let from = src.join(".storage").join(name);
+        let mut broken = data.clone();
+        match name.ends_with("state") {
+            true => _ = broken.as_object_mut().unwrap().remove("paired_clients"),
+            false => broken["data"]["allocations"] = json!({"1234": ["x"]}),
+        }
+        std::fs::write(&from, broken.to_string()).unwrap();
+        let out = hars(&dest, &["import", src.to_str().unwrap(), "--force"]);
+        assert!(!out.status.success(), "{name}");
+        let said = String::from_utf8_lossy(&out.stderr);
+        assert!(said.contains(&format!("{name} doesn't load")), "{said}");
+        assert_eq!(read_json(&dest.join(".storage").join(name)), *data);
+        std::fs::write(&from, data.to_string()).unwrap();
+    }
 }

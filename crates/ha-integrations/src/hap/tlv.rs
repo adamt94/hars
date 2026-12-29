@@ -17,6 +17,10 @@ pub const SEPARATOR: u8 = 255;
 /// More items than any message has.
 const MOST_ITEMS: usize = 64;
 
+/// `kTLVError_Unknown`.
+pub const ERROR_UNKNOWN: u8 = 1;
+/// `kTLVError_Backoff`: not so fast.
+pub const ERROR_BACKOFF: u8 = 3;
 /// `kTLVError_Authentication`.
 pub const ERROR_AUTHENTICATION: u8 = 2;
 /// `kTLVError_Unavailable`: it is paired already.

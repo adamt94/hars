@@ -2267,7 +2267,7 @@ impl Manager {
         }
         #[cfg(feature = "homekit")]
         if entry["domain"] == crate::homekit::DOMAIN {
-            crate::homekit::forget(&self.entries, entry_id);
+            crate::homekit::forget(&self.entries, entry_id).await;
         }
         #[cfg(feature = "tplink")]
         if entry["domain"] == crate::tplink::DOMAIN {

@@ -34,6 +34,7 @@ use serde_json::{Map, Value, json};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 use tokio::net::TcpListener;
 use tokio::sync::watch;
@@ -100,6 +101,7 @@ fn import_options(entries: &ConfigEntries, entry_id: &str) {
 /// The installation's own id (`instance_id.async_get`), made if there is
 /// none.
 fn instance_id(config_dir: &Path) -> String {
+    let _one = bridge::FILES.lock();
     let store = ha_core::storage::Store::new(config_dir, UUID_KEY, 1, 1, true);
     let known = store.load::<Value>().ok().flatten();
     let known = known.and_then(|v| Some(v.get("uuid")?.as_str()?.to_owned()));
@@ -145,7 +147,7 @@ async fn bind(at: SocketAddr) -> Result<TcpListener, String> {
 }
 
 /// `AccessoryMDNSServiceInfo`.
-fn said(bridge: &Bridge, host: &str, address: Option<Ipv4Addr>, port: u16) -> Said {
+fn said(bridge: &Bridge, host: &str, addresses: &[IpAddr], port: u16) -> Said {
     let (category, name) = bridge.face();
     let mut plain = String::with_capacity(name.len());
     for c in name.chars() {
@@ -164,7 +166,7 @@ fn said(bridge: &Bridge, host: &str, address: Option<Ipv4Addr>, port: u16) -> Sa
     Said {
         name: format!("{name} {}", &digits[digits.len().saturating_sub(6)..]),
         host: host.to_owned(),
-        address,
+        addresses: addresses.to_vec(),
         port,
         text: vec![
             format!("md={name}"),
@@ -288,9 +290,11 @@ async fn run(
     let registries: Arc<Registries> = components.registries();
     let (of, inner, names) = (domain_of.clone(), hass.clone(), shared.names());
     let data = Value::Object(entry.clone())["data"].take();
+    let running = Arc::new(AtomicBool::new(true));
+    let _running = bridge::Running(running.clone());
     let built = tokio::task::spawn_blocking(move || {
         let host = format!("{}-hap.local.", instance_id(&dir));
-        let bridge = Bridge::load(&inner, &entry, dir, names)?;
+        let bridge = Bridge::load(&inner, &entry, dir, names, running)?;
         let any = bridge.build(&states, &registries, &*of);
         Ok::<_, String>((Arc::new(bridge), host, any))
     });
@@ -304,6 +308,11 @@ async fn run(
     let port = data.get("port").and_then(Value::as_u64);
     let port = port.and_then(|p| u16::try_from(p).ok()).unwrap_or(PORT);
     let mut at = addresses(&data, "ip_address");
+    // Where it says it is: as it is told to, or where it listens.
+    let mut known = addresses(&data, "advertise_ip");
+    if known.is_empty() && at.iter().all(|a| !a.is_unspecified()) {
+        known.clone_from(&at);
+    }
     if !mdns.ip().is_multicast() {
         // A debug build with a stand-in keeps to the machine.
         at = vec![Ipv4Addr::LOCALHOST.into()];
@@ -317,12 +326,7 @@ async fn run(
     }
     bridge.count();
     let _ = bridge.save().await;
-    let address = addresses(&data, "advertise_ip");
-    let address = address.iter().find_map(|a| match a {
-        IpAddr::V4(a) => Some(*a),
-        IpAddr::V6(_) => None,
-    });
-    let what = watch::Sender::new(said(&bridge, &host, address, port));
+    let what = watch::Sender::new(said(&bridge, &host, &known, port));
     serving.spawn(announce::run(mdns, what.subscribe()));
     let entry_id = bridge.entry_id.clone();
     let mut code = Code {
@@ -348,30 +352,36 @@ async fn run(
                 });
                 if renewed.await.unwrap_or(false) {
                     bridge.save();
-                    what.send_replace(said(&bridge, &host, address, port));
+                    what.send_replace(said(&bridge, &host, &known, port));
                 }
             }
             () = async { tokio::time::sleep_until(due.unwrap_or_else(tokio::time::Instant::now)).await },
                 if due.is_some() => bridge.run_due(),
             () = bridge.sooner.notified() => {}
             () = bridge.changed.notified() => {
-                what.send_replace(said(&bridge, &host, address, port));
+                what.send_replace(said(&bridge, &host, &known, port));
                 code.show(&bridge);
-                bridge.stir();
             }
         }
     }
 }
 
 /// `async_remove_entry`: its files go with it.
-pub(crate) fn forget(entries: &ConfigEntries, entry_id: &str) {
+pub(crate) async fn forget(entries: &ConfigEntries, entry_id: &str) {
     let Some(dir) = entries.config_dir() else {
         return;
     };
+    let entry_id = entry_id.to_owned();
+    let _ = tokio::task::spawn_blocking(move || remove_files(&dir, &entry_id)).await;
+}
+
+/// Its bridge was stopped, but may still be writing.
+fn remove_files(dir: &Path, entry_id: &str) {
+    let _one = bridge::FILES.lock();
     let files = [
-        bridge::state_file(&dir, entry_id),
-        ids::aid_store(&dir, entry_id).path().to_owned(),
-        ids::iid_store(&dir, entry_id).path().to_owned(),
+        bridge::state_file(dir, entry_id),
+        ids::aid_store(dir, entry_id).path().to_owned(),
+        ids::iid_store(dir, entry_id).path().to_owned(),
     ];
     for file in files {
         match std::fs::remove_file(&file) {
@@ -392,5 +402,25 @@ pub fn store(key: &str) -> Option<(bool, u32)> {
         (_, "aids") => Some((false, 1)),
         (_, "iids") => Some((false, 2)),
         _ => None,
+    }
+}
+
+/// Whether the bridge could start on its store `key` in `config`. For
+/// `hars import`, before it replaces anything.
+pub fn check_store(config: &Path, key: &str) -> bool {
+    let of = key
+        .strip_prefix("homekit.")
+        .and_then(|k| k.rsplit_once('.'));
+    let Some((entry_id, what)) = of else {
+        return true;
+    };
+    match what {
+        "state" => std::fs::read(bridge::state_file(config, entry_id))
+            .ok()
+            .and_then(|file| serde_json::from_slice(&file).ok())
+            .is_some_and(|file| crate::hap::host::Host::load(&file).is_some()),
+        "aids" => ids::Aids::load(&ids::aid_store(config, entry_id)).is_ok(),
+        "iids" => ids::Iids::open(config, entry_id).is_ok(),
+        _ => true,
     }
 }

@@ -5,12 +5,13 @@
 use super::about;
 use super::ids::{Aids, Iids, aid_store, iid_store};
 use super::kinds::{Call, Config, Desk, Later, Thing, choose, text};
-use crate::hap::host::{Host, Uuid};
+use crate::hap::host::{self, Door, Host, Nonsense, Who};
 use crate::hap::served::{Accessory, At, News};
+use crate::hap::tlv;
 use crate::homekit_controller::Names;
 use ha_core::entityfilter::{EntityFilter, FilterLists};
 use ha_core::py::str_json;
-use ha_core::storage::{Store, write_atomic};
+use ha_core::storage::write_atomic;
 use ha_core::{Context, EntityId, Event, EventKind, Hass, State};
 use ha_registry::Registries;
 use parking_lot::Mutex;
@@ -18,7 +19,7 @@ use serde_json::{Map, Value, json};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use tokio::sync::Notify;
 use tokio::time::Instant;
 
@@ -33,13 +34,35 @@ const LIGHT_SHAPE: [&str; 3] = [
     "min_color_temp_kelvin",
 ];
 
+/// More than the characteristics of all the accessories there may be.
+const MOST_SUBSCRIBED: usize = 8192;
+/// A controller announces a write just before it sends it.
+const MOST_PREPARED: usize = 16;
+
+/// Bridges read and write their files one at a time. One that was stopped
+/// may still be at it when it is started anew, or removed.
+pub(super) static FILES: Mutex<()> = Mutex::new(());
+
+/// Dropped, the bridge writes nothing any more.
+pub(super) struct Running(pub Arc<AtomicBool>);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
 /// `EVENT_HOMEKIT_CHANGED`.
 const CHANGED: &str = "homekit_state_change";
+
+/// The service every accessory has first ([`Accessory::introduce`]).
+const INFORMATION: u16 = 0;
 
 /// `HAP_SERVER_STATUS`.
 mod status {
     pub const FAILED: i64 = -70402;
     pub const READ_ONLY: i64 = -70404;
+    pub const FULL: i64 = -70407;
     pub const GONE: i64 = -70409;
     pub const INVALID: i64 = -70410;
 }
@@ -140,7 +163,7 @@ struct Parts {
 
 /// A controller with a session.
 pub(super) struct Visitor {
-    pub who: Uuid,
+    pub who: Who,
     subscribed: HashSet<(u64, u64)>,
     /// What it is to be told, one value for each characteristic.
     news: Vec<News>,
@@ -164,7 +187,10 @@ pub(super) struct Bridge {
     pub sooner: Notify,
     /// What it announces changed.
     pub changed: Notify,
-    saving: Mutex<()>,
+    /// Lets those in that aren't paired yet. Whoever has it does the
+    /// arithmetic of a setup: one at a time.
+    pub door: Arc<tokio::sync::Mutex<Door>>,
+    running: Arc<AtomicBool>,
 }
 
 fn charging(state: &State) -> Option<bool> {
@@ -238,14 +264,14 @@ impl Bridge {
         entry: &Map<String, Value>,
         config_dir: PathBuf,
         name_of: Names,
+        running: Arc<AtomicBool>,
     ) -> Result<Self, String> {
+        let _one = FILES.lock();
         let entry_id = text(entry, "entry_id").unwrap_or_default().to_owned();
-        let store = iid_store(&config_dir, &entry_id);
-        let older = Store::new(&config_dir, format!("homekit.{entry_id}.iids"), 1, 1, false);
         let broken = |e: &dyn std::fmt::Display| format!("HomeKit can't start: {e}");
         let parts = Parts {
             aids: Aids::load(&aid_store(&config_dir, &entry_id)).map_err(|e| broken(&e))?,
-            iids: Iids::load(&store, &older).map_err(|e| broken(&e))?,
+            iids: Iids::open(&config_dir, &entry_id).map_err(|e| broken(&e))?,
             ..Parts::default()
         };
         let path = state_file(&config_dir, &entry_id);
@@ -270,30 +296,66 @@ impl Bridge {
             next: AtomicU64::new(0),
             sooner: Notify::new(),
             changed: Notify::new(),
-            saving: Mutex::default(),
+            door: Arc::new(tokio::sync::Mutex::new(Door::new(Instant::now()))),
+            running,
         })
     }
 
-    /// Writes down whom it is paired with. It is written, whether or not
-    /// that is waited for.
+    /// Writes its keys and whom it is paired with. The caller has
+    /// [`FILES`].
+    fn write_state(&self, state: &Value) -> std::io::Result<()> {
+        if !self.running.load(Ordering::Acquire) {
+            return Err(std::io::Error::other("the bridge was stopped"));
+        }
+        let path = state_file(&self.config_dir, &self.entry_id);
+        // It has the key: for the user alone, as Home Assistant's.
+        write_atomic(&path, state.to_string().as_bytes(), true)
+    }
+
+    /// Writes down what it is. It is written, whether or not that is
+    /// waited for.
     pub fn save(self: &Arc<Self>) -> tokio::task::JoinHandle<()> {
         let this = self.clone();
         tokio::task::spawn_blocking(move || {
             // The last to write has the latest.
-            let _one = this.saving.lock();
-            let text = this.host.lock().to_json().to_string();
-            let path = state_file(&this.config_dir, &this.entry_id);
-            // It has the key: for the user alone, as Home Assistant's.
-            if let Err(e) = write_atomic(&path, text.as_bytes(), true) {
+            let _one = FILES.lock();
+            let state = this.host.lock().to_json();
+            if let Err(e) = this.write_state(&state) {
                 tracing::error!("Failed to persist accessory state: {e}");
             }
         })
     }
 
-    /// Whom it is paired with changed.
-    pub async fn paired(self: &Arc<Self>) {
-        let _ = self.save().await;
-        self.changed.notify_one();
+    /// Does what may change whom it is paired with, and gives the answer.
+    /// A change is written before it counts, so that no answer says what a
+    /// restart takes back. `state` is the answer's.
+    pub async fn pair(
+        self: &Arc<Self>,
+        state: u8,
+        what: impl FnOnce(&mut Host) -> host::Answer + Send + 'static,
+    ) -> Result<Vec<u8>, Nonsense> {
+        let this = self.clone();
+        let done = tokio::task::spawn_blocking(move || {
+            let _one = FILES.lock();
+            let (answer, new, old, file) = {
+                let mut host = this.host.lock();
+                let (answer, new) = what(&mut host)?;
+                let Some(new) = new else { return Ok(answer) };
+                let file = host.with_controllers(&new);
+                (answer, new, host.to_json(), file)
+            };
+            if let Err(e) = this.write_state(&file) {
+                tracing::error!("Failed to persist accessory state: {e}");
+                // It may be there all the same.
+                let _ = this.write_state(&old);
+                return Ok(host::refuse(state, tlv::ERROR_UNKNOWN));
+            }
+            this.host.lock().controllers = new;
+            this.stir();
+            this.changed.notify_one();
+            Ok(answer)
+        });
+        done.await.unwrap_or(Err(Nonsense))
     }
 
     /// Its class in Home Assistant.
@@ -307,17 +369,28 @@ impl Bridge {
     }
 
     fn save_numbers(&self) {
-        let mut parts = self.parts.lock();
-        if std::mem::take(&mut parts.aids.changed) {
+        let _one = FILES.lock();
+        let (aids, iids) = {
+            let mut parts = self.parts.lock();
+            let aids = std::mem::take(&mut parts.aids.changed).then(|| parts.aids.kept.clone());
+            let iids = std::mem::take(&mut parts.iids.changed).then(|| parts.iids.kept.clone());
+            (aids, iids)
+        };
+        if !self.running.load(Ordering::Acquire) {
+            return;
+        }
+        if let Some(aids) = aids {
             let store = aid_store(&self.config_dir, &self.entry_id);
-            if let Err(e) = parts.aids.save(&store) {
+            if let Err(e) = store.save(&aids) {
                 tracing::error!("saving {}: {e}", store.path().display());
+                self.parts.lock().aids.changed = true;
             }
         }
-        if std::mem::take(&mut parts.iids.changed) {
+        if let Some(iids) = iids {
             let store = iid_store(&self.config_dir, &self.entry_id);
-            if let Err(e) = parts.iids.save(&store) {
+            if let Err(e) = store.save(&iids) {
                 tracing::error!("saving {}: {e}", store.path().display());
+                self.parts.lock().iids.changed = true;
             }
         }
     }
@@ -337,15 +410,18 @@ impl Bridge {
             about::bridge(&mut bridge, &mut parts.iids);
             parts.bridge = Some(bridge);
         }
-        // In an order that stays: a new one is a change to controllers.
-        let mut states: Vec<_> = states.iter().collect();
-        states.sort_by(|a, b| a.entity_id.as_str().cmp(b.entity_id.as_str()));
+        // Those that controllers know come first, so that they keep their
+        // place when there are too many.
+        let row = |id: &str| registries.entities.iter().find(|e| e.entity_id == id);
+        let wanted = |s: &&Arc<State>| self.wanted.filter.matches(s.entity_id.as_str());
+        let mut states: Vec<_> = states.iter().filter(wanted).collect();
+        states.sort_by_cached_key(|state| {
+            let id = state.entity_id.as_str();
+            (!parts.aids.has(id, row(id).map(|r| &**r)), id.to_owned())
+        });
         for state in states {
             let id = state.entity_id.as_str();
-            if !self.wanted.filter.matches(id) {
-                continue;
-            }
-            let row = registries.entities.iter().find(|e| e.entity_id == id);
+            let row = row(id);
             let hidden = row.is_some_and(|r| r.entity_category.is_some() || r.hidden_by.is_some());
             if hidden && !self.wanted.filter.names(id) {
                 continue;
@@ -368,6 +444,9 @@ impl Bridge {
                 self.wanted.name
             );
         }
+        // In an order that stays: a new one is a change to controllers.
+        let order = |a: &Part, b: &Part| a.entity.as_str().cmp(b.entity.as_str());
+        parts.all.sort_by(order);
         let any = !alone || !parts.all.is_empty();
         drop(parts);
         self.save_numbers();
@@ -676,7 +755,7 @@ impl Bridge {
 
     // ---- controllers ----
 
-    pub fn enter(&self, who: Uuid) -> (u64, Arc<Notify>) {
+    pub fn enter(&self, who: Who) -> (u64, Arc<Notify>) {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         let wake = Arc::new(Notify::new());
         let visitor = Visitor {
@@ -692,6 +771,11 @@ impl Bridge {
 
     pub fn leave(&self, id: u64) {
         self.visitors.lock().remove(&id);
+    }
+
+    #[cfg(test)]
+    pub fn subscriptions(&self, id: u64) -> usize {
+        self.visitors.lock()[&id].subscribed.len()
     }
 
     /// Whether the controller is still paired.
@@ -764,6 +848,9 @@ impl Bridge {
         let end = now + std::time::Duration::from_millis(ttl.min(86_400_000));
         if let Some(visitor) = self.visitors.lock().get_mut(&id) {
             visitor.prepared.retain(|_, end| *end > now);
+            if visitor.prepared.len() >= MOST_PREPARED {
+                return json!({"status": status::FULL});
+            }
             visitor.prepared.insert(pid, end);
         }
         json!({"status": 0})
@@ -823,10 +910,15 @@ impl Bridge {
         if let Some(visitor) = self.visitors.lock().get_mut(&from) {
             for one in asked {
                 if let Some(on) = one.get("ev") {
+                    let id = id(one)?;
                     match *on == true || *on == 1 {
-                        true => visitor.subscribed.insert(id(one)?),
-                        false => visitor.subscribed.remove(&id(one)?),
-                    };
+                        // Also to what isn't there yet, as HAP-python.
+                        true if visitor.subscribed.len() < MOST_SUBSCRIBED => {
+                            visitor.subscribed.insert(id);
+                        }
+                        true => {}
+                        false => _ = visitor.subscribed.remove(&id),
+                    }
                 }
             }
             if let Some(pid) = body.get("pid") {
@@ -880,6 +972,10 @@ impl Bridge {
             };
             result(0);
             let Some(part) = part else { continue };
+            if at.0 == INFORMATION {
+                // "Identify" is all there is to write: nothing does it.
+                continue;
+            }
             let kept = part.accessory.get(at).value().clone();
             part.desk(&self.hass, &mut calls, |thing, desk| {
                 thing.written(desk, at, &kept);

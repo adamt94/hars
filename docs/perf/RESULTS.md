@@ -1614,8 +1614,8 @@ sent to open panels when an action makes it.
 ### Optional HomeKit Bridge, 2026-12-29
 
 The x86-64 musl build (relocations packed, as the image's) on `9b20b826`
-plus this change is 15,262,760 bytes with the default features (576 fewer)
-and 16,087,656 with `--features homekit`: 358,944 over the 15,728,640 limit,
+plus this change is 15,262,824 bytes with the default features (512 fewer)
+and 16,124,328 with `--features homekit`: 395,688 over the 15,728,640 limit,
 which is for the default image and doesn't cover this feature.
 
 macOS aarch64 release build with debug assertions, so that the bridge keeps

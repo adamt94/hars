@@ -400,8 +400,9 @@ with the entry's filter, names, types and linked battery sensors and valve
 times. Accessory mode works for the same entities.
 
 A bridge that isn't paired puts its code in a notification, for **Add
-accessory > More options** in Apple Home. **Deleting an entry ends the
-pairing**: Apple Home then has to be set up again.
+accessory > More options** in Apple Home. After five wrong codes, each further
+one has to wait, up to a minute. **Deleting an entry ends the pairing**: Apple
+Home then has to be set up again.
 
 Not yet in hars:
 

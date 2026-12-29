@@ -2,7 +2,7 @@
 //! `HAPServerHandler` of HAP-python 5.0.0).
 
 use super::bridge::Bridge;
-use crate::hap::host::{Nonsense, Uuid, Verifying};
+use crate::hap::host::{Host, Nonsense, Trying, Verifying, Who, refuse};
 use crate::hap::http::{Message, Parser};
 use crate::hap::session::Half;
 use crate::hap::tlv::{self, Tlv};
@@ -59,7 +59,7 @@ pub(super) async fn serve(bridge: Arc<Bridge>, listener: TcpListener) {
 struct Session {
     bridge: Arc<Bridge>,
     id: u64,
-    who: Uuid,
+    who: Who,
     wake: Arc<Notify>,
     from: Half,
     to: Half,
@@ -149,6 +149,13 @@ async fn send(
     sent.await.ok()?.ok()
 }
 
+/// The handshakes that a connection has begun.
+#[derive(Default)]
+struct Halves {
+    verify: Option<Verifying>,
+    setup: Option<Trying>,
+}
+
 async fn woken(wake: Option<&Notify>) {
     match wake {
         Some(wake) => wake.notified().await,
@@ -162,7 +169,7 @@ async fn visit(bridge: Arc<Bridge>, mut stream: TcpStream) -> Option<()> {
     let mut session: Option<Box<Session>> = None;
     let mut parser = Parser::plain();
     let mut sealed = Vec::new();
-    let mut half: Option<Verifying> = None;
+    let mut halves = Halves::default();
     let mut news_at: Option<Instant> = None;
     let mut active = Instant::now();
     loop {
@@ -182,6 +189,9 @@ async fn visit(bridge: Arc<Bridge>, mut stream: TcpStream) -> Option<()> {
             () = woken(wake.as_deref()) => {}
             () = tokio::time::sleep_until(news_at.unwrap_or(active)), if news_at.is_some() => {
                 news_at = None;
+                if session.as_ref().is_some_and(|s| !bridge.welcome(s.id)) {
+                    return None;
+                }
                 let news = session.as_ref().and_then(|s| bridge.take_news(s.id));
                 if let Some(news) = news {
                     let event = Answer::json(200, &news).bytes("EVENT/1.0");
@@ -195,7 +205,11 @@ async fn visit(bridge: Arc<Bridge>, mut stream: TcpStream) -> Option<()> {
             session.from.open(&mut sealed, &mut parser.buffer).ok()?;
         }
         while let Some(request) = parser.next().ok()? {
-            let mut answer = handle(&bridge, session.as_deref(), &mut half, request).await;
+            // It may have come with the one that ended the pairing.
+            if session.as_ref().is_some_and(|s| !bridge.welcome(s.id)) {
+                return None;
+            }
+            let mut answer = handle(&bridge, session.as_deref(), &mut halves, request).await;
             let bytes = answer.bytes("HTTP/1.1");
             send(&mut stream, session.as_mut(), bytes).await?;
             if let Some(new) = answer.session.take() {
@@ -223,7 +237,7 @@ async fn visit(bridge: Arc<Bridge>, mut stream: TcpStream) -> Option<()> {
 async fn handle(
     bridge: &Arc<Bridge>,
     session: Option<&Session>,
-    half: &mut Option<Verifying>,
+    halves: &mut Halves,
     request: Message,
 ) -> Answer {
     let [method, target, _] = &request.first;
@@ -231,36 +245,16 @@ async fn handle(
     let json = || serde_json::from_slice::<Value>(&request.body);
     match (method.as_str(), path, session) {
         ("POST", "/pair-setup", _) => {
-            let (bridge, body) = (bridge.clone(), request.body);
-            // Some milliseconds of arithmetic.
-            let done = tokio::task::spawn_blocking(move || {
-                let done = bridge.host.lock().set_up(&body);
-                (bridge, done)
-            });
-            match done.await {
-                Ok((bridge, Ok((answer, paired)))) => {
-                    if paired {
-                        bridge.paired().await;
-                    }
-                    Answer::tlv(answer)
-                }
-                _ => Answer::nonsense(),
-            }
+            let done = set_up(bridge, &mut halves.setup, request.body).await;
+            done.map_or_else(|Nonsense| Answer::nonsense(), Answer::tlv)
         }
-        ("POST", "/pair-verify", _) => {
-            verify(bridge, half, &request.body).unwrap_or_else(|Nonsense| Answer::nonsense())
-        }
+        ("POST", "/pair-verify", _) => verify(bridge, &mut halves.verify, &request.body)
+            .unwrap_or_else(|Nonsense| Answer::nonsense()),
         ("POST", "/pairings", Some(session)) => {
-            let managed = bridge.host.lock().manage(&session.who, &request.body);
-            match managed {
-                Ok((answer, changed)) => {
-                    if changed {
-                        bridge.paired().await;
-                    }
-                    Answer::tlv(answer)
-                }
-                Err(Nonsense) => Answer::nonsense(),
-            }
+            let who = session.who;
+            let done = bridge.pair(2, move |host| host.manage(&who, &request.body));
+            let done = done.await;
+            done.map_or_else(|Nonsense| Answer::nonsense(), Answer::tlv)
         }
         ("POST", "/identify", _) => match bridge.host.lock().paired() {
             true => Answer::json(400, &json!({"status": -70401})),
@@ -293,16 +287,75 @@ async fn handle(
     }
 }
 
+/// `handle_pairing`. Each connection has a setup of its own.
+async fn set_up(
+    bridge: &Arc<Bridge>,
+    trying: &mut Option<Trying>,
+    body: Vec<u8>,
+) -> Result<Vec<u8>, Nonsense> {
+    let sent = Tlv::decode(&body, &[]);
+    if bridge.host.lock().paired() {
+        let state = sent.as_ref().and_then(|sent| sent.get(tlv::STATE));
+        let state = match state {
+            Some([state @ (3 | 5)]) => state + 1,
+            _ => 2,
+        };
+        return Ok(refuse(state, tlv::ERROR_UNAVAILABLE));
+    }
+    let sent = sent.ok_or(Nonsense)?;
+    let state = match sent.get(tlv::STATE).ok_or(Nonsense)? {
+        [state] => *state,
+        _ => return Err(Nonsense),
+    };
+    // Every step is tried once.
+    let begun = trying.take();
+    if state == 5 {
+        let sealed = sent.get(tlv::ENCRYPTED_DATA).ok_or(Nonsense)?.to_vec();
+        let last = move |host: &mut Host| host.exchange(begun.as_ref(), &sealed);
+        return bridge.pair(6, last).await;
+    }
+    // It goes with the arithmetic, which goes on when the connection ends.
+    let mut door = bridge.door.clone().lock_owned().await;
+    let now = Instant::now();
+    let (step, answer) = match state {
+        1 if !door.start(now) => return Ok(refuse(2, tlv::ERROR_BACKOFF)),
+        1 => {
+            let code = bridge.host.lock().code.clone();
+            let step = tokio::task::spawn_blocking(move || {
+                let _door = door;
+                Trying::new(&code)
+            });
+            step.await.ok().flatten().ok_or(Nonsense)?
+        }
+        3 if !door.open(now) => return Ok(refuse(4, tlv::ERROR_BACKOFF)),
+        3 => {
+            let mut begun = begun.ok_or(Nonsense)?;
+            let step = tokio::task::spawn_blocking(move || {
+                let public = sent.get(tlv::PUBLIC_KEY).ok_or(Nonsense)?;
+                let proof = sent.get(tlv::PROOF).ok_or(Nonsense)?;
+                let answer = begun.agree(public, proof);
+                door.tried(answer.is_some(), now);
+                Ok(answer.map(|answer| (begun, answer)))
+            });
+            match step.await.unwrap_or(Err(Nonsense))? {
+                Some(step) => step,
+                // Most likely the code was wrong.
+                None => return Ok(refuse(4, tlv::ERROR_AUTHENTICATION)),
+            }
+        }
+        _ => return Err(Nonsense),
+    };
+    *trying = Some(step);
+    Ok(answer)
+}
+
 /// `handle_pair_verify`.
 fn verify(
     bridge: &Arc<Bridge>,
     half: &mut Option<Verifying>,
     body: &[u8],
 ) -> Result<Answer, Nonsense> {
-    let refuse = |state: u8| {
-        let error = [tlv::ERROR_AUTHENTICATION];
-        Answer::tlv(tlv::encode(&[(tlv::STATE, &[state]), (tlv::ERROR, &error)]))
-    };
+    let refuse = |state| Answer::tlv(refuse(state, tlv::ERROR_AUTHENTICATION));
     let mut host = bridge.host.lock();
     if !host.paired() {
         return Ok(refuse(2));

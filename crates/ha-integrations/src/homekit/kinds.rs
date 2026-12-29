@@ -80,7 +80,8 @@ impl Desk<'_> {
 pub(super) trait Thing: Send {
     /// `async_update_state`.
     fn update(&mut self, desk: &mut Desk<'_>, state: &State);
-    /// A characteristic's `setter_callback`.
+    /// A characteristic's `setter_callback`. Not of those in the
+    /// accessory's information: they are no part of what it does.
     fn written(&mut self, _: &mut Desk<'_>, _: At, _: &Value) {}
     /// A service's: all that one request changed, as it was sent.
     fn all_written(&mut self, _: &mut Desk<'_>, _: &[(At, Value)]) {}
@@ -510,7 +511,10 @@ impl Thing for Lock {
         desk.accessory.set(self.current, current);
     }
 
-    fn written(&mut self, desk: &mut Desk<'_>, _: At, value: &Value) {
+    fn written(&mut self, desk: &mut Desk<'_>, at: At, value: &Value) {
+        if at != self.target {
+            return;
+        }
         let mut data = json!({"entity_id": desk.entity});
         if let Some(code) = &self.code {
             data["code"] = code.clone();

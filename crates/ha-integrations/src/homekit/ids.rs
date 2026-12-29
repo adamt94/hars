@@ -12,7 +12,7 @@ use std::path::Path;
 const INFORMATION: &str = "3E";
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
-struct Allocations<T> {
+pub(super) struct Allocations<T> {
     #[serde(default)]
     allocations: T,
 }
@@ -21,7 +21,7 @@ struct Allocations<T> {
 /// entity id.
 #[derive(Debug, Default)]
 pub(super) struct Aids {
-    kept: Allocations<BTreeMap<String, u64>>,
+    pub kept: Allocations<BTreeMap<String, u64>>,
     used: HashSet<u64>,
     pub changed: bool,
 }
@@ -31,7 +31,7 @@ type Parts = BTreeMap<String, BTreeMap<String, u64>>;
 
 #[derive(Debug, Default)]
 pub(super) struct Iids {
-    kept: Allocations<Parts>,
+    pub kept: Allocations<Parts>,
     /// The highest given to each accessory.
     last: BTreeMap<u64, u64>,
     pub changed: bool,
@@ -52,6 +52,13 @@ pub(super) fn iid_store(config: &Path, entry_id: &str) -> Store {
     Store::new(config, format!("homekit.{entry_id}.iids"), 2, 1, false)
 }
 
+/// `get_system_unique_id`.
+fn unique_key(entity_id: &str, row: &Entity, unique: &serde_json::Value) -> String {
+    let domain = entity_id.split('.').next().unwrap_or_default();
+    let unique = ha_core::py::str_json(unique);
+    format!("{}.{domain}.{unique}", row.platform)
+}
+
 impl Aids {
     pub fn load(store: &Store) -> Result<Self, StoreError> {
         let kept: Allocations<BTreeMap<String, u64>> = store.load()?.unwrap_or_default();
@@ -63,22 +70,30 @@ impl Aids {
         })
     }
 
-    pub fn save(&self, store: &Store) -> std::io::Result<()> {
-        store.save(&self.kept)
+    /// Whether the entity has a number.
+    pub fn has(&self, entity_id: &str, row: Option<&Entity>) -> bool {
+        let all = &self.kept.allocations;
+        let of = |unique: &serde_json::Value| {
+            let row = row?;
+            all.get(&unique_key(entity_id, row, unique))
+        };
+        let unique = row.map(|row| row.unique_id.clone().unwrap_or_default());
+        let before = row.and_then(|row| row.previous_unique_id.as_ref());
+        all.contains_key(entity_id)
+            || unique.is_some_and(|id| of(&id).is_some())
+            || before.is_some_and(|id| of(id).is_some())
     }
 
     /// `get_or_allocate_aid_for_entity_id`.
     pub fn of(&mut self, entity_id: &str, row: Option<&Entity>) -> Option<u64> {
         let all = &mut self.kept.allocations;
         let unique = row.map(|row| {
-            let domain = entity_id.split('.').next().unwrap_or_default();
-            let of = |id: &str| format!("{}.{domain}.{id}", row.platform);
             let unique = row.unique_id.clone().unwrap_or_default();
-            let now = of(&ha_core::py::str_json(&unique));
+            let now = unique_key(entity_id, row, &unique);
             let before = row.previous_unique_id.as_ref().filter(|id| !id.is_null());
             if let Some(before) = before
                 && !all.contains_key(&now)
-                && let Some(aid) = all.remove(&of(&ha_core::py::str_json(before)))
+                && let Some(aid) = all.remove(&unique_key(entity_id, row, before))
             {
                 all.insert(now.clone(), aid);
                 self.changed = true;
@@ -101,7 +116,12 @@ impl Aids {
 }
 
 impl Iids {
-    pub fn load(store: &Store, older: &Store) -> Result<Self, StoreError> {
+    pub fn open(config: &Path, entry_id: &str) -> Result<Self, StoreError> {
+        let older = Store::new(config, format!("homekit.{entry_id}.iids"), 1, 1, false);
+        Self::load(&iid_store(config, entry_id), &older)
+    }
+
+    fn load(store: &Store, older: &Store) -> Result<Self, StoreError> {
         let kept = match store.load() {
             Ok(kept) => kept.unwrap_or_default(),
             // Before 2022.12 every part of every accessory had a number of
@@ -123,10 +143,6 @@ impl Iids {
             kept,
             changed: false,
         })
-    }
-
-    pub fn save(&self, store: &Store) -> std::io::Result<()> {
-        store.save(&self.kept)
     }
 }
 

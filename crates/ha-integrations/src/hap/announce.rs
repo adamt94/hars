@@ -2,7 +2,7 @@
 //! HAP-python 5.0.0, sent as python-zeroconf does): when it starts, when
 //! what it says changes, when it is asked for, and when it goes.
 
-use crate::mdns::{A, IN, PACKET, PTR, Reader, SOCKET, SRV, TXT, listen, write_name};
+use crate::mdns::{A, AAAA, IN, PACKET, PTR, Reader, SOCKET, SRV, TXT, listen, write_name};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4};
 use std::sync::Arc;
 use std::time::Duration;
@@ -33,8 +33,8 @@ pub(crate) struct Said {
     /// Its service's, without the kind.
     pub name: String,
     pub host: String,
-    /// `None` for the machine's own on the network.
-    pub address: Option<Ipv4Addr>,
+    /// None for the machine's own on the network.
+    pub addresses: Vec<IpAddr>,
     pub port: u16,
     pub text: Vec<String>,
 }
@@ -89,6 +89,22 @@ impl Said {
         format!("{}.{KIND}", self.name)
     }
 
+    /// Whether it has such an address. Its own is an IPv4 address.
+    fn has(&self, of: fn(&IpAddr) -> bool) -> bool {
+        match &self.addresses[..] {
+            [] => of(&Ipv4Addr::LOCALHOST.into()),
+            all => all.iter().any(of),
+        }
+    }
+
+    /// Where it is. `at` is where it is said.
+    fn where_is(&self, at: SocketAddrV4) -> Option<Vec<IpAddr>> {
+        match &self.addresses[..] {
+            [] => Some(vec![own_address(at)?.into()]),
+            all => Some(all.to_vec()),
+        }
+    }
+
     /// Reads a packet. `None` if it doesn't ask for this.
     fn asked(&self, packet: &[u8]) -> Option<Asked> {
         let mut reader = Reader { packet, at: 0 };
@@ -119,7 +135,9 @@ impl Said {
                 kind: is(KIND) && of(PTR),
                 service: is(&full) && of(SRV),
                 text: is(&full) && of(TXT),
-                host: is(&self.host) && of(A),
+                host: is(&self.host)
+                    && (of(A) && self.has(IpAddr::is_ipv4)
+                        || of(AAAA) && self.has(IpAddr::is_ipv6)),
             };
             if wants.any() {
                 asked.wants = asked.wants.and(wants);
@@ -152,9 +170,9 @@ impl Said {
         asked.wants.any().then_some(asked)
     }
 
-    /// `address` is where it is; `most` is the longest its records may be
+    /// `addresses` is where it is; `most` is the longest its records may be
     /// kept.
-    fn packet(&self, wants: Wants, address: Ipv4Addr, most: u32, to: Option<&Asked>) -> Vec<u8> {
+    fn packet(&self, wants: Wants, addresses: &[IpAddr], most: u32, to: Option<&Asked>) -> Vec<u8> {
         // Whoever learns of it needs the rest too.
         let more = match (wants.kind, wants.service) {
             (true, _) => Wants::ALL,
@@ -216,8 +234,13 @@ impl Said {
                 record(&full, TXT, IN | flush, TTL, data);
             }
             if has(|w| w.host) {
-                let data = address.octets().to_vec();
-                record(&self.host, A, IN | flush, HOST_TTL, data);
+                for address in addresses {
+                    let (kind, data) = match address {
+                        IpAddr::V4(a) => (A, a.octets().to_vec()),
+                        IpAddr::V6(a) => (AAAA, a.octets().to_vec()),
+                    };
+                    record(&self.host, kind, IN | flush, HOST_TTL, data);
+                }
             }
         }
         for (i, count) in counts.iter().enumerate() {
@@ -247,8 +270,8 @@ struct Voice {
 
 impl Voice {
     fn packet(&self, said: &Said, wants: Wants, most: u32) -> Option<Vec<u8>> {
-        let address = said.address.or_else(|| own_address(self.at))?;
-        Some(said.packet(wants, address, most, None))
+        let addresses = said.where_is(self.at)?;
+        Some(said.packet(wants, &addresses, most, None))
     }
 
     async fn say(&mut self, said: &Said, wants: Wants) {
@@ -335,12 +358,12 @@ pub(crate) async fn run(at: SocketAddrV4, mut what: watch::Receiver<Said>) {
                 // it is mDNS that is spoken here.
                 let legacy = at.ip().is_multicast() && from.port() != at.port();
                 if legacy || asked.alone {
-                    if let Some(address) = said.address.or_else(|| own_address(at)) {
+                    if let Some(addresses) = said.where_is(at) {
                         let (most, to) = match legacy {
                             true => (LEGACY_TTL, Some(&asked)),
                             false => (u32::MAX, None),
                         };
-                        let packet = said.packet(asked.wants, address, most, to);
+                        let packet = said.packet(asked.wants, &addresses, most, to);
                         let _ = socket.send_to(&packet, from).await;
                     }
                     continue;
@@ -369,7 +392,7 @@ mod tests {
         Said {
             name: "Test. Bridge 0A1B2C".into(),
             host: "0123-hap.local.".into(),
-            address: Some(Ipv4Addr::new(192, 0, 2, 7)),
+            addresses: vec![Ipv4Addr::new(192, 0, 2, 7).into()],
             port: 21064,
             text: vec!["id=AA:BB".into(), "c#=2".into()],
         }
@@ -446,8 +469,8 @@ mod tests {
         assert!(wants(&asks(KINDS, PTR)).unwrap().kinds);
         assert!(wants(&asks(KIND, PTR)).unwrap().kind);
         // Its own announcement is no question.
-        let address = Ipv4Addr::LOCALHOST;
-        let own = said.packet(Wants::ALL, address, u32::MAX, None);
+        let address = [Ipv4Addr::LOCALHOST.into()];
+        let own = said.packet(Wants::ALL, &address, u32::MAX, None);
         assert_eq!(wants(&own), None);
         // Nor does one who knows it need to hear of it again.
         let mut known = asks(KIND, PTR);
@@ -463,10 +486,22 @@ mod tests {
         for cut in 0..known.len() {
             let _ = said.asked(&known[..cut]);
         }
+        // One that is only at an IPv6 address says no other.
+        let six = Said {
+            addresses: vec!["2001:db8::7".parse().unwrap()],
+            ..said.clone()
+        };
+        assert!(six.asked(&asks("0123-hap.local.", A)).is_none());
+        let asked = six.asked(&asks("0123-hap.local.", AAAA)).unwrap();
+        let at = six.where_is(SocketAddrV4::new(Ipv4Addr::LOCALHOST, 9));
+        let answer = six.packet(asked.wants, &at.unwrap(), TTL, None);
+        assert_eq!(answer[4..8], [0, 0, 0, 1]);
+        let end = [&[0, 16, 0x20, 1, 0xd, 0xb8][..], &[0; 11], &[7]].concat();
+        assert!(answer.ends_with(&end));
         // A plain DNS program gets its question back.
         let question = asks("0123-hap.local.", A);
         let asked = said.asked(&question).unwrap();
-        let answer = said.packet(asked.wants, address, LEGACY_TTL, Some(&asked));
+        let answer = said.packet(asked.wants, &address, LEGACY_TTL, Some(&asked));
         assert_eq!(answer[..2], [0, 9]);
         assert_eq!(answer[4..8], [0, 1, 0, 1]);
         assert_eq!(answer[12..question.len()], question[12..]);

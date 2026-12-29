@@ -11,13 +11,15 @@ use ring::agreement::{EphemeralPrivateKey, UnparsedPublicKey, X25519, agree_ephe
 use ring::rand::{SecureRandom, SystemRandom};
 use ring::signature::{ED25519, Ed25519KeyPair, KeyPair, UnparsedPublicKey as Verifier};
 use serde_json::{Map, Value, json};
+use std::time::Duration;
+use tokio::time::Instant;
 
 /// `MAX_CONFIG_VERSION`.
 const MOST_VERSION: u64 = 65535;
 const ADMIN: u8 = 1;
 
 /// A controller's id: a UUID, whatever its case and hyphens.
-pub(crate) type Uuid = [u8; 16];
+type Uuid = [u8; 16];
 
 fn uuid(id: &[u8]) -> Option<Uuid> {
     let text = std::str::from_utf8(id).ok()?.replace('-', "");
@@ -31,19 +33,115 @@ fn hyphens(id: &Uuid) -> String {
     format!("{a}-{b}-{c}-{d}-{e}")
 }
 
+#[derive(Clone)]
 pub(crate) struct Controller {
     pub id: Uuid,
     /// The id as the controller itself wrote it.
     raw: Option<Vec<u8>>,
     key: Vec<u8>,
     permissions: u8,
+    /// Which pairing it is: another when it is paired anew.
+    since: u64,
 }
 
-/// A pair-setup under way.
-struct Trying {
+/// A controller by its pairing: a session ends with the one it began with.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Who {
+    id: Uuid,
+    since: u64,
+}
+
+#[cfg(test)]
+impl Who {
+    pub fn any(n: u8) -> Self {
+        Self {
+            id: [n; 16],
+            since: 0,
+        }
+    }
+}
+
+/// A pair-setup under way, which belongs to a connection.
+pub(crate) struct Trying {
     srp: srp::Server,
     /// The secret both have, once the controller showed that it does.
     key: Option<[u8; 64]>,
+}
+
+impl Trying {
+    /// Its first step, and the answer. It takes some milliseconds.
+    pub fn new(code: &str) -> Option<(Self, Vec<u8>)> {
+        let salt = random();
+        let srp = srp::Server::new(code, salt, random())?;
+        let answer = tlv::encode(&[
+            (tlv::STATE, &[2]),
+            (tlv::SALT, &salt),
+            (tlv::PUBLIC_KEY, &srp.public),
+        ]);
+        Some((Self { srp, key: None }, answer))
+    }
+
+    /// The second: the answer to a controller that knows the code. It takes
+    /// some milliseconds.
+    pub fn agree(&mut self, public: &[u8], proof: &[u8]) -> Option<Vec<u8>> {
+        let (key, proof) = self.srp.agree(public, proof)?;
+        self.key = Some(key);
+        Some(tlv::encode(&[(tlv::STATE, &[4]), (tlv::PROOF, &proof)]))
+    }
+}
+
+/// How often the bridge may be tried by those it isn't paired with, all
+/// together. HAP-python has no such limit.
+pub(crate) struct Door {
+    /// Wrong codes in a row.
+    wrong: u32,
+    closed_until: Option<Instant>,
+    /// Setups that may be started now.
+    left: u32,
+    filled: Instant,
+}
+
+/// Setups that may be started at once, and one more each second.
+const STARTS: u32 = 10;
+/// Wrong codes before it takes longer with each.
+const MISTAKES: u32 = 5;
+const LONGEST_WAIT: Duration = Duration::from_secs(60);
+
+impl Door {
+    pub fn new(now: Instant) -> Self {
+        Self {
+            wrong: 0,
+            closed_until: None,
+            left: STARTS,
+            filled: now,
+        }
+    }
+
+    /// Whether a code may be tried.
+    pub fn open(&self, now: Instant) -> bool {
+        self.closed_until.is_none_or(|until| until <= now)
+    }
+
+    /// Whether a setup may be started, which counts.
+    pub fn start(&mut self, now: Instant) -> bool {
+        let more = now.duration_since(self.filled).as_secs();
+        if more > 0 {
+            self.filled += Duration::from_secs(more);
+            let more = u32::try_from(more).unwrap_or(STARTS);
+            self.left = self.left.saturating_add(more).min(STARTS);
+        }
+        let may = self.open(now) && self.left > 0;
+        self.left -= u32::from(may);
+        may
+    }
+
+    pub fn tried(&mut self, right: bool, now: Instant) {
+        self.wrong = if right { 0 } else { self.wrong + 1 };
+        if let Some(more) = self.wrong.checked_sub(MISTAKES) {
+            let wait = Duration::from_secs(1 << more.min(6)).min(LONGEST_WAIT);
+            self.closed_until = Some(now + wait);
+        }
+    }
 }
 
 /// The accessory's keys, and whom it is paired with: what its `.state` file
@@ -58,17 +156,19 @@ pub(crate) struct Host {
     pub controllers: Vec<Controller>,
     pub version: u64,
     pub hash: Option<String>,
-    trying: Option<Trying>,
+    /// The last pairing's [`Who::since`].
+    since: u64,
 }
 
 /// The request makes no sense: HTTP 500.
 #[derive(Debug, PartialEq)]
 pub(crate) struct Nonsense;
 
-/// An answer, and whether whom it is paired with changed.
-type Answer = Result<(Vec<u8>, bool), Nonsense>;
+/// An answer, and whom it is paired with from then on, if that changed.
+/// It counts once it is written down.
+pub(crate) type Answer = Result<(Vec<u8>, Option<Vec<Controller>>), Nonsense>;
 
-fn refuse(state: u8, why: u8) -> Vec<u8> {
+pub(crate) fn refuse(state: u8, why: u8) -> Vec<u8> {
     tlv::encode(&[(tlv::STATE, &[state]), (tlv::ERROR, &[why])])
 }
 
@@ -103,6 +203,25 @@ pub(crate) struct Verifying {
     ours: Vec<u8>,
 }
 
+impl Controller {
+    pub fn who(&self) -> Who {
+        Who {
+            id: self.id,
+            since: self.since,
+        }
+    }
+}
+
+/// `remove_paired_client`: with the last administrator all go.
+fn without(all: &[Controller], id: &Uuid) -> Vec<Controller> {
+    let left = all.iter().filter(|c| c.id != *id);
+    let left: Vec<_> = left.cloned().collect();
+    match left.iter().any(|c| c.permissions & ADMIN != 0) {
+        true => left,
+        false => Vec::new(),
+    }
+}
+
 impl Host {
     pub fn new() -> Option<Self> {
         let digits = pick(b"0123456789ABCDEF", 12);
@@ -122,7 +241,7 @@ impl Host {
             controllers: Vec::new(),
             version: 1,
             hash: None,
-            trying: None,
+            since: 0,
         })
     }
 
@@ -151,6 +270,7 @@ impl Host {
                 raw: raw.and_then(unhex),
                 key: unhex(key.as_str()?)?,
                 permissions: permissions as u8,
+                since: 0,
             });
         }
         Some(this)
@@ -158,10 +278,15 @@ impl Host {
 
     /// `AccessoryEncoder.persist`.
     pub fn to_json(&self) -> Value {
+        self.with_controllers(&self.controllers)
+    }
+
+    /// The file it is to have when it is paired with these.
+    pub fn with_controllers(&self, controllers: &[Controller]) -> Value {
         let mut clients = Map::new();
         let mut properties = Map::new();
         let mut raw = Map::new();
-        for c in &self.controllers {
+        for c in controllers {
             let id = hyphens(&c.id);
             clients.insert(id.clone(), hex(&c.key).into());
             properties.insert(id.clone(), json!({"permissions": c.permissions}));
@@ -198,79 +323,55 @@ impl Host {
         true
     }
 
-    fn is_admin(&self, id: &Uuid) -> bool {
-        let of = self.controllers.iter().find(|c| c.id == *id);
+    fn is_admin(&self, who: &Who) -> bool {
+        let of = self.controllers.iter().find(|c| c.who() == *who);
         of.is_some_and(|c| c.permissions & ADMIN != 0)
     }
 
-    pub fn knows(&self, id: &Uuid) -> bool {
-        self.controllers.iter().any(|c| c.id == *id)
+    /// Whether it is still the pairing it was.
+    pub fn knows(&self, who: &Who) -> bool {
+        self.controllers.iter().any(|c| c.who() == *who)
     }
 
-    fn add(&mut self, id: &[u8], key: &[u8], permissions: u8) -> Result<(), Nonsense> {
+    /// Those it is paired with, and this one.
+    pub fn and(
+        &mut self,
+        id: &[u8],
+        key: &[u8],
+        permissions: u8,
+    ) -> Result<Vec<Controller>, Nonsense> {
+        let mut all = self.controllers.clone();
         let raw = Some(id.to_vec());
         let id = uuid(id).ok_or(Nonsense)?;
-        let new = Controller {
+        self.since += 1;
+        let mut new = Controller {
             id,
             raw,
             key: key.to_vec(),
             permissions,
+            since: self.since,
         };
-        match self.controllers.iter_mut().find(|c| c.id == id) {
-            Some(there) => *there = new,
-            None => self.controllers.push(new),
-        }
-        Ok(())
-    }
-
-    /// `remove_paired_client`: with the last administrator all go.
-    fn remove(&mut self, id: &Uuid) {
-        self.controllers.retain(|c| c.id != *id);
-        if !self.controllers.iter().any(|c| c.permissions & ADMIN != 0) {
-            self.controllers.clear();
-        }
-    }
-
-    /// `POST /pair-setup`.
-    pub fn set_up(&mut self, sent: &[u8]) -> Answer {
-        if self.paired() {
-            return Ok((refuse(2, tlv::ERROR_UNAVAILABLE), false));
-        }
-        let sent = Tlv::decode(sent, &[]).ok_or(Nonsense)?;
-        let need = |kind| sent.get(kind).ok_or(Nonsense);
-        match need(tlv::STATE)? {
-            [1] => {
-                let salt = random();
-                let srp = srp::Server::new(&self.code, salt, random()).ok_or(Nonsense)?;
-                let answer = tlv::encode(&[
-                    (tlv::STATE, &[2]),
-                    (tlv::SALT, &salt),
-                    (tlv::PUBLIC_KEY, &srp.public),
-                ]);
-                self.trying = Some(Trying { srp, key: None });
-                Ok((answer, false))
+        match all.iter_mut().find(|c| c.id == id) {
+            Some(there) => {
+                if there.key == new.key {
+                    // Only what it may do changes.
+                    new.since = there.since;
+                }
+                *there = new;
             }
-            [3] => {
-                let trying = self.trying.as_mut().ok_or(Nonsense)?;
-                let (public, proof) = (need(tlv::PUBLIC_KEY)?, need(tlv::PROOF)?);
-                let agreed = trying.srp.agree(public, proof);
-                trying.key = agreed.map(|(key, _)| key);
-                let answer = match agreed {
-                    Some((_, proof)) => tlv::encode(&[(tlv::STATE, &[4]), (tlv::PROOF, &proof)]),
-                    // Most likely the code was wrong.
-                    None => refuse(4, tlv::ERROR_AUTHENTICATION),
-                };
-                Ok((answer, false))
-            }
-            [5] => self.exchange(need(tlv::ENCRYPTED_DATA)?),
-            _ => Err(Nonsense),
+            None => all.push(new),
         }
+        Ok(all)
     }
 
     /// The last step of a pair-setup, in which each gets the other's key.
-    fn exchange(&mut self, sealed: &[u8]) -> Answer {
-        let refused = Ok((refuse(6, tlv::ERROR_AUTHENTICATION), false));
-        let Some(secret) = self.trying.as_ref().and_then(|t| t.key) else {
+    pub fn exchange(&mut self, trying: Option<&Trying>, sealed: &[u8]) -> Answer {
+        if self.paired() {
+            // Another was faster.
+            return Ok((refuse(6, tlv::ERROR_UNAVAILABLE), None));
+        }
+        let refused = Ok((refuse(6, tlv::ERROR_AUTHENTICATION), None));
+        let Some(secret) = trying.and_then(|t| t.key) else {
             return refused;
         };
         let key = setup_key(&secret, "Encrypt");
@@ -294,10 +395,9 @@ impl Host {
             (tlv::SIGNATURE, signature.as_ref()),
         ]);
         let sealed = seal(&key, b"PS-Msg06", reply).ok_or(Nonsense)?;
-        self.add(id, theirs, ADMIN)?;
-        self.trying = None;
+        let controllers = self.and(id, theirs, ADMIN)?;
         let answer = tlv::encode(&[(tlv::STATE, &[6]), (tlv::ENCRYPTED_DATA, &sealed)]);
-        Ok((answer, true))
+        Ok((answer, Some(controllers)))
     }
 
     /// The first message to `POST /pair-verify`.
@@ -335,7 +435,7 @@ impl Host {
         &mut self,
         half: &Verifying,
         sealed: &[u8],
-    ) -> Result<Option<(Uuid, Keys, bool)>, Nonsense> {
+    ) -> Result<Option<(Who, Keys, bool)>, Nonsense> {
         let key = handshake_key(&half.shared);
         let Some(said) = open(&key, b"PV-Msg03", sealed.to_vec()) else {
             return Ok(None);
@@ -355,32 +455,31 @@ impl Host {
         }
         let news = known.raw.is_none();
         known.raw.get_or_insert_with(|| raw.to_vec());
-        Ok(Some((id, Keys::new(&half.shared), news)))
+        Ok(Some((known.who(), Keys::new(&half.shared), news)))
     }
 
-    /// `POST /pairings` from the controller with this id.
-    pub fn manage(&mut self, from: &Uuid, sent: &[u8]) -> Answer {
+    /// `POST /pairings` from this controller.
+    pub fn manage(&mut self, from: &Who, sent: &[u8]) -> Answer {
         if !self.is_admin(from) {
-            return Ok((refuse(2, tlv::ERROR_AUTHENTICATION), false));
+            return Ok((refuse(2, tlv::ERROR_AUTHENTICATION), None));
         }
         let sent = Tlv::decode(sent, &[]).ok_or(Nonsense)?;
         let need = |kind| sent.get(kind).ok_or(Nonsense);
         let mut answer = vec![(tlv::STATE, vec![2])];
-        let mut changed = false;
+        let mut changed = None;
         match *need(tlv::METHOD)?.first().ok_or(Nonsense)? {
             tlv::ADD_PAIRING => {
                 let &[permissions] = need(tlv::PERMISSIONS)? else {
                     return Err(Nonsense);
                 };
-                self.add(need(tlv::IDENTIFIER)?, need(tlv::PUBLIC_KEY)?, permissions)?;
-                changed = true;
+                let (id, key) = (need(tlv::IDENTIFIER)?, need(tlv::PUBLIC_KEY)?);
+                changed = Some(self.and(id, key, permissions)?);
             }
             tlv::REMOVE_PAIRING => {
                 let id = uuid(need(tlv::IDENTIFIER)?).ok_or(Nonsense)?;
                 // One it doesn't know is gone too.
-                changed = self.knows(&id);
-                if changed {
-                    self.remove(&id);
+                if self.controllers.iter().any(|c| c.id == id) {
+                    changed = Some(without(&self.controllers, &id));
                 }
             }
             tlv::LIST_PAIRINGS => {
@@ -400,5 +499,62 @@ impl Host {
         }
         let answer: Vec<_> = answer.iter().map(|(k, v)| (*k, v.as_slice())).collect();
         Ok((tlv::encode(&answer), changed))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn guessing_takes_longer_with_each_wrong_code() {
+        let start = Instant::now();
+        let at = |seconds: u64| start + Duration::from_secs(seconds);
+        let mut door = Door::new(start);
+        for _ in 0..4 {
+            door.tried(false, start);
+            assert!(door.open(start));
+        }
+        // One already begun has to wait too.
+        door.tried(false, start);
+        assert!(!door.open(start) && door.open(at(1)));
+        for _ in 0..20 {
+            door.tried(false, start);
+        }
+        assert!(!door.open(at(59)) && door.open(at(60)));
+        assert!(!door.start(at(59)) && door.start(at(60)));
+        door.tried(true, at(60));
+        door.tried(false, at(60));
+        assert!(door.open(at(60)));
+
+        // Starting costs time too, so that is limited as well.
+        let mut door = Door::new(start);
+        assert_eq!((0..100).filter(|_| door.start(start)).count(), 10);
+        assert!(door.start(at(1)) && !door.start(at(1)));
+        assert_eq!((0..100).filter(|_| door.start(at(500))).count(), 10);
+    }
+
+    #[test]
+    fn a_pairing_made_anew_is_another() {
+        let mut host = Host::new().unwrap();
+        let (a, b) = ([b'1'; 32], [b'2'; 32]);
+        host.controllers = host.and(&a, &[1; 32], ADMIN).unwrap();
+        let first = host.controllers[0].who();
+        host.controllers = host.and(&b, &[2; 32], 0).unwrap();
+        // More rights are no new pairing; another key is.
+        let second = host.controllers[1].who();
+        assert!(!host.is_admin(&second));
+        host.controllers = host.and(&b, &[2; 32], ADMIN).unwrap();
+        assert!(host.is_admin(&second));
+        host.controllers = host.and(&b, &[3; 32], ADMIN).unwrap();
+        assert!(!host.knows(&second) && !host.is_admin(&second));
+        // Nor is one that left the same when it comes back.
+        host.controllers = without(&host.controllers, &first.id);
+        assert!(!host.knows(&first));
+        host.controllers = host.and(&a, &[1; 32], ADMIN).unwrap();
+        assert!(!host.knows(&first));
+        // With the last administrator all go.
+        host.controllers = host.and(&b, &[3; 32], 0).unwrap();
+        assert!(without(&host.controllers, &first.id).is_empty());
     }
 }

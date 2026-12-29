@@ -26,7 +26,7 @@ pub(crate) const SOCKET: Duration = Duration::from_secs(60);
 pub(crate) const A: u16 = 1;
 pub(crate) const PTR: u16 = 12;
 pub(crate) const TXT: u16 = 16;
-const AAAA: u16 = 28;
+pub(crate) const AAAA: u16 = 28;
 pub(crate) const SRV: u16 = 33;
 pub(crate) const IN: u16 = 1;
 /// The addresses kept of a host.
