@@ -1636,3 +1636,19 @@ with a browser opened first also used 0.00 s of CPU in 60 s.
 A bridge has a TCP listener, an mDNS socket and a task for each connection.
 On a real network each mDNS packet wakes it, as with Google Cast. It has no
 timer while nothing is due.
+
+### Z-Wave JS Server with a Binary Switch
+
+The macOS arm64 release went from 12,295,888 bytes on `bfdb76f8` to
+12,378,592 bytes (+82,704), including the English translations and manifest.
+The default Linux arm64 musl release was cross-compiled with Zig 0.14.1
+for C and rust-lld for linking. It ran in OrbStack with networking disabled
+except for loopback. A synthetic server negotiated schema 48, sent one
+paired plug and answered the WebSocket heartbeat. The client sends a ping
+after 55 seconds without an incoming frame.
+
+`PERF_GATE=1` with a saved server URL in `PERF_CONFIG` passed.
+
+| binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
+|---|---|---|---|---|---|---|---|
+| 12.85 MiB | 30 ms | 8.8 MiB | 8.8 MiB | 0.000 % | 0.07 | 12 | 15s warm-up, 60s quiet |

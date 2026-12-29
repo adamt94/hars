@@ -4361,3 +4361,46 @@ fn a_homekit_bridge_imports_with_its_pairings() {
         std::fs::write(&from, data.to_string()).unwrap();
     }
 }
+
+#[test]
+fn zwave_js_import_retains_the_manual_entry_and_network_id() {
+    let vector: Value = serde_json::from_str(include_str!(
+        "../../ha-integrations/src/zwave_js/vectors/setup.json"
+    ))
+    .unwrap();
+    let src = temp("zwave-js");
+    let dest = temp("zwave-js-dest");
+    release("2026.6.1", &src, &[]);
+    edit_store(&src, "core.config_entries", |s| {
+        s["data"]["entries"].as_array_mut().unwrap().push(json!({
+            "created_at":"2026-06-01T00:00:00.000000+00:00","data":vector["data"],
+            "disabled_by":null,"discovery_keys":{},"domain":"zwave_js",
+            "entry_id":"01J00000000000000000000042","minor_version":1,
+            "modified_at":"2026-06-01T00:00:00.000000+00:00","options":{},
+            "pref_disable_new_entities":false,"pref_disable_polling":false,
+            "source":"user","subentries":[],"title":vector["title"],"unique_id":"42","version":1
+        }));
+    });
+    let out = hars(&dest, &["import", src.to_str().unwrap()]);
+    assert!(out.status.success(), "{out:?}");
+    let report = read_json(&dest.join("import-report.json"));
+    let find = |e: &&Value| e["domain"] == "zwave_js";
+    assert_eq!(
+        report["config_entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(find)
+            .unwrap()["supported"],
+        true
+    );
+    let store = read_json(&dest.join(".storage/core.config_entries"));
+    let entry = store["data"]["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(find)
+        .unwrap();
+    assert_eq!(entry["data"], vector["data"]);
+    assert_eq!(entry["unique_id"], "42");
+}

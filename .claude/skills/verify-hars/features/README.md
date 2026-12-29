@@ -68,6 +68,7 @@ stable handles, required state, commands and observable proof.
 - [TP-Link](./tplink.md) for local discovery, P110M authentication and meter readings, and Kasa and Tapo stand-ins.
 - [HomeKit Device and Bridge](./homekit.md): a paired accessory's switch, lamp and sensors, pushes, reconnecting and unpairing, against a HAP-python bridge on loopback. And the bridge: pairing with it, writes, pushes, a restart and unpairing, against aiohomekit on loopback.
 - [Matter](./matter.md) covers setup, push updates, control and reconnect.
+- [Z-Wave JS](./zwave_js.md) covers manual setup and Binary Switch control.
 - [Google Cast](./cast.md): adding it from Settings, what a TV plays, controls, `play_media`, reconnect and deletion, against stand-ins in a debug build.
 - [MQTT](./mqtt.md): adding a broker from Settings (connection test, credentials, advanced options, one broker only) and discovered entities from it.
 

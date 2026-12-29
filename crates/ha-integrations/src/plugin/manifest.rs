@@ -74,6 +74,7 @@ const BUILTIN_DOMAINS: &[&str] = &[
     "logbook",
     "lovelace",
     "matter",
+    "zwave_js",
     "media_player",
     "met",
     "mobile_app",

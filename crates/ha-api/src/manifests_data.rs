@@ -88,6 +88,7 @@ pub(crate) const MANIFESTS: &[(&str, &str)] = &[
     ("websocket_api", r#"{"domain":"websocket_api","name":"Home Assistant WebSocket API","codeowners":["@home-assistant/core"],"dependencies":["http"],"documentation":"https://www.home-assistant.io/integrations/websocket_api","integration_type":"system","quality_scale":"internal","is_built_in":true,"overwrites_built_in":false}"#),
     ("zeroconf", r#"{"domain":"zeroconf","name":"Zero-configuration networking (zeroconf)","codeowners":["@bdraco"],"dependencies":["network","api"],"documentation":"https://www.home-assistant.io/integrations/zeroconf","integration_type":"system","iot_class":"local_push","loggers":["zeroconf"],"quality_scale":"internal","requirements":["zeroconf==0.149.16"],"is_built_in":true,"overwrites_built_in":false}"#),
     ("zone", r#"{"domain":"zone","name":"Zone","codeowners":["@home-assistant/core"],"config_flow":false,"documentation":"https://www.home-assistant.io/integrations/zone","integration_type":"system","quality_scale":"internal","is_built_in":true,"overwrites_built_in":false}"#),
+    ("zwave_js", r#"{"domain":"zwave_js","name":"Z-Wave","after_dependencies":["hassio"],"codeowners":["@home-assistant/z-wave"],"config_flow":true,"dependencies":["http","repairs","usb","websocket_api"],"documentation":"https://www.home-assistant.io/integrations/zwave_js","integration_type":"hub","iot_class":"local_push","loggers":["zwave_js_server"],"requirements":["zwave-js-server-python==0.71.0"],"usb":[{"known_devices":["Aeotec Z-Stick Gen5+","Z-WaveMe UZB"],"pid":"0200","vid":"0658"},{"description":"*z-wave*","known_devices":["Nortek HUSBZB-1"],"pid":"8A2A","vid":"10C4"},{"description":"*nabu casa zwa-2*","known_devices":["Nabu Casa Connect ZWA-2"],"manufacturer":"nabu casa","pid":"4001","vid":"303A"},{"description":"*sonoff*zwave*","known_devices":["SONOFF ZWave 800 Dongle Plus ZG23"],"manufacturer":"sonoff","pid":"EA60","vid":"10C4"}],"zeroconf":["_zwave-js-server._tcp.local."],"is_built_in":true,"overwrites_built_in":false}"#),
 ];
 
 /// (domain, its `integration/descriptions` entry, in `translated_name`),
@@ -105,4 +106,5 @@ pub(crate) const DESCRIPTIONS: &[(&str, &str, bool)] = &[
     ("switchbot_cloud", r#"{"integration_type":"hub","config_flow":true,"iot_class":"cloud_polling","name":"SwitchBot Cloud"}"#, false),
     ("tplink", r#"{"integration_type":"device","config_flow":true,"iot_class":"local_polling","name":"TP-Link Smart Home"}"#, false),
     ("tuya", r#"{"name":"Tuya","integration_type":"hub","config_flow":true,"iot_class":"cloud_push"}"#, false),
+    ("zwave_js", r#"{"name":"Z-Wave","integration_type":"hub","config_flow":true,"iot_class":"local_push"}"#, false),
 ];

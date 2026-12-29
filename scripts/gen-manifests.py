@@ -28,13 +28,13 @@ DOMAINS = set(
     homeassistant homekit homekit_controller http hue humidifier image input_boolean labs lifx light lock logbook lovelace
     matter media_player met mobile_app mqtt notify number onboarding person
     persistent_notification recorder remote repairs scene script select sensor
-    shelly sun switch switchbot_cloud system_log tplink tuya vacuum weather websocket_api zone
+    shelly sun switch switchbot_cloud system_log tplink tuya vacuum weather websocket_api zone zwave_js
     analytics backup shopping_list google_translate radio_browser tts
     """.split()
 )
 
 # What hars has a config flow for, or will next (docs/ROADMAP.md).
-FLOW_DOMAINS = {"cast", "esphome", "homekit_controller", "hue", "lifx", "matter", "mqtt", "shelly", "switchbot_cloud", "tplink", "tuya"}
+FLOW_DOMAINS = {"cast", "esphome", "homekit_controller", "hue", "lifx", "matter", "mqtt", "shelly", "switchbot_cloud", "tplink", "tuya", "zwave_js"}
 
 # Only in builds with the feature that runs them.
 GATED = {"homekit": "homekit", "homekit_controller": "homekit"}

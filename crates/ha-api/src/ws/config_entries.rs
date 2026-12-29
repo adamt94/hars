@@ -46,6 +46,7 @@ const HANDLERS: &[(&str, bool, bool)] = &[
     ("switchbot_cloud", false, true),
     ("tplink", false, true),
     ("tuya", false, true),
+    ("zwave_js", false, true),
 ];
 
 /// The integrations here with an `async_remove_config_entry_device`, as

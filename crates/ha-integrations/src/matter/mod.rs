@@ -3,25 +3,21 @@
 //! replay a command after losing its reply (particularly a lock command).
 pub(crate) mod config_flow;
 mod entities;
+use crate::json_socket::{LIMIT, OFFLINE, Result, Socket, read};
 use crate::{
     components::Components,
     config_entries::{EntryState, Status},
     plugin::{entities::PluginEntityStore, protocol::EntityCallParams},
 };
-use futures_util::{SinkExt, StreamExt};
+use futures_util::SinkExt;
 use ha_core::ServiceError;
 use serde_json::{Map, Value, json};
 use std::{sync::Arc, time::Duration};
 use tokio::{
-    io::{AsyncRead, AsyncWrite},
     sync::{mpsc, oneshot},
     time::timeout,
 };
-use tokio_tungstenite::{
-    WebSocketStream,
-    tungstenite::{Message, http::Uri, protocol::WebSocketConfig},
-};
-
+use tokio_tungstenite::tungstenite::Message;
 pub const DOMAIN: &str = "matter";
 pub const COMPONENTS: &[&str] = &[
     DOMAIN,
@@ -38,50 +34,11 @@ pub const COMPONENTS: &[&str] = &[
     "number",
     "vacuum",
 ];
-const LIMIT: Duration = Duration::from_secs(15);
-const OFFLINE: &str = "cannot_connect";
-trait Transport: AsyncRead + AsyncWrite + Send + Unpin {}
-impl<T: AsyncRead + AsyncWrite + Send + Unpin> Transport for T {}
-type Socket = WebSocketStream<Box<dyn Transport>>;
-type Result<T> = std::result::Result<T, &'static str>;
 type Call = (EntityCallParams, oneshot::Sender<bool>);
 
-async fn read(ws: &mut Socket) -> Result<Value> {
-    loop {
-        match ws.next().await {
-            Some(Ok(Message::Text(t))) => return serde_json::from_str(&t).map_err(|_| OFFLINE),
-            Some(Ok(Message::Ping(_))) => ws.flush().await.map_err(|_| OFFLINE)?,
-            Some(Ok(Message::Pong(_))) => (),
-            _ => return Err(OFFLINE),
-        }
-    }
-}
 async fn connect(url: &str) -> Result<(Socket, u64)> {
     timeout(LIMIT, async {
-        let uri = url.parse::<Uri>().map_err(|_| OFFLINE)?;
-        let host = uri.host().ok_or(OFFLINE)?.trim_matches(['[', ']']);
-        let port = uri.port_u16();
-        let stream: Box<dyn Transport> = match uri.scheme_str() {
-            Some("ws") => Box::new(
-                ha_http::stream::connect_tcp(host, port.unwrap_or(80), LIMIT)
-                    .await
-                    .map_err(|_| OFFLINE)?,
-            ),
-            Some("wss") => Box::new(
-                ha_http::stream::connect_tls(host, port.unwrap_or(443), LIMIT)
-                    .await
-                    .map_err(|_| OFFLINE)?,
-            ),
-            _ => return Err(OFFLINE),
-        };
-        let cfg = WebSocketConfig::default()
-            .read_buffer_size(8192)
-            .write_buffer_size(0)
-            .max_message_size(Some(8 << 20))
-            .max_frame_size(Some(8 << 20));
-        let (mut ws, _) = tokio_tungstenite::client_async_with_config(url, stream, Some(cfg))
-            .await
-            .map_err(|_| OFFLINE)?;
+        let mut ws = crate::json_socket::open(url).await?;
         let info = read(&mut ws).await?;
         if info["schema_version"].as_u64().ok_or(OFFLINE)? < 11
             || info["min_supported_schema_version"]
@@ -114,7 +71,9 @@ pub fn spawn(
     let mut ready = Some(c.hass().setup_guard());
     let hass = c.hass().clone();
     let (tx, mut rx) = mpsc::channel::<Call>(16);
-    let store = PluginEntityStore::matter(
+    let store = PluginEntityStore::builtin(
+        DOMAIN,
+        COMPONENTS,
         c.clone(),
         Arc::new(move |call| {
             let (reply, done) = oneshot::channel();

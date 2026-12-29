@@ -1,0 +1,186 @@
+//! HA 2026.6.1 components/zwave_js and zwave-js-server-python 0.71.0.
+//! Each connection owns its command queue, so a service call made while
+//! disconnected cannot reach a replacement controller.
+mod client;
+use client::connect;
+pub(crate) mod config_flow;
+mod entities;
+use crate::json_socket::{LIMIT, OFFLINE, Result, Socket};
+use crate::{
+    components::Components,
+    config_entries::{EntryState, Status},
+    plugin::{entities::PluginEntityStore, protocol::EntityCallParams},
+};
+use futures_util::SinkExt;
+use ha_core::ServiceError;
+use serde_json::{Map, Value, json};
+use std::{sync::Arc, time::Duration};
+use tokio::{
+    sync::{mpsc, oneshot},
+    time::timeout,
+};
+use tokio_tungstenite::tungstenite::Message;
+pub const DOMAIN: &str = "zwave_js";
+pub const COMPONENTS: &[&str] = &[DOMAIN, "switch"];
+type Call = (EntityCallParams, oneshot::Sender<bool>);
+
+struct Entry {
+    id: String,
+    store: PluginEntityStore,
+}
+impl Drop for Entry {
+    fn drop(&mut self) {
+        self.store.deactivate_entry(&self.id)
+    }
+}
+pub fn spawn(
+    c: &Arc<Components>,
+    entry: Map<String, Value>,
+    status: Status,
+) -> tokio::task::JoinHandle<()> {
+    let mut ready = Some(c.hass().setup_guard());
+    let hass = c.hass().clone();
+    let active = Arc::new(parking_lot::Mutex::new(None::<mpsc::Sender<Call>>));
+    let sender = active.clone();
+    let store = PluginEntityStore::builtin(
+        DOMAIN,
+        COMPONENTS,
+        c.clone(),
+        Arc::new(move |call| {
+            // Capture this connection before waiting for queue space. A
+            // reconnect drops its receiver and cannot replay a queued call.
+            Box::pin(dispatch(sender.lock().clone(), call))
+        }),
+    );
+    let id = entry
+        .get("entry_id")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    store.activate_entry(&id);
+    let devices = Entry { id, store };
+    tokio::spawn(async move {
+        let Some(url) = entry.get("data").and_then(|d| d["url"].as_str()) else {
+            status.set(EntryState::SetupError, None);
+            return;
+        };
+        let mut delay = 5;
+        loop {
+            let setup = async {
+                let (ws, home, snapshot) =
+                    client::subscribe(url, entry.get("unique_id").and_then(Value::as_str)).await?;
+                devices.store.deactivate_entry(&devices.id);
+                devices.store.activate_entry(&devices.id);
+                let mut nodes = entities::Nodes::new(home, &devices);
+                let mut present = std::collections::HashSet::with_capacity(snapshot.len());
+                for node in snapshot {
+                    present.insert(
+                        node["nodeId"]
+                            .as_u64()
+                            .and_then(|id| u16::try_from(id).ok())
+                            .ok_or(OFFLINE)?,
+                    );
+                    nodes.add(node)?;
+                }
+                if entry["data"]["keep_old_devices"] != true {
+                    nodes.reconcile(&present)
+                }
+                Result::Ok((ws, nodes))
+            }
+            .await;
+            let reason = match setup.as_ref().err().copied() {
+                Some("wrong_home") => "Z-Wave network ID differs from the configured network",
+                Some("invalid_server_version") => "Incompatible Z-Wave JS Server schema",
+                _ => "Cannot connect to Z-Wave JS Server",
+            };
+            if let Ok((mut ws, mut nodes)) = setup {
+                let (tx, mut rx) = mpsc::channel(16);
+                *active.lock() = Some(tx);
+                status.set(EntryState::Loaded, None);
+                drop(ready.take());
+                delay = 5;
+                let _ = listen(&mut ws, &mut nodes, &mut rx).await;
+            }
+            devices.store.mark_all_unavailable();
+            active.lock().take();
+            status.set(EntryState::SetupRetry, Some(reason.into()));
+            drop(ready.take());
+            hass.setup_retry_wait(Duration::from_secs(delay)).await;
+            delay = (delay * 2).min(600);
+        }
+    })
+}
+
+async fn dispatch(
+    tx: Option<mpsc::Sender<Call>>,
+    call: EntityCallParams,
+) -> std::result::Result<(), ServiceError> {
+    let attempt = async {
+        let (reply, done) = oneshot::channel();
+        tx?.send((call, reply)).await.ok()?;
+        done.await.ok()
+    };
+    match timeout(LIMIT, attempt).await {
+        Ok(Some(true)) => Ok(()),
+        _ => Err(ServiceError::Failed("Z-Wave command failed".into())),
+    }
+}
+
+async fn listen(
+    ws: &mut Socket,
+    nodes: &mut entities::Nodes<'_>,
+    rx: &mut mpsc::Receiver<Call>,
+) -> Result<()> {
+    use entities::Command;
+    let mut seq = 0u64;
+    // Each result completes only its own call. Caller deadlines expire
+    // independently, including when a mesh node never replies.
+    let mut pending = Vec::<(u64, u16, oneshot::Sender<bool>)>::new();
+    loop {
+        tokio::select! {
+            msg = client::receive(ws) => {
+                let msg=msg?;
+                if msg["type"]=="result" {
+                    if let Some(id)=msg["messageId"].as_str().and_then(|s|s.parse::<u64>().ok())
+                        && let Some(i)=pending.iter().position(|p|p.0==id) {
+                        let (_,_,reply)=pending.swap_remove(i);
+                        // HA ignores the inner supervision status on a successful set_value.
+                        let _=reply.send(msg["success"]==true);
+                    }
+                    continue;
+                }
+                let e=&msg["event"];
+                if e["source"]=="node" && let Some(node)=e["nodeId"].as_u64().and_then(|n|u16::try_from(n).ok()){
+                    match e["event"].as_str(){
+                        Some("sleep"|"dead")=>{
+                            nodes.status(node,true);
+                            while let Some(i)=pending.iter().position(|p|p.1==node){
+                                let (_,_,reply)=pending.swap_remove(i);
+                                let _=reply.send(true);
+                            }
+                        }
+                        Some("wake up"|"alive")=>nodes.status(node,false),
+                        _=>()
+                    }
+                }
+                nodes.event(msg)?;
+            },
+            Some((call, reply)) = rx.recv() => {
+                if reply.is_closed() { continue }
+                let (node,wait,mut request)=match nodes.command(call){
+                    None=>continue,
+                    Some(Command::Noop)=>{let _=reply.send(true);continue},
+                    Some(Command::Set{node,wait,request})=>(node,wait,request),
+                };
+                pending.retain(|(_,_,reply)|!reply.is_closed());
+                seq += 1;
+                request["messageId"]=json!(seq.to_string());
+                timeout(LIMIT,ws.send(Message::text(request.to_string()))).await.map_err(|_|OFFLINE)?.map_err(|_|OFFLINE)?;
+                if wait {pending.push((seq,node,reply));}else{let _=reply.send(true);}
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

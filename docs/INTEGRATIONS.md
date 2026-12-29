@@ -34,6 +34,7 @@ using it.
 | [HomeKit Bridge](#homekit-bridge) | `homekit` | Local, pushed to Apple Home | Import, with the `homekit` build feature |
 | [LIFX](#lifx) | `lifx` | Local, polled every 10 s | The UI, or import |
 | [SwitchBot Cloud](#switchbot-cloud) | `switchbot_cloud` | Cloud, polled every 600 s | The UI, or import |
+| [Z-Wave](#z-wave) | `zwave_js` | Local push from Z-Wave JS Server | The UI, or import |
 | [Matter](#matter) | `matter` | Local push from Matter Server | The UI, or import |
 | [MQTT](#mqtt) | `mqtt` | Local, pushed by your broker | The UI, or import |
 | [Shelly](#shelly) | `shelly` | Local CoIoT (selected Gen1 models) and WebSocket JSON-RPC (Gen2/3/4) | The UI, or import |
@@ -53,7 +54,7 @@ An integration reaches hars in one of four ways:
 
 - **The UI.** Open **Settings > Devices & services**, choose **Add
   integration**, and pick the integration. Today the list holds ESPHome,
-  Google Cast, Philips Hue, LIFX, Matter, MQTT, Shelly, SwitchBot Cloud and Tuya. Builds with the `tplink` feature also offer TP-Link Smart Home. hars checks what you type before it saves
+  Google Cast, Philips Hue, LIFX, Matter, MQTT, Shelly, SwitchBot Cloud, Tuya and Z-Wave. Builds with the `tplink` feature also offer TP-Link Smart Home. hars checks what you type before it saves
   anything, starts the integration at once, and shows the devices that it
   found. In that last step you can give each device an area, or make a new
   area there, and give it a name. A device that you
@@ -709,6 +710,17 @@ To include the day in a daily forecast notification, use
 `{{ now().day | ordinal }}` in its message. The suffix is English.
 
 Not yet: a change of the forecast's settings from the UI.
+
+### Z-Wave
+
+Run Z-Wave JS Server with a paired controller. In **Settings > Devices &
+services > Add integration > Z-Wave**, enter the WebSocket URL. Imported
+entries use the saved URL. The server handles the radio and network keys.
+To avoid controlling a different network, hars refuses a changed home ID.
+HA loads the entry and raises a repair. The server snapshot is limited to
+64 MiB in hars.
+This first stage supports Binary Switch reports and commands. Other command
+classes and Supervisor add-on management are still pending.
 
 ### Matter
 
