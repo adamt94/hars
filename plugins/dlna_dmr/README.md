@@ -37,9 +37,10 @@ the device. Neither the UDN nor UPnP notifications authenticate a device.
 ## Events and controls
 
 Allow inbound TCP from the renderer to the host. Entries on the same
-interface and `listen_port` share a listener with separate callback paths.
-The default port is dynamic. A `callback_url_override` must reach this listener directly
-from the renderer IP. The plugin refreshes position and availability
+interface and `listen_port` share a listener. The default port is dynamic.
+A `callback_url_override` must reach this listener directly from the
+renderer IP. Renderers that share an IP and callback URL are distinguished
+by their UPnP subscription IDs. The plugin refreshes position and availability
 at HA's ten-second interval. Without SSDP, `poll_availability` defaults to
 true. An imported false setting can delay detection of an idle renderer
 going offline until the next subscription renewal. Rejected

@@ -93,6 +93,10 @@ class Renderer(DmrDevice):
 
 
 class Events(UpnpEventHandler):
+    def __init__(self, callback, requester):
+        super().__init__(callback, requester)
+        self.users = 0
+
     # The pinned library renews 60 seconds early. A short lease would
     # otherwise cause immediate resubscription in a tight loop.
     async def checked(self, subscription):
@@ -126,7 +130,7 @@ class Listener:
             raise
 
     async def notify(self, req):
-        events = self.routes.get((req.remote, req.path))
+        events = self.routes.get((req.remote, req.path, req.query_string))
         if not events:
             raise web.HTTPForbidden
         async with asyncio.timeout(5):
@@ -158,22 +162,27 @@ class Backend:
         key = (local, port)
         override = options.get("callback_url_override")
         path = URL(override).path if override else "/notify/" + secrets.token_hex(12)
-        route = (requester.host, path)
+        route = (requester.host, path, URL(override).query_string if override else "")
         async with self.lock:
             listener = self.listeners.get(key)
             if not listener:
                 listener = Listener()
                 await listener.start(local, port)
                 self.listeners[key] = listener
-            if route in listener.routes:
-                raise ValueError("Duplicate callback for this renderer")
-            callback = Callback(override or f"http://{local}:{listener.port}{path}")
-            events = listener.routes[route] = Events(callback, requester)
+            # Multiple renderers on a single host can advertise the same
+            # callback. The UPnP handler dispatches by subscription ID.
+            events = listener.routes.get(route)
+            if events is None:
+                callback = Callback(override or f"http://{local}:{listener.port}{path}")
+                events = listener.routes[route] = Events(callback, requester)
+            events.users += 1
         try:
             yield events
         finally:
             async with self.lock:
-                del listener.routes[route]
+                events.users -= 1
+                if not events.users:
+                    del listener.routes[route]
                 if not listener.routes:
                     del self.listeners[key]
                     await listener.runner.cleanup()

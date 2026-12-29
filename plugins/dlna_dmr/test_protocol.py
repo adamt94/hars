@@ -56,6 +56,12 @@ class Protocol(unittest.IsolatedAsyncioTestCase):
 
     async def handle(self, req):
         if req.method == "GET":
+            if req.path == "/second.xml":
+                return web.Response(
+                    text=DEVICE.replace("uuid:demo", "uuid:second").replace(
+                        "/events/", "/second/"
+                    )
+                )
             return web.Response(text=DEVICE if req.path == "/description.xml" else SCPD)
         if req.method == "SUBSCRIBE":
             if self.reject:
@@ -63,7 +69,7 @@ class Protocol(unittest.IsolatedAsyncioTestCase):
             self.callback = req.headers["CALLBACK"].strip("<>")
             return web.Response(
                 headers={
-                    "SID": "uuid:" + req.path.split("/")[-1],
+                    "SID": "uuid:" + req.path.removeprefix("/events/").lstrip("/"),
                     "TIMEOUT": self.lease,
                 }
             )
@@ -199,3 +205,41 @@ class Protocol(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(UpnpConnectionError):
             await req.async_http_request(request)
         self.assertEqual(req.request_once.await_count, 3)
+
+    async def test_same_ip_shared_override(self):
+        from aiohttp.test_utils import unused_port
+
+        port = unused_port()
+        callback = f"http://127.0.0.1:{port}/shared?renderer=pair"
+        options = {"listen_port": port, "callback_url_override": callback}
+
+        async def push(sid, state):
+            async with self.session.request(
+                "NOTIFY",
+                callback,
+                headers={
+                    "NT": "upnp:event",
+                    "NTS": "upnp:propchange",
+                    "SID": sid,
+                    "SEQ": "0",
+                },
+                data=EVENT.replace("PLAYING", state),
+            ) as response:
+                self.assertEqual(response.status, 200)
+
+        with patch.object(renderer, "LAN", (ipaddress.ip_network("127.0.0.0/8"),)):
+            other = str(self.server.make_url("/second.xml"))
+            dev1 = await self.backend.describe(self.url)
+            dev2 = await self.backend.describe(other)
+            self.assertNotEqual(dev1.udn, dev2.udn)
+            async with self.backend.connect(dev1, self.url, options) as first:
+                async with self.backend.connect(dev2, other, options) as second:
+                    await push("uuid:AVTransport", "PLAYING")
+                    await push("uuid:second/AVTransport", "PAUSED_PLAYBACK")
+                    self.assertEqual(snapshot(first)[1], "playing")
+                    self.assertEqual(snapshot(second)[1], "paused")
+                self.assertIn("uuid:second/AVTransport", self.removed)
+                self.assertNotIn("uuid:AVTransport", self.removed)
+                await push("uuid:AVTransport", "STOPPED")
+                self.assertEqual(snapshot(first)[1], "idle")
+            self.assertFalse(self.backend.listeners)
