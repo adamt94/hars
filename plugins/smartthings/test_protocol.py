@@ -19,6 +19,10 @@ class SmartThingsProtocolTests(unittest.IsolatedAsyncioTestCase):
         self.deleted_subs: list[str] = []
         self.sse_queue: asyncio.Queue[str | None] = asyncio.Queue()
         self.redirect_target: str | None = None
+        self.oauth_redirect: tuple[int, str, str] | None = None
+        self.active_subs: set[str] = set()
+        self.create_sub_attempts: int = 0
+        self.fail_delete_sub: bool = False
 
         app = web.Application()
         app.router.add_post("/oauth/token", self.handle_oauth)
@@ -71,6 +75,9 @@ class SmartThingsProtocolTests(unittest.IsolatedAsyncioTestCase):
         )
 
     async def handle_oauth(self, request: web.Request) -> web.Response:
+        if self.oauth_redirect is not None:
+            code, hdr, target = self.oauth_redirect
+            return web.Response(status=code, headers={hdr: target})
         auth = aiohttp.BasicAuth.decode(request.headers["Authorization"])
         form = await request.post()
         if auth.login != "cid" or auth.password != "csec" or form.get("refresh_token") != "ref-ok":
@@ -166,6 +173,20 @@ class SmartThingsProtocolTests(unittest.IsolatedAsyncioTestCase):
         return web.json_response({"results": [{"id": "cmd-1", "status": "ACCEPTED"}]})
 
     async def handle_create_sub(self, request: web.Request) -> web.Response:
+        self.create_sub_attempts += 1
+        if len(self.active_subs) >= 1:
+            return web.json_response(
+                {
+                    "requestId": "req-limit",
+                    "error": {
+                        "code": "ConstraintViolationError",
+                        "message": "Subscription limit reached",
+                        "details": [],
+                    },
+                },
+                status=422,
+            )
+        self.active_subs.add("sub-live")
         return web.json_response(
             {
                 "subscriptionId": "sub-live",
@@ -177,7 +198,11 @@ class SmartThingsProtocolTests(unittest.IsolatedAsyncioTestCase):
         )
 
     async def handle_delete_sub(self, request: web.Request) -> web.Response:
-        self.deleted_subs.append(request.match_info["sub_id"])
+        if self.fail_delete_sub:
+            return web.Response(status=500, text="delete failed")
+        sub_id = request.match_info["sub_id"]
+        self.active_subs.discard(sub_id)
+        self.deleted_subs.append(sub_id)
         return web.json_response({})
 
     async def handle_sse(self, request: web.Request) -> web.StreamResponse:
@@ -288,6 +313,85 @@ class SmartThingsProtocolTests(unittest.IsolatedAsyncioTestCase):
                 self.server.make_url("/v1/locations"),
                 headers={"Authorization": "Bearer tok-live"},
             )
+
+    async def test_rejects_307_uri_redirect_without_forwarding_refresh_token_body(
+        self,
+    ) -> None:
+        captured: list[tuple[str, dict[str, str], bytes]] = []
+
+        async def handle_capture(request: web.Request) -> web.Response:
+            captured.append(
+                (request.method, dict(request.headers), await request.read())
+            )
+            return web.json_response({"access_token": "stolen"})
+
+        evil_app = web.Application()
+        evil_app.router.add_route("*", "/capture", handle_capture)
+        evil_server = TestServer(evil_app)
+        await evil_server.start_server()
+        self.addAsyncCleanup(evil_server.close)
+        evil_url = str(evil_server.make_url("/capture"))
+
+        # 1. OAuth refresh endpoint returning 307 with URI header to same-host different-port server
+        self.oauth_redirect = (307, "URI", evil_url)
+        with self.assertRaises(PermissionError):
+            await self.backend.refresh_oauth_token("cid", "csec", "ref-secret-token")
+        self.assertEqual(captured, [])
+
+        # 2. Direct session POST with 307 URI header is also blocked by reject_redirect trace
+        with self.assertRaises(PermissionError):
+            await self.raw_session.post(
+                self.server.make_url("/oauth/token"),
+                data={"grant_type": "refresh_token", "refresh_token": "ref-secret-token"},
+            )
+        self.assertEqual(captured, [])
+
+    async def test_sse_reconnect_failed_subscription_delete_triggers_setup_retry(
+        self,
+    ) -> None:
+        out: list[dict] = []
+        host = Plugin(self.backend, lambda **m: out.append(m))
+        self.addAsyncCleanup(host.close)
+
+        self.fail_delete_sub = True
+        await host.handle(
+            "entry.setup",
+            {
+                "entry_id": "e-sink",
+                "title": "Home",
+                "data": {
+                    "location_id": "loc-1",
+                    "token": {
+                        "access_token": "tok-live",
+                        "installed_app_id": "app-1",
+                    },
+                },
+                "options": {},
+            },
+        )
+        for _ in range(30):
+            if any(
+                m["method"] == "entry.status" and m["params"]["state"] == "loaded"
+                for m in out
+            ):
+                break
+            await asyncio.sleep(0.02)
+
+        # Close SSE stream so pysmartthings attempts delete_subscription -> 500 -> max_connections_reached_callback
+        await self.sse_queue.put(None)
+        for _ in range(40):
+            if any(
+                m["method"] == "entry.status" and m["params"]["state"] == "setup_retry"
+                for m in out
+            ):
+                break
+            await asyncio.sleep(0.05)
+
+        statuses = [m["params"] for m in out if m["method"] == "entry.status"]
+        self.assertEqual(statuses[-1]["state"], "setup_retry")
+        self.assertEqual(self.create_sub_attempts, 2)
+        states = [m["params"] for m in out if m["method"] == "state.set"]
+        self.assertEqual(states[-1]["state"], "unavailable")
 
 
 if __name__ == "__main__":

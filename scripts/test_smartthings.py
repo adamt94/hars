@@ -347,6 +347,7 @@ class FakeClient:
         self.token: str | None = None
         self.refresh_token_function = None
         self.new_subscription_id_callback = None
+        self.max_connections_reached_callback = None
         self.deleted_subs: list[str] = []
         self.created_subs: list[tuple[str, str]] = []
         self.commands: list[tuple] = []
@@ -837,6 +838,581 @@ class SmartThingsPluginTests(unittest.IsolatedAsyncioTestCase):
         before = len(self.out)
         self.host.entries["entry-1"].publish_device("dev-ac")
         self.assertEqual(len(self.out), before)
+
+    async def test_ui_oauth_entry_refreshes_on_clock_expiry_restart_and_401(self) -> None:
+        clock = [1_000_000.0]
+        self.host.time_fn = lambda: clock[0]
+
+        # UI form allows empty access_token or provided access_token alongside OAuth refresh creds
+        form = await self.host.handle("flow.step", {"flow_id": "f-oauth", "step_id": "user"})
+        access_field = next(f for f in form["schema"] if f["name"] == "access_token")
+        self.assertFalse(access_field["required"])
+
+        created = await self.host.handle(
+            "flow.step",
+            {
+                "flow_id": "f-oauth",
+                "step_id": "user",
+                "input": {
+                    "access_token": "initial-access-from-ui",
+                    "refresh_token": "ref-ui-1",
+                    "client_id": "cid-ui",
+                    "client_secret": "csec-ui",
+                    "installed_app_id": "app-1",
+                },
+            },
+        )
+        self.assertEqual(created["type"], "create_entry")
+        self.assertIn("expires_at", created["data"]["token"])
+        self.assertEqual(len(self.backend.refreshes), 1)
+
+        # Start UI-created entry; token is still fresh so setup does not re-refresh
+        await self.host.handle(
+            "entry.setup",
+            {
+                "entry_id": "entry-ui",
+                "title": created["title"],
+                "data": created["data"],
+                "options": {},
+            },
+        )
+        for _ in range(10):
+            await asyncio.sleep(0)
+        self.assertEqual(len(self.backend.refreshes), 1)
+
+        # Advance simulated clock past expires_at and issue a command -> automatic refresh
+        self.backend.refresh_oauth_token = AsyncMock(
+            return_value={
+                "access_token": "rotated-access-2",
+                "refresh_token": "rotated-refresh-2",
+                "expires_in": 3600,
+            }
+        )
+        clock[0] += 90_000.0
+        await self.host.handle(
+            "entity.call",
+            {
+                "entry_id": "entry-ui",
+                "unique_id": "switch:dev-plug_main_switch_switch_switch",
+                "service": "turn_on",
+                "data": {},
+            },
+        )
+        self.backend.refresh_oauth_token.assert_awaited_once_with(
+            "cid-ui", "csec-ui", "fresh-refresh"
+        )
+        self.assertEqual(self.backend.client.token, "rotated-access-2")
+
+        # Restart entry (unload + setup with original created["data"]): persisted rotated token reloads,
+        # and advancing clock again refreshes rotated-refresh-2
+        await self.host.handle("entry.unload", {"entry_id": "entry-ui"})
+        self.backend.refresh_oauth_token = AsyncMock(
+            return_value={
+                "access_token": "rotated-access-3",
+                "refresh_token": "rotated-refresh-3",
+                "expires_in": 3600,
+            }
+        )
+        clock[0] += 4000.0
+        await self.host.handle(
+            "entry.setup",
+            {
+                "entry_id": "entry-ui",
+                "title": created["title"],
+                "data": created["data"],
+                "options": {},
+            },
+        )
+        for _ in range(10):
+            await asyncio.sleep(0)
+        self.backend.refresh_oauth_token.assert_awaited_once_with(
+            "cid-ui", "csec-ui", "rotated-refresh-2"
+        )
+
+        # Runtime 401 before clock expiry triggers single auth-failure refresh and retries command
+        SmartThingsAuthenticationFailedError = type(
+            "SmartThingsAuthenticationFailedError", (Exception,), {}
+        )
+        orig_exec = self.backend.client.execute_device_command
+        failed_once = False
+
+        async def flaky_exec(did, cap, cmd, comp, **kwargs):
+            nonlocal failed_once
+            if not failed_once:
+                failed_once = True
+                raise SmartThingsAuthenticationFailedError("token revoked early")
+            await orig_exec(did, cap, cmd, comp, **kwargs)
+
+        self.backend.client.execute_device_command = flaky_exec
+        self.backend.refresh_oauth_token = AsyncMock(
+            return_value={
+                "access_token": "rotated-access-4",
+                "refresh_token": "rotated-refresh-4",
+                "expires_in": 3600,
+            }
+        )
+        await self.host.handle(
+            "entity.call",
+            {
+                "entry_id": "entry-ui",
+                "unique_id": "switch:dev-plug_main_switch_switch_switch",
+                "service": "turn_off",
+                "data": {},
+            },
+        )
+        self.backend.refresh_oauth_token.assert_awaited_once_with(
+            "cid-ui", "csec-ui", "rotated-refresh-3"
+        )
+        self.assertEqual(
+            self.backend.client.commands[-1],
+            ("dev-plug", "switch", "off", "main", None),
+        )
+
+    async def test_climate_temperature_units_ecobee_and_us_customary(self) -> None:
+        v_eco = VECTORS["ecobee_thermostat"]
+        eco_id = "028469cb-6e89-4f14-8d9a-bfbca5e0fbfc"
+        self.backend.devices[eco_id] = dev(
+            eco_id,
+            "Main Floor",
+            "Thermostat",
+            eco_s := {
+                "main": {
+                    "relativeHumidityMeasurement": {"humidity": st(32, "%")},
+                    "thermostatOperatingState": {
+                        "thermostatOperatingState": st("heating")
+                    },
+                    "temperatureMeasurement": {"temperature": st(71, "F")},
+                    "thermostatHeatingSetpoint": {"heatingSetpoint": st(71, "F")},
+                    "thermostatFanMode": {
+                        "thermostatFanMode": st("auto"),
+                        "supportedThermostatFanModes": st(["on", "auto"]),
+                    },
+                    "thermostatMode": {
+                        "thermostatMode": st("heat"),
+                        "supportedThermostatModes": st(
+                            ["off", "cool", "auxheatonly", "auto"]
+                        ),
+                    },
+                    "thermostatCoolingSetpoint": {"coolingSetpoint": st(73, "F")},
+                }
+            },
+        )
+        self.backend.statuses[eco_id] = eco_s
+
+        # 1. Metric home (.storage/core.config unit_system_v2 = metric): 71°F -> 21.7°C
+        cfg_dir = Path(self.tmpdir.name) / ".storage"
+        cfg_dir.mkdir(parents=True, exist_ok=True)
+        (cfg_dir / "core.config").write_text(
+            json.dumps({"data": {"unit_system_v2": "metric"}})
+        )
+        await self.start_entry()
+        cl_st = self.find_state(f"climate:{v_eco['unique_id']}")
+        self.assertEqual(cl_st["state"], v_eco["hvac_mode"])
+        self.assertEqual(
+            cl_st["attributes"]["current_temperature"],
+            v_eco["metric_current_temperature"],
+        )
+        self.assertEqual(
+            cl_st["attributes"]["temperature"], v_eco["metric_target_temperature"]
+        )
+        temp_s = self.find_state(f"sensor:{v_eco['temp_sensor_uid']}")
+        self.assertEqual(temp_s["state"], v_eco["temp_sensor_metric_state"])
+        self.assertEqual(
+            self.find_upsert(f"sensor:{v_eco['temp_sensor_uid']}")["unit_of_measurement"],
+            "°C",
+        )
+
+        # Metric commands convert °C -> °F for Fahrenheit Ecobee
+        cmds = self.backend.client.commands
+        await self.call(f"climate:{v_eco['unique_id']}", "set_temperature", temperature=21.5)
+        self.assertEqual(
+            cmds[-1],
+            (
+                eco_id,
+                "thermostatHeatingSetpoint",
+                "setHeatingSetpoint",
+                "main",
+                v_eco["cmd_21_5c_in_f"],
+            ),
+        )
+        await self.call(
+            f"climate:{v_eco['unique_id']}",
+            "set_temperature",
+            hvac_mode="heat_cool",
+            target_temp_low=15,
+            target_temp_high=23,
+        )
+        self.assertEqual(
+            cmds[-3:],
+            [
+                (eco_id, "thermostatMode", "setThermostatMode", "main", "auto"),
+                (
+                    eco_id,
+                    "thermostatHeatingSetpoint",
+                    "setHeatingSetpoint",
+                    "main",
+                    v_eco["cmd_15c_in_f"],
+                ),
+                (
+                    eco_id,
+                    "thermostatCoolingSetpoint",
+                    "setCoolingSetpoint",
+                    "main",
+                    v_eco["cmd_23c_in_f"],
+                ),
+            ],
+        )
+
+        # 2. US customary home (.storage/core.config unit_system_v2 = us_customary):
+        #    Ecobee stays 71°F; Celsius AC (24.5°C) publishes 76°F and converts 72°F -> 22.222°C
+        await self.host.handle("entry.unload", {"entry_id": "entry-1"})
+        self.out.clear()
+        (cfg_dir / "core.config").write_text(
+            json.dumps({"data": {"unit_system_v2": "us_customary"}})
+        )
+        await self.start_entry()
+        self.assertEqual(
+            self.find_state(f"climate:{v_eco['unique_id']}")["attributes"][
+                "current_temperature"
+            ],
+            v_eco["us_current_temperature"],
+        )
+        self.assertEqual(
+            self.find_state("climate:dev-ac_main")["attributes"]["current_temperature"],
+            76,
+        )
+        await self.call("climate:dev-ac_main", "set_temperature", temperature=72)
+        self.assertEqual(
+            cmds[-1],
+            ("dev-ac", "thermostatCoolingSetpoint", "setCoolingSetpoint", "main", 22.222),
+        )
+
+    async def test_catalog_parity_and_extended_entities(self) -> None:
+        cov = VECTORS["catalog_coverage"]
+        self.assertEqual(
+            sorted(f"{s.cap}:{s.attr}:{s.key}" for s in plugin.SENSOR_SPECS),
+            cov["sensor_specs"],
+        )
+        self.assertEqual(
+            sorted(f"{b[0]}:{b[1]}" for b in plugin.BINARY_SPECS),
+            cov["binary_sensor_specs"],
+        )
+        self.assertEqual(
+            sorted(f"{s[0]}:{s[4]}" for s in plugin.SELECT_SPECS),
+            cov["select_specs"],
+        )
+
+        self.backend.devices["dev-oven"] = dev(
+            "dev-oven",
+            "Kitchen Range",
+            "Oven",
+            ov_s := {
+                "main": {
+                    "temperatureMeasurement": {"temperature": st(180, "C")},
+                    "ovenMode": {"ovenMode": st("ConvectionBake")},
+                    "ovenSetpoint": {"ovenSetpoint": st(200)},
+                    "ovenOperatingState": {
+                        "machineState": st("running"),
+                        "ovenJobState": st("fastPreheat"),
+                        "completionTime": st("2025-02-08T21:13:36Z"),
+                    },
+                    "custom.cooktopOperatingState": {
+                        "cooktopOperatingState": st("run"),
+                        "supportedCooktopOperatingState": st(["ready", "run"]),
+                    },
+                    "custom.waterFilter": {
+                        "waterFilterUsage": st(42, "%"),
+                        "waterFilterStatus": st("normal"),
+                    },
+                    "airQualitySensor": {"airQuality": st(18)},
+                    "fineDustHealthConcern": {
+                        "fineDustHealthConcern": st("slightlyUnhealthy")
+                    },
+                    "threeAxis": {"threeAxis": st([12, -34, 980], "mG")},
+                    "samsungce.waterConsumptionReport": {
+                        "waterConsumption": st({"cumulativeAmount": 12500})
+                    },
+                    "samsungce.soundDetectionSensitivity": {
+                        "level": st("medium"),
+                        "supportedLevels": st(["low", "medium", "high"]),
+                    },
+                    "samsungce.robotCleanerSystemSoundMode": {
+                        "soundMode": st("beep"),
+                        "supportedSoundModes": st(["voice", "beep", "mute"]),
+                    },
+                    "samsungce.stickCleanerStatus": {"operatingState": st("ready")},
+                    "samsungce.stickCleanerDustbinStatus": {
+                        "operatingState": st("done"),
+                        "lastEmptiedTime": st("2025-02-08T20:00:00Z"),
+                    },
+                },
+                "cavity-01": {
+                    "temperatureMeasurement": {"temperature": st(90, "C")},
+                    "ovenMode": {"ovenMode": st("Broil")},
+                    "ovenSetpoint": {"ovenSetpoint": st(0)},
+                    "custom.ovenCavityStatus": {"ovenCavityStatus": st("on")},
+                },
+                "burner-01": {
+                    "samsungce.cooktopHeatingPower": {
+                        "manualLevel": st(7),
+                        "heatingMode": st("quickPreheat"),
+                        "supportedHeatingModes": st(
+                            ["off", "manual", "quickPreheat", "simmer"]
+                        ),
+                    }
+                },
+                "station": {
+                    "samsungce.robotCleanerDustBag": {
+                        "status": st("full"),
+                        "supportedStatus": st(["normal", "full"]),
+                    },
+                    "samsungce.cleanStationStickStatus": {"status": st("attached")},
+                    "samsungce.stickCleanerDustBag": {
+                        "status": st("normal"),
+                        "usage": st(14),
+                    },
+                },
+                "button1": {
+                    "button": {
+                        "button": st(None),
+                        "supportedButtonValues": st(None),
+                    }
+                },
+            },
+        )
+        self.backend.statuses["dev-oven"] = ov_s
+
+        await self.start_entry()
+        ext = VECTORS["extended_entities"]
+        self.assertEqual(
+            self.find_state(f"sensor:{ext['air_quality_uid']}")["state"],
+            str(ext["air_quality_value"]),
+        )
+        self.assertEqual(
+            self.find_state(f"sensor:{ext['oven_setpoint_main_uid']}")["state"],
+            str(ext["oven_setpoint_main_value"]),
+        )
+        self.assertEqual(
+            self.find_upsert(f"sensor:{ext['oven_setpoint_main_uid']}")[
+                "unit_of_measurement"
+            ],
+            ext["oven_setpoint_main_unit"],
+        )
+        self.assertEqual(
+            self.find_state(f"sensor:{ext['oven_setpoint_cavity_uid']}")["state"],
+            "unknown",
+        )
+        self.assertEqual(
+            self.find_state(f"sensor:{ext['water_filter_usage_uid']}")["state"],
+            str(ext["water_filter_usage_value"]),
+        )
+        bm_st = self.find_state(f"sensor:{ext['burner_mode_uid']}")
+        self.assertEqual(bm_st["state"], ext["burner_mode_value"])
+        self.assertEqual(bm_st["attributes"]["options"], ext["burner_mode_options"])
+        self.assertNotIn(
+            "unit_of_measurement",
+            self.find_upsert(f"sensor:{ext['three_axis_x_uid']}"),
+        )
+        self.assertEqual(
+            self.find_state(f"binary_sensor:{ext['dust_bag_bs_uid']}")["state"],
+            "on",
+        )
+        self.assertEqual(
+            self.find_state(f"select:{ext['sound_mode_select_uid']}")["state"],
+            ext["sound_mode_select_current"],
+        )
+        self.assertEqual(
+            self.find_upsert("event:dev-oven_button1_button")["event_types"],
+            plugin.DEFAULT_BUTTON_EVENTS,
+        )
+
+    async def test_climate_toggle_turn_on_modes_and_combined_ac_set_temperature(
+        self,
+    ) -> None:
+        self.backend.devices["dev-cool-only"] = dev(
+            "dev-cool-only",
+            "Cool Only Stat",
+            "Thermostat",
+            co_s := {
+                "main": {
+                    "thermostatMode": {
+                        "thermostatMode": st("off"),
+                        "supportedThermostatModes": st(["off", "cool"]),
+                    },
+                    "temperatureMeasurement": {"temperature": st(23.0, "C")},
+                    "thermostatHeatingSetpoint": {"heatingSetpoint": st(18.0, "C")},
+                    "thermostatCoolingSetpoint": {"coolingSetpoint": st(22.0, "C")},
+                }
+            },
+        )
+        self.backend.statuses["dev-cool-only"] = co_s
+        self.backend.statuses["dev-ac"]["main"]["switch"]["switch"] = st("off")
+
+        await self.start_entry()
+        cmds = self.backend.client.commands
+
+        # Combined AC set_temperature + hvac_mode must not deadlock
+        await asyncio.wait_for(
+            self.call(
+                "climate:dev-ac_main",
+                "set_temperature",
+                temperature=21,
+                hvac_mode="cool",
+            ),
+            timeout=1.0,
+        )
+        self.assertEqual(
+            cmds[-3:],
+            [
+                ("dev-ac", "switch", "on", "main", None),
+                ("dev-ac", "airConditionerMode", "setAirConditionerMode", "main", "cool"),
+                ("dev-ac", "thermostatCoolingSetpoint", "setCoolingSetpoint", "main", 21.0),
+            ],
+        )
+        # Subsequent command runs immediately without stalling
+        await asyncio.wait_for(
+            self.call("climate:dev-ac_main", "toggle"),
+            timeout=1.0,
+        )
+        self.assertEqual(cmds[-1], ("dev-ac", "switch", "on", "main", None))
+
+        # Heat/cool thermostat toggle: heat_cool -> off, then off -> heat_cool ("auto")
+        await self.call("climate:dev-therm_main", "toggle")
+        self.assertEqual(
+            cmds[-1], ("dev-therm", "thermostatMode", "setThermostatMode", "main", "off")
+        )
+        self.backend.on_event(
+            NS(
+                device_id="dev-therm",
+                component_id="main",
+                capability="thermostatMode",
+                attribute="thermostatMode",
+                value="off",
+                data=None,
+            )
+        )
+        await self.call("climate:dev-therm_main", "toggle")
+        self.assertEqual(
+            cmds[-1], ("dev-therm", "thermostatMode", "setThermostatMode", "main", "auto")
+        )
+
+        # Cooling-only thermostat turn_on / toggle from off picks "cool" (not hardcoded "heat")
+        await self.call("climate:dev-cool-only_main", "toggle")
+        self.assertEqual(
+            cmds[-1],
+            ("dev-cool-only", "thermostatMode", "setThermostatMode", "main", "cool"),
+        )
+
+    async def test_concurrent_single_use_refresh_and_unload_cancels_inflight_calls(
+        self,
+    ) -> None:
+        clock = [1_000.0]
+        self.host.time_fn = lambda: clock[0]
+        valid_refresh = ["ref-rot-1"]
+        refresh_calls = 0
+
+        async def rotating_refresh(cid: str, csec: str, rtok: str) -> dict:
+            nonlocal refresh_calls
+            refresh_calls += 1
+            await asyncio.sleep(0.01)
+            if rtok != valid_refresh[0]:
+                raise plugin.SmartThingsAuthError("single-use refresh token reused")
+            valid_refresh[0] = f"ref-rot-{refresh_calls + 1}"
+            return {
+                "access_token": f"tok-rot-{refresh_calls}",
+                "refresh_token": valid_refresh[0],
+                "expires_in": 3600,
+            }
+
+        self.backend.refresh_oauth_token = rotating_refresh
+        await self.start_entry(
+            client_id="cid",
+            client_secret="csec",
+            token={
+                "access_token": "tok-initial",
+                "refresh_token": "ref-rot-1",
+                "expires_at": 5000.0,
+                "installed_app_id": "app-1",
+            },
+        )
+        # Start a second entry so the plugin stays active when entry-1 unloads
+        await self.host.handle(
+            "entry.setup",
+            {
+                "entry_id": "entry-2",
+                "title": "Second",
+                "data": {
+                    "location_id": "loc-home",
+                    "token": {"access_token": "pat-2"},
+                },
+                "options": {},
+            },
+        )
+        for _ in range(10):
+            await asyncio.sleep(0)
+
+        # Expire entry-1's token and fire concurrent SSE refresh + two service calls
+        clock[0] = 6000.0
+        await asyncio.gather(
+            self.backend.client.refresh_token_function(),
+            self.call("switch:dev-plug_main_switch_switch_switch", "turn_on"),
+            self.call("scene:scene-evening", "turn_on"),
+        )
+        self.assertEqual(refresh_calls, 1)
+
+        # Suspend multi-command thermostat set_temperature during command 1, then unload entry-1
+        first_started = asyncio.Event()
+        release_first = asyncio.Event()
+        executed: list[tuple] = []
+
+        async def blocking_exec(did, cap, cmd, comp, **kwargs):
+            executed.append((did, cap, cmd))
+            if did == "dev-therm" and cmd == "setHeatingSetpoint":
+                first_started.set()
+                await release_first.wait()
+
+        self.backend.client.execute_device_command = blocking_exec
+        inflight = asyncio.create_task(
+            self.call(
+                "climate:dev-therm_main",
+                "set_temperature",
+                target_temp_low=18.0,
+                target_temp_high=24.0,
+            )
+        )
+        await first_started.wait()
+        await self.host.handle("entry.unload", {"entry_id": "entry-1"})
+        release_first.set()
+        with self.assertRaises(asyncio.CancelledError):
+            await inflight
+        self.assertEqual(executed, [("dev-therm", "thermostatHeatingSetpoint", "setHeatingSetpoint")])
+
+        # Entry 2 remains active and functional
+        await self.host.handle(
+            "entity.call",
+            {
+                "entry_id": "entry-2",
+                "unique_id": "switch:dev-plug_main_switch_switch_switch",
+                "service": "turn_off",
+                "data": {},
+            },
+        )
+        self.assertEqual(executed[-1], ("dev-plug", "switch", "off"))
+
+    async def test_max_connections_callback_schedules_setup_retry(self) -> None:
+        await self.start_entry()
+        self.assertIsNotNone(self.backend.client.max_connections_reached_callback)
+        self.backend.client.max_connections_reached_callback()
+        for _ in range(10):
+            await asyncio.sleep(0)
+        statuses = [
+            m["params"] for m in self.out if m["method"] == "entry.status"
+        ]
+        self.assertEqual(statuses[-1]["state"], "setup_retry")
+        self.assertEqual(
+            self.find_state("switch:dev-plug_main_switch_switch_switch")["state"],
+            "unavailable",
+        )
 
 
 if __name__ == "__main__":

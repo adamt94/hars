@@ -42,11 +42,12 @@ under `$HARS_CONFIG/plugins/.data/smartthings/entries/`.
 
 Open **Settings → Devices & services → Add integration → SmartThings**:
 
-- **SSE push (SmartApp / OAuth2):** supply `access_token` and
-  `installed_app_id` (plus optional `refresh_token`, `client_id` and
-  `client_secret` for automatic token rotation). The plugin creates a
-  real-time SSE subscription for the selected SmartThings location and
-  deletes it cleanly on unload or shutdown.
+- **SSE push (SmartApp / OAuth2):** supply `installed_app_id` with either an
+  `access_token` or OAuth2 refresh credentials (`refresh_token`, `client_id`
+  and `client_secret`; supplying refresh credentials validates and rotates
+  tokens automatically). The plugin creates a real-time SSE subscription for
+  the selected SmartThings location and deletes it cleanly on unload or
+  shutdown.
 - **Personal Access Token (PAT):** supply a token from
   `https://account.smartthings.com/tokens` without `installed_app_id`. The
   plugin refreshes device status and health every 60 seconds (`poll_interval`
@@ -62,9 +63,11 @@ Supported entity domains: `climate` (air conditioners, thermostats and
 `select`, `number`, `button`, `fan` (fans and smart range hoods), `cover`,
 `lock`, `vacuum`, `media_player`, `scene`, `event`, `sensor` and
 `binary_sensor`. Platforms not yet in `PluginEntityStore` (`time`, `update`,
-`valve`, `water_heater`) remain outside this plugin's scope. Cross-host HTTP
-redirects are rejected so SmartThings bearer tokens are never forwarded to
-another origin.
+`valve`, `water_heater`) remain outside this plugin's scope. Climate and
+temperature sensor entities convert between device units and the home's
+configured unit system (`.storage/core.config`), and cross-origin HTTP
+redirects (including `URI` headers and 307/308 POST redirects) are rejected so
+SmartThings credentials are never forwarded to another origin.
 
 Run the offline parity tests with `python3 -m unittest scripts/test_smartthings.py`
 and the loopback `pysmartthings` transport tests with

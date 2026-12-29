@@ -9,8 +9,10 @@ SSE real-time subscriptions (or PAT polling when `installed_app_id` is absent),
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
+from datetime import datetime, timezone
 import hashlib
 import json
 import math
@@ -21,7 +23,6 @@ import sys
 import tempfile
 import time
 from typing import Any
-from urllib.parse import urlsplit
 
 TOKEN_URL = "https://auth-global.api.smartthings.com/oauth/token"
 API_HOST = "api.smartthings.com"
@@ -312,6 +313,102 @@ OVEN_JOB_STATE_MAP = {
     "stone_heating": "stone_heating",
     "timeHoldPreheat": "time_hold_preheat",
 }
+COOKTOP_HEATING_MODES = {
+    "off": "off",
+    "manual": "manual",
+    "boost": "boost",
+    "keepWarm": "keep_warm",
+    "quickPreheat": "quick_preheat",
+    "defrost": "defrost",
+    "melt": "melt",
+    "simmer": "simmer",
+}
+MEDIA_PLAYBACK_SENSOR_MAP = {"fast forwarding": "fast_forwarding"}
+ROBOT_CLEANER_TURBO_SENSOR_MAP = {"extraSilence": "extra_silence"}
+ROBOT_CLEANER_MOVEMENT_MAP = {"powerOff": "off", "washingMop": "washing_mop"}
+OVEN_MODE_MAP = {
+    "Conventional": "conventional",
+    "Bake": "bake",
+    "BottomHeat": "bottom_heat",
+    "ConvectionBake": "convection_bake",
+    "ConvectionRoast": "convection_roast",
+    "Broil": "broil",
+    "ConvectionBroil": "convection_broil",
+    "SteamCook": "steam_cook",
+    "SteamBake": "steam_bake",
+    "SteamRoast": "steam_roast",
+    "SteamBottomHeatplusConvection": "steam_bottom_heat_plus_convection",
+    "Microwave": "microwave",
+    "MWplusGrill": "microwave_plus_grill",
+    "MWplusConvection": "microwave_plus_convection",
+    "MWplusHotBlast": "microwave_plus_hot_blast",
+    "MWplusHotBlast2": "microwave_plus_hot_blast_2",
+    "SlimMiddle": "slim_middle",
+    "SlimStrong": "slim_strong",
+    "SlowCook": "slow_cook",
+    "Proof": "proof",
+    "Dehydrate": "dehydrate",
+    "Others": "others",
+    "StrongSteam": "strong_steam",
+    "Descale": "descale",
+    "Rinse": "rinse",
+}
+HEALTH_CONCERN_MAP = {
+    "good": "good",
+    "moderate": "moderate",
+    "slightlyUnhealthy": "slightly_unhealthy",
+    "unhealthy": "unhealthy",
+    "veryUnhealthy": "very_unhealthy",
+    "hazardous": "hazardous",
+}
+STICK_CLEANER_STATUS_OPTIONS = [
+    "ready",
+    "using_vacuum",
+    "emptying_dustbin",
+    "uv_cleaning",
+    "uv_paused",
+]
+WASHER_OPTIONS = ["pause", "run", "stop"]
+DEFAULT_BUTTON_EVENTS = [
+    "double",
+    "down",
+    "down_2x",
+    "down_3x",
+    "down_4x",
+    "down_5x",
+    "down_6x",
+    "down_hold",
+    "held",
+    "pushed",
+    "pushed_2x",
+    "pushed_3x",
+    "pushed_4x",
+    "pushed_5x",
+    "pushed_6x",
+    "swipe_down",
+    "swipe_left",
+    "swipe_right",
+    "swipe_up",
+    "up",
+    "up_2x",
+    "up_3x",
+    "up_4x",
+    "up_5x",
+    "up_6x",
+    "up_hold",
+]
+SENSOR_UNITS: dict[str, str | None] = {
+    "C": "°C",
+    "F": "°F",
+    "Celsius": "°C",
+    "Fahrenheit": "°F",
+    "ccf": "CCF",
+    "lux": "lx",
+    "mG": None,
+    "μg/m^3": "µg/m³",
+    "µg/m^3": "µg/m³",
+    "kPa": "kPa",
+}
 
 # Switch specs: (capability, attr, name, on_key, on_cmd, off_cmd, cmd_mode_off_key, category, components)
 COMMAND_SWITCHES = (
@@ -571,6 +668,20 @@ SELECT_SPECS = (
         "config",
     ),
     (
+        "samsungce.soundDetectionSensitivity",
+        "Sound detection sensitivity",
+        False,
+        "supportedLevels",
+        "level",
+        "setLevel",
+        None,
+        None,
+        None,
+        None,
+        False,
+        "config",
+    ),
+    (
         "custom.washerSpinLevel",
         "Spin level",
         False,
@@ -655,6 +766,20 @@ SELECT_SPECS = (
         "config",
     ),
     (
+        "samsungce.robotCleanerSystemSoundMode",
+        "Sound mode",
+        False,
+        "supportedSoundModes",
+        "soundMode",
+        "setSoundMode",
+        SOUND_MODE_TO_HA,
+        None,
+        None,
+        None,
+        False,
+        "config",
+    ),
+    (
         "samsungce.robotCleanerCleaningType",
         "Cleaning type",
         False,
@@ -714,7 +839,7 @@ DISHWASHER_BUTTON_SPECS = (
 )
 
 BINARY_SPECS = (
-    ("accelerationSensor", "acceleration", "Acceleration", "moving", "active", None, None, None),
+    ("accelerationSensor", "acceleration", "Acceleration", "moving", "active", None, None, None, None, None),
     (
         "contactSensor",
         "contact",
@@ -724,6 +849,8 @@ BINARY_SPECS = (
         None,
         None,
         {"freezer": "Freezer door", "cooler": "Fridge door", "cvroom": "CoolSelect+ door"},
+        lambda comp, status: not ("freezer" in status and "cooler" in status) if comp == MAIN else True,
+        None,
     ),
     (
         "custom.dryerWrinklePrevent",
@@ -734,12 +861,26 @@ BINARY_SPECS = (
         "diagnostic",
         None,
         None,
+        None,
+        None,
     ),
-    ("custom.waterFilter", "waterFilterStatus", "Filter status", "problem", "replace", None, None, None),
-    ("filterStatus", "filterStatus", "Filter status", "problem", "replace", None, None, None),
-    ("samsungce.kidsLock", "lockState", "Child lock", None, "locked", None, None, None),
-    ("motionSensor", "motion", None, "motion", "active", None, None, None),
-    ("presenceSensor", "presence", None, "presence", "present", None, None, None),
+    ("custom.waterFilter", "waterFilterStatus", "Filter status", "problem", "replace", None, None, None, None, None),
+    (
+        "samsungce.steamClosetKeepFreshMode",
+        "operatingState",
+        "Keep fresh mode active",
+        None,
+        "running",
+        "diagnostic",
+        None,
+        None,
+        None,
+        None,
+    ),
+    ("filterStatus", "filterStatus", "Filter status", "problem", "replace", None, None, None, None, None),
+    ("samsungce.kidsLock", "lockState", "Child lock", None, "locked", None, None, None, None, None),
+    ("motionSensor", "motion", None, "motion", "active", None, None, None, None, None),
+    ("presenceSensor", "presence", None, "presence", "present", None, None, None, None, None),
     (
         "remoteControlStatus",
         "remoteControlEnabled",
@@ -749,13 +890,63 @@ BINARY_SPECS = (
         None,
         None,
         {"sub": "Upper washer remote control"},
+        None,
+        None,
     ),
-    ("soundSensor", "sound", None, "sound", "detected", None, None, None),
-    ("switch", "switch", None, "power", "on", None, INVALID_SWITCH_CATEGORIES, None),
-    ("tamperAlert", "tamper", None, "tamper", "detected", "diagnostic", None, None),
-    ("waterSensor", "water", None, "moisture", "wet", None, None, None),
-    ("samsungce.doorState", "doorState", "Door", "opening", "open", None, None, None),
-    ("gasDetector", "gas", None, "gas", "detected", None, None, None),
+    ("soundSensor", "sound", None, "sound", "detected", None, None, None, None, None),
+    ("switch", "switch", None, "power", "on", None, INVALID_SWITCH_CATEGORIES, None, None, None),
+    ("tamperAlert", "tamper", None, "tamper", "detected", "diagnostic", None, None, None, None),
+    ("waterSensor", "water", None, "moisture", "wet", None, None, None, None, None),
+    ("samsungce.doorState", "doorState", "Door", "opening", "open", None, None, None, None, None),
+    ("gasDetector", "gas", None, "gas", "detected", None, None, None, None, None),
+    (
+        "custom.ovenCavityStatus",
+        "ovenCavityStatus",
+        None,
+        None,
+        "on",
+        None,
+        None,
+        {"cavity-01": "Second cavity status"},
+        None,
+        None,
+    ),
+    (
+        "samsungce.robotCleanerDustBag",
+        "status",
+        None,
+        None,
+        "full",
+        None,
+        None,
+        {"station": "Dust bag full"},
+        lambda comp, _: comp == "station",
+        "supportedStatus",
+    ),
+    (
+        "custom.cooktopOperatingState",
+        "cooktopOperatingState",
+        "Operating state",
+        None,
+        "run",
+        None,
+        None,
+        None,
+        None,
+        "supportedCooktopOperatingState",
+    ),
+    (
+        "samsungce.cleanStationStickStatus",
+        "status",
+        None,
+        None,
+        "attached",
+        None,
+        None,
+        {"station": "Stick cleaner in station"},
+        lambda comp, _: comp == "station",
+        None,
+    ),
     (
         "samsungce.microfiberFilterStatus",
         "status",
@@ -765,6 +956,20 @@ BINARY_SPECS = (
         "diagnostic",
         None,
         None,
+        None,
+        None,
+    ),
+    (
+        "samsungce.stickCleanerDustBag",
+        "status",
+        None,
+        "problem",
+        "full",
+        None,
+        None,
+        {"station": "Dust bag full"},
+        lambda comp, _: comp == "station",
+        None,
     ),
     (
         "samsungce.stickCleanerStickStatus",
@@ -773,6 +978,8 @@ BINARY_SPECS = (
         "battery_charging",
         "charging",
         "diagnostic",
+        None,
+        None,
         None,
         None,
     ),
@@ -794,10 +1001,537 @@ def send(**msg: Any) -> None:
 
 
 async def reject_redirect(session: Any, context: Any, params: Any) -> None:
-    target = params.response.headers.get("Location", "")
-    host = urlsplit(target).hostname
-    if host and host != params.url.host:
-        raise PermissionError("Refusing cross-host redirect with SmartThings credentials")
+    from yarl import URL
+
+    headers = params.response.headers
+    raw_target = headers.get("Location")
+    if raw_target is None:
+        raw_target = headers.get("URI")
+    if not raw_target:
+        raise PermissionError("Refusing redirect without target header")
+    orig = URL(str(params.url))
+    resolved = orig.join(URL(raw_target))
+    if (resolved.scheme, resolved.host, resolved.port) != (
+        orig.scheme,
+        orig.host,
+        orig.port,
+    ):
+        raise PermissionError(
+            "Refusing cross-origin redirect with SmartThings credentials"
+        )
+
+
+def normalize_temp_unit(unit: str | None) -> str:
+    if unit in ("F", "°F", "Fahrenheit", "us_customary"):
+        return "F"
+    return "C"
+
+
+def temp_symbol(unit: str) -> str:
+    return "°F" if normalize_temp_unit(unit) == "F" else "°C"
+
+
+def convert_temp(value: float, from_unit: str, to_unit: str) -> float:
+    fu = normalize_temp_unit(from_unit)
+    tu = normalize_temp_unit(to_unit)
+    if fu == tu:
+        return value
+    if fu == "F":
+        return (value - 32.0) / 1.8
+    return value * 1.8 + 32.0
+
+
+def display_climate_temp(
+    value: Any, native_unit: str, home_unit: str
+) -> int | float | None:
+    if value is None or isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    fu = normalize_temp_unit(native_unit)
+    tu = normalize_temp_unit(home_unit)
+    temp: int | float = (
+        convert_temp(float(value), fu, tu) if fu != tu else value
+    )
+    return round(temp) if tu == "F" else round(temp, 1)
+
+
+def command_climate_temp(
+    value: int | float,
+    home_unit: str,
+    native_unit: str,
+    *,
+    round_digits: int | None = 3,
+) -> float:
+    fu = normalize_temp_unit(home_unit)
+    tu = normalize_temp_unit(native_unit)
+    raw = float(value) if fu == tu else convert_temp(float(value), fu, tu)
+    return round(raw, round_digits) if round_digits is not None else raw
+
+
+def parse_ha_timestamp(value: Any) -> str | None:
+    if not value or not isinstance(value, str):
+        return None
+    try:
+        dt = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc).isoformat(timespec="seconds")
+
+
+@dataclass(frozen=True)
+class SensorSpec:
+    cap: str
+    attr: str
+    key: str
+    label: str | None = None
+    device_class: str | None = None
+    state_class: str | None = None
+    unit: str | None = None
+    entity_category: str | None = None
+    value_fn: Callable[[Any], Any] | None = None
+    options: list[str] | None = None
+    options_attr: str | None = None
+    options_map: dict[str, str] | None = None
+    ignore_caps: tuple[tuple[str, ...], ...] | None = None
+    component_fn: Callable[[str], bool] | None = None
+    component_labels: dict[str, str] | None = None
+    label_fn: Callable[[str], str] | None = None
+    exists_fn: Callable[[Any], bool] | None = None
+    deprecated_fn: Callable[[dict[str, Any]], bool] | None = None
+    use_temp_unit: bool = False
+    extra_attrs_fn: Callable[[Any], dict[str, Any]] | None = None
+    presentation_fn: Callable[[str, Any], Any] | None = None
+
+
+def _pcr_has(field: str) -> Callable[[Any], bool]:
+    return lambda slot: isinstance(getattr(slot, "value", None), dict) and field in slot.value
+
+
+def _pcr_power_attrs(val: Any) -> dict[str, Any]:
+    if not isinstance(val, dict):
+        return {}
+    return {
+        f"power_consumption_{k}": val[k]
+        for k in ("start", "end")
+        if val.get(k) is not None
+    }
+
+
+SENSOR_SPECS: tuple[SensorSpec, ...] = (
+    SensorSpec("activityLightingMode", "lightingMode", "lightingMode", "Activity lighting mode", entity_category="diagnostic"),
+    SensorSpec(
+        "airConditionerMode",
+        "airConditionerMode",
+        "airConditionerMode",
+        "Air conditioner mode",
+        entity_category="diagnostic",
+        ignore_caps=(("temperatureMeasurement", "thermostatCoolingSetpoint"),),
+    ),
+    SensorSpec("airQualitySensor", "airQuality", "airQuality", "Air quality", state_class="measurement", unit="CAQI"),
+    SensorSpec("alarm", "alarm", "alarm", "Alarm", device_class="enum", options=["both", "strobe", "siren", "off"]),
+    SensorSpec("atmosphericPressureMeasurement", "atmosphericPressure", "atmosphericPressure", None, device_class="atmospheric_pressure", state_class="measurement"),
+    SensorSpec(
+        "audioVolume",
+        "volume",
+        "volume",
+        "Volume",
+        unit="%",
+        deprecated_fn=lambda main_st: "audioMute" in main_st,
+    ),
+    SensorSpec("battery", "battery", "battery", None, device_class="battery", unit="%", entity_category="diagnostic"),
+    SensorSpec("bodyMassIndexMeasurement", "bmiMeasurement", "bmiMeasurement", "Body mass index", state_class="measurement", unit="kg/m²"),
+    SensorSpec("bodyWeightMeasurement", "bodyWeightMeasurement", "bodyWeightMeasurement", "Body weight", device_class="weight", state_class="measurement", unit="kg"),
+    SensorSpec("carbonDioxideMeasurement", "carbonDioxide", "carbonDioxide", None, device_class="carbon_dioxide", state_class="measurement", unit="ppm"),
+    SensorSpec("carbonMonoxideDetector", "carbonMonoxide", "carbonMonoxide", "Carbon monoxide detector", device_class="enum", options=["detected", "clear", "tested"]),
+    SensorSpec("carbonMonoxideMeasurement", "carbonMonoxideLevel", "carbonMonoxideLevel", None, device_class="carbon_monoxide", state_class="measurement", unit="ppm"),
+    SensorSpec(
+        "samsungce.cooktopHeatingPower",
+        "manualLevel",
+        "manualLevel",
+        component_fn=lambda c: c.startswith("burner-0"),
+        label_fn=lambda c: f"Burner {c.split('-0')[-1]} level",
+    ),
+    SensorSpec(
+        "samsungce.cooktopHeatingPower",
+        "heatingMode",
+        "heatingMode",
+        device_class="enum",
+        options_attr="supportedHeatingModes",
+        options_map=COOKTOP_HEATING_MODES,
+        component_fn=lambda c: c.startswith("burner-0"),
+        label_fn=lambda c: f"Burner {c.split('-0')[-1]} heating mode",
+    ),
+    SensorSpec(
+        "custom.cooktopOperatingState",
+        "cooktopOperatingState",
+        "cooktopOperatingState",
+        "Operating state",
+        device_class="enum",
+        options_attr="supportedCooktopOperatingState",
+    ),
+    SensorSpec("custom.waterFilter", "waterFilterUsage", "waterFilterUsage", "Water filter usage", state_class="measurement", unit="%"),
+    SensorSpec("dishwasherOperatingState", "machineState", "machineState", "Machine state", device_class="enum", options=WASHER_OPTIONS),
+    SensorSpec(
+        "dishwasherOperatingState",
+        "dishwasherJobState",
+        "dishwasherJobState",
+        "Job state",
+        device_class="enum",
+        options=["air_wash", "cooling", "drying", "finish", "pre_drain", "pre_wash", "rinse", "spin", "wash", "wrinkle_prevent"],
+        value_fn=lambda v: JOB_STATE_MAP.get(v, v),
+    ),
+    SensorSpec("dishwasherOperatingState", "completionTime", "completionTime", "Completion time", device_class="timestamp", value_fn=parse_ha_timestamp),
+    SensorSpec("dryerMode", "dryerMode", "dryerMode", "Dryer mode", entity_category="diagnostic"),
+    SensorSpec("dryerOperatingState", "machineState", "machineState", "Machine state", device_class="enum", options=WASHER_OPTIONS),
+    SensorSpec(
+        "dryerOperatingState",
+        "dryerJobState",
+        "dryerJobState",
+        "Job state",
+        device_class="enum",
+        options=[
+            "cooling",
+            "delay_wash",
+            "drying",
+            "finished",
+            "none",
+            "refreshing",
+            "weight_sensing",
+            "wrinkle_prevent",
+            "dehumidifying",
+            "ai_drying",
+            "sanitizing",
+            "internal_care",
+            "freeze_protection",
+            "continuous_dehumidifying",
+            "thawing_frozen_inside",
+        ],
+        value_fn=lambda v: JOB_STATE_MAP.get(v, v),
+    ),
+    SensorSpec("dryerOperatingState", "completionTime", "completionTime", "Completion time", device_class="timestamp", value_fn=parse_ha_timestamp),
+    SensorSpec("dustHealthConcern", "dustHealthConcern", "dustHealthConcern", "PM10 health concern", device_class="enum", options=list(HEALTH_CONCERN_MAP.values()), value_fn=HEALTH_CONCERN_MAP.get),
+    SensorSpec("dustSensor", "dustLevel", "dustLevel", None, device_class="pm10", state_class="measurement", unit="µg/m³"),
+    SensorSpec("dustSensor", "fineDustLevel", "fineDustLevel", None, device_class="pm25", state_class="measurement", unit="µg/m³"),
+    SensorSpec("samsungce.ehsDiverterValve", "position", "position", "Valve position", device_class="enum", options=["room", "tank"]),
+    SensorSpec("energyMeter", "energy", "energy", None, device_class="energy", state_class="total_increasing", unit="kWh"),
+    SensorSpec("equivalentCarbonDioxideMeasurement", "equivalentCarbonDioxideMeasurement", "equivalentCarbonDioxideMeasurement", "Equivalent carbon dioxide", device_class="carbon_dioxide", state_class="measurement", unit="ppm"),
+    SensorSpec("fineDustHealthConcern", "fineDustHealthConcern", "fineDustHealthConcern", "PM2.5 health concern", device_class="enum", options=list(HEALTH_CONCERN_MAP.values()), value_fn=HEALTH_CONCERN_MAP.get),
+    SensorSpec("fineDustSensor", "fineDustLevel", "fineDustLevel", None, device_class="pm25", state_class="measurement", unit="µg/m³"),
+    SensorSpec("formaldehydeMeasurement", "formaldehydeLevel", "formaldehydeLevel", "Formaldehyde", state_class="measurement", unit="ppm"),
+    SensorSpec("gasMeter", "gasMeter", "gasMeter", "Gas meter", device_class="energy", state_class="total", unit="kWh"),
+    SensorSpec("gasMeter", "gasMeterCalorific", "gasMeterCalorific", "Gas meter calorific"),
+    SensorSpec("gasMeter", "gasMeterTime", "gasMeterTime", "Gas meter time", device_class="timestamp", value_fn=parse_ha_timestamp),
+    SensorSpec("gasMeter", "gasMeterVolume", "gasMeterVolume", None, device_class="gas", state_class="total", unit="m³"),
+    SensorSpec("illuminanceMeasurement", "illuminance", "illuminance", None, device_class="illuminance", state_class="measurement", unit="lx"),
+    SensorSpec("infraredLevel", "infraredLevel", "infraredLevel", "Infrared level", state_class="measurement", unit="%"),
+    SensorSpec(
+        "mediaInputSource",
+        "inputSource",
+        "inputSource",
+        "Media input source",
+        device_class="enum",
+        options_attr="supportedInputSources",
+        value_fn=lambda v: v.lower() if isinstance(v, str) and v else None,
+        deprecated_fn=lambda _: True,
+    ),
+    SensorSpec("mediaPlaybackRepeat", "playbackRepeatMode", "playbackRepeatMode", "Media playback repeat", deprecated_fn=lambda _: True),
+    SensorSpec("mediaPlaybackShuffle", "playbackShuffle", "playbackShuffle", "Media playback shuffle", deprecated_fn=lambda _: True),
+    SensorSpec(
+        "mediaPlayback",
+        "playbackStatus",
+        "playbackStatus",
+        "Media playback status",
+        device_class="enum",
+        options=["paused", "playing", "stopped", "fast_forwarding", "rewinding", "buffering"],
+        value_fn=lambda v: MEDIA_PLAYBACK_SENSOR_MAP.get(v, v),
+        deprecated_fn=lambda _: True,
+    ),
+    SensorSpec("odorSensor", "odorLevel", "odorLevel", "Odor sensor"),
+    SensorSpec(
+        "ovenMode",
+        "ovenMode",
+        "ovenMode",
+        "Oven mode",
+        device_class="enum",
+        entity_category="diagnostic",
+        options=[*OVEN_MODE_MAP.values(), "heating", "grill", "defrosting", "warming"],
+        value_fn=lambda v: OVEN_MODE_MAP.get(v, v),
+        component_fn=lambda c: c == "cavity-01",
+        component_labels={"cavity-01": "Second cavity oven mode"},
+    ),
+    SensorSpec(
+        "ovenOperatingState",
+        "machineState",
+        "machineState",
+        "Machine state",
+        device_class="enum",
+        options=["ready", "running", "paused"],
+        component_fn=lambda c: c == "cavity-01",
+        component_labels={"cavity-01": "Second cavity machine state"},
+    ),
+    SensorSpec(
+        "ovenOperatingState",
+        "ovenJobState",
+        "ovenJobState",
+        "Job state",
+        device_class="enum",
+        options=[
+            "cleaning",
+            "cooking",
+            "cooling",
+            "draining",
+            "preheat",
+            "ready",
+            "rinsing",
+            "finished",
+            "scheduled_start",
+            "warming",
+            "defrosting",
+            "sensing",
+            "searing",
+            "fast_preheat",
+            "scheduled_end",
+            "stone_heating",
+            "time_hold_preheat",
+        ],
+        value_fn=lambda v: OVEN_JOB_STATE_MAP.get(v, v),
+        component_fn=lambda c: c == "cavity-01",
+        component_labels={"cavity-01": "Second cavity job state"},
+    ),
+    SensorSpec(
+        "ovenOperatingState",
+        "completionTime",
+        "completionTime",
+        "Completion time",
+        device_class="timestamp",
+        value_fn=parse_ha_timestamp,
+        component_fn=lambda c: c == "cavity-01",
+        component_labels={"cavity-01": "Second cavity completion time"},
+    ),
+    SensorSpec(
+        "ovenSetpoint",
+        "ovenSetpoint",
+        "ovenSetpoint",
+        "Setpoint",
+        device_class="temperature",
+        use_temp_unit=True,
+        value_fn=lambda v: None if v in (-17, 0, 1) else v,
+        component_fn=lambda c: c == "cavity-01",
+        component_labels={"cavity-01": "Second cavity setpoint"},
+    ),
+    SensorSpec(
+        "powerConsumptionReport",
+        "powerConsumption",
+        "energy_meter",
+        None,
+        device_class="energy",
+        state_class="total_increasing",
+        unit="kWh",
+        value_fn=lambda v: v["energy"] / 1000 if isinstance(v, dict) and "energy" in v else None,
+        exists_fn=_pcr_has("energy"),
+    ),
+    SensorSpec(
+        "powerConsumptionReport",
+        "powerConsumption",
+        "power_meter",
+        None,
+        device_class="power",
+        state_class="measurement",
+        unit="W",
+        value_fn=lambda v: v["power"] if isinstance(v, dict) and "power" in v else None,
+        exists_fn=_pcr_has("power"),
+        extra_attrs_fn=_pcr_power_attrs,
+        presentation_fn=lambda pres, v: v * 1000 if "EHS" in pres and isinstance(v, (int, float)) else v,
+    ),
+    SensorSpec(
+        "powerConsumptionReport",
+        "powerConsumption",
+        "deltaEnergy_meter",
+        "Energy difference",
+        device_class="energy",
+        state_class="total",
+        unit="kWh",
+        value_fn=lambda v: v["deltaEnergy"] / 1000 if isinstance(v, dict) and "deltaEnergy" in v else None,
+        exists_fn=_pcr_has("deltaEnergy"),
+    ),
+    SensorSpec(
+        "powerConsumptionReport",
+        "powerConsumption",
+        "powerEnergy_meter",
+        "Power energy",
+        device_class="energy",
+        state_class="total",
+        unit="kWh",
+        value_fn=lambda v: v["powerEnergy"] / 1000 if isinstance(v, dict) and "powerEnergy" in v else None,
+        exists_fn=_pcr_has("powerEnergy"),
+    ),
+    SensorSpec(
+        "powerConsumptionReport",
+        "powerConsumption",
+        "energySaved_meter",
+        "Energy saved",
+        device_class="energy",
+        state_class="total_increasing",
+        unit="kWh",
+        value_fn=lambda v: v["energySaved"] / 1000 if isinstance(v, dict) and "energySaved" in v else None,
+        exists_fn=_pcr_has("energySaved"),
+    ),
+    SensorSpec("powerMeter", "power", "power", None, device_class="power", state_class="measurement", unit="W"),
+    SensorSpec("powerSource", "powerSource", "powerSource", "Power source", entity_category="diagnostic"),
+    SensorSpec("refrigerationSetpoint", "refrigerationSetpoint", "refrigerationSetpoint", "Setpoint", device_class="temperature"),
+    SensorSpec("relativeBrightness", "brightnessIntensity", "brightnessIntensity", "Brightness intensity", state_class="measurement"),
+    SensorSpec("relativeHumidityMeasurement", "humidity", "humidity", None, device_class="humidity", state_class="measurement", unit="%"),
+    SensorSpec(
+        "robotCleanerCleaningMode",
+        "robotCleanerCleaningMode",
+        "robotCleanerCleaningMode",
+        "Cleaning mode",
+        device_class="enum",
+        entity_category="diagnostic",
+        options=["auto", "part", "repeat", "manual", "stop", "map"],
+    ),
+    SensorSpec(
+        "robotCleanerMovement",
+        "robotCleanerMovement",
+        "robotCleanerMovement",
+        "Movement",
+        device_class="enum",
+        options=["homing", "idle", "charging", "alarm", "off", "reserve", "point", "after", "cleaning", "pause", "washing_mop"],
+        value_fn=lambda v: ROBOT_CLEANER_MOVEMENT_MAP.get(v, v),
+    ),
+    SensorSpec(
+        "robotCleanerTurboMode",
+        "robotCleanerTurboMode",
+        "robotCleanerTurboMode",
+        "Turbo mode",
+        device_class="enum",
+        entity_category="diagnostic",
+        options=["on", "off", "silence", "extra_silence"],
+        value_fn=lambda v: ROBOT_CLEANER_TURBO_SENSOR_MAP.get(v, v),
+    ),
+    SensorSpec("signalStrength", "lqi", "lqi", "Link quality", state_class="measurement", entity_category="diagnostic"),
+    SensorSpec("signalStrength", "rssi", "rssi", None, device_class="signal_strength", state_class="measurement", entity_category="diagnostic"),
+    SensorSpec("smokeDetector", "smoke", "smoke", "Smoke detector", device_class="enum", options=["detected", "clear", "tested"]),
+    SensorSpec(
+        "temperatureMeasurement",
+        "temperature",
+        "temperature",
+        None,
+        device_class="temperature",
+        state_class="measurement",
+        deprecated_fn=lambda main_st: "custom.outingMode" in main_st,
+        component_fn=lambda c: c in {"freezer", "cooler", "onedoor", "cavity-01"},
+        component_labels={
+            "freezer": "Freezer temperature",
+            "cooler": "Fridge temperature",
+            "cavity-01": "Second cavity temperature",
+        },
+    ),
+    SensorSpec(
+        "thermostatCoolingSetpoint",
+        "coolingSetpoint",
+        "coolingSetpoint",
+        "Cooling setpoint",
+        device_class="temperature",
+        ignore_caps=(
+            ("airConditionerFanMode", "temperatureMeasurement", "airConditionerMode"),
+            THERMOSTAT_CAPS,
+        ),
+        deprecated_fn=lambda main_st: "custom.outingMode" in main_st,
+    ),
+    SensorSpec("thermostatFanMode", "thermostatFanMode", "thermostatFanMode", "Fan mode", entity_category="diagnostic", ignore_caps=(THERMOSTAT_CAPS,)),
+    SensorSpec("thermostatHeatingSetpoint", "heatingSetpoint", "heatingSetpoint", "Heating setpoint", device_class="temperature", entity_category="diagnostic", ignore_caps=(THERMOSTAT_CAPS,)),
+    SensorSpec("thermostatMode", "thermostatMode", "thermostatMode", "Mode", entity_category="diagnostic", ignore_caps=(THERMOSTAT_CAPS,)),
+    SensorSpec("thermostatOperatingState", "thermostatOperatingState", "thermostatOperatingState", "Operating state", ignore_caps=(THERMOSTAT_CAPS,)),
+    SensorSpec("thermostatSetpoint", "thermostatSetpoint", "thermostatSetpoint", "Setpoint", device_class="temperature", entity_category="diagnostic"),
+    SensorSpec("threeAxis", "threeAxis", "x_coordinate", "X coordinate", value_fn=lambda v: v[0] if isinstance(v, (list, tuple)) and len(v) > 0 else None),
+    SensorSpec("threeAxis", "threeAxis", "y_coordinate", "Y coordinate", value_fn=lambda v: v[1] if isinstance(v, (list, tuple)) and len(v) > 1 else None),
+    SensorSpec("threeAxis", "threeAxis", "z_coordinate", "Z coordinate", value_fn=lambda v: v[2] if isinstance(v, (list, tuple)) and len(v) > 2 else None),
+    SensorSpec("tvChannel", "tvChannel", "tvChannel", "TV channel"),
+    SensorSpec("tvChannel", "tvChannelName", "tvChannelName", "TV channel name"),
+    SensorSpec("tvocMeasurement", "tvocLevel", "tvocLevel", None, device_class="volatile_organic_compounds_parts", state_class="measurement", unit="ppm"),
+    SensorSpec("ultravioletIndex", "ultravioletIndex", "ultravioletIndex", "UV index", state_class="measurement"),
+    SensorSpec("veryFineDustHealthConcern", "veryFineDustHealthConcern", "veryFineDustHealthConcern", "PM1 health concern", device_class="enum", options=list(HEALTH_CONCERN_MAP.values()), value_fn=HEALTH_CONCERN_MAP.get),
+    SensorSpec("veryFineDustSensor", "veryFineDustLevel", "veryFineDustLevel", None, device_class="pm1", state_class="measurement", unit="µg/m³"),
+    SensorSpec("voltageMeasurement", "voltage", "voltage", None, device_class="voltage", state_class="measurement"),
+    SensorSpec("washerMode", "washerMode", "washerMode", "Washer mode", entity_category="diagnostic"),
+    SensorSpec(
+        "washerOperatingState",
+        "machineState",
+        "machineState",
+        "Machine state",
+        device_class="enum",
+        options=WASHER_OPTIONS,
+        component_fn=lambda c: c == "sub",
+        component_labels={"sub": "Upper washer machine state"},
+    ),
+    SensorSpec(
+        "washerOperatingState",
+        "washerJobState",
+        "washerJobState",
+        "Job state",
+        device_class="enum",
+        options=[
+            "air_wash",
+            "ai_rinse",
+            "ai_spin",
+            "ai_wash",
+            "cooling",
+            "delay_wash",
+            "drying",
+            "finish",
+            "none",
+            "pre_wash",
+            "rinse",
+            "spin",
+            "wash",
+            "weight_sensing",
+            "wrinkle_prevent",
+            "freeze_protection",
+        ],
+        value_fn=lambda v: JOB_STATE_MAP.get(v, v),
+        component_fn=lambda c: c == "sub",
+        component_labels={"sub": "Upper washer job state"},
+    ),
+    SensorSpec(
+        "washerOperatingState",
+        "completionTime",
+        "completionTime",
+        "Completion time",
+        device_class="timestamp",
+        value_fn=parse_ha_timestamp,
+        component_fn=lambda c: c == "sub",
+        component_labels={"sub": "Upper washer completion time"},
+    ),
+    SensorSpec(
+        "samsungce.waterConsumptionReport",
+        "waterConsumption",
+        "waterConsumption",
+        "Water consumption",
+        device_class="water",
+        state_class="total_increasing",
+        unit="L",
+        value_fn=lambda v: v["cumulativeAmount"] / 1000 if isinstance(v, dict) and "cumulativeAmount" in v else None,
+    ),
+    SensorSpec("samsungce.hoodFilter", "hoodFilterUsage", "hoodFilterUsage", "Filter usage", state_class="measurement", unit="%", entity_category="diagnostic"),
+    SensorSpec("samsungce.microfiberFilterOperatingState", "microfiberFilterJobState", "microfiberFilterJobState", "Job state", device_class="enum", options_attr="supportedJobStates"),
+    SensorSpec("samsungce.microfiberFilterOperatingState", "operatingState", "operatingState", "Operating state", device_class="enum", options_attr="supportedOperatingStates"),
+    SensorSpec(
+        "samsungce.stickCleanerDustBag",
+        "usage",
+        "usage",
+        "Dust bag cycles",
+        state_class="total_increasing",
+        entity_category="diagnostic",
+        component_fn=lambda c: c == "station",
+    ),
+    SensorSpec("samsungce.stickCleanerStatus", "operatingState", "operatingState", None, device_class="enum", options=STICK_CLEANER_STATUS_OPTIONS),
+    SensorSpec("samsungce.stickCleanerDustbinStatus", "lastEmptiedTime", "lastEmptiedTime", "Last emptied", device_class="timestamp", entity_category="diagnostic", value_fn=parse_ha_timestamp),
+    SensorSpec("mirrorhappy40050.copperWaterMeter", "energyUsageDay", "energyUsageDay", "Water usage today", device_class="water", state_class="total_increasing", unit="gal"),
+    SensorSpec("mirrorhappy40050.copperWaterMeter", "energyUsageMonth", "energyUsageMonth", "Water usage this month", device_class="water", state_class="total_increasing", unit="gal"),
+    SensorSpec("mirrorhappy40050.copperWaterMeter", "powerCurrent", "powerCurrent", "Current water usage", device_class="volume_flow_rate", state_class="measurement", unit="gal/min"),
+)
 
 
 def convert_scale(
@@ -929,10 +1663,29 @@ def val_of(status: dict[str, Any], comp: str, cap: str, attr: str) -> Any:
     return st.value if st is not None else None
 
 
-def unit_of(status: dict[str, Any], comp: str, cap: str, attr: str) -> str | None:
+def raw_unit_of(status: dict[str, Any], comp: str, cap: str, attr: str) -> str | None:
     st = status.get(comp, {}).get(cap, {}).get(attr)
-    u = getattr(st, "unit", None) if st is not None else None
+    return getattr(st, "unit", None) if st is not None else None
+
+
+def unit_of(status: dict[str, Any], comp: str, cap: str, attr: str) -> str | None:
+    u = raw_unit_of(status, comp, cap, attr)
     return UNIT_MAP.get(u, u) if u else None
+
+
+def sensor_unit_of(
+    status: dict[str, Any], comp: str, cap: str, attr: str, default_unit: str | None
+) -> str | None:
+    u = raw_unit_of(status, comp, cap, attr)
+    if u:
+        return SENSOR_UNITS[u] if u in SENSOR_UNITS else u
+    return default_unit
+
+
+def dev_climate_unit(status: dict[str, Any], comp: str = MAIN) -> str:
+    return normalize_temp_unit(
+        raw_unit_of(status, comp, "temperatureMeasurement", "temperature")
+    )
 
 
 def data_of(status: dict[str, Any], comp: str, cap: str, attr: str) -> Any:
@@ -955,11 +1708,14 @@ def build_device_entities(
     status: dict[str, dict[str, dict[str, Any]]],
     online: bool,
     light_modes: dict[tuple[str, str], str] | None = None,
+    home_temp_unit: str = "C",
 ) -> tuple[list[dict[str, Any]], list[tuple[dict[str, Any], dict[str, Any], BoundEntity]]]:
     """Return `(extra_subdevices, [(upsert_params, state_params, binding), ...])`."""
     did = dev.device_id
     cat = main_category(dev)
     main = status.get(MAIN, {})
+    home_tu = normalize_temp_unit(home_temp_unit)
+    home_tsym = temp_symbol(home_tu)
     subdevices: list[dict[str, Any]] = []
     out: list[tuple[dict[str, Any], dict[str, Any], BoundEntity]] = []
 
@@ -1223,12 +1979,17 @@ def build_device_entities(
                 val_of(status, MAIN, "airConditionerMode", "airConditionerMode")
             )
         )
+        ac_nu = dev_climate_unit(status, MAIN)
         cattrs: dict[str, Any] = {
-            "current_temperature": val_of(
-                status, MAIN, "temperatureMeasurement", "temperature"
+            "current_temperature": display_climate_temp(
+                val_of(status, MAIN, "temperatureMeasurement", "temperature"),
+                ac_nu,
+                home_tu,
             ),
-            "temperature": val_of(
-                status, MAIN, "thermostatCoolingSetpoint", "coolingSetpoint"
+            "temperature": display_climate_temp(
+                val_of(status, MAIN, "thermostatCoolingSetpoint", "coolingSetpoint"),
+                ac_nu,
+                home_tu,
             ),
             "fan_mode": val_of(status, MAIN, "airConditionerFanMode", "fanMode"),
         }
@@ -1285,28 +2046,39 @@ def build_device_entities(
         has_fan = "thermostatFanMode" in main
         feats = 1 | 2 | 128 | 256 | (8 if has_fan else 0)
         hmode = MODE_TO_HVAC.get(val_of(status, MAIN, "thermostatMode", "thermostatMode"))
+        th_nu = dev_climate_unit(status, MAIN)
         tattrs: dict[str, Any] = {
-            "current_temperature": val_of(
-                status, MAIN, "temperatureMeasurement", "temperature"
+            "current_temperature": display_climate_temp(
+                val_of(status, MAIN, "temperatureMeasurement", "temperature"),
+                th_nu,
+                home_tu,
             ),
             "current_humidity": val_of(
                 status, MAIN, "relativeHumidityMeasurement", "humidity"
             ),
         }
         if hmode == "cool":
-            tattrs["temperature"] = val_of(
-                status, MAIN, "thermostatCoolingSetpoint", "coolingSetpoint"
+            tattrs["temperature"] = display_climate_temp(
+                val_of(status, MAIN, "thermostatCoolingSetpoint", "coolingSetpoint"),
+                th_nu,
+                home_tu,
             )
         elif hmode == "heat":
-            tattrs["temperature"] = val_of(
-                status, MAIN, "thermostatHeatingSetpoint", "heatingSetpoint"
+            tattrs["temperature"] = display_climate_temp(
+                val_of(status, MAIN, "thermostatHeatingSetpoint", "heatingSetpoint"),
+                th_nu,
+                home_tu,
             )
         elif hmode == "heat_cool":
-            tattrs["target_temp_low"] = val_of(
-                status, MAIN, "thermostatHeatingSetpoint", "heatingSetpoint"
+            tattrs["target_temp_low"] = display_climate_temp(
+                val_of(status, MAIN, "thermostatHeatingSetpoint", "heatingSetpoint"),
+                th_nu,
+                home_tu,
             )
-            tattrs["target_temp_high"] = val_of(
-                status, MAIN, "thermostatCoolingSetpoint", "coolingSetpoint"
+            tattrs["target_temp_high"] = display_climate_temp(
+                val_of(status, MAIN, "thermostatCoolingSetpoint", "coolingSetpoint"),
+                th_nu,
+                home_tu,
             )
         if "thermostatOperatingState" in main:
             tattrs["hvac_action"] = OP_STATE_TO_ACTION.get(
@@ -1364,6 +2136,25 @@ def build_device_entities(
             max_sp = val_of(
                 status, comp, "custom.thermostatSetpointControl", "maximumSetpoint"
             )
+            hp_nu = dev_climate_unit(status, comp)
+            conv_min = (
+                None
+                if min_sp in (None, -1000)
+                else (
+                    min_sp
+                    if hp_nu == home_tu
+                    else round(convert_temp(float(min_sp), hp_nu, home_tu), 3)
+                )
+            )
+            conv_max = (
+                None
+                if max_sp in (None, -1000)
+                else (
+                    max_sp
+                    if hp_nu == home_tu
+                    else round(convert_temp(float(max_sp), hp_nu, home_tu), 3)
+                )
+            )
             add(
                 "climate",
                 f"{did}_{comp}",
@@ -1373,14 +2164,20 @@ def build_device_entities(
                 name=None,
                 supported_features=feats,
                 hvac_modes=hvac_modes,
-                min_temp=None if min_sp in (None, -1000) else min_sp,
-                max_temp=None if max_sp in (None, -1000) else max_sp,
+                min_temp=conv_min,
+                max_temp=conv_max,
                 attrs={
-                    "current_temperature": val_of(
-                        status, comp, "temperatureMeasurement", "temperature"
+                    "current_temperature": display_climate_temp(
+                        val_of(status, comp, "temperatureMeasurement", "temperature"),
+                        hp_nu,
+                        home_tu,
                     ),
-                    "temperature": val_of(
-                        status, comp, "thermostatCoolingSetpoint", "coolingSetpoint"
+                    "temperature": display_climate_temp(
+                        val_of(
+                            status, comp, "thermostatCoolingSetpoint", "coolingSetpoint"
+                        ),
+                        hp_nu,
+                        home_tu,
                     ),
                 },
                 kind="heat_pump",
@@ -1879,9 +2676,10 @@ def build_device_entities(
     # --- Event (Buttons) ---
     for comp, caps in status.items():
         if "button" in caps:
+            raw_bvals = val_of(status, comp, "button", "supportedButtonValues")
             etypes = [
                 t
-                for t in (val_of(status, comp, "button", "supportedButtonValues") or [])
+                for t in (raw_bvals or DEFAULT_BUTTON_EVENTS)
                 if t not in ("unknown", "unavailable")
             ]
             if etypes:
@@ -1900,21 +2698,31 @@ def build_device_entities(
                 )
 
     # --- Binary Sensors ---
-    for cap, attr, label, dclass, on_key, ecat, req_cats, comp_names in BINARY_SPECS:
+    for (
+        cap,
+        attr,
+        label,
+        dclass,
+        on_key,
+        ecat,
+        req_cats,
+        comp_names,
+        exists_fn,
+        sup_states_attr,
+    ) in BINARY_SPECS:
         for comp in status:
             if cap not in status[comp]:
                 continue
             if comp != MAIN and (not comp_names or comp not in comp_names):
                 continue
-            if (
-                cap == "contactSensor"
-                and comp == MAIN
-                and "freezer" in status
-                and "cooler" in status
-            ):
+            if exists_fn is not None and not exists_fn(comp, status):
                 continue
             if req_cats is not None and cat not in req_cats:
                 continue
+            if sup_states_attr is not None:
+                sup_opts = val_of(status, comp, cap, sup_states_attr)
+                if not (isinstance(sup_opts, list) and len(sup_opts) == 2):
+                    continue
             bs_dc = (
                 CONTACT_CATEGORY_CLASS.get(cat, dclass)
                 if cap == "contactSensor"
@@ -1936,98 +2744,82 @@ def build_device_entities(
             )
 
     # --- Sensors ---
-    has_thermostat = all(c in main for c in THERMOSTAT_CAPS)
-    for comp, caps in status.items():
-        if "temperatureMeasurement" in caps and comp in (MAIN, "cooler", "freezer"):
-            if not (comp == MAIN and has_thermostat):
-                t_name = {
-                    "cooler": "Fridge temperature",
-                    "freezer": "Freezer temperature",
-                }.get(comp)
-                add(
-                    "sensor",
-                    f"{did}_{comp}_temperatureMeasurement_temperature_temperature",
-                    val_of(status, comp, "temperatureMeasurement", "temperature"),
-                    comp=comp,
-                    name=t_name,
-                    device_class="temperature",
-                    unit_of_measurement=unit_of(
-                        status, comp, "temperatureMeasurement", "temperature"
-                    )
-                    or "°C",
-                    attrs={"state_class": "measurement"},
-                )
-        if comp != MAIN:
-            continue
-        for cap, attr, key, label, dclass, sclass, def_unit, mapper in (
-            ("relativeHumidityMeasurement", "humidity", "humidity", None, "humidity", "measurement", "%", None),
-            ("battery", "battery", "battery", None, "battery", None, "%", None),
-            ("powerMeter", "power", "power", None, "power", "measurement", "W", None),
-            ("energyMeter", "energy", "energy", None, "energy", "total_increasing", "kWh", None),
-            ("illuminanceMeasurement", "illuminance", "illuminance", None, "illuminance", "measurement", "lx", None),
-            ("voltageMeasurement", "voltage", "voltage", None, "voltage", "measurement", "V", None),
-            ("carbonDioxideMeasurement", "carbonDioxide", "carbonDioxide", None, "carbon_dioxide", "measurement", "ppm", None),
-            ("dustSensor", "dustLevel", "dustLevel", "PM10", "pm10", "measurement", "µg/m³", None),
-            ("dustSensor", "fineDustLevel", "fineDustLevel", "PM2.5", "pm25", "measurement", "µg/m³", None),
-            ("veryFineDustSensor", "veryFineDustLevel", "veryFineDustLevel", "PM1.0", "pm1", "measurement", "µg/m³", None),
-            ("washerOperatingState", "machineState", "machineState", "Machine state", "enum", None, None, None),
-            ("washerOperatingState", "washerJobState", "washerJobState", "Job state", "enum", None, None, JOB_STATE_MAP),
-            ("washerOperatingState", "completionTime", "completionTime", "Completion time", "timestamp", None, None, None),
-            ("dryerOperatingState", "machineState", "machineState", "Machine state", "enum", None, None, None),
-            ("dryerOperatingState", "dryerJobState", "dryerJobState", "Job state", "enum", None, None, JOB_STATE_MAP),
-            ("dryerOperatingState", "completionTime", "completionTime", "Completion time", "timestamp", None, None, None),
-            ("dishwasherOperatingState", "machineState", "machineState", "Machine state", "enum", None, None, None),
-            ("dishwasherOperatingState", "dishwasherJobState", "dishwasherJobState", "Job state", "enum", None, None, JOB_STATE_MAP),
-            ("dishwasherOperatingState", "completionTime", "completionTime", "Completion time", "timestamp", None, None, None),
-            ("ovenOperatingState", "machineState", "machineState", "Machine state", "enum", None, None, None),
-            ("ovenOperatingState", "ovenJobState", "ovenJobState", "Job state", "enum", None, None, OVEN_JOB_STATE_MAP),
-            ("ovenOperatingState", "completionTime", "completionTime", "Completion time", "timestamp", None, None, None),
-        ):
-            if cap not in caps or attr not in caps[cap]:
+    pres_id = getattr(dev, "presentation_id", None) or ""
+    for spec in SENSOR_SPECS:
+        for comp, caps in status.items():
+            if spec.cap not in caps or spec.attr not in caps[spec.cap]:
                 continue
-            raw_v = val_of(status, MAIN, cap, attr)
-            if mapper is not None:
-                raw_v = mapper.get(raw_v, raw_v)
-            sattrs = {"state_class": sclass} if sclass else {}
+            if spec.ignore_caps and any(
+                all(ic in main for ic in cap_group) for cap_group in spec.ignore_caps
+            ):
+                continue
+            if spec.exists_fn is not None and not (
+                comp == MAIN and spec.exists_fn(main[spec.cap][spec.attr])
+            ):
+                continue
+            if not (
+                comp == MAIN
+                or (spec.component_fn is not None and spec.component_fn(comp))
+            ):
+                continue
+            if spec.deprecated_fn is not None and spec.deprecated_fn(main):
+                continue
+            raw_v = val_of(status, comp, spec.cap, spec.attr)
+            if spec.options_map is not None:
+                val = spec.options_map.get(raw_v)
+            elif spec.value_fn is not None:
+                val = spec.value_fn(raw_v)
+            else:
+                val = raw_v
+            if spec.presentation_fn is not None:
+                val = spec.presentation_fn(pres_id, val)
+            unit_cap = "temperatureMeasurement" if spec.use_temp_unit else spec.cap
+            unit_attr = "temperature" if spec.use_temp_unit else spec.attr
+            resolved_unit = sensor_unit_of(
+                status, comp, unit_cap, unit_attr, spec.unit
+            )
+            if spec.device_class == "temperature" and resolved_unit in ("°C", "°F"):
+                if (
+                    val is not None
+                    and not isinstance(val, bool)
+                    and isinstance(val, (int, float))
+                    and resolved_unit != home_tsym
+                ):
+                    val = f"{convert_temp(float(val), resolved_unit, home_tu):.15g}"
+                resolved_unit = home_tsym
+            s_label = spec.label
+            if spec.label_fn is not None:
+                s_label = spec.label_fn(comp)
+            elif spec.component_labels and comp != MAIN:
+                s_label = spec.component_labels.get(comp, s_label)
+            sattrs: dict[str, Any] = {}
+            if spec.state_class:
+                sattrs["state_class"] = spec.state_class
+            if spec.options_attr is not None:
+                raw_opts = val_of(status, comp, spec.cap, spec.options_attr)
+                if raw_opts is None:
+                    sattrs["options"] = []
+                elif spec.options_map is not None:
+                    sattrs["options"] = [
+                        spec.options_map[o] for o in raw_opts if o in spec.options_map
+                    ]
+                else:
+                    sattrs["options"] = [str(o).lower() for o in raw_opts]
+            elif spec.options is not None:
+                sattrs["options"] = list(spec.options)
+            if spec.extra_attrs_fn is not None:
+                sattrs.update(spec.extra_attrs_fn(raw_v))
             add(
                 "sensor",
-                f"{did}_{MAIN}_{cap}_{attr}_{key}",
-                raw_v,
-                name=label,
-                device_class=dclass,
-                unit_of_measurement=unit_of(status, MAIN, cap, attr) or def_unit,
+                f"{did}_{comp}_{spec.cap}_{spec.attr}_{spec.key}",
+                val,
+                comp=comp,
+                name=s_label,
+                device_class=spec.device_class,
+                unit_of_measurement=resolved_unit,
+                entity_category=spec.entity_category,
                 attrs=sattrs,
             )
-        if "powerConsumptionReport" in caps:
-            pcr = val_of(status, MAIN, "powerConsumptionReport", "powerConsumption")
-            if isinstance(pcr, dict):
-                pres = getattr(dev, "presentation_id", None) or ""
-                for json_key, key, label, dclass, sclass, unit, div in (
-                    ("energy", "energy_meter", None, "energy", "total_increasing", "kWh", 1000),
-                    ("power", "power_meter", None, "power", "measurement", "W", 1),
-                    ("deltaEnergy", "deltaEnergy_meter", "Energy difference", "energy", "total", "kWh", 1000),
-                    ("powerEnergy", "powerEnergy_meter", "Power energy", "energy", "total", "kWh", 1000),
-                    ("energySaved", "energySaved_meter", "Energy saved", "energy", "total_increasing", "kWh", 1000),
-                ):
-                    if json_key not in pcr:
-                        continue
-                    v = pcr[json_key] / div if div != 1 else pcr[json_key]
-                    if key == "power_meter" and "EHS" in pres and isinstance(v, (int, float)):
-                        v = v * 1000
-                    sattrs_pcr: dict[str, Any] = {"state_class": sclass}
-                    if key == "power_meter":
-                        for pk in ("start", "end"):
-                            if pcr.get(pk) is not None:
-                                sattrs_pcr[f"power_consumption_{pk}"] = pcr[pk]
-                    add(
-                        "sensor",
-                        f"{did}_{MAIN}_powerConsumptionReport_powerConsumption_{key}",
-                        v,
-                        name=label,
-                        device_class=dclass,
-                        unit_of_measurement=unit,
-                        attrs=sattrs_pcr,
-                    )
 
     return subdevices, out
 
@@ -2119,8 +2911,17 @@ class AccountRuntime:
         self.options = dict(params.get("options") or {})
         self.closed = False
         self.lock = asyncio.Lock()
+        self.token_lock = asyncio.Lock()
         self.client: Any = None
+        self.access_token: str = ""
+        self.refresh_token: str | None = None
+        self.expires_at: float | None = None
+        self.client_id: str | None = None
+        self.client_secret: str | None = None
+        self.location_id: str | None = None
+        self.seed_refresh: str | None = None
         self.subscription_id: str | None = None
+        self.home_temp_unit: str = self.plugin.home_temp_unit(self.options)
         self.rooms: dict[str, str] = {}
         self.devices: dict[str, Any] = {}
         self.status: dict[str, dict[str, dict[str, Any]]] = {}
@@ -2131,6 +2932,7 @@ class AccountRuntime:
         self.last_devices: dict[str, dict[str, Any]] = {}
         self.last_upserts: dict[str, dict[str, Any]] = {}
         self.last_states: dict[str, tuple[str, dict[str, Any]]] = {}
+        self.call_tasks: set[asyncio.Task[Any]] = set()
         self.bg_task: asyncio.Task[Any] | None = None
         self.task = asyncio.create_task(self.run())
 
@@ -2153,11 +2955,12 @@ class AccountRuntime:
     ) -> None:
         wid = binding.wire_id
         self.bindings[wid] = binding
-        if self.last_upserts.get(wid) != upsert:
+        upsert_changed = self.last_upserts.get(wid) != upsert
+        if upsert_changed:
             self.last_upserts[wid] = upsert
             self.emit("entity.upsert", **upsert)
         sig = (state_msg["state"], state_msg["attributes"])
-        if self.last_states.get(wid) != sig:
+        if upsert_changed or self.last_states.get(wid) != sig:
             self.last_states[wid] = sig
             self.emit("state.set", **state_msg)
 
@@ -2167,7 +2970,11 @@ class AccountRuntime:
         if not dev or not st or MAIN not in st:
             return
         subs, entities = build_device_entities(
-            dev, st, self.online.get(device_id, True), self.light_modes
+            dev,
+            st,
+            self.online.get(device_id, True),
+            self.light_modes,
+            self.home_temp_unit,
         )
         for sub in subs:
             self.emit_device(**sub)
@@ -2218,6 +3025,71 @@ class AccountRuntime:
         self.online[device_id] = False
         self.publish_device(device_id)
 
+    def _persist_tokens(self) -> None:
+        self.plugin.store.save(
+            self.entry_id,
+            self.location_id,
+            self.seed_refresh,
+            {
+                "access_token": self.access_token,
+                "refresh_token": self.refresh_token,
+                "expires_at": self.expires_at,
+                "subscription_id": self.subscription_id,
+            },
+        )
+
+    def _has_refresh_creds(self) -> bool:
+        return bool(self.refresh_token and self.client_id and self.client_secret)
+
+    async def _do_refresh_locked(self) -> str:
+        if not (self.refresh_token and self.client_id and self.client_secret):
+            raise SmartThingsAuthError("Missing OAuth2 refresh credentials")
+        refreshed = await self.plugin.backend.refresh_oauth_token(
+            self.client_id, self.client_secret, self.refresh_token
+        )
+        self.access_token = refreshed["access_token"]
+        self.refresh_token = refreshed.get("refresh_token") or self.refresh_token
+        expires_in = float(refreshed.get("expires_in", 86400))
+        self.expires_at = self.plugin.now() + expires_in
+        self._persist_tokens()
+        if self.client is not None:
+            self.client.authenticate(self.access_token)
+        return self.access_token
+
+    async def ensure_token(self) -> str:
+        async with self.token_lock:
+            if self._has_refresh_creds() and (
+                self.expires_at is None
+                or self.plugin.now() >= float(self.expires_at) - 60
+            ):
+                return await self._do_refresh_locked()
+            return self.access_token
+
+    async def _refresh_after_auth_failure(self, failed_token: str) -> str:
+        async with self.token_lock:
+            if self.access_token and self.access_token != failed_token:
+                return self.access_token
+            return await self._do_refresh_locked()
+
+    async def _api_call(self, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+        if self.closed:
+            raise asyncio.CancelledError("SmartThings entry unloaded")
+        used_token = await self.ensure_token()
+        if self.closed:
+            raise asyncio.CancelledError("SmartThings entry unloaded")
+        try:
+            return await fn(*args, **kwargs)
+        except Exception as exc:
+            if (
+                exc.__class__.__name__ == "SmartThingsAuthenticationFailedError"
+                and self._has_refresh_creds()
+            ):
+                await self._refresh_after_auth_failure(used_token)
+                if self.closed:
+                    raise asyncio.CancelledError("SmartThings entry unloaded")
+                return await fn(*args, **kwargs)
+            raise
+
     async def run(self) -> None:
         token_obj = self.data.get("token")
         raw_access = (
@@ -2225,113 +3097,83 @@ class AccountRuntime:
             if isinstance(token_obj, dict)
             else self.data.get("access_token")
         )
+        seed_refresh = (
+            token_obj.get("refresh_token")
+            if isinstance(token_obj, dict)
+            else self.data.get("refresh_token")
+        )
         location_id = self.data.get("location_id")
-        if not raw_access or not location_id:
+        client_id, client_secret = self.plugin.store.oauth_credentials(self.data)
+        if not location_id or (
+            not raw_access and not (seed_refresh and client_id and client_secret)
+        ):
             self.emit(
                 "entry.status",
                 state="setup_error",
                 reason="SmartThings entry is missing a token or location_id.",
             )
             return
-        seed_refresh = (
-            token_obj.get("refresh_token")
-            if isinstance(token_obj, dict)
-            else self.data.get("refresh_token")
-        )
+        self.location_id = location_id
+        self.seed_refresh = seed_refresh
+        self.client_id = client_id
+        self.client_secret = client_secret
         saved = self.plugin.store.load(self.entry_id, location_id, seed_refresh)
-        access_token = saved.get("access_token") or raw_access
-        refresh_token = saved.get("refresh_token") or seed_refresh
-        expires_at = saved.get("expires_at") or (
-            token_obj.get("expires_at") if isinstance(token_obj, dict) else None
-        )
+        self.access_token = saved.get("access_token") or raw_access or ""
+        self.refresh_token = saved.get("refresh_token") or seed_refresh
+        self.expires_at = saved.get("expires_at")
+        if self.expires_at is None and isinstance(token_obj, dict):
+            self.expires_at = token_obj.get("expires_at")
         installed_app_id = (
             (token_obj.get("installed_app_id") if isinstance(token_obj, dict) else None)
             or self.data.get("installed_app_id")
         )
         old_sub = saved.get("subscription_id") or self.data.get("subscription_id")
-        client_id, client_secret = self.plugin.store.oauth_credentials(self.data)
-
-        def persist() -> None:
-            self.plugin.store.save(
-                self.entry_id,
-                location_id,
-                seed_refresh,
-                {
-                    "access_token": access_token,
-                    "refresh_token": refresh_token,
-                    "expires_at": expires_at,
-                    "subscription_id": self.subscription_id,
-                },
-            )
-
-        async def force_refresh() -> str:
-            nonlocal access_token, refresh_token, expires_at
-            if not (refresh_token and client_id and client_secret):
-                raise SmartThingsAuthError("Missing OAuth2 refresh credentials")
-            refreshed = await self.plugin.backend.refresh_oauth_token(
-                client_id, client_secret, refresh_token
-            )
-            access_token = refreshed["access_token"]
-            refresh_token = refreshed.get("refresh_token") or refresh_token
-            expires_in = float(refreshed.get("expires_in", 86400))
-            expires_at = time.time() + expires_in
-            persist()
-            if self.client is not None:
-                self.client.authenticate(access_token)
-            return access_token
-
-        async def ensure_token() -> str:
-            if (
-                refresh_token
-                and client_id
-                and client_secret
-                and expires_at is not None
-                and time.time() >= float(expires_at) - 60
-            ):
-                return await force_refresh()
-            return access_token
+        max_conn_triggered = False
 
         try:
-            await ensure_token()
+            await self.ensure_token()
             client = self.plugin.backend.create_client()
             self.client = client
-            client.authenticate(access_token)
-            client.refresh_token_function = ensure_token
+            client.authenticate(self.access_token)
+            client.refresh_token_function = self.ensure_token
 
             def on_sub_id(sub_id: str | None) -> None:
                 self.subscription_id = sub_id
-                persist()
+                self._persist_tokens()
+
+            def on_max_connections() -> None:
+                nonlocal max_conn_triggered
+                if self.closed or max_conn_triggered:
+                    return
+                max_conn_triggered = True
+                self._mark_all_unavailable()
+                self.emit(
+                    "entry.status",
+                    state="setup_retry",
+                    reason="SmartThings subscription limit reached; scheduling retry.",
+                )
+                if self.bg_task is not None and not self.bg_task.done():
+                    self.bg_task.cancel()
 
             client.new_subscription_id_callback = on_sub_id
+            client.max_connections_reached_callback = on_max_connections
 
             initial_sub = None
             if installed_app_id:
                 if old_sub:
-                    await client.delete_subscription(old_sub)
+                    await self._api_call(client.delete_subscription, old_sub)
                     self.subscription_id = None
-                    persist()
-                initial_sub = await client.create_subscription(
-                    location_id, installed_app_id
+                    self._persist_tokens()
+                initial_sub = await self._api_call(
+                    client.create_subscription, location_id, installed_app_id
                 )
                 on_sub_id(initial_sub.subscription_id)
 
-            rooms = await client.get_rooms(location_id=location_id)
+            rooms = await self._api_call(client.get_rooms, location_id=location_id)
             self.rooms = {r.room_id: r.name for r in rooms}
-            try:
-                raw_devices = await client.get_devices(location_ids=[location_id])
-            except TypeError:
-                raw_devices = await client.get_devices()
-            except Exception as exc:
-                if (
-                    exc.__class__.__name__ == "SmartThingsAuthenticationFailedError"
-                    and refresh_token
-                    and client_id
-                    and client_secret
-                ):
-                    await force_refresh()
-                    raw_devices = await client.get_devices(location_ids=[location_id])
-                else:
-                    raise
+            raw_devices = await self._api_call(
+                client.get_devices, location_ids=[location_id]
+            )
             devices = [
                 d
                 for d in raw_devices
@@ -2348,15 +3190,19 @@ class AccountRuntime:
                         d.device_id, **device_metadata(d, {}, self.rooms)
                     )
                     continue
-                st = process_status(await client.get_device_status(d.device_id))
-                health = await client.get_device_health(d.device_id)
+                st = process_status(
+                    await self._api_call(client.get_device_status, d.device_id)
+                )
+                health = await self._api_call(client.get_device_health, d.device_id)
                 hstate = str_key(getattr(health, "state", "ONLINE"))
                 self.status[d.device_id] = st
                 self.online[d.device_id] = hstate.upper() == "ONLINE"
                 self.emit_device(d.device_id, **device_metadata(d, st, self.rooms))
                 self.publish_device(d.device_id)
 
-            for sc in await client.get_scenes(location_id=location_id):
+            for sc in await self._api_call(
+                client.get_scenes, location_id=location_id
+            ):
                 self.scenes[sc.scene_id] = sc
                 wid = f"scene:{sc.scene_id}"
                 self.emit_entity(
@@ -2390,7 +3236,19 @@ class AccountRuntime:
                 self.bg_task = asyncio.create_task(
                     client.subscribe(location_id, installed_app_id, initial_sub)
                 )
-                await self.bg_task
+                try:
+                    await self.bg_task
+                except asyncio.CancelledError:
+                    if max_conn_triggered and not self.closed:
+                        return
+                    raise
+                if not self.closed and not max_conn_triggered:
+                    self._mark_all_unavailable()
+                    self.emit(
+                        "entry.status",
+                        state="setup_retry",
+                        reason="SmartThings event stream ended; scheduling retry.",
+                    )
             else:
                 interval = max(15.0, float(self.options.get("poll_interval", 60.0)))
                 self.bg_task = asyncio.create_task(self._poll_loop(interval))
@@ -2437,8 +3295,10 @@ class AccountRuntime:
                 for did in list(self.devices):
                     if main_category(self.devices[did]) == "BluetoothTracker":
                         continue
-                    st = process_status(await self.client.get_device_status(did))
-                    health = await self.client.get_device_health(did)
+                    st = process_status(
+                        await self._api_call(self.client.get_device_status, did)
+                    )
+                    health = await self._api_call(self.client.get_device_health, did)
                     hstate = str_key(getattr(health, "state", "ONLINE"))
                     self.status[did] = st
                     self.online[did] = hstate.upper() == "ONLINE"
@@ -2453,7 +3313,59 @@ class AccountRuntime:
         arg: Any = None,
     ) -> None:
         kwargs = {"argument": arg} if arg is not None else {}
-        await self.client.execute_device_command(did, cap, cmd, comp, **kwargs)
+        await self._api_call(
+            self.client.execute_device_command, did, cap, cmd, comp, **kwargs
+        )
+
+    async def _set_ac_hvac_mode_locked(
+        self,
+        did: str,
+        comp: str,
+        kind: str,
+        meta: dict[str, Any],
+        st: dict[str, Any],
+        hm: str,
+    ) -> None:
+        if hm == "off":
+            await self._exec(did, "switch", "off", comp)
+            return
+        if val_of(st, comp, "switch", "switch") == "off":
+            await self._exec(did, "switch", "on", comp)
+        mode = (
+            HVAC_TO_HEAT_PUMP_MODE[hm] if kind == "heat_pump" else HVAC_TO_AC_MODE[hm]
+        )
+        if kind == "ac" and hm == "fan_only":
+            for fm in ("wind", "fan"):
+                if fm in meta["supported_ac_modes"]:
+                    mode = fm
+                    break
+        await self._exec(
+            did, "airConditionerMode", "setAirConditionerMode", comp, mode
+        )
+
+    @staticmethod
+    def _thermostat_hvac_modes(st: dict[str, Any], comp: str) -> list[str]:
+        raw_tmodes = (
+            val_of(st, comp, "thermostatMode", "supportedThermostatModes") or []
+        )
+        hvac_modes: list[str] = []
+        for m in raw_tmodes:
+            if (hm := MODE_TO_HVAC.get(m)) and hm not in hvac_modes:
+                hvac_modes.append(hm)
+        return hvac_modes
+
+    @staticmethod
+    def _thermostat_turn_on_mode(hvac_modes: list[str]) -> str:
+        if len(hvac_modes) == 2 and "off" in hvac_modes:
+            for mode in hvac_modes:
+                if mode != "off":
+                    if mode not in HVAC_TO_MODE:
+                        raise ValueError(f"Unsupported thermostat turn_on mode {mode}")
+                    return mode
+        for candidate in ("heat_cool", "heat", "cool"):
+            if candidate in hvac_modes:
+                return candidate
+        raise ValueError("Thermostat has no supported turn_on HVAC mode")
 
     def _check_remote_control(self, did: str, comp: str = MAIN) -> None:
         if (
@@ -2463,6 +3375,18 @@ class AccountRuntime:
             raise ValueError("Remote control is disabled on the appliance")
 
     async def call(self, p: dict[str, Any]) -> None:
+        if self.closed:
+            raise asyncio.CancelledError("SmartThings entry unloaded")
+        cur_task = asyncio.current_task()
+        if cur_task is not None:
+            self.call_tasks.add(cur_task)
+        try:
+            await self._call_inner(p)
+        finally:
+            if cur_task is not None:
+                self.call_tasks.discard(cur_task)
+
+    async def _call_inner(self, p: dict[str, Any]) -> None:
         async with self.lock:
             if self.closed or not self.client:
                 raise ConnectionError("SmartThings entry not connected")
@@ -2476,7 +3400,7 @@ class AccountRuntime:
             meta = bind.meta
 
             if kind == "scene":
-                await self.client.execute_scene(meta["scene_id"])
+                await self._api_call(self.client.execute_scene, meta["scene_id"])
                 return
             assert did is not None
             st = self.status[did]
@@ -2597,6 +3521,11 @@ class AccountRuntime:
                     await self._exec(did, "switch", "on", comp)
                 elif service == "turn_off":
                     await self._exec(did, "switch", "off", comp)
+                elif service == "toggle":
+                    is_off = val_of(st, comp, "switch", "switch") == "off"
+                    await self._exec(
+                        did, "switch", "on" if is_off else "off", comp
+                    )
                 elif service == "set_fan_mode":
                     await self._exec(
                         did, "airConditionerFanMode", "setFanMode", comp, data["fan_mode"]
@@ -2618,42 +3547,30 @@ class AccountRuntime:
                         HA_TO_PRESET[data["preset_mode"]],
                     )
                 elif service == "set_hvac_mode":
-                    hm = data["hvac_mode"]
-                    if hm == "off":
-                        await self._exec(did, "switch", "off", comp)
-                    else:
-                        if val_of(st, comp, "switch", "switch") == "off":
-                            await self._exec(did, "switch", "on", comp)
-                        mode = (
-                            HVAC_TO_HEAT_PUMP_MODE[hm]
-                            if kind == "heat_pump"
-                            else HVAC_TO_AC_MODE[hm]
-                        )
-                        if kind == "ac" and hm == "fan_only":
-                            for fm in ("wind", "fan"):
-                                if fm in meta["supported_ac_modes"]:
-                                    mode = fm
-                                    break
-                        await self._exec(
-                            did, "airConditionerMode", "setAirConditionerMode", comp, mode
-                        )
+                    await self._set_ac_hvac_mode_locked(
+                        did, comp, kind, meta, st, data["hvac_mode"]
+                    )
                 elif service == "set_temperature":
                     if hm := data.get("hvac_mode"):
-                        await self.call(
-                            {
-                                "unique_id": wid,
-                                "service": "set_hvac_mode",
-                                "data": {"hvac_mode": hm},
-                            }
+                        await self._set_ac_hvac_mode_locked(
+                            did, comp, kind, meta, st, hm
                         )
+                    target = command_climate_temp(
+                        data["temperature"],
+                        self.home_temp_unit,
+                        dev_climate_unit(st, comp),
+                    )
                     await self._exec(
                         did,
                         "thermostatCoolingSetpoint",
                         "setCoolingSetpoint",
                         comp,
-                        data["temperature"],
+                        target,
                     )
+                else:
+                    raise ValueError(f"Unsupported climate service {service}")
             elif kind == "thermostat":
+                hvac_modes = self._thermostat_hvac_modes(st, comp)
                 if service == "set_fan_mode":
                     await self._exec(
                         did,
@@ -2662,14 +3579,20 @@ class AccountRuntime:
                         comp,
                         data["fan_mode"],
                     )
-                elif service in ("set_hvac_mode", "turn_off", "turn_on"):
-                    hm = (
-                        "off"
-                        if service == "turn_off"
-                        else "heat"
-                        if service == "turn_on"
-                        else data["hvac_mode"]
-                    )
+                elif service in ("set_hvac_mode", "turn_off", "turn_on", "toggle"):
+                    if service == "toggle":
+                        cur_hm = MODE_TO_HVAC.get(
+                            val_of(st, comp, "thermostatMode", "thermostatMode")
+                        )
+                        service = "turn_on" if cur_hm == "off" else "turn_off"
+                    if service == "turn_off":
+                        if hvac_modes and "off" not in hvac_modes:
+                            raise ValueError("Thermostat does not support off")
+                        hm = "off"
+                    elif service == "turn_on":
+                        hm = self._thermostat_turn_on_mode(hvac_modes)
+                    else:
+                        hm = data["hvac_mode"]
                     await self._exec(
                         did,
                         "thermostatMode",
@@ -2704,13 +3627,16 @@ class AccountRuntime:
                         if cur_hm != "heat"
                         else None
                     )
+                    th_nu = dev_climate_unit(st, comp)
                     if heat_sp is not None:
                         await self._exec(
                             did,
                             "thermostatHeatingSetpoint",
                             "setHeatingSetpoint",
                             comp,
-                            round(float(heat_sp), 3),
+                            command_climate_temp(
+                                heat_sp, self.home_temp_unit, th_nu, round_digits=3
+                            ),
                         )
                     if cool_sp is not None:
                         await self._exec(
@@ -2718,8 +3644,12 @@ class AccountRuntime:
                             "thermostatCoolingSetpoint",
                             "setCoolingSetpoint",
                             comp,
-                            round(float(cool_sp), 3),
+                            command_climate_temp(
+                                cool_sp, self.home_temp_unit, th_nu, round_digits=3
+                            ),
                         )
+                else:
+                    raise ValueError(f"Unsupported thermostat service {service}")
             elif kind == "select":
                 if meta["req_rc"]:
                     self._check_remote_control(did, comp)
@@ -2960,12 +3890,15 @@ class AccountRuntime:
 
     async def close(self) -> None:
         self.closed = True
-        for t in (self.bg_task, self.task):
-            if t is not None:
-                t.cancel()
-        for t in (self.bg_task, self.task):
-            if t is not None:
-                await asyncio.gather(t, return_exceptions=True)
+        to_cancel = [
+            t
+            for t in (self.bg_task, self.task, *list(self.call_tasks))
+            if t is not None and t is not asyncio.current_task()
+        ]
+        for t in to_cancel:
+            t.cancel()
+        if to_cancel:
+            await asyncio.gather(*to_cancel, return_exceptions=True)
         if self.client and self.subscription_id:
             sub_id = self.subscription_id
             self.subscription_id = None
@@ -2980,7 +3913,7 @@ def user_form(error: str | None = None) -> dict[str, Any]:
         "type": "form",
         "step_id": "user",
         "schema": [
-            {"name": "access_token", "required": True},
+            {"name": "access_token", "required": False, "default": ""},
             {"name": "installed_app_id", "required": False, "default": ""},
             {"name": "refresh_token", "required": False, "default": ""},
             {"name": "client_id", "required": False, "default": ""},
@@ -3008,13 +3941,43 @@ def location_form(
 
 
 class Plugin:
-    def __init__(self, backend: Any, emit: Any = send) -> None:
+    def __init__(
+        self,
+        backend: Any,
+        emit: Any = send,
+        time_fn: Callable[[], float] | None = None,
+    ) -> None:
         self.backend = backend
         self.emit = emit
+        self.time_fn = time_fn
         self.store = TokenStore(None)
+        self.default_temp_unit = "C"
         self.entries: dict[str, AccountRuntime] = {}
         self.pending: dict[str, asyncio.Task[Any]] = {}
         self.flow_state: dict[str, dict[str, Any]] = {}
+
+    def now(self) -> float:
+        return self.time_fn() if self.time_fn is not None else time.time()
+
+    def home_temp_unit(self, options: dict[str, Any] | None = None) -> str:
+        if options and (opt_u := options.get("temperature_unit")):
+            return normalize_temp_unit(str(opt_u))
+        if root := self.store.root:
+            for base in (root, *root.parents):
+                cfg_path = base / ".storage" / "core.config"
+                if cfg_path.is_file():
+                    try:
+                        raw = json.loads(cfg_path.read_text())
+                        data = raw.get("data") if isinstance(raw, dict) else None
+                        if isinstance(data, dict):
+                            if data.get("unit_system_v2") == "us_customary":
+                                return "F"
+                            if data.get("temperature_unit") in ("°F", "F"):
+                                return "F"
+                            return "C"
+                    except Exception:  # noqa: BLE001
+                        break
+        return self.default_temp_unit
 
     def _is_configured(self, location_id: str) -> bool:
         return any(
@@ -3071,11 +4034,11 @@ class Plugin:
         self.pending[fid] = asyncio.current_task()  # type: ignore[assignment]
         try:
             expires_at = None
-            if refresh and cid and csec and not access:
+            if refresh and cid and csec:
                 refreshed = await self.backend.refresh_oauth_token(cid, csec, refresh)
                 access = refreshed["access_token"]
                 refresh = refreshed.get("refresh_token") or refresh
-                expires_at = time.time() + float(refreshed.get("expires_in", 86400))
+                expires_at = self.now() + float(refreshed.get("expires_in", 86400))
             client = self.backend.create_client()
             client.authenticate(access)
             locations = await client.get_locations()
@@ -3114,6 +4077,8 @@ class Plugin:
     async def handle(self, method: str, p: dict[str, Any]) -> dict[str, Any]:
         if method == "initialize":
             self.store = TokenStore(p.get("data_dir"))
+            if u := (p.get("temperature_unit") or p.get("unit_system")):
+                self.default_temp_unit = normalize_temp_unit(str(u))
             return {"protocol_version": 1, "plugin_version": "0.1.0"}
         if method == "flow.step":
             if p["flow_id"] in self.pending:
@@ -3165,7 +4130,12 @@ class LiveBackend:
                 self.token_url,
                 data={"grant_type": "refresh_token", "refresh_token": refresh_token},
                 auth=BasicAuth(client_id, client_secret),
+                allow_redirects=False,
             )
+            if 300 <= resp.status < 400:
+                raise PermissionError(
+                    "Refusing redirect on SmartThings OAuth token endpoint"
+                )
             if resp.status in (400, 401, 403):
                 raise SmartThingsAuthError("OAuth2 refresh rejected")
             resp.raise_for_status()
