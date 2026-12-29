@@ -4110,6 +4110,7 @@ async fn sonos_queue_services_follow_active_players_and_reject_mixed_pages() {
 import json,sys
 def send(**args):
     print(json.dumps(dict(jsonrpc="2.0", **args)),flush=True)
+writes={}
 for line in sys.stdin:
     msg=json.loads(line)
     method=msg["method"]
@@ -4125,8 +4126,22 @@ for line in sys.stdin:
         p=msg["params"]
         assert p["entry_id"]=="E" and p["domain"]=="media_player"
         if p["service"]=="get_queue":
+            if writes:
+                action="play_queue" if p["unique_id"]=="den" else "remove_from_queue"
+                seen=sorted(writes[action])
+                result={"tracks":[{"media_title":uid} for uid in seen],"total":len(seen),"revision":"calls"}
+                send(id=msg["id"],result=result)
+                continue
             start=p["data"]["start"]
             result={"tracks":[{"media_title":str(start)}],"total":2,"revision":"new" if start and p["unique_id"]=="changed" else "old"}
+        elif p["data"]=={"queue_position":3}:
+            # Always fail the first target, regardless of HashMap iteration order.
+            seen=writes.setdefault(p["service"],[])
+            seen.append(p["unique_id"])
+            if len(seen)==1:
+                send(id=msg["id"],error={"code":-32000,"message":"first speaker failed"})
+                continue
+            assert sorted(seen)==["changed","den"]
         else:
             assert p["data"]=={"queue_position":2} and p["unique_id"]=="den"
     send(id=msg["id"],result=result)
@@ -4188,6 +4203,27 @@ for line in sys.stdin:
         )
         .await
         .unwrap();
+    }
+    for name in ["play_queue", "remove_from_queue"] {
+        let err = call(name, json!({"entity_id":"all","queue_position":3}), false)
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("first speaker failed"), "{err}");
+    }
+    let result = call(
+        "get_queue",
+        json!({"entity_id":["media_player.den","media_player.changed"]}),
+        true,
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(result.len(), 2);
+    for id in ["media_player.den", "media_player.changed"] {
+        assert_eq!(
+            result[id],
+            json!([{"media_title":"changed"},{"media_title":"den"}])
+        );
     }
     host.unload_entry("E").await;
     for name in ["play_queue", "remove_from_queue", "get_queue"] {

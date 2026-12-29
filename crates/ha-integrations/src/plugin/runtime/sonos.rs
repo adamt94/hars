@@ -40,32 +40,51 @@ pub(super) fn register(host: &Arc<PluginHost>, hass: &Hass) {
                         .entity_store()
                         .ok_or_else(stopped)?
                         .queue_targets(&call)?;
+                    if !read {
+                        // HA helpers/service.py attempts every entity before
+                        // raising the first error. Match media_player's bounded
+                        // fan-out so a failing member cannot skip its leader.
+                        if let [(_, params)] = targets.as_slice() {
+                            host.call_entity(params).await?.ok_or_else(stopped)?;
+                        } else {
+                            let mut first_error = None;
+                            for chunk in targets.chunks(32) {
+                                let calls =
+                                    chunk.iter().map(|(_, params)| host.call_entity(params));
+                                for result in crate::light::join_all(calls).await {
+                                    if let Err(err) =
+                                        result.and_then(|reply| reply.ok_or_else(stopped))
+                                    {
+                                        first_error.get_or_insert(err);
+                                    }
+                                }
+                            }
+                            if let Some(err) = first_error {
+                                return Err(err);
+                            }
+                        }
+                        return Ok(None);
+                    }
                     let mut response = Map::new();
                     // Bound accumulated metadata across all players, not just
                     // each individual 256 KiB transport frame.
                     let mut remaining = 4 * 1024 * 1024usize;
                     for (id, params) in targets {
-                        if read {
-                            let tracks = tokio::time::timeout(
-                                CALL_TIMEOUT,
-                                queue(&host, params, &mut remaining),
-                            )
-                            .await
-                            .map_err(|_| {
-                                ServiceError::Failed("Sonos queue read timed out".into())
-                            })??;
-                            response.insert(id.to_string(), tracks);
-                        } else {
-                            host.call_entity(&params).await?.ok_or_else(stopped)?;
-                        }
+                        let tracks = tokio::time::timeout(
+                            CALL_TIMEOUT,
+                            queue(&host, params, &mut remaining),
+                        )
+                        .await
+                        .map_err(|_| ServiceError::Failed("Sonos queue read timed out".into()))??;
+                        response.insert(id.to_string(), tracks);
                     }
-                    if read && response.is_empty() {
+                    if response.is_empty() {
                         return Err(ServiceError::Failed(
                             "Service call requested response data but did not match any entities"
                                 .into(),
                         ));
                     }
-                    Ok(read.then_some(response))
+                    Ok(Some(response))
                 }
             },
         );
