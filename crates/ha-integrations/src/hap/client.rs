@@ -9,7 +9,7 @@ use super::session::Half;
 use super::tlv::{self, Tlv};
 use super::verify::{Keys, Pairing, Verify};
 use serde_json::{Map, Value, json};
-use std::collections::HashSet;
+use std::collections::BTreeMap;
 use std::time::Duration;
 use tokio::io::AsyncWriteExt;
 use tokio::net::TcpStream;
@@ -63,7 +63,7 @@ struct Teller<'a, F: Fn(News)> {
     news: &'a F,
     /// A poll's answers so far, but for what was heard of since. They
     /// outlast a connection: the rest of the poll may come over the next.
-    poll: Said,
+    poll: BTreeMap<Id, Map<String, Value>>,
     /// How long they may still get, together.
     left: usize,
 }
@@ -72,7 +72,7 @@ impl<'a, F: Fn(News)> Teller<'a, F> {
     fn new(news: &'a F) -> Self {
         Self {
             news,
-            poll: Vec::new(),
+            poll: BTreeMap::new(),
             left: 0,
         }
     }
@@ -81,9 +81,8 @@ impl<'a, F: Fn(News)> Teller<'a, F> {
 impl<F: Fn(News)> Teller<'_, F> {
     fn tell(&mut self, said: Said) {
         if !said.is_empty() {
-            if !self.poll.is_empty() {
-                let fresh: HashSet<Id> = said.iter().map(|(id, _)| *id).collect();
-                self.poll.retain(|(id, _)| !fresh.contains(id));
+            for (id, _) in &said {
+                self.poll.remove(id);
             }
             (self.news)(News::Changes(said));
         }
@@ -99,7 +98,7 @@ impl<F: Fn(News)> Teller<'_, F> {
                 }
                 let Ok(left) = Client::fits(self.left, answer) else {
                     // Nor does any of the rest count.
-                    (self.poll, self.left) = (Vec::new(), 0);
+                    (self.poll, self.left) = (BTreeMap::new(), 0);
                     return;
                 };
                 self.left = left;
@@ -110,7 +109,7 @@ impl<F: Fn(News)> Teller<'_, F> {
                     self.poll.extend(model::changes(data, &ids));
                     if last {
                         let whole = std::mem::take(&mut self.poll);
-                        self.tell(whole);
+                        self.tell(whole.into_iter().collect());
                     }
                 }
             }
@@ -571,6 +570,12 @@ mod tests {
         teller.tell(model::changes(listed(&[(2, 21)]), &[]));
         part(&mut teller, false, true, &[(3, 30)]);
         let expected = [vec![(2, json!(21))], vec![(1, json!(10)), (3, json!(30))]];
+        assert_eq!(*told.borrow(), expected);
+        // One that is in several answers is told of once.
+        told.borrow_mut().clear();
+        part(&mut teller, true, false, &[(1, 10), (2, 20)]);
+        part(&mut teller, false, true, &[(1, 11), (3, 30)]);
+        let expected = [vec![(1, json!(11)), (2, json!(20)), (3, json!(30))]];
         assert_eq!(*told.borrow(), expected);
         // Nor does one that is too long in all leave anything.
         told.borrow_mut().clear();

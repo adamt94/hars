@@ -348,8 +348,9 @@ impl Accessory {
     }
 }
 
-/// The most services and characteristics in a database: many times what
-/// the specification's 150 accessories have.
+/// The most accessories, services and characteristics in a database: many
+/// times what the specification's 150 accessories have.
+const MOST_ACCESSORIES: usize = 1_000;
 const MOST_SERVICES: usize = 10_000;
 const MOST_CHARACTERISTICS: usize = 40_000;
 
@@ -366,7 +367,8 @@ pub(crate) fn parse(body: &[u8]) -> Option<Vec<Accessory>> {
         && all
             .iter()
             .all(|a| a.services.iter().any(|s| s.kind == INFORMATION));
-    let fits = services().count() <= MOST_SERVICES
+    let fits = all.len() <= MOST_ACCESSORIES
+        && services().count() <= MOST_SERVICES
         && services().map(|s| s.characteristics.len()).sum::<usize>() <= MOST_CHARACTERISTICS;
     (whole && fits).then_some(all)
 }
@@ -485,5 +487,12 @@ mod tests {
         assert!(of(json!([service("43")])).is_none());
         assert!(of(json!([service("3E")])).is_some());
         assert!(of(json!(vec![service("3E"); MOST_SERVICES + 1])).is_none());
+        let many = |n: usize| {
+            let one = |aid: usize| json!({"aid": aid, "services": [service("3E")]});
+            let all: Vec<Value> = (1..=n).map(one).collect();
+            parse(json!({"accessories": all}).to_string().as_bytes())
+        };
+        assert!(many(MOST_ACCESSORIES).is_some());
+        assert!(many(MOST_ACCESSORIES + 1).is_none());
     }
 }

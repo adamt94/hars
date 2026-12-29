@@ -7,6 +7,7 @@ use crate::light::{Capabilities, ColorMode, Modes};
 use ha_core::casefold::casefold;
 use kind::*;
 use serde_json::{Map, Value, json};
+use std::collections::{BTreeSet, HashMap};
 
 /// `light.const`: what a light can do that doesn't say.
 const DEFAULT_MIN_KELVIN: i64 = 2000;
@@ -343,6 +344,10 @@ fn loads(platform: &str, all: &[Accessory]) -> bool {
 /// bridges need, and some 80 MB if each is as long a text as can be.
 const MOST_PARTS: usize = 200_000;
 
+/// The most entities of a pairing: 20 for each accessory of the largest
+/// bridge there can be.
+const MOST_ENTITIES: usize = 3_000;
+
 /// What a value takes, in characteristics: a text is short.
 fn weight(v: &Value) -> usize {
     v.as_str().map_or(0, |text| text.len() / 128)
@@ -361,15 +366,14 @@ fn weigh(accessory: &Accessory, (service, linked): &(&Service, Vec<&Service>)) -
 pub(super) fn plans(pairing: &str, all: &[Accessory]) -> Option<Vec<Plan>> {
     let mut each = Vec::new();
     for accessory in all {
+        // Of several of a number, the last is what a link is to.
+        let services = accessory.services.iter().enumerate();
+        let places: HashMap<u64, usize> = services.map(|(i, s)| (s.iid, i)).collect();
         for service in &accessory.services {
-            let ids: std::collections::HashSet<u64> = service.linked.iter().copied().collect();
-            let linked: Vec<&Service> = match ids.is_empty() {
-                true => Vec::new(),
-                false => {
-                    let services = accessory.services.iter();
-                    services.filter(|s| ids.contains(&s.iid)).collect()
-                }
-            };
+            let linked = service.linked.iter().filter_map(|iid| places.get(iid));
+            let linked: BTreeSet<usize> = linked.copied().collect();
+            let linked = linked.into_iter().map(|i| &accessory.services[i]);
+            let linked: Vec<&Service> = linked.collect();
             let service = (service, linked);
             let weight = weigh(accessory, &service);
             each.push((accessory, service, weight));
@@ -412,6 +416,9 @@ pub(super) fn plans(pairing: &str, all: &[Accessory]) -> Option<Vec<Plan>> {
             .filter(|p| seen.insert(p.unique_id.clone()))
             .collect();
         out.extend(fresh);
+        if out.len() > MOST_ENTITIES {
+            return None;
+        }
     }
     Some(out)
 }

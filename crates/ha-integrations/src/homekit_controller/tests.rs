@@ -779,7 +779,7 @@ fn accessories_no_real_one_is_like_are_refused() {
     assert_eq!(plan::plans(PAIRING, &identify(100)).unwrap().len(), 100);
     assert!(plan::plans(PAIRING, &identify(4096)).is_none());
     // Its name is in each of its entities', and no longer than can be.
-    let named = |name: String| {
+    let named = |name: String, n: u64| {
         let info = json!({"iid": 1, "type": "3E", "characteristics": [
             {"iid": 2, "type": "23", "perms": ["pr"], "format": "string", "value": name},
         ]});
@@ -788,15 +788,29 @@ fn accessories_no_real_one_is_like_are_refused() {
                 {"iid": i + 1, "type": "25", "perms": ["pr"], "format": "bool"},
             ]})
         };
-        let services = std::iter::once(info).chain((10..4000).step_by(2).map(switch));
+        let services = std::iter::once(info).chain((10..10 + 2 * n).step_by(2).map(switch));
         let services: Vec<Value> = services.collect();
         let all = json!({"accessories": [{"aid": 1, "services": services}]});
         crate::hap::model::parse(all.to_string().as_bytes()).unwrap()
     };
-    let fine = named("n".repeat(64));
+    let fine = named("n".repeat(64), 1995);
     assert_eq!(plan::plans(PAIRING, &fine).unwrap().len(), 1995);
-    let long = plan::plans(PAIRING, &named("n".repeat(1 << 20))).unwrap();
+    let long = plan::plans(PAIRING, &named("n".repeat(1 << 20), 1995)).unwrap();
     assert!(long.iter().all(|p| p.name.len() == 256));
+    assert!(plan::plans(PAIRING, &named("n".into(), 3001)).is_none());
+    // A link is to one service, however many have its number.
+    let mut services = vec![json!({"iid": 1, "type": "3E", "characteristics": []})];
+    services.resize(
+        9_999,
+        json!({"iid": 3, "type": "49", "linked": [3, 3], "characteristics": [
+            {"iid": 4, "type": "25", "perms": ["pr"], "format": "bool"},
+        ]}),
+    );
+    let all = json!({"accessories": [{"aid": 1, "services": services}]});
+    let all = crate::hap::model::parse(all.to_string().as_bytes()).unwrap();
+    let plans = plan::plans(PAIRING, &all).unwrap();
+    assert_eq!(plans.len(), 1);
+    assert_eq!(plans[0].parts.len(), 2);
 }
 
 #[tokio::test]
@@ -847,4 +861,19 @@ async fn one_with_nothing_to_ask_is_there_while_its_connection_is() {
     accessory.turn(true);
     pass(60).await;
     until("back", || shown() == "unknown").await;
+}
+
+#[tokio::test]
+async fn many_of_a_name_get_a_number_each() {
+    let plug = |i: u64| {
+        json!({"iid": i, "type": "49", "characteristics": [
+            {"iid": i + 1, "type": "25", "perms": ["pr"], "format": "bool", "value": true},
+        ]})
+    };
+    let mut all = bridge();
+    let services = all[1]["services"].as_array_mut().unwrap();
+    services.extend((100..1100).step_by(2).map(plug));
+    let accessory = Accessory::start(PAIRING, &all).await;
+    let bench = Bench::loaded(&accessory).await;
+    assert_eq!(bench.shown("switch.plug_501"), "on");
 }

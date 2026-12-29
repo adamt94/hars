@@ -13,7 +13,7 @@ use ha_core::{Context, CoreState, Event, EventKind, Hass};
 use parking_lot::{Mutex, RwLock};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Weak};
 use std::time::Duration;
@@ -2040,22 +2040,36 @@ fn available_id(
     reserved: &[String],
 ) -> String {
     let preferred = format!("{domain}.{}", ha_core::slugify(object_id));
-    let taken = |id: &str| {
-        let used = r.entities.iter().any(|e| e.entity_id == id)
-            || ha_core::EntityId::parse(id)
-                .ok()
-                .is_some_and(|id| hass.states().get(&id).is_some());
-        (used && Some(id) != current) || reserved.iter().any(|r| r == id)
+    // A slug is ASCII.
+    let cut = |n: usize| &preferred[..preferred.floor_char_boundary(n)];
+    let shown = |id: &str| {
+        let id = ha_core::EntityId::parse(id).ok();
+        id.is_some_and(|id| hass.states().get(&id).is_some())
     };
-    let cut = |s: &str, n: usize| s.chars().take(n).collect::<String>();
-    let mut test = cut(&preferred, MAX_ENTITY_ID);
+    let ids = || {
+        let rows = r.entities.iter().map(|e| e.entity_id.as_str());
+        let rows = rows.filter(|id| Some(*id) != current);
+        rows.chain(reserved.iter().map(String::as_str))
+    };
+    let mut test = cut(MAX_ENTITY_ID).to_owned();
+    let not_current = |id: &str| Some(id) != current;
+    if !ids().any(|id| id == test) && !(not_current(&test) && shown(&test)) {
+        return test;
+    }
+    // The rows are gone through once for all of the next ones.
+    let stem = cut(MAX_ENTITY_ID - 20);
+    let used: HashSet<&str> = ids().filter(|id| id.starts_with(stem)).collect();
     let mut tries = 1;
-    while taken(&test) {
+    loop {
         tries += 1;
         let suffix = format!("_{tries}");
-        test = format!("{}{suffix}", cut(&preferred, MAX_ENTITY_ID - suffix.len()));
+        test.clear();
+        test.push_str(cut(MAX_ENTITY_ID - suffix.len()));
+        test.push_str(&suffix);
+        if !used.contains(test.as_str()) && !(not_current(&test) && shown(&test)) {
+            return test;
+        }
     }
-    test
 }
 
 /// A `deleted_entities` row (`DeletedRegistryEntry.as_storage_fragment`),
