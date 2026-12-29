@@ -313,6 +313,225 @@
    "Valve"
   ]
  ],
+ "filters": [
+  [
+   {},
+   {
+    "exclude_domains": [],
+    "exclude_entities": [],
+    "exclude_entity_globs": [],
+    "include_domains": [],
+    "include_entities": [],
+    "include_entity_globs": []
+   }
+  ],
+  [
+   null,
+   null
+  ],
+  [
+   [],
+   null
+  ],
+  [
+   {
+    "include_domains": null
+   },
+   {
+    "exclude_domains": [],
+    "exclude_entities": [],
+    "exclude_entity_globs": [],
+    "include_domains": [],
+    "include_entities": [],
+    "include_entity_globs": []
+   }
+  ],
+  [
+   {
+    "include_domains": "light"
+   },
+   {
+    "exclude_domains": [],
+    "exclude_entities": [],
+    "exclude_entity_globs": [],
+    "include_domains": [
+     "light"
+    ],
+    "include_entities": [],
+    "include_entity_globs": []
+   }
+  ],
+  [
+   {
+    "include_domains": [
+     "light",
+     1,
+     true
+    ]
+   },
+   {
+    "exclude_domains": [],
+    "exclude_entities": [],
+    "exclude_entity_globs": [],
+    "include_domains": [
+     "light",
+     "1",
+     "True"
+    ],
+    "include_entities": [],
+    "include_entity_globs": []
+   }
+  ],
+  [
+   {
+    "include_domains": [
+     null
+    ]
+   },
+   null
+  ],
+  [
+   {
+    "exclude_domains": [
+     [
+      "light"
+     ]
+    ]
+   },
+   null
+  ],
+  [
+   {
+    "include_entity_globs": "light.*"
+   },
+   {
+    "exclude_domains": [],
+    "exclude_entities": [],
+    "exclude_entity_globs": [],
+    "include_domains": [],
+    "include_entities": [],
+    "include_entity_globs": [
+     "light.*"
+    ]
+   }
+  ],
+  [
+   {
+    "exclude_entity_globs": [
+     "*.a",
+     2.5
+    ]
+   },
+   {
+    "exclude_domains": [],
+    "exclude_entities": [],
+    "exclude_entity_globs": [
+     "*.a",
+     "2.5"
+    ],
+    "include_domains": [],
+    "include_entities": [],
+    "include_entity_globs": []
+   }
+  ],
+  [
+   {
+    "include_entities": "light.a, LIGHT.B"
+   },
+   {
+    "exclude_domains": [],
+    "exclude_entities": [],
+    "exclude_entity_globs": [],
+    "include_domains": [],
+    "include_entities": [
+     "light.a",
+     "light.b"
+    ],
+    "include_entity_globs": []
+   }
+  ],
+  [
+   {
+    "include_entities": ""
+   },
+   null
+  ],
+  [
+   {
+    "include_entities": null
+   },
+   null
+  ],
+  [
+   {
+    "exclude_entities": []
+   },
+   {
+    "exclude_domains": [],
+    "exclude_entities": [],
+    "exclude_entity_globs": [],
+    "include_domains": [],
+    "include_entities": [],
+    "include_entity_globs": []
+   }
+  ],
+  [
+   {
+    "exclude_entities": [
+     "Light.A"
+    ]
+   },
+   {
+    "exclude_domains": [],
+    "exclude_entities": [
+     "light.a"
+    ],
+    "exclude_entity_globs": [],
+    "include_domains": [],
+    "include_entities": [],
+    "include_entity_globs": []
+   }
+  ],
+  [
+   {
+    "exclude_entities": [
+     " light.a"
+    ]
+   },
+   null
+  ],
+  [
+   {
+    "exclude_entities": [
+     "0123456789abcdef0123456789abcdef"
+    ]
+   },
+   null
+  ],
+  [
+   {
+    "exclude_entities": [
+     1
+    ]
+   },
+   null
+  ],
+  [
+   {
+    "domains": [],
+    "include_entities": [
+     "light.a"
+    ]
+   },
+   null
+  ],
+  [
+   {
+    "include_things": []
+   },
+   null
+  ]
+ ],
  "rows": {
   "light.hidden": {
    "hidden_by": "user"

@@ -75,40 +75,72 @@ pub(super) struct Wanted {
     entities: HashMap<String, Config>,
 }
 
-fn list(of: &Value, key: &str) -> Vec<String> {
-    let all = of.get(key).and_then(Value::as_array);
-    let texts = all.into_iter().flatten().filter_map(Value::as_str);
-    texts.map(str::to_owned).collect()
+/// `FILTER_SCHEMA`: what it includes, and what it excludes. One that isn't
+/// valid isn't served by, as it could show what was to be left out.
+pub(super) fn lists(filter: &Value) -> Result<[FilterLists; 2], String> {
+    let filter = filter.as_object().ok_or("expected a dictionary")?;
+    let mut both = [FilterLists::default(), FilterLists::default()];
+    for (key, value) in filter {
+        let bad = |one: &Value| format!("{} is not valid in {key}", str_json(one));
+        let mut all = match value {
+            Value::Array(all) => all.clone(),
+            // `cv.entity_ids`
+            Value::String(ids) if key.ends_with("_entities") => {
+                ids.split(',').map(|id| id.trim().into()).collect()
+            }
+            Value::Null if !key.ends_with("_entities") => Vec::new(),
+            one if !key.ends_with("_entities") => vec![one.clone()],
+            other => return Err(bad(other)),
+        }
+        .into_iter()
+        .map(|one| match &one {
+            Value::Null | Value::Array(_) | Value::Object(_) => Err(bad(&one)),
+            _ => Ok(str_json(&one).into_owned()),
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+        let side = usize::from(key.starts_with("exclude_"));
+        let what = key.strip_prefix(["include_", "exclude_"][side]);
+        match what {
+            Some("domains") => both[side].domains = all,
+            Some("entity_globs") => both[side].entity_globs = all,
+            Some("entities") => {
+                for id in &mut all {
+                    *id = id.to_lowercase();
+                    if !ha_core::valid_entity_id(id) {
+                        return Err(format!("Entity ID {id} is an invalid entity ID"));
+                    }
+                }
+                both[side].entities = all;
+            }
+            _ => return Err(format!("extra keys not allowed: {key}")),
+        }
+    }
+    Ok(both)
 }
 
 impl Wanted {
-    pub fn parse(entry: &Map<String, Value>) -> Self {
+    pub fn parse(entry: &Map<String, Value>) -> Result<Self, String> {
         let empty = Map::new();
         let part = |key: &str| entry.get(key).and_then(Value::as_object).unwrap_or(&empty);
         let (data, options) = (part("data"), part("options"));
         // Options of an entry from YAML are in its data until it is set up.
         let option = |key: &str| options.get(key).or_else(|| data.get(key));
-        let filter = option("filter").cloned().unwrap_or_default();
-        let side = |side: &str| FilterLists {
-            domains: list(&filter, &format!("{side}_domains")),
-            entities: list(&filter, &format!("{side}_entities")),
-            entity_globs: list(&filter, &format!("{side}_entity_globs")),
-        };
+        let [include, exclude] = option("filter").map_or_else(|| Ok(Default::default()), lists)?;
         let entities = option("entity_config").and_then(Value::as_object);
         let entities = entities
             .into_iter()
             .flatten()
             .filter_map(|(id, config)| Some((id.clone(), config.as_object()?.clone())));
-        Self {
+        Ok(Self {
             name: text(data, "name")
                 .unwrap_or("Home Assistant Bridge")
                 .to_owned(),
             title: text(entry, "title").unwrap_or_default().to_owned(),
-            filter: EntityFilter::new(side("include"), side("exclude")),
+            filter: EntityFilter::new(include, exclude),
             alone: option("mode").is_some_and(|mode| mode == "accessory"),
             without_alone: data.get("exclude_accessory_mode") == Some(&true.into()),
             entities: entities.collect(),
-        }
+        })
     }
 }
 
@@ -262,13 +294,13 @@ impl Bridge {
     /// start.
     pub fn load(
         hass: &Hass,
-        entry: &Map<String, Value>,
+        wanted: Wanted,
+        entry_id: String,
         config_dir: PathBuf,
         name_of: Names,
         running: Arc<AtomicBool>,
     ) -> Result<Self, String> {
         let _one = FILES.lock();
-        let entry_id = text(entry, "entry_id").unwrap_or_default().to_owned();
         let broken = |e: &dyn std::fmt::Display| format!("HomeKit can't start: {e}");
         let parts = Parts {
             aids: Aids::load(&aid_store(&config_dir, &entry_id)).map_err(|e| broken(&e))?,
@@ -287,7 +319,7 @@ impl Bridge {
         let host = host.ok_or_else(|| broken(&format!("{} is damaged", path.display())))?;
         Ok(Self {
             hass: hass.clone(),
-            wanted: Wanted::parse(entry),
+            wanted,
             entry_id,
             config_dir,
             name_of,

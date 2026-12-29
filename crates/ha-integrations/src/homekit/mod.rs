@@ -344,6 +344,12 @@ async fn run(
         import_options(entries, id);
         entry = entries.get(id).unwrap_or(entry);
     }
+    let wanted = bridge::Wanted::parse(&entry).map_err(|why| {
+        status.set(EntryState::SetupError, None);
+        format!("the filter of a bridge isn't valid: {why}")
+    })?;
+    let id = entry.get("entry_id").and_then(Value::as_str);
+    let id = id.unwrap_or_default().to_owned();
     status.set(EntryState::Loaded, None);
     drop(ready);
     if hass.is_shadow() {
@@ -369,7 +375,7 @@ async fn run(
     let _running = bridge::Running(running.clone());
     let built = tokio::task::spawn_blocking(move || {
         let host = format!("{}-hap.local.", instance_id(&dir));
-        let bridge = Bridge::load(&inner, &entry, dir, names, running)?;
+        let bridge = Bridge::load(&inner, wanted, id, dir, names, running)?;
         let any = bridge.build(&states, &registries, &*of);
         Ok::<_, String>((Arc::new(bridge), host, any))
     });

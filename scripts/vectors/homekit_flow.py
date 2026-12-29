@@ -15,6 +15,7 @@ crates/ha-integrations/src/homekit/vectors/flow.json:
   there are before, and for each step (a flow started, answered, shown again,
   or started for an entry's options, which `change` changes just before) the answer the entries after it and what was
   told of them;
+- `filters`: filters of an entry, and the lists of each that is valid;
 - `codes`: the URI of a setup code, and the QR code's rows for it.
 
 The end of a name that was taken is random; it is `??` here. What Home
@@ -176,6 +177,31 @@ RUNS = {
     ]),
     "from YAML": ([YAML], [options("Yaml:21064"), answer(), start()]),
 }
+
+
+FILTERS = [
+    {}, None, [], {"include_domains": None}, {"include_domains": "light"},
+    {"include_domains": ["light", 1, True]}, {"include_domains": [None]},
+    {"exclude_domains": [["light"]]}, {"include_entity_globs": "light.*"},
+    {"exclude_entity_globs": ["*.a", 2.5]}, {"include_entities": "light.a, LIGHT.B"},
+    {"include_entities": ""}, {"include_entities": None}, {"exclude_entities": []},
+    {"exclude_entities": ["Light.A"]}, {"exclude_entities": [" light.a"]},
+    {"exclude_entities": ["0123456789abcdef0123456789abcdef"]}, {"exclude_entities": [1]},
+    {"include_entities": ["light.a"], "domains": []}, {"include_things": []},
+]
+
+
+def filters():
+    from homeassistant.components.homekit import FILTER_SCHEMA
+
+    def config(of):
+        try:
+            return FILTER_SCHEMA(of).config
+        except vol.Invalid:
+            return None
+
+    import voluptuous as vol
+    return [[of, config(of)] for of in FILTERS]
 
 
 def check_versions():
@@ -348,7 +374,7 @@ async def main():
         await hass.async_stop(force=True)
     runs = {name: await run(*plan) for name, plan in RUNS.items()}
     out = {"domains": list(names.items()), "rows": ROWS, "taken": sorted(TAKEN), "runs": runs,
-           "codes": codes()}
+           "codes": codes(), "filters": filters()}
     OUT.write_text(json.dumps(out, ensure_ascii=False, sort_keys=True, indent=1) + "\n")
     print(f"wrote {OUT}")
 
