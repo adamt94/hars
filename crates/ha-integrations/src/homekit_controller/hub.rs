@@ -440,6 +440,8 @@ pub(super) struct Item {
     /// Whether the accessory has it no longer. Its place is another's once
     /// no command to it is under way.
     gone: bool,
+    /// Whether it is yet to be shown: its values are being asked for.
+    fresh: bool,
     /// Held by whoever knows it by its place.
     held: Arc<()>,
 }
@@ -457,7 +459,14 @@ struct Now {
     accessories: Vec<u64>,
     /// The platforms it brought up: they stay up.
     platforms: Vec<&'static str>,
+    /// What was said since the accessory listed what it has, until its
+    /// entities are changed to match.
+    waiting: Option<Changes>,
+    /// How many polls there were.
+    polls: u64,
 }
+
+type Changes = Vec<(Id, Map<String, Value>)>;
 
 pub(super) struct Hub {
     hass: Hass,
@@ -467,6 +476,9 @@ pub(super) struct Hub {
     now: Mutex<Now>,
     /// Held during a poll, and while the accessory's parts are read.
     pub polling: tokio::sync::Mutex<()>,
+    /// Held by commands, and against them while it is read what has which
+    /// number.
+    pub topology: tokio::sync::RwLock<()>,
     /// Which characteristics there are to follow has changed.
     pub changed: tokio::sync::Notify,
     /// The connection is there again.
@@ -491,7 +503,10 @@ impl Hub {
                 places: Vec::new(),
                 accessories: Vec::new(),
                 platforms: Vec::new(),
+                waiting: None,
+                polls: 0,
             }),
+            topology: tokio::sync::RwLock::new(()),
             polling: tokio::sync::Mutex::new(()),
             changed: tokio::sync::Notify::new(),
             connected: tokio::sync::Notify::new(),
@@ -512,8 +527,8 @@ impl Hub {
     }
 
     /// The entities of accessories whose rows are registered: the new ones
-    /// are written and open to the services, and one that was there goes on
-    /// as it was.
+    /// are written and open to the services ([`Self::reveal`] does that with
+    /// those that come later), and one that was there goes on as it was.
     pub fn adopt(
         self: &Arc<Self>,
         accessories: Vec<u64>,
@@ -525,13 +540,19 @@ impl Hub {
         let registries = self.components.registries();
         let names = crate::naming::Names::new(hass, &registries, DOMAIN);
         let mut now = self.now.lock();
-        if now.platforms.is_empty() {
+        let first = now.platforms.is_empty();
+        if first {
             now.available = self.client.connected();
         }
         (now.accessories, now.platforms) = (accessories, platforms);
         for mut plan in plans {
             plan.parts.shrink_to_fit();
             let there = now.items.iter().position(|i| !i.gone && i.is(&plan));
+            let of_row = |e: &Arc<ha_registry::Entity>| {
+                let id = e.unique_id.as_ref().and_then(Value::as_str);
+                e.platform == DOMAIN && id == Some(&plan.unique_id)
+            };
+            let has_row = registries.entities.iter().any(of_row);
             let ident = ident(hass, &names, &registries, &self.pairing, &plan).filter(|ident| {
                 let mut rows = registries.entities.iter();
                 !disable_new || rows.any(|e| e.entity_id == ident.entity_id.as_str())
@@ -544,10 +565,21 @@ impl Hub {
                 continue;
             };
             if let Some(i) = there {
-                now.items[i].plan = plan;
+                let item = &mut now.items[i];
+                // The list may hold older values than were heard since.
+                for part in &mut plan.parts {
+                    let same = |p: &&Part| (p.it.iid, p.it.kind) == (part.it.iid, part.it.kind);
+                    if let Some(was) = item.plan.parts.iter().find(same) {
+                        part.it.keep(&was.it);
+                    }
+                }
+                item.plan = plan;
                 // What it lists may be new.
-                now.items[i].listed = None;
-                self.rename(&mut now, i, ident);
+                item.listed = None;
+                // Without a row its id is its own: it has it.
+                if has_row {
+                    self.rename(&mut now, i, ident);
+                }
                 self.write(&mut now, i);
                 continue;
             }
@@ -564,6 +596,7 @@ impl Hub {
                 ident,
                 recent: Recent::default(),
                 gone: false,
+                fresh: !first && has_row,
                 held: Arc::new(()),
             };
             let i = now.items.iter().position(Item::is_free);
@@ -573,8 +606,10 @@ impl Hub {
             } else {
                 now.items.push(item);
             }
-            self.serve(i, &now.items[i]);
-            self.write(&mut now, i);
+            if !now.items[i].fresh {
+                self.serve(i, &now.items[i]);
+                self.write(&mut now, i);
+            }
         }
         while now.items.last().is_some_and(Item::is_free) {
             now.items.pop();
@@ -596,6 +631,35 @@ impl Hub {
         places.sort_unstable();
         places.shrink_to_fit();
         now.places = places;
+        let waiting = now.waiting.take();
+        self.change(&mut now, waiting.unwrap_or_default());
+    }
+
+    /// Those that came with a change are written and open to the services.
+    pub fn reveal(self: &Arc<Self>) {
+        let mut now = self.now.lock();
+        for i in 0..now.items.len() {
+            if std::mem::take(&mut now.items[i].fresh) && !now.items[i].gone {
+                self.close(&now.items[i]);
+                self.serve(i, &now.items[i]);
+                self.write(&mut now, i);
+            }
+        }
+    }
+
+    /// The accessory's list was of no use: things are as they were.
+    pub fn release(&self) {
+        let mut now = self.now.lock();
+        let waiting = now.waiting.take();
+        self.change(&mut now, waiting.unwrap_or_default());
+    }
+
+    pub fn polls(&self) -> u64 {
+        self.now.lock().polls
+    }
+
+    pub fn count_poll(&self) {
+        self.now.lock().polls += 1;
     }
 
     pub fn platforms(&self) -> Vec<&'static str> {
@@ -635,15 +699,6 @@ impl Hub {
         for item in now.items.iter().filter(|i| !i.gone) {
             self.dismiss(item);
         }
-    }
-
-    /// A characteristic as it is now, if an entity follows it.
-    pub fn known(&self, id: Id, kind: Uuid) -> Option<Characteristic> {
-        let now = self.now.lock();
-        let at = now.places.binary_search_by_key(&id, |(of, ..)| *of).ok()?;
-        let (_, i, part) = now.places[at];
-        let it = &now.items[i as usize].plan.parts[part as usize].it;
-        (it.kind == kind).then(|| it.clone())
     }
 
     /// Open an entity to its component's services.
@@ -708,7 +763,7 @@ impl Hub {
 
     /// Write an entity's state as it is now.
     fn write(&self, now: &mut Now, i: usize) {
-        if !now.alive || now.items[i].gone {
+        if !now.alive || now.items[i].gone || now.items[i].fresh {
             return;
         }
         let available = now.available;
@@ -792,6 +847,13 @@ impl Hub {
     /// there, then.
     pub fn news(&self, news: News) {
         let changes = match news {
+            News::Listed => {
+                let mut now = self.now.lock();
+                if !now.platforms.is_empty() {
+                    now.waiting.get_or_insert_default();
+                }
+                return;
+            }
             News::Connected => {
                 self.connected.notify_one();
                 Vec::new()
@@ -803,7 +865,19 @@ impl Hub {
         if self.set_available(&mut now, true) {
             write.extend(0..now.items.len());
         }
-        let Now { items, places, .. } = &mut *now;
+        for i in write {
+            self.write(&mut now, i);
+        }
+        match &mut now.waiting {
+            Some(waiting) => waiting.extend(changes),
+            None => self.change(&mut now, changes),
+        }
+    }
+
+    /// What characteristics changed to.
+    fn change(&self, now: &mut Now, changes: Changes) {
+        let mut write = Vec::new();
+        let Now { items, places, .. } = now;
         for (id, said) in &changes {
             let from = places.partition_point(|(of, ..)| of < id);
             let places = places[from..].iter().take_while(|(of, ..)| of == id);
@@ -830,7 +904,7 @@ impl Hub {
         write.sort_unstable();
         write.dedup();
         for i in write {
-            self.write(&mut now, i);
+            self.write(now, i);
         }
     }
 
@@ -987,7 +1061,12 @@ impl Entity {
     /// `async_put_characteristics`. What the accessory takes is shown at
     /// once.
     pub(super) async fn put(&self, values: Vec<(Uuid, Value)>) -> Result<(), ServiceError> {
+        let _there = self.hub.topology.read().await;
         let values: Result<Vec<(Id, Value, bool)>, ServiceError> = self.with(|item| {
+            if item.gone {
+                let why = "The accessory doesn't have it any more";
+                return Err(ServiceError::Unknown(why.into()));
+            }
             let one = |(kind, value): &(Uuid, Value)| {
                 let mut parts = item.plan.parts.iter().rev();
                 let part = parts.find(|p| p.own && p.it.kind == *kind);

@@ -1096,3 +1096,99 @@ async fn the_first_word_of_an_accessory_is_news() {
     tokio::time::resume();
     until("the new switch", || home.shown("switch.the_lamp_2") == "on").await;
 }
+
+/// Numbers may be another's after a change: neither what is told from the
+/// moment of the new list on, nor a command, is for who had them before.
+#[tokio::test]
+async fn numbers_are_whose_they_are_now() {
+    let on = |iid: u64| {
+        json!({"iid": iid, "type": "25", "format": "bool",
+               "perms": ["pr", "pw", "ev"], "value": 1})
+    };
+    let switch = |sid: u64, c: Value| json!({"iid": sid, "type": "49", "characteristics": [c]});
+    let press = json!({"iid": 21, "type": "73", "format": "uint8", "perms": ["pr", "ev"]});
+    let button = json!({"iid": 20, "type": "89", "characteristics": [press]});
+    let info = database()[0]["services"][0].clone();
+    let with = |services: Value| json!([{"aid": 1, "services": services}]);
+    let accessory = Accessory::start(
+        ID,
+        &with(json!([
+            info,
+            switch(10, on(11)),
+            switch(15, on(16)),
+            button
+        ])),
+    )
+    .await;
+    let says = |config: &str| {
+        let mut said = lamp(&accessory);
+        said[1]["c#"] = json!(config);
+        said
+    };
+    let network = Network::new(vec![says("3")]).await;
+    let entry = json!({
+        "entry_id": "entry", "domain": DOMAIN, "title": "Test", "version": 1,
+        "minor_version": 1, "unique_id": ID.to_lowercase(), "data": accessory.entry(),
+    });
+    let entry = entry.as_object().unwrap().clone();
+    let home = Home::new(&network, vec![entry.clone()]);
+    home.flows.run_entry(entry);
+    until("the button", || accessory.subscribed().contains(&(1, 21))).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(home.shown("event.the_lamp"), "unknown");
+    let row = |sid: u64| {
+        let id = json!(format!("{ID}_1_{sid}"));
+        let snapshot = home.registry.snapshot();
+        let mut rows = snapshot.entities.iter();
+        let row = rows.find(|e| {
+            let row = e.unique_id.as_ref().and_then(Value::as_str);
+            row.is_some_and(|row| row.eq_ignore_ascii_case(id.as_str().unwrap()))
+        });
+        row.unwrap().entity_id.to_string()
+    };
+    let (first, second) = (row(10), row(15));
+    let mut events = home.hass.bus().subscribe();
+
+    // The switches swap numbers, and a third is what the button was.
+    let swapped = [switch(10, on(16)), switch(15, on(11)), switch(20, on(21))];
+    let [a, b, c] = swapped;
+    accessory.becomes(&with(json!([info, a, b, c])));
+    let asked = accessory.asked().len();
+    accessory.behave(|behaviour| {
+        behaviour.hold = true;
+        behaviour.then = Some(json!({"aid": 1, "iid": 21, "value": 0}));
+    });
+    network.say(&says("4")).await;
+    until("the question", || accessory.asked().len() > asked).await;
+    let data = json!({"entity_id": [first]});
+    let data = data.as_object().unwrap().clone();
+    let off = home
+        .hass
+        .call_service("switch", "turn_off", data, None, false, None);
+    let go_on = async {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        accessory.behave(|behaviour| behaviour.hold = false);
+    };
+    let (done, ()) = tokio::join!(off, go_on);
+    done.unwrap();
+    let sent: Vec<Value> = accessory
+        .asked()
+        .into_iter()
+        .filter(|(name, sent)| name == "PUT /characteristics" && sent[0].get("ev").is_none())
+        .map(|(_, sent)| sent[0]["iid"].clone())
+        .collect();
+    assert_eq!(sent, [16]);
+    until("off", || home.shown(&first) == "off").await;
+    assert_eq!(home.shown(&second), "on");
+    until("the third", || {
+        home.hass.states().all().iter().any(|s| {
+            s.entity_id.as_str().starts_with("switch.")
+                && ![&first, &second].contains(&&s.entity_id.to_string())
+        })
+    })
+    .await;
+    while let Ok(event) = events.try_recv() {
+        let said = format!("{event:?}");
+        assert!(!said.contains(r#""event_type": String("#), "{said}");
+    }
+}

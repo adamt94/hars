@@ -832,6 +832,42 @@ fn a_platform_stays_up() {
     assert!(low(&battery, &mut up));
 }
 
+/// Who wants a poll while one runs has it with that one.
+#[tokio::test]
+async fn polls_do_not_queue() {
+    let switch = json!([
+        {"iid": 1, "type": "3E", "characteristics": []},
+        {"iid": 2, "type": "49", "characteristics": [
+            {"iid": 3, "type": "25", "perms": ["pr", "pw"], "format": "bool", "value": 1},
+        ]},
+    ]);
+    let all = json!([{"aid": 1, "services": switch}]);
+    let accessory = Accessory::start(PAIRING, &all).await;
+    let bench = Bench::new(&accessory);
+    let data = accessory.entry();
+    let keys = Pairing::parse(&data).unwrap();
+    let client = Arc::new(Client::new(keys, Arc::new(config_flow::place(&data))));
+    let hub = hub::Hub::new(&bench.components, client.clone(), PAIRING);
+    let all = crate::hap::model::parse(json!({"accessories": all}).to_string().as_bytes());
+    let (all, mut up) = (all.unwrap(), Vec::new());
+    let plans = plan::plans(PAIRING, &all, &mut up).unwrap();
+    let registry = &bench.registry;
+    hub::register(&bench.hass, registry, "entry", PAIRING, &all, &plans, false);
+    hub.adopt(vec![1], up, plans, false);
+    let tell = |news| hub.news(news);
+    let polls = async {
+        let poll = || entry::poll(&hub, &client);
+        tokio::join!(poll(), poll(), poll());
+        assert_eq!(accessory.asked().len(), 1);
+        poll().await;
+        assert_eq!(accessory.asked().len(), 2);
+    };
+    tokio::select! {
+        () = client.run(&tell) => panic!("it ended"),
+        () = polls => {}
+    }
+}
+
 /// Parts that come and go leave nothing behind, unless a command to one is
 /// under way.
 #[tokio::test]
@@ -855,6 +891,7 @@ async fn what_is_gone_takes_no_room() {
         let registry = &bench.registry;
         hub::register(&bench.hass, registry, "entry", PAIRING, &all, &plans, false);
         hub.adopt(vec![1], up, plans, false);
+        hub.reveal();
         assert_eq!(hub.entities(), iids.len());
     };
     for i in 1..50 {

@@ -125,7 +125,7 @@ pub(super) async fn run(
 
 /// Reads what the accessory has and sets its entities up, or changes those
 /// there are to match.
-async fn load(
+async fn read_and_set_up(
     hub: &Arc<Hub>,
     components: &Arc<Components>,
     client: &Client,
@@ -135,32 +135,33 @@ async fn load(
 ) -> Result<(), Error> {
     // Polls wait: what one says is of the accessory as it was, or as it is.
     let _polling = hub.polling.lock().await;
-    let first = hub.platforms().is_empty();
+    let mut platforms = hub.platforms();
+    let first = platforms.is_empty();
+    // So do commands: they are for what has the number that they go to.
+    let topology = hub.topology.write().await;
     let mut all = client.accessories().await?;
     // The list may hold old values: some accessories only look when they
-    // are asked for one.
-    let readable = all
-        .iter()
-        .flat_map(|a| a.services.iter().map(move |s| (a.aid, s)))
-        .flat_map(|(aid, s)| s.characteristics.iter().map(move |c| (aid, c)))
-        .filter(|(_, c)| c.readable && !super::kinds::pressed(c.kind))
-        .filter(|(aid, c)| hub.known((*aid, c.iid), c.kind).is_none())
-        .map(|(aid, c)| (aid, c.iid));
-    let new: Vec<Id> = readable.collect();
-    let read = client.read(&new).await;
-    let failed = read.is_err();
-    let said: HashMap<Id, _> = read.unwrap_or_default().into_iter().collect();
-    for a in &mut all {
-        for c in a.services.iter_mut().flat_map(|s| &mut s.characteristics) {
-            let id = (a.aid, c.iid);
-            if let Some(said) = said.get(&id) {
-                c.change(said);
-            } else if let Some(known) = hub.known(id, c.kind) {
-                c.keep(&known);
+    // are asked for one. Later, a poll follows.
+    let mut failed = false;
+    if first {
+        let readable = all
+            .iter()
+            .flat_map(|a| a.services.iter().map(move |s| (a.aid, s)))
+            .flat_map(|(aid, s)| s.characteristics.iter().map(move |c| (aid, c)))
+            .filter(|(_, c)| c.readable && !super::kinds::pressed(c.kind))
+            .map(|(aid, c)| (aid, c.iid));
+        let readable: Vec<Id> = readable.collect();
+        let read = client.read(&readable).await;
+        failed = read.is_err();
+        let said: HashMap<Id, _> = read.unwrap_or_default().into_iter().collect();
+        for a in &mut all {
+            for c in a.services.iter_mut().flat_map(|s| &mut s.characteristics) {
+                if let Some(said) = said.get(&(a.aid, c.iid)) {
+                    c.change(said);
+                }
             }
         }
     }
-    let mut platforms = hub.platforms();
     let plans = plans(pairing, &all, &mut platforms)
         .ok_or_else(|| Error::Malformed("It has more parts than can be".into()))?;
     {
@@ -176,14 +177,32 @@ async fn load(
         hub.adopt(aids, platforms, plans, disable_new);
         components.follow(entry_id, Arc::new(Follow(Arc::downgrade(hub))));
     }
+    drop(topology);
     if !first {
-        // What was there may have changed too.
         hub.changed.notify_one();
         ask(hub, client).await;
+        hub.reveal();
     } else if failed {
         hub.failed();
     }
     Ok(())
+}
+
+/// [`read_and_set_up`], after which the news is for whom it was if that came
+/// to nothing.
+async fn load(
+    hub: &Arc<Hub>,
+    components: &Arc<Components>,
+    client: &Client,
+    entry_id: &str,
+    pairing: &str,
+    disable_new: bool,
+) -> Result<(), Error> {
+    let done = read_and_set_up(hub, components, client, entry_id, pairing, disable_new).await;
+    if done.is_err() {
+        hub.release();
+    }
+    done
 }
 
 async fn live(
@@ -416,22 +435,29 @@ async fn poll_and_subscribe(hub: &Hub, client: &Client) {
 }
 
 /// `async_update`.
-async fn poll(hub: &Hub, client: &Client) {
+pub(super) async fn poll(hub: &Hub, client: &Client) {
+    let before = hub.polls();
     let _polling = hub.polling.lock().await;
-    ask(hub, client).await;
+    // One that ran meanwhile will do.
+    if hub.polls() == before {
+        ask(hub, client).await;
+    }
 }
 
 /// A poll, by who holds `Hub::polling`.
 async fn ask(hub: &Hub, client: &Client) {
     let ids = hub.ids(|p| p.polled());
-    if ids.is_empty() {
-        return hub.look();
-    }
-    match client.poll(&ids).await {
-        Ok(()) => hub.answered(),
+    let done = match ids.is_empty() {
+        true => None,
+        false => Some(client.poll(&ids).await),
+    };
+    hub.count_poll();
+    match done {
+        None => hub.look(),
+        Some(Ok(())) => hub.answered(),
         // Home Assistant only logs these.
-        Err(Error::Malformed(why)) => tracing::warn!("HomeKit: {why}"),
-        Err(why) => {
+        Some(Err(Error::Malformed(why))) => tracing::warn!("HomeKit: {why}"),
+        Some(Err(why)) => {
             tracing::debug!("HomeKit: {why}");
             hub.failed();
         }
