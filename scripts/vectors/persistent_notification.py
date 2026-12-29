@@ -71,7 +71,7 @@ STEPS = [
     call("dismiss_all"),
     *(call("persistent_notification", {"message": repr(i), "data": {"notification_id": i}},
            "notify")
-      for i in (5, "5", 5.0, 1.5, True, 1, False, "", None)),
+      for i in (5, "5", 5.0, 1.5, True, 1, False, "", None, 2**53 + 1, 2.0**53)),
     GET,
     call("dismiss", {"notification_id": 5}),
     GET,

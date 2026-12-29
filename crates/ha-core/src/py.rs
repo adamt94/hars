@@ -103,11 +103,21 @@ pub fn str_json(v: &serde_json::Value) -> std::borrow::Cow<'_, str> {
 /// `1 == 1.0 == True`.
 pub fn eq_json(a: &serde_json::Value, b: &serde_json::Value) -> bool {
     use serde_json::Value;
-    let number = |v: &Value| match v {
-        Value::Bool(b) => Some(f64::from(u8::from(*b))),
-        Value::Number(n) => n.as_f64(),
-        _ => None,
-    };
+    /// A whole number, or else a fraction.
+    fn number(v: &Value) -> Option<Result<i128, f64>> {
+        let n = match v {
+            Value::Bool(b) => return Some(Ok(i128::from(*b))),
+            Value::Number(n) => n,
+            _ => return None,
+        };
+        if let Some(whole) = n.as_i128() {
+            return Some(Ok(whole));
+        }
+        // JSON's own integers are far below 1e38, the most an i128 holds.
+        let f = n.as_f64()?;
+        let whole = f.fract() == 0.0 && f.abs() < 1e38;
+        Some(if whole { Ok(f as i128) } else { Err(f) })
+    }
     match (a, b) {
         (Value::Object(a), Value::Object(b)) => {
             a.len() == b.len()
@@ -117,8 +127,7 @@ pub fn eq_json(a: &serde_json::Value, b: &serde_json::Value) -> bool {
         (Value::Array(a), Value::Array(b)) => {
             a.len() == b.len() && a.iter().zip(b).all(|(v, w)| eq_json(v, w))
         }
-        // Integers exactly (Python's are); floats and mixes by value.
-        (Value::Number(x), Value::Number(y)) if !x.is_f64() && !y.is_f64() => x == y,
+        // Exactly, as Python: 2^53 + 1 isn't the float 2^53.
         _ => match (number(a), number(b)) {
             (Some(x), Some(y)) => x == y,
             _ => a == b,

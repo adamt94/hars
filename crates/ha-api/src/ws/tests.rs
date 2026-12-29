@@ -1637,7 +1637,6 @@ fn plain_notifications(mut msg: Value) -> Value {
     msg_.remove("id");
     if let Some(Value::Object(result)) = msg_.get_mut("result") {
         result.remove("context");
-        result.remove("response");
     }
     plain(&mut msg, &random);
     msg
@@ -1646,18 +1645,33 @@ fn plain_notifications(mut msg: Value) -> Value {
 /// The actions, `get` and what the panel is told, as Home Assistant's.
 #[tokio::test]
 async fn persistent_notification_matches_home_assistant() {
+    const P: &str = "persistent_notification";
     let v: Value =
         serde_json::from_str(include_str!("vectors/persistent_notification.json")).unwrap();
     let s = server().await;
     ha_components::persistent_notification::register(&s.hass);
     let mut admin = Client::authed(&s, &token(&s.auth).0).await;
     s.auth.add_user("user", "pw").unwrap();
-    let mut user = Client::authed(&s, &token_of(&s.auth, "user", "pw").0).await;
+    let ordinary = token_of(&s.auth, "user", "pw").0;
+    let id = s.auth.validate_access_token(&ordinary, None).unwrap();
+    s.auth
+        .set_user_groups(&id.user_id, &[ha_auth::GROUP_ID_USER]);
+    let mut user = Client::authed(&s, &ordinary).await;
     let described = admin.call(json!({"id": 1, "type": "get_services"})).await;
     for (domain, actions) in v["descriptions"].as_object().unwrap() {
         for (action, want) in actions.as_object().unwrap() {
             assert_eq!(described["result"][domain][action], *want, "{action}");
         }
+    }
+    // Their names, fields and icons are among what is loaded by default.
+    let ask = json!({"id": 2, "type": "frontend/get_translations", "language": "en", "category": "services"});
+    let texts = admin.call(ask).await["result"]["resources"].take();
+    let ask = json!({"id": 3, "type": "frontend/get_icons", "category": "services"});
+    let icons = admin.call(ask).await["result"]["resources"].take();
+    for (domain, action) in [(P, "create"), (P, "dismiss_all"), ("notify", P)] {
+        let name = format!("component.{domain}.services.{action}.name");
+        assert!(texts[&name].is_string(), "{name}");
+        assert!(icons[domain][action]["service"].is_string(), "{name}");
     }
     let mut panel = Client::authed(&s, &token(&s.auth).0).await;
     panel

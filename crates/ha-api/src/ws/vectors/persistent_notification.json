@@ -1258,6 +1258,84 @@
    "ws": {
     "user": "admin",
     "msg": {
+     "type": "call_service",
+     "domain": "notify",
+     "service": "persistent_notification",
+     "service_data": {
+      "message": "9007199254740993",
+      "data": {
+       "notification_id": 9007199254740993
+      }
+     }
+    }
+   },
+   "replies": [
+    {
+     "type": "result",
+     "success": true,
+     "result": {}
+    }
+   ],
+   "events": [
+    {
+     "sub": "panel",
+     "event": {
+      "type": "added",
+      "notifications": {
+       "9007199254740993": {
+        "message": "9007199254740993",
+        "notification_id": 9007199254740993,
+        "title": null,
+        "created_at": "<time>"
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "ws": {
+    "user": "admin",
+    "msg": {
+     "type": "call_service",
+     "domain": "notify",
+     "service": "persistent_notification",
+     "service_data": {
+      "message": "9007199254740992.0",
+      "data": {
+       "notification_id": 9007199254740992.0
+      }
+     }
+    }
+   },
+   "replies": [
+    {
+     "type": "result",
+     "success": true,
+     "result": {}
+    }
+   ],
+   "events": [
+    {
+     "sub": "panel",
+     "event": {
+      "type": "added",
+      "notifications": {
+       "9007199254740992.0": {
+        "message": "9007199254740992.0",
+        "notification_id": 9007199254740992.0,
+        "title": null,
+        "created_at": "<time>"
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "ws": {
+    "user": "admin",
+    "msg": {
      "type": "persistent_notification/get"
     }
    },
@@ -1305,6 +1383,18 @@
       {
        "message": "None",
        "notification_id": "<id>",
+       "title": null,
+       "created_at": "<time>"
+      },
+      {
+       "message": "9007199254740993",
+       "notification_id": 9007199254740993,
+       "title": null,
+       "created_at": "<time>"
+      },
+      {
+       "message": "9007199254740992.0",
+       "notification_id": 9007199254740992.0,
        "title": null,
        "created_at": "<time>"
       }
@@ -1394,6 +1484,18 @@
       {
        "message": "None",
        "notification_id": "<id>",
+       "title": null,
+       "created_at": "<time>"
+      },
+      {
+       "message": "9007199254740993",
+       "notification_id": 9007199254740993,
+       "title": null,
+       "created_at": "<time>"
+      },
+      {
+       "message": "9007199254740992.0",
+       "notification_id": 9007199254740992.0,
        "title": null,
        "created_at": "<time>"
       }
@@ -1571,6 +1673,18 @@
         "notification_id": "<id>",
         "title": null,
         "created_at": "<time>"
+       },
+       "9007199254740993": {
+        "message": "9007199254740993",
+        "notification_id": 9007199254740993,
+        "title": null,
+        "created_at": "<time>"
+       },
+       "9007199254740992.0": {
+        "message": "9007199254740992.0",
+        "notification_id": 9007199254740992.0,
+        "title": null,
+        "created_at": "<time>"
        }
       }
      }
@@ -1628,7 +1742,7 @@
      "success": false,
      "error": {
       "code": "invalid_format",
-      "message": "extra keys not allowed. Got {'id': 44, 'type': 'persistent_notification/get', 'x': 1}"
+      "message": "extra keys not allowed. Got {'id': 46, 'type': 'persistent_notification/get', 'x': 1}"
      }
     }
    ],

@@ -1607,6 +1607,6 @@ The binary measured 13,988,592 bytes and the mock child used 23,368 KiB RSS.
 ### Persistent notifications, 2026-12-29
 
 The x86-64 musl build with the default features (relocations packed, as the
-image's) went from 15,229,352 to 15,263,208 bytes: 33,856 more, under the
+image's) went from 15,229,352 to 15,263,592 bytes: 34,240 more, under the
 15,728,640 limit. There is no new task or timer: a notification is stored and
 sent to open panels when an action makes it.
