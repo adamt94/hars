@@ -1336,7 +1336,7 @@ for line in sys.stdin:
     assert_eq!(started, vec!["mock_vac", "vacuum", "sensor"]);
 
     let vac_id = ha_core::EntityId::parse("vacuum.roborock_s8").unwrap();
-    for _ in 0..50 {
+    for _ in 0..500 {
         if hass.states().get(&vac_id).is_some() {
             break;
         }

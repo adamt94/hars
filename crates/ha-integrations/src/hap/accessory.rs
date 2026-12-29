@@ -172,6 +172,12 @@ impl Accessory {
         self.0.on.send_replace(on);
     }
 
+    /// Whether someone is connected, or was until just now.
+    pub fn busy(&self) -> bool {
+        // The other one is the listener's.
+        self.0.on.receiver_count() > 1
+    }
+
     /// The handshakes that ended well.
     pub fn connections(&self) -> usize {
         *self.0.connections.lock()

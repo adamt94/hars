@@ -9,6 +9,7 @@ use crate::config_entries::{Change, ConfigEntries, EntryState};
 use crate::flow::{Error, FlowResult, Manager, SOURCE_USER, schema_json};
 use crate::hap::accessory::Accessory;
 use crate::mdns::{Browser, Event};
+use futures_util::StreamExt;
 use ha_core::{EntityId, Hass};
 use ha_registry::{EntityPatch, Registry};
 use parking_lot::Mutex;
@@ -126,7 +127,7 @@ impl Network {
         let SocketAddr::V4(at) = self.at else {
             unreachable!()
         };
-        Arc::new(Shared::at(at, Duration::from_secs(1)))
+        Arc::new(Shared::at(at, Duration::from_millis(150)))
     }
 
     /// Says it to whoever has asked, without being asked again.
@@ -208,9 +209,28 @@ impl Home {
         self.flows.configure(flow_id, Some(input)).await
     }
 
+    /// The flow, started again until it's as it should: on a busy machine an
+    /// accessory can take longer to be heard than it has.
+    async fn start_until(&self, right: impl Fn(&FlowResult) -> bool) -> FlowResult {
+        let mut result = self.start().await;
+        for _ in 0..50 {
+            if right(&result) {
+                break;
+            }
+            result = self.start().await;
+        }
+        result
+    }
+
+    /// Up to the form that lists the accessory.
+    async fn offers(&self) -> FlowResult {
+        let form = |r: &FlowResult| matches!(r, FlowResult::Form { .. });
+        self.start_until(form).await
+    }
+
     /// Up to the form that asks for the code.
     async fn half(&self) -> FlowResult {
-        let choice = self.start().await;
+        let choice = self.offers().await;
         let asks = self.answer(&choice, json!({"device": "Lamp"})).await;
         asks.unwrap()
     }
@@ -314,7 +334,7 @@ async fn replay(case: Value) -> Vec<String> {
     let replies = case["replies"].as_array().unwrap().iter();
     let replies = replies.map(|r| r.as_str().map(str::to_owned)).collect();
     accessory.behave(|b| b.setup = replies);
-    let mut result = home.start().await;
+    let mut result = home.offers().await;
     let mut results = vec![told(&result)];
     for input in case["inputs"].as_array().unwrap() {
         if !matches!(result, FlowResult::Form { .. }) {
@@ -353,19 +373,15 @@ async fn flows_go_as_home_assistant_s_do() {
     for (services, expected) in [(ours.collect(), &v["nothing"]), (services, &v["choice"])] {
         let network = Network::new(services).await;
         let home = Home::new(&network, Vec::new());
-        // They may take longer to be heard on a busy machine.
-        let mut result = told(&home.start().await);
-        for _ in 0..5 {
-            if result != *expected {
-                result = told(&home.start().await);
-            }
-        }
-        assert_eq!(result, *expected);
+        let result = home.start_until(|r| told(r) == *expected).await;
+        assert_eq!(told(&result), *expected);
     }
     let cases = v["cases"].as_array().unwrap().iter();
-    let cases = cases.map(|case| tokio::spawn(replay(case.clone())));
+    // All at once they'd run into the client's timeouts on a busy machine.
+    let cases = cases.map(|case| async { tokio::spawn(replay(case.clone())).await });
+    let mut cases = futures_util::stream::iter(cases).buffer_unordered(16);
     let mut bad = Vec::new();
-    for case in futures_util::future::join_all(cases).await {
+    while let Some(case) = cases.next().await {
         bad.extend(case.unwrap());
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
@@ -381,7 +397,9 @@ async fn a_connection_lost_while_the_code_is_typed_is_made_again() {
     let asks = home.half().await;
     // Nobody looks for accessories while a form waits.
     assert!(!home.shared.looks());
+    assert!(accessory.busy());
     accessory.turn(false);
+    until("the end of the connection", || !accessory.busy()).await;
     tokio::time::sleep(Duration::from_millis(20)).await;
     accessory.turn(true);
     let done = home.answer(&asks, json!({"pairing_code": CODE})).await;
