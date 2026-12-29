@@ -855,6 +855,12 @@ fn spec(key: &str) -> Option<StoreSpec> {
     {
         Some(("", false, (1, 1), Minor::Any))
     } else {
+        #[cfg(feature = "homekit")]
+        if let Some((private, version)) = ha_integrations::homekit::store(key) {
+            return Some(("", private, (version, 1), Minor::Any));
+        } else if key == ha_integrations::homekit::UUID_KEY {
+            return Some(("", true, (1, 1), Minor::Any));
+        }
         None
     }
 }

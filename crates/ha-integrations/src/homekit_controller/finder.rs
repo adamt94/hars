@@ -19,12 +19,17 @@ const WINDOW: Duration = Duration::from_secs(3);
 /// While one can't be reached they are asked for again, this often.
 const AGAIN: Duration = Duration::from_secs(60);
 
+/// An integration's name, by its domain.
+pub type Names = fn(&str) -> Option<&'static str>;
+
 /// Where accessories are looked for, and who does while anyone wants to
 /// know: the entries that run, and a flow.
 pub struct Shared {
     mdns: SocketAddrV4,
     window: Duration,
     finder: Mutex<Weak<Finder>>,
+    /// Those the bridge says made a device.
+    names: Names,
 }
 
 impl Default for Shared {
@@ -47,7 +52,21 @@ impl Shared {
             mdns,
             window,
             finder: Mutex::default(),
+            names: |_| None,
         }
+    }
+
+    pub fn with_names(self, names: Names) -> Self {
+        Self { names, ..self }
+    }
+
+    pub(crate) fn names(&self) -> Names {
+        self.names
+    }
+
+    /// The mDNS group, or its stand-in.
+    pub(crate) fn mdns(&self) -> SocketAddrV4 {
+        self.mdns
     }
 
     /// Whether anyone looks for accessories.

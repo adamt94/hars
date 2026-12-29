@@ -127,32 +127,34 @@ pub(crate) fn modulus() -> [u8; LENGTH] {
     N.to_be_bytes().into()
 }
 
-/// The accessory's side, for the tests.
-#[cfg(test)]
+/// The accessory, which knows the setup code.
 pub(crate) struct Server {
     salt: [u8; 16],
-    code: String,
+    verifier: Number,
+    ours: Uint<{ crypto_bigint::U128::LIMBS }>,
     pub public: [u8; LENGTH],
 }
 
-#[cfg(test)]
 impl Server {
-    const SECRET: Uint<{ crypto_bigint::U128::LIMBS }> = Uint::from_u64(0x1234_5678_9abc_def1);
-
-    pub fn new(code: &str, salt: [u8; 16]) -> Self {
-        let group = Group::new().unwrap();
+    pub fn new(code: &str, salt: [u8; 16], ours: [u8; 16]) -> Option<Self> {
+        let group = Group::new()?;
+        let ours = Uint::from_be_bytes(ours.into());
         let verifier = group.g.pow(&secret(&salt, code));
-        let public = bytes(&(group.k * verifier + group.g.pow(&Self::SECRET)));
-        let code = code.to_owned();
-        Self { salt, code, public }
+        let public = bytes(&(group.k * verifier + group.g.pow(&ours)));
+        Some(Self {
+            salt,
+            verifier,
+            ours,
+            public,
+        })
     }
 
     /// The key, and its own proof if the controller's is right.
+    /// With a number that is no public key anyone would agree: `None`.
     pub fn agree(&self, theirs: &[u8], shown: &[u8]) -> Option<([u8; 64], [u8; 64])> {
-        let group = Group::new().unwrap();
-        let verifier = group.g.pow(&secret(&self.salt, &self.code));
-        let mix = int(hash(&[theirs, &self.public]));
-        let shared = (group.number(theirs)? * verifier.pow(&mix)).pow(&Self::SECRET);
+        let number = Group::new()?.number(theirs)?;
+        let mix = int(hash(&[&bytes(&number), &self.public]));
+        let shared = (number * self.verifier.pow(&mix)).pow(&self.ours);
         let key = hash(&[&bytes(&shared)]);
         let expected = proof(&self.salt, theirs, &self.public, &key);
         (shown == expected).then(|| (key, hash(&[theirs, &expected, &key])))

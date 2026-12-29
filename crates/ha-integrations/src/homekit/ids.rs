@@ -1,0 +1,167 @@
+//! The numbers that controllers know accessories and their parts by. They
+//! never change, so they are kept (`aidmanager.py`, `iidmanager.py`).
+
+use crate::hap::served::Numbers;
+use ha_core::storage::{Store, StoreError};
+use ha_registry::Entity;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, HashSet};
+use std::path::Path;
+
+/// `ACCESSORY_INFORMATION_SERVICE`: always number 1.
+const INFORMATION: &str = "3E";
+
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+struct Allocations<T> {
+    #[serde(default)]
+    allocations: T,
+}
+
+/// Accessories by the unique id of their entity, or without one by its
+/// entity id.
+#[derive(Debug, Default)]
+pub(super) struct Aids {
+    kept: Allocations<BTreeMap<String, u64>>,
+    used: HashSet<u64>,
+    pub changed: bool,
+}
+
+/// By accessory, then `SERVICE_name_CHARACTERISTIC_name`.
+type Parts = BTreeMap<String, BTreeMap<String, u64>>;
+
+#[derive(Debug, Default)]
+pub(super) struct Iids {
+    kept: Allocations<Parts>,
+    /// The highest given to each accessory.
+    last: BTreeMap<u64, u64>,
+    pub changed: bool,
+}
+
+fn fnv1a(text: &str) -> u64 {
+    let hash = text.bytes().fold(0x811c_9dc5_u32, |hash, b| {
+        (hash ^ u32::from(b)).wrapping_mul(0x0100_0193)
+    });
+    hash.into()
+}
+
+pub(super) fn aid_store(config: &Path, entry_id: &str) -> Store {
+    Store::new(config, format!("homekit.{entry_id}.aids"), 1, 1, false)
+}
+
+pub(super) fn iid_store(config: &Path, entry_id: &str) -> Store {
+    Store::new(config, format!("homekit.{entry_id}.iids"), 2, 1, false)
+}
+
+impl Aids {
+    pub fn load(store: &Store) -> Result<Self, StoreError> {
+        let kept: Allocations<BTreeMap<String, u64>> = store.load()?.unwrap_or_default();
+        let used = kept.allocations.values().copied().collect();
+        Ok(Self {
+            kept,
+            used,
+            changed: false,
+        })
+    }
+
+    pub fn save(&self, store: &Store) -> std::io::Result<()> {
+        store.save(&self.kept)
+    }
+
+    /// `get_or_allocate_aid_for_entity_id`.
+    pub fn of(&mut self, entity_id: &str, row: Option<&Entity>) -> Option<u64> {
+        let all = &mut self.kept.allocations;
+        let unique = row.map(|row| {
+            let domain = entity_id.split('.').next().unwrap_or_default();
+            let of = |id: &str| format!("{}.{domain}.{id}", row.platform);
+            let unique = row.unique_id.clone().unwrap_or_default();
+            let now = of(&ha_core::py::str_json(&unique));
+            let before = row.previous_unique_id.as_ref().filter(|id| !id.is_null());
+            if let Some(before) = before
+                && !all.contains_key(&now)
+                && let Some(aid) = all.remove(&of(&ha_core::py::str_json(before)))
+            {
+                all.insert(now.clone(), aid);
+                self.changed = true;
+            }
+            now
+        });
+        let known = unique.as_ref().and_then(|id| all.get(id));
+        if let Some(aid) = known.or_else(|| all.get(entity_id)) {
+            return Some(*aid);
+        }
+        let hashes = unique.as_deref().into_iter().chain([entity_id]).map(fnv1a);
+        let randoms = (0..5).map(|_| rand::random_range(2..u64::MAX));
+        let free = |aid: &u64| *aid > 1 && !self.used.contains(aid);
+        let aid = hashes.chain(randoms).find(free)?;
+        all.insert(unique.unwrap_or_else(|| entity_id.to_owned()), aid);
+        self.used.insert(aid);
+        self.changed = true;
+        Some(aid)
+    }
+}
+
+impl Iids {
+    pub fn load(store: &Store, older: &Store) -> Result<Self, StoreError> {
+        let kept = match store.load() {
+            Ok(kept) => kept.unwrap_or_default(),
+            // Before 2022.12 every part of every accessory had a number of
+            // its own.
+            Err(StoreError::TooOld { found: 1, .. }) => {
+                let old: Allocations<BTreeMap<String, u64>> = older.load()?.unwrap_or_default();
+                Allocations {
+                    allocations: migrate(old.allocations),
+                }
+            }
+            Err(e) => return Err(e),
+        };
+        let last = kept.allocations.iter().filter_map(|(aid, parts)| {
+            let last = parts.values().max().copied();
+            Some((aid.parse().ok()?, last.unwrap_or(1)))
+        });
+        Ok(Self {
+            last: last.collect(),
+            kept,
+            changed: false,
+        })
+    }
+
+    pub fn save(&self, store: &Store) -> std::io::Result<()> {
+        store.save(&self.kept)
+    }
+}
+
+/// `IIDStorage._async_migrate_func`.
+fn migrate(old: BTreeMap<String, u64>) -> Parts {
+    let mut new = Parts::new();
+    for (key, iid) in old {
+        let Some((aid, rest)) = key.split_once('_') else {
+            continue;
+        };
+        let parts = new.entry(aid.to_owned()).or_default();
+        let mut split = rest.split('_');
+        let information = split.next() == Some(INFORMATION) && split.nth(1) == Some("");
+        if information {
+            parts.insert(rest.to_owned(), 1);
+        } else if iid != 1 {
+            parts.insert(rest.to_owned(), iid);
+        }
+    }
+    new
+}
+
+impl Numbers for Iids {
+    /// `get_or_allocate_iid`.
+    fn iid(&mut self, aid: u64, service: &str, unique: &str, characteristic: &str) -> u64 {
+        let of = self.kept.allocations.entry(aid.to_string()).or_default();
+        let last = self.last.entry(aid).or_insert(1);
+        if service == INFORMATION && characteristic.is_empty() {
+            return 1;
+        }
+        let key = format!("{service}_{unique}_{characteristic}_");
+        *of.entry(key).or_insert_with(|| {
+            *last += 1;
+            self.changed = true;
+            *last
+        })
+    }
+}

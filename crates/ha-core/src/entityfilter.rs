@@ -224,6 +224,11 @@ impl EntityFilter {
         !(self.exclude_e.is_empty() && self.exclude_d.is_empty() && self.exclude_g.is_empty())
     }
 
+    /// `explicitly_included`: named, or by a pattern.
+    pub fn names(&self, entity_id: &str) -> bool {
+        self.include_e.contains(entity_id) || self.include_g.iter().any(|g| g.matches(entity_id))
+    }
+
     /// `_generate_filter_from_sets_and_pattern_lists`, cases 1–6.
     pub fn matches(&self, entity_id: &str) -> bool {
         let domain = entity_id.split('.').next().unwrap_or(entity_id);

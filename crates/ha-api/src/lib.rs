@@ -33,7 +33,7 @@ pub use frontend_data::FrontendData;
 pub use labs::Labs;
 pub use lovelace::Lovelace;
 pub use onboarding::installation_type;
-pub use ws::WHOAMI_URL;
+pub use ws::{WHOAMI_URL, integration_name};
 
 use axum::{
     Router,

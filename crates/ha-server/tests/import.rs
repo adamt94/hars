@@ -4232,3 +4232,69 @@ fn homekit_config_entries_keep_their_pairings() {
         assert!(!text.contains(&"a5".repeat(32)), "{text}");
     }
 }
+
+/// A HomeKit bridge comes with its keys, its pairings and the numbers its
+/// accessories are known by: Apple Home goes on as it was.
+#[cfg(feature = "homekit")]
+#[test]
+fn a_homekit_bridge_imports_with_its_pairings() {
+    use std::os::unix::fs::PermissionsExt;
+    let src = temp("homekit-bridge");
+    let dest = temp("homekit-bridge-dest");
+    release("2026.6.1", &src, &[]);
+    let entry = json!({
+        "created_at": "2026-06-01T00:00:00.000000+00:00",
+        "data": {"name": "HASS Bridge", "port": 21064, "exclude_accessory_mode": true},
+        "disabled_by": null, "discovery_keys": {}, "domain": "homekit",
+        "entry_id": "BRIDGE", "minor_version": 1,
+        "modified_at": "2026-06-01T00:00:00.000000+00:00",
+        "options": {"mode": "bridge", "filter": {"include_domains": ["light"]}},
+        "pref_disable_new_entities": false, "pref_disable_polling": false,
+        "source": "user", "subentries": [], "title": "HASS Bridge:21064",
+        "unique_id": null, "version": 1
+    });
+    edit_store(&src, "core.config_entries", |s| {
+        s["data"]["entries"]
+            .as_array_mut()
+            .unwrap()
+            .push(entry.clone());
+    });
+    let secret = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+    let state = json!({"mac": "02:00:5E:00:53:01", "config_version": 7, "private_key": secret});
+    let numbers = json!({"allocations": {"light.lamp": 1234}});
+    let store = |version: u32, key: &str, data: &Value| json!({"version": version, "minor_version": 1, "key": key, "data": data});
+    let files = [
+        ("homekit.BRIDGE.state", state, 0o600),
+        (
+            "homekit.BRIDGE.aids",
+            store(1, "homekit.BRIDGE.aids", &numbers),
+            0o644,
+        ),
+        (
+            "homekit.BRIDGE.iids",
+            store(2, "homekit.BRIDGE.iids", &numbers),
+            0o644,
+        ),
+        (
+            "core.uuid",
+            store(1, "core.uuid", &json!({"uuid": "0a"})),
+            0o600,
+        ),
+    ];
+    for (key, data, _) in &files {
+        std::fs::write(src.join(".storage").join(key), data.to_string()).unwrap();
+    }
+    let out = hars(&dest, &["import", src.to_str().unwrap()]);
+    assert!(out.status.success(), "{out:?}");
+    for (key, data, mode) in &files {
+        let file = dest.join(".storage").join(key);
+        assert_eq!(read_json(&file), *data, "{key}");
+        let is = std::fs::metadata(&file).unwrap().permissions().mode();
+        assert_eq!(is & 0o777, *mode, "{key}");
+    }
+    let report = read_json(&dest.join("import-report.json"));
+    let entries = report["config_entries"].as_array().unwrap();
+    let bridge = entries.iter().find(|e| e["entry_id"] == "BRIDGE").unwrap();
+    assert_eq!(bridge["supported"], true);
+    assert!(!report.to_string().contains(secret));
+}

@@ -31,6 +31,7 @@ using it.
 | [Philips Hue](#philips-hue) | `hue` | Local, pushed by the bridge | The UI, or import |
 | [TP-Link Smart Home](#tp-link-smart-home) | `tplink` | Local, polled every 5 s | The UI, or import, with the `tplink` build feature |
 | [HomeKit Device](#homekit-device) | `homekit_controller` | Local, pushed, and polled every 60 s | The UI, or import, with the `homekit` build feature |
+| [HomeKit Bridge](#homekit-bridge) | `homekit` | Local, pushed to Apple Home | Import, with the `homekit` build feature |
 | [LIFX](#lifx) | `lifx` | Local, polled every 10 s | The UI, or import |
 | [SwitchBot Cloud](#switchbot-cloud) | `switchbot_cloud` | Cloud, polled every 600 s | The UI, or import |
 | [Matter](#matter) | `matter` | Local push from Matter Server | The UI, or import |
@@ -371,6 +372,43 @@ Not yet in hars:
   state.
 - Device triggers. Use the event entities of doorbells and remotes instead.
 - Accessories on Bluetooth or Thread. The import report names them.
+
+### HomeKit Bridge
+
+Your entities in Apple Home, through the bridge you had in Home Assistant. It
+needs the `homekit` build feature, as HomeKit Device does.
+
+**Look at what your bridge serves first.** hars doesn't serve these yet, and
+leaves them out: alarms, cameras, covers, fans, humidifiers, media players,
+remotes with activities, thermostats and water heaters. Apple Home forgets an
+accessory that a bridge no longer has, with its room, scenes and automations.
+The log names each entity that is left out. If you need one of them, remove
+the entry in hars, or wait before you move.
+
+`hars import` brings Home Assistant's `homekit` entries over with their keys
+and the numbers that Apple Home knows the accessories by, so nothing is paired
+again, and rooms and automations stay. Stop Home Assistant before you start
+hars: only one of them can be the bridge. hars listens on the same port, 21064
+as a rule, which has to be reachable from your home hub and phones. It says
+where it is by mDNS, so with the installer's set-up for Docker Desktop on a Mac
+or on Windows, Apple Home doesn't find it.
+
+It serves switches, automations, scenes, scripts, buttons, selects, lights, locks, valves, vacuums, lawn mowers, people and device
+trackers, binary sensors, and sensors for temperature, humidity, light, air
+quality, carbon monoxide and carbon dioxide, as Home Assistant 2026.6.1 does:
+with the entry's filter, names, types and linked battery sensors and valve
+times. Accessory mode works for the same entities.
+
+A bridge that isn't paired puts its code in a notification, for **Add
+accessory > More options** in Apple Home. **Deleting an entry ends the
+pairing**: Apple Home then has to be set up again.
+
+Not yet in hars:
+
+- Adding a bridge in Settings, changing its options there, and the QR code.
+- The entities above, a lock's doorbell, and the triggers of a device
+  (`devices` in its options).
+- The actions `homekit.reload`, `homekit.reset_accessory` and `homekit.unpair`.
 
 ### LIFX
 

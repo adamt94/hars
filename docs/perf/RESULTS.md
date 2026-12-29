@@ -1610,3 +1610,25 @@ The x86-64 musl build with the default features (relocations packed, as the
 image's) went from 15,229,352 to 15,263,336 bytes: 33,984 more, under the
 15,728,640 limit. There is no new task or timer: a notification is stored and
 sent to open panels when an action makes it.
+
+### Optional HomeKit Bridge, 2026-12-29
+
+The x86-64 musl build (relocations packed, as the image's) on `9b20b826`
+plus this change is 15,262,760 bytes with the default features (576 fewer)
+and 16,087,656 with `--features homekit`: 358,944 over the 15,728,640 limit,
+which is for the default image and doesn't cover this feature.
+
+macOS aarch64 release build with debug assertions, so that the bridge keeps
+to 127.0.0.1. The stand-in accessory's entry is there in both runs; the
+bridge serves five of its entities to one paired controller that stays
+connected. The first run was idle for 60 s, the second for 5 s. An earlier run
+with a browser opened first also used 0.00 s of CPU in 60 s.
+
+| entries | RSS | CPU used while idle |
+|---|---|---|
+| HomeKit Device | 12.5 MiB | 0.00 s |
+| HomeKit Device and Bridge | 14.2 MiB | 0.00 s |
+
+A bridge has a TCP listener, an mDNS socket and a task for each connection.
+On a real network each mDNS packet wakes it, as with Google Cast. It has no
+timer while nothing is due.

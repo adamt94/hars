@@ -27,6 +27,7 @@ pub(crate) mod template;
 mod weather;
 
 pub use config::WHOAMI_URL;
+pub use manifest::integration_name;
 
 use crate::Shared;
 use crate::auth::RemoteIp;

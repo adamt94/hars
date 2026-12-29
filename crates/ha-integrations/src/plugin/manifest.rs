@@ -63,6 +63,8 @@ const BUILTIN_DOMAINS: &[&str] = &[
     "homeassistant",
     "http",
     #[cfg(feature = "homekit")]
+    "homekit",
+    #[cfg(feature = "homekit")]
     "homekit_controller",
     "hue",
     "labs",

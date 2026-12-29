@@ -1,0 +1,1315 @@
+{
+ "accessories": [
+  {
+   "aid": 1,
+   "services": [
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 2,
+       "perms": [
+        "pw"
+       ],
+       "type": "14"
+      },
+      {
+       "format": "string",
+       "iid": 3,
+       "perms": [
+        "pr"
+       ],
+       "type": "20",
+       "value": "Home Assistant"
+      },
+      {
+       "format": "string",
+       "iid": 4,
+       "perms": [
+        "pr"
+       ],
+       "type": "21",
+       "value": "Bridge"
+      },
+      {
+       "format": "string",
+       "iid": 5,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "Some"
+      },
+      {
+       "format": "string",
+       "iid": 6,
+       "perms": [
+        "pr"
+       ],
+       "type": "30",
+       "value": "homekit.bridge"
+      },
+      {
+       "format": "string",
+       "iid": 7,
+       "perms": [
+        "pr"
+       ],
+       "type": "52",
+       "value": "2026.6.1"
+      }
+     ],
+     "iid": 1,
+     "type": "3E"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "string",
+       "iid": 9,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "37",
+       "value": "01.01.00"
+      }
+     ],
+     "iid": 8,
+     "type": "A2"
+    }
+   ]
+  },
+  {
+   "aid": 2633855331,
+   "services": [
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 2,
+       "perms": [
+        "pw"
+       ],
+       "type": "14"
+      },
+      {
+       "format": "string",
+       "iid": 3,
+       "perms": [
+        "pr"
+       ],
+       "type": "20",
+       "value": "Home Assistant Sensor"
+      },
+      {
+       "format": "string",
+       "iid": 4,
+       "perms": [
+        "pr"
+       ],
+       "type": "21",
+       "value": "Sensor"
+      },
+      {
+       "format": "string",
+       "iid": 5,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "temp c"
+      },
+      {
+       "format": "string",
+       "iid": 6,
+       "perms": [
+        "pr"
+       ],
+       "type": "30",
+       "value": "sensor.temp_c"
+      },
+      {
+       "format": "string",
+       "iid": 7,
+       "perms": [
+        "pr"
+       ],
+       "type": "52",
+       "value": "2026.6.1"
+      }
+     ],
+     "iid": 1,
+     "type": "3E"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "float",
+       "iid": 9,
+       "maxValue": 999,
+       "minStep": 0.1,
+       "minValue": -273,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "11",
+       "unit": "celsius",
+       "value": 21.6
+      }
+     ],
+     "iid": 8,
+     "type": "8A"
+    }
+   ]
+  },
+  {
+   "aid": 2684188188,
+   "services": [
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 2,
+       "perms": [
+        "pw"
+       ],
+       "type": "14"
+      },
+      {
+       "format": "string",
+       "iid": 3,
+       "perms": [
+        "pr"
+       ],
+       "type": "20",
+       "value": "Home Assistant Sensor"
+      },
+      {
+       "format": "string",
+       "iid": 4,
+       "perms": [
+        "pr"
+       ],
+       "type": "21",
+       "value": "Sensor"
+      },
+      {
+       "format": "string",
+       "iid": 5,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "temp f"
+      },
+      {
+       "format": "string",
+       "iid": 6,
+       "perms": [
+        "pr"
+       ],
+       "type": "30",
+       "value": "sensor.temp_f"
+      },
+      {
+       "format": "string",
+       "iid": 7,
+       "perms": [
+        "pr"
+       ],
+       "type": "52",
+       "value": "2026.6.1"
+      }
+     ],
+     "iid": 1,
+     "type": "3E"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "float",
+       "iid": 9,
+       "maxValue": 999,
+       "minStep": 0.1,
+       "minValue": -273,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "11",
+       "unit": "celsius",
+       "value": 21.1
+      }
+     ],
+     "iid": 8,
+     "type": "8A"
+    }
+   ]
+  },
+  {
+   "aid": 2768076283,
+   "services": [
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 2,
+       "perms": [
+        "pw"
+       ],
+       "type": "14"
+      },
+      {
+       "format": "string",
+       "iid": 3,
+       "perms": [
+        "pr"
+       ],
+       "type": "20",
+       "value": "Home Assistant Sensor"
+      },
+      {
+       "format": "string",
+       "iid": 4,
+       "perms": [
+        "pr"
+       ],
+       "type": "21",
+       "value": "Sensor"
+      },
+      {
+       "format": "string",
+       "iid": 5,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "temp k"
+      },
+      {
+       "format": "string",
+       "iid": 6,
+       "perms": [
+        "pr"
+       ],
+       "type": "30",
+       "value": "sensor.temp_k"
+      },
+      {
+       "format": "string",
+       "iid": 7,
+       "perms": [
+        "pr"
+       ],
+       "type": "52",
+       "value": "2026.6.1"
+      }
+     ],
+     "iid": 1,
+     "type": "3E"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "float",
+       "iid": 9,
+       "maxValue": 999,
+       "minStep": 0.1,
+       "minValue": -273,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "11",
+       "unit": "celsius",
+       "value": 26.9
+      }
+     ],
+     "iid": 8,
+     "type": "8A"
+    }
+   ]
+  }
+ ],
+ "aids": {
+  "sensor.temp_c": 2633855331,
+  "sensor.temp_f": 2684188188,
+  "sensor.temp_k": 2768076283
+ },
+ "device": {
+  "connections": [
+   [
+    "mac",
+    "aa:bb:cc:dd:ee:ff"
+   ]
+  ],
+  "entry_type": "service",
+  "identifiers": [
+   [
+    "homekit",
+    "bridge",
+    "homekit.bridge"
+   ]
+  ],
+  "manufacturer": "Home Assistant",
+  "model": "HomeBridge",
+  "name": "Some"
+ },
+ "entry": {
+  "data": {
+   "exclude_accessory_mode": true,
+   "name": "Some",
+   "port": 21066
+  },
+  "domain": "homekit",
+  "entry_id": "bridge",
+  "options": {
+   "filter": {
+    "exclude_domains": [],
+    "exclude_entities": [],
+    "exclude_entity_globs": [],
+    "include_domains": [
+     "lock"
+    ],
+    "include_entities": [],
+    "include_entity_globs": [
+     "sensor.temp_*"
+    ]
+   }
+  },
+  "title": "Some"
+ },
+ "hash": "72c084762d9a021f1feeadcb67772405967fa3bd3147f61616c392e4d1c8ab1cf1e079846cacf00b8919b41605faa2c25f6da7a5536f3d472ba983b957df47bb",
+ "iids": {
+  "1": {
+   "3E__14_": 2,
+   "3E__20_": 3,
+   "3E__21_": 4,
+   "3E__23_": 5,
+   "3E__30_": 6,
+   "3E__52_": 7,
+   "A2__37_": 9,
+   "A2___": 8
+  },
+  "2633855331": {
+   "3E__14_": 2,
+   "3E__20_": 3,
+   "3E__21_": 4,
+   "3E__23_": 5,
+   "3E__30_": 6,
+   "3E__52_": 7,
+   "8A__11_": 9,
+   "8A___": 8
+  },
+  "2684188188": {
+   "3E__14_": 2,
+   "3E__20_": 3,
+   "3E__21_": 4,
+   "3E__23_": 5,
+   "3E__30_": 6,
+   "3E__52_": 7,
+   "8A__11_": 9,
+   "8A___": 8
+  },
+  "2768076283": {
+   "3E__14_": 2,
+   "3E__20_": 3,
+   "3E__21_": 4,
+   "3E__23_": 5,
+   "3E__30_": 6,
+   "3E__52_": 7,
+   "8A__11_": 9,
+   "8A___": 8
+  }
+ },
+ "registries": {
+  "devices": {
+   "deleted_devices": [],
+   "devices": [
+    {
+     "area_id": null,
+     "config_entries": [
+      "hue-entry"
+     ],
+     "config_entries_subentries": {
+      "hue-entry": [
+       null
+      ]
+     },
+     "configuration_url": null,
+     "connections": [],
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "disabled_by": null,
+     "entry_type": null,
+     "hw_version": "7",
+     "id": "id-0",
+     "identifiers": [
+      [
+       "hue",
+       "watch"
+      ]
+     ],
+     "labels": [],
+     "manufacturer": "Acme Acme Acme Acme Acme Acme Acme Acme Acme Acme Acme Acme Acme Acme Acme Acme Acme Acme Acme Acme ",
+     "model": "W_1",
+     "model_id": null,
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": "watch",
+     "name_by_user": null,
+     "primary_config_entry": "hue-entry",
+     "serial_number": null,
+     "sw_version": "v1.2.3-beta 4",
+     "via_device_id": null
+    },
+    {
+     "area_id": null,
+     "config_entries": [
+      "hue-entry"
+     ],
+     "config_entries_subentries": {
+      "hue-entry": [
+       null
+      ]
+     },
+     "configuration_url": null,
+     "connections": [],
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "disabled_by": null,
+     "entry_type": null,
+     "hw_version": null,
+     "id": "id-1",
+     "identifiers": [
+      [
+       "hue",
+       "lamp"
+      ]
+     ],
+     "labels": [],
+     "manufacturer": null,
+     "model": "Bulb",
+     "model_id": null,
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": "lamp",
+     "name_by_user": null,
+     "primary_config_entry": "hue-entry",
+     "serial_number": null,
+     "sw_version": "garbage",
+     "via_device_id": null
+    }
+   ]
+  },
+  "entities": {
+   "deleted_entities": [],
+   "entities": [
+    {
+     "aliases": [],
+     "aliases_v2": [
+      null
+     ],
+     "area_id": null,
+     "capabilities": null,
+     "categories": {},
+     "config_entry_id": "hue-entry",
+     "config_subentry_id": null,
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "device_class": null,
+     "device_id": "id-0",
+     "disabled_by": null,
+     "entity_category": null,
+     "entity_id": "sensor.watch",
+     "has_entity_name": false,
+     "hidden_by": null,
+     "icon": null,
+     "id": "id-2",
+     "labels": [],
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": null,
+     "object_id_base": null,
+     "options": {},
+     "original_device_class": "temperature",
+     "original_icon": null,
+     "original_name": null,
+     "platform": "hue",
+     "previous_unique_id": null,
+     "suggested_object_id": "watch",
+     "supported_features": 0,
+     "translation_key": null,
+     "unique_id": "w-t",
+     "unit_of_measurement": null
+    },
+    {
+     "aliases": [],
+     "aliases_v2": [
+      null
+     ],
+     "area_id": null,
+     "capabilities": null,
+     "categories": {},
+     "config_entry_id": "hue-entry",
+     "config_subentry_id": null,
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "device_class": null,
+     "device_id": "id-0",
+     "disabled_by": null,
+     "entity_category": null,
+     "entity_id": "sensor.watch_battery",
+     "has_entity_name": false,
+     "hidden_by": null,
+     "icon": null,
+     "id": "id-3",
+     "labels": [],
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": null,
+     "object_id_base": null,
+     "options": {},
+     "original_device_class": "battery",
+     "original_icon": null,
+     "original_name": null,
+     "platform": "hue",
+     "previous_unique_id": null,
+     "suggested_object_id": "watch_battery",
+     "supported_features": 0,
+     "translation_key": null,
+     "unique_id": "w-b",
+     "unit_of_measurement": null
+    },
+    {
+     "aliases": [],
+     "aliases_v2": [
+      null
+     ],
+     "area_id": null,
+     "capabilities": null,
+     "categories": {},
+     "config_entry_id": "hue-entry",
+     "config_subentry_id": null,
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "device_class": null,
+     "device_id": "id-0",
+     "disabled_by": null,
+     "entity_category": null,
+     "entity_id": "binary_sensor.watch_charging",
+     "has_entity_name": false,
+     "hidden_by": null,
+     "icon": null,
+     "id": "id-4",
+     "labels": [],
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": null,
+     "object_id_base": null,
+     "options": {},
+     "original_device_class": "battery_charging",
+     "original_icon": null,
+     "original_name": null,
+     "platform": "hue",
+     "previous_unique_id": null,
+     "suggested_object_id": "watch_charging",
+     "supported_features": 0,
+     "translation_key": null,
+     "unique_id": "w-c",
+     "unit_of_measurement": null
+    },
+    {
+     "aliases": [],
+     "aliases_v2": [
+      null
+     ],
+     "area_id": null,
+     "capabilities": null,
+     "categories": {},
+     "config_entry_id": "hue-entry",
+     "config_subentry_id": null,
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "device_class": null,
+     "device_id": "id-1",
+     "disabled_by": null,
+     "entity_category": null,
+     "entity_id": "light.color",
+     "has_entity_name": false,
+     "hidden_by": null,
+     "icon": null,
+     "id": "id-5",
+     "labels": [],
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": null,
+     "object_id_base": null,
+     "options": {},
+     "original_device_class": null,
+     "original_icon": null,
+     "original_name": null,
+     "platform": "hue",
+     "previous_unique_id": null,
+     "suggested_object_id": "color",
+     "supported_features": 0,
+     "translation_key": null,
+     "unique_id": "l-1",
+     "unit_of_measurement": null
+    },
+    {
+     "aliases": [],
+     "aliases_v2": [
+      null
+     ],
+     "area_id": null,
+     "capabilities": null,
+     "categories": {},
+     "config_entry_id": "hue-entry",
+     "config_subentry_id": null,
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "device_class": null,
+     "device_id": null,
+     "disabled_by": null,
+     "entity_category": null,
+     "entity_id": "light.tunable",
+     "has_entity_name": false,
+     "hidden_by": null,
+     "icon": null,
+     "id": "id-6",
+     "labels": [],
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": null,
+     "object_id_base": null,
+     "options": {},
+     "original_device_class": null,
+     "original_icon": null,
+     "original_name": null,
+     "platform": "tuya",
+     "previous_unique_id": null,
+     "suggested_object_id": "tunable",
+     "supported_features": 0,
+     "translation_key": null,
+     "unique_id": "l-2",
+     "unit_of_measurement": null
+    },
+    {
+     "aliases": [],
+     "aliases_v2": [
+      null
+     ],
+     "area_id": null,
+     "capabilities": null,
+     "categories": {},
+     "config_entry_id": "hue-entry",
+     "config_subentry_id": null,
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "device_class": null,
+     "device_id": null,
+     "disabled_by": null,
+     "entity_category": null,
+     "entity_id": "switch.plain",
+     "has_entity_name": false,
+     "hidden_by": null,
+     "icon": null,
+     "id": "id-7",
+     "labels": [],
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": null,
+     "object_id_base": null,
+     "options": {},
+     "original_device_class": null,
+     "original_icon": null,
+     "original_name": null,
+     "platform": "not_an_integration",
+     "previous_unique_id": null,
+     "suggested_object_id": "plain",
+     "supported_features": 0,
+     "translation_key": null,
+     "unique_id": "s-1",
+     "unit_of_measurement": null
+    },
+    {
+     "aliases": [],
+     "aliases_v2": [
+      null
+     ],
+     "area_id": null,
+     "capabilities": null,
+     "categories": {},
+     "config_entry_id": "hue-entry",
+     "config_subentry_id": null,
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "device_class": null,
+     "device_id": null,
+     "disabled_by": null,
+     "entity_category": "diagnostic",
+     "entity_id": "sensor.diagnostic",
+     "has_entity_name": false,
+     "hidden_by": null,
+     "icon": null,
+     "id": "id-8",
+     "labels": [],
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": null,
+     "object_id_base": null,
+     "options": {},
+     "original_device_class": null,
+     "original_icon": null,
+     "original_name": null,
+     "platform": "hue",
+     "previous_unique_id": null,
+     "suggested_object_id": "diagnostic",
+     "supported_features": 0,
+     "translation_key": null,
+     "unique_id": "d",
+     "unit_of_measurement": null
+    },
+    {
+     "aliases": [],
+     "aliases_v2": [
+      null
+     ],
+     "area_id": null,
+     "capabilities": null,
+     "categories": {},
+     "config_entry_id": "hue-entry",
+     "config_subentry_id": null,
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "device_class": null,
+     "device_id": null,
+     "disabled_by": null,
+     "entity_category": null,
+     "entity_id": "sensor.hidden",
+     "has_entity_name": false,
+     "hidden_by": "user",
+     "icon": null,
+     "id": "id-9",
+     "labels": [],
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": null,
+     "object_id_base": null,
+     "options": {},
+     "original_device_class": null,
+     "original_icon": null,
+     "original_name": null,
+     "platform": "hue",
+     "previous_unique_id": null,
+     "suggested_object_id": "hidden",
+     "supported_features": 0,
+     "translation_key": null,
+     "unique_id": "h",
+     "unit_of_measurement": null
+    },
+    {
+     "aliases": [],
+     "aliases_v2": [
+      null
+     ],
+     "area_id": null,
+     "capabilities": null,
+     "categories": {},
+     "config_entry_id": "hue-entry",
+     "config_subentry_id": null,
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "device_class": null,
+     "device_id": null,
+     "disabled_by": null,
+     "entity_category": "diagnostic",
+     "entity_id": "sensor.named",
+     "has_entity_name": false,
+     "hidden_by": null,
+     "icon": null,
+     "id": "id-10",
+     "labels": [],
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": null,
+     "object_id_base": null,
+     "options": {},
+     "original_device_class": null,
+     "original_icon": null,
+     "original_name": null,
+     "platform": "hue",
+     "previous_unique_id": null,
+     "suggested_object_id": "named",
+     "supported_features": 0,
+     "translation_key": null,
+     "unique_id": "n",
+     "unit_of_measurement": null
+    }
+   ]
+  }
+ },
+ "states": [
+  [
+   "automation.night",
+   "on",
+   {
+    "friendly_name": "Night"
+   }
+  ],
+  [
+   "binary_sensor.co",
+   "off",
+   {
+    "device_class": "carbon_monoxide"
+   }
+  ],
+  [
+   "binary_sensor.door",
+   "on",
+   {
+    "device_class": "door",
+    "friendly_name": "Front_Door!"
+   }
+  ],
+  [
+   "binary_sensor.leak",
+   "off",
+   {
+    "device_class": "moisture"
+   }
+  ],
+  [
+   "binary_sensor.motion",
+   "unavailable",
+   {
+    "device_class": "motion"
+   }
+  ],
+  [
+   "binary_sensor.plain",
+   "on",
+   {}
+  ],
+  [
+   "binary_sensor.smoke",
+   "unknown",
+   {
+    "device_class": "smoke"
+   }
+  ],
+  [
+   "binary_sensor.watch_charging",
+   "on",
+   {
+    "device_class": "battery_charging"
+   }
+  ],
+  [
+   "button.go",
+   "unknown",
+   {
+    "friendly_name": "Go"
+   }
+  ],
+  [
+   "device_tracker.phone",
+   "home",
+   {
+    "battery_charging": false,
+    "battery_level": 15
+   }
+  ],
+  [
+   "input_boolean.flag",
+   "off",
+   {}
+  ],
+  [
+   "input_button.press",
+   "unknown",
+   {}
+  ],
+  [
+   "input_datetime.hidden",
+   "x",
+   {}
+  ],
+  [
+   "input_number.run",
+   "90",
+   {
+    "max": 600,
+    "min": 10,
+    "step": 5
+   }
+  ],
+  [
+   "input_select.mode",
+   "Away_now",
+   {
+    "options": [
+     "Home",
+     "Away_now",
+     "Zzz!"
+    ]
+   }
+  ],
+  [
+   "lawn_mower.robot",
+   "docked",
+   {
+    "supported_features": 7
+   }
+  ],
+  [
+   "light.bright",
+   "on",
+   {
+    "brightness": 2,
+    "color_mode": "brightness",
+    "max_color_temp_kelvin": 6535,
+    "min_color_temp_kelvin": 2000,
+    "supported_color_modes": [
+     "brightness"
+    ],
+    "supported_features": 0
+   }
+  ],
+  [
+   "light.color",
+   "on",
+   {
+    "brightness": 128,
+    "color_mode": "hs",
+    "color_temp_kelvin": null,
+    "hs_color": [
+     30.4,
+     70.6
+    ],
+    "max_color_temp_kelvin": 6535,
+    "min_color_temp_kelvin": 2000,
+    "supported_color_modes": [
+     "hs",
+     "color_temp"
+    ],
+    "supported_features": 0
+   }
+  ],
+  [
+   "light.onoff",
+   "off",
+   {
+    "color_mode": null,
+    "max_color_temp_kelvin": 6535,
+    "min_color_temp_kelvin": 2000,
+    "supported_color_modes": [
+     "onoff"
+    ],
+    "supported_features": 0
+   }
+  ],
+  [
+   "light.rgbw",
+   "on",
+   {
+    "brightness": 255,
+    "color_mode": "rgbw",
+    "hs_color": [
+     10,
+     20
+    ],
+    "max_color_temp_kelvin": 6535,
+    "min_color_temp_kelvin": 2000,
+    "supported_color_modes": [
+     "rgbw"
+    ],
+    "supported_features": 0
+   }
+  ],
+  [
+   "light.rgbww",
+   "on",
+   {
+    "brightness": 200,
+    "color_mode": "rgbww",
+    "hs_color": [
+     10,
+     20
+    ],
+    "max_color_temp_kelvin": 6535,
+    "min_color_temp_kelvin": 2000,
+    "supported_color_modes": [
+     "rgbww"
+    ],
+    "supported_features": 0
+   }
+  ],
+  [
+   "light.tunable",
+   "on",
+   {
+    "brightness": 60,
+    "color_mode": "color_temp",
+    "color_temp_kelvin": 3000,
+    "max_color_temp_kelvin": 6535,
+    "min_color_temp_kelvin": 2000,
+    "supported_color_modes": [
+     "color_temp"
+    ],
+    "supported_features": 0
+   }
+  ],
+  [
+   "light.white",
+   "on",
+   {
+    "brightness": 60,
+    "color_mode": "white",
+    "max_color_temp_kelvin": 6535,
+    "min_color_temp_kelvin": 2000,
+    "supported_color_modes": [
+     "rgb",
+     "white"
+    ],
+    "supported_features": 0
+   }
+  ],
+  [
+   "lock.gate",
+   "locked",
+   {}
+  ],
+  [
+   "person.sam",
+   "not_home",
+   {}
+  ],
+  [
+   "remote.plain",
+   "on",
+   {
+    "supported_features": 0
+   }
+  ],
+  [
+   "scene.movie",
+   "2026-01-01T00:00:00+00:00",
+   {}
+  ],
+  [
+   "script.tidy",
+   "off",
+   {
+    "friendly_name": ""
+   }
+  ],
+  [
+   "select.speed",
+   "fast",
+   {
+    "options": [
+     "slow",
+     "fast"
+    ]
+   }
+  ],
+  [
+   "sensor.air_gas",
+   "40",
+   {}
+  ],
+  [
+   "sensor.co",
+   "30.5",
+   {
+    "device_class": "carbon_monoxide",
+    "unit_of_measurement": "ppm"
+   }
+  ],
+  [
+   "sensor.co2_room",
+   "900",
+   {}
+  ],
+  [
+   "sensor.diagnostic",
+   "1",
+   {
+    "device_class": "temperature",
+    "unit_of_measurement": "°C"
+   }
+  ],
+  [
+   "sensor.hidden",
+   "1",
+   {
+    "device_class": "temperature",
+    "unit_of_measurement": "°C"
+   }
+  ],
+  [
+   "sensor.humid",
+   "55.6",
+   {
+    "device_class": "humidity",
+    "unit_of_measurement": "%"
+   }
+  ],
+  [
+   "sensor.lux",
+   "x",
+   {
+    "device_class": "illuminance",
+    "unit_of_measurement": "lx"
+   }
+  ],
+  [
+   "sensor.lux_low",
+   "0",
+   {
+    "device_class": "illuminance",
+    "unit_of_measurement": "lx"
+   }
+  ],
+  [
+   "sensor.named",
+   "1",
+   {
+    "device_class": "temperature",
+    "unit_of_measurement": "°C"
+   }
+  ],
+  [
+   "sensor.no2",
+   "61",
+   {
+    "device_class": "nitrogen_dioxide",
+    "unit_of_measurement": "µg/m³"
+   }
+  ],
+  [
+   "sensor.other",
+   "5",
+   {
+    "device_class": "energy",
+    "unit_of_measurement": "kWh"
+   }
+  ],
+  [
+   "sensor.pm10",
+   "54",
+   {
+    "device_class": "pm10",
+    "unit_of_measurement": "µg/m³"
+   }
+  ],
+  [
+   "sensor.pm25",
+   "35.5",
+   {
+    "device_class": "pm25",
+    "unit_of_measurement": "µg/m³"
+   }
+  ],
+  [
+   "sensor.run_ends",
+   "2026-06-15T12:01:30+00:00",
+   {}
+  ],
+  [
+   "sensor.temp_c",
+   "21.55",
+   {
+    "device_class": "temperature",
+    "unit_of_measurement": "°C"
+   }
+  ],
+  [
+   "sensor.temp_f",
+   "70",
+   {
+    "device_class": "temperature",
+    "unit_of_measurement": "°F"
+   }
+  ],
+  [
+   "sensor.temp_k",
+   "300",
+   {
+    "device_class": "temperature",
+    "unit_of_measurement": "K"
+   }
+  ],
+  [
+   "sensor.voc",
+   "3000.5",
+   {
+    "device_class": "volatile_organic_compounds",
+    "unit_of_measurement": "µg/m³"
+   }
+  ],
+  [
+   "sensor.watch",
+   "20",
+   {
+    "device_class": "temperature",
+    "unit_of_measurement": "°C"
+   }
+  ],
+  [
+   "sensor.watch_battery",
+   "19.4",
+   {
+    "device_class": "battery",
+    "unit_of_measurement": "%"
+   }
+  ],
+  [
+   "sun.sun",
+   "above_horizon",
+   {}
+  ],
+  [
+   "switch.faucet",
+   "on",
+   {}
+  ],
+  [
+   "switch.outlet",
+   "on",
+   {
+    "device_class": "outlet"
+   }
+  ],
+  [
+   "switch.plain",
+   "off",
+   {
+    "friendly_name": "A very long name for a switch that goes on and on until it is too long for Apple"
+   }
+  ],
+  [
+   "switch.shower",
+   "off",
+   {}
+  ],
+  [
+   "switch.sprinkler",
+   "off",
+   {}
+  ],
+  [
+   "switch.typed_outlet",
+   "off",
+   {}
+  ],
+  [
+   "switch.valve",
+   "off",
+   {}
+  ],
+  [
+   "vacuum.bot",
+   "docked",
+   {
+    "supported_features": 8208
+   }
+  ],
+  [
+   "vacuum.old",
+   "on",
+   {
+    "supported_features": 0
+   }
+  ],
+  [
+   "valve.main",
+   "open",
+   {}
+  ]
+ ],
+ "steps": [],
+ "version": 2
+}

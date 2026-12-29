@@ -287,7 +287,7 @@ impl Accessory {
         let answer = match state {
             1 => {
                 let salt = std::array::from_fn(|i| i as u8);
-                let srp = srp::Server::new("031-45-154", salt);
+                let srp = srp::Server::new("031-45-154", salt, [7; 16])?;
                 let answer = tlv::encode(&[
                     (tlv::STATE, &[2]),
                     (tlv::SALT, &salt),
