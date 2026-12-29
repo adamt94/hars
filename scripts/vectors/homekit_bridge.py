@@ -294,6 +294,175 @@ STEPS = [
     {"accessories": True},
 ]
 
+
+
+def cover(cls, features, position=None, tilt=None, **more):
+    return {"device_class": cls, "supported_features": features, "current_position": position,
+            "current_tilt_position": tilt, **more}
+
+
+def fan(features, percentage=None, step=1, **more):
+    return {"supported_features": features, "percentage": percentage, "percentage_step": step,
+            **more}
+
+
+MODES = {"preset_modes": ["Auto", "Sleep!", "turbo"], "preset_mode": "Auto"}
+WET = {"min_humidity": 30, "max_humidity": 80}
+# What moves, blows and guards.
+RIG = {
+    "alarm_control_panel.any": ("disarmed", {}),
+    "alarm_control_panel.away": ("arming", {"supported_features": 32, "code_format": "number"}),
+    "alarm_control_panel.home": ("armed_home", {"supported_features": 1 | 4 | 8}),
+    "alarm_control_panel.new": ("unknown", {"supported_features": 63}),
+    "cover.blind": ("open", cover("blind", 1 | 2 | 4 | 8 | 128, 45, 25)),
+    "cover.curtain": ("closed", cover("curtain", 1 | 2)),
+    "cover.door": ("closed", cover("door", 1 | 2 | 4, 0)),
+    "cover.garage": ("closed", cover("garage", 1 | 2)),
+    "cover.garage_position": ("open", cover("garage", 4, 70.6)),
+    "cover.gate": ("opening", cover("gate", 1, **{"obstruction-detected": True})),
+    "cover.lost": ("unavailable", cover("shutter", 1 | 2 | 4 | 8)),
+    "cover.none": ("open", cover("shade", 16)),
+    "cover.shutter": ("closing", cover(None, 1 | 2 | 8 | 128, None, 100)),
+    "cover.slats": ("open", cover("blind", 128, None, 33)),
+    "cover.unsure": ("unknown", cover("garage", 1 | 2, **{"obstruction-detected": True})),
+    "cover.window": ("opening", cover("window", 1 | 2 | 4 | 8, 20)),
+    "cover.window_basic": ("open", cover("window", 1 | 2)),
+    "fan.basic": ("off", {"supported_features": 48}),
+    "fan.ceiling": ("on", fan(1 | 2 | 4 | 48, 0, 33.333333333333336, direction="reverse",
+                              oscillating=True)),
+    "fan.lost": ("unavailable", fan(1 | 48)),
+    "fan.modes": ("on", fan(1 | 8 | 48, 50, **MODES)),
+    "fan.one": ("on", fan(1 | 8 | 48, 30, 10, preset_modes=["smart"], preset_mode="smart")),
+    "fan.linked": ("on", fan(1 | 8 | 48, 40, 20, **MODES)),
+    "fan.pure": ("on", fan(1 | 8 | 48, 40, 20, **MODES)),
+    "fan.pure_one": ("off", fan(8 | 48, preset_modes=["auto"], preset_mode=None)),
+    "fan.pure_plain": ("on", fan(1 | 48, 10)),
+    "humidifier.dry": ("off", {"device_class": "dehumidifier", "humidity": 50.5, **WET}),
+    "humidifier.lost": ("unavailable", {"device_class": "humidifier", **WET}),
+    "humidifier.odd": ("on", {"device_class": "other", **WET}),
+    "humidifier.wet": ("on", {"humidity": 55, "current_humidity": 41, **WET}),
+    # What they are linked with.
+    "binary_sensor.blocked": ("on", {}),
+    "binary_sensor.filter": ("on", {}),
+    "sensor.life": ("9", {}),
+    "sensor.life_too": ("60", {}),
+    "sensor.fan_humidity": ("47.2", sensor("humidity", "%")),
+    "sensor.fan_pm25": ("40", sensor("pm25", "µg/m³")),
+    "sensor.fan_temperature": ("70", sensor("temperature", "°F")),
+    "sensor.zero": ("0", {}),
+}
+RIG_CONFIG = {
+    "alarm_control_panel.home": {"code": "4321"},
+    "cover.garage": {"linked_obstruction_sensor": "binary_sensor.blocked"},
+    "cover.unsure": {"linked_obstruction_sensor": "sensor.zero"},
+    "fan.pure": {"type": "air_purifier", "linked_humidity_sensor": "sensor.fan_humidity",
+                 "linked_pm25_sensor": "sensor.fan_pm25",
+                 "linked_temperature_sensor": "sensor.fan_temperature",
+                 "linked_filter_change_indication_binary_sensor": "binary_sensor.filter",
+                 "linked_filter_life_level_sensor": "sensor.life"},
+    "fan.pure_one": {"type": "air_purifier",
+                     "linked_filter_life_level_sensor": "sensor.life_too"},
+    "fan.pure_plain": {"type": "air_purifier", "linked_pm25_sensor": "sensor.zero"},
+    "fan.one": {"type": "fan"},
+    "humidifier.dry": {"linked_humidity_sensor": "sensor.fan_humidity"},
+    "humidifier.wet": {"linked_humidity_sensor": "sensor.fan_humidity"},
+}
+
+
+def shown(entity, value, **attributes):
+    """A state with the attributes that it had."""
+    return state(entity, value, **{**RIG[entity][1], **attributes})
+
+
+RIG_STEPS = [
+    # Alarms.
+    *(written(e, to("SecuritySystemTargetState", v))
+      for e in ("alarm_control_panel.any", "alarm_control_panel.home") for v in (0, 1, 2, 3, 4)),
+    *(shown("alarm_control_panel.any", s) for s in (
+        "armed_home", "armed_away", "armed_night", "armed_vacation", "arming", "pending",
+        "disarming", "triggered", "armed_custom_bypass", "unknown", "disarmed")),
+    # Covers.
+    *(step for e in ("cover.garage", "cover.gate")
+      for step in (written(e, to("TargetDoorState", 0)), written(e, to("TargetDoorState", 1)),
+                   *(shown(e, s) for s in ("opening", "open", "closing", "closed", "stopped")),
+                   written(e, to("TargetDoorState", 1)))),
+    *(state("binary_sensor.blocked", s) for s in ("off", "on", "unavailable")),
+    shown("cover.gate", "open", **{"obstruction-detected": False}),
+    *(step for e in ("cover.blind", "cover.door", "cover.window", "cover.garage_position")
+      for step in (written(e, to("TargetPosition", 30)),
+                   shown(e, "closing", current_position=60),
+                   shown(e, "opening", current_position=80),
+                   shown(e, "open", current_position=99.9),
+                   shown(e, "open", current_position=None))),
+    *(step for e in ("cover.shutter", "cover.curtain", "cover.window_basic")
+      for step in (*(written(e, to("TargetPosition", v)) for v in (0, 29, 30, 50, 70, 71, 100)),
+                   *(shown(e, s) for s in ("opening", "open", "closing", "closed", "unknown")))),
+    *(written(e, to("HoldPosition", v)) for e in ("cover.blind", "cover.shutter")
+      for v in (True, 1, False)),
+    *(written(e, to("TargetHorizontalTiltAngle", v)) for e in ("cover.blind", "cover.slats")
+      for v in (-90, -89, 0, 44, 90)),
+    written("cover.slats", to("TargetPosition", 50)),
+    *(shown("cover.slats", "open", current_tilt_position=t) for t in (0, 50, 77, 100, "x")),
+    shown("cover.lost", "open", current_position=10),
+    # Fans.
+    *(step for e in ("fan.basic", "fan.ceiling", "fan.one", "fan.modes", "fan.pure",
+                     "fan.pure_one", "fan.pure_plain")
+      for step in (written(e, to("Active", 1)), written(e, to("Active", 0)),
+                   written(e, to("Active", True)), shown(e, "off"), shown(e, "on"))),
+    *(step for e in ("fan.ceiling", "fan.modes", "fan.pure")
+      for step in (written(e, to("Active", 1), to("RotationSpeed", 60)),
+                   written(e, to("RotationSpeed", 33.3)),
+                   written(e, to("Active", 0), to("RotationSpeed", 0)),
+                   *(shown(e, "on", percentage=p) for p in (0, 100, 12, None)),
+                   shown(e, "off", percentage=0))),
+    written("fan.ceiling", to("SwingMode", 1), to("RotationDirection", 0),
+            to("RotationSpeed", 70), to("Active", 1)),
+    written("fan.ceiling", to("SwingMode", 0), to("RotationDirection", 1)),
+    shown("fan.ceiling", "on", oscillating=False, direction="forward"),
+    shown("fan.ceiling", "on", oscillating=None, direction=None),
+    written("fan.one", to("TargetFanState", 0)),
+    written("fan.one", to("TargetFanState", 1)),
+    shown("fan.one", "on", preset_mode=None, percentage=None),
+    written("fan.one", to("TargetFanState", 0)),
+    *(written(e, to("On", v, nth=n)) for e in ("fan.modes", "fan.pure")
+      for n in (0, 1) for v in (True, False)),
+    *(shown(e, "on", preset_mode=m) for e in ("fan.modes", "fan.pure", "fan.pure_one")
+      for m in ("Sleep!", "Auto", None)),
+    *(written(e, to("TargetAirPurifierState", v))
+      for e in ("fan.pure", "fan.pure_one", "fan.pure_plain") for v in (1, 0)),
+    written("fan.pure", to("Active", 0), to("TargetAirPurifierState", 1)),
+    shown("fan.lost", "on", percentage=5),
+    # Their sensors.
+    *(state(e, s, **RIG[e][1])
+      for e in ("sensor.fan_humidity", "sensor.fan_pm25", "sensor.fan_temperature", "sensor.life",
+                "sensor.life_too", "sensor.zero")
+      for s in ("60.04", "5", "unknown", "unavailable", "x", "0", "150")),
+    *(state("binary_sensor.filter", s) for s in ("off", "unavailable", "on")),
+    # Humidifiers.
+    *(step for e, name in (("humidifier.wet", "RelativeHumidityHumidifierThreshold"),
+                           ("humidifier.dry", "RelativeHumidityDehumidifierThreshold"))
+      for step in (written(e, to("Active", 1)), written(e, to("Active", False)),
+                   *(written(e, to(name, v)) for v in (50, 44.5, 45.5, 10, 95)),
+                   written(e, to("Active", 1), to(name, 60),
+                           to("TargetHumidifierDehumidifierState", 1)),
+                   written(e, to("TargetHumidifierDehumidifierState", 2)),
+                   shown(e, "off"), shown(e, "on", humidity=33.3, current_humidity=20),
+                   shown(e, "on", humidity=None, current_humidity=None))),
+    shown("humidifier.lost", "on"),
+    # Equal in Python: the speed stays.
+    shown("fan.modes", "on", percentage=60),
+    shown("fan.modes", "off", percentage=0, percentage_step=1.0),
+    shown("fan.basic", "off", preset_modes=None),
+    # Made anew.
+    shown("fan.basic", "on", percentage_step=1),
+    shown("fan.modes", "on", preset_modes=["a"]),
+    shown("fan.modes", "on", preset_modes=None, preset_mode=None),
+    shown("humidifier.wet", "on", max_humidity=70),
+    shown("cover.blind", "open", supported_features=1 | 2),
+    shown("cover.curtain", "open", device_class="garage"),
+    {"accessories": True},
+]
+
 INCLUDE = {"include_domains": [], "include_entities": [], "include_entity_globs": [],
            "exclude_domains": [], "exclude_entities": [], "exclude_entity_globs": []}
 RUNS = {
@@ -325,6 +494,17 @@ RUNS = {
         "steps": [state("lock.gate", "unavailable"), {"read": [["lock.gate", "LockTargetState"]]},
                   state("lock.gate", "unlocked"), written("lock.gate", to("LockTargetState", 1)),
                   {"accessories": True}],
+    },
+    "rig": {
+        "entry": {
+            "title": "Rig:21067",
+            "data": {"name": "Rig", "port": 21067, "exclude_accessory_mode": True},
+            "options": {"mode": "bridge", "entity_config": RIG_CONFIG,
+                        "filter": {**INCLUDE, "include_domains": [
+                            "alarm_control_panel", "cover", "fan", "humidifier"]}},
+        },
+        "states": RIG,
+        "steps": RIG_STEPS,
     },
     "without_locks": {
         "entry": {
@@ -378,6 +558,11 @@ async def registries(hass):
     row("light.color", "l-1", lamp)
     row("light.tunable", "l-2", platform="tuya")
     row("switch.plain", "s-1", platform="not_an_integration")
+    air = device("air")
+    row("fan.linked", "f", air)
+    row("sensor.fan_humidity", "f-h", air, cls="humidity")
+    row("sensor.fan_pm25", "f-p", air, cls="pm25")
+    row("sensor.fan_temperature", "f-t", air, cls="temperature")
     row("sensor.diagnostic", "d", entity_category=er.EntityCategory.DIAGNOSTIC)
     row("sensor.hidden", "h", hidden_by=er.RegistryEntryHider.USER)
     row("sensor.named", "n", entity_category=er.EntityCategory.DIAGNOSTIC)
@@ -443,7 +628,14 @@ async def bridge(name, plan):
             ("input_button", "press"), ("scene", "turn_on"), ("script", "tidy"),
             ("valve", "open_valve", "close_valve"), ("input_number", "set_value"),
             ("select", "select_option"), ("input_select", "select_option"),
-            ("lock", "lock", "unlock")):
+            ("lock", "lock", "unlock"),
+            ("alarm_control_panel", "alarm_arm_home", "alarm_arm_away", "alarm_arm_night",
+             "alarm_disarm"),
+            ("cover", "open_cover", "close_cover", "stop_cover", "set_cover_position",
+             "set_cover_tilt_position"),
+            ("fan", "turn_on", "turn_off", "set_percentage", "set_preset_mode", "oscillate",
+             "set_direction"),
+            ("humidifier", "turn_on", "turn_off", "set_humidity")):
             for service in services:
                 hass.services.async_register(domain, service, called)
         contexts = {}

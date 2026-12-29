@@ -1,7 +1,11 @@
 //! What each entity is in Apple Home (`accessories.py`'s `get_accessory`,
 //! `type_switches.py`, `type_locks.py`, `type_sensors.py`), and how its state
-//! and commands go to and fro. Lights are in [`super::light`].
+//! and commands go to and fro. The larger ones have files of their own.
 
+use super::alarm::Alarm;
+use super::cover::{Garage, Opening};
+use super::fan::Fan;
+use super::humidifier::Humidifier;
 use super::light::Light;
 use crate::hap::served::{Accessory, At, Limits, Num, Numbers};
 use crate::num::py_float_str;
@@ -10,11 +14,19 @@ use serde_json::{Map, Value, json};
 use std::time::Duration;
 
 mod category {
+    pub const FAN: u8 = 3;
+    pub const GARAGE_DOOR_OPENER: u8 = 4;
     pub const LIGHTBULB: u8 = 5;
     pub const DOOR_LOCK: u8 = 6;
     pub const OUTLET: u8 = 7;
     pub const SWITCH: u8 = 8;
     pub const SENSOR: u8 = 10;
+    pub const ALARM_SYSTEM: u8 = 11;
+    pub const DOOR: u8 = 12;
+    pub const WINDOW: u8 = 13;
+    pub const WINDOW_COVERING: u8 = 14;
+    pub const AIR_PURIFIER: u8 = 19;
+    pub const HUMIDIFIER: u8 = 22;
     pub const SPRINKLER: u8 = 28;
     pub const FAUCET: u8 = 29;
     pub const SHOWER_HEAD: u8 = 30;
@@ -67,7 +79,7 @@ impl Desk<'_> {
     }
 
     /// One for the accessory's own entity.
-    fn act(&mut self, domain: &'static str, service: &str) {
+    pub fn act(&mut self, domain: &'static str, service: &str) {
         let data = json!({"entity_id": self.entity});
         self.call(domain, service, data, Value::Null);
     }
@@ -89,6 +101,12 @@ pub(super) trait Thing: Send {
     fn due(&mut self, _: &mut Desk<'_>) {}
     /// Values that are only worked out when they are read.
     fn read(&mut self, _: &mut Desk<'_>) {}
+    /// The other entities it shows something of.
+    fn follows(&self) -> Vec<EntityId> {
+        Vec::new()
+    }
+    /// The state of one of them.
+    fn linked(&mut self, _: &mut Desk<'_>, _: &State) {}
 }
 
 /// The entity's config in the entry's options.
@@ -103,8 +121,45 @@ pub(super) fn features(state: &State) -> u64 {
     features.and_then(Value::as_u64).unwrap_or(0)
 }
 
+/// An entity the config links the accessory with.
+pub(super) fn linked(config: &Config, key: &str) -> Option<EntityId> {
+    EntityId::parse(text(config, key)?).ok()
+}
+
+/// Python's `value == number`, of what a controller sent.
+pub(super) fn is(value: &Value, number: i64) -> bool {
+    ha_core::py::eq_json(value, &number.into())
+}
+
+/// Python's `bool(value)`, of a plain value.
+pub(super) fn truthy(value: &Value) -> bool {
+    !(value.is_null() || *value == "" || is(value, 0))
+}
+
+/// `temperature_to_homekit`, by the unit of the state.
+pub(super) fn celsius(number: f64, state: &State) -> Option<f64> {
+    let unit = state.attributes.get("unit_of_measurement");
+    Some(match unit.and_then(Value::as_str) {
+        None | Some("°C") => number,
+        Some("°F") => (number - 32.0) / 1.8,
+        Some("K") => number - 273.15,
+        Some(_) => return None,
+    })
+}
+
+/// The `density_to_air_quality` functions.
+pub(super) fn air_quality(kind: Air, density: f64) -> usize {
+    let steps = match kind {
+        Air::Particulate | Air::Pm25 => [9.0, 35.4, 55.4, 125.4],
+        Air::Pm10 => [54.0, 154.0, 254.0, 354.0],
+        Air::Nitrogen => [30.0, 60.0, 80.0, 90.0],
+        Air::Volatile => [250.0, 500.0, 1000.0, 3000.0],
+    };
+    1 + steps.iter().filter(|step| density > **step).count()
+}
+
 /// `convert_to_float`, but for what no characteristic can show.
-fn float(state: &str) -> Option<f64> {
+pub(super) fn float(state: &str) -> Option<f64> {
     py_float_str(state).filter(|f| f.is_finite())
 }
 
@@ -112,15 +167,7 @@ fn float(state: &str) -> Option<f64> {
 pub(super) fn not_yet(domain: &str) -> bool {
     matches!(
         domain,
-        "alarm_control_panel"
-            | "camera"
-            | "climate"
-            | "cover"
-            | "fan"
-            | "humidifier"
-            | "media_player"
-            | "remote"
-            | "water_heater"
+        "camera" | "climate" | "media_player" | "remote" | "water_heater"
     )
 }
 
@@ -146,6 +193,16 @@ pub(super) enum Type {
     /// Its category and the valve's type.
     Valve(u8, i64),
     Select,
+    Alarm,
+    Garage,
+    Window,
+    Door,
+    Covering,
+    /// One that only opens and closes.
+    CoveringBasic,
+    Fan,
+    Purifier,
+    Humidifier,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -206,6 +263,26 @@ pub(super) fn choose(state: &State, config: &Config) -> Option<Type> {
         "automation" | "button" | "input_boolean" | "input_button" | "remote" | "scene"
         | "script" => Type::Switch,
         "input_select" | "select" => Type::Select,
+        "alarm_control_panel" => Type::Alarm,
+        "cover" => {
+            let has = |feature| features(state) & feature != 0;
+            // `OPEN` or `CLOSE`, `SET_POSITION` and `SET_TILT_POSITION`.
+            let (moves, positions, tilts) = (has(1 | 2), has(4), has(128));
+            match class {
+                Some("garage" | "gate") if moves => Type::Garage,
+                Some("window") if positions => Type::Window,
+                Some("door") if positions => Type::Door,
+                _ if positions => Type::Covering,
+                _ if moves => Type::CoveringBasic,
+                _ if tilts => Type::Covering,
+                _ => return None,
+            }
+        }
+        "fan" => match text(config, "type") {
+            Some("air_purifier") => Type::Purifier,
+            _ => Type::Fan,
+        },
+        "humidifier" => Type::Humidifier,
         _ => return None,
     })
 }
@@ -218,6 +295,14 @@ impl Type {
             Self::Outlet => category::OUTLET,
             Self::Switch | Self::Vacuum | Self::Mower | Self::Select => category::SWITCH,
             Self::ValveSwitch(category, _) | Self::Valve(category, _) => category,
+            Self::Alarm => category::ALARM_SYSTEM,
+            Self::Garage => category::GARAGE_DOOR_OPENER,
+            Self::Window => category::WINDOW,
+            Self::Door => category::DOOR,
+            Self::Covering | Self::CoveringBasic => category::WINDOW_COVERING,
+            Self::Fan => category::FAN,
+            Self::Purifier => category::AIR_PURIFIER,
+            Self::Humidifier => category::HUMIDIFIER,
             Self::Binary
             | Self::Temperature
             | Self::Humidity
@@ -251,6 +336,15 @@ impl Type {
             Self::ValveSwitch(..) => "ValveSwitch",
             Self::Valve(..) => "Valve",
             Self::Select => "SelectSwitch",
+            Self::Alarm => "SecuritySystem",
+            Self::Garage => "GarageDoorOpener",
+            Self::Window => "Window",
+            Self::Door => "Door",
+            Self::Covering => "WindowCovering",
+            Self::CoveringBasic => "WindowCoveringBasic",
+            Self::Fan => "Fan",
+            Self::Purifier => "AirPurifier",
+            Self::Humidifier => "HumidifierDehumidifier",
         }
     }
 
@@ -385,8 +479,34 @@ impl Type {
             Self::ValveSwitch(_, kind) | Self::Valve(_, kind) => {
                 Box::new(Valve::new(desk, numbers, kind, config))
             }
+            Self::Alarm => Box::new(Alarm::new(desk, numbers, state, config)),
+            Self::Garage => Box::new(Garage::new(desk, numbers, config)),
+            Self::Window => Box::new(Opening::new(desk, numbers, state, "Window", false)),
+            Self::Door => Box::new(Opening::new(desk, numbers, state, "Door", false)),
+            Self::Covering | Self::CoveringBasic => {
+                let basic = self == Self::CoveringBasic;
+                Box::new(Opening::new(desk, numbers, state, "WindowCovering", basic))
+            }
+            Self::Fan | Self::Purifier => {
+                let purifies = self == Self::Purifier;
+                Box::new(Fan::new(desk, numbers, state, config, purifies))
+            }
+            Self::Humidifier => Box::new(Humidifier::new(desk, numbers, state, config)?),
         };
-        thing.update(desk, state);
+        // Of two that say the same, the later one counts: a humidifier's
+        // sensor, but a garage door itself.
+        let first = self == Self::Humidifier;
+        if first {
+            thing.update(desk, state);
+        }
+        for entity in thing.follows() {
+            if let Some(there) = desk.hass.states().get(&entity) {
+                thing.linked(desk, &there);
+            }
+        }
+        if !first {
+            thing.update(desk, state);
+        }
         Some(thing)
     }
 }
@@ -427,17 +547,10 @@ impl Thing for Simple {
                 None => return,
             },
             How::Celsius => {
-                let Some(number) = float(shown) else {
+                let Some(number) = float(shown).and_then(|n| celsius(n, state)) else {
                     return;
                 };
-                let unit = state.attributes.get("unit_of_measurement");
-                match unit.and_then(Value::as_str) {
-                    None | Some("°C") => number,
-                    Some("°F") => (number - 32.0) / 1.8,
-                    Some("K") => number - 273.15,
-                    Some(_) => return,
-                }
-                .into()
+                number.into()
             }
         };
         desk.accessory.set(self.on, value);
@@ -536,19 +649,12 @@ struct Quality {
 }
 
 impl Thing for Quality {
-    /// The `density_to_air_quality` functions.
     fn update(&mut self, desk: &mut Desk<'_>, state: &State) {
         let Some(density) = float(&state.state) else {
             return;
         };
-        let steps = match self.kind {
-            Air::Particulate | Air::Pm25 => [9.0, 35.4, 55.4, 125.4],
-            Air::Pm10 => [54.0, 154.0, 254.0, 354.0],
-            Air::Nitrogen => [30.0, 60.0, 80.0, 90.0],
-            Air::Volatile => [250.0, 500.0, 1000.0, 3000.0],
-        };
         desk.accessory.set(self.density, density);
-        let quality = 1 + steps.iter().filter(|step| density > **step).count();
+        let quality = air_quality(self.kind, density);
         desk.accessory.set(self.quality, quality);
     }
 }

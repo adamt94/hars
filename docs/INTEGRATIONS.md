@@ -379,25 +379,33 @@ Your entities in Apple Home, through the bridge you had in Home Assistant. It
 needs the `homekit` build feature, as HomeKit Device does.
 
 **Look at what your bridge serves first.** hars doesn't serve these yet, and
-leaves them out: alarms, cameras, covers, fans, humidifiers, media players,
-remotes with activities, thermostats and water heaters. Apple Home forgets an
-accessory that a bridge no longer has, with its room, scenes and automations.
-The log names each entity that is left out. If you need one of them, remove
-the entry in hars, or wait before you move.
+leaves them out: cameras, media players, remotes with activities, thermostats
+and water heaters. Apple Home forgets an accessory that a bridge no longer has,
+with its room, scenes and automations. The log names each entity that is left
+out. If you need one of them, remove the entry in hars, or wait before you
+move.
+
+The same happens to what hars itself doesn't have yet, and the log says nothing
+of that: alarm panels, valves, lawn mowers, scripts, and helpers such as
+`input_boolean`. Look at the entities of your bridge in hars, not only at the
+list below.
 
 `hars import` brings Home Assistant's `homekit` entries over with their keys
 and the numbers that Apple Home knows the accessories by, so nothing is paired
 again, and rooms and automations stay. Stop Home Assistant before you start
 hars: only one of them can be the bridge. hars listens on the same port, 21064
 as a rule, which has to be reachable from your home hub and phones. It says
-where it is by mDNS, so with the installer's set-up for Docker Desktop on a Mac
-or on Windows, Apple Home doesn't find it.
+where it is by mDNS over IPv4, so with the installer's set-up for Docker
+Desktop on a Mac or on Windows, Apple Home doesn't find it.
 
-It serves switches, automations, scenes, scripts, buttons, selects, lights, locks, valves, vacuums, lawn mowers, people and device
-trackers, binary sensors, and sensors for temperature, humidity, light, air
-quality, carbon monoxide and carbon dioxide, as Home Assistant 2026.6.1 does:
-with the entry's filter, names, types and linked battery sensors and valve
-times. Accessory mode works for the same entities.
+Of the entities in hars it serves switches, automations, scenes, scripts, buttons, selects, lights,
+locks, valves, covers and garage doors, fans, air purifiers, humidifiers,
+alarms, vacuums, lawn mowers, people and device trackers, binary sensors, and
+sensors for temperature, humidity, light, air quality, carbon monoxide and
+carbon dioxide, as Home Assistant 2026.6.1 does: with the entry's filter,
+names, types and linked entities, such as a battery sensor, a garage door's
+obstruction sensor or an air purifier's filter. Accessory mode works for the
+same entities.
 
 A bridge that isn't paired puts its code in a notification, for **Add
 accessory > More options** in Apple Home. After five wrong codes, each further

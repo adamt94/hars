@@ -305,6 +305,8 @@ pub(crate) struct Service {
     pub iid: u64,
     pub characteristics: Vec<Characteristic>,
     pub primary: Option<bool>,
+    /// The numbers of the services that belong to it.
+    linked: Vec<u64>,
 }
 
 impl Service {
@@ -317,6 +319,9 @@ impl Service {
         });
         if let Some(primary) = self.primary {
             out["primary"] = primary.into();
+        }
+        if !self.linked.is_empty() {
+            out["linked"] = self.linked.clone().into();
         }
         out
     }
@@ -415,6 +420,7 @@ impl Accessory {
             iid: numbers.iid(self.aid, id, unique, ""),
             characteristics: Vec::new(),
             primary: None,
+            linked: Vec::new(),
         });
         let required = required.split(',').filter(|name| !name.is_empty());
         for name in required.chain(more.iter().copied()) {
@@ -438,6 +444,20 @@ impl Accessory {
             None => debug_assert!(false, "{name} is not in served.txt"),
         }
         at
+    }
+
+    /// `add_linked_service`.
+    pub fn link(&mut self, service: u16, to: u16) {
+        let iid = self.services[usize::from(to)].iid;
+        self.services[usize::from(service)].linked.push(iid);
+    }
+
+    /// `set_primary_service`: of the services there are so far.
+    pub fn lead(&mut self, service: u16) {
+        let id = self.services[usize::from(service)].id;
+        for service in &mut self.services {
+            service.primary = Some(service.id == id);
+        }
     }
 
     /// The characteristic with this name, which the service has.
@@ -484,6 +504,13 @@ impl Accessory {
     pub fn limit(&mut self, at: At, limits: Limits) {
         let c = self.get_mut(at);
         c.limits = Some(Box::new(limits));
+        c.check();
+    }
+
+    /// `configure_char(valid_values=…)`.
+    pub fn allow(&mut self, at: At, valid: &[i64]) {
+        let c = self.get_mut(at);
+        c.valid = Some(valid.into());
         c.check();
     }
 

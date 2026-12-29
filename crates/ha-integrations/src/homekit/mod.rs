@@ -4,17 +4,20 @@
 //!
 //! An entry that Home Assistant made keeps its pairings: its keys, and the
 //! numbers its accessories are known by ([`ids`]), are read from its files
-//! and kept there. [`bridge`] has the accessories, [`kinds`] and [`light`]
-//! what each does, [`about`] what it says of itself, and [`server`] talks
-//! to the controllers.
+//! and kept there. [`bridge`] has the accessories, [`kinds`] what each does,
+//! with a file for each of the larger ones, [`about`] what it says of
+//! itself, and [`server`] talks to the controllers.
 //!
 //! Not yet: adding one from Settings or changing its options; the QR code;
-//! alarms, cameras, covers, fans, humidifiers, media players, televisions,
-//! thermostats and water heaters (they are left out, with their numbers
-//! kept); buttons of devices; its actions.
+//! cameras, media players, televisions, thermostats and water heaters (they
+//! are left out, with their numbers kept); buttons of devices; its actions.
 
 mod about;
+mod alarm;
 mod bridge;
+mod cover;
+mod fan;
+mod humidifier;
 mod ids;
 mod kinds;
 mod light;
