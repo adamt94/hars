@@ -23,6 +23,13 @@ fn manifest(domain: &str) -> Option<&'static str> {
         .map(|i| MANIFESTS[i].1)
 }
 
+/// An integration's name, as its manifest has it.
+pub fn integration_name(domain: &str) -> Option<&'static str> {
+    // `domain` comes first, then the name.
+    let (_, rest) = manifest(domain)?.split_once(r#""name":""#)?;
+    rest.split('"').next()
+}
+
 fn manifest_for(config: &ApiConfig, domain: &str) -> Option<Cow<'static, str>> {
     if let Some(m) = manifest(domain) {
         return Some(Cow::Borrowed(m));
@@ -212,6 +219,7 @@ mod tests {
             let v: Value = serde_json::from_str(m).unwrap();
             assert_eq!(v["domain"], *d);
             assert_eq!(v["is_built_in"], true);
+            assert_eq!(integration_name(d), v["name"].as_str());
         }
         assert!(
             manifest("hue")

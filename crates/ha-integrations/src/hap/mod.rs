@@ -9,9 +9,12 @@
 
 #[cfg(test)]
 pub(crate) mod accessory;
+pub(crate) mod announce;
 pub(crate) mod client;
+pub(crate) mod host;
 pub(crate) mod http;
 pub(crate) mod model;
+pub(crate) mod served;
 pub(crate) mod session;
 pub(crate) mod setup;
 mod srp;

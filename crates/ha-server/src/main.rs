@@ -495,6 +495,11 @@ fn api_config() -> anyhow::Result<ha_api::ApiConfig> {
 fn endpoints() -> ha_integrations::Endpoints {
     #[allow(unused_mut)]
     let mut endpoints = ha_integrations::Endpoints::default();
+    #[cfg(feature = "homekit")]
+    {
+        let shared = ha_integrations::homekit_controller::Shared::default();
+        endpoints.homekit = shared.with_names(ha_api::integration_name).into();
+    }
     #[cfg(debug_assertions)]
     if let Ok(host) = std::env::var("HARS_DEV_SWITCHBOT_HOST") {
         tracing::warn!("debug build: the SwitchBot API is {host}");
@@ -564,8 +569,9 @@ fn endpoints() -> ha_integrations::Endpoints {
         let port = port.parse().unwrap_or(9);
         let at = std::net::SocketAddrV4::new(std::net::Ipv4Addr::LOCALHOST, port);
         let window = std::time::Duration::from_secs(1);
-        endpoints.homekit = ha_integrations::homekit_controller::Shared::at(at, window).into();
-        tracing::warn!("debug build: HomeKit accessories are looked for at {at}");
+        let shared = ha_integrations::homekit_controller::Shared::at(at, window);
+        endpoints.homekit = shared.with_names(ha_api::integration_name).into();
+        tracing::warn!("debug build: HomeKit is spoken at {at}, and bridges listen on 127.0.0.1");
     }
     endpoints
 }

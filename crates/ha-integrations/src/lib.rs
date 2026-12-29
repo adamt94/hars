@@ -15,6 +15,8 @@ pub mod flow;
 #[cfg(feature = "homekit")]
 mod hap;
 #[cfg(feature = "homekit")]
+pub mod homekit;
+#[cfg(feature = "homekit")]
 pub mod homekit_controller;
 pub mod hue;
 pub mod humidifier;
@@ -65,6 +67,8 @@ pub const SUPPORTED: &[&str] = &[
     matter::DOMAIN,
     #[cfg(feature = "mqtt")]
     mqtt::DOMAIN,
+    #[cfg(feature = "homekit")]
+    homekit::DOMAIN,
     #[cfg(feature = "homekit")]
     homekit_controller::DOMAIN,
     #[cfg(feature = "tplink")]
@@ -548,6 +552,18 @@ pub fn start(
             homekit_controller::spawn(&components, entry, &endpoints.homekit, status)
         }));
         running.extend(homekit_controller::COMPONENTS);
+    }
+    #[cfg(feature = "homekit")]
+    for entry in enabled(homekit::DOMAIN).cloned().collect::<Vec<_>>() {
+        let entry_id = field(&entry, "entry_id").unwrap_or_default();
+        let status = match store {
+            Some(store) => config_entries::Status::new(store.clone(), &entry_id),
+            None => config_entries::Status::none(),
+        };
+        tasks.push(Running::start(&entry_id, status, |status| {
+            homekit::spawn(&components, entry, &endpoints.homekit, status)
+        }));
+        running.extend(homekit::COMPONENTS);
     }
     #[cfg(feature = "tplink")]
     for entry in enabled(tplink::DOMAIN).cloned().collect::<Vec<_>>() {

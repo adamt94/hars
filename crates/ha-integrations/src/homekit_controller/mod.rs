@@ -35,7 +35,7 @@ use crate::config_entries::Status;
 use crate::hap::client::Client;
 use crate::hap::verify::Pairing;
 pub(crate) use config_flow::{HANDLER, Unclaimed};
-pub use finder::Shared;
+pub use finder::{Names, Shared};
 use serde_json::{Map, Value};
 use std::sync::Arc;
 

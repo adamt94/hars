@@ -4232,3 +4232,132 @@ fn homekit_config_entries_keep_their_pairings() {
         assert!(!text.contains(&"a5".repeat(32)), "{text}");
     }
 }
+
+/// A HomeKit bridge comes with its keys, its pairings and the numbers its
+/// accessories are known by: Apple Home goes on as it was.
+#[cfg(feature = "homekit")]
+#[test]
+fn a_homekit_bridge_imports_with_its_pairings() {
+    use std::os::unix::fs::PermissionsExt;
+    let src = temp("homekit-bridge");
+    let dest = temp("homekit-bridge-dest");
+    release("2026.6.1", &src, &[]);
+    let entry = json!({
+        "created_at": "2026-06-01T00:00:00.000000+00:00",
+        "data": {"name": "HASS Bridge", "port": 21064, "exclude_accessory_mode": true},
+        "disabled_by": null, "discovery_keys": {}, "domain": "homekit",
+        "entry_id": "BRIDGE", "minor_version": 1,
+        "modified_at": "2026-06-01T00:00:00.000000+00:00",
+        "options": {"mode": "bridge", "filter": {"include_domains": ["light"]}},
+        "pref_disable_new_entities": false, "pref_disable_polling": false,
+        "source": "user", "subentries": [], "title": "HASS Bridge:21064",
+        "unique_id": null, "version": 1
+    });
+    edit_store(&src, "core.config_entries", |s| {
+        s["data"]["entries"]
+            .as_array_mut()
+            .unwrap()
+            .push(entry.clone());
+    });
+    // The first test vector of RFC 8032.
+    let secret = "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60";
+    let public = "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a";
+    let controller = "00112233-4455-6677-8899-aabbccddeeff";
+    let state = json!({
+        "mac": "02:00:5E:00:53:01", "config_version": 7, "private_key": secret,
+        "public_key": public, "accessories_hash": "0a",
+        "paired_clients": {controller: public},
+        "client_properties": {controller: {"permissions": 1}},
+        "client_uuid_to_bytes": {}
+    });
+    let aids = json!({"allocations": {"light.lamp": 1234}});
+    let iids = json!({"allocations": {"1234": {"3E___14_": 2, "43___": 3}}});
+    let store = |version: u32, key: &str, data: &Value| json!({"version": version, "minor_version": 1, "key": key, "data": data});
+    let files = [
+        ("homekit.BRIDGE.state", state, 0o600),
+        (
+            "homekit.BRIDGE.aids",
+            store(1, "homekit.BRIDGE.aids", &aids),
+            0o644,
+        ),
+        (
+            "homekit.BRIDGE.iids",
+            store(2, "homekit.BRIDGE.iids", &iids),
+            0o644,
+        ),
+        (
+            "core.uuid",
+            store(1, "core.uuid", &json!({"uuid": "0a"})),
+            0o600,
+        ),
+    ];
+    for (key, data, _) in &files {
+        std::fs::write(src.join(".storage").join(key), data.to_string()).unwrap();
+    }
+    let out = hars(&dest, &["import", src.to_str().unwrap()]);
+    assert!(out.status.success(), "{out:?}");
+    for (key, data, mode) in &files {
+        let file = dest.join(".storage").join(key);
+        assert_eq!(read_json(&file), *data, "{key}");
+        let is = std::fs::metadata(&file).unwrap().permissions().mode();
+        assert_eq!(is & 0o777, *mode, "{key}");
+    }
+    let report = read_json(&dest.join("import-report.json"));
+    let entries = report["config_entries"].as_array().unwrap();
+    let bridge = entries.iter().find(|e| e["entry_id"] == "BRIDGE").unwrap();
+    assert_eq!(bridge["supported"], true);
+    assert!(!report.to_string().contains(secret));
+
+    // The key is for the user alone, also when it was there before.
+    let key = dest.join(".storage/homekit.BRIDGE.state");
+    std::fs::set_permissions(&key, std::fs::Permissions::from_mode(0o644)).unwrap();
+    let out = hars(&dest, &["import", src.to_str().unwrap()]);
+    assert!(out.status.success(), "{out:?}");
+    let mode = std::fs::metadata(&key).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600);
+
+    // The numbers' older form is one it can start on.
+    let older = json!({"allocations": {"1234_3E__14_": 2, "1234_43___": 3}});
+    let iids = "homekit.BRIDGE.iids";
+    let from = src.join(".storage").join(iids);
+    std::fs::write(&from, store(1, iids, &older).to_string()).unwrap();
+    let out = hars(&dest, &["import", src.to_str().unwrap(), "--force"]);
+    assert!(out.status.success(), "{out:?}");
+    std::fs::write(&from, files[2].1.to_string()).unwrap();
+    let out = hars(&dest, &["import", src.to_str().unwrap(), "--force"]);
+    assert!(out.status.success(), "{out:?}");
+
+    // Damaged keys would leave a bridge nobody can use.
+    let from = src.join(".storage/homekit.BRIDGE.state");
+    let damaged = [
+        json!({"paired_clients": {controller: "0011"}}),
+        json!({"mac": "\u{e9}12345"}),
+        json!({"private_key": public}),
+    ];
+    for part in damaged {
+        let mut state = files[0].1.clone();
+        let state = state.as_object_mut().unwrap();
+        state.extend(part.as_object().unwrap().clone());
+        std::fs::write(&from, json!(state).to_string()).unwrap();
+        let out = hars(&dest, &["import", src.to_str().unwrap(), "--force"]);
+        assert!(!out.status.success(), "{part}");
+        assert_eq!(read_json(&key), files[0].1);
+    }
+
+    // Files a bridge couldn't start on don't replace those it can.
+    for (name, data, _) in &files[..3] {
+        let from = src.join(".storage").join(name);
+        let mut broken = data.clone();
+        match name.ends_with("state") {
+            true => _ = broken.as_object_mut().unwrap().remove("paired_clients"),
+            false => broken["data"]["allocations"] = json!({"1234": ["x"]}),
+        }
+        std::fs::write(&from, broken.to_string()).unwrap();
+        let out = hars(&dest, &["import", src.to_str().unwrap(), "--force"]);
+        assert!(!out.status.success(), "{name}");
+        let said = String::from_utf8_lossy(&out.stderr);
+        assert!(said.contains(&format!("{name} doesn't load")), "{said}");
+        assert_eq!(read_json(&dest.join(".storage").join(name)), *data);
+        std::fs::write(&from, data.to_string()).unwrap();
+    }
+}

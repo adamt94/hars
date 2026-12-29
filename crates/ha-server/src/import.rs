@@ -412,6 +412,12 @@ pub fn run(opts: &Options) -> anyhow::Result<Report> {
         .map_err(|e| anyhow::anyhow!("core.category_registry doesn't load ({})", sanitized(&e)))?;
     ha_integrations::mobile_app::MobileApp::check_store(&staging.root)
         .map_err(|e| anyhow::anyhow!("mobile_app's store doesn't load ({})", sanitized(&e)))?;
+    #[cfg(feature = "homekit")]
+    for key in staging.keys()? {
+        if !ha_integrations::homekit::check_store(&staging.root, &key) {
+            bail!("{key} doesn't load; is the copy consistent?");
+        }
+    }
     ha_core::restore::RestoreState::check(&staging.root)
         .map_err(|e| anyhow::anyhow!("core.restore_state doesn't load ({})", sanitized(&e)))?;
     ha_api::Labs::check(&staging.root)
@@ -643,8 +649,22 @@ pub fn run(opts: &Options) -> anyhow::Result<Report> {
 
     // 4. Commit: everything or nothing.
     let mut changes: Vec<Change> = Vec::new();
+    // A file with secrets is owner-only even when its bytes didn't change:
+    // then too it is replaced by the staged one, in the commit, where a
+    // failure is rolled back. (Not changed in place: the file there may be a
+    // hard link to another, the source's even.)
+    #[cfg(unix)]
+    let loose = |rel: &Path| {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::metadata(dest.join(rel)).is_ok_and(|m| m.permissions().mode() & 0o777 != 0o600)
+    };
+    #[cfg(not(unix))]
+    let loose = |_: &Path| false;
     for key in &staged {
-        if read(&dest, key) != read(&staging.root, key) {
+        let private = supported(key) == Some(true);
+        if (private && loose(&Path::new(".storage").join(key)))
+            || read(&dest, key) != read(&staging.root, key)
+        {
             changes.push(Change::Put(format!(".storage/{key}")));
         }
     }
@@ -655,19 +675,8 @@ pub fn run(opts: &Options) -> anyhow::Result<Report> {
     );
     changes.extend(stale_yaml.iter().cloned().map(Change::Remove));
     for rel in &report.yaml {
-        // A secrets file is owner-only even when its bytes didn't change:
-        // then too it is replaced by the staged one, in the commit, where
-        // a failure is rolled back. (Not changed in place: the file there
-        // may be a hard link to another, the source's even.)
-        #[cfg(unix)]
-        let loose = rel.ends_with("secrets.yaml")
-            && std::fs::metadata(dest.join(rel)).is_ok_and(|m| {
-                use std::os::unix::fs::PermissionsExt;
-                m.permissions().mode() & 0o777 != 0o600
-            });
-        #[cfg(not(unix))]
-        let loose = false;
-        if loose || std::fs::read(dest.join(rel)).ok() != std::fs::read(staging.root.join(rel)).ok()
+        if (rel.ends_with("secrets.yaml") && loose(Path::new(rel)))
+            || std::fs::read(dest.join(rel)).ok() != std::fs::read(staging.root.join(rel)).ok()
         {
             changes.push(Change::Put(rel.clone()));
         }
@@ -855,6 +864,12 @@ fn spec(key: &str) -> Option<StoreSpec> {
     {
         Some(("", false, (1, 1), Minor::Any))
     } else {
+        #[cfg(feature = "homekit")]
+        if let Some((private, version)) = ha_integrations::homekit::store(key) {
+            return Some(("", private, (version, 1), Minor::Any));
+        } else if key == ha_integrations::homekit::UUID_KEY {
+            return Some(("", true, (1, 1), Minor::Any));
+        }
         None
     }
 }

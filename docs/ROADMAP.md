@@ -520,7 +520,13 @@ ids, addresses, names and coordinates replaced with fake ones
       reload, and deleting a device it no longer has.
 - [ ] `homekit_controller`: camera and alarm; device triggers; accessories on
       Bluetooth and Thread; offering accessories by itself.
-- [ ] `homekit`: hars as a bridge in Apple Home.
+- [x] `homekit`: hars as a bridge in Apple Home, for entries that Home
+      Assistant made, with their pairings: switches, lights, locks, valves,
+      vacuums, selects, sensors and binary sensors. What they serve, tell and
+      do matches HA 2026.6.1 step by step.
+- [ ] `homekit`: adding a bridge in Settings, with its QR code and options;
+      covers, fans, humidifiers, thermostats, water heaters, alarms, media
+      players, remotes, cameras and device triggers; its actions.
 - [ ] `tplink`: AES and KLAP over HTTPS; cameras, hubs and
       their children, vacuums, chimes, thermostats; light
       strips' built-in effects and the `tplink.*_effect` services; firmware

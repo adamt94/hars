@@ -10,18 +10,32 @@ pub const ENCRYPTED_DATA: u8 = 5;
 pub const STATE: u8 = 6;
 pub const ERROR: u8 = 7;
 pub const SIGNATURE: u8 = 10;
+pub const PERMISSIONS: u8 = 11;
+/// Between the entries of a list. It has no value.
+pub const SEPARATOR: u8 = 255;
 
 /// More items than any message has.
 const MOST_ITEMS: usize = 64;
 
+/// `kTLVError_Unknown`.
+pub const ERROR_UNKNOWN: u8 = 1;
+/// `kTLVError_Backoff`: not so fast.
+pub const ERROR_BACKOFF: u8 = 3;
 /// `kTLVError_Authentication`.
 pub const ERROR_AUTHENTICATION: u8 = 2;
+/// `kTLVError_Unavailable`: it is paired already.
+pub const ERROR_UNAVAILABLE: u8 = 6;
+pub const ADD_PAIRING: u8 = 3;
 /// `RemovePairing`.
 pub const REMOVE_PAIRING: u8 = 4;
+pub const LIST_PAIRINGS: u8 = 5;
 
 pub(crate) fn encode(items: &[(u8, &[u8])]) -> Vec<u8> {
     let mut out = Vec::with_capacity(items.iter().map(|(_, v)| v.len() + 2).sum());
     for (kind, value) in items {
+        if value.is_empty() {
+            out.extend([*kind, 0]);
+        }
         for part in value.chunks(255) {
             out.extend([*kind, part.len() as u8]);
             out.extend(part);

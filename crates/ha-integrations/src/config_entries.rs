@@ -176,7 +176,7 @@ pub type Listener = Box<dyn Fn(Change, &Map<String, Value>) -> bool + Send + Syn
 pub struct ConfigEntries {
     // An imported entry can fail before the flow manager is attached.
     pub(crate) reauth: parking_lot::Mutex<crate::flow::ReauthRequests>,
-    #[cfg(feature = "tplink")]
+    #[cfg(any(feature = "tplink", feature = "homekit"))]
     pub(crate) secret_dir: Option<std::path::PathBuf>,
     hass: Hass,
     /// `None`: there was no file (a fresh install).
@@ -267,7 +267,7 @@ impl ConfigEntries {
                 tracing::warn!("{KEY} is not at minor version {MINOR}; it won't be written");
             }
             Self {
-                #[cfg(feature = "tplink")]
+                #[cfg(any(feature = "tplink", feature = "homekit"))]
                 secret_dir: Some(config_dir.join(".storage")),
                 hass: hass.clone(),
                 entries: RwLock::new(entries),
@@ -284,7 +284,7 @@ impl ConfigEntries {
     /// Kept in memory only (tests).
     pub fn in_memory(hass: &Hass, entries: Vec<Map<String, Value>>) -> Arc<Self> {
         Arc::new(Self {
-            #[cfg(feature = "tplink")]
+            #[cfg(any(feature = "tplink", feature = "homekit"))]
             secret_dir: None,
             hass: hass.clone(),
             entries: RwLock::new(Some(entries)),
@@ -295,6 +295,12 @@ impl ConfigEntries {
             revisions: Default::default(),
             reauth: Default::default(),
         })
+    }
+
+    /// Where an integration keeps files of its own. `None` in memory.
+    #[cfg(feature = "homekit")]
+    pub(crate) fn config_dir(&self) -> Option<std::path::PathBuf> {
+        Some(self.secret_dir.as_ref()?.parent()?.to_owned())
     }
 
     /// Whether the entries can't be saved (see [`Self::load`]): then

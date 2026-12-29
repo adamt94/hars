@@ -1912,6 +1912,22 @@ impl Manager {
                     .map(Cow::Borrowed)
                     .collect(),
             ),
+            #[cfg(feature = "homekit")]
+            Some(crate::homekit::DOMAIN) => (
+                Running::start_told(entry_id, status, attempted, |status| {
+                    crate::homekit::spawn(
+                        &self.components,
+                        entry.clone(),
+                        &self.endpoints.homekit,
+                        status,
+                    )
+                }),
+                crate::homekit::COMPONENTS
+                    .iter()
+                    .copied()
+                    .map(Cow::Borrowed)
+                    .collect(),
+            ),
             #[cfg(feature = "tplink")]
             Some(crate::tplink::DOMAIN) => (
                 Running::start_told(entry_id, status, attempted, |status| {
@@ -2248,6 +2264,10 @@ impl Manager {
         #[cfg(feature = "homekit")]
         if entry["domain"] == crate::homekit_controller::DOMAIN && !self.hass.is_shadow() {
             crate::homekit_controller::unpair(&entry).await;
+        }
+        #[cfg(feature = "homekit")]
+        if entry["domain"] == crate::homekit::DOMAIN {
+            crate::homekit::forget(&self.entries, entry_id).await;
         }
         #[cfg(feature = "tplink")]
         if entry["domain"] == crate::tplink::DOMAIN {

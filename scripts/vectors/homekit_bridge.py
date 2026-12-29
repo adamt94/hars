@@ -1,0 +1,579 @@
+#!/usr/bin/env python3
+"""Vectors for the HomeKit Bridge (`homekit`) and what it serves (`hap`).
+
+    .venv-homekit/bin/python -I scripts/vectors/homekit_bridge.py
+    cargo test -p ha-integrations --features homekit homekit::
+
+Runs Home Assistant 2026.6.1's `homekit` on HAP-python 5.0.0 (the packages
+of its `requirements`, and those of `switch`, `light` and `ffmpeg`). Nothing
+reaches the network: the server and its announcement are left out. It writes
+
+- crates/ha-integrations/src/hap/served.txt: HAP-python's characteristics
+  and services that `homekit` uses;
+- crates/ha-integrations/src/homekit/vectors/*.json: for each of `RUNS` the
+  entry, the registries, the states it starts with, what it then serves
+  (`accessories`, their `hash`, the `aids` and `iids` it keeps), and for
+  each step (a state, a write, a read, or what was due later) the answer,
+  the news for the controller that wrote (`own`) and for another (`news`),
+  the actions called, and the version (`c#`).
+
+Run it twice: the output must not change.
+"""
+
+import asyncio
+import importlib.metadata
+import json
+import pathlib
+import tempfile
+from datetime import UTC, datetime
+from unittest.mock import AsyncMock, patch
+
+PINNED = {"homeassistant": "2026.6.1", "HAP-python": "5.0.0"}
+SRC = pathlib.Path(__file__).resolve().parents[2] / "crates/ha-integrations/src"
+HAP, OUT = SRC / "hap", SRC / "homekit/vectors"
+
+
+def check_versions():
+    for name, version in PINNED.items():
+        got = importlib.metadata.version(name)
+        assert got == version, f"{name} is {got}, not {version}"
+
+
+def short(uuid):
+    base = "-0000-1000-8000-0026BB765291"
+    assert uuid.endswith(base), uuid
+    return uuid.removesuffix(base).lstrip("0")
+
+
+def served():
+    """HAP-python's characteristics and services that `homekit` uses."""
+    from homeassistant.components.homekit import const
+    from pyhap.loader import get_loader
+
+    loader = get_loader()
+    lines = []
+    services = {v for k, v in vars(const).items() if k.startswith("SERV_")}
+    chars = {v for k, v in vars(const).items() if k.startswith("CHAR_")}
+    # Of every accessory, and of the bridge itself.
+    chars |= {"Version"}
+    for name in services & set(loader.serv_types):
+        chars |= set(loader.serv_types[name]["RequiredCharacteristics"])
+    letters = {"pr": "r", "pw": "w", "ev": "e", "wr": "a"}
+    # `const` names some that HAP-python doesn't know, and nothing uses.
+    for name in sorted(chars & set(loader.char_types)):
+        c = loader.char_types[name]
+        limits = (c.get("minValue"), c.get("maxValue"), c.get("minStep"), c.get("unit"))
+        lines.append("|".join([
+            name, short(c["UUID"]), c["Format"], "".join(letters[p] for p in c["Permissions"]),
+            *("" if v is None else str(v) for v in limits),
+            ",".join(str(v) for v in sorted(c.get("ValidValues", {}).values())),
+        ]))
+    lines.append("")
+    for name in sorted(services & set(loader.serv_types)):
+        s = loader.serv_types[name]
+        lines.append("|".join([name, short(s["UUID"]), ",".join(s["RequiredCharacteristics"])]))
+    (HAP / "served.txt").write_text("\n".join(lines) + "\n")
+    print(f"wrote {HAP / 'served.txt'}")
+
+
+NOW = datetime(2026, 6, 15, 12, 0, tzinfo=UTC)
+COLOR = {"supported_features": 0, "min_color_temp_kelvin": 2000, "max_color_temp_kelvin": 6535}
+
+
+def light(modes, mode=None, **more):
+    return {"supported_color_modes": modes, "color_mode": mode, **COLOR, **more}
+
+
+def sensor(cls, unit=None, **more):
+    return {**({"device_class": cls} if cls else {}),
+            **({"unit_of_measurement": unit} if unit else {}), **more}
+
+
+# Entity id: state, attributes.
+HOUSE = {
+    "automation.night": ("on", {"friendly_name": "Night"}),
+    "binary_sensor.co": ("off", sensor("carbon_monoxide")),
+    "binary_sensor.door": ("on", sensor("door", friendly_name="Front_Door!")),
+    "binary_sensor.leak": ("off", sensor("moisture")),
+    "binary_sensor.motion": ("unavailable", sensor("motion")),
+    "binary_sensor.plain": ("on", {}),
+    "binary_sensor.smoke": ("unknown", sensor("smoke")),
+    "button.go": ("unknown", {"friendly_name": "Go"}),
+    "device_tracker.phone": ("home", {"battery_level": 15, "battery_charging": False}),
+    "input_boolean.flag": ("off", {}),
+    "input_button.press": ("unknown", {}),
+    "input_select.mode": ("Away_now", {"options": ["Home", "Away_now", "Zzz!"]}),
+    "lawn_mower.robot": ("docked", {"supported_features": 7}),
+    "light.bright": ("on", light(["brightness"], "brightness", brightness=2)),
+    "light.color": ("on", light(["hs", "color_temp"], "hs", brightness=128,
+                                hs_color=(30.4, 70.6), color_temp_kelvin=None)),
+    "light.onoff": ("off", light(["onoff"])),
+    "light.rgbw": ("on", light(["rgbw"], "rgbw", brightness=255, hs_color=(10, 20))),
+    "light.rgbww": ("on", light(["rgbww"], "rgbww", brightness=200, hs_color=(10, 20))),
+    "light.tunable": ("on", light(["color_temp"], "color_temp", brightness=60,
+                                  color_temp_kelvin=3000)),
+    "light.white": ("on", light(["rgb", "white"], "white", brightness=60)),
+    "lock.gate": ("locked", {}),
+    "person.sam": ("not_home", {}),
+    "remote.plain": ("on", {"supported_features": 0}),
+    "scene.movie": ("2026-01-01T00:00:00+00:00", {}),
+    "script.tidy": ("off", {"friendly_name": ""}),
+    "select.speed": ("fast", {"options": ["slow", "fast"]}),
+    "sensor.air_gas": ("40", {}),
+    "sensor.co": ("30.5", sensor("carbon_monoxide", "ppm")),
+    "sensor.co2_room": ("900", {}),
+    "sensor.humid": ("55.6", sensor("humidity", "%")),
+    "sensor.lux": ("x", sensor("illuminance", "lx")),
+    "sensor.lux_low": ("0", sensor("illuminance", "lx")),
+    "sensor.no2": ("61", sensor("nitrogen_dioxide", "µg/m³")),
+    "sensor.other": ("5", sensor("energy", "kWh")),
+    "sensor.pm10": ("54", sensor("pm10", "µg/m³")),
+    "sensor.pm25": ("35.5", sensor("pm25", "µg/m³")),
+    "sensor.temp_c": ("21.55", sensor("temperature", "°C")),
+    "sensor.temp_f": ("70", sensor("temperature", "°F")),
+    "sensor.temp_k": ("300", sensor("temperature", "K")),
+    "sensor.voc": ("3000.5", sensor("volatile_organic_compounds", "µg/m³")),
+    "sensor.watch": ("20", sensor("temperature", "°C")),
+    "sensor.watch_battery": ("19.4", sensor("battery", "%")),
+    "sun.sun": ("above_horizon", {}),
+    "switch.faucet": ("on", {}),
+    "switch.outlet": ("on", {"device_class": "outlet"}),
+    "switch.plain": ("off", {"friendly_name": "A very long name for a switch that goes on "
+                                              "and on until it is too long for Apple"}),
+    "switch.shower": ("off", {}),
+    "switch.sprinkler": ("off", {}),
+    "switch.typed_outlet": ("off", {}),
+    "switch.valve": ("off", {}),
+    "vacuum.bot": ("docked", {"supported_features": 8192 | 16}),
+    "vacuum.old": ("on", {"supported_features": 0}),
+    "valve.main": ("open", {}),
+    # What the accessories above are linked with, and what can't be served.
+    "binary_sensor.watch_charging": ("on", sensor("battery_charging")),
+    "input_datetime.hidden": ("x", {}),
+    "input_number.run": ("90", {"min": 10, "max": 600, "step": 5}),
+    "sensor.run_ends": ("2026-06-15T12:01:30+00:00", {}),
+    "sensor.diagnostic": ("1", sensor("temperature", "°C")),
+    "sensor.hidden": ("1", sensor("temperature", "°C")),
+    "sensor.named": ("1", sensor("temperature", "°C")),
+}
+CONFIG = {
+    "lock.gate": {"code": "1234"},
+    "sensor.co": {"co_threshold": 35},
+    "sensor.co2_room": {"name": "Living: room"},
+    "switch.faucet": {"type": "faucet"},
+    "switch.shower": {"type": "shower"},
+    "switch.sprinkler": {"type": "sprinkler", "linked_valve_duration": "input_number.run",
+                         "linked_valve_end_time": "sensor.run_ends"},
+    "switch.typed_outlet": {"type": "outlet"},
+    "switch.valve": {"type": "valve", "linked_valve_duration": "input_number.run"},
+    "device_tracker.phone": {"low_battery_threshold": 10},
+}
+
+
+def written(entity, *what):
+    """By the name of the characteristic, of the first service with it."""
+    return {"write": [{"entity": entity, **w} for w in what]}
+
+
+def to(name, value, **more):
+    return {"char": name, "value": value, **more}
+
+
+def state(entity, state, **attributes):
+    return {"state": [entity, state, attributes]}
+
+
+DUE = {"due": True}
+STEPS = [
+    # Valves first: later the two clocks differ.
+    *(written(e, to("Active", v)) for e in ("switch.faucet", "valve.main", "switch.sprinkler")
+      for v in (1, 0)),
+    written("switch.sprinkler", to("SetDuration", 42)),
+    state("switch.sprinkler", "on"),
+    state("switch.valve", "on"),
+    {"read": [["switch.sprinkler", "RemainingDuration"], ["switch.valve", "SetDuration"]]},
+    state("valve.main", "closing"),
+    state("valve.main", "closed"),
+    state("sensor.run_ends", "unknown"),
+    {"read": [["switch.sprinkler", "RemainingDuration"]]},
+    # Switches of all kinds.
+    *(written(e, to("On", v)) for e in (
+        "switch.plain", "switch.outlet", "automation.night", "input_boolean.flag", "remote.plain",
+        "vacuum.bot", "vacuum.old", "lawn_mower.robot") for v in (True, 0)),
+    written("switch.plain", to("On", 1)),
+    written("switch.plain", to("On", 1)),
+    *(step for e in ("button.go", "input_button.press", "scene.movie", "script.tidy")
+      for step in (written(e, to("On", True)), written(e, to("On", False)),
+                   written(e, to("On", True)), DUE, DUE)),
+    state("switch.plain", "on"),
+    state("switch.plain", "unavailable"),
+    {"read": [["switch.plain", "On"], ["switch.outlet", "On"]]},
+    state("switch.plain", "off"),
+    {"read": [["switch.plain", "On"], ["switch.outlet", "On"]]},
+    {"gone": "switch.outlet"},
+    {"read": [["switch.outlet", "On"]]},
+    state("vacuum.bot", "cleaning", supported_features=8192 | 16),
+    state("lawn_mower.robot", "mowing", supported_features=7),
+    state("lawn_mower.robot", "paused", supported_features=7),
+    # Choices.
+    state("select.speed", "slow", options=["slow", "fast"]),
+    written("select.speed", to("On", True, nth=1)),
+    written("select.speed", to("On", False, nth=1)),
+    state("input_select.mode", "Home", options=["Home", "Away_now", "Zzz!"]),
+    # Locks.
+    *(state("lock.gate", s) for s in ("unlocking", "unlocked", "locking", "jammed", "locked",
+                                      "opening", "unknown", "open")),
+    written("lock.gate", to("LockTargetState", 0)),
+    written("lock.gate", to("LockTargetState", 1)),
+    # Sensors.
+    *(state("binary_sensor.motion", s, device_class="motion") for s in ("on", "off")),
+    state("binary_sensor.smoke", "on", device_class="smoke"),
+    state("person.sam", "home"),
+    *(state("sensor.temp_c", s, **sensor("temperature", "°C"))
+      for s in ("-300", "1200", "20.04", "x", "1e-05")),
+    *(state("sensor.temp_f", s, **sensor("temperature", "°F")) for s in ("71.3", "-40")),
+    *(state("sensor.humid", s, **sensor("humidity", "%")) for s in ("120", "-1", "44.5", "45.5")),
+    *(state("sensor.lux", s, **sensor("illuminance", "lx")) for s in ("3.14159", "200000", "0")),
+    *(state("sensor.co", s, **sensor("carbon_monoxide", "ppm")) for s in ("35", "36", "10")),
+    *(state("sensor.co2_room", s) for s in ("1000", "1000.5")),
+    *(state("sensor.pm25", s, **sensor("pm25", "µg/m³"))
+      for s in ("9", "9.1", "55.5", "125.5", "2000")),
+    *(state("sensor.air_gas", s) for s in ("9", "130")),
+    *(state("sensor.pm10", s, **sensor("pm10", "µg/m³")) for s in ("55", "155", "255", "355")),
+    *(state("sensor.no2", s, **sensor("nitrogen_dioxide", "µg/m³")) for s in ("30", "81", "91")),
+    *(state("sensor.voc", s, **sensor("volatile_organic_compounds", "µg/m³"))
+      for s in ("250", "501", "9000")),
+    # Batteries: the entity's own, and another entity of its device.
+    state("device_tracker.phone", "home", battery_level=9, battery_charging=True),
+    state("device_tracker.phone", "home", battery_level="x"),
+    state("sensor.watch_battery", "50.6", **sensor("battery", "%")),
+    state("binary_sensor.watch_charging", "off", **sensor("battery_charging")),
+    # Lights.
+    written("light.onoff", to("On", 1)), DUE,
+    written("light.onoff", to("On", 0)), DUE,
+    written("light.bright", to("On", 1), to("Brightness", 30)), DUE,
+    written("light.bright", to("Brightness", 40)),
+    written("light.bright", to("Brightness", 45)), DUE,
+    written("light.bright", to("Brightness", 0)), DUE,
+    written("light.color", to("Hue", 120), to("Saturation", 50)), DUE,
+    written("light.color", to("Hue", 121.5)), DUE,
+    written("light.color", to("ColorTemperature", 300)), DUE,
+    written("light.color", to("Hue", 10), to("Saturation", 9)),
+    written("light.color", to("ColorTemperature", 200)), DUE,
+    written("light.color", to("ColorTemperature", 200)),
+    written("light.color", to("Hue", 11), to("Saturation", 8)), DUE,
+    *(step for e in ("light.rgbw", "light.rgbww", "light.white", "light.tunable")
+      for step in (written(e, to("ColorTemperature", 250)), DUE,
+                   written(e, to("ColorTemperature", 400), to("Brightness", 33)), DUE)),
+    written("light.white", to("Hue", 5), to("Saturation", 6), to("Brightness", 70)), DUE,
+    state("light.color", "on", **light(["hs", "color_temp"], "color_temp", brightness=128,
+                                       hs_color=(28.1, 65.9), color_temp_kelvin=2700)),
+    state("light.color", "on", **light(["hs", "color_temp"], "hs", brightness=1,
+                                       hs_color=(200, 10))),
+    state("light.color", "off", **light(["hs", "color_temp"])),
+    state("light.white", "on", **light(["rgb", "white"], "rgb", brightness=61, hs_color=(5, 6))),
+    state("light.white", "on", **light(["rgb", "white"], "white", brightness=61)),
+    state("light.tunable", "on", **light(["color_temp"], "color_temp", brightness=0,
+                                         color_temp_kelvin=6000)),
+    # Made anew.
+    state("light.bright", "on", **light(["brightness", "color_temp"], "color_temp",
+                                        brightness=3, color_temp_kelvin=4000)),
+    state("binary_sensor.plain", "on", device_class="window"),
+    written("light.bright", to("Brightness", 80)), DUE,
+    # What makes little sense.
+    written("switch.plain", to("On", None)),
+    written("switch.plain", {"char": "On", "ev": False}),
+    written("light.bright", to("Brightness", "x")),
+    written("light.bright", to("Brightness", 400)), DUE,
+    written("valve.main", to("Active", 7)),
+    {**written("switch.plain", to("On", True)), "pid": 5},
+    {"prepare": {"pid": 6, "ttl": 60000}},
+    {**written("switch.plain", to("On", True)), "pid": 6},
+    {**written("switch.plain", to("On", True)), "pid": 6},
+    {"prepare": {"pid": 6}},
+    {"accessories": True},
+]
+
+INCLUDE = {"include_domains": [], "include_entities": [], "include_entity_globs": [],
+           "exclude_domains": [], "exclude_entities": [], "exclude_entity_globs": []}
+RUNS = {
+    "house": {
+        "entry": {
+            "title": "HASS Bridge:21064",
+            "data": {"name": "HASS Bridge", "port": 21064},
+            "options": {
+                "mode": "bridge",
+                "filter": {**INCLUDE,
+                           "include_domains": sorted({e.split(".")[0] for e in HOUSE}),
+                           "include_entities": ["sensor.named"],
+                           "exclude_entities": ["binary_sensor.watch_charging",
+                                                "sensor.watch_battery"]},
+                "entity_config": CONFIG,
+            },
+        },
+        "states": HOUSE,
+        "steps": STEPS,
+    },
+    "gate": {
+        "entry": {
+            "title": "Gate:21065",
+            "data": {"name": "Gate", "port": 21065, "exclude_accessory_mode": True},
+            "options": {"mode": "accessory",
+                        "filter": {**INCLUDE, "include_entities": ["lock.gate"]}},
+        },
+        "states": HOUSE,
+        "steps": [state("lock.gate", "unavailable"), {"read": [["lock.gate", "LockTargetState"]]},
+                  state("lock.gate", "unlocked"), written("lock.gate", to("LockTargetState", 1)),
+                  {"accessories": True}],
+    },
+    "without_locks": {
+        "entry": {
+            "title": "Some",
+            "data": {"name": "Some", "port": 21066, "exclude_accessory_mode": True},
+            "options": {"filter": {**INCLUDE, "include_domains": ["lock"],
+                                   "include_entity_globs": ["sensor.temp_*"]}},
+        },
+        "states": HOUSE,
+        "steps": [],
+    },
+}
+
+
+def config_entry(hass, domain, entry_id, title="", data=None, options=None):
+    from homeassistant.config_entries import ConfigEntry
+
+    entry = ConfigEntry(
+        version=1, minor_version=1, domain=domain, title=title, data=data or {}, source="user",
+        options=options or {}, unique_id=None, discovery_keys={}, subentries_data=(),
+        entry_id=entry_id)
+    hass.config_entries._entries[entry_id] = entry
+    return entry
+
+
+async def registries(hass):
+    from homeassistant.helpers import device_registry as dr, entity_registry as er
+    from homeassistant.helpers.json import json_bytes
+
+    entry = config_entry(hass, "hue", "hue-entry")
+    devices, entities = dr.async_get(hass), er.async_get(hass)
+
+    def device(name, **more):
+        return devices.async_get_or_create(
+            config_entry_id=entry.entry_id, identifiers={("hue", name)}, name=name, **more).id
+
+    watch = device("watch", manufacturer="Acme " * 20, model="W_1", sw_version="v1.2.3-beta 4",
+                   hw_version="7")
+    lamp = device("lamp", model="Bulb", sw_version="garbage")
+
+    def row(entity_id, unique, device=None, platform="hue", cls=None, **more):
+        domain, name = entity_id.split(".")
+        got = entities.async_get_or_create(
+            domain, platform, unique, suggested_object_id=name, config_entry=entry,
+            device_id=device, original_device_class=cls, **more)
+        assert got.entity_id == entity_id, got
+
+    row("sensor.watch", "w-t", watch, cls="temperature")
+    row("sensor.watch_battery", "w-b", watch, cls="battery")
+    row("binary_sensor.watch_charging", "w-c", watch, cls="battery_charging")
+    row("light.color", "l-1", lamp)
+    row("light.tunable", "l-2", platform="tuya")
+    row("switch.plain", "s-1", platform="not_an_integration")
+    row("sensor.diagnostic", "d", entity_category=er.EntityCategory.DIAGNOSTIC)
+    row("sensor.hidden", "h", hidden_by=er.RegistryEntryHider.USER)
+    row("sensor.named", "n", entity_category=er.EntityCategory.DIAGNOSTIC)
+    ids = {}
+
+    def fixed(value, key=None):
+        """Without random ids and the time."""
+        if isinstance(value, dict):
+            return {k: fixed(v, k) for k, v in value.items()}
+        if isinstance(value, list):
+            return [fixed(v) for v in value]
+        if key in ("id", "device_id") and value:
+            return ids.setdefault(value, f"id-{len(ids)}")
+        return NOW.isoformat() if key in ("created_at", "modified_at") else value
+
+    return fixed({
+        "devices": json.loads(json_bytes(devices._data_to_save())),
+        "entities": json.loads(json_bytes(entities._data_to_save())),
+    })
+
+
+async def bridge(name, plan):
+    from homeassistant import bootstrap, core, loader
+    from homeassistant.components import homekit
+    from homeassistant.components.homekit import const, type_lights, type_switches
+    from homeassistant.config_entries import ConfigEntries
+    from homeassistant.helpers import device_registry as dr
+
+    out = {"entry": {"entry_id": "bridge", "domain": "homekit", **plan["entry"]}}
+    later = []
+
+    def call_later(hass, delay, action):
+        item = [action]
+        later.append(item)
+        return item.clear
+
+    with tempfile.TemporaryDirectory() as tmp:
+        hass = core.HomeAssistant(tmp)
+        hass.config.skip_pip = True
+        await hass.config.async_load()
+        loader.async_setup(hass)
+        hass.config_entries = ConfigEntries(hass, {})
+        await hass.config_entries.async_initialize()
+        await bootstrap.async_load_base_functionality(hass)
+        hass.set_state(core.CoreState.running)
+        hass.data[homekit.PERSIST_LOCK_DATA] = asyncio.Lock()
+        out["registries"] = await registries(hass)
+        states = sorted(plan["states"].items())
+        for entity, (value, attributes) in states:
+            hass.states.async_set(entity, value, attributes)
+        out["states"] = [[e, s, a] for e, (s, a) in states]
+        calls = []
+
+        async def called(call):
+            pass
+
+        for domain in ("switch", "automation", "input_boolean", "remote", "light"):
+            for service in ("turn_on", "turn_off"):
+                hass.services.async_register(domain, service, called)
+        for domain, *services in (
+            ("vacuum", "start", "return_to_base", "turn_on", "turn_off"),
+            ("lawn_mower", "start_mowing", "dock"), ("button", "press"),
+            ("input_button", "press"), ("scene", "turn_on"), ("script", "tidy"),
+            ("valve", "open_valve", "close_valve"), ("input_number", "set_value"),
+            ("select", "select_option"), ("input_select", "select_option"),
+            ("lock", "lock", "unlock")):
+            for service in services:
+                hass.services.async_register(domain, service, called)
+        contexts = {}
+
+        @core.callback
+        def heard(event):
+            context = contexts.setdefault(event.context.id, len(contexts))
+            data = {k: v for k, v in event.data.items()}
+            calls.append([event.event_type, context, data])
+
+        hass.bus.async_listen(core.EVENT_CALL_SERVICE, heard)
+        hass.bus.async_listen(const.EVENT_HOMEKIT_CHANGED, heard)
+
+        entry = plan["entry"]
+        config_entry(hass, "homekit", "bridge", **entry)
+        data, options = entry["data"], entry["options"]
+        with (
+            patch.object(type_switches, "async_call_later", call_later),
+            patch.object(type_lights, "async_call_later", call_later),
+            patch("homeassistant.util.dt.utcnow", lambda: NOW),
+            patch.object(homekit.zeroconf, "async_get_async_instance", AsyncMock()),
+            patch.object(homekit, "async_show_setup_message"),
+            patch("pyhap.accessory_driver.AccessoryDriver.async_start", AsyncMock()),
+            patch("pyhap.accessory_driver.AccessoryDriver.async_update_advertisement"),
+            patch("pyhap.accessory_driver.AccessoryDriver.async_persist"),
+            patch("pyhap.accessory_driver.AccessoryDriver.persist"),
+            patch("pyhap.util.generate_mac", lambda: "AA:BB:CC:DD:EE:FF"),
+        ):
+            it = homekit.HomeKit(
+                hass, data["name"], data["port"], "127.0.0.1",
+                homekit.FILTER_SCHEMA(options["filter"]),
+                data.get("exclude_accessory_mode", False), dict(options.get("entity_config", {})),
+                options.get("mode", "bridge"), ["127.0.0.1"], "bridge", entry["title"])
+            # Its config is the entry's: a copy is written out.
+            out["entry"] = json.loads(json.dumps(out["entry"]))
+            await it.async_start()
+            driver = it.driver
+            row = dr.async_get(hass).async_get_device({("homekit", "bridge", "homekit.bridge")})
+            keep = ("connections", "entry_type", "identifiers", "manufacturer", "model", "name")
+            row = json.loads(json.dumps(row.dict_repr))
+            out["device"] = {k: v for k, v in row.items() if k in keep}
+            driver.state.set_accessories_hash(driver.accessories_hash)
+            news = {"own": {}, "news": {}}
+
+            def publish(data, sender=None, immediate=False):
+                said = [data["aid"], data["iid"]]
+                for who in news:
+                    if who == "news" or sender is None:
+                        news[who][tuple(said)] = [*said, data["value"], immediate]
+
+            driver.publish = publish
+            for accessory in getattr(driver.accessory, "accessories", {}).values():
+                accessory.run()
+            if not it.bridge:
+                driver.accessory.run()
+            await hass.async_block_till_done()
+
+            def all_():
+                got = driver.get_accessories()
+                return json.loads(json.dumps(got["accessories"]))
+
+            out["accessories"] = all_()
+            out["hash"] = driver.state.accessories_hash
+            out["version"] = driver.state.config_version
+            out["aids"] = dict(it.aid_storage.allocations)
+            out["iids"] = json.loads(json.dumps(it.iid_storage.allocations))
+            for who in news.values():
+                who.clear()
+
+            def find(entity, char, nth=0):
+                all_accs = it.bridge.accessories.values() if it.bridge else [driver.accessory]
+                acc = next(a for a in all_accs if a.entity_id == entity)
+                found = [c for s in acc.services for c in s.characteristics
+                         if c.display_name == char and s.display_name != "AccessoryInformation"]
+                return acc.aid, acc.iid_manager.get_iid(found[nth])
+
+            steps = []
+            for step in plan["steps"]:
+                step = dict(step)
+                answer = None
+                if "state" in step:
+                    entity, value, attributes = step["state"]
+                    hass.states.async_set(entity, value, attributes)
+                elif "gone" in step:
+                    hass.states.async_remove(step["gone"])
+                elif "due" in step:
+                    ready, later[:] = [i[0] for i in later if i], []
+                    for action in ready:
+                        action(NOW)
+                elif "read" in step:
+                    ids = [find(*what) for what in step["read"]]
+                    ids = step["read"] = [f"{a}.{i}" for a, i in ids]
+                    answer = driver.get_characteristics(ids)
+                elif "prepare" in step:
+                    answer = driver.prepare(step["prepare"], "own")
+                elif "write" in step:
+                    sent = []
+                    for one in step["write"]:
+                        aid, iid = find(one["entity"], one["char"], one.get("nth", 0))
+                        rest = {k: v for k, v in one.items() if k in ("value", "ev")}
+                        sent.append({"aid": aid, "iid": iid, **rest})
+                    step["write"] = {"characteristics": sent}
+                    if "pid" in step:
+                        step["write"]["pid"] = step.pop("pid")
+                    answer = driver.set_characteristics(step["write"], "own")
+                else:
+                    answer = all_()
+                await hass.async_block_till_done()
+                step["answer"] = json.loads(json.dumps(answer))
+                for who, said in news.items():
+                    step[who] = json.loads(json.dumps(list(said.values())))
+                    said.clear()
+                step["calls"] = json.loads(json.dumps(calls))
+                calls.clear()
+                step["version"] = driver.state.config_version
+                steps.append({k: v for k, v in step.items() if v != []})
+            out["steps"] = steps
+        await hass.async_stop(force=True)
+    OUT.mkdir(exist_ok=True)
+    text = json.dumps(out, ensure_ascii=False, sort_keys=True, indent=1)
+    (OUT / f"{name}.json").write_text(text + "\n")
+    print(f"wrote {OUT / name}.json: {len(out['accessories'])} accessories")
+
+
+async def main():
+    for name, plan in RUNS.items():
+        await bridge(name, plan)
+
+
+if __name__ == "__main__":
+    check_versions()
+    served()
+    asyncio.run(main())

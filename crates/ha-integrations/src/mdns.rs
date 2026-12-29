@@ -23,12 +23,12 @@ pub(crate) const FIRST: [Duration; 3] = [
 /// Without a socket (no network yet), the wait to try again.
 pub(crate) const SOCKET: Duration = Duration::from_secs(60);
 
-const A: u16 = 1;
-const PTR: u16 = 12;
-const TXT: u16 = 16;
-const AAAA: u16 = 28;
-const SRV: u16 = 33;
-const IN: u16 = 1;
+pub(crate) const A: u16 = 1;
+pub(crate) const PTR: u16 = 12;
+pub(crate) const TXT: u16 = 16;
+pub(crate) const AAAA: u16 = 28;
+pub(crate) const SRV: u16 = 33;
+pub(crate) const IN: u16 = 1;
 /// The addresses kept of a host.
 const MOST_ADDRESSES: usize = 16;
 
@@ -76,7 +76,7 @@ pub(crate) fn listen(at: SocketAddrV4) -> std::io::Result<UdpSocket> {
     UdpSocket::from_std(socket.into())
 }
 
-fn write_name(out: &mut Vec<u8>, name: &str, kind: &str) {
+pub(crate) fn write_name(out: &mut Vec<u8>, name: &str, kind: &str) {
     // An instance's name can have dots in it; they are kept as one label.
     let labels = match name.strip_suffix(kind) {
         Some(instance) if !instance.is_empty() => Some(instance.trim_end_matches('.'))
@@ -110,30 +110,30 @@ pub(crate) fn browse(kind: &str) -> Vec<u8> {
 }
 
 /// A packet's bytes, read in order.
-struct Reader<'a> {
-    packet: &'a [u8],
-    at: usize,
+pub(crate) struct Reader<'a> {
+    pub packet: &'a [u8],
+    pub at: usize,
 }
 
 impl<'a> Reader<'a> {
-    fn bytes(&mut self, n: usize) -> Option<&'a [u8]> {
+    pub fn bytes(&mut self, n: usize) -> Option<&'a [u8]> {
         let bytes = self.packet.get(self.at..self.at.checked_add(n)?)?;
         self.at += n;
         Some(bytes)
     }
 
-    fn u16(&mut self) -> Option<u16> {
+    pub fn u16(&mut self) -> Option<u16> {
         self.bytes(2).map(|b| u16::from_be_bytes([b[0], b[1]]))
     }
 
-    fn u32(&mut self) -> Option<u32> {
+    pub fn u32(&mut self) -> Option<u32> {
         self.bytes(4)
             .map(|b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]))
     }
 
     /// A name, its compression pointers followed. Pointers only ever go
     /// back, so it ends.
-    fn name(&mut self) -> Option<String> {
+    pub fn name(&mut self) -> Option<String> {
         let mut name = String::new();
         let mut at = self.at;
         let mut end = None;
