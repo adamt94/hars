@@ -51,7 +51,9 @@ This covers manual setup and WebSocket controls. It omits SSDP discovery,
 UPnP volume level and mute feedback, art mode status, automation-based
 wake, in-place reauthorization and custom key timing. Models may ignore
 app enumeration or some keys. Send up to 25 keys including repeats per call,
-with a one-second gap between keys.
+with a one-second gap between keys. Commands for one TV run in order.
+The 28-second request timeout includes time spent waiting behind earlier
+commands, so let long sequences finish before sending another command.
 
 Run the offline transport tests after installing dependencies with
 `python3 -m unittest discover -s plugins/samsungtv`.

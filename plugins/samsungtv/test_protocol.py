@@ -3,7 +3,7 @@
 import unittest
 from unittest.mock import Mock
 
-from aiohttp import ClientSession, TraceConfig, web
+from aiohttp import ClientSession, ServerDisconnectedError, TraceConfig, web
 from aiohttp.test_utils import TestServer
 from samsungtv_plugin import Transport, key, reject_redirect
 
@@ -12,6 +12,7 @@ class Protocol(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         app = web.Application()
         app.router.add_get("/api/v2/", self.info)
+        app.router.add_get("/socket.io/1/", self.socket_info)
         app.router.add_get("/api/v2/channels/samsung.remote.control", self.control)
         self.server = TestServer(app)
         await self.server.start_server()
@@ -78,3 +79,14 @@ class Protocol(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(ConnectionError):
                 async with self.transport.connect(self.data):
                     self.fail("unexpected connection")
+
+    async def socket_info(self, request):
+        return web.Response(text=self.handshake)
+
+    async def test_encrypted_service(self):
+        self.handshake = "session:60:60:websocket,xhr-polling"
+        self.assertTrue(await self.transport.encrypted_service(self.data["host"]))
+        self.handshake = "<html>unrelated service</html>"
+        self.assertFalse(await self.transport.encrypted_service(self.data["host"]))
+        self.transport.session.get = Mock(side_effect=ServerDisconnectedError())
+        self.assertFalse(await self.transport.encrypted_service(self.data["host"]))

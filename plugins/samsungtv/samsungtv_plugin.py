@@ -6,6 +6,7 @@ import ipaddress
 import json
 import re
 import sys
+import time
 from contextlib import asynccontextmanager
 
 # HA SUPPORT_SAMSUNGTV without absolute volume (UPnP only).
@@ -92,15 +93,36 @@ def check_event(msg):
         raise ConnectionError
 
 
-def check_model(dev):
-    model = dev.get("modelName") or ""
-    if len(model) > 4 and model[4] in ("H", "J"):
-        raise UnsupportedTV
-
-
 class Transport:
     def __init__(self, session):
         self.session = session
+
+    async def encrypted_service(self, host):
+        from aiohttp import ClientError
+
+        # H/J is only a hint. Check for the port 8000 Socket.IO handshake
+        # during pairing, never when loading a known WebSocket entry.
+        url = f"http://{host}:8000/socket.io/1/?t={round(time.time() * 1000)}"
+        try:
+            async with (
+                asyncio.timeout(4),
+                self.session.get(url, allow_redirects=False) as response,
+            ):
+                if response.status != 200:
+                    return False
+                raw = bytearray()
+                async for part in response.content.iter_chunked(512):
+                    raw.extend(part)
+                    if len(raw) > 512:
+                        return False
+                fields = raw.strip().split(b":", 3)
+                return (
+                    len(fields) == 4
+                    and bool(fields[0])
+                    and b"websocket" in fields[3].split(b",")
+                )
+        except (OSError, TimeoutError, ClientError):
+            return False
 
     async def info(self, host, port):
         url = f"{'https' if port == 8002 else 'http'}://{host}:{port}/api/v2/"
@@ -218,9 +240,8 @@ class Player:
             not self.expected and mac(dev.get("wifiMac")) != self.mac
         ):
             raise PermissionError
-        check_model(dev)
         # Opening the socket can wake a sleeping TV.
-        if "PowerState" in dev and dev["PowerState"] != "on":
+        if dev.get("PowerState") not in (None, "on"):
             raise ConnectionError
         return dev
 
@@ -279,7 +300,7 @@ class Player:
                         self.ws = ws
                         self.publish()
                         await ws.send_json(app_command())
-                        await self.messages(ws, "PowerState" in dev)
+                        await self.messages(ws, dev.get("PowerState") is not None)
             except (PermissionError, UnsupportedTV) as err:
                 self.ws = None
                 self.publish(True)
@@ -353,11 +374,13 @@ class Player:
                     if self.frame:
                         await ws.send_json(key("KEY_POWER", "Press"))
                         try:
-                            await asyncio.sleep(3)
+                            # samsungtvws adds a second after each key.
+                            await asyncio.sleep(4)
                         finally:
                             await ws.send_json(key("KEY_POWER", "Release"))
                     else:
                         await ws.send_json(key("KEY_POWER"))
+                    await asyncio.sleep(1)
                 finally:
                     if self.ws is ws:
                         self.publish()
@@ -423,8 +446,14 @@ class Plugin:
                 except Exception:  # noqa: BLE001 - some models only expose port 8001
                     port = 8001
                     uid, dev = await self.transport.info(host, port)
-                check_model(dev)
-                if dev.get("PowerState", "on") != "on":
+                model = dev.get("modelName") or ""
+                if (
+                    len(model) > 4
+                    and model[4] in ("H", "J")
+                    and await self.transport.encrypted_service(host)
+                ):
+                    raise UnsupportedTV
+                if dev.get("PowerState") not in (None, "on"):
                     raise ConnectionError
                 if any(tv.uid == uid for tv in self.entries.values()):
                     return {"type": "abort", "reason": "already_configured"}

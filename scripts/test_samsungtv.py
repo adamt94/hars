@@ -34,6 +34,7 @@ class MockTransport:
         self.token = "mock"
         self.extra = {}
         self.handshakes = []
+        self.encrypted_service = AsyncMock(return_value=True)
 
     async def info(self, host, port):
         return self.uid, {
@@ -230,12 +231,42 @@ class TestSamsung(unittest.IsolatedAsyncioTestCase):
 
     async def test_power_off_window(self):
         await self.start()
-        await self.call("turn_off")
+        with patch.object(tv.asyncio, "sleep", AsyncMock()) as sleep:
+            await self.call("turn_off")
+            sleep.assert_awaited_once_with(1)
         await asyncio.sleep(0)
         await self.advance(11)
         self.assertEqual(len(self.t.connected), 1)
         await self.advance(10)
         self.assertEqual(len(self.t.connected), 2)
+
+    async def test_frame_hold(self):
+        self.t.extra["FrameTVSupport"] = "true"
+        await self.start()
+        actions = []
+
+        async def wait(seconds):
+            actions.append((seconds, self.t.sent[-1]["params"]["Cmd"]))
+
+        with patch.object(tv.asyncio, "sleep", wait):
+            await self.call("turn_off")
+        self.assertEqual(actions, [(4, "Press"), (1, "Release")])
+
+    async def test_websocket_j_import(self):
+        self.t.extra.update(modelName="UE48JU6400", PowerState=None)
+        self.p["data"]["model"] = "UE48JU6400"
+        player = await self.start()
+        self.t.encrypted_service.assert_not_awaited()
+        self.assertIs(player.ws, self.t)
+        self.assertEqual(self.out[-1]["params"]["state"], "on")
+
+    async def test_websocket_h_fallback(self):
+        self.t.extra.update(modelName="UE48HU6400", PowerState=None)
+        self.t.encrypted_service.return_value = False
+        await self.flow("user", host=DATA["host"])
+        result = await self.flow("pairing")
+        self.t.encrypted_service.assert_awaited_once_with(DATA["host"])
+        self.assertEqual(result["data"]["method"], "websocket")
 
     async def test_encrypted_model(self):
         self.t.extra["modelName"] = "UE48JU6400"
