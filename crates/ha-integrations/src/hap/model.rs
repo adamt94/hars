@@ -239,6 +239,14 @@ impl Characteristic {
         changed || was != self.status
     }
 
+    /// Is as another of itself is.
+    pub fn keep(&mut self, was: &Self) {
+        if self.format == was.format && self.kind == was.kind {
+            self.value = was.value.clone();
+            self.status = was.status;
+        }
+    }
+
     pub fn available(&self) -> bool {
         self.status != UNREACHABLE
     }

@@ -873,3 +873,156 @@ async fn an_accessory_found_elsewhere_is_set_up_at_once() {
     network.say(&lamp(&there)).await;
     until("the lamp", || home.shown("switch.the_lamp") == "off").await;
 }
+
+/// A bridge that says that what it has changed, and the removal of its
+/// devices, as `vectors/changes.json` has them of Home Assistant.
+#[tokio::test]
+async fn an_accessory_changes_as_in_home_assistant() {
+    let v: Value = serde_json::from_str(include_str!("vectors/changes.json")).unwrap();
+    let steps = v["steps"].as_array().unwrap();
+    let pairing = "00:00:00:00:00:00";
+    let accessory = Accessory::start(pairing, &steps[0]["accessories"]).await;
+    let says = |config: usize| {
+        let text = json!({"id": pairing, "c#": config.to_string(), "sf": "0", "ci": "2"});
+        json!(["Bridge", text, ["127.0.0.1"], accessory.port()])
+    };
+    let network = Network::new(vec![says(1)]).await;
+    let entry = json!({
+        "entry_id": "entry", "domain": DOMAIN, "title": "Test", "version": 1,
+        "minor_version": 1, "unique_id": pairing, "data": accessory.entry(),
+    });
+    let entry = entry.as_object().unwrap().clone();
+    let home = Home::new(&network, vec![entry.clone()]);
+    home.flows.run_entry(entry);
+    let now = || {
+        let snapshot = home.registry.snapshot();
+        let states = home.hass.states().all().into_iter();
+        let states = states.map(|s| {
+            let state = json!({"state": s.state.as_str(), "attributes": s.attributes});
+            (s.entity_id.to_string(), state)
+        });
+        let entities = snapshot.entities.iter();
+        let devices = snapshot.devices.iter();
+        let id = |d: &ha_registry::Device| d.identifiers[0][1].as_str().unwrap().to_owned();
+        json!({
+            "states": states.collect::<Map<_, _>>(),
+            "entities": entities.map(|e| (e.entity_id.to_string(), json!(e.unique_id))).collect::<Map<_, _>>(),
+            "devices": devices.map(|d| (id(d), json!(d.sw_version))).collect::<Map<_, _>>(),
+        })
+    };
+    for (i, step) in steps.iter().enumerate() {
+        if i > 0 {
+            accessory.becomes(&step["accessories"]);
+            network.say(&says(i + 1)).await;
+        }
+        let mut expected = json!({});
+        for key in ["states", "entities", "devices"] {
+            expected[key] = step[key].clone();
+        }
+        let mut last = Value::Null;
+        for _ in 0..400 {
+            last = now();
+            if last == expected {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        assert_eq!(last, expected, "{}", step["what"]);
+        if step["what"] != "the lamp goes" {
+            continue;
+        }
+        for removal in v["removals"].as_array().unwrap() {
+            if removal["entry"] != "entry" {
+                continue;
+            }
+            let snapshot = home.registry.snapshot();
+            let its = |d: &&Arc<ha_registry::Device>| d.identifiers[0][1] == removal["device"];
+            let Some(device) = snapshot.devices.iter().find(its) else {
+                assert_eq!(removal["error"]["message"], "Unknown device");
+                continue;
+            };
+            let goes = home.components.lets_go("entry", device).unwrap();
+            assert_eq!(json!(goes), removal["success"], "{removal}");
+            if goes {
+                home.registry.remove_device_entry(&device.id, "entry");
+            }
+        }
+    }
+    assert_eq!(accessory.connections(), 1);
+}
+
+/// An accessory is only asked for what it has when that changed, until it
+/// says; what an entity remembers stays.
+#[tokio::test]
+async fn a_change_is_asked_for_once_and_again_if_that_fails() {
+    let mut all = database();
+    let button = json!({"iid": 20, "type": "89", "characteristics": [
+        {"iid": 21, "type": "73", "format": "uint8", "perms": ["pr", "ev"]},
+    ]});
+    all[0]["services"].as_array_mut().unwrap().push(button);
+    let accessory = Accessory::start(ID, &all).await;
+    let says = |config: &str| {
+        let mut said = lamp(&accessory);
+        said[1]["c#"] = json!(config);
+        said
+    };
+    let network = Network::new(vec![says("3")]).await;
+    let entry = json!({
+        "entry_id": "entry", "domain": DOMAIN, "title": "Test", "version": 1,
+        "minor_version": 1, "unique_id": ID.to_lowercase(), "data": accessory.entry(),
+    });
+    let entry = entry.as_object().unwrap().clone();
+    let home = Home::new(&network, vec![entry.clone()]);
+    home.flows.run_entry(entry);
+    until("the button", || accessory.subscribed().contains(&(1, 21))).await;
+    accessory.tell(json!({"aid": 1, "iid": 21, "value": 0}));
+    until("the press", || home.shown("event.the_lamp") != "unknown").await;
+    let pressed = home.shown("event.the_lamp");
+
+    // The same number, and a lower one, are no change.
+    let asked = || {
+        let all = accessory.asked();
+        all.iter().filter(|(r, _)| r == "GET /accessories").count()
+    };
+    assert_eq!(asked(), 1);
+    let mut other = says("3");
+    other[1]["ci"] = json!("7");
+    network.say(&other).await;
+    network.say(&says("2")).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(asked(), 1);
+
+    // It can't be reached as it says that it changed.
+    let lock = json!({"iid": 30, "type": "49", "characteristics": [
+        {"iid": 31, "type": "25", "format": "bool", "perms": ["pr", "pw", "ev"], "value": true},
+    ]});
+    all[0]["services"].as_array_mut().unwrap().push(lock);
+    accessory.becomes(&all);
+    accessory.turn(false);
+    until("its end", || !accessory.busy()).await;
+    network.say(&says("4")).await;
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    accessory.turn(true);
+    for _ in 0..16 {
+        tokio::time::pause();
+        tokio::time::advance(Duration::from_secs(5)).await;
+        tokio::time::resume();
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    let new = || home.shown("switch.the_lamp_2");
+    until("the new switch", || new() == "on").await;
+    assert_eq!(home.shown("event.the_lamp"), pressed);
+    until("the button", || accessory.subscribed().contains(&(1, 21))).await;
+    // One subscribes to all of them again, and commands reach both.
+    until("the switch", || accessory.subscribed().contains(&(1, 31))).await;
+    let data = json!({"entity_id": ["switch.the_lamp_2"]});
+    let data = data.as_object().unwrap().clone();
+    let off = home
+        .hass
+        .call_service("switch", "turn_off", data, None, false, None);
+    off.await.unwrap();
+    until("off", || new() == "off").await;
+    assert_eq!(home.shown("switch.the_lamp"), "off");
+    let state = home.entries.runtime("entry").unwrap().state;
+    assert_eq!(state, EntryState::Loaded);
+}

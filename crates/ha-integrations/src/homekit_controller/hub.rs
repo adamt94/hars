@@ -456,6 +456,8 @@ pub(super) struct Hub {
     /// Where each characteristic is, in order: the item, and which of its
     /// parts.
     places: Vec<(Id, u32, u32)>,
+    /// The accessories it has, with entities or not.
+    accessories: Vec<u64>,
     /// The connection is there again.
     pub connected: tokio::sync::Notify,
     /// Something was told to do what it may not tell of.
@@ -464,14 +466,18 @@ pub(super) struct Hub {
 
 impl Hub {
     /// The entities of accessories whose rows are registered, written once
-    /// and open to the services.
+    /// and open to the services. They take over from those of `old`, which
+    /// ends: one that is still there goes on as it was.
     pub fn start(
         components: &Arc<Components>,
         client: Arc<Client>,
         pairing: &str,
+        accessories: Vec<u64>,
         plans: Vec<Plan>,
         disable_new: bool,
+        old: Option<&Self>,
     ) -> Arc<Self> {
+        let mut old = old.map(|old| (old, old.now.lock()));
         let hass = components.hass();
         let registries = components.registries();
         let names = crate::naming::Names::new(hass, &registries, DOMAIN);
@@ -487,21 +493,34 @@ impl Hub {
             if disable_new && !has_row {
                 continue;
             }
-            let pressed = match plan.what {
-                What::Button(_) => crate::button::restore(hass, &ident.entity_id),
-                _ => None,
-            };
-            let event = matches!(plan.what, What::Event { .. })
-                .then(|| LastEvent::register(hass, &ident.entity_id));
             plan.parts.shrink_to_fit();
-            items.push(Item {
-                event,
-                opened: true,
-                listed: None,
-                plan,
-                ident,
-                pressed,
-                recent: Recent::default(),
+            let was = old.as_mut().and_then(|(_, now)| {
+                let same = |i: &&mut Item| i.ident.entity_id == ident.entity_id;
+                now.items.iter_mut().find(same)
+            });
+            items.push(match was {
+                Some(was) => Item {
+                    event: was.event.take(),
+                    opened: was.opened,
+                    listed: None,
+                    plan,
+                    ident,
+                    pressed: was.pressed.take(),
+                    recent: std::mem::take(&mut was.recent),
+                },
+                None => Item {
+                    event: matches!(plan.what, What::Event { .. })
+                        .then(|| LastEvent::register(hass, &ident.entity_id)),
+                    opened: true,
+                    listed: None,
+                    pressed: match plan.what {
+                        What::Button(_) => crate::button::restore(hass, &ident.entity_id),
+                        _ => None,
+                    },
+                    plan,
+                    ident,
+                    recent: Recent::default(),
+                },
             });
         }
         let mut places: Vec<(Id, u32, u32)> = Vec::new();
@@ -516,18 +535,31 @@ impl Hub {
         places.sort_unstable();
         places.shrink_to_fit();
         items.shrink_to_fit();
+        let (mut available, mut failures) = (client.connected(), 0);
+        if let Some((old, mut now)) = old {
+            (available, failures) = (now.available, now.failures);
+            now.alive = false;
+            for item in &now.items {
+                old.close(item);
+                let id = &item.ident.entity_id;
+                if !items.iter().any(|i| i.ident.entity_id == *id) {
+                    old.forget(item);
+                }
+            }
+        }
         let hub = Arc::new(Self {
             hass: hass.clone(),
             components: components.clone(),
             pairing: pairing.to_owned(),
             now: Mutex::new(Now {
                 alive: true,
-                available: client.connected(),
-                failures: 0,
+                available,
+                failures,
                 items,
             }),
             client,
             places,
+            accessories,
             connected: tokio::sync::Notify::new(),
             ask: tokio::sync::Notify::new(),
         });
@@ -539,6 +571,10 @@ impl Hub {
             }
         }
         hub
+    }
+
+    pub fn accessories(&self) -> usize {
+        self.accessories.len()
     }
 
     pub fn entities(&self) -> usize {
@@ -559,10 +595,20 @@ impl Hub {
     /// their states and their place as service targets.
     pub fn stop(&self) {
         let mut now = self.now.lock();
-        now.alive = false;
-        for item in &now.items {
-            self.dismiss(item);
+        // Not if others have taken over.
+        if std::mem::take(&mut now.alive) {
+            for item in &now.items {
+                self.dismiss(item);
+            }
         }
+    }
+
+    /// A characteristic as it is now, if an entity follows it.
+    pub fn known(&self, id: Id) -> Option<Characteristic> {
+        let at = self.places.binary_search_by_key(&id, |(of, ..)| *of).ok()?;
+        let (_, i, part) = self.places[at];
+        let now = self.now.lock();
+        Some(now.items[i as usize].plan.parts[part as usize].it.clone())
     }
 
     /// Open an entity to its component's services.
@@ -592,15 +638,17 @@ impl Hub {
     }
 
     fn dismiss(&self, item: &Item) {
+        self.close(item);
+        self.forget(item);
+    }
+
+    /// No longer a target of the services.
+    fn close(&self, item: &Item) {
         let (c, id) = (&self.components, &item.ident.entity_id);
         match item.plan.what.platform() {
-            "button" => {
-                c.buttons().remove(id);
-                self.hass.restore().unregister(&self.hass, id.as_str());
-            }
+            "button" => c.buttons().remove(id),
             "climate" => c.climates().remove(id),
             "cover" => c.covers().remove(id),
-            "event" => self.hass.restore().unregister(&self.hass, id.as_str()),
             "fan" => c.fans().remove(id),
             "humidifier" => c.humidifiers().remove(id),
             "light" => c.lights().remove(id),
@@ -610,6 +658,14 @@ impl Hub {
             "select" => c.selects().remove(id),
             "switch" => c.switches().remove(id),
             _ => {}
+        }
+    }
+
+    /// Its state goes.
+    fn forget(&self, item: &Item) {
+        let id = &item.ident.entity_id;
+        if matches!(item.plan.what, What::Button(_) | What::Event { .. }) {
+            self.hass.restore().unregister(&self.hass, id.as_str());
         }
         self.hass.remove_state(id);
     }
@@ -832,6 +888,14 @@ impl crate::components::Follower for Follow {
         if let Some(hub) = self.0.upgrade() {
             hub.follow();
         }
+    }
+
+    /// `async_remove_config_entry_device`: not one that is still there.
+    fn lets_go(&self, device: &ha_registry::Device) -> Option<bool> {
+        let hub = self.0.upgrade()?;
+        let its = |aid: &u64| json!([ACCESSORY_ID, device_id(&hub.pairing, *aid)]);
+        let is = |aid: &u64| device.identifiers.contains(&its(aid));
+        Some(!hub.accessories.iter().any(is))
     }
 }
 

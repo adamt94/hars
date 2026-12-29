@@ -47,6 +47,12 @@ const HANDLERS: &[(&str, bool, bool)] = &[
     ("tuya", false, true),
 ];
 
+/// The integrations here with an `async_remove_config_entry_device`, as
+/// far as `hars` has it. HA learns that along with `supports_unload`.
+pub(super) fn supports_remove_device(domain: &str) -> bool {
+    cfg!(feature = "homekit") && domain == "homekit_controller"
+}
+
 pub(super) fn dispatch(
     conn: &mut Conn,
     id: u64,
@@ -274,7 +280,7 @@ pub(crate) fn entry_json_at(
         "source": str_of("source"),
         "state": state,
         "supports_options": options,
-        "supports_remove_device": false,
+        "supports_remove_device": unload && supports_remove_device(domain),
         "supports_unload": unload,
         "supports_reconfigure": ha_integrations::flow::supports_reconfigure(domain),
         "supported_subentry_types": {},

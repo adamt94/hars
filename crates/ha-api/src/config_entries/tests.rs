@@ -3457,3 +3457,99 @@ fn a_hue_bridge_from_adding_to_removing_across_restarts() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// `config/device_registry/remove_config_entry`, answered as Home Assistant
+/// does (`changes.json` of `homekit.py`), and what it checks first.
+#[cfg(feature = "homekit")]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_device_its_accessory_no_longer_has_is_removed() {
+    use ha_integrations::components::{Components, Follower};
+    struct Bridge(&'static str);
+    impl Follower for Bridge {
+        fn registry_changed(&self, _: &Components) {}
+        fn lets_go(&self, device: &ha_registry::Device) -> Option<bool> {
+            Some(device.identifiers[0][1] == self.0)
+        }
+    }
+    let home = home().await;
+    let entries = home.entries.clone();
+    let mut ids = Vec::new();
+    for domain in ["homekit_controller", "sun"] {
+        let entry = entries.new_entry(domain, "user", domain, None, Map::new());
+        ids.push(entry["entry_id"].as_str().unwrap().to_owned());
+        entries.add(entry);
+    }
+    let all: Value = serde_json::from_str(include_str!(
+        "../../../ha-integrations/src/homekit_controller/vectors/changes.json"
+    ))
+    .unwrap();
+    let removals = all["removals"].as_array().unwrap();
+    let (plug, lamp) = ("00:00:00:00:00:00:aid:7", "00:00:00:00:00:00:aid:8");
+    for name in ["00:00:00:00:00:00:aid:1", plug, lamp] {
+        home.registry.get_or_create_device(ha_registry::DeviceInfo {
+            config_entry_id: ids[0].clone(),
+            identifiers: vec![json!(["homekit_controller:accessory-id", name])],
+            ..Default::default()
+        });
+    }
+    let names = || {
+        let snapshot = home.registry.snapshot();
+        let ids = snapshot.devices.iter();
+        let mut ids: Vec<_> = ids
+            .map(|d| {
+                (
+                    d.identifiers[0][1].as_str().unwrap().to_owned(),
+                    d.id.clone(),
+                )
+            })
+            .collect();
+        ids.sort();
+        ids
+    };
+    let id_of = |name: &str| {
+        let all = names();
+        let found = all.into_iter().find(|(n, _)| n == name);
+        found.map_or(name.to_owned(), |(_, id)| id)
+    };
+    let ask = |device: &str, entry: &str| {
+        json!({"type": "config/device_registry/remove_config_entry",
+               "device_id": id_of(device), "config_entry_id": entry})
+    };
+    let mut admin = Socket::open(&home, "admin").await;
+    // An entry that doesn't run can't say.
+    let reply = admin.call(&ask(lamp, &ids[0])).await.pop().unwrap();
+    assert_eq!(reply["error"]["code"], "unknown_error");
+    let mut user = Socket::open(&home, "user").await;
+    let reply = user.call(&ask(lamp, &ids[0])).await.pop().unwrap();
+    assert_eq!(reply["error"]["code"], "unauthorized");
+    let entities = home.config.entities.clone().unwrap();
+    entities.follow(&ids[0], Arc::new(Bridge(lamp)));
+    for removal in removals {
+        let entry = match removal["entry"].as_str().unwrap() {
+            "entry" => &ids[0],
+            "other" => &ids[1],
+            other => other,
+        };
+        let device = removal["device"].as_str().unwrap();
+        let reply = admin.call(&ask(device, entry)).await.pop().unwrap();
+        assert_eq!(reply["success"], removal["success"], "{removal} {reply}");
+        for key in ["code", "message"] {
+            assert_eq!(reply["error"][key], removal["error"][key], "{removal}");
+        }
+        assert_eq!(reply["result"], removal["result"], "{removal}");
+        let left: Vec<_> = names().into_iter().map(|(name, _)| name).collect();
+        assert_eq!(json!(left), removal["devices"]);
+    }
+    // The page offers it once the integration is loaded.
+    let offers = |of: &str| {
+        let entry = entries.get(of).unwrap();
+        crate::ws::config_entries::entry_json(&home.config, &entry)["supports_remove_device"]
+            .clone()
+    };
+    use ha_integrations::config_entries::EntryState;
+    entries.set_state(&ids[0], EntryState::SetupInProgress, None);
+    assert_eq!(offers(&ids[0]), false);
+    entries.set_state(&ids[0], EntryState::Loaded, None);
+    assert_eq!(offers(&ids[0]), true);
+    assert_eq!(offers(&ids[1]), false);
+}

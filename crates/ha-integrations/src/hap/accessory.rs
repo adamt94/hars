@@ -201,6 +201,11 @@ impl Accessory {
         self.0.events.send(said).unwrap();
     }
 
+    /// Has other parts from now on.
+    pub fn becomes(&self, accessories: &Value) {
+        *self.0.database.lock() = json!({"accessories": accessories});
+    }
+
     /// Changes a value without a word.
     pub fn set(&self, (aid, iid): Id, value: Value) {
         let mut database = self.0.database.lock();

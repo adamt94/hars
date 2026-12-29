@@ -18,6 +18,8 @@ colours, a thermometer with a humidity sensor and a battery, a thermostat, a
 blind (which is where it is told to go at once) and a button. Commands are
 printed as they come. The warmth goes up by a tenth with each line read from
 standard input; a line with a number sets it, and `press` presses the button.
+`more` gives the bridge a second plug and `less` takes it away again, which
+raises its configuration number (`c#`), and mDNS says so at once.
 """
 
 import asyncio
@@ -67,18 +69,22 @@ def printed(name):
     return lambda values: print(name, json.dumps(values), flush=True)
 
 
-def announce(at, port, paired):
-    """Answers every question on 127.0.0.1:`at`."""
+def announce(sock, at, port, state, askers):
+    """Answers every question on 127.0.0.1:`at`, and each one again when `c#` rises."""
     def name(*labels):
         return b"".join(bytes([len(x)]) + x.encode() for x in labels) + b"\0"
 
     kind = ("_hap", "_tcp", "local")
     whole, host = name("Stand-in Bridge", *kind), name("stand-in", "local")
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-        sock.bind(("127.0.0.1", at))
-        while True:
-            _, asker = sock.recvfrom(9000)
-            said = [f"id={MAC}", "md=Bridge1,1", "c#=1", "s#=1", "ff=0", "ci=2", f"sf={0 if paired() else 1}"]
+    sock.bind(("127.0.0.1", at))
+    while True:
+        _, asker = sock.recvfrom(9000)
+        news = asker == sock.getsockname()
+        if not news:
+            askers.add(asker)
+        for asker in list(askers) if news else [asker]:
+            said = [f"id={MAC}", "md=Bridge1,1", f"c#={state.config_version}", "s#=1", "ff=0", "ci=2",
+                    f"sf={0 if state.paired else 1}"]
             records = [
                 (name(*kind), 12, whole),
                 (whole, 33, struct.pack("!HHH", 0, 0, port) + host),
@@ -111,10 +117,11 @@ def main():
     driver.state.private_key = accessory_key
     driver.state.public_key = accessory_key.public_key()
     public = controller_key.public_key().public_bytes_raw()
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     if mdns is None:
         driver.state.add_paired_client(str(CONTROLLER).encode(), public, b"\x01")
     else:
-        threading.Thread(target=announce, args=(mdns, port, lambda: driver.state.paired), daemon=True).start()
+        threading.Thread(target=announce, args=(sock, mdns, port, driver.state, set()), daemon=True).start()
 
     bridge = Bridge(driver, "Stand-in Bridge")
     plug = Accessory(driver, "Plug", aid=2)
@@ -152,10 +159,25 @@ def main():
         bridge.add_accessory(accessory)
     driver.add_accessory(bridge)
 
+    def parts(more):
+        if more:
+            second = Accessory(driver, "Second Plug", aid=8)
+            second.category = CATEGORY_OUTLET
+            second.add_preload_service("Outlet").setter_callback = printed("second plug")
+            bridge.add_accessory(second)
+        else:
+            bridge.accessories.pop(8, None)
+        driver.config_changed()
+        if mdns is not None:
+            sock.sendto(b"", ("127.0.0.1", mdns))
+
     def warmer():
         for line in sys.stdin:
             if line.strip() == "press":
                 loop.call_soon_threadsafe(press.set_value, 0)
+                continue
+            if line.strip() in ("more", "less"):
+                loop.call_soon_threadsafe(parts, line.strip() == "more")
                 continue
             value = float(line) if line.strip() else round(warmth.value + 0.1, 1)
             loop.call_soon_threadsafe(warmth.set_value, value)

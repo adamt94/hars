@@ -14,11 +14,13 @@ use crate::hap::client::{Client, Place};
 use crate::hap::model::Id;
 use crate::hap::verify::Pairing;
 use ha_core::SetupGuard;
+use parking_lot::Mutex;
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
 use std::pin::Pin;
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 use std::time::Duration;
+use tokio::sync::Notify;
 use tokio::time::Instant;
 
 const POLL: Duration = Duration::from_secs(60);
@@ -39,8 +41,10 @@ impl Drop for Running {
 
 /// Keeps to where the accessory says it is. Home Assistant writes that into
 /// the entry's data unless the accessory says it isn't paired with anyone.
-async fn follow(finder: &Finder, id: &str, place: &Place, status: &Status) {
+async fn follow(finder: &Finder, id: &str, place: &Place, status: &Status, changed: &Notify) {
     let mut found = finder.watch();
+    // Its `c#`, which goes up when what it has changes.
+    let mut config: Option<i64> = None;
     loop {
         let said = {
             let all = found.borrow_and_update();
@@ -48,6 +52,10 @@ async fn follow(finder: &Finder, id: &str, place: &Place, status: &Status) {
         };
         if let Some(said) = said {
             place.moves(&said.addresses, said.port);
+            if config.is_some_and(|config| said.config > config) {
+                changed.notify_one();
+            }
+            config = config.max(Some(said.config));
             if let Some((entries, entry_id)) = status.entry()
                 && said.paired()
             {
@@ -92,16 +100,72 @@ pub(super) async fn run(
         .unwrap_or_default()
         .to_lowercase();
     let place = Arc::new(data.map_or_else(|| Place::new(Vec::new(), 0), place));
+    let changed = Notify::new();
     let follow = async {
         match &finder {
-            Some(finder) => follow(finder, &id, &place, &status).await,
+            Some(finder) => follow(finder, &id, &place, &status, &changed).await,
             None => std::future::pending().await,
         }
     };
     tokio::select! {
         () = follow => {}
-        () = live(components, &entry, &status, ready, &place) => {}
+        () = live(components, &entry, &status, ready, &place, &changed) => {}
     }
+}
+
+/// Reads what the accessory has and sets its entities up, in place of `old`
+/// ones.
+async fn load(
+    components: &Arc<Components>,
+    client: &Arc<Client>,
+    entry_id: &str,
+    pairing: &str,
+    disable_new: bool,
+    old: Option<&Hub>,
+) -> Result<Arc<Hub>, Error> {
+    let mut all = client.accessories().await?;
+    let known = |id| old.and_then(|old| old.known(id));
+    // The list may hold old values: some accessories only look when they
+    // are asked for one.
+    let readable = all
+        .iter()
+        .flat_map(|a| a.services.iter().map(move |s| (a.aid, s)))
+        .flat_map(|(aid, s)| s.characteristics.iter().map(move |c| (aid, c)))
+        .filter(|(_, c)| c.readable && !super::kinds::pressed(c.kind))
+        .map(|(aid, c)| (aid, c.iid));
+    let (old_ones, new_ones): (Vec<Id>, Vec<Id>) = readable.partition(|id| known(*id).is_some());
+    let read = client.read(&new_ones).await;
+    // These are news for the entities there are, in turn with all else that
+    // the accessory tells.
+    let failed = read.is_err() || client.poll(&old_ones).await.is_err();
+    let said: HashMap<Id, _> = read.unwrap_or_default().into_iter().collect();
+    for a in &mut all {
+        for c in a.services.iter_mut().flat_map(|s| &mut s.characteristics) {
+            let id = (a.aid, c.iid);
+            if let Some(said) = said.get(&id) {
+                c.change(said);
+            } else if let Some(known) = known(id) {
+                c.keep(&known);
+            }
+        }
+    }
+    let plans = plans(pairing, &all)
+        .ok_or_else(|| Error::Malformed("It has more parts than can be".into()))?;
+    // One entry's rows and entities are made at a time. Nothing awaits
+    // under this lock.
+    let _one = crate::switchbot_cloud::SETUP.lock();
+    if let Some(registry) = components.registry() {
+        let hass = components.hass();
+        register(hass, registry, entry_id, pairing, &all, &plans, disable_new);
+    }
+    let aids = all.iter().map(|a| a.aid).collect();
+    let client = client.clone();
+    let made = Hub::start(components, client, pairing, aids, plans, disable_new, old);
+    components.follow(entry_id, Arc::new(Follow(Arc::downgrade(&made))));
+    if failed {
+        made.failed();
+    }
+    Ok(made)
 }
 
 async fn live(
@@ -110,6 +174,7 @@ async fn live(
     status: &Status,
     ready: SetupGuard,
     place: &Arc<Place>,
+    changed: &Notify,
 ) {
     let mut ready = Some(ready);
     let text = |key: &str| entry.get(key).and_then(Value::as_str).unwrap_or_default();
@@ -144,62 +209,47 @@ async fn live(
             return refused("The entry's pairing data is incomplete".into());
         };
         let client = Arc::new(Client::new(keys, place.clone()));
-        let hub: OnceLock<Running> = OnceLock::new();
+        let hub: Mutex<Option<Running>> = Mutex::default();
         let tell = |news| {
-            if let Some(Running(hub)) = hub.get() {
-                hub.news(news);
+            let now = hub.lock().as_ref().map(|Running(hub)| hub.clone());
+            if let Some(now) = now {
+                now.news(news);
             }
         };
         let link = client.run(&tell);
-        let set_up = async {
-            let mut all = client.accessories().await?;
-            // The list may hold old values: some accessories only look
-            // when they are asked for one.
-            let readable: Vec<Id> = all
-                .iter()
-                .flat_map(|a| a.services.iter().map(move |s| (a.aid, s)))
-                .flat_map(|(aid, s)| s.characteristics.iter().map(move |c| (aid, c)))
-                .filter(|(_, c)| c.readable && !super::kinds::pressed(c.kind))
-                .map(|(aid, c)| (aid, c.iid))
-                .collect();
-            let read = client.read(&readable).await;
-            let failed = read.is_err();
-            let said: HashMap<Id, _> = read.unwrap_or_default().into_iter().collect();
-            for a in &mut all {
-                for c in a.services.iter_mut().flat_map(|s| &mut s.characteristics) {
-                    if let Some(said) = said.get(&(a.aid, c.iid)) {
-                        c.change(said);
+        let watch = async {
+            let mut now = load(&components, &client, entry_id, pairing, disable_new, None).await?;
+            *hub.lock() = Some(Running(now.clone()));
+            tracing::info!(
+                "homekit_controller: '{title}': {} accessories, {} entities",
+                now.accessories(),
+                now.entities()
+            );
+            status.set(EntryState::Loaded, None);
+            drop(ready.take());
+            let mut again: Option<Instant> = None;
+            loop {
+                tokio::select! {
+                    () = watch(&now, &client) => {}
+                    () = changed.notified() => {}
+                    () = tokio::time::sleep_until(again.unwrap_or_else(Instant::now)), if again.is_some() => {}
+                }
+                // `async_update_new_accessories_state`.
+                again = None;
+                let old = Some(&*now);
+                match load(&components, &client, entry_id, pairing, disable_new, old).await {
+                    Ok(new) => {
+                        now = new;
+                        *hub.lock() = Some(Running(now.clone()));
+                    }
+                    Err(why) => {
+                        tracing::warn!("homekit_controller: '{title}' has changed, but: {why}");
+                        if !matches!(why, Error::Malformed(_)) {
+                            again = Some(Instant::now() + POLL);
+                        }
                     }
                 }
             }
-            let plans = plans(pairing, &all)
-                .ok_or_else(|| Error::Malformed("It has more parts than can be".into()))?;
-            // One entry's rows and entities are made at a time. Nothing
-            // awaits under this lock.
-            let _one = crate::switchbot_cloud::SETUP.lock();
-            if let Some(registry) = components.registry() {
-                let hass = components.hass();
-                register(hass, registry, entry_id, pairing, &all, &plans, disable_new);
-            }
-            let made = Hub::start(&components, client.clone(), pairing, plans, disable_new);
-            components.follow(entry_id, Arc::new(Follow(Arc::downgrade(&made))));
-            tracing::info!(
-                "homekit_controller: '{title}': {} accessories, {} entities",
-                all.len(),
-                made.entities()
-            );
-            if failed {
-                made.failed();
-            }
-            let _ = hub.set(Running(made.clone()));
-            Ok::<_, Error>(made)
-        };
-        let watch = async {
-            let hub = set_up.await?;
-            status.set(EntryState::Loaded, None);
-            drop(ready.take());
-            watch(&hub, &client).await;
-            Ok::<_, Error>(())
         };
         let ended = tokio::select! {
             ended = watch => ended,

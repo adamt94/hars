@@ -1,0 +1,1920 @@
+{
+ "removals": [
+  {
+   "device": "00:00:00:00:00:00:aid:7",
+   "devices": [
+    "00:00:00:00:00:00:aid:1",
+    "00:00:00:00:00:00:aid:7",
+    "00:00:00:00:00:00:aid:8"
+   ],
+   "entry": "entry",
+   "error": {
+    "code": "home_assistant_error",
+    "message": "Failed to remove device entry, rejected by integration"
+   },
+   "result": null,
+   "success": false
+  },
+  {
+   "device": "00:00:00:00:00:00:aid:1",
+   "devices": [
+    "00:00:00:00:00:00:aid:1",
+    "00:00:00:00:00:00:aid:7",
+    "00:00:00:00:00:00:aid:8"
+   ],
+   "entry": "entry",
+   "error": {
+    "code": "home_assistant_error",
+    "message": "Failed to remove device entry, rejected by integration"
+   },
+   "result": null,
+   "success": false
+  },
+  {
+   "device": "nothing",
+   "devices": [
+    "00:00:00:00:00:00:aid:1",
+    "00:00:00:00:00:00:aid:7",
+    "00:00:00:00:00:00:aid:8"
+   ],
+   "entry": "entry",
+   "error": {
+    "code": "home_assistant_error",
+    "message": "Unknown device"
+   },
+   "result": null,
+   "success": false
+  },
+  {
+   "device": "00:00:00:00:00:00:aid:8",
+   "devices": [
+    "00:00:00:00:00:00:aid:1",
+    "00:00:00:00:00:00:aid:7",
+    "00:00:00:00:00:00:aid:8"
+   ],
+   "entry": "nobody",
+   "error": {
+    "code": "home_assistant_error",
+    "message": "Unknown config entry"
+   },
+   "result": null,
+   "success": false
+  },
+  {
+   "device": "00:00:00:00:00:00:aid:8",
+   "devices": [
+    "00:00:00:00:00:00:aid:1",
+    "00:00:00:00:00:00:aid:7",
+    "00:00:00:00:00:00:aid:8"
+   ],
+   "entry": "other",
+   "error": {
+    "code": "home_assistant_error",
+    "message": "Config entry does not support device removal"
+   },
+   "result": null,
+   "success": false
+  },
+  {
+   "device": "00:00:00:00:00:00:aid:8",
+   "devices": [
+    "00:00:00:00:00:00:aid:1",
+    "00:00:00:00:00:00:aid:7"
+   ],
+   "entry": "entry",
+   "error": null,
+   "result": null,
+   "success": true
+  },
+  {
+   "device": "00:00:00:00:00:00:aid:8",
+   "devices": [
+    "00:00:00:00:00:00:aid:1",
+    "00:00:00:00:00:00:aid:7"
+   ],
+   "entry": "entry",
+   "error": {
+    "code": "home_assistant_error",
+    "message": "Unknown device"
+   },
+   "result": null,
+   "success": false
+  }
+ ],
+ "steps": [
+  {
+   "accessories": [
+    {
+     "aid": 1,
+     "services": [
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 2,
+         "perms": [
+          "pw"
+         ],
+         "type": "14"
+        },
+        {
+         "format": "string",
+         "iid": 3,
+         "perms": [
+          "pr"
+         ],
+         "type": "23",
+         "value": "Bridge"
+        },
+        {
+         "format": "string",
+         "iid": 4,
+         "perms": [
+          "pr"
+         ],
+         "type": "20",
+         "value": "Maker"
+        },
+        {
+         "format": "string",
+         "iid": 5,
+         "perms": [
+          "pr"
+         ],
+         "type": "21",
+         "value": "Model"
+        },
+        {
+         "format": "string",
+         "iid": 6,
+         "perms": [
+          "pr"
+         ],
+         "type": "30",
+         "value": "Bridge-1"
+        },
+        {
+         "format": "string",
+         "iid": 7,
+         "perms": [
+          "pr"
+         ],
+         "type": "52",
+         "value": "1.0"
+        }
+       ],
+       "iid": 1,
+       "type": "3E"
+      }
+     ]
+    },
+    {
+     "aid": 7,
+     "services": [
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 2,
+         "perms": [
+          "pw"
+         ],
+         "type": "14"
+        },
+        {
+         "format": "string",
+         "iid": 3,
+         "perms": [
+          "pr"
+         ],
+         "type": "23",
+         "value": "Plug"
+        },
+        {
+         "format": "string",
+         "iid": 4,
+         "perms": [
+          "pr"
+         ],
+         "type": "20",
+         "value": "Maker"
+        },
+        {
+         "format": "string",
+         "iid": 5,
+         "perms": [
+          "pr"
+         ],
+         "type": "21",
+         "value": "Model"
+        },
+        {
+         "format": "string",
+         "iid": 6,
+         "perms": [
+          "pr"
+         ],
+         "type": "30",
+         "value": "Plug-1"
+        },
+        {
+         "format": "string",
+         "iid": 7,
+         "perms": [
+          "pr"
+         ],
+         "type": "52",
+         "value": "1.0"
+        }
+       ],
+       "iid": 1,
+       "type": "3E"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 11,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "25",
+         "value": false
+        },
+        {
+         "format": "bool",
+         "iid": 12,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "26",
+         "value": true
+        }
+       ],
+       "iid": 10,
+       "type": "47"
+      }
+     ]
+    }
+   ],
+   "devices": {
+    "00:00:00:00:00:00:aid:1": "1.0",
+    "00:00:00:00:00:00:aid:7": "1.0"
+   },
+   "entities": {
+    "button.bridge_identify": "00:00:00:00:00:00_1_1_2",
+    "button.plug_identify": "00:00:00:00:00:00_7_1_2",
+    "switch.plug": "00:00:00:00:00:00_7_10"
+   },
+   "states": {
+    "button.bridge_identify": {
+     "attributes": {
+      "device_class": "identify",
+      "friendly_name": "Bridge Identify"
+     },
+     "state": "unknown"
+    },
+    "button.plug_identify": {
+     "attributes": {
+      "device_class": "identify",
+      "friendly_name": "Plug Identify"
+     },
+     "state": "unknown"
+    },
+    "switch.plug": {
+     "attributes": {
+      "friendly_name": "Plug",
+      "outlet_in_use": true
+     },
+     "state": "off"
+    }
+   },
+   "what": "a plug behind a bridge"
+  },
+  {
+   "accessories": [
+    {
+     "aid": 1,
+     "services": [
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 2,
+         "perms": [
+          "pw"
+         ],
+         "type": "14"
+        },
+        {
+         "format": "string",
+         "iid": 3,
+         "perms": [
+          "pr"
+         ],
+         "type": "23",
+         "value": "Bridge"
+        },
+        {
+         "format": "string",
+         "iid": 4,
+         "perms": [
+          "pr"
+         ],
+         "type": "20",
+         "value": "Maker"
+        },
+        {
+         "format": "string",
+         "iid": 5,
+         "perms": [
+          "pr"
+         ],
+         "type": "21",
+         "value": "Model"
+        },
+        {
+         "format": "string",
+         "iid": 6,
+         "perms": [
+          "pr"
+         ],
+         "type": "30",
+         "value": "Bridge-1"
+        },
+        {
+         "format": "string",
+         "iid": 7,
+         "perms": [
+          "pr"
+         ],
+         "type": "52",
+         "value": "1.0"
+        }
+       ],
+       "iid": 1,
+       "type": "3E"
+      }
+     ]
+    },
+    {
+     "aid": 7,
+     "services": [
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 2,
+         "perms": [
+          "pw"
+         ],
+         "type": "14"
+        },
+        {
+         "format": "string",
+         "iid": 3,
+         "perms": [
+          "pr"
+         ],
+         "type": "23",
+         "value": "Plug"
+        },
+        {
+         "format": "string",
+         "iid": 4,
+         "perms": [
+          "pr"
+         ],
+         "type": "20",
+         "value": "Maker"
+        },
+        {
+         "format": "string",
+         "iid": 5,
+         "perms": [
+          "pr"
+         ],
+         "type": "21",
+         "value": "Model"
+        },
+        {
+         "format": "string",
+         "iid": 6,
+         "perms": [
+          "pr"
+         ],
+         "type": "30",
+         "value": "Plug-1"
+        },
+        {
+         "format": "string",
+         "iid": 7,
+         "perms": [
+          "pr"
+         ],
+         "type": "52",
+         "value": "1.1"
+        }
+       ],
+       "iid": 1,
+       "type": "3E"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 11,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "25",
+         "value": true
+        },
+        {
+         "format": "bool",
+         "iid": 12,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "26",
+         "value": true
+        }
+       ],
+       "iid": 10,
+       "type": "47"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 21,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "22",
+         "value": true
+        }
+       ],
+       "iid": 20,
+       "type": "85"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "uint8",
+         "iid": 31,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "73",
+         "valid-values": [
+          0,
+          1
+         ]
+        }
+       ],
+       "iid": 30,
+       "type": "89"
+      }
+     ]
+    },
+    {
+     "aid": 8,
+     "services": [
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 2,
+         "perms": [
+          "pw"
+         ],
+         "type": "14"
+        },
+        {
+         "format": "string",
+         "iid": 3,
+         "perms": [
+          "pr"
+         ],
+         "type": "23",
+         "value": "Lamp"
+        },
+        {
+         "format": "string",
+         "iid": 4,
+         "perms": [
+          "pr"
+         ],
+         "type": "20",
+         "value": "Maker"
+        },
+        {
+         "format": "string",
+         "iid": 5,
+         "perms": [
+          "pr"
+         ],
+         "type": "21",
+         "value": "Model"
+        },
+        {
+         "format": "string",
+         "iid": 6,
+         "perms": [
+          "pr"
+         ],
+         "type": "30",
+         "value": "Lamp-1"
+        },
+        {
+         "format": "string",
+         "iid": 7,
+         "perms": [
+          "pr"
+         ],
+         "type": "52",
+         "value": "1.0"
+        }
+       ],
+       "iid": 1,
+       "type": "3E"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 11,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "25",
+         "value": true
+        }
+       ],
+       "iid": 10,
+       "type": "43"
+      }
+     ]
+    }
+   ],
+   "devices": {
+    "00:00:00:00:00:00:aid:1": "1.0",
+    "00:00:00:00:00:00:aid:7": "1.1",
+    "00:00:00:00:00:00:aid:8": "1.0"
+   },
+   "entities": {
+    "binary_sensor.plug": "00:00:00:00:00:00_7_20",
+    "button.bridge_identify": "00:00:00:00:00:00_1_1_2",
+    "button.lamp_identify": "00:00:00:00:00:00_8_1_2",
+    "button.plug_identify": "00:00:00:00:00:00_7_1_2",
+    "event.plug": "00:00:00:00:00:00_7_30",
+    "light.lamp": "00:00:00:00:00:00_8_10",
+    "switch.plug": "00:00:00:00:00:00_7_10"
+   },
+   "states": {
+    "binary_sensor.plug": {
+     "attributes": {
+      "device_class": "motion",
+      "friendly_name": "Plug"
+     },
+     "state": "on"
+    },
+    "button.bridge_identify": {
+     "attributes": {
+      "device_class": "identify",
+      "friendly_name": "Bridge Identify"
+     },
+     "state": "unknown"
+    },
+    "button.lamp_identify": {
+     "attributes": {
+      "device_class": "identify",
+      "friendly_name": "Lamp Identify"
+     },
+     "state": "unknown"
+    },
+    "button.plug_identify": {
+     "attributes": {
+      "device_class": "identify",
+      "friendly_name": "Plug Identify"
+     },
+     "state": "unknown"
+    },
+    "event.plug": {
+     "attributes": {
+      "device_class": "button",
+      "event_type": null,
+      "event_types": [
+       "single_press",
+       "double_press"
+      ],
+      "friendly_name": "Plug"
+     },
+     "state": "unknown"
+    },
+    "light.lamp": {
+     "attributes": {
+      "color_mode": "onoff",
+      "friendly_name": "Lamp",
+      "supported_color_modes": [
+       "onoff"
+      ],
+      "supported_features": 0
+     },
+     "state": "on"
+    },
+    "switch.plug": {
+     "attributes": {
+      "friendly_name": "Plug",
+      "outlet_in_use": true
+     },
+     "state": "on"
+    }
+   },
+   "what": "the plug gets a motion sensor, a button and other firmware, and a lamp comes"
+  },
+  {
+   "accessories": [
+    {
+     "aid": 1,
+     "services": [
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 2,
+         "perms": [
+          "pw"
+         ],
+         "type": "14"
+        },
+        {
+         "format": "string",
+         "iid": 3,
+         "perms": [
+          "pr"
+         ],
+         "type": "23",
+         "value": "Bridge"
+        },
+        {
+         "format": "string",
+         "iid": 4,
+         "perms": [
+          "pr"
+         ],
+         "type": "20",
+         "value": "Maker"
+        },
+        {
+         "format": "string",
+         "iid": 5,
+         "perms": [
+          "pr"
+         ],
+         "type": "21",
+         "value": "Model"
+        },
+        {
+         "format": "string",
+         "iid": 6,
+         "perms": [
+          "pr"
+         ],
+         "type": "30",
+         "value": "Bridge-1"
+        },
+        {
+         "format": "string",
+         "iid": 7,
+         "perms": [
+          "pr"
+         ],
+         "type": "52",
+         "value": "1.0"
+        }
+       ],
+       "iid": 1,
+       "type": "3E"
+      }
+     ]
+    },
+    {
+     "aid": 7,
+     "services": [
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 2,
+         "perms": [
+          "pw"
+         ],
+         "type": "14"
+        },
+        {
+         "format": "string",
+         "iid": 3,
+         "perms": [
+          "pr"
+         ],
+         "type": "23",
+         "value": "Plug"
+        },
+        {
+         "format": "string",
+         "iid": 4,
+         "perms": [
+          "pr"
+         ],
+         "type": "20",
+         "value": "Maker"
+        },
+        {
+         "format": "string",
+         "iid": 5,
+         "perms": [
+          "pr"
+         ],
+         "type": "21",
+         "value": "Model"
+        },
+        {
+         "format": "string",
+         "iid": 6,
+         "perms": [
+          "pr"
+         ],
+         "type": "30",
+         "value": "Plug-1"
+        },
+        {
+         "format": "string",
+         "iid": 7,
+         "perms": [
+          "pr"
+         ],
+         "type": "52",
+         "value": "1.1"
+        }
+       ],
+       "iid": 1,
+       "type": "3E"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 11,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "25",
+         "value": true
+        },
+        {
+         "format": "bool",
+         "iid": 12,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "26",
+         "value": true
+        }
+       ],
+       "iid": 10,
+       "type": "47"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 21,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "22",
+         "value": true
+        }
+       ],
+       "iid": 20,
+       "type": "85"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "uint8",
+         "iid": 31,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "73",
+         "valid-values": [
+          0,
+          1
+         ]
+        }
+       ],
+       "iid": 30,
+       "type": "89"
+      }
+     ]
+    },
+    {
+     "aid": 8,
+     "services": [
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 2,
+         "perms": [
+          "pw"
+         ],
+         "type": "14"
+        },
+        {
+         "format": "string",
+         "iid": 3,
+         "perms": [
+          "pr"
+         ],
+         "type": "23",
+         "value": "Lamp"
+        },
+        {
+         "format": "string",
+         "iid": 4,
+         "perms": [
+          "pr"
+         ],
+         "type": "20",
+         "value": "Maker"
+        },
+        {
+         "format": "string",
+         "iid": 5,
+         "perms": [
+          "pr"
+         ],
+         "type": "21",
+         "value": "Model"
+        },
+        {
+         "format": "string",
+         "iid": 6,
+         "perms": [
+          "pr"
+         ],
+         "type": "30",
+         "value": "Lamp-1"
+        },
+        {
+         "format": "string",
+         "iid": 7,
+         "perms": [
+          "pr"
+         ],
+         "type": "52",
+         "value": "1.0"
+        }
+       ],
+       "iid": 1,
+       "type": "3E"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 11,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "25",
+         "value": true
+        },
+        {
+         "format": "int",
+         "iid": 12,
+         "maxValue": 100,
+         "minStep": 1,
+         "minValue": 0,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "8",
+         "value": 40
+        }
+       ],
+       "iid": 10,
+       "type": "43"
+      }
+     ]
+    }
+   ],
+   "devices": {
+    "00:00:00:00:00:00:aid:1": "1.0",
+    "00:00:00:00:00:00:aid:7": "1.1",
+    "00:00:00:00:00:00:aid:8": "1.0"
+   },
+   "entities": {
+    "binary_sensor.plug": "00:00:00:00:00:00_7_20",
+    "button.bridge_identify": "00:00:00:00:00:00_1_1_2",
+    "button.lamp_identify": "00:00:00:00:00:00_8_1_2",
+    "button.plug_identify": "00:00:00:00:00:00_7_1_2",
+    "event.plug": "00:00:00:00:00:00_7_30",
+    "light.lamp": "00:00:00:00:00:00_8_10",
+    "switch.plug": "00:00:00:00:00:00_7_10"
+   },
+   "states": {
+    "binary_sensor.plug": {
+     "attributes": {
+      "device_class": "motion",
+      "friendly_name": "Plug"
+     },
+     "state": "on"
+    },
+    "button.bridge_identify": {
+     "attributes": {
+      "device_class": "identify",
+      "friendly_name": "Bridge Identify"
+     },
+     "state": "unknown"
+    },
+    "button.lamp_identify": {
+     "attributes": {
+      "device_class": "identify",
+      "friendly_name": "Lamp Identify"
+     },
+     "state": "unknown"
+    },
+    "button.plug_identify": {
+     "attributes": {
+      "device_class": "identify",
+      "friendly_name": "Plug Identify"
+     },
+     "state": "unknown"
+    },
+    "event.plug": {
+     "attributes": {
+      "device_class": "button",
+      "event_type": null,
+      "event_types": [
+       "single_press",
+       "double_press"
+      ],
+      "friendly_name": "Plug"
+     },
+     "state": "unknown"
+    },
+    "light.lamp": {
+     "attributes": {
+      "brightness": 102.0,
+      "color_mode": "brightness",
+      "friendly_name": "Lamp",
+      "supported_color_modes": [
+       "brightness"
+      ],
+      "supported_features": 0
+     },
+     "state": "on"
+    },
+    "switch.plug": {
+     "attributes": {
+      "friendly_name": "Plug",
+      "outlet_in_use": true
+     },
+     "state": "on"
+    }
+   },
+   "what": "the lamp can be dimmed"
+  },
+  {
+   "accessories": [
+    {
+     "aid": 1,
+     "services": [
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 2,
+         "perms": [
+          "pw"
+         ],
+         "type": "14"
+        },
+        {
+         "format": "string",
+         "iid": 3,
+         "perms": [
+          "pr"
+         ],
+         "type": "23",
+         "value": "Bridge"
+        },
+        {
+         "format": "string",
+         "iid": 4,
+         "perms": [
+          "pr"
+         ],
+         "type": "20",
+         "value": "Maker"
+        },
+        {
+         "format": "string",
+         "iid": 5,
+         "perms": [
+          "pr"
+         ],
+         "type": "21",
+         "value": "Model"
+        },
+        {
+         "format": "string",
+         "iid": 6,
+         "perms": [
+          "pr"
+         ],
+         "type": "30",
+         "value": "Bridge-1"
+        },
+        {
+         "format": "string",
+         "iid": 7,
+         "perms": [
+          "pr"
+         ],
+         "type": "52",
+         "value": "1.0"
+        }
+       ],
+       "iid": 1,
+       "type": "3E"
+      }
+     ]
+    },
+    {
+     "aid": 7,
+     "services": [
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 2,
+         "perms": [
+          "pw"
+         ],
+         "type": "14"
+        },
+        {
+         "format": "string",
+         "iid": 3,
+         "perms": [
+          "pr"
+         ],
+         "type": "23",
+         "value": "Plug"
+        },
+        {
+         "format": "string",
+         "iid": 4,
+         "perms": [
+          "pr"
+         ],
+         "type": "20",
+         "value": "Maker"
+        },
+        {
+         "format": "string",
+         "iid": 5,
+         "perms": [
+          "pr"
+         ],
+         "type": "21",
+         "value": "Model"
+        },
+        {
+         "format": "string",
+         "iid": 6,
+         "perms": [
+          "pr"
+         ],
+         "type": "30",
+         "value": "Plug-1"
+        },
+        {
+         "format": "string",
+         "iid": 7,
+         "perms": [
+          "pr"
+         ],
+         "type": "52",
+         "value": "1.1"
+        }
+       ],
+       "iid": 1,
+       "type": "3E"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 11,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "25",
+         "value": true
+        },
+        {
+         "format": "bool",
+         "iid": 12,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "26",
+         "value": true
+        }
+       ],
+       "iid": 10,
+       "type": "47"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "uint8",
+         "iid": 31,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "73",
+         "valid-values": [
+          0,
+          1
+         ]
+        }
+       ],
+       "iid": 30,
+       "type": "89"
+      }
+     ]
+    },
+    {
+     "aid": 8,
+     "services": [
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 2,
+         "perms": [
+          "pw"
+         ],
+         "type": "14"
+        },
+        {
+         "format": "string",
+         "iid": 3,
+         "perms": [
+          "pr"
+         ],
+         "type": "23",
+         "value": "Lamp"
+        },
+        {
+         "format": "string",
+         "iid": 4,
+         "perms": [
+          "pr"
+         ],
+         "type": "20",
+         "value": "Maker"
+        },
+        {
+         "format": "string",
+         "iid": 5,
+         "perms": [
+          "pr"
+         ],
+         "type": "21",
+         "value": "Model"
+        },
+        {
+         "format": "string",
+         "iid": 6,
+         "perms": [
+          "pr"
+         ],
+         "type": "30",
+         "value": "Lamp-1"
+        },
+        {
+         "format": "string",
+         "iid": 7,
+         "perms": [
+          "pr"
+         ],
+         "type": "52",
+         "value": "1.0"
+        }
+       ],
+       "iid": 1,
+       "type": "3E"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 11,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "25",
+         "value": true
+        },
+        {
+         "format": "int",
+         "iid": 12,
+         "maxValue": 100,
+         "minStep": 1,
+         "minValue": 0,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "8",
+         "value": 40
+        }
+       ],
+       "iid": 10,
+       "type": "43"
+      }
+     ]
+    }
+   ],
+   "devices": {
+    "00:00:00:00:00:00:aid:1": "1.0",
+    "00:00:00:00:00:00:aid:7": "1.1",
+    "00:00:00:00:00:00:aid:8": "1.0"
+   },
+   "entities": {
+    "button.bridge_identify": "00:00:00:00:00:00_1_1_2",
+    "button.lamp_identify": "00:00:00:00:00:00_8_1_2",
+    "button.plug_identify": "00:00:00:00:00:00_7_1_2",
+    "event.plug": "00:00:00:00:00:00_7_30",
+    "light.lamp": "00:00:00:00:00:00_8_10",
+    "switch.plug": "00:00:00:00:00:00_7_10"
+   },
+   "states": {
+    "button.bridge_identify": {
+     "attributes": {
+      "device_class": "identify",
+      "friendly_name": "Bridge Identify"
+     },
+     "state": "unknown"
+    },
+    "button.lamp_identify": {
+     "attributes": {
+      "device_class": "identify",
+      "friendly_name": "Lamp Identify"
+     },
+     "state": "unknown"
+    },
+    "button.plug_identify": {
+     "attributes": {
+      "device_class": "identify",
+      "friendly_name": "Plug Identify"
+     },
+     "state": "unknown"
+    },
+    "event.plug": {
+     "attributes": {
+      "device_class": "button",
+      "event_type": null,
+      "event_types": [
+       "single_press",
+       "double_press"
+      ],
+      "friendly_name": "Plug"
+     },
+     "state": "unknown"
+    },
+    "light.lamp": {
+     "attributes": {
+      "brightness": 102.0,
+      "color_mode": "brightness",
+      "friendly_name": "Lamp",
+      "supported_color_modes": [
+       "brightness"
+      ],
+      "supported_features": 0
+     },
+     "state": "on"
+    },
+    "switch.plug": {
+     "attributes": {
+      "friendly_name": "Plug",
+      "outlet_in_use": true
+     },
+     "state": "on"
+    }
+   },
+   "what": "the motion sensor goes"
+  },
+  {
+   "accessories": [
+    {
+     "aid": 1,
+     "services": [
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 2,
+         "perms": [
+          "pw"
+         ],
+         "type": "14"
+        },
+        {
+         "format": "string",
+         "iid": 3,
+         "perms": [
+          "pr"
+         ],
+         "type": "23",
+         "value": "Bridge"
+        },
+        {
+         "format": "string",
+         "iid": 4,
+         "perms": [
+          "pr"
+         ],
+         "type": "20",
+         "value": "Maker"
+        },
+        {
+         "format": "string",
+         "iid": 5,
+         "perms": [
+          "pr"
+         ],
+         "type": "21",
+         "value": "Model"
+        },
+        {
+         "format": "string",
+         "iid": 6,
+         "perms": [
+          "pr"
+         ],
+         "type": "30",
+         "value": "Bridge-1"
+        },
+        {
+         "format": "string",
+         "iid": 7,
+         "perms": [
+          "pr"
+         ],
+         "type": "52",
+         "value": "1.0"
+        }
+       ],
+       "iid": 1,
+       "type": "3E"
+      }
+     ]
+    },
+    {
+     "aid": 7,
+     "services": [
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 2,
+         "perms": [
+          "pw"
+         ],
+         "type": "14"
+        },
+        {
+         "format": "string",
+         "iid": 3,
+         "perms": [
+          "pr"
+         ],
+         "type": "23",
+         "value": "Plug"
+        },
+        {
+         "format": "string",
+         "iid": 4,
+         "perms": [
+          "pr"
+         ],
+         "type": "20",
+         "value": "Maker"
+        },
+        {
+         "format": "string",
+         "iid": 5,
+         "perms": [
+          "pr"
+         ],
+         "type": "21",
+         "value": "Model"
+        },
+        {
+         "format": "string",
+         "iid": 6,
+         "perms": [
+          "pr"
+         ],
+         "type": "30",
+         "value": "Plug-1"
+        },
+        {
+         "format": "string",
+         "iid": 7,
+         "perms": [
+          "pr"
+         ],
+         "type": "52",
+         "value": "1.1"
+        }
+       ],
+       "iid": 1,
+       "type": "3E"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 11,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "25",
+         "value": true
+        },
+        {
+         "format": "bool",
+         "iid": 12,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "26",
+         "value": true
+        }
+       ],
+       "iid": 10,
+       "type": "47"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "uint8",
+         "iid": 31,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "73",
+         "valid-values": [
+          0,
+          1
+         ]
+        }
+       ],
+       "iid": 30,
+       "type": "89"
+      }
+     ]
+    }
+   ],
+   "devices": {
+    "00:00:00:00:00:00:aid:1": "1.0",
+    "00:00:00:00:00:00:aid:7": "1.1",
+    "00:00:00:00:00:00:aid:8": "1.0"
+   },
+   "entities": {
+    "button.bridge_identify": "00:00:00:00:00:00_1_1_2",
+    "button.plug_identify": "00:00:00:00:00:00_7_1_2",
+    "event.plug": "00:00:00:00:00:00_7_30",
+    "switch.plug": "00:00:00:00:00:00_7_10"
+   },
+   "states": {
+    "button.bridge_identify": {
+     "attributes": {
+      "device_class": "identify",
+      "friendly_name": "Bridge Identify"
+     },
+     "state": "unknown"
+    },
+    "button.plug_identify": {
+     "attributes": {
+      "device_class": "identify",
+      "friendly_name": "Plug Identify"
+     },
+     "state": "unknown"
+    },
+    "event.plug": {
+     "attributes": {
+      "device_class": "button",
+      "event_type": null,
+      "event_types": [
+       "single_press",
+       "double_press"
+      ],
+      "friendly_name": "Plug"
+     },
+     "state": "unknown"
+    },
+    "switch.plug": {
+     "attributes": {
+      "friendly_name": "Plug",
+      "outlet_in_use": true
+     },
+     "state": "on"
+    }
+   },
+   "what": "the lamp goes"
+  },
+  {
+   "accessories": [
+    {
+     "aid": 1,
+     "services": [
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 2,
+         "perms": [
+          "pw"
+         ],
+         "type": "14"
+        },
+        {
+         "format": "string",
+         "iid": 3,
+         "perms": [
+          "pr"
+         ],
+         "type": "23",
+         "value": "Bridge"
+        },
+        {
+         "format": "string",
+         "iid": 4,
+         "perms": [
+          "pr"
+         ],
+         "type": "20",
+         "value": "Maker"
+        },
+        {
+         "format": "string",
+         "iid": 5,
+         "perms": [
+          "pr"
+         ],
+         "type": "21",
+         "value": "Model"
+        },
+        {
+         "format": "string",
+         "iid": 6,
+         "perms": [
+          "pr"
+         ],
+         "type": "30",
+         "value": "Bridge-1"
+        },
+        {
+         "format": "string",
+         "iid": 7,
+         "perms": [
+          "pr"
+         ],
+         "type": "52",
+         "value": "1.0"
+        }
+       ],
+       "iid": 1,
+       "type": "3E"
+      }
+     ]
+    },
+    {
+     "aid": 7,
+     "services": [
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 2,
+         "perms": [
+          "pw"
+         ],
+         "type": "14"
+        },
+        {
+         "format": "string",
+         "iid": 3,
+         "perms": [
+          "pr"
+         ],
+         "type": "23",
+         "value": "Plug"
+        },
+        {
+         "format": "string",
+         "iid": 4,
+         "perms": [
+          "pr"
+         ],
+         "type": "20",
+         "value": "Maker"
+        },
+        {
+         "format": "string",
+         "iid": 5,
+         "perms": [
+          "pr"
+         ],
+         "type": "21",
+         "value": "Model"
+        },
+        {
+         "format": "string",
+         "iid": 6,
+         "perms": [
+          "pr"
+         ],
+         "type": "30",
+         "value": "Plug-1"
+        },
+        {
+         "format": "string",
+         "iid": 7,
+         "perms": [
+          "pr"
+         ],
+         "type": "52",
+         "value": "1.1"
+        }
+       ],
+       "iid": 1,
+       "type": "3E"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 11,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "25",
+         "value": true
+        },
+        {
+         "format": "bool",
+         "iid": 12,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "26",
+         "value": true
+        }
+       ],
+       "iid": 10,
+       "type": "47"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "uint8",
+         "iid": 31,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "73",
+         "valid-values": [
+          0,
+          1
+         ]
+        }
+       ],
+       "iid": 30,
+       "type": "89"
+      }
+     ]
+    },
+    {
+     "aid": 8,
+     "services": [
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 2,
+         "perms": [
+          "pw"
+         ],
+         "type": "14"
+        },
+        {
+         "format": "string",
+         "iid": 3,
+         "perms": [
+          "pr"
+         ],
+         "type": "23",
+         "value": "Lamp"
+        },
+        {
+         "format": "string",
+         "iid": 4,
+         "perms": [
+          "pr"
+         ],
+         "type": "20",
+         "value": "Maker"
+        },
+        {
+         "format": "string",
+         "iid": 5,
+         "perms": [
+          "pr"
+         ],
+         "type": "21",
+         "value": "Model"
+        },
+        {
+         "format": "string",
+         "iid": 6,
+         "perms": [
+          "pr"
+         ],
+         "type": "30",
+         "value": "Lamp-1"
+        },
+        {
+         "format": "string",
+         "iid": 7,
+         "perms": [
+          "pr"
+         ],
+         "type": "52",
+         "value": "1.0"
+        }
+       ],
+       "iid": 1,
+       "type": "3E"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 11,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "25",
+         "value": true
+        },
+        {
+         "format": "int",
+         "iid": 12,
+         "maxValue": 100,
+         "minStep": 1,
+         "minValue": 0,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "8",
+         "value": 40
+        }
+       ],
+       "iid": 10,
+       "type": "43"
+      }
+     ]
+    }
+   ],
+   "devices": {
+    "00:00:00:00:00:00:aid:1": "1.0",
+    "00:00:00:00:00:00:aid:7": "1.1",
+    "00:00:00:00:00:00:aid:8": "1.0"
+   },
+   "entities": {
+    "button.bridge_identify": "00:00:00:00:00:00_1_1_2",
+    "button.lamp_identify": "00:00:00:00:00:00_8_1_2",
+    "button.plug_identify": "00:00:00:00:00:00_7_1_2",
+    "event.plug": "00:00:00:00:00:00_7_30",
+    "light.lamp": "00:00:00:00:00:00_8_10",
+    "switch.plug": "00:00:00:00:00:00_7_10"
+   },
+   "states": {
+    "button.bridge_identify": {
+     "attributes": {
+      "device_class": "identify",
+      "friendly_name": "Bridge Identify"
+     },
+     "state": "unknown"
+    },
+    "button.lamp_identify": {
+     "attributes": {
+      "device_class": "identify",
+      "friendly_name": "Lamp Identify"
+     },
+     "state": "unknown"
+    },
+    "button.plug_identify": {
+     "attributes": {
+      "device_class": "identify",
+      "friendly_name": "Plug Identify"
+     },
+     "state": "unknown"
+    },
+    "event.plug": {
+     "attributes": {
+      "device_class": "button",
+      "event_type": null,
+      "event_types": [
+       "single_press",
+       "double_press"
+      ],
+      "friendly_name": "Plug"
+     },
+     "state": "unknown"
+    },
+    "light.lamp": {
+     "attributes": {
+      "brightness": 102.0,
+      "color_mode": "brightness",
+      "friendly_name": "Lamp",
+      "supported_color_modes": [
+       "brightness"
+      ],
+      "supported_features": 0
+     },
+     "state": "on"
+    },
+    "switch.plug": {
+     "attributes": {
+      "friendly_name": "Plug",
+      "outlet_in_use": true
+     },
+     "state": "on"
+    }
+   },
+   "what": "the lamp is back"
+  }
+ ]
+}
