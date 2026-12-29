@@ -677,10 +677,10 @@ impl Bridge {
                             _ => &[],
                         };
                         let mut shape = SHAPE.iter().chain(more);
-                        let of = |state: &State, key: &str| {
-                            state.attributes.get(key).cloned().unwrap_or_default()
-                        };
-                        if shape.any(|key| !eq_json(&of(old, key), &of(new, key))) {
+                        if shape.any(|key| {
+                            let old = old.attributes.get(*key).unwrap_or(&Value::Null);
+                            !eq_json(old, new.attributes.get(*key).unwrap_or(&Value::Null))
+                        }) {
                             again = true;
                             continue;
                         }
