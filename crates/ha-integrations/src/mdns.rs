@@ -216,6 +216,8 @@ pub(crate) struct Instance {
     /// Questions sent for what is missing, and when to send another.
     pub(crate) asked: u8,
     ask_at: Option<Instant>,
+    /// Its address may be an old one: ask for it, once.
+    doubted: bool,
     /// What was said of it last.
     told: Option<Service>,
 }
@@ -234,6 +236,9 @@ impl Instance {
 
     /// The next refresh, or its end.
     fn next(&self) -> Instant {
+        if self.doubted {
+            return self.seen;
+        }
         let due = match REFRESH.get(self.refreshed) {
             Some(share) => self.seen + self.ttl * *share / 100,
             None => self.expires(),
@@ -369,7 +374,12 @@ impl Browser {
         let lower = name.to_lowercase();
         let instance = lower.strip_suffix(self.kind);
         let instance = instance.and_then(|rest| rest.strip_suffix('.'));
-        if instance.is_none_or(|i| i.is_empty() || i == "_sub" || i.ends_with("._sub")) {
+        let subtype = |i: &str| {
+            let rest = i.strip_suffix("._sub");
+            let last = rest.and_then(|rest| rest.rsplit('.').next());
+            i == "_sub" || last.is_some_and(|label| label.starts_with('_'))
+        };
+        if instance.is_none_or(|i| i.is_empty() || subtype(i)) {
             return;
         }
         let life = Duration::from_secs(ttl.max(MIN_TTL).into());
@@ -392,6 +402,7 @@ impl Browser {
                 text: None,
                 asked: 0,
                 ask_at: None,
+                doubted: false,
                 told: None,
             });
         }
@@ -482,6 +493,15 @@ impl Browser {
         events
     }
 
+    /// The next [`Browser::tick`], due now, asks for every address again:
+    /// one may have changed without a word.
+    #[cfg(feature = "homekit")]
+    pub fn doubt(&mut self) {
+        for instance in &mut self.instances {
+            instance.doubted = instance.complete();
+        }
+    }
+
     /// When [`Browser::tick`] is next due.
     pub fn next(&self) -> Option<Instant> {
         self.instances.iter().map(Instance::next).min()
@@ -494,10 +514,14 @@ impl Browser {
         let mut missing = Vec::new();
         for instance in &mut self.instances {
             // The others stay due, and are asked for in the next packet.
-            if instance.ask_at.is_some_and(|at| at <= now) && missing.len() + 2 <= QUESTIONS {
-                instance.asked += 1;
-                instance.ask_at = (instance.asked < TRIES)
-                    .then(|| now + Duration::from_secs(1 << instance.asked));
+            let due = instance.ask_at.is_some_and(|at| at <= now);
+            if (due || instance.doubted) && missing.len() + 2 <= QUESTIONS {
+                instance.doubted = false;
+                if due {
+                    instance.asked += 1;
+                    instance.ask_at = (instance.asked < TRIES)
+                        .then(|| now + Duration::from_secs(1 << instance.asked));
+                }
                 if !instance.complete() {
                     missing.push((instance.name.clone(), SRV));
                     missing.push((instance.name.clone(), TXT));

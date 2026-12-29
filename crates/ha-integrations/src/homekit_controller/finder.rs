@@ -322,6 +322,7 @@ async fn run(
             if again.is_some_and(|at| at <= now) {
                 again = None;
                 browse = true;
+                browser.doubt();
             }
             if browse {
                 asked = now;
@@ -350,6 +351,7 @@ async fn run(
                 () = soon.notified() => {
                     let now = Instant::now();
                     first = FIRST.map(|wait| now + wait).into_iter().peekable();
+                    browser.doubt();
                 }
                 read = socket.recv_from(&mut packet) => match read {
                     Ok((n, _)) => {
