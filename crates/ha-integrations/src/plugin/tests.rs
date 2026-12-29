@@ -2434,7 +2434,7 @@ async fn plugin_media_player_and_remote_lifecycle_and_services() {
     let store = entities::PluginEntityStore::new(installed, components, call_fn);
     store.activate_entry("e1");
 
-    // 1. Register a full media_player (VOLUME_SET only, no VOLUME_STEP) and a VOLUME_STEP-only player.
+    // 1. Register a full media_player (VOLUME_SET only, no VOLUME_STEP) and a player with volume steps and native play/pause.
     let mp_feats = crate::media_player::feature::TURN_ON
         | crate::media_player::feature::TURN_OFF
         | crate::media_player::feature::PLAY
@@ -2468,7 +2468,10 @@ async fn plugin_media_player_and_remote_lifecycle_and_services() {
             unique_id: "mp_step".into(),
             domain: "media_player".into(),
             name: Some("Step Speaker".into()),
-            supported_features: crate::media_player::feature::VOLUME_STEP,
+            supported_features: crate::media_player::feature::VOLUME_STEP
+                | crate::media_player::feature::PLAY
+                | crate::media_player::feature::PAUSE,
+            direct_play_pause: true,
             ..Default::default()
         })
         .unwrap();
@@ -2546,6 +2549,7 @@ async fn plugin_media_player_and_remote_lifecycle_and_services() {
         ("media_play_pause", json!({"entity_id": mp_id})),
         ("volume_up", json!({"entity_id": mp_id})),
         ("volume_down", json!({"entity_id": mp_step_id})),
+        ("media_play_pause", json!({"entity_id": mp_step_id})),
         (
             "play_media",
             json!({
@@ -2630,6 +2634,7 @@ async fn plugin_media_player_and_remote_lifecycle_and_services() {
                 json!({"volume_level": 0.7})
             ),
             ("media_player".into(), "volume_down".into(), json!({})),
+            ("media_player".into(), "media_play_pause".into(), json!({})),
             (
                 "media_player".into(),
                 "play_media".into(),

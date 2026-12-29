@@ -1497,8 +1497,8 @@ then allowed another 15 seconds before measuring 60 quiet seconds.
 
 | build and config | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
 |---|---|---|---|---|---|---|---|---|
-| default, Android TV Remote | 13.34 MiB | 8 ms | 13.1 MiB | 11.5 MiB | 0.000 % | 0.00 | 5 | 30s warm-up, 60s quiet |
+| default, Android TV Remote | 13.34 MiB | 13 ms | 13.0 MiB | 11.4 MiB | 0.000 % | 0.00 | 5 | 30s warm-up, 60s quiet |
 
 The host passed the resource gate. The separate Python child used
-24,172 KiB RSS after the requests. This excludes the actual library,
+24,316 KiB RSS after the requests. This excludes the actual library,
 TLS connection and TV traffic.

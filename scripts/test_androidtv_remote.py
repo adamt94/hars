@@ -124,6 +124,7 @@ class TestTV(unittest.IsolatedAsyncioTestCase):
         await self.call("remote", "turn_on", activity="Example")
         await self.call("remote", "send_command", command=["DPAD_UP"], delay_secs=0)
         await self.call("media_player", "media_next_track")
+        await self.call("media_player", "media_play_pause")
         await self.call("media_player", "volume_mute", is_volume_muted=True)
         self.assertEqual(
             [
@@ -191,11 +192,72 @@ class TestTV(unittest.IsolatedAsyncioTestCase):
 
     async def test_setup_failure(self):
         self.api.async_connect.side_effect = PermissionError
-        with self.assertRaises(PermissionError):
-            await self.host.handle("entry.setup", self.params)
+        await self.host.handle("entry.setup", self.params)
         self.api.disconnect.assert_called_once()
-        self.assertFalse(self.out)
+        self.assertEqual(self.out[-1]["method"], "entry.status")
+        self.assertEqual(self.out[-1]["params"]["state"], "setup_error")
         self.assertFalse(self.host.entries)
+
+    async def test_reconnect_auth_failure(self):
+        await self.host.handle("entry.setup", self.params)
+        self.api.keep_reconnecting.call_args.args[0]()
+        self.assertEqual(self.out[-1]["params"]["state"], "setup_error")
+        self.assertEqual(self.out[-2]["params"]["state"], "unavailable")
+        self.assertEqual(self.out[-3]["params"]["state"], "unavailable")
+        self.api.disconnect.assert_called_once()
+        with self.assertRaises(ValueError):
+            await self.call("remote", "turn_on")
+
+    async def test_keys_do_not_queue_behind_previous_delay(self):
+        await self.host.handle("entry.setup", self.params)
+        waiting = asyncio.Event()
+        release = asyncio.Event()
+
+        async def delay(seconds):
+            if seconds:
+                waiting.set()
+                await release.wait()
+
+        with patch.object(asyncio, "sleep", delay):
+            first = asyncio.create_task(
+                self.call("remote", "send_command", command=["DPAD_UP"])
+            )
+            await waiting.wait()
+            second = asyncio.create_task(
+                self.call("remote", "send_command", command=["DPAD_LEFT"], delay_secs=0)
+            )
+            try:
+                await asyncio.wait_for(second, 1)
+                self.api.send_key_command.assert_called_with("DPAD_LEFT", "SHORT")
+            finally:
+                release.set()
+                await first
+
+    async def test_channel_replaces_pending_digits(self):
+        await self.host.handle("entry.setup", self.params)
+        waiting = asyncio.Event()
+
+        async def delay(seconds):
+            if not waiting.is_set():
+                waiting.set()
+                await asyncio.Future()
+
+        async def channel(digits):
+            await self.call(
+                "media_player",
+                "play_media",
+                media_content_type="channel",
+                media_content_id=digits,
+            )
+
+        with patch.object(asyncio, "sleep", delay):
+            first = asyncio.create_task(channel("12"))
+            await waiting.wait()
+            await channel("34")
+            await first
+        self.assertEqual(
+            [c.args[0] for c in self.api.send_key_command.call_args_list], list("134")
+        )
 
     async def test_cancel_during_start(self):
         started = asyncio.Event()

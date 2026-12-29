@@ -10,6 +10,7 @@ from pathlib import Path
 FEATURES = {"remote": 4, "media_player": 22457}  # HA without browse_media
 KEYS = {
     "media_play": "MEDIA_PLAY",
+    "media_play_pause": "MEDIA_PLAY_PAUSE",
     "media_pause": "MEDIA_PAUSE",
     "media_stop": "MEDIA_STOP",
     "media_next_track": "MEDIA_NEXT",
@@ -40,7 +41,7 @@ class TV:
         self.apps = params["options"].get("apps", {})
         self.available = True
         self.closed = False
-        self.lock = asyncio.Lock()
+        self.channel = None
 
     def notify(self, method, **params):
         self.emit(method=method, params={"entry_id": self.entry, **params})
@@ -62,14 +63,28 @@ class TV:
                 device_identifier=self.uid,
                 object_id_base="",
                 supported_features=features,
+                direct_play_pause=domain == "media_player",
                 device_class="tv" if domain == "media_player" else None,
             )
         self.api.add_is_available_updated_callback(self.availability)
         self.api.add_is_on_updated_callback(self.publish)
         self.api.add_current_app_updated_callback(self.publish)
         self.api.add_volume_info_updated_callback(self.publish)
-        self.api.keep_reconnecting(lambda: self.availability(False))
+        self.api.keep_reconnecting(self.lost_pairing)
         self.publish()
+
+    def report_auth_error(self):
+        self.notify(
+            "entry.status",
+            state="setup_error",
+            reason="Pairing lost. Remove and add this TV again.",
+        )
+
+    def lost_pairing(self):
+        if not self.closed:
+            self.availability(False)
+            self.report_auth_error()
+            self.close()
 
     def availability(self, value):
         self.available = value
@@ -105,6 +120,8 @@ class TV:
 
     def close(self):
         self.closed = True
+        if self.channel:
+            self.channel.cancel()
         self.api.disconnect()
 
     async def sequence(self, commands, repeats, hold, delay):
@@ -130,51 +147,65 @@ class TV:
                 await asyncio.sleep(delay)
 
     async def call(self, p):
-        async with self.lock:
-            if (
-                self.closed
-                or not self.available
-                or p["unique_id"] != f"{p['domain']}:{self.uid}"
-            ):
-                raise ValueError("Unavailable")
-            service, data = p["service"], p["data"]
-            if service in KEYS:
-                self.api.send_key_command(KEYS[service], "SHORT")
-            elif service in ("turn_on", "turn_off"):
-                if bool(self.api.is_on) != (service == "turn_on"):
-                    self.api.send_key_command("POWER", "SHORT")
-                if service == "turn_on" and (activity := data.get("activity")):
-                    self.api.send_launch_app_command(
-                        next(
-                            (
-                                key
-                                for key, app in self.apps.items()
-                                if app.get("app_name") == activity
-                            ),
-                            activity,
-                        )
+        if (
+            self.closed
+            or not self.available
+            or p["unique_id"] != f"{p['domain']}:{self.uid}"
+        ):
+            raise ValueError("Unavailable")
+        service, data = p["service"], p["data"]
+        if service in KEYS:
+            self.api.send_key_command(KEYS[service], "SHORT")
+        elif service in ("turn_on", "turn_off"):
+            if bool(self.api.is_on) != (service == "turn_on"):
+                self.api.send_key_command("POWER", "SHORT")
+            if service == "turn_on" and (activity := data.get("activity")):
+                self.api.send_launch_app_command(
+                    next(
+                        (
+                            key
+                            for key, app in self.apps.items()
+                            if app.get("app_name") == activity
+                        ),
+                        activity,
                     )
-            elif service == "volume_mute":
-                vol = self.api.volume_info or {}
-                if not vol.get("max") or vol["muted"] != data["is_volume_muted"]:
-                    self.api.send_key_command("VOLUME_MUTE", "SHORT")
-            elif service == "send_command":
-                await self.sequence(
-                    data["command"],
-                    data.get("num_repeats", 1),
-                    data.get("hold_secs", 0),
-                    data.get("delay_secs", 0.4),
                 )
-            elif service == "play_media":
-                kind, value = data["media_content_type"], data["media_content_id"]
-                if kind in ("url", "app"):
-                    self.api.send_launch_app_command(value)
-                elif kind == "channel" and value.isascii() and value.isdigit():
-                    await self.sequence(value, 1, 0, 0.1)
-                else:
-                    raise ValueError("Invalid media")
+        elif service == "volume_mute":
+            vol = self.api.volume_info or {}
+            if not vol.get("max") or vol["muted"] != data["is_volume_muted"]:
+                self.api.send_key_command("VOLUME_MUTE", "SHORT")
+        elif service == "send_command":
+            await self.sequence(
+                data["command"],
+                data.get("num_repeats", 1),
+                data.get("hold_secs", 0),
+                data.get("delay_secs", 0.4),
+            )
+        elif service == "play_media":
+            kind, value = data["media_content_type"], data["media_content_id"]
+            if kind in ("url", "app"):
+                self.api.send_launch_app_command(value)
+            elif kind == "channel" and value.isascii() and value.isdigit():
+                # Supersede only the previous channel digits. Independent
+                # button presses must not wait for another call's delay.
+                if self.channel:
+                    self.channel.cancel()
+                task = asyncio.create_task(self.sequence(value, 1, 0, 0.1))
+                self.channel = task
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    if self.closed:
+                        raise ValueError("Disconnected") from None
+                    if self.channel is task:
+                        raise
+                finally:
+                    if self.channel is task:
+                        self.channel = None
             else:
-                raise ValueError("Unsupported service")
+                raise ValueError("Invalid media")
+        else:
+            raise ValueError("Unsupported service")
 
 
 def form(step, error=None, **labels):
@@ -315,6 +346,10 @@ class Plugin:
                     async with asyncio.timeout(5):
                         await api.async_connect()
                     tv.register()
+                except self.lib.InvalidAuth:
+                    tv.close()
+                    tv.report_auth_error()
+                    return {}
                 except BaseException:
                     tv.close()
                     raise

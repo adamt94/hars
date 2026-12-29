@@ -4,7 +4,8 @@ This optional stdio plugin uses androidtvremote2 0.3.1, the client in
 Home Assistant 2026.6.1. It needs Android TV Remote Service v2 on the TV
 and access to TCP 6467 (pairing) and 6466 (control) on a trusted LAN.
 Reserve the TV's address. Discovery and automatic address changes are
-outside this plugin.
+outside this plugin. If the address changes, remove the old entry before
+adding the TV at the new address.
 
 ## Install or migrate
 
@@ -13,7 +14,8 @@ For a migration run `hars import` first. Import copies the v1 entries, entity
 registry and the shared `.storage/androidtv_remote_cert.pem` and
 `.storage/androidtv_remote_key.pem` files. The report lists external plugins
 as unsupported by the built-in integrations. Protect the key and backups.
-If one PEM is missing, restore the matching pair before setup.
+If one PEM is missing, restore the matching pair before setup. If first setup was interrupted and no TV has
+ever paired, remove the single leftover PEM and start setup again.
 
 From the repository root with Python 3.11 or newer, run
 
@@ -37,7 +39,7 @@ would require pairing all TVs again.
   `BACK` and `HOME`. Holds, delays and repeats are supported up to 256 keys
   and 25 seconds per request. Use `remote.turn_on` with an activity to launch
   a package, link or imported app name.
-- Use the media player for power, play, pause, stop, previous, next, volume
+- Use the media player for power, play, pause, play/pause, stop, previous, next, volume
   steps and mute. Use `play_media` with `app`, `url` or a numeric `channel`.
   The Remote Service reports power and foreground app, without track
   metadata or a playing/paused timeline. Volume depends on the TV.

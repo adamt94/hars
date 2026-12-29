@@ -974,6 +974,7 @@ impl PluginEntityStore {
                         entry_id: params.entry_id.clone(),
                         unique_id: params.unique_id.clone(),
                         supported_features: params.supported_features,
+                        direct_play_pause: params.direct_play_pause,
                         state: RwLock::new(MediaPlayerInner {
                             available,
                             state,
@@ -2748,6 +2749,7 @@ struct PluginMediaPlayer {
     entry_id: String,
     unique_id: String,
     supported_features: u32,
+    direct_play_pause: bool,
     state: RwLock<MediaPlayerInner>,
     call_plugin: CallPluginFn,
 }
@@ -2837,6 +2839,16 @@ impl MediaPlayer for PluginMediaPlayer {
 
     fn media_play(&self) -> BoxFuture<'_> {
         self.invoke("media_play", Map::new())
+    }
+
+    fn media_play_pause(&self) -> BoxFuture<'_> {
+        if self.direct_play_pause {
+            self.invoke("media_play_pause", Map::new())
+        } else if self.state() == Some(MediaPlayerState::Playing) {
+            self.media_pause()
+        } else {
+            self.media_play()
+        }
     }
 
     fn media_pause(&self) -> BoxFuture<'_> {

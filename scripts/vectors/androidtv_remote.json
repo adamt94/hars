@@ -16,6 +16,11 @@
     ],
     [
       "send_key_command",
+      "MEDIA_PLAY_PAUSE",
+      "SHORT"
+    ],
+    [
+      "send_key_command",
       "VOLUME_MUTE",
       "SHORT"
     ]

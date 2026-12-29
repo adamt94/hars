@@ -44,6 +44,7 @@ async def main():
     await remote.async_turn_on(activity="Example")
     await remote.async_send_command(["DPAD_UP"], delay_secs=0)
     await media.async_media_next_track()
+    await media.async_media_play_pause()
     await media.async_mute_volume(True)
     result["calls"] = [
         [c[0], *c.args] for c in api.method_calls if c[0].startswith("send_")
