@@ -1358,16 +1358,37 @@ class SmartThingsPluginTests(unittest.IsolatedAsyncioTestCase):
         self.backend.refresh_oauth_token.assert_awaited_once_with("cid", "secret", "single-use")
         self.assertEqual(self.host.entries["entry-1"].refresh_token, "next")
 
-    async def test_shutdown_acknowledges_only_after_refresh_is_saved(self) -> None:
+    async def test_shutdown_stops_other_polls_before_draining_refresh(self) -> None:
         self.host.time_fn = lambda: 1000
         await self.start_entry(client_id="cid", client_secret="secret", token={
             "access_token": "old", "refresh_token": "single-use",
             "expires_at": 5000, "installed_app_id": "app-1",
         })
+        # Hold the second entry at the real poll loop's timer until
+        # shutdown is draining the first entry's single-use refresh.
+        polling, poll_due = asyncio.Event(), asyncio.Event()
+
+        async def wait_for_poll(interval):
+            polling.set()
+            await poll_due.wait()
+
+        with patch.object(asyncio, "sleep", wait_for_poll):
+            await self.host.handle("entry.setup", {
+                "entry_id": "entry-2",
+                "data": {
+                    "location_id": "loc-home", "client_id": "cid", "client_secret": "secret",
+                    "token": {"access_token": "other", "refresh_token": "second",
+                              "expires_at": 6067},
+                },
+            })
+            await polling.wait()
+        second = self.host.entries["entry-2"]
         self.host.time_fn = lambda: 6000
         consumed, release = asyncio.Event(), asyncio.Event()
+        rotations = []
 
-        async def rotate(*args):
+        async def rotate(client_id, secret, token):
+            rotations.append(token)
             consumed.set()
             await release.wait()
             return {"access_token": "new", "refresh_token": "next", "expires_in": 3600}
@@ -1388,9 +1409,17 @@ class SmartThingsPluginTests(unittest.IsolatedAsyncioTestCase):
             await consumed.wait()
             reader.feed_data(b'{"id":2,"method":"shutdown"}\n')
             await asyncio.sleep(0)
+            self.host.time_fn = lambda: 6007.1
+            poll_due.set()
+            await asyncio.sleep(0)
+            await asyncio.sleep(0)
             self.assertFalse(any(m.get("id") == 2 for m in self.out))
             release.set()
             await server
+        # A late authentication failure must not bypass the poll guard.
+        with self.assertRaises(asyncio.CancelledError):
+            await second._refresh_after_auth_failure("other")
+        self.assertEqual(rotations, ["single-use"])
         self.assertEqual(self.out[-1], {"id": 2, "result": {}})
         saved = self.host.store.load("entry-1", "loc-home", "single-use")
         self.assertEqual(saved["refresh_token"], "next")

@@ -3088,6 +3088,8 @@ class AccountRuntime:
 
     async def _refresh_after_auth_failure(self, failed_token: str) -> str:
         async with self.token_lock:
+            if self.closed:
+                raise asyncio.CancelledError("SmartThings entry unloaded")
             if self.access_token and self.access_token != failed_token:
                 return self.access_token
             return await self._do_refresh_locked()
@@ -4126,6 +4128,10 @@ class Plugin:
         return {}
 
     async def close(self) -> None:
+        # Stop admission on every entry before yielding. A poll or SSE
+        # reconnect must not start another rotation during the drain.
+        for rt in self.entries.values():
+            rt.closed = True
         await asyncio.gather(*(rt.close() for rt in self.entries.values()))
         self.entries.clear()
 
@@ -4217,8 +4223,10 @@ async def serve(plugin: Plugin) -> None:
     finally:
         for task in tasks:
             task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
+        # Cancelled requests drain concurrently with the active entries.
+        # Detached unload requests are still in tasks until they finish.
         await plugin.close()
+        await asyncio.gather(*tasks, return_exceptions=True)
     # A shutdown reply permits the host to kill the child. Drain even
     # already-detached entry.unload requests before acknowledging it.
     if shutdown is not None:
