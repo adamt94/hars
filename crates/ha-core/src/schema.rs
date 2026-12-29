@@ -398,10 +398,9 @@ fn check(kind: &Kind, value: &Value) -> Checked {
         }
         Kind::String => match value {
             Value::String(_) => Ok(None),
-            Value::Number(n) => Ok(Some(Value::String(n.to_string()))),
-            Value::Bool(b) => Ok(Some(Value::String(
-                if *b { "True" } else { "False" }.into(),
-            ))),
+            Value::Number(_) | Value::Bool(_) => {
+                Ok(Some(Value::String(crate::py::str_json(value).into())))
+            }
             Value::Null => err("string value is None".into()),
             _ => err("value should be a string".into()),
         },

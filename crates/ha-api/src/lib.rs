@@ -140,6 +140,7 @@ pub(crate) fn components(config: &ApiConfig) -> Vec<std::borrow::Cow<'static, st
         "http",
         "labs",
         "lovelace",
+        "notify",
         "onboarding",
         "persistent_notification",
         "person",

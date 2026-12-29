@@ -888,10 +888,20 @@ to hars, encrypted when the app's registration supports encryption.
   `{{ iif(is_state('binary_sensor.door', 'on'), 'Door open', 'Door closed') }}`.
   Both alternatives run, so use a Jinja `if` to skip an unsafe expression.
 
-Not yet: `notify.persistent_notification`, Assist timer notifications, and
-templates that the app asks hars to render.
+Not yet: Assist timer notifications, and templates that the app asks hars to
+render.
 hars is tested with version 2026.9.0 of the iOS app. The Android app is
 untested.
+
+### Notifications in the sidebar
+
+`persistent_notification.create` (or `notify.persistent_notification`) shows a
+message in the notification panel of the sidebar, and
+`persistent_notification.dismiss` and `.dismiss_all` take messages away. A
+message can use Markdown. A second message with the same `notification_id`
+replaces the first. As in Home Assistant, a restart clears them.
+
+Not yet: the `persistent_notification` trigger.
 
 ### People and zones
 

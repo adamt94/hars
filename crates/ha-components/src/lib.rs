@@ -4,6 +4,9 @@
 //! Zones (`zone.home` from the location settings, plus stored zones) count
 //! the people in them; a person follows their device trackers from
 //! `homeassistant_start` on, and restores their last state before that.
+//!
+//! [`persistent_notification`] has the actions that fill the frontend's
+//! notification panel.
 
 use ha_core::storage::{Store, StoreError};
 use ha_core::{Attributes, EntityId, Hass};
@@ -14,6 +17,7 @@ use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Arc;
 
+pub mod persistent_notification;
 pub mod zone;
 
 pub const ZONE_KEY: &str = "zone";

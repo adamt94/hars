@@ -358,7 +358,7 @@ async fn push_notifications_as_ha() {
                     .filter(|(d, _)| d == "notify")
                     .flat_map(|(_, s)| s.into_iter().map(|(n, _)| n.to_string()))
                     .collect();
-                // hars has no `notify.persistent_notification`.
+                // Only `mobile_app`'s are registered here.
                 let want: Vec<&str> = want
                     .as_array()
                     .unwrap()

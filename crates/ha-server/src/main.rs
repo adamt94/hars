@@ -162,6 +162,7 @@ async fn run(thp_disabled: std::io::Result<bool>) -> anyhow::Result<()> {
         registry.set_entry_lookup(std::sync::Arc::new(move |id: &str| entries.info(id)));
     }
     ha_api::system_log::register(&hass);
+    ha_components::persistent_notification::register(&hass);
     let profiles = {
         let dir = config_dir.clone();
         tokio::task::spawn_blocking(move || ha_integrations::light::Profiles::load(&dir)).await?

@@ -34,6 +34,7 @@ to choose a message based on a sensor reading. Use `if`, `then` and optional
 - Pair [Samsung TVs](plugins/samsungtv/README.md) for local media controls, remote keys and Wake-on-LAN.
 - Pair [LG webOS TVs](plugins/webostv/README.md) for local media controls, live state updates and optional Wake-on-LAN.
 - Control [Sonos speakers](plugins/sonos/README.md), groups, favorites and queues with the optional local Python plugin.
+- Show a message in the sidebar's notification panel from an automation.
 - Display still images from plugins on dashboards, including maps and snapshots.
 - Trigger automations from MQTT, ESPHome and plugin event entities, including repeated presses of the same button.
 - Run the actions an ESPHome device defines, and send it the states it follows.

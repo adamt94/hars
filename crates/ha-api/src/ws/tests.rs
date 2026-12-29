@@ -212,9 +212,13 @@ impl Client {
 
 /// A login for the owner, through the same code paths the HTTP views use.
 pub(crate) fn token(auth: &Auth) -> (String, String) {
+    token_of(auth, "alex", "secret")
+}
+
+fn token_of(auth: &Auth, name: &str, password: &str) -> (String, String) {
     const CLIENT: &str = "http://127.0.0.1:8123/";
     let flow = auth.start_login_flow(CLIENT, None);
-    let user = auth.check_password("alex", "secret").unwrap();
+    let user = auth.check_password(name, password).unwrap();
     let code = auth.finish_login_flow(&flow, CLIENT, &user, None).unwrap();
     let t = auth.exchange_code(Some(CLIENT), Some(&code), None).unwrap();
     (t.access_token, t.refresh_token.unwrap())
@@ -1599,6 +1603,128 @@ async fn manifests_as_ha() {
         r["error"]["message"],
         "expected a list for dictionary value @ data['integrations']. Got 'hue'"
     );
+}
+
+/// Random ids and times as `persistent_notification.py` writes them, without
+/// the message id.
+fn plain_notifications(mut msg: Value) -> Value {
+    let random = |s: &str| s.len() == 32 && s.bytes().all(|b| b.is_ascii_hexdigit());
+    fn plain(v: &mut Value, random: &dyn Fn(&str) -> bool) {
+        match v {
+            Value::Object(m) => {
+                *m = std::mem::take(m)
+                    .into_iter()
+                    .map(|(k, mut v)| {
+                        plain(&mut v, random);
+                        match k.as_str() {
+                            "created_at" => {
+                                assert!(v.as_str().unwrap().ends_with("+00:00"), "{v}");
+                                v = json!("<time>");
+                            }
+                            k if random(k) => return ("<id>".into(), v),
+                            _ => {}
+                        }
+                        (k, v)
+                    })
+                    .collect();
+            }
+            Value::Array(a) => a.iter_mut().for_each(|v| plain(v, random)),
+            Value::String(s) if random(s) => *v = json!("<id>"),
+            _ => {}
+        }
+    }
+    let msg_ = msg.as_object_mut().unwrap();
+    msg_.remove("id");
+    if let Some(Value::Object(result)) = msg_.get_mut("result") {
+        result.remove("context");
+    }
+    plain(&mut msg, &random);
+    msg
+}
+
+/// The actions, `get` and what the panel is told, as Home Assistant's.
+#[tokio::test]
+async fn persistent_notification_matches_home_assistant() {
+    const P: &str = "persistent_notification";
+    let v: Value =
+        serde_json::from_str(include_str!("vectors/persistent_notification.json")).unwrap();
+    let s = server().await;
+    ha_components::persistent_notification::register(&s.hass);
+    let mut admin = Client::authed(&s, &token(&s.auth).0).await;
+    s.auth.add_user("user", "pw").unwrap();
+    let ordinary = token_of(&s.auth, "user", "pw").0;
+    let id = s.auth.validate_access_token(&ordinary, None).unwrap();
+    s.auth
+        .set_user_groups(&id.user_id, &[ha_auth::GROUP_ID_USER]);
+    let described = admin.call(json!({"id": 1, "type": "get_services"})).await;
+    for (domain, actions) in v["descriptions"].as_object().unwrap() {
+        for (action, want) in actions.as_object().unwrap() {
+            assert_eq!(described["result"][domain][action], *want, "{action}");
+        }
+    }
+    // Their names, fields and icons are among what is loaded by default.
+    let ask = json!({"id": 2, "type": "frontend/get_translations", "language": "en", "category": "services"});
+    let texts = admin.call(ask).await["result"]["resources"].take();
+    let ask = json!({"id": 3, "type": "frontend/get_icons", "category": "services"});
+    let icons = admin.call(ask).await["result"]["resources"].take();
+    for (domain, action) in [(P, "create"), (P, "dismiss_all"), ("notify", P)] {
+        let name = format!("component.{domain}.services.{action}.name");
+        assert!(texts[&name].is_string(), "{name}");
+        assert!(icons[domain][action]["service"].is_string(), "{name}");
+    }
+    let mut panel = Client::authed(&s, &token(&s.auth).0).await;
+    panel
+        .send(json!({"id": 1, "type": "persistent_notification/subscribe"}))
+        .await;
+    for first in v["subscribe"]["first"].as_array().unwrap() {
+        assert_eq!(panel.recv().await, *first);
+    }
+    // Each user's messages are numbered from 1, as the script's.
+    let mut admin = Client::authed(&s, &token(&s.auth).0).await;
+    let (mut admin_id, mut user_id) = (0, 0);
+    for (i, step) in v["steps"].as_array().unwrap().iter().enumerate() {
+        // Connected for each of its steps: a client that isn't read misses
+        // the server's heartbeats while the admin's go on.
+        let mut user;
+        let (client, id) = match step["ws"]["user"].as_str().unwrap() {
+            "admin" => (&mut admin, &mut admin_id),
+            "user" => {
+                user = Client::authed(&s, &ordinary).await;
+                (&mut user, &mut user_id)
+            }
+            other => panic!("{other}"),
+        };
+        *id += 1;
+        let mut msg = step["ws"]["msg"].clone();
+        msg["id"] = json!(*id);
+        let reply = plain_notifications(client.call(msg.clone()).await);
+        assert_eq!(reply, step["replies"][0], "{msg}");
+        for event in step["events"].as_array().unwrap() {
+            let told = plain_notifications(panel.recv().await);
+            assert_eq!(told["event"], event["event"], "{msg}");
+        }
+        // Nothing else was said.
+        let ping = panel.call(json!({"id": i + 2, "type": "ping"})).await;
+        assert_eq!(ping["type"], "pong", "{msg}: {ping}");
+    }
+    // A panel that comes later is told what there is; one that left, nothing.
+    let mut later = Client::authed(&s, &token(&s.auth).0).await;
+    later
+        .send(json!({"id": 1, "type": "persistent_notification/subscribe"}))
+        .await;
+    later.recv().await;
+    let current = later.recv().await;
+    assert_eq!(current["event"]["type"], "current");
+    assert_eq!(
+        current["event"]["notifications"].as_object().unwrap().len(),
+        1
+    );
+    let gone = json!({"id": 100, "type": "unsubscribe_events", "subscription": 1});
+    assert_eq!(panel.call(gone).await["success"], true);
+    s.hass.notifications().dismiss_all();
+    assert_eq!(later.recv().await["event"]["type"], "removed");
+    let ping = panel.call(json!({"id": 101, "type": "ping"})).await;
+    assert_eq!(ping["type"], "pong", "{ping}");
 }
 
 #[tokio::test]

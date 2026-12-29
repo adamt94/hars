@@ -21,11 +21,9 @@
 //! - Requests to the relay carry hars's `User-Agent`, not aiohttp's.
 //! - When a relay answer is not JSON, the error is HA's (an unknown error),
 //!   but its message is `serde_json`'s, not Python's.
-//! - `notify.persistent_notification` (a `notify` component service) is not
-//!   registered: hars has no persistent notifications to make. The other
-//!   notify services are registered once there is a registration (HA's
-//!   `default_config` sets `mobile_app` up, and so `notify.notify`, even
-//!   with none).
+//! - The notify services of apps are registered once there is a registration
+//!   (HA's `default_config` sets `mobile_app` up, and so `notify.notify`,
+//!   even with none).
 //! - A cloud push that fails where HA's error escapes into a task (a
 //!   confirm timer, a closed connection) is logged here as "mobile_app push
 //!   notification fallback failed"; HA's asyncio logs it.
