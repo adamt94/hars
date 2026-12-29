@@ -1502,3 +1502,18 @@ then allowed another 15 seconds before measuring 60 quiet seconds.
 The host passed the resource gate. The separate Python child used
 24,316 KiB RSS after the requests. This excludes the actual library,
 TLS connection and TV traffic.
+
+### Apple TV, 2026-12-29
+
+The Linux aarch64 default release measured 13,988,592 bytes before and
+after adding the optional entry ID to plugin setup. An installed Apple TV
+plugin received a v1 entry and mock playback updates. After 15 seconds we
+verified the volume and remote state via REST and waited 15 more seconds
+before the quiet interval.
+
+| build and config | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
+|---|---|---|---|---|---|---|---|---|
+| default, Apple TV | 13.34 MiB | 17 ms | 13.0 MiB | 11.4 MiB | 0.000 % | 0.00 | 5 | 30s warm-up, 60s quiet |
+
+The host passed the resource gate. The Python child used another 24,796 KiB
+RSS with a mock client. This excludes real pyatv and device traffic.

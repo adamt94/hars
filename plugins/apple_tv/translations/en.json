@@ -1,0 +1,11 @@
+{
+  "title": "Apple TV",
+  "config": {
+    "step": {
+      "user": {"title": "Apple TV", "data": {"address": "IPv4 address"}},
+      "pair_with_pin": {"title": "Pair {protocol}", "description": "Enter the PIN shown on {name}. Each service can request its own PIN.", "data": {"pin":"PIN"}}
+    },
+    "error": {"invalid_auth": "Incorrect PIN. Enter the new code on the TV.", "cannot_connect": "No Apple TV found at that address."},
+    "abort": {"already_configured": "Already configured.", "setup_failed": "No supported services could be paired. Check access settings on the TV.", "cannot_connect": "Pairing expired or failed. Start again."}
+  }
+}

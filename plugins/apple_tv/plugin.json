@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "domain": "apple_tv",
+  "name": "Apple TV",
+  "version": "0.1.0",
+  "iot_class": "local_push",
+  "config_flow": true,
+  "documentation": "https://www.home-assistant.io/integrations/apple_tv",
+  "description": "Control playback and apps over the local network",
+  "transport": {"type": "stdio", "command": "bin/hars-apple-tv", "args": []},
+  "capabilities": {
+    "entity_domains": ["media_player", "remote"],
+    "domain_scoped_ids": true,
+    "config_entry_version": 1
+  }
+}

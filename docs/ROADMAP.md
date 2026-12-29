@@ -1025,6 +1025,9 @@ integration items below for users.
 - Android TV Remote ([#103](https://github.com/adamt94/hars/issues/103))
   supports PIN setup, v1 imports, media player and remote controls via
   the [optional plugin](../plugins/androidtv_remote/README.md).
+- Apple TV ([#103](https://github.com/adamt94/hars/issues/103)) supports
+  PIN setup, v1 imports, local push, media player and remote controls via
+  the [optional plugin](../plugins/apple_tv/README.md).
 - Sonos ([#102](https://github.com/adamt94/hars/issues/102)) is available
   through the [optional plugin](../plugins/sonos/README.md). It handles one
   household, v1 imports, local push, groups, favorites and queue controls.
