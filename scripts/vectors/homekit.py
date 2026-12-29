@@ -45,11 +45,16 @@ from unittest import mock
 PINNED = {"homeassistant": "2026.6.1", "aiohomekit": "3.2.20", "HAP-python": "5.0.0"}
 SRC = pathlib.Path(__file__).resolve().parents[2] / "crates/ha-integrations/src"
 HAP, OUT = SRC / "hap", SRC / "homekit_controller/vectors"
-PLATFORMS = ("binary_sensor", "button", "light", "sensor", "switch")
+PLATFORMS = (
+    "binary_sensor", "button", "climate", "cover", "event", "fan", "humidifier", "light", "lock", "media_player",
+    "number", "select", "sensor", "switch",
+)
 PAIRING = "00:00:00:00:00:00"
 COMMITTED = (
-    "aqara_gateway", "connectsense", "ecobee3", "eve_energy", "hue_bridge", "koogeek_ls1",
-    "mss565", "nanoleaf_strip_nl55", "netatmo_home_coach", "vocolinc_flowerbud",
+    "aqara_gateway", "connectsense", "ecobee3", "eve_energy", "haa_fan1",
+    "home_assistant_bridge_basic_cover", "hue_bridge", "koogeek_ls1", "lg_tv", "mss565",
+    "nanoleaf_strip_nl55", "netatmo_home_coach", "schlage_sense", "somfy_venetian_blinds",
+    "vocolinc_flowerbud",
 )
 
 
@@ -248,6 +253,61 @@ def ours(entity_id):
     return entity_id.split(".")[0] in PLATFORMS
 
 
+def timeless(states):
+    """When a button or an event was last is when this ran."""
+    for entity_id, state in states.items():
+        if entity_id.startswith(("button.", "event.")) and state["state"][:2] == "20":
+            state["state"] = "<time>"
+    return states
+
+
+def asks_of(domain, a):
+    """The service calls for an entity with these attributes."""
+    has = a.get("supported_features", 0)
+    if domain == "climate":
+        return [
+            *(("set_hvac_mode", {"hvac_mode": m}) for m in a["hvac_modes"]),
+            ("set_temperature", {"temperature": 21.5}),
+            *([("set_temperature", {"target_temp_low": 18, "target_temp_high": 24.5})] if has & 2 else []),
+            *(("set_temperature", {"hvac_mode": m, "temperature": 19}) for m in a["hvac_modes"]),
+            ("set_temperature", {"temperature": 99}),
+            *(("set_fan_mode", {"fan_mode": m}) for m in a.get("fan_modes") or []),
+            *(("set_swing_mode", {"swing_mode": m}) for m in a.get("swing_modes") or []),
+            ("set_humidity", {"humidity": 45}),
+            ("turn_off", {}), ("turn_on", {}), ("toggle", {}),
+        ]
+    if domain == "fan":
+        return [
+            ("turn_on", {}), ("turn_off", {}), ("turn_on", {"percentage": 40}), ("set_percentage", {"percentage": 66}),
+            ("increase_speed", {}), ("decrease_speed", {}), ("oscillate", {"oscillating": True}),
+            ("oscillate", {"oscillating": False}), ("set_direction", {"direction": "reverse"}),
+            ("set_direction", {"direction": "forward"}), ("set_preset_mode", {"preset_mode": "auto"}),
+            ("turn_on", {"preset_mode": "auto"}), ("set_percentage", {"percentage": 0}),
+            ("turn_on", {"percentage": 100}), ("toggle", {}),
+        ]
+    if domain == "number":
+        return [("set_value", {"value": v}) for v in (a["min"], a["max"], a["min"] + a["step"], a["max"] + 1)]
+    return {
+        "light": [("turn_on", {}), ("turn_on", {"brightness": 77}), ("turn_on", {"brightness_step": 3}),
+                      ("turn_on", {"brightness_step_pct": -7}), ("turn_on", {"hs_color": [211.3, 47.25]}),
+                  ("turn_on", {"color_temp_kelvin": 3111, "brightness_pct": 40}),
+                  ("turn_on", {"rgb_color": [255, 120, 7]}), ("turn_off", {}), ("toggle", {})],
+        "switch": [("turn_on", {}), ("turn_off", {}), ("toggle", {})],
+        "button": [("press", {})],
+        "cover": [("open_cover", {}), ("close_cover", {}), ("stop_cover", {}), ("set_cover_position", {"position": 37}),
+                  ("toggle", {}), ("open_cover_tilt", {}), ("close_cover_tilt", {}), ("stop_cover_tilt", {}),
+                  ("set_cover_tilt_position", {"tilt_position": 30}), ("toggle_cover_tilt", {})],
+        "lock": [("lock", {}), ("unlock", {}), ("open", {})],
+        "humidifier": [("turn_on", {}), ("turn_off", {}), ("toggle", {}), ("set_humidity", {"humidity": 45}),
+                       ("set_humidity", {"humidity": 101}),
+                       *(("set_mode", {"mode": m}) for m in a.get("available_modes") or [])],
+        "select": [("select_option", {"option": o}) for o in [*(a.get("options") or []), "none of them"]],
+        "media_player": [("turn_off", {}), ("turn_on", {}), ("media_play", {}), ("media_pause", {}),
+                         ("media_play_pause", {}), ("media_stop", {}), ("toggle", {}),
+                         *(("select_source", {"source": o}) for o in [*(a.get("source_list") or []), "none of them"])],
+    }.get(domain, [])
+
+
 def push_of(c):
     """Another value for a characteristic."""
     kind = str(plain(c.format))
@@ -271,10 +331,11 @@ def push_of(c):
 async def run(name, accessories):
     from aiohomekit.model import Accessories
     from aiohomekit.model.characteristics import CharacteristicsTypes
+    from aiohomekit.model.characteristics.const import InputEventValues
     from aiohomekit.testing import FakeController
+    from aiohomekit.utils import clamp_enum_to_char
     import homeassistant.components.homekit_controller.connection  # noqa: F401 (patched below)
     from homeassistant.config_entries import ConfigEntry
-    from homeassistant.exceptions import HomeAssistantError
     from homeassistant.helpers import device_registry as dr, entity_registry as er
 
     hass = await started()
@@ -313,7 +374,7 @@ async def run(name, accessories):
                     for s in hass.states.async_all() if ours(s.entity_id)}
 
         def since(was):
-            return {k: v for k, v in states().items() if was.get(k) != v}
+            return timeless({k: v for k, v in states().items() if was.get(k) != v})
 
         ereg, dreg = er.async_get(hass), dr.async_get(hass)
         keep = ("entity_id", "unique_id", "platform", "original_name", "object_id_base", "translation_key",
@@ -335,19 +396,22 @@ async def run(name, accessories):
         first = states()
 
         pushes = []
-        never = (CharacteristicsTypes.BUTTON_EVENT, CharacteristicsTypes.INPUT_EVENT)
         for accessory in listed:
             for service in accessory.services:
                 for c in service.characteristics:
-                    if "ev" not in c.perms or c.type in never:
+                    if "ev" not in c.perms or c.type == CharacteristicsTypes.BUTTON_EVENT:
                         continue
-                    value = push_of(c)
-                    if value is None:
-                        continue
-                    was = states()
-                    pairing.testing.update_aid_iid([(accessory.aid, c.iid, value)])
-                    await hass.async_block_till_done()
-                    pushes.append({"push": [accessory.aid, c.iid, value], "states": since(was)})
+                    if c.type == CharacteristicsTypes.INPUT_EVENT:
+                        values = [plain(v) for v in sorted(clamp_enum_to_char(InputEventValues, c))]
+                    else:
+                        values = [push_of(c)]
+                    for value in values:
+                        if value is None:
+                            continue
+                        was = states()
+                        pairing.testing.update_aid_iid([(accessory.aid, c.iid, value)])
+                        await hass.async_block_till_done()
+                        pushes.append({"push": [accessory.aid, c.iid, value], "states": since(was)})
         if shown := [p for p in pushes if p["states"]]:
             aid, iid, _ = shown[0]["push"]
             for code in (-70402, 0):
@@ -359,20 +423,12 @@ async def run(name, accessories):
         calls = []
         for entity_id in sorted(first):
             domain = entity_id.split(".")[0]
-            asks = {
-                "light": [("turn_on", {}), ("turn_on", {"brightness": 77}),
-                          ("turn_on", {"brightness_step": 3}), ("turn_on", {"brightness_step_pct": -7}), ("turn_on", {"hs_color": [211.3, 47.25]}),
-                          ("turn_on", {"color_temp_kelvin": 3111, "brightness_pct": 40}),
-                          ("turn_on", {"rgb_color": [255, 120, 7]}), ("turn_off", {}), ("toggle", {})],
-                "switch": [("turn_on", {}), ("turn_off", {}), ("toggle", {})],
-                "button": [("press", {})],
-            }.get(domain, [])
-            for service, data in asks:
+            for service, data in asks_of(domain, first[entity_id]["attributes"]):
                 puts.clear()
                 was, error = states(), None
                 try:
                     await hass.services.async_call(domain, service, {"entity_id": entity_id, **data}, blocking=True)
-                except HomeAssistantError as e:
+                except Exception as e:  # noqa: BLE001 (a ValueError of an integration is an answer too)
                     error = type(e).__name__
                 await hass.async_block_till_done()
                 new = {} if domain == "button" else since(was)
@@ -386,11 +442,7 @@ async def run(name, accessories):
             was = states()
             dreg.async_update_device(device.id, name_by_user=new)
             await hass.async_block_till_done()
-            new_states = since(was)
-            for entity_id, state in new_states.items():
-                if entity_id.startswith("button."):
-                    state["state"] = "<time>"
-            renames.append({"name": new, "states": new_states, "names": {
+            renames.append({"name": new, "states": since(was), "names": {
                 e.entity_id: e.name for e in ereg.entities.values() if ours(e.entity_id)}})
         assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_stop(force=True)

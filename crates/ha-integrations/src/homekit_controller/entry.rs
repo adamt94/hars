@@ -16,7 +16,7 @@ use serde_json::{Map, Value, json};
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
-use tokio::time::{Instant, MissedTickBehavior};
+use tokio::time::Instant;
 
 const POLL: Duration = Duration::from_secs(60);
 /// `DEBOUNCE_COOLDOWN`: a poll comes this long after it is due.
@@ -167,9 +167,7 @@ pub(super) async fn run(
 
 /// Follows an accessory that is set up. Never ends.
 async fn watch(hub: &Hub, client: &Client) {
-    let due = Instant::now() + POLL + SETTLE;
-    let mut due = tokio::time::interval_at(due, POLL);
-    due.set_missed_tick_behavior(MissedTickBehavior::Skip);
+    let mut due = Instant::now() + POLL + SETTLE;
     let told = hub.ids(|p| p.it.events);
     let polled = hub.ids(|p| p.polled());
     // Not every accessory can tell. One that fails at being asked to is
@@ -187,7 +185,11 @@ async fn watch(hub: &Hub, client: &Client) {
                     tells = false;
                 }
             }
-            _ = due.tick() => poll(hub, client, &polled).await,
+            () = hub.ask.notified() => due = due.min(Instant::now() + SETTLE),
+            () = tokio::time::sleep_until(due) => {
+                due = Instant::now() + POLL;
+                poll(hub, client, &polled).await;
+            }
         }
     }
 }

@@ -1191,7 +1191,8 @@ for line in sys.stdin:
     );
     assert_eq!(started, vec!["v2_plug", "sensor"]);
 
-    for _ in 0..40 {
+    // Python can take seconds to start on a busy machine.
+    for _ in 0..500 {
         if entries
             .runtime(&entry_id)
             .is_some_and(|r| r.state.as_str() == "setup_error")

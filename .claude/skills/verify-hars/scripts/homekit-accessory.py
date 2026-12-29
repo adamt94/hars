@@ -10,9 +10,10 @@ controller's keys to CONFIG/.storage/core.config_entries (a new or an empty
 config directory). Nothing is advertised: no mDNS is sent.
 
 It has a plug (its load is always in use), a lamp with brightness and
-colours, and a thermometer with a humidity sensor and a battery. Commands
-are printed as they come. Its warmth goes up by a tenth with each line read
-from standard input; a line with a number sets it.
+colours, a thermometer with a humidity sensor and a battery, a thermostat, a
+blind (which is where it is told to go at once) and a button. Commands are
+printed as they come. The warmth goes up by a tenth with each line read from
+standard input; a line with a number sets it, and `press` presses the button.
 """
 
 import asyncio
@@ -26,7 +27,10 @@ from unittest import mock
 from cryptography.hazmat.primitives.asymmetric import ed25519
 from pyhap.accessory import Accessory, Bridge
 from pyhap.accessory_driver import AccessoryDriver
-from pyhap.const import CATEGORY_LIGHTBULB, CATEGORY_OUTLET, CATEGORY_SENSOR
+from pyhap.const import (
+    CATEGORY_LIGHTBULB, CATEGORY_OUTLET, CATEGORY_PROGRAMMABLE_SWITCH, CATEGORY_SENSOR,
+    CATEGORY_THERMOSTAT, CATEGORY_WINDOW_COVERING,
+)
 
 CONTROLLER = uuid.UUID("00000000-0000-4000-8000-000000000001")
 MAC = "02:00:5E:10:00:01"
@@ -96,12 +100,31 @@ def main():
     room.add_preload_service("HumiditySensor").configure_char("CurrentRelativeHumidity", value=48)
     battery = room.add_preload_service("BatteryService")
     battery.configure_char("BatteryLevel", value=83)
-    for accessory in (plug, lamp, room):
+    heating = Accessory(driver, "Heating", aid=5)
+    heating.category = CATEGORY_THERMOSTAT
+    thermostat = heating.add_preload_service("Thermostat")
+    thermostat.configure_char("CurrentTemperature", value=19.5)
+    thermostat.configure_char("TargetTemperature", value=21)
+    thermostat.setter_callback = printed("heating")
+    blind = Accessory(driver, "Blind", aid=6)
+    blind.category = CATEGORY_WINDOW_COVERING
+    covering = blind.add_preload_service("WindowCovering")
+    position = covering.configure_char("CurrentPosition", value=0)
+    covering.configure_char("PositionState", value=2)
+    covering.configure_char("TargetPosition", setter_callback=position.set_value)
+    covering.setter_callback = printed("blind")
+    remote = Accessory(driver, "Remote", aid=7)
+    remote.category = CATEGORY_PROGRAMMABLE_SWITCH
+    press = remote.add_preload_service("StatelessProgrammableSwitch").get_characteristic("ProgrammableSwitchEvent")
+    for accessory in (plug, lamp, room, heating, blind, remote):
         bridge.add_accessory(accessory)
     driver.add_accessory(bridge)
 
     def warmer():
         for line in sys.stdin:
+            if line.strip() == "press":
+                loop.call_soon_threadsafe(press.set_value, 0)
+                continue
             value = float(line) if line.strip() else round(warmth.value + 0.1, 1)
             loop.call_soon_threadsafe(warmth.set_value, value)
 

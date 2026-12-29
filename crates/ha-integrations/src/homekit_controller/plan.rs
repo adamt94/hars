@@ -24,6 +24,31 @@ pub(super) enum What {
     /// Its device class and characteristic.
     Binary(&'static str, Uuid),
     Button(&'static ButtonKind),
+    /// Of a thermostat, or of a heater-cooler.
+    Climate {
+        heater: bool,
+    },
+    Garage,
+    Cover {
+        window: bool,
+    },
+    /// On is this characteristic, and by itself that one.
+    Fan {
+        on: Uuid,
+        preset: Uuid,
+    },
+    Humidifier {
+        /// It dries the air.
+        dry: bool,
+    },
+    Lock,
+    Television,
+    Number(&'static NumberKind),
+    Select(&'static SelectKind),
+    Event {
+        doorbell: bool,
+        types: Vec<String>,
+    },
     /// `service`: it is the sensor of its service, not of a characteristic.
     Sensor {
         kind: &'static SensorKind,
@@ -81,6 +106,15 @@ impl What {
             Self::Binary(..) => "binary_sensor",
             Self::Button(_) => "button",
             Self::Sensor { .. } => "sensor",
+            Self::Climate { .. } => "climate",
+            Self::Garage | Self::Cover { .. } => "cover",
+            Self::Fan { .. } => "fan",
+            Self::Humidifier { .. } => "humidifier",
+            Self::Lock => "lock",
+            Self::Television => "media_player",
+            Self::Number(_) => "number",
+            Self::Select(_) => "select",
+            Self::Event { .. } => "event",
         }
     }
 
@@ -99,6 +133,79 @@ impl What {
                 vec![BATTERY_LEVEL, STATUS_LO_BATT, CHARGING_STATE]
             }
             Self::Sensor { kind, .. } => vec![kind.kind],
+            Self::Climate { heater } => {
+                let mut types = vec![
+                    TEMPERATURE_CURRENT,
+                    FAN_STATE_TARGET,
+                    TEMPERATURE_COOLING_THRESHOLD,
+                    TEMPERATURE_HEATING_THRESHOLD,
+                ];
+                types.extend(match heater {
+                    true => vec![
+                        ACTIVE,
+                        HEATER_COOLER_CURRENT,
+                        HEATER_COOLER_TARGET,
+                        SWING,
+                        ROTATION_SPEED,
+                    ],
+                    false => vec![
+                        HEATING_COOLING_CURRENT,
+                        HEATING_COOLING_TARGET,
+                        TEMPERATURE_TARGET,
+                        HUMIDITY_CURRENT,
+                        HUMIDITY_TARGET,
+                        FAN_STATE_CURRENT,
+                    ],
+                });
+                types
+            }
+            Self::Garage => vec![DOOR_CURRENT, DOOR_TARGET, OBSTRUCTION],
+            Self::Cover { .. } => vec![
+                POSITION_STATE,
+                POSITION_CURRENT,
+                POSITION_TARGET,
+                POSITION_HOLD,
+                VERTICAL_TILT_CURRENT,
+                VERTICAL_TILT_TARGET,
+                HORIZONTAL_TILT_CURRENT,
+                HORIZONTAL_TILT_TARGET,
+                OBSTRUCTION,
+            ],
+            Self::Fan { on, preset } => {
+                vec![SWING, ROTATION_DIRECTION, ROTATION_SPEED, *on, *preset]
+            }
+            Self::Humidifier { dry } => {
+                let mut types = vec![
+                    ACTIVE,
+                    HUMIDIFIER_CURRENT,
+                    HUMIDIFIER_TARGET,
+                    HUMIDIFIER_THRESHOLD,
+                ];
+                types.extend(dry.then_some(DEHUMIDIFIER_THRESHOLD));
+                types
+            }
+            Self::Lock => vec![LOCK_CURRENT, LOCK_TARGET, BATTERY_LEVEL],
+            Self::Television => vec![
+                ACTIVE,
+                MEDIA_STATE_CURRENT,
+                MEDIA_STATE_TARGET,
+                REMOTE_KEY,
+                ACTIVE_IDENTIFIER,
+                CONFIGURED_NAME,
+                IDENTIFIER,
+            ],
+            Self::Number(of) => vec![of.kind],
+            Self::Select(of) => vec![of.kind],
+            Self::Event { .. } => vec![INPUT_EVENT],
+        }
+    }
+
+    /// One it reads or writes without following it.
+    fn aside(&self) -> Option<Uuid> {
+        match self {
+            Self::Humidifier { .. } => Some(HUMIDITY_CURRENT),
+            Self::Select(of) if of.ecobee() => Some(of.puts),
+            _ => None,
         }
     }
 
@@ -107,13 +214,21 @@ impl What {
             Self::Binary(class, _) => Some(class),
             Self::Button(of) => of.class,
             Self::Sensor { kind, .. } => kind.class,
+            Self::Garage => Some("garage"),
+            Self::Cover { window: true } => Some("window"),
+            Self::Humidifier { dry: false } => Some("humidifier"),
+            Self::Humidifier { dry: true } => Some("dehumidifier"),
+            Self::Television => Some("tv"),
+            Self::Event { doorbell: true, .. } => Some("doorbell"),
+            Self::Event { .. } => Some("button"),
             _ => None,
         }
     }
 
     pub fn category(&self) -> Option<&'static str> {
         match self {
-            Self::CharacteristicSwitch(_) => Some("config"),
+            Self::CharacteristicSwitch(_) | Self::Number(_) => Some("config"),
+            Self::Select(of) => (!of.ecobee()).then_some("config"),
             Self::Binary("battery", _) => Some("diagnostic"),
             Self::Button(of) => of.category,
             Self::Sensor { kind, .. } => kind.diagnostic.then_some("diagnostic"),
@@ -127,6 +242,10 @@ impl What {
             Self::CharacteristicSwitch(of) => Some(of.key),
             Self::Button(of) => of.key,
             Self::Sensor { kind, .. } => kind.key,
+            Self::Number(of) => Some(of.key),
+            Self::Select(of) => Some(of.key),
+            Self::Event { doorbell: true, .. } => Some("doorbell"),
+            Self::Event { .. } => Some("button"),
             _ => None,
         }
     }
@@ -151,6 +270,11 @@ impl What {
 pub(super) struct Part {
     /// Of the entity's service, not of one linked to it.
     pub own: bool,
+    /// Only read or written along with the others: the entity doesn't
+    /// follow it.
+    pub aside: bool,
+    /// The television's input it is of, else 0.
+    pub input: u64,
     pub it: Characteristic,
 }
 
@@ -214,11 +338,28 @@ fn plan(
     for (own, service) in std::iter::once((true, service)).chain(linked) {
         let from = parts.len();
         let its = service.characteristics.iter().filter(wanted).cloned();
-        parts.extend(its.map(|it| Part { own, it }));
+        let input = match !own && service.kind == service::INPUT_SOURCE {
+            true => service.iid,
+            false => 0,
+        };
+        parts.extend(its.map(|it| Part {
+            own,
+            aside: false,
+            input,
+            it,
+        }));
         if parts.len() > from && called.is_none() {
             let name = service.get(NAME).map(|c| &c.value);
             called = name.filter(|v| !v.is_null());
         }
+    }
+    if let Some(it) = what.aside().and_then(|kind| service.get(kind)) {
+        parts.push(Part {
+            own: true,
+            aside: true,
+            input: 0,
+            it: it.clone(),
+        });
     }
     let called = called.and_then(Value::as_str);
     let of_accessory = accessory.info(NAME);
@@ -234,6 +375,11 @@ fn plan(
             format!("{} {}", name(&of_accessory, called), of.name)
         }
         What::Button(of) => after(of.name),
+        What::Number(of) => after(of.name),
+        What::Select(of) if of.ecobee() => {
+            format!("{} {}", name(&of_accessory, called), of.name)
+        }
+        What::Select(of) => after(of.name),
         What::Sensor {
             kind,
             service: false,
@@ -256,6 +402,10 @@ fn plan(
         iid: of.map(|c| c.iid),
         unique_id: match of {
             Some(c) => format!("{pairing}_{aid}_{sid}_{}", c.iid),
+            // Without the accessory: so it is in Home Assistant.
+            None if what == What::Humidifier { dry: true } => {
+                format!("{pairing}_{sid}_dehumidifier")
+            }
             None => format!("{pairing}_{aid}_{sid}"),
         },
         what,
@@ -264,8 +414,8 @@ fn plan(
     }
 }
 
-/// The entity a service is, on this platform.
-fn of_service(platform: &str, service: &Service) -> Option<What> {
+/// The entity a service is, on a platform where it is one at most.
+fn single(platform: &str, service: &Service) -> Option<What> {
     Some(match platform {
         "binary_sensor" => {
             let (class, kind) = binary_sensor(service.kind)?;
@@ -294,6 +444,30 @@ fn of_service(platform: &str, service: &Service) -> Option<What> {
             service::VALVE => What::Valve,
             _ => return None,
         },
+        "climate" => What::Climate {
+            heater: match service.kind {
+                service::HEATER_COOLER => true,
+                service::THERMOSTAT => false,
+                _ => return None,
+            },
+        },
+        "cover" => match service.kind {
+            service::GARAGE_DOOR_OPENER => What::Garage,
+            service::WINDOW_COVERING => What::Cover { window: false },
+            service::WINDOW => What::Cover { window: true },
+            _ => return None,
+        },
+        "fan" => {
+            let (on, preset) = match service.kind {
+                service::FAN => (ON, FAN_STATE_TARGET),
+                service::FAN_V2 => (ACTIVE, FAN_STATE_TARGET),
+                service::AIR_PURIFIER => (ACTIVE, PURIFIER_TARGET),
+                _ => return None,
+            };
+            What::Fan { on, preset }
+        }
+        "lock" if service.kind == service::LOCK_MECHANISM => What::Lock,
+        "media_player" if service.kind == service::TELEVISION => What::Television,
         _ => return None,
     })
 }
@@ -304,6 +478,14 @@ fn of_characteristic(platform: &str, service: &Service, kind: Uuid) -> Option<Wh
         "button" => {
             let of = BUTTONS.iter().find(|b| b.kind == kind)?;
             Some(What::Button(of))
+        }
+        "number" => {
+            let of = NUMBERS.iter().find(|n| n.kind == kind)?;
+            Some(What::Number(of))
+        }
+        "select" => {
+            let of = SELECTS.iter().find(|s| s.kind == kind)?;
+            Some(What::Select(of))
         }
         "sensor" => {
             let of = SENSORS.iter().find(|s| s.kind == kind)?;
@@ -320,6 +502,58 @@ fn of_characteristic(platform: &str, service: &Service, kind: Uuid) -> Option<Wh
     }
 }
 
+/// The buttons a service has: a doorbell's, its own, or those it numbers.
+fn events<'a>(accessory: &'a Accessory, service: &'a Service) -> Vec<(&'a Service, What)> {
+    let numbered = |s: &Service| s.get(SERVICE_LABEL_INDEX).map(|c| c.value.as_f64());
+    let of = match service.kind {
+        service::DOORBELL => vec![service],
+        service::STATELESS_SWITCH if numbered(service).is_none() => vec![service],
+        service::SERVICE_LABEL => {
+            let all = accessory.services.iter();
+            let mut all: Vec<_> = all
+                .filter(|s| s.kind == service::STATELESS_SWITCH && s.linked.contains(&service.iid))
+                .collect();
+            all.sort_by(|a, b| {
+                let order = numbered(a).partial_cmp(&numbered(b));
+                order.unwrap_or(std::cmp::Ordering::Equal)
+            });
+            all
+        }
+        _ => Vec::new(),
+    };
+    let one = |s: &'a Service| {
+        let presses = ["single_press", "double_press", "long_press"];
+        let can = super::platforms::clamp(s.get(INPUT_EVENT)?, 0..=2);
+        let types = can.into_iter().map(|v| presses[v as usize].to_owned());
+        let what = What::Event {
+            doorbell: service.kind == service::DOORBELL,
+            types: types.collect(),
+        };
+        Some((s, what))
+    };
+    of.into_iter().filter_map(one).collect()
+}
+
+/// The entities a service has on this platform, and the service of each.
+fn of_service<'a>(
+    platform: &str,
+    accessory: &'a Accessory,
+    service: &'a Service,
+) -> Vec<(&'a Service, What)> {
+    match platform {
+        "event" => events(accessory, service),
+        "humidifier" if service.kind == service::HUMIDIFIER_DEHUMIDIFIER => [false, true]
+            .into_iter()
+            .filter(|dry| service.has(super::platforms::threshold(*dry)))
+            .map(|dry| (service, What::Humidifier { dry }))
+            .collect(),
+        _ => {
+            let what = single(platform, service);
+            what.map(|what| (service, what)).into_iter().collect()
+        }
+    }
+}
+
 /// `async_load_platforms`: whether anything of the accessories brings this
 /// platform up. One that nothing does makes none of its other entities.
 fn loads(platform: &str, all: &[Accessory]) -> bool {
@@ -328,7 +562,9 @@ fn loads(platform: &str, all: &[Accessory]) -> bool {
         // With or without what its entity needs.
         "sensor" => service_sensor(s.kind).is_some(),
         "binary_sensor" => s.kind != service::BATTERY && binary_sensor(s.kind).is_some(),
-        _ => of_service(platform, s).is_some(),
+        "button" | "light" | "switch" => single(platform, s).is_some(),
+        // Whatever makes an entity of one of the others brings it up.
+        _ => true,
     };
     let by_characteristic = |c: &Characteristic| match platform {
         "button" => c.kind == THREAD_CONTROL_POINT || BUTTONS.iter().any(|b| b.kind == c.kind),
@@ -383,6 +619,10 @@ pub(super) fn plans(pairing: &str, all: &[Accessory]) -> Option<Vec<Plan>> {
             each.push((accessory, service, weight));
         }
     }
+    let of = |(i, (_, (service, _), _)): (usize, &(_, (&Service, _), _))| {
+        (std::ptr::from_ref::<Service>(service), i)
+    };
+    let at: HashMap<*const Service, usize> = each.iter().enumerate().map(of).collect();
     let mut left = MOST_PARTS;
     let mut fits = |weight: usize| {
         let rest = left.checked_sub(weight);
@@ -396,7 +636,10 @@ pub(super) fn plans(pairing: &str, all: &[Accessory]) -> Option<Vec<Plan>> {
         }
         let from = out.len();
         for (accessory, service, weight) in &each {
-            if let Some(what) = of_service(platform, service.0) {
+            for (of, what) in of_service(platform, accessory, service.0) {
+                // A numbered button is another service than what numbers it.
+                let other = at.get(&std::ptr::from_ref(of)).map(|i| &each[*i]);
+                let (service, weight) = other.map_or((service, weight), |(_, s, w)| (s, w));
                 if !fits(*weight) {
                     return None;
                 }

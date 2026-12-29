@@ -18,6 +18,7 @@ mod entry;
 mod hub;
 mod kinds;
 mod plan;
+mod platforms;
 
 #[cfg(test)]
 mod tests;
@@ -30,12 +31,36 @@ use std::sync::Arc;
 pub const DOMAIN: &str = "homekit_controller";
 /// `IDENTIFIER_ACCESSORY_ID`: the domain of its devices' identifiers.
 const ACCESSORY_ID: &str = "homekit_controller:accessory-id";
-const PLATFORMS: &[&str] = &["binary_sensor", "button", "light", "sensor", "switch"];
+const PLATFORMS: &[&str] = &[
+    "binary_sensor",
+    "button",
+    "climate",
+    "cover",
+    "event",
+    "fan",
+    "humidifier",
+    "light",
+    "lock",
+    "media_player",
+    "number",
+    "select",
+    "sensor",
+    "switch",
+];
 pub const COMPONENTS: &[&str] = &[
     DOMAIN,
     "binary_sensor",
     "button",
+    "climate",
+    "cover",
+    "event",
+    "fan",
+    "humidifier",
     "light",
+    "lock",
+    "media_player",
+    "number",
+    "select",
     "sensor",
     "switch",
 ];
@@ -62,7 +87,15 @@ pub(crate) fn spawn(
 ) -> tokio::task::JoinHandle<()> {
     let _ = (
         components.buttons(),
+        components.climates(),
+        components.covers(),
+        components.fans(),
+        components.humidifiers(),
         components.lights(),
+        components.locks(),
+        components.media_players(),
+        components.numbers(),
+        components.selects(),
         components.switches(),
     );
     let ready = components.hass().setup_guard();

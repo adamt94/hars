@@ -146,7 +146,7 @@ pub(crate) struct Characteristic {
     pub format: Format,
     pub min: Option<Number>,
     pub max: Option<Number>,
-    pub step: Option<f64>,
+    pub step: Option<Number>,
     pub valid: Box<[i64]>,
     pub value: Value,
     status: i64,
@@ -177,7 +177,7 @@ impl Characteristic {
             format,
             min: number("minValue", 1),
             max: number("maxValue", 2),
-            step: number("minStep", 3).and_then(|n| n.as_f64()),
+            step: number("minStep", 3),
             valid: valid
                 .into_iter()
                 .flatten()
@@ -263,7 +263,7 @@ impl Characteristic {
         if let Some(max) = of(&self.max) {
             value = value.min(max);
         }
-        if let Some(step) = self.step.filter(|s| *s != 0.0) {
+        if let Some(step) = of(&self.step).filter(|s| *s != 0.0) {
             let offset = of(&self.min).unwrap_or(0.0);
             let steps = six(six(value - offset) / step).round();
             value = six(offset + six(steps * step));

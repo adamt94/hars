@@ -1487,6 +1487,13 @@ again after 60 s idle, with `homekit-accessory.py` (a bridge of 4 accessories,
 | none | 10.3, then 10.3 MiB | 0.00 s |
 | HomeKit, 4 accessories | 11.2, then 11.2 MiB | 0.00 s |
 
+With climate, cover, lock, fan, humidifier, number, select, event and media
+player entities (2026-12-29, on `039b2d2e`), the same x86-64 build is
+15,204,200 bytes with the default features and 15,603,496 with `homekit`
+(+399,296). The same macOS measurement, with the stand-in's bridge of 7
+accessories: 10.3 MiB without an entry, 12.1 MiB with it (11.8 before its
+first service call), and 0.00 s of CPU in 60 s.
+
 ### Android TV Remote, 2026-12-29
 
 The Linux aarch64 default release measured 13,988,592 bytes in the

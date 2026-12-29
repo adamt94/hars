@@ -334,11 +334,16 @@ accessories! {
     connectsense
     ecobee3
     eve_energy
+    haa_fan1
+    home_assistant_bridge_basic_cover
     hue_bridge
     koogeek_ls1
+    lg_tv
     mss565
     nanoleaf_strip_nl55
     netatmo_home_coach
+    schlage_sense
+    somfy_venetian_blinds
     vocolinc_flowerbud
 }
 
@@ -896,4 +901,104 @@ async fn many_of_a_name_get_a_number_each() {
     let accessory = Accessory::start(PAIRING, &all).await;
     let bench = Bench::loaded(&accessory).await;
     assert_eq!(bench.shown("switch.plug_501"), "on");
+}
+
+/// A bridge with another accessory of one service.
+fn with(service: Value) -> Value {
+    let mut all = bridge();
+    let mut other = all[1].clone();
+    other["aid"] = json!(9);
+    other["services"][0]["characteristics"][1]["value"] = json!("Other");
+    other["services"][1] = service;
+    all.as_array_mut().unwrap().push(other);
+    all
+}
+
+#[tokio::test]
+async fn a_press_like_the_last_one_is_another_press() {
+    let button = json!({"iid": 10, "type": "89", "characteristics": [
+        {"iid": 11, "type": "73", "format": "uint8", "perms": ["pr", "ev"], "value": null,
+         "valid-values": [0, 2]},
+    ]});
+    let accessory = Accessory::start(PAIRING, &with(button)).await;
+    let bench = Bench::loaded(&accessory).await;
+    told(&accessory).await;
+    let id = "event.other";
+    let shown = || bench.states()[id].clone();
+    assert_eq!(shown()["state"], "unknown");
+    let types = json!(["single_press", "long_press"]);
+    assert_eq!(shown()["attributes"]["event_types"], types);
+    let mut last = shown();
+    for _ in 0..2 {
+        tokio::time::sleep(Duration::from_millis(3)).await;
+        accessory.tell(json!({"aid": 9, "iid": 11, "value": 2}));
+        until("pressed", || shown() != last).await;
+        last = shown();
+        assert_eq!(last["attributes"]["event_type"], "long_press");
+    }
+    // One it can't have is none, and nor is what a poll finds.
+    accessory.tell(json!({"aid": 9, "iid": 11, "value": 1}));
+    accessory.take();
+    pass(70).await;
+    until("polled", || !accessory.asked().is_empty()).await;
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    let polled = accessory.take();
+    assert!(polled.iter().all(|(name, _)| !name.contains("9.11")));
+    assert_eq!(shown(), last);
+}
+
+#[tokio::test]
+async fn a_lock_is_asked_whether_it_did_as_it_was_told() {
+    let c = |iid: u64, kind: &str, perms: &[&str]| json!({"iid": iid, "type": kind, "format": "uint8", "perms": perms, "value": 0});
+    let lock = json!({"iid": 10, "type": "45", "characteristics": [
+        c(11, "1D", &["pr"]), c(12, "1E", &["pr", "pw"]),
+    ]});
+    let accessory = Accessory::start(PAIRING, &with(lock)).await;
+    let bench = Bench::loaded(&accessory).await;
+    told(&accessory).await;
+    let id = "lock.other";
+    assert_eq!(bench.shown(id), "unlocked");
+    let data = json!({"entity_id": id});
+    bench.call("lock", "lock", data).await.unwrap();
+    assert_eq!(bench.shown(id), "locking");
+    accessory.set((9, 11), json!(1));
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    pass(11).await;
+    until("locked", || bench.shown(id) == "locked").await;
+}
+
+#[tokio::test]
+async fn limits_no_real_one_has_do_no_harm() {
+    let c = |iid: u64, kind: &str, value: Value| json!({"iid": iid, "type": kind, "format": "float", "perms": ["pr", "pw"], "value": value, "minValue": -1e300, "maxValue": 1e300, "minStep": 1e-300});
+    let fan = json!({"iid": 10, "type": "B7", "characteristics": [
+        c(11, "B0", json!(1)), c(12, "29", json!(1e300)),
+    ]});
+    let blind = json!({"iid": 10, "type": "8C", "characteristics": [
+        c(11, "72", json!(2)), c(12, "6D", json!(1e300)), c(13, "7C", json!(0)),
+        c(14, "6E", json!(1e300)), c(15, "7D", json!(-1e300)),
+    ]});
+    for (service, id, call, data) in [
+        (
+            fan,
+            "fan.other",
+            "set_percentage",
+            json!({"percentage": 50}),
+        ),
+        (
+            blind,
+            "cover.other",
+            "set_cover_tilt_position",
+            json!({"tilt_position": 50}),
+        ),
+    ] {
+        let accessory = Accessory::start(PAIRING, &with(service)).await;
+        let bench = Bench::loaded(&accessory).await;
+        assert_ne!(bench.shown(id), "none");
+        let mut data = data;
+        data["entity_id"] = json!(id);
+        bench
+            .call(id.split('.').next().unwrap(), call, data)
+            .await
+            .unwrap();
+    }
 }
