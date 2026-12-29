@@ -1486,3 +1486,19 @@ again after 60 s idle, with `homekit-accessory.py` (a bridge of 4 accessories,
 |---|---|---|
 | none | 10.3, then 10.3 MiB | 0.00 s |
 | HomeKit, 4 accessories | 11.2, then 11.2 MiB | 0.00 s |
+
+### Android TV Remote, 2026-12-29
+
+The Linux aarch64 default release measured 13,988,592 bytes in the
+previous Sonos queue run and again with domain-scoped plugin IDs and PEM
+import. The installed Android TV Remote plugin loaded a v1 entry using a
+stand-in client. After 15 seconds we checked both entity states via REST,
+then allowed another 15 seconds before measuring 60 quiet seconds.
+
+| build and config | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
+|---|---|---|---|---|---|---|---|---|
+| default, Android TV Remote | 13.34 MiB | 8 ms | 13.1 MiB | 11.5 MiB | 0.000 % | 0.00 | 5 | 30s warm-up, 60s quiet |
+
+The host passed the resource gate. The separate Python child used
+24,172 KiB RSS after the requests. This excludes the actual library,
+TLS connection and TV traffic.

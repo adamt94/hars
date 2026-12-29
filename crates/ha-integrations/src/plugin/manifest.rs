@@ -166,6 +166,9 @@ pub struct Capabilities {
     /// Expose Sonos queue actions for this plugin's active players.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub sonos_queue: bool,
+    /// Require domain-prefixed wire IDs, stripping the prefix for HA registry lookup.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub domain_scoped_ids: bool,
 }
 
 impl Default for Capabilities {
@@ -174,6 +177,7 @@ impl Default for Capabilities {
             entity_domains: Vec::new(),
             config_entry_version: default_entry_version(),
             sonos_queue: false,
+            domain_scoped_ids: false,
         }
     }
 }
@@ -644,6 +648,7 @@ mod tests {
                 entity_domains: vec!["switch".into(), "sensor".into()],
                 config_entry_version: 1,
                 sonos_queue: false,
+                domain_scoped_ids: false,
             },
         }
     }

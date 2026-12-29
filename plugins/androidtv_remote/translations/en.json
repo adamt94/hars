@@ -1,0 +1,11 @@
+{
+  "title": "Android TV Remote",
+  "config": {
+    "step": {
+      "user": {"title": "Android TV Remote", "data": {"host": "Host or IP address"}},
+      "pair": {"title": "Pair with {name}", "description": "Enter the six characters displayed on your TV.", "data": {"pin": "Pairing code"}}
+    },
+    "error": {"invalid_auth": "Incorrect code. Try again.", "cannot_connect": "Could not connect to Android TV Remote Service."},
+    "abort": {"already_configured": "This TV is already configured.", "cannot_connect": "Pairing expired or the TV disconnected. Start again."}
+  }
+}

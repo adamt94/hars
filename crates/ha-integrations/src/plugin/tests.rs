@@ -191,6 +191,7 @@ fn write_mock_plugin(plugins_dir: &Path, domain: &str) -> PathBuf {
             ],
             config_entry_version: 1,
             sonos_queue: false,
+            domain_scoped_ids: false,
         },
     };
     std::fs::write(
@@ -458,6 +459,7 @@ async fn unix_socket_sidecar_plugin_works_identically() {
             entity_domains: vec!["sensor".into()],
             config_entry_version: 1,
             sonos_queue: false,
+            domain_scoped_ids: false,
         },
     };
     std::fs::write(
@@ -577,6 +579,7 @@ async fn store_flow_installs_from_http_catalog_verifies_sha256_and_removes() {
             entity_domains: vec!["switch".into()],
             config_entry_version: 1,
             sonos_queue: false,
+            domain_scoped_ids: false,
         },
     };
 
@@ -823,6 +826,51 @@ fn local_directory_install_and_remove() {
     let _ = std::fs::remove_dir_all(&broken_src);
     let _ = std::fs::remove_dir_all(&src_root);
     let _ = std::fs::remove_dir_all(&dst_root);
+}
+
+#[tokio::test]
+async fn scoped_plugin_ids_share_an_imported_uid_across_domains() {
+    let dir = temp_dir("domain-ids");
+    let mut plugin =
+        InstalledPlugin::load(&write_mock_plugin(&dir.join("plugins"), "tv_test")).unwrap();
+    plugin.manifest.capabilities.domain_scoped_ids = true;
+    plugin.manifest.capabilities.entity_domains = vec!["remote".into(), "media_player".into()];
+    let hass = Hass::new();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let components = Components::new(&hass, registry.clone(), Profiles::default());
+    let store = entities::PluginEntityStore::new(
+        Arc::new(plugin),
+        components,
+        Arc::new(|_| Box::pin(async { Ok(()) })),
+    );
+    store.activate_entry("one");
+    store.activate_entry("two");
+    let add = |entry: &str, domain: &str, uid: &str| {
+        store.upsert_entity(protocol::EntityUpsertParams {
+            entry_id: entry.into(),
+            domain: domain.into(),
+            unique_id: uid.into(),
+            name: Some("Den".into()),
+            ..Default::default()
+        })
+    };
+    for domain in ["remote", "media_player"] {
+        let wire = format!("{domain}:aa:bb");
+        assert_eq!(add("one", domain, &wire).unwrap(), format!("{domain}.den"));
+        assert!(add("two", domain, &wire).is_err());
+    }
+    assert!(add("one", "remote", "media_player:bad").is_err());
+    assert!(add("one", "remote", "remote:").is_err());
+    assert_eq!(
+        registry
+            .snapshot()
+            .entities
+            .iter()
+            .filter(|e| e.unique_id == Some(json!("aa:bb")))
+            .count(),
+        2
+    );
+    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
@@ -1082,6 +1130,7 @@ async fn version_2_plugin_entry_starts_at_boot_and_respects_setup_error() {
             entity_domains: vec!["sensor".into()],
             config_entry_version: 2,
             sonos_queue: false,
+            domain_scoped_ids: false,
         },
     };
     std::fs::write(
@@ -1189,6 +1238,7 @@ async fn stdio_plugin_vacuum_entities_and_services() {
             entity_domains: vec!["vacuum".into(), "sensor".into()],
             config_entry_version: 1,
             sonos_queue: false,
+            domain_scoped_ids: false,
         },
     };
     std::fs::write(
@@ -1417,6 +1467,7 @@ async fn user_disabled_plugin_vacuum_cannot_be_commanded() {
             entity_domains: vec!["vacuum".into(), "button".into()],
             config_entry_version: 1,
             sonos_queue: false,
+            domain_scoped_ids: false,
         },
     };
     std::fs::write(
@@ -1610,6 +1661,7 @@ async fn plugin_supports_select_number_cover_lock_and_fan() {
             ],
             config_entry_version: 1,
             sonos_queue: false,
+            domain_scoped_ids: false,
         },
     };
     std::fs::write(
@@ -1920,6 +1972,7 @@ async fn plugin_round1_edge_cases_default_code_reupsert_dynamic_attrs_and_droppe
             ],
             config_entry_version: 1,
             sonos_queue: false,
+            domain_scoped_ids: false,
         },
     };
     std::fs::write(

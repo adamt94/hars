@@ -567,7 +567,11 @@ pub fn run(opts: &Options) -> anyhow::Result<Report> {
     // there under another spelling (`AUTH` for `auth`, where case doesn't
     // count) would be replaced without being seen as there, or put and
     // removed in one import.
-    let stores = STORES.iter().map(|(key, ..)| (*key).to_owned());
+    let stores = STORES
+        .iter()
+        .map(|(key, ..)| *key)
+        .chain(ANDROID_TV_PEMS)
+        .map(str::to_owned);
     for key in staged.iter().cloned().chain(stores) {
         exact_name(&dest, &Path::new(".storage").join(key))?;
     }
@@ -824,8 +828,14 @@ fn planned_path(path: &Path) -> std::io::Result<PathBuf> {
     Ok(out)
 }
 
+// Unversioned client identity shared by all Android TV Remote entries.
+const ANDROID_TV_PEMS: [&str; 2] = ["androidtv_remote_cert.pem", "androidtv_remote_key.pem"];
+
 /// Whether `hars` reads a store, and whether it is written owner-only.
 fn supported(key: &str) -> Option<bool> {
+    if ANDROID_TV_PEMS.contains(&key) {
+        return Some(true);
+    }
     spec(key).map(|(_, private, ..)| private)
 }
 

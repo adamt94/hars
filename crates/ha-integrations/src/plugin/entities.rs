@@ -47,6 +47,7 @@ pub type CallPluginFn = Arc<
 pub(crate) struct PluginEntityStore {
     domain: String,
     domains: Vec<String>,
+    domain_scoped_ids: bool,
     components: Arc<Components>,
     call_plugin: CallPluginFn,
     /// Active config entries owned by this plugin domain (`entry_id -> EntryEntities`).
@@ -110,6 +111,7 @@ impl PluginEntityStore {
         Self {
             domain: plugin.domain().to_owned(),
             domains: plugin.manifest.capabilities.entity_domains.clone(),
+            domain_scoped_ids: plugin.manifest.capabilities.domain_scoped_ids,
             components,
             call_plugin,
             entries: Mutex::new(HashMap::new()),
@@ -120,6 +122,7 @@ impl PluginEntityStore {
     pub(crate) fn matter(components: Arc<Components>, call_plugin: CallPluginFn) -> Self {
         Self {
             domain: crate::matter::DOMAIN.into(),
+            domain_scoped_ids: false,
             domains: crate::matter::COMPONENTS[1..]
                 .iter()
                 .map(|s| (*s).into())
@@ -269,6 +272,17 @@ impl PluginEntityStore {
                 self.domain, params.domain
             ));
         }
+        // Keep the full wire key for callbacks, duplicate guards and state updates.
+        let registry_uid = if self.domain_scoped_ids {
+            params
+                .unique_id
+                .split_once(':')
+                .filter(|(domain, uid)| *domain == params.domain && !uid.is_empty())
+                .map(|(_, uid)| uid)
+                .ok_or("expected domain:unique_id")?
+        } else {
+            &params.unique_id
+        };
         let mut entries = self.entries.lock();
         if !entries.contains_key(&params.entry_id) {
             return Err(format!(
@@ -501,7 +515,7 @@ impl PluginEntityStore {
                 let row = registry.get_or_create_entity(
                     &params.domain,
                     &self.domain,
-                    &params.unique_id,
+                    registry_uid,
                     None,
                     patch,
                 );
