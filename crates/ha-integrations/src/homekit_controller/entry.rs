@@ -167,10 +167,12 @@ pub(super) async fn run(
 
 /// Follows an accessory that is set up. Never ends.
 async fn watch(hub: &Hub, client: &Client) {
-    // When to poll for the minute that is over by then, and for what asked
-    // for it.
-    let mut due = Instant::now() + POLL + SETTLE;
+    // Each minute asks for a poll, and so may a command. It comes ten
+    // seconds later, or as soon as the last one is ten seconds ago.
+    let mut minute = Instant::now() + POLL;
+    let mut rested = Instant::now();
     let mut asked: Option<Instant> = None;
+    let after = |at: Instant, rested| if at < rested { rested } else { at + SETTLE };
     let told = hub.ids(|p| p.it.events);
     let polled = hub.ids(|p| p.polled());
     // Not every accessory can tell. One that fails at being asked to is
@@ -179,6 +181,8 @@ async fn watch(hub: &Hub, client: &Client) {
     tokio::time::sleep(SUBSCRIBE).await;
     hub.connected.notify_one();
     loop {
+        let due = after(minute, rested);
+        let due = asked.map_or(due, |asked| asked.min(due));
         tokio::select! {
             () = hub.connected.notified(), if tells => {
                 if client.connected()
@@ -189,16 +193,16 @@ async fn watch(hub: &Hub, client: &Client) {
                 }
             }
             () = hub.ask.notified() => {
-                asked.get_or_insert_with(|| Instant::now() + SETTLE);
+                asked.get_or_insert_with(|| after(Instant::now(), rested));
             }
-            () = tokio::time::sleep_until(asked.map_or(due, |asked| asked.min(due))) => {
+            () = tokio::time::sleep_until(due) => {
                 asked = None;
-                poll(hub, client, &polled).await;
-                // That was also for the minutes that were over.
-                let now = Instant::now();
-                while due <= now + SETTLE {
-                    due += POLL;
+                // This one is for the minutes that are over, too.
+                while minute <= Instant::now() {
+                    minute += POLL;
                 }
+                poll(hub, client, &polled).await;
+                rested = Instant::now() + SETTLE;
             }
         }
     }

@@ -832,9 +832,6 @@ macro_rules! common {
         fn available(&self) -> bool {
             self.is_available()
         }
-    };
-    (called) => {
-        common!();
         fn set_context(&self, clock: &Clock, context: &Context) {
             self.remember(clock, context);
         }
@@ -846,7 +843,7 @@ fn owned(names: &[&str]) -> Vec<String> {
 }
 
 impl climate::Climate for Entity {
-    common!(called);
+    common!();
     fn supported_features(&self) -> u32 {
         self.plan(Plan::features).unwrap_or(0)
     }
@@ -909,7 +906,7 @@ impl climate::Climate for Entity {
 }
 
 impl cover::Cover for Entity {
-    common!(called);
+    common!();
     fn supported_features(&self) -> u32 {
         self.plan(Plan::features).unwrap_or(0)
     }
@@ -965,7 +962,7 @@ impl cover::Cover for Entity {
 }
 
 impl fan::Fan for Entity {
-    common!(called);
+    common!();
     fn supported_features(&self) -> u32 {
         self.plan(Plan::features).unwrap_or(0)
     }
@@ -1006,12 +1003,14 @@ impl fan::Fan for Entity {
         self.set(SWING, i64::from(on))
     }
     fn set_direction(&self, way: &str) -> BoxFuture<'_> {
-        self.set(ROTATION_DIRECTION, i64::from(way == "reverse"))
+        let ways = ["forward", "reverse"];
+        let way = ways.iter().position(|w| *w == way);
+        self.send(way.map(|v| vec![(ROTATION_DIRECTION, v.into())]))
     }
 }
 
 impl humidifier::Humidifier for Entity {
-    common!(called);
+    common!();
     fn supported_features(&self) -> u32 {
         humidifier::feature::MODES
     }
@@ -1046,7 +1045,7 @@ impl humidifier::Humidifier for Entity {
 }
 
 impl crate::lock::Lock for Entity {
-    common!(called);
+    common!();
     fn lock(&self, _: Option<&str>) -> BoxFuture<'_> {
         self.turn_lock(1)
     }
@@ -1067,7 +1066,7 @@ impl Entity {
 }
 
 impl crate::number::Number for Entity {
-    common!(called);
+    common!();
     fn min_value(&self) -> f64 {
         self.limit(|c| &c.min).unwrap_or(0.0)
     }
@@ -1089,7 +1088,7 @@ impl Entity {
 }
 
 impl crate::select::Select for Entity {
-    common!(called);
+    common!();
     fn options(&self) -> Vec<String> {
         self.plan(|p| match p.what {
             What::Select(of) => of.options.iter().map(|(o, _)| (*o).to_owned()).collect(),

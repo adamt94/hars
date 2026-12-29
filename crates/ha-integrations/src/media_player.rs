@@ -97,6 +97,9 @@ pub trait MediaPlayer: Send + Sync {
     fn available(&self) -> bool;
     fn supported_features(&self) -> u32;
 
+    /// Who asked for the change that a service call is about to make.
+    fn set_context(&self, _clock: &ha_core::Clock, _context: &ha_core::Context) {}
+
     /// Current player state (`MediaPlayerState`), if known.
     fn state(&self) -> Option<MediaPlayerState> {
         None
@@ -487,6 +490,7 @@ impl MediaPlayers {
         for (name, schema, required) in services {
             let weak = Arc::downgrade(self);
             let reg = registries.clone();
+            let clock = hass.clock().clone();
             hass.services().register_with_schema(
                 DOMAIN,
                 name,
@@ -495,6 +499,7 @@ impl MediaPlayers {
                 move |call| {
                     let weak = weak.clone();
                     let reg = reg.clone();
+                    let clock = clock.clone();
                     async move {
                         let Some(players) = weak.upgrade() else {
                             return Ok(None);
@@ -504,6 +509,9 @@ impl MediaPlayers {
                         // Not under the lock: an entity may have its own.
                         let items = players.items.read().clone();
                         let list = chosen(&items, &target, &indirect, required, name)?;
+                        for p in &list {
+                            p.set_context(&clock, &call.context);
+                        }
                         let data = &call.data;
                         // Single-target fast path (no fan-out buffers); multi-target runs
                         // concurrently in bounded batches (<= 32) so unrelated targets start

@@ -971,6 +971,14 @@ async fn a_lock_is_asked_whether_it_did_as_it_was_told() {
     assert_eq!(bench.shown(id), "locked");
     pass(10).await;
     until("unlocked", || bench.shown(id) == "locking").await;
+    // One that asks soon after a poll waits until that is ten seconds ago.
+    pass(7).await;
+    let data = json!({"entity_id": id});
+    bench.call("lock", "lock", data).await.unwrap();
+    accessory.set((9, 11), json!(1));
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    pass(4).await;
+    until("locked", || bench.shown(id) == "locked").await;
 }
 
 #[tokio::test]
@@ -1078,4 +1086,49 @@ async fn a_fan_without_a_range_of_speeds_shows_none() {
         assert_eq!(bench.shown("switch.plug"), "off");
         assert_eq!(bench.shown("fan.other"), "none");
     }
+}
+
+#[tokio::test]
+async fn a_fan_turns_only_the_ways_there_are() {
+    let fan = json!({"iid": 10, "type": "B7", "characteristics": [
+        {"iid": 11, "type": "B0", "format": "uint8", "perms": ["pr", "pw"], "value": 1},
+        {"iid": 12, "type": "28", "format": "int", "perms": ["pr", "pw"], "value": 0},
+    ]});
+    let accessory = Accessory::start(PAIRING, &with(fan)).await;
+    let bench = Bench::loaded(&accessory).await;
+    told(&accessory).await;
+    accessory.take();
+    let turn = |way| json!({"entity_id": "fan.other", "direction": way});
+    let done = bench.call("fan", "set_direction", turn("backwards")).await;
+    assert!(done.is_err());
+    assert!(accessory.take().is_empty());
+    let done = bench.call("fan", "set_direction", turn("reverse")).await;
+    done.unwrap();
+    let state = bench.states()["fan.other"].clone();
+    assert_eq!(state["attributes"]["direction"], "reverse");
+}
+
+#[tokio::test]
+async fn a_change_has_the_context_of_its_call() {
+    let tv = json!({"iid": 10, "type": "D8", "characteristics": [
+        {"iid": 11, "type": "B0", "format": "uint8", "perms": ["pr", "pw"], "value": 1},
+    ]});
+    let accessory = Accessory::start(PAIRING, &with(tv)).await;
+    let bench = Bench::loaded(&accessory).await;
+    let context = ha_core::Context::new();
+    let data = json!({"entity_id": "media_player.other"});
+    let data = data.as_object().unwrap().clone();
+    let done = bench.hass.call_service(
+        "media_player",
+        "turn_off",
+        data,
+        None,
+        false,
+        Some(context.clone()),
+    );
+    done.await.unwrap();
+    let id = EntityId::parse("media_player.other").unwrap();
+    let state = bench.hass.states().get(&id).unwrap();
+    assert_eq!(state.state, "off");
+    assert_eq!(state.context.id, context.id);
 }
