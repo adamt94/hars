@@ -522,12 +522,12 @@ ids, addresses, names and coordinates replaced with fake ones
       Bluetooth and Thread; offering accessories by itself.
 - [x] `homekit`: hars as a bridge in Apple Home, for entries that Home
       Assistant made, with their pairings: switches, lights, locks, valves,
-      vacuums, selects, covers, fans, air purifiers, humidifiers, alarms,
+      vacuums, selects, covers, fans, air purifiers, humidifiers,
+      thermostats, water heaters, media players, remotes, doorbells, alarms,
       sensors and binary sensors. What they serve, tell and
       do matches HA 2026.6.1 step by step.
 - [ ] `homekit`: adding a bridge in Settings, with its QR code and options;
-      thermostats, water heaters, media players, remotes, cameras, doorbells
-      and device triggers; its actions.
+      cameras and device triggers; its actions.
 - [ ] `tplink`: AES and KLAP over HTTPS; cameras, hubs and
       their children, vacuums, chimes, thermostats; light
       strips' built-in effects and the `tplink.*_effect` services; firmware

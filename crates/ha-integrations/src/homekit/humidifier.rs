@@ -106,11 +106,15 @@ impl Thing for Humidifier {
         desk.call("humidifier", "set_humidity", data, said.into());
     }
 
+    fn reshapes(&self) -> &'static [&'static str] {
+        &["max_humidity", "min_humidity"]
+    }
+
     fn follows(&self) -> Vec<EntityId> {
         self.sensor.iter().cloned().collect()
     }
 
-    fn linked(&mut self, desk: &mut Desk<'_>, state: &State) {
+    fn linked(&mut self, desk: &mut Desk<'_>, _: Option<&State>, state: &State) {
         if let Some(humidity) = float(&state.state) {
             desk.accessory.set(self.humidity, humidity);
         }

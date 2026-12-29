@@ -378,17 +378,16 @@ Not yet in hars:
 Your entities in Apple Home, through the bridge you had in Home Assistant. It
 needs the `homekit` build feature, as HomeKit Device does.
 
-**Look at what your bridge serves first.** hars doesn't serve these yet, and
-leaves them out: cameras, media players, remotes with activities, thermostats
-and water heaters. Apple Home forgets an accessory that a bridge no longer has,
-with its room, scenes and automations. The log names each entity that is left
-out. If you need one of them, remove the entry in hars, or wait before you
-move.
+**Look at what your bridge serves first.** hars doesn't serve cameras or the
+buttons of devices (`devices` in the entry's options) yet, and leaves them out.
+Apple Home forgets an accessory that a bridge no longer has, with its room,
+scenes and automations. The log names each camera that is left out. If you need
+one of them, remove the entry in hars, or wait before you move.
 
 The same happens to what hars itself doesn't have yet, and the log says nothing
-of that: alarm panels, valves, lawn mowers, scripts, and helpers such as
-`input_boolean`. Look at the entities of your bridge in hars, not only at the
-list below.
+of that: alarm panels, water heaters, valves, lawn mowers, scripts, and helpers
+such as `input_boolean`. Look at the entities of your bridge in hars, not only
+at the list below.
 
 `hars import` brings Home Assistant's `homekit` entries over with their keys
 and the numbers that Apple Home knows the accessories by, so nothing is paired
@@ -400,11 +399,14 @@ Desktop on a Mac or on Windows, Apple Home doesn't find it.
 
 Of the entities in hars it serves switches, automations, scenes, scripts, buttons, selects, lights,
 locks, valves, covers and garage doors, fans, air purifiers, humidifiers,
-alarms, vacuums, lawn mowers, people and device trackers, binary sensors, and
+thermostats, water heaters, media players, televisions and receivers, remotes
+with activities, alarms, vacuums, lawn mowers, people and device trackers, binary sensors, and
 sensors for temperature, humidity, light, air quality, carbon monoxide and
 carbon dioxide, as Home Assistant 2026.6.1 does: with the entry's filter,
-names, types and linked entities, such as a battery sensor, a garage door's
-obstruction sensor or an air purifier's filter. Accessory mode works for the
+names, types and linked entities, such as a battery sensor, a lock's doorbell,
+a garage door's obstruction sensor or an air purifier's filter. A key on Apple's
+remote that the player has no action for is the event
+`homekit_tv_remote_key_pressed`. Accessory mode works for the
 same entities.
 
 A bridge that isn't paired puts its code in a notification, for **Add
@@ -415,8 +417,7 @@ Home then has to be set up again.
 Not yet in hars:
 
 - Adding a bridge in Settings, changing its options there, and the QR code.
-- The entities above, a lock's doorbell, and the triggers of a device
-  (`devices` in its options).
+- Cameras, and the triggers of a device (`devices` in its options).
 - The actions `homekit.reload`, `homekit.reset_accessory` and `homekit.unpair`.
 
 ### LIFX

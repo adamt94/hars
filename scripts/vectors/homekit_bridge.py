@@ -463,6 +463,203 @@ RIG_STEPS = [
     {"accessories": True},
 ]
 
+def warm(features, modes=None, low=None, high=None, **more):
+    return {"supported_features": features, **({"hvac_modes": modes} if modes else {}),
+            "target_temp_low": low, "target_temp_high": high, "temperature": None,
+            "current_temperature": 20.5, "min_temp": 7, "max_temp": 35, **more}
+
+
+def player(cls, features, **more):
+    return {**({"device_class": cls} if cls else {}), "supported_features": features, **more}
+
+
+# A television: all but what it can't do on its own.
+TV = 1 | 4 | 8 | 128 | 256 | 1024 | 2048 | 16384
+INPUTS = ["HDMI 1", "TV/Tuner", "Net_flix!", "HDMI 1"]
+FULL = {"fan_modes": ["Auto", "Low", "medium", "HIGH", "off"], "fan_mode": "medium",
+        "swing_modes": ["vertical", "horizontal", "off"], "swing_mode": "off",
+        "hvac_action": "heating", "current_humidity": 44, "humidity": 40, "min_humidity": 20,
+        "max_humidity": 70}
+ROOMS = {
+    "climate.dry": ("dry", warm(1, ["dry", "fan_only", "off"], temperature=22)),
+    "climate.full": ("heat_cool", warm(
+        1 | 2 | 4 | 8 | 32, ["off", "heat", "cool", "heat_cool", "auto", "dry"], 18, 25, **FULL)),
+    "climate.fan": ("cool", warm(1 | 8, ["cool", "off"], temperature=30, fan_modes=["on", "auto"],
+                                 fan_mode="on")),
+    "climate.heat": ("heat", warm(1, ["heat", "off"], temperature=21, min_temp=5.3, max_temp=30)),
+    "climate.auto": ("auto", warm(1, ["auto", "off"], temperature=21)),
+    "climate.lost": ("unavailable", warm(1, ["heat", "off"])),
+    "climate.odd": ("warming", {"supported_features": 1, "hvac_modes": ["warming"]}),
+    "climate.old": ("off", {"supported_features": 1, "temperature": 0, "min_temp": 0}),
+    "climate.range": ("heat", warm(2, ["heat", "cool", "off"], 18, 26, min_temp=60, max_temp=40)),
+    "climate.swing": ("off", warm(1 | 32, ["off", "heat"], swing_modes=["on", "off"],
+                                  swing_mode="on")),
+    "event.bell": ("2026-06-15T11:00:00.000+00:00", {"device_class": "doorbell"}),
+    "binary_sensor.bell": ("on", {}),
+    "event.door": ("unknown", {"device_class": "doorbell"}),
+    "lock.bell": ("locked", {}),
+    "lock.door": ("locked", {}),
+    "lock.event": ("unlocked", {}),
+    "lock.lonely": ("locked", {}),
+    "media_player.all": ("playing", player("speaker", TV | 4096, is_volume_muted=True)),
+    "media_player.none": ("idle", player(None, 2)),
+    "media_player.power": ("standby", player(None, 128)),
+    "media_player.receiver": ("on", player("receiver", 1024 | 2048, source="Many 95",
+                                           source_list=[f"Many {i}" for i in range(97)])),
+    "media_player.some": ("idle", player(None, TV)),
+    "media_player.tv": ("on", player("tv", TV, source="TV/Tuner", source_list=INPUTS,
+                                     is_volume_muted=False)),
+    "media_player.tv_plain": ("off", player("tv", 128)),
+    "media_player.wrong": ("idle", player(None, 128)),
+    "remote.hub": ("on", {"supported_features": 4, "current_activity": "Watch: TV",
+                          "activity_list": ["Listen", "Watch: TV"]}),
+    "water_heater.modes": ("eco", {"supported_features": 1 | 2, "operation_list": ["off", "eco"],
+                                   "operation_mode": "eco", "temperature": 45,
+                                   "current_temperature": 40.2, "min_temp": 30, "max_temp": 65}),
+    "water_heater.plain": ("off", {"supported_features": 1, "temperature": 62,
+                                   "current_temperature": None}),
+    "water_heater.switch": ("off", {"supported_features": 1 | 8, "temperature": 55}),
+}
+ROOMS_CONFIG = {
+    "lock.bell": {"linked_doorbell_sensor": "binary_sensor.bell"},
+    "lock.event": {"linked_doorbell_sensor": "event.bell"},
+    "lock.lonely": {"linked_doorbell_sensor": "event.none"},
+    "media_player.some": {"feature_list": {"play_pause": {}, "toggle_mute": {}}},
+    "media_player.wrong": {"feature_list": {"play_stop": {}}},
+}
+
+
+def now_(entity, value, **attributes):
+    return state(entity, value, **{**ROOMS[entity][1], **attributes})
+
+
+WARMTH = "TargetTemperature"
+HEATS, COOLS = "HeatingThresholdTemperature", "CoolingThresholdTemperature"
+MODE = "TargetHeatingCoolingState"
+CLIMATE_STEPS = [
+    *(written(e, to(MODE, v)) for e in (
+        "climate.full", "climate.heat", "climate.dry", "climate.auto", "climate.range",
+        "climate.old") for v in (0, 1, 2, 3)),
+    written("climate.heat", to(MODE, 3), to(WARMTH, 15)),
+    written("climate.range", to(MODE, 3), to(WARMTH, 15)),
+    written("climate.range", to(MODE, 3), to(WARMTH, 30)),
+    now_("climate.heat", "heat", temperature=21.5),
+    *(written(e, to(WARMTH, v)) for e in ("climate.heat", "climate.full", "climate.range")
+      for v in (22.2, 5, 40, 21)),
+    now_("climate.range", "cool"),
+    written("climate.range", to(WARMTH, 24)),
+    now_("climate.range", "off"),
+    written("climate.range", to(WARMTH, 24)),
+    *(written(e, to(HEATS, low), to(COOLS, high)) for e in ("climate.full", "climate.range")
+      for low, high in ((20, 24), (19.5, 23.5))),
+    *(written("climate.full", to(name, v)) for name in (HEATS, COOLS) for v in (17, 28, 12)),
+    written("climate.full", to(MODE, 1), to(WARMTH, 21.5), to(HEATS, 20), to("TargetRelativeHumidity", 45)),
+    *(now_("climate.full", s, hvac_action=a, current_temperature=t) for s, a, t in (
+        ("heat", "preheating", 19.96), ("cool", "cooling", 30), ("dry", "drying", None),
+        ("fan_only", "fan", "x"), ("auto", "idle", 21), ("heat_cool", "defrosting", 21.04),
+        ("off", "off", -3), ("heat", None, 20), ("strange", "heating", 20),
+        ("unknown", "off", 20))),
+    now_("climate.full", "heat", current_humidity=51.4, humidity=None),
+    now_("climate.full", "heat", current_humidity=None, humidity=33),
+    now_("climate.full", "heat_cool", target_temp_low=16.2, target_temp_high=27.7),
+    now_("climate.range", "heat", target_temp_low=17.5),
+    now_("climate.range", "cool", target_temp_high=29),
+    now_("climate.old", "heat", temperature=0),
+    now_("climate.lost", "heat", temperature=23),
+    # Their fans.
+    *(written("climate.full", to("Fan Mode", v)) for v in (0, 20, 33, 34, 50, 67, 100)),
+    *(written(e, to("Active", v)) for e in ("climate.full", "climate.fan", "climate.swing")
+      for v in (0, 1)),
+    *(written(e, to("Fan Auto", v)) for e in ("climate.full", "climate.fan") for v in (1, 0)),
+    *(written(e, to("Swing Mode", v)) for e in ("climate.full", "climate.swing") for v in (1, 0)),
+    *(now_("climate.full", "heat", fan_mode=f, swing_mode=s) for f, s in (
+        ("Low", "vertical"), ("HIGH", "off"), ("Auto", "both"), ("off", None), ("turbo", "on"),
+        (None, ""))),
+    now_("climate.fan", "off", fan_mode="auto"),
+    now_("climate.fan", "cool", fan_mode="auto"),
+    # Water heaters.
+    *(written(e, to(MODE, v))
+      for e in ("water_heater.modes", "water_heater.plain", "water_heater.switch")
+      for v in (0, 1)),
+    now_("water_heater.modes", "off", operation_mode="off", current_temperature=70),
+    written("water_heater.modes", to(MODE, 1)),
+    now_("water_heater.modes", "eco", operation_list=["off"], operation_mode=None),
+    written("water_heater.modes", to(MODE, 1)),
+    *(written("water_heater.modes", to(WARMTH, v)) for v in (50, 48.3, 90)),
+    now_("water_heater.switch", "on", temperature=51.2),
+    now_("water_heater.plain", "off", temperature=None, current_temperature=12.34),
+    # Made anew.
+    now_("climate.heat", "heat", max_temp=28),
+    now_("climate.fan", "cool", fan_modes=["on"]),
+    now_("water_heater.plain", "on", min_temp=20),
+    {"accessories": True},
+]
+KEY = "RemoteKey"
+MEDIA_STEPS = [
+    # Doorbells.
+    *(state("binary_sensor.bell", s) for s in ("on", "off", "on", "unavailable", "on")),
+    *(state("event.bell", s) for s in (
+        "2026-06-15T11:00:00.000+00:00", "2026-06-15T11:01:00.000+00:00", "unavailable",
+        "2026-06-15T11:01:00.000+00:00", "unknown", "2026-06-15T11:02:00.000+00:00")),
+    state("event.door", "2026-06-15T11:03:00.000+00:00"),
+    written("lock.bell", to("LockTargetState", 0)),
+    # Players.
+    *(written(e, to("On", v, nth=n)) for e, all_ in (
+        ("media_player.all", 4), ("media_player.power", 1), ("media_player.some", 2))
+      for n in range(all_) for v in (True, False)),
+    *(now_("media_player.all", s, is_volume_muted=m) for s, m in (
+        ("paused", False), ("off", None), ("playing", True), ("idle", 0), ("standby", 1),
+        ("buffering", False), ("None", False), ("unknown", True))),
+    # Televisions.
+    *(written(e, to("Active", v)) for e in (
+        "media_player.tv", "media_player.tv_plain", "media_player.receiver", "remote.hub")
+      for v in (1, 0)),
+    *(written(e, to("ActiveIdentifier", v)) for e in (
+        "media_player.tv", "media_player.receiver", "remote.hub") for v in (0, 1)),
+    written("media_player.receiver", to("ActiveIdentifier", 89)),
+    *(written("media_player.tv", to(KEY, v)) for v in (*range(12), 15, 13)),
+    *(step for s in ("playing", "paused", "off") for step in (
+        now_("media_player.tv", s), written("media_player.tv", to(KEY, 11)))),
+    *(written(e, to(KEY, v)) for e in ("media_player.tv_plain", "remote.hub") for v in (11, 4)),
+    *(written(e, to("Mute", v)) for e in ("media_player.tv", "media_player.receiver")
+      for v in (True, False)),
+    *(written(e, to("VolumeSelector", v)) for e in ("media_player.tv", "media_player.receiver")
+      for v in (0, 1)),
+    written("media_player.tv", to("Volume", 35)),
+    written("media_player.tv", to("Active", 0, nth=1)),
+    *(now_("media_player.tv", "on", source=s, is_volume_muted=m) for s, m in (
+        ("HDMI 1", True), ("Net_flix!", False), ("Other", False), (None, None), ("TV/Tuner", 1))),
+    *(now_("media_player.receiver", s, source=i) for s, i in (
+        ("on", "Many 3"), ("standby", "Many 92"), ("on", "Many 89"))),
+    *(now_("remote.hub", s, current_activity=a) for s, a in (
+        ("on", "Listen"), ("off", None), ("on", "Watch: TV"))),
+    # Inputs that change while it is away: it is made with the old ones.
+    now_("media_player.tv", "unavailable"),
+    now_("media_player.tv", "on", source="New", source_list=["New", "HDMI 1"]),
+    written("media_player.tv", to("ActiveIdentifier", 0)),
+    # Made anew.
+    now_("media_player.tv", "on", source="New", source_list=["New", "HDMI 2"]),
+    now_("remote.hub", "on", activity_list=["One"]),
+    now_("media_player.all", "playing", source_list=["Not", "looked", "at"]),
+    {"accessories": True},
+]
+
+
+def rooms(name, port, domains, steps, **more):
+    """With the types that are best alone."""
+    return {
+        "entry": {
+            "title": f"{name}:{port}",
+            "data": {"name": name, "port": port},
+            "options": {"mode": "bridge", "entity_config": ROOMS_CONFIG,
+                        "filter": {**INCLUDE, "include_domains": domains}},
+        },
+        "states": ROOMS,
+        "steps": steps,
+        **more,
+    }
+
+
 INCLUDE = {"include_domains": [], "include_entities": [], "include_entity_globs": [],
            "exclude_domains": [], "exclude_entities": [], "exclude_entity_globs": []}
 RUNS = {
@@ -506,14 +703,28 @@ RUNS = {
         "states": RIG,
         "steps": RIG_STEPS,
     },
+    "climate": rooms("Warm", 21068, ["climate", "water_heater"], CLIMATE_STEPS),
+    # The same numbers, but they are °F.
+    "climate_us": rooms("Warm", 21069, ["climate", "water_heater"], [
+        now_("climate.heat", "heat", temperature=70, current_temperature=68.5, min_temp=45,
+             max_temp=95),
+        *(written(e, to(WARMTH, v)) for e in ("climate.heat", "water_heater.switch")
+          for v in (22.2, 21, 45)),
+        now_("climate.full", "heat_cool", target_temp_low=66, target_temp_high=77),
+        written("climate.full", to(HEATS, 20), to(COOLS, 24.5)),
+        now_("water_heater.switch", "on", temperature=122, current_temperature=110),
+        {"accessories": True},
+    ], units="us_customary"),
+    "media": rooms("Media", 21070, ["lock", "media_player", "remote"], MEDIA_STEPS),
     "without_locks": {
         "entry": {
             "title": "Some",
             "data": {"name": "Some", "port": 21066, "exclude_accessory_mode": True},
-            "options": {"filter": {**INCLUDE, "include_domains": ["lock"],
+            "options": {"filter": {**INCLUDE,
+                                   "include_domains": ["lock", "media_player", "remote"],
                                    "include_entity_globs": ["sensor.temp_*"]}},
         },
-        "states": HOUSE,
+        "states": {**HOUSE, **ROOMS},
         "steps": [],
     },
 }
@@ -563,6 +774,9 @@ async def registries(hass):
     row("sensor.fan_humidity", "f-h", air, cls="humidity")
     row("sensor.fan_pm25", "f-p", air, cls="pm25")
     row("sensor.fan_temperature", "f-t", air, cls="temperature")
+    door = device("door")
+    row("lock.door", "d-l", door)
+    row("event.door", "d-e", door, cls="doorbell")
     row("sensor.diagnostic", "d", entity_category=er.EntityCategory.DIAGNOSTIC)
     row("sensor.hidden", "h", hidden_by=er.RegistryEntryHider.USER)
     row("sensor.named", "n", entity_category=er.EntityCategory.DIAGNOSTIC)
@@ -590,6 +804,7 @@ async def bridge(name, plan):
     from homeassistant.components.homekit import const, type_lights, type_switches
     from homeassistant.config_entries import ConfigEntries
     from homeassistant.helpers import device_registry as dr
+    from homeassistant.util import unit_system
 
     out = {"entry": {"entry_id": "bridge", "domain": "homekit", **plan["entry"]}}
     later = []
@@ -608,6 +823,9 @@ async def bridge(name, plan):
         await hass.config_entries.async_initialize()
         await bootstrap.async_load_base_functionality(hass)
         hass.set_state(core.CoreState.running)
+        if units := plan.get("units"):
+            out["units"] = units
+            hass.config.units = unit_system.get_unit_system(units)
         hass.data[homekit.PERSIST_LOCK_DATA] = asyncio.Lock()
         out["registries"] = await registries(hass)
         states = sorted(plan["states"].items())
@@ -635,7 +853,13 @@ async def bridge(name, plan):
              "set_cover_tilt_position"),
             ("fan", "turn_on", "turn_off", "set_percentage", "set_preset_mode", "oscillate",
              "set_direction"),
-            ("humidifier", "turn_on", "turn_off", "set_humidity")):
+            ("humidifier", "turn_on", "turn_off", "set_humidity"),
+            ("climate", "set_hvac_mode", "set_temperature", "set_humidity", "set_fan_mode",
+             "set_swing_mode"),
+            ("water_heater", "turn_on", "turn_off", "set_operation_mode", "set_temperature"),
+            ("media_player", "turn_on", "turn_off", "media_play", "media_pause", "media_stop",
+             "media_play_pause", "volume_mute", "volume_up", "volume_down", "volume_set",
+             "select_source")):
             for service in services:
                 hass.services.async_register(domain, service, called)
         contexts = {}
@@ -648,6 +872,7 @@ async def bridge(name, plan):
 
         hass.bus.async_listen(core.EVENT_CALL_SERVICE, heard)
         hass.bus.async_listen(const.EVENT_HOMEKIT_CHANGED, heard)
+        hass.bus.async_listen(const.EVENT_HOMEKIT_TV_REMOTE_KEY_PRESSED, heard)
 
         entry = plan["entry"]
         config_entry(hass, "homekit", "bridge", **entry)

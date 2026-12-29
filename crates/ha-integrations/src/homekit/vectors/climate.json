@@ -1,0 +1,11268 @@
+{
+ "accessories": [
+  {
+   "aid": 1,
+   "services": [
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 2,
+       "perms": [
+        "pw"
+       ],
+       "type": "14"
+      },
+      {
+       "format": "string",
+       "iid": 3,
+       "perms": [
+        "pr"
+       ],
+       "type": "20",
+       "value": "Home Assistant"
+      },
+      {
+       "format": "string",
+       "iid": 4,
+       "perms": [
+        "pr"
+       ],
+       "type": "21",
+       "value": "Bridge"
+      },
+      {
+       "format": "string",
+       "iid": 5,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "Warm"
+      },
+      {
+       "format": "string",
+       "iid": 6,
+       "perms": [
+        "pr"
+       ],
+       "type": "30",
+       "value": "homekit.bridge"
+      },
+      {
+       "format": "string",
+       "iid": 7,
+       "perms": [
+        "pr"
+       ],
+       "type": "52",
+       "value": "2026.6.1"
+      }
+     ],
+     "iid": 1,
+     "type": "3E"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "string",
+       "iid": 9,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "37",
+       "value": "01.01.00"
+      }
+     ],
+     "iid": 8,
+     "type": "A2"
+    }
+   ]
+  },
+  {
+   "aid": 3967502001,
+   "services": [
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 2,
+       "perms": [
+        "pw"
+       ],
+       "type": "14"
+      },
+      {
+       "format": "string",
+       "iid": 3,
+       "perms": [
+        "pr"
+       ],
+       "type": "20",
+       "value": "Home Assistant Climate"
+      },
+      {
+       "format": "string",
+       "iid": 4,
+       "perms": [
+        "pr"
+       ],
+       "type": "21",
+       "value": "Climate"
+      },
+      {
+       "format": "string",
+       "iid": 5,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "auto"
+      },
+      {
+       "format": "string",
+       "iid": 6,
+       "perms": [
+        "pr"
+       ],
+       "type": "30",
+       "value": "climate.auto"
+      },
+      {
+       "format": "string",
+       "iid": 7,
+       "perms": [
+        "pr"
+       ],
+       "type": "52",
+       "value": "2026.6.1"
+      }
+     ],
+     "iid": 1,
+     "primary": false,
+     "type": "3E"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "uint8",
+       "iid": 9,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "F",
+       "valid-values": [
+        0,
+        1,
+        2
+       ],
+       "value": 0
+      },
+      {
+       "format": "uint8",
+       "iid": 10,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "33",
+       "valid-values": [
+        0,
+        3
+       ],
+       "value": 3
+      },
+      {
+       "format": "float",
+       "iid": 11,
+       "maxValue": 1000,
+       "minStep": 0.1,
+       "minValue": -273.1,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "11",
+       "unit": "celsius",
+       "value": 20.5
+      },
+      {
+       "format": "float",
+       "iid": 12,
+       "maxValue": 35.0,
+       "minStep": 0.1,
+       "minValue": 7.0,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "35",
+       "unit": "celsius",
+       "value": 21.0
+      },
+      {
+       "format": "uint8",
+       "iid": 13,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "36",
+       "valid-values": [
+        0,
+        1
+       ],
+       "value": 0
+      }
+     ],
+     "iid": 8,
+     "primary": true,
+     "type": "4A"
+    }
+   ]
+  },
+  {
+   "aid": 2184077319,
+   "services": [
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 2,
+       "perms": [
+        "pw"
+       ],
+       "type": "14"
+      },
+      {
+       "format": "string",
+       "iid": 3,
+       "perms": [
+        "pr"
+       ],
+       "type": "20",
+       "value": "Home Assistant Climate"
+      },
+      {
+       "format": "string",
+       "iid": 4,
+       "perms": [
+        "pr"
+       ],
+       "type": "21",
+       "value": "Climate"
+      },
+      {
+       "format": "string",
+       "iid": 5,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "dry"
+      },
+      {
+       "format": "string",
+       "iid": 6,
+       "perms": [
+        "pr"
+       ],
+       "type": "30",
+       "value": "climate.dry"
+      },
+      {
+       "format": "string",
+       "iid": 7,
+       "perms": [
+        "pr"
+       ],
+       "type": "52",
+       "value": "2026.6.1"
+      }
+     ],
+     "iid": 1,
+     "primary": false,
+     "type": "3E"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "uint8",
+       "iid": 9,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "F",
+       "valid-values": [
+        0,
+        1,
+        2
+       ],
+       "value": 0
+      },
+      {
+       "format": "uint8",
+       "iid": 10,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "33",
+       "valid-values": [
+        0,
+        2
+       ],
+       "value": 2
+      },
+      {
+       "format": "float",
+       "iid": 11,
+       "maxValue": 1000,
+       "minStep": 0.1,
+       "minValue": -273.1,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "11",
+       "unit": "celsius",
+       "value": 20.5
+      },
+      {
+       "format": "float",
+       "iid": 12,
+       "maxValue": 35.0,
+       "minStep": 0.1,
+       "minValue": 7.0,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "35",
+       "unit": "celsius",
+       "value": 22.0
+      },
+      {
+       "format": "uint8",
+       "iid": 13,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "36",
+       "valid-values": [
+        0,
+        1
+       ],
+       "value": 0
+      }
+     ],
+     "iid": 8,
+     "primary": true,
+     "type": "4A"
+    }
+   ]
+  },
+  {
+   "aid": 3090104879,
+   "services": [
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 2,
+       "perms": [
+        "pw"
+       ],
+       "type": "14"
+      },
+      {
+       "format": "string",
+       "iid": 3,
+       "perms": [
+        "pr"
+       ],
+       "type": "20",
+       "value": "Home Assistant Climate"
+      },
+      {
+       "format": "string",
+       "iid": 4,
+       "perms": [
+        "pr"
+       ],
+       "type": "21",
+       "value": "Climate"
+      },
+      {
+       "format": "string",
+       "iid": 5,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "fan"
+      },
+      {
+       "format": "string",
+       "iid": 6,
+       "perms": [
+        "pr"
+       ],
+       "type": "30",
+       "value": "climate.fan"
+      },
+      {
+       "format": "string",
+       "iid": 7,
+       "perms": [
+        "pr"
+       ],
+       "type": "52",
+       "value": "2026.6.1"
+      }
+     ],
+     "iid": 1,
+     "primary": false,
+     "type": "3E"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "uint8",
+       "iid": 9,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "F",
+       "valid-values": [
+        0,
+        1,
+        2
+       ],
+       "value": 0
+      },
+      {
+       "format": "uint8",
+       "iid": 10,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "33",
+       "valid-values": [
+        0,
+        2
+       ],
+       "value": 2
+      },
+      {
+       "format": "float",
+       "iid": 11,
+       "maxValue": 1000,
+       "minStep": 0.1,
+       "minValue": -273.1,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "11",
+       "unit": "celsius",
+       "value": 20.5
+      },
+      {
+       "format": "float",
+       "iid": 12,
+       "maxValue": 35.0,
+       "minStep": 0.1,
+       "minValue": 7.0,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "35",
+       "unit": "celsius",
+       "value": 30.0
+      },
+      {
+       "format": "uint8",
+       "iid": 13,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "36",
+       "valid-values": [
+        0,
+        1
+       ],
+       "value": 0
+      }
+     ],
+     "iid": 8,
+     "linked": [
+      14
+     ],
+     "primary": true,
+     "type": "4A"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "uint8",
+       "iid": 15,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "B0",
+       "valid-values": [
+        0,
+        1
+       ],
+       "value": 1
+      },
+      {
+       "description": "Fan Auto",
+       "format": "uint8",
+       "iid": 16,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "BF",
+       "valid-values": [
+        0,
+        1
+       ],
+       "value": 0
+      }
+     ],
+     "iid": 14,
+     "type": "B7"
+    }
+   ]
+  },
+  {
+   "aid": 370071255,
+   "services": [
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 2,
+       "perms": [
+        "pw"
+       ],
+       "type": "14"
+      },
+      {
+       "format": "string",
+       "iid": 3,
+       "perms": [
+        "pr"
+       ],
+       "type": "20",
+       "value": "Home Assistant Climate"
+      },
+      {
+       "format": "string",
+       "iid": 4,
+       "perms": [
+        "pr"
+       ],
+       "type": "21",
+       "value": "Climate"
+      },
+      {
+       "format": "string",
+       "iid": 5,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "full"
+      },
+      {
+       "format": "string",
+       "iid": 6,
+       "perms": [
+        "pr"
+       ],
+       "type": "30",
+       "value": "climate.full"
+      },
+      {
+       "format": "string",
+       "iid": 7,
+       "perms": [
+        "pr"
+       ],
+       "type": "52",
+       "value": "2026.6.1"
+      }
+     ],
+     "iid": 1,
+     "primary": false,
+     "type": "3E"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "uint8",
+       "iid": 9,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "F",
+       "valid-values": [
+        0,
+        1,
+        2
+       ],
+       "value": 1
+      },
+      {
+       "format": "uint8",
+       "iid": 10,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "33",
+       "valid-values": [
+        0,
+        1,
+        2,
+        3
+       ],
+       "value": 3
+      },
+      {
+       "format": "float",
+       "iid": 11,
+       "maxValue": 1000,
+       "minStep": 0.1,
+       "minValue": -273.1,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "11",
+       "unit": "celsius",
+       "value": 20.5
+      },
+      {
+       "format": "float",
+       "iid": 12,
+       "maxValue": 35.0,
+       "minStep": 0.1,
+       "minValue": 7.0,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "35",
+       "unit": "celsius",
+       "value": 21.0
+      },
+      {
+       "format": "uint8",
+       "iid": 13,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "36",
+       "valid-values": [
+        0,
+        1
+       ],
+       "value": 0
+      },
+      {
+       "format": "float",
+       "iid": 14,
+       "maxValue": 35.0,
+       "minStep": 0.1,
+       "minValue": 7.0,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "D",
+       "unit": "celsius",
+       "value": 25.0
+      },
+      {
+       "format": "float",
+       "iid": 15,
+       "maxValue": 35.0,
+       "minStep": 0.1,
+       "minValue": 7.0,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "12",
+       "unit": "celsius",
+       "value": 18.0
+      },
+      {
+       "format": "float",
+       "iid": 16,
+       "maxValue": 100,
+       "minStep": 1,
+       "minValue": 0,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "10",
+       "unit": "percentage",
+       "value": 44
+      },
+      {
+       "format": "float",
+       "iid": 17,
+       "maxValue": 100,
+       "minStep": 1,
+       "minValue": 20,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "34",
+       "unit": "percentage",
+       "value": 40
+      }
+     ],
+     "iid": 8,
+     "linked": [
+      18
+     ],
+     "primary": true,
+     "type": "4A"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "uint8",
+       "iid": 19,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "B0",
+       "valid-values": [
+        0,
+        1
+       ],
+       "value": 1
+      },
+      {
+       "description": "Fan Mode",
+       "format": "float",
+       "iid": 20,
+       "maxValue": 100,
+       "minStep": 33.333333333333336,
+       "minValue": 0,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "29",
+       "unit": "percentage",
+       "value": 66.66666666666667
+      },
+      {
+       "description": "Fan Auto",
+       "format": "uint8",
+       "iid": 21,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "BF",
+       "valid-values": [
+        0,
+        1
+       ],
+       "value": 0
+      },
+      {
+       "description": "Swing Mode",
+       "format": "uint8",
+       "iid": 22,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "B6",
+       "valid-values": [
+        0,
+        1
+       ],
+       "value": 0
+      },
+      {
+       "description": "Fan State",
+       "format": "uint8",
+       "iid": 23,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "AF",
+       "valid-values": [
+        0,
+        1,
+        2
+       ],
+       "value": 2
+      }
+     ],
+     "iid": 18,
+     "type": "B7"
+    }
+   ]
+  },
+  {
+   "aid": 3206754168,
+   "services": [
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 2,
+       "perms": [
+        "pw"
+       ],
+       "type": "14"
+      },
+      {
+       "format": "string",
+       "iid": 3,
+       "perms": [
+        "pr"
+       ],
+       "type": "20",
+       "value": "Home Assistant Climate"
+      },
+      {
+       "format": "string",
+       "iid": 4,
+       "perms": [
+        "pr"
+       ],
+       "type": "21",
+       "value": "Climate"
+      },
+      {
+       "format": "string",
+       "iid": 5,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "heat"
+      },
+      {
+       "format": "string",
+       "iid": 6,
+       "perms": [
+        "pr"
+       ],
+       "type": "30",
+       "value": "climate.heat"
+      },
+      {
+       "format": "string",
+       "iid": 7,
+       "perms": [
+        "pr"
+       ],
+       "type": "52",
+       "value": "2026.6.1"
+      }
+     ],
+     "iid": 1,
+     "primary": false,
+     "type": "3E"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "uint8",
+       "iid": 9,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "F",
+       "valid-values": [
+        0,
+        1,
+        2
+       ],
+       "value": 0
+      },
+      {
+       "format": "uint8",
+       "iid": 10,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "33",
+       "valid-values": [
+        0,
+        1
+       ],
+       "value": 1
+      },
+      {
+       "format": "float",
+       "iid": 11,
+       "maxValue": 1000,
+       "minStep": 0.1,
+       "minValue": -273.1,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "11",
+       "unit": "celsius",
+       "value": 20.5
+      },
+      {
+       "format": "float",
+       "iid": 12,
+       "maxValue": 30.0,
+       "minStep": 0.1,
+       "minValue": 5.5,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "35",
+       "unit": "celsius",
+       "value": 21.0
+      },
+      {
+       "format": "uint8",
+       "iid": 13,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "36",
+       "valid-values": [
+        0,
+        1
+       ],
+       "value": 0
+      }
+     ],
+     "iid": 8,
+     "primary": true,
+     "type": "4A"
+    }
+   ]
+  },
+  {
+   "aid": 2326456212,
+   "services": [
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 2,
+       "perms": [
+        "pw"
+       ],
+       "type": "14"
+      },
+      {
+       "format": "string",
+       "iid": 3,
+       "perms": [
+        "pr"
+       ],
+       "type": "20",
+       "value": "Home Assistant Climate"
+      },
+      {
+       "format": "string",
+       "iid": 4,
+       "perms": [
+        "pr"
+       ],
+       "type": "21",
+       "value": "Climate"
+      },
+      {
+       "format": "string",
+       "iid": 5,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "lost"
+      },
+      {
+       "format": "string",
+       "iid": 6,
+       "perms": [
+        "pr"
+       ],
+       "type": "30",
+       "value": "climate.lost"
+      },
+      {
+       "format": "string",
+       "iid": 7,
+       "perms": [
+        "pr"
+       ],
+       "type": "52",
+       "value": "2026.6.1"
+      }
+     ],
+     "iid": 1,
+     "primary": false,
+     "type": "3E"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "uint8",
+       "iid": 9,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "F",
+       "valid-values": [
+        0,
+        1,
+        2
+       ],
+       "value": 0
+      },
+      {
+       "format": "uint8",
+       "iid": 10,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "33",
+       "valid-values": [
+        0,
+        1
+       ],
+       "value": 0
+      },
+      {
+       "format": "float",
+       "iid": 11,
+       "maxValue": 1000,
+       "minStep": 0.1,
+       "minValue": -273.1,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "11",
+       "unit": "celsius",
+       "value": 20.5
+      },
+      {
+       "format": "float",
+       "iid": 12,
+       "maxValue": 35.0,
+       "minStep": 0.1,
+       "minValue": 7.0,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "35",
+       "unit": "celsius",
+       "value": 21.0
+      },
+      {
+       "format": "uint8",
+       "iid": 13,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "36",
+       "valid-values": [
+        0,
+        1
+       ],
+       "value": 0
+      }
+     ],
+     "iid": 8,
+     "primary": true,
+     "type": "4A"
+    }
+   ]
+  },
+  {
+   "aid": 2751176907,
+   "services": [
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 2,
+       "perms": [
+        "pw"
+       ],
+       "type": "14"
+      },
+      {
+       "format": "string",
+       "iid": 3,
+       "perms": [
+        "pr"
+       ],
+       "type": "20",
+       "value": "Home Assistant Climate"
+      },
+      {
+       "format": "string",
+       "iid": 4,
+       "perms": [
+        "pr"
+       ],
+       "type": "21",
+       "value": "Climate"
+      },
+      {
+       "format": "string",
+       "iid": 5,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "old"
+      },
+      {
+       "format": "string",
+       "iid": 6,
+       "perms": [
+        "pr"
+       ],
+       "type": "30",
+       "value": "climate.old"
+      },
+      {
+       "format": "string",
+       "iid": 7,
+       "perms": [
+        "pr"
+       ],
+       "type": "52",
+       "value": "2026.6.1"
+      }
+     ],
+     "iid": 1,
+     "primary": false,
+     "type": "3E"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "uint8",
+       "iid": 9,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "F",
+       "valid-values": [
+        0,
+        1,
+        2
+       ],
+       "value": 0
+      },
+      {
+       "format": "uint8",
+       "iid": 10,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "33",
+       "valid-values": [
+        0,
+        1,
+        2,
+        3
+       ],
+       "value": 0
+      },
+      {
+       "format": "float",
+       "iid": 11,
+       "maxValue": 1000,
+       "minStep": 0.1,
+       "minValue": -273.1,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "11",
+       "unit": "celsius",
+       "value": 21.0
+      },
+      {
+       "format": "float",
+       "iid": 12,
+       "maxValue": 35,
+       "minStep": 0.1,
+       "minValue": 7,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "35",
+       "unit": "celsius",
+       "value": 21.0
+      },
+      {
+       "format": "uint8",
+       "iid": 13,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "36",
+       "valid-values": [
+        0,
+        1
+       ],
+       "value": 0
+      }
+     ],
+     "iid": 8,
+     "primary": true,
+     "type": "4A"
+    }
+   ]
+  },
+  {
+   "aid": 736157147,
+   "services": [
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 2,
+       "perms": [
+        "pw"
+       ],
+       "type": "14"
+      },
+      {
+       "format": "string",
+       "iid": 3,
+       "perms": [
+        "pr"
+       ],
+       "type": "20",
+       "value": "Home Assistant Climate"
+      },
+      {
+       "format": "string",
+       "iid": 4,
+       "perms": [
+        "pr"
+       ],
+       "type": "21",
+       "value": "Climate"
+      },
+      {
+       "format": "string",
+       "iid": 5,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "range"
+      },
+      {
+       "format": "string",
+       "iid": 6,
+       "perms": [
+        "pr"
+       ],
+       "type": "30",
+       "value": "climate.range"
+      },
+      {
+       "format": "string",
+       "iid": 7,
+       "perms": [
+        "pr"
+       ],
+       "type": "52",
+       "value": "2026.6.1"
+      }
+     ],
+     "iid": 1,
+     "primary": false,
+     "type": "3E"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "uint8",
+       "iid": 9,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "F",
+       "valid-values": [
+        0,
+        1,
+        2
+       ],
+       "value": 0
+      },
+      {
+       "format": "uint8",
+       "iid": 10,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "33",
+       "valid-values": [
+        0,
+        1,
+        2
+       ],
+       "value": 1
+      },
+      {
+       "format": "float",
+       "iid": 11,
+       "maxValue": 1000,
+       "minStep": 0.1,
+       "minValue": -273.1,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "11",
+       "unit": "celsius",
+       "value": 20.5
+      },
+      {
+       "format": "float",
+       "iid": 12,
+       "maxValue": 60.0,
+       "minStep": 0.1,
+       "minValue": 40.0,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "35",
+       "unit": "celsius",
+       "value": 40.0
+      },
+      {
+       "format": "uint8",
+       "iid": 13,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "36",
+       "valid-values": [
+        0,
+        1
+       ],
+       "value": 0
+      },
+      {
+       "format": "float",
+       "iid": 14,
+       "maxValue": 60.0,
+       "minStep": 0.1,
+       "minValue": 40.0,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "D",
+       "unit": "celsius",
+       "value": 40.0
+      },
+      {
+       "format": "float",
+       "iid": 15,
+       "maxValue": 60.0,
+       "minStep": 0.1,
+       "minValue": 40.0,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "12",
+       "unit": "celsius",
+       "value": 40.0
+      }
+     ],
+     "iid": 8,
+     "primary": true,
+     "type": "4A"
+    }
+   ]
+  },
+  {
+   "aid": 3034442296,
+   "services": [
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 2,
+       "perms": [
+        "pw"
+       ],
+       "type": "14"
+      },
+      {
+       "format": "string",
+       "iid": 3,
+       "perms": [
+        "pr"
+       ],
+       "type": "20",
+       "value": "Home Assistant Climate"
+      },
+      {
+       "format": "string",
+       "iid": 4,
+       "perms": [
+        "pr"
+       ],
+       "type": "21",
+       "value": "Climate"
+      },
+      {
+       "format": "string",
+       "iid": 5,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "swing"
+      },
+      {
+       "format": "string",
+       "iid": 6,
+       "perms": [
+        "pr"
+       ],
+       "type": "30",
+       "value": "climate.swing"
+      },
+      {
+       "format": "string",
+       "iid": 7,
+       "perms": [
+        "pr"
+       ],
+       "type": "52",
+       "value": "2026.6.1"
+      }
+     ],
+     "iid": 1,
+     "primary": false,
+     "type": "3E"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "uint8",
+       "iid": 9,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "F",
+       "valid-values": [
+        0,
+        1,
+        2
+       ],
+       "value": 0
+      },
+      {
+       "format": "uint8",
+       "iid": 10,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "33",
+       "valid-values": [
+        0,
+        1
+       ],
+       "value": 0
+      },
+      {
+       "format": "float",
+       "iid": 11,
+       "maxValue": 1000,
+       "minStep": 0.1,
+       "minValue": -273.1,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "11",
+       "unit": "celsius",
+       "value": 20.5
+      },
+      {
+       "format": "float",
+       "iid": 12,
+       "maxValue": 35.0,
+       "minStep": 0.1,
+       "minValue": 7.0,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "35",
+       "unit": "celsius",
+       "value": 21.0
+      },
+      {
+       "format": "uint8",
+       "iid": 13,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "36",
+       "valid-values": [
+        0,
+        1
+       ],
+       "value": 0
+      }
+     ],
+     "iid": 8,
+     "linked": [
+      14
+     ],
+     "primary": true,
+     "type": "4A"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "uint8",
+       "iid": 15,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "B0",
+       "valid-values": [
+        0,
+        1
+       ],
+       "value": 0
+      },
+      {
+       "description": "Swing Mode",
+       "format": "uint8",
+       "iid": 16,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "B6",
+       "valid-values": [
+        0,
+        1
+       ],
+       "value": 1
+      }
+     ],
+     "iid": 14,
+     "type": "B7"
+    }
+   ]
+  },
+  {
+   "aid": 3031596206,
+   "services": [
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 2,
+       "perms": [
+        "pw"
+       ],
+       "type": "14"
+      },
+      {
+       "format": "string",
+       "iid": 3,
+       "perms": [
+        "pr"
+       ],
+       "type": "20",
+       "value": "Home Assistant Water Heater"
+      },
+      {
+       "format": "string",
+       "iid": 4,
+       "perms": [
+        "pr"
+       ],
+       "type": "21",
+       "value": "Water Heater"
+      },
+      {
+       "format": "string",
+       "iid": 5,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "modes"
+      },
+      {
+       "format": "string",
+       "iid": 6,
+       "perms": [
+        "pr"
+       ],
+       "type": "30",
+       "value": "water_heater.modes"
+      },
+      {
+       "format": "string",
+       "iid": 7,
+       "perms": [
+        "pr"
+       ],
+       "type": "52",
+       "value": "2026.6.1"
+      }
+     ],
+     "iid": 1,
+     "type": "3E"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "uint8",
+       "iid": 9,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "F",
+       "valid-values": [
+        0,
+        1,
+        2
+       ],
+       "value": 1
+      },
+      {
+       "format": "uint8",
+       "iid": 10,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "33",
+       "valid-values": [
+        0,
+        1
+       ],
+       "value": 1
+      },
+      {
+       "format": "float",
+       "iid": 11,
+       "maxValue": 1000,
+       "minStep": 0.1,
+       "minValue": -273.1,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "11",
+       "unit": "celsius",
+       "value": 40.2
+      },
+      {
+       "format": "float",
+       "iid": 12,
+       "maxValue": 65.0,
+       "minStep": 0.1,
+       "minValue": 30.0,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "35",
+       "unit": "celsius",
+       "value": 45.0
+      },
+      {
+       "format": "uint8",
+       "iid": 13,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "36",
+       "valid-values": [
+        0,
+        1
+       ],
+       "value": 0
+      }
+     ],
+     "iid": 8,
+     "type": "4A"
+    }
+   ]
+  },
+  {
+   "aid": 2246039990,
+   "services": [
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 2,
+       "perms": [
+        "pw"
+       ],
+       "type": "14"
+      },
+      {
+       "format": "string",
+       "iid": 3,
+       "perms": [
+        "pr"
+       ],
+       "type": "20",
+       "value": "Home Assistant Water Heater"
+      },
+      {
+       "format": "string",
+       "iid": 4,
+       "perms": [
+        "pr"
+       ],
+       "type": "21",
+       "value": "Water Heater"
+      },
+      {
+       "format": "string",
+       "iid": 5,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "plain"
+      },
+      {
+       "format": "string",
+       "iid": 6,
+       "perms": [
+        "pr"
+       ],
+       "type": "30",
+       "value": "water_heater.plain"
+      },
+      {
+       "format": "string",
+       "iid": 7,
+       "perms": [
+        "pr"
+       ],
+       "type": "52",
+       "value": "2026.6.1"
+      }
+     ],
+     "iid": 1,
+     "type": "3E"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "uint8",
+       "iid": 9,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "F",
+       "valid-values": [
+        0,
+        1,
+        2
+       ],
+       "value": 1
+      },
+      {
+       "format": "uint8",
+       "iid": 10,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "33",
+       "valid-values": [
+        1
+       ],
+       "value": 1
+      },
+      {
+       "format": "float",
+       "iid": 11,
+       "maxValue": 1000,
+       "minStep": 0.1,
+       "minValue": -273.1,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "11",
+       "unit": "celsius",
+       "value": 50.0
+      },
+      {
+       "format": "float",
+       "iid": 12,
+       "maxValue": 60,
+       "minStep": 0.1,
+       "minValue": 40,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "35",
+       "unit": "celsius",
+       "value": 60
+      },
+      {
+       "format": "uint8",
+       "iid": 13,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "36",
+       "valid-values": [
+        0,
+        1
+       ],
+       "value": 0
+      }
+     ],
+     "iid": 8,
+     "type": "4A"
+    }
+   ]
+  },
+  {
+   "aid": 9701962,
+   "services": [
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 2,
+       "perms": [
+        "pw"
+       ],
+       "type": "14"
+      },
+      {
+       "format": "string",
+       "iid": 3,
+       "perms": [
+        "pr"
+       ],
+       "type": "20",
+       "value": "Home Assistant Water Heater"
+      },
+      {
+       "format": "string",
+       "iid": 4,
+       "perms": [
+        "pr"
+       ],
+       "type": "21",
+       "value": "Water Heater"
+      },
+      {
+       "format": "string",
+       "iid": 5,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "switch"
+      },
+      {
+       "format": "string",
+       "iid": 6,
+       "perms": [
+        "pr"
+       ],
+       "type": "30",
+       "value": "water_heater.switch"
+      },
+      {
+       "format": "string",
+       "iid": 7,
+       "perms": [
+        "pr"
+       ],
+       "type": "52",
+       "value": "2026.6.1"
+      }
+     ],
+     "iid": 1,
+     "type": "3E"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "uint8",
+       "iid": 9,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "F",
+       "valid-values": [
+        0,
+        1,
+        2
+       ],
+       "value": 0
+      },
+      {
+       "format": "uint8",
+       "iid": 10,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "33",
+       "valid-values": [
+        0,
+        1
+       ],
+       "value": 0
+      },
+      {
+       "format": "float",
+       "iid": 11,
+       "maxValue": 1000,
+       "minStep": 0.1,
+       "minValue": -273.1,
+       "perms": [
+        "pr",
+        "ev"
+       ],
+       "type": "11",
+       "unit": "celsius",
+       "value": 50.0
+      },
+      {
+       "format": "float",
+       "iid": 12,
+       "maxValue": 60,
+       "minStep": 0.1,
+       "minValue": 40,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "35",
+       "unit": "celsius",
+       "value": 55.0
+      },
+      {
+       "format": "uint8",
+       "iid": 13,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "36",
+       "valid-values": [
+        0,
+        1
+       ],
+       "value": 0
+      }
+     ],
+     "iid": 8,
+     "type": "4A"
+    }
+   ]
+  }
+ ],
+ "aids": {
+  "climate.auto": 3967502001,
+  "climate.dry": 2184077319,
+  "climate.fan": 3090104879,
+  "climate.full": 370071255,
+  "climate.heat": 3206754168,
+  "climate.lost": 2326456212,
+  "climate.odd": 3018235715,
+  "climate.old": 2751176907,
+  "climate.range": 736157147,
+  "climate.swing": 3034442296,
+  "water_heater.modes": 3031596206,
+  "water_heater.plain": 2246039990,
+  "water_heater.switch": 9701962
+ },
+ "device": {
+  "connections": [
+   [
+    "mac",
+    "aa:bb:cc:dd:ee:ff"
+   ]
+  ],
+  "entry_type": "service",
+  "identifiers": [
+   [
+    "homekit",
+    "bridge",
+    "homekit.bridge"
+   ]
+  ],
+  "manufacturer": "Home Assistant",
+  "model": "HomeBridge",
+  "name": "Warm:21068"
+ },
+ "entry": {
+  "data": {
+   "name": "Warm",
+   "port": 21068
+  },
+  "domain": "homekit",
+  "entry_id": "bridge",
+  "options": {
+   "entity_config": {
+    "lock.bell": {
+     "linked_doorbell_sensor": "binary_sensor.bell"
+    },
+    "lock.event": {
+     "linked_doorbell_sensor": "event.bell"
+    },
+    "lock.lonely": {
+     "linked_doorbell_sensor": "event.none"
+    },
+    "media_player.some": {
+     "feature_list": {
+      "play_pause": {},
+      "toggle_mute": {}
+     }
+    },
+    "media_player.wrong": {
+     "feature_list": {
+      "play_stop": {}
+     }
+    }
+   },
+   "filter": {
+    "exclude_domains": [],
+    "exclude_entities": [],
+    "exclude_entity_globs": [],
+    "include_domains": [
+     "climate",
+     "water_heater"
+    ],
+    "include_entities": [],
+    "include_entity_globs": []
+   },
+   "mode": "bridge"
+  },
+  "title": "Warm:21068"
+ },
+ "hash": "4eeb79baa3220c30c855afb9f1418c2f006de0bb4861bcd7424933ceb4ce1682eda9f0a4af28c026274463b362fdbc3e9f1ba2083b68f99dccf4ba8ee4b42173",
+ "iids": {
+  "1": {
+   "3E__14_": 2,
+   "3E__20_": 3,
+   "3E__21_": 4,
+   "3E__23_": 5,
+   "3E__30_": 6,
+   "3E__52_": 7,
+   "A2__37_": 9,
+   "A2___": 8
+  },
+  "2184077319": {
+   "3E__14_": 2,
+   "3E__20_": 3,
+   "3E__21_": 4,
+   "3E__23_": 5,
+   "3E__30_": 6,
+   "3E__52_": 7,
+   "4A__11_": 11,
+   "4A__33_": 10,
+   "4A__35_": 12,
+   "4A__36_": 13,
+   "4A__F_": 9,
+   "4A___": 8
+  },
+  "2246039990": {
+   "3E__14_": 2,
+   "3E__20_": 3,
+   "3E__21_": 4,
+   "3E__23_": 5,
+   "3E__30_": 6,
+   "3E__52_": 7,
+   "4A__11_": 11,
+   "4A__33_": 10,
+   "4A__35_": 12,
+   "4A__36_": 13,
+   "4A__F_": 9,
+   "4A___": 8
+  },
+  "2326456212": {
+   "3E__14_": 2,
+   "3E__20_": 3,
+   "3E__21_": 4,
+   "3E__23_": 5,
+   "3E__30_": 6,
+   "3E__52_": 7,
+   "4A__11_": 11,
+   "4A__33_": 10,
+   "4A__35_": 12,
+   "4A__36_": 13,
+   "4A__F_": 9,
+   "4A___": 8
+  },
+  "2751176907": {
+   "3E__14_": 2,
+   "3E__20_": 3,
+   "3E__21_": 4,
+   "3E__23_": 5,
+   "3E__30_": 6,
+   "3E__52_": 7,
+   "4A__11_": 11,
+   "4A__33_": 10,
+   "4A__35_": 12,
+   "4A__36_": 13,
+   "4A__F_": 9,
+   "4A___": 8
+  },
+  "3018235715": {
+   "3E__14_": 2,
+   "3E__20_": 3,
+   "3E__21_": 4,
+   "3E__23_": 5,
+   "3E__30_": 6,
+   "3E__52_": 7,
+   "4A__11_": 11,
+   "4A__33_": 10,
+   "4A__35_": 12,
+   "4A__36_": 13,
+   "4A__F_": 9,
+   "4A___": 8
+  },
+  "3031596206": {
+   "3E__14_": 2,
+   "3E__20_": 3,
+   "3E__21_": 4,
+   "3E__23_": 5,
+   "3E__30_": 6,
+   "3E__52_": 7,
+   "4A__11_": 11,
+   "4A__33_": 10,
+   "4A__35_": 12,
+   "4A__36_": 13,
+   "4A__F_": 9,
+   "4A___": 8
+  },
+  "3034442296": {
+   "3E__14_": 2,
+   "3E__20_": 3,
+   "3E__21_": 4,
+   "3E__23_": 5,
+   "3E__30_": 6,
+   "3E__52_": 7,
+   "4A__11_": 11,
+   "4A__33_": 10,
+   "4A__35_": 12,
+   "4A__36_": 13,
+   "4A__F_": 9,
+   "4A___": 8,
+   "B7__B0_": 15,
+   "B7__B6_": 16,
+   "B7___": 14
+  },
+  "3090104879": {
+   "3E__14_": 2,
+   "3E__20_": 3,
+   "3E__21_": 4,
+   "3E__23_": 5,
+   "3E__30_": 6,
+   "3E__52_": 7,
+   "4A__11_": 11,
+   "4A__33_": 10,
+   "4A__35_": 12,
+   "4A__36_": 13,
+   "4A__F_": 9,
+   "4A___": 8,
+   "B7__B0_": 15,
+   "B7__BF_": 16,
+   "B7___": 14
+  },
+  "3206754168": {
+   "3E__14_": 2,
+   "3E__20_": 3,
+   "3E__21_": 4,
+   "3E__23_": 5,
+   "3E__30_": 6,
+   "3E__52_": 7,
+   "4A__11_": 11,
+   "4A__33_": 10,
+   "4A__35_": 12,
+   "4A__36_": 13,
+   "4A__F_": 9,
+   "4A___": 8
+  },
+  "370071255": {
+   "3E__14_": 2,
+   "3E__20_": 3,
+   "3E__21_": 4,
+   "3E__23_": 5,
+   "3E__30_": 6,
+   "3E__52_": 7,
+   "4A__10_": 16,
+   "4A__11_": 11,
+   "4A__12_": 15,
+   "4A__33_": 10,
+   "4A__34_": 17,
+   "4A__35_": 12,
+   "4A__36_": 13,
+   "4A__D_": 14,
+   "4A__F_": 9,
+   "4A___": 8,
+   "B7__29_": 20,
+   "B7__AF_": 23,
+   "B7__B0_": 19,
+   "B7__B6_": 22,
+   "B7__BF_": 21,
+   "B7___": 18
+  },
+  "3967502001": {
+   "3E__14_": 2,
+   "3E__20_": 3,
+   "3E__21_": 4,
+   "3E__23_": 5,
+   "3E__30_": 6,
+   "3E__52_": 7,
+   "4A__11_": 11,
+   "4A__33_": 10,
+   "4A__35_": 12,
+   "4A__36_": 13,
+   "4A__F_": 9,
+   "4A___": 8
+  },
+  "736157147": {
+   "3E__14_": 2,
+   "3E__20_": 3,
+   "3E__21_": 4,
+   "3E__23_": 5,
+   "3E__30_": 6,
+   "3E__52_": 7,
+   "4A__11_": 11,
+   "4A__12_": 15,
+   "4A__33_": 10,
+   "4A__35_": 12,
+   "4A__36_": 13,
+   "4A__D_": 14,
+   "4A__F_": 9,
+   "4A___": 8
+  },
+  "9701962": {
+   "3E__14_": 2,
+   "3E__20_": 3,
+   "3E__21_": 4,
+   "3E__23_": 5,
+   "3E__30_": 6,
+   "3E__52_": 7,
+   "4A__11_": 11,
+   "4A__33_": 10,
+   "4A__35_": 12,
+   "4A__36_": 13,
+   "4A__F_": 9,
+   "4A___": 8
+  }
+ },
+ "registries": {
+  "devices": {
+   "deleted_devices": [],
+   "devices": [
+    {
+     "area_id": null,
+     "config_entries": [
+      "hue-entry"
+     ],
+     "config_entries_subentries": {
+      "hue-entry": [
+       null
+      ]
+     },
+     "configuration_url": null,
+     "connections": [],
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "disabled_by": null,
+     "entry_type": null,
+     "hw_version": "7",
+     "id": "id-0",
+     "identifiers": [
+      [
+       "hue",
+       "watch"
+      ]
+     ],
+     "labels": [],
+     "manufacturer": "Acme Acme Acme Acme Acme Acme Acme Acme Acme Acme Acme Acme Acme Acme Acme Acme Acme Acme Acme Acme ",
+     "model": "W_1",
+     "model_id": null,
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": "watch",
+     "name_by_user": null,
+     "primary_config_entry": "hue-entry",
+     "serial_number": null,
+     "sw_version": "v1.2.3-beta 4",
+     "via_device_id": null
+    },
+    {
+     "area_id": null,
+     "config_entries": [
+      "hue-entry"
+     ],
+     "config_entries_subentries": {
+      "hue-entry": [
+       null
+      ]
+     },
+     "configuration_url": null,
+     "connections": [],
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "disabled_by": null,
+     "entry_type": null,
+     "hw_version": null,
+     "id": "id-1",
+     "identifiers": [
+      [
+       "hue",
+       "lamp"
+      ]
+     ],
+     "labels": [],
+     "manufacturer": null,
+     "model": "Bulb",
+     "model_id": null,
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": "lamp",
+     "name_by_user": null,
+     "primary_config_entry": "hue-entry",
+     "serial_number": null,
+     "sw_version": "garbage",
+     "via_device_id": null
+    },
+    {
+     "area_id": null,
+     "config_entries": [
+      "hue-entry"
+     ],
+     "config_entries_subentries": {
+      "hue-entry": [
+       null
+      ]
+     },
+     "configuration_url": null,
+     "connections": [],
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "disabled_by": null,
+     "entry_type": null,
+     "hw_version": null,
+     "id": "id-2",
+     "identifiers": [
+      [
+       "hue",
+       "air"
+      ]
+     ],
+     "labels": [],
+     "manufacturer": null,
+     "model": null,
+     "model_id": null,
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": "air",
+     "name_by_user": null,
+     "primary_config_entry": "hue-entry",
+     "serial_number": null,
+     "sw_version": null,
+     "via_device_id": null
+    },
+    {
+     "area_id": null,
+     "config_entries": [
+      "hue-entry"
+     ],
+     "config_entries_subentries": {
+      "hue-entry": [
+       null
+      ]
+     },
+     "configuration_url": null,
+     "connections": [],
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "disabled_by": null,
+     "entry_type": null,
+     "hw_version": null,
+     "id": "id-3",
+     "identifiers": [
+      [
+       "hue",
+       "door"
+      ]
+     ],
+     "labels": [],
+     "manufacturer": null,
+     "model": null,
+     "model_id": null,
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": "door",
+     "name_by_user": null,
+     "primary_config_entry": "hue-entry",
+     "serial_number": null,
+     "sw_version": null,
+     "via_device_id": null
+    }
+   ]
+  },
+  "entities": {
+   "deleted_entities": [],
+   "entities": [
+    {
+     "aliases": [],
+     "aliases_v2": [
+      null
+     ],
+     "area_id": null,
+     "capabilities": null,
+     "categories": {},
+     "config_entry_id": "hue-entry",
+     "config_subentry_id": null,
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "device_class": null,
+     "device_id": "id-0",
+     "disabled_by": null,
+     "entity_category": null,
+     "entity_id": "sensor.watch",
+     "has_entity_name": false,
+     "hidden_by": null,
+     "icon": null,
+     "id": "id-4",
+     "labels": [],
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": null,
+     "object_id_base": null,
+     "options": {},
+     "original_device_class": "temperature",
+     "original_icon": null,
+     "original_name": null,
+     "platform": "hue",
+     "previous_unique_id": null,
+     "suggested_object_id": "watch",
+     "supported_features": 0,
+     "translation_key": null,
+     "unique_id": "w-t",
+     "unit_of_measurement": null
+    },
+    {
+     "aliases": [],
+     "aliases_v2": [
+      null
+     ],
+     "area_id": null,
+     "capabilities": null,
+     "categories": {},
+     "config_entry_id": "hue-entry",
+     "config_subentry_id": null,
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "device_class": null,
+     "device_id": "id-0",
+     "disabled_by": null,
+     "entity_category": null,
+     "entity_id": "sensor.watch_battery",
+     "has_entity_name": false,
+     "hidden_by": null,
+     "icon": null,
+     "id": "id-5",
+     "labels": [],
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": null,
+     "object_id_base": null,
+     "options": {},
+     "original_device_class": "battery",
+     "original_icon": null,
+     "original_name": null,
+     "platform": "hue",
+     "previous_unique_id": null,
+     "suggested_object_id": "watch_battery",
+     "supported_features": 0,
+     "translation_key": null,
+     "unique_id": "w-b",
+     "unit_of_measurement": null
+    },
+    {
+     "aliases": [],
+     "aliases_v2": [
+      null
+     ],
+     "area_id": null,
+     "capabilities": null,
+     "categories": {},
+     "config_entry_id": "hue-entry",
+     "config_subentry_id": null,
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "device_class": null,
+     "device_id": "id-0",
+     "disabled_by": null,
+     "entity_category": null,
+     "entity_id": "binary_sensor.watch_charging",
+     "has_entity_name": false,
+     "hidden_by": null,
+     "icon": null,
+     "id": "id-6",
+     "labels": [],
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": null,
+     "object_id_base": null,
+     "options": {},
+     "original_device_class": "battery_charging",
+     "original_icon": null,
+     "original_name": null,
+     "platform": "hue",
+     "previous_unique_id": null,
+     "suggested_object_id": "watch_charging",
+     "supported_features": 0,
+     "translation_key": null,
+     "unique_id": "w-c",
+     "unit_of_measurement": null
+    },
+    {
+     "aliases": [],
+     "aliases_v2": [
+      null
+     ],
+     "area_id": null,
+     "capabilities": null,
+     "categories": {},
+     "config_entry_id": "hue-entry",
+     "config_subentry_id": null,
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "device_class": null,
+     "device_id": "id-1",
+     "disabled_by": null,
+     "entity_category": null,
+     "entity_id": "light.color",
+     "has_entity_name": false,
+     "hidden_by": null,
+     "icon": null,
+     "id": "id-7",
+     "labels": [],
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": null,
+     "object_id_base": null,
+     "options": {},
+     "original_device_class": null,
+     "original_icon": null,
+     "original_name": null,
+     "platform": "hue",
+     "previous_unique_id": null,
+     "suggested_object_id": "color",
+     "supported_features": 0,
+     "translation_key": null,
+     "unique_id": "l-1",
+     "unit_of_measurement": null
+    },
+    {
+     "aliases": [],
+     "aliases_v2": [
+      null
+     ],
+     "area_id": null,
+     "capabilities": null,
+     "categories": {},
+     "config_entry_id": "hue-entry",
+     "config_subentry_id": null,
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "device_class": null,
+     "device_id": null,
+     "disabled_by": null,
+     "entity_category": null,
+     "entity_id": "light.tunable",
+     "has_entity_name": false,
+     "hidden_by": null,
+     "icon": null,
+     "id": "id-8",
+     "labels": [],
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": null,
+     "object_id_base": null,
+     "options": {},
+     "original_device_class": null,
+     "original_icon": null,
+     "original_name": null,
+     "platform": "tuya",
+     "previous_unique_id": null,
+     "suggested_object_id": "tunable",
+     "supported_features": 0,
+     "translation_key": null,
+     "unique_id": "l-2",
+     "unit_of_measurement": null
+    },
+    {
+     "aliases": [],
+     "aliases_v2": [
+      null
+     ],
+     "area_id": null,
+     "capabilities": null,
+     "categories": {},
+     "config_entry_id": "hue-entry",
+     "config_subentry_id": null,
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "device_class": null,
+     "device_id": null,
+     "disabled_by": null,
+     "entity_category": null,
+     "entity_id": "switch.plain",
+     "has_entity_name": false,
+     "hidden_by": null,
+     "icon": null,
+     "id": "id-9",
+     "labels": [],
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": null,
+     "object_id_base": null,
+     "options": {},
+     "original_device_class": null,
+     "original_icon": null,
+     "original_name": null,
+     "platform": "not_an_integration",
+     "previous_unique_id": null,
+     "suggested_object_id": "plain",
+     "supported_features": 0,
+     "translation_key": null,
+     "unique_id": "s-1",
+     "unit_of_measurement": null
+    },
+    {
+     "aliases": [],
+     "aliases_v2": [
+      null
+     ],
+     "area_id": null,
+     "capabilities": null,
+     "categories": {},
+     "config_entry_id": "hue-entry",
+     "config_subentry_id": null,
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "device_class": null,
+     "device_id": "id-2",
+     "disabled_by": null,
+     "entity_category": null,
+     "entity_id": "fan.linked",
+     "has_entity_name": false,
+     "hidden_by": null,
+     "icon": null,
+     "id": "id-10",
+     "labels": [],
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": null,
+     "object_id_base": null,
+     "options": {},
+     "original_device_class": null,
+     "original_icon": null,
+     "original_name": null,
+     "platform": "hue",
+     "previous_unique_id": null,
+     "suggested_object_id": "linked",
+     "supported_features": 0,
+     "translation_key": null,
+     "unique_id": "f",
+     "unit_of_measurement": null
+    },
+    {
+     "aliases": [],
+     "aliases_v2": [
+      null
+     ],
+     "area_id": null,
+     "capabilities": null,
+     "categories": {},
+     "config_entry_id": "hue-entry",
+     "config_subentry_id": null,
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "device_class": null,
+     "device_id": "id-2",
+     "disabled_by": null,
+     "entity_category": null,
+     "entity_id": "sensor.fan_humidity",
+     "has_entity_name": false,
+     "hidden_by": null,
+     "icon": null,
+     "id": "id-11",
+     "labels": [],
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": null,
+     "object_id_base": null,
+     "options": {},
+     "original_device_class": "humidity",
+     "original_icon": null,
+     "original_name": null,
+     "platform": "hue",
+     "previous_unique_id": null,
+     "suggested_object_id": "fan_humidity",
+     "supported_features": 0,
+     "translation_key": null,
+     "unique_id": "f-h",
+     "unit_of_measurement": null
+    },
+    {
+     "aliases": [],
+     "aliases_v2": [
+      null
+     ],
+     "area_id": null,
+     "capabilities": null,
+     "categories": {},
+     "config_entry_id": "hue-entry",
+     "config_subentry_id": null,
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "device_class": null,
+     "device_id": "id-2",
+     "disabled_by": null,
+     "entity_category": null,
+     "entity_id": "sensor.fan_pm25",
+     "has_entity_name": false,
+     "hidden_by": null,
+     "icon": null,
+     "id": "id-12",
+     "labels": [],
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": null,
+     "object_id_base": null,
+     "options": {},
+     "original_device_class": "pm25",
+     "original_icon": null,
+     "original_name": null,
+     "platform": "hue",
+     "previous_unique_id": null,
+     "suggested_object_id": "fan_pm25",
+     "supported_features": 0,
+     "translation_key": null,
+     "unique_id": "f-p",
+     "unit_of_measurement": null
+    },
+    {
+     "aliases": [],
+     "aliases_v2": [
+      null
+     ],
+     "area_id": null,
+     "capabilities": null,
+     "categories": {},
+     "config_entry_id": "hue-entry",
+     "config_subentry_id": null,
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "device_class": null,
+     "device_id": "id-2",
+     "disabled_by": null,
+     "entity_category": null,
+     "entity_id": "sensor.fan_temperature",
+     "has_entity_name": false,
+     "hidden_by": null,
+     "icon": null,
+     "id": "id-13",
+     "labels": [],
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": null,
+     "object_id_base": null,
+     "options": {},
+     "original_device_class": "temperature",
+     "original_icon": null,
+     "original_name": null,
+     "platform": "hue",
+     "previous_unique_id": null,
+     "suggested_object_id": "fan_temperature",
+     "supported_features": 0,
+     "translation_key": null,
+     "unique_id": "f-t",
+     "unit_of_measurement": null
+    },
+    {
+     "aliases": [],
+     "aliases_v2": [
+      null
+     ],
+     "area_id": null,
+     "capabilities": null,
+     "categories": {},
+     "config_entry_id": "hue-entry",
+     "config_subentry_id": null,
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "device_class": null,
+     "device_id": "id-3",
+     "disabled_by": null,
+     "entity_category": null,
+     "entity_id": "lock.door",
+     "has_entity_name": false,
+     "hidden_by": null,
+     "icon": null,
+     "id": "id-14",
+     "labels": [],
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": null,
+     "object_id_base": null,
+     "options": {},
+     "original_device_class": null,
+     "original_icon": null,
+     "original_name": null,
+     "platform": "hue",
+     "previous_unique_id": null,
+     "suggested_object_id": "door",
+     "supported_features": 0,
+     "translation_key": null,
+     "unique_id": "d-l",
+     "unit_of_measurement": null
+    },
+    {
+     "aliases": [],
+     "aliases_v2": [
+      null
+     ],
+     "area_id": null,
+     "capabilities": null,
+     "categories": {},
+     "config_entry_id": "hue-entry",
+     "config_subentry_id": null,
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "device_class": null,
+     "device_id": "id-3",
+     "disabled_by": null,
+     "entity_category": null,
+     "entity_id": "event.door",
+     "has_entity_name": false,
+     "hidden_by": null,
+     "icon": null,
+     "id": "id-15",
+     "labels": [],
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": null,
+     "object_id_base": null,
+     "options": {},
+     "original_device_class": "doorbell",
+     "original_icon": null,
+     "original_name": null,
+     "platform": "hue",
+     "previous_unique_id": null,
+     "suggested_object_id": "door",
+     "supported_features": 0,
+     "translation_key": null,
+     "unique_id": "d-e",
+     "unit_of_measurement": null
+    },
+    {
+     "aliases": [],
+     "aliases_v2": [
+      null
+     ],
+     "area_id": null,
+     "capabilities": null,
+     "categories": {},
+     "config_entry_id": "hue-entry",
+     "config_subentry_id": null,
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "device_class": null,
+     "device_id": null,
+     "disabled_by": null,
+     "entity_category": "diagnostic",
+     "entity_id": "sensor.diagnostic",
+     "has_entity_name": false,
+     "hidden_by": null,
+     "icon": null,
+     "id": "id-16",
+     "labels": [],
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": null,
+     "object_id_base": null,
+     "options": {},
+     "original_device_class": null,
+     "original_icon": null,
+     "original_name": null,
+     "platform": "hue",
+     "previous_unique_id": null,
+     "suggested_object_id": "diagnostic",
+     "supported_features": 0,
+     "translation_key": null,
+     "unique_id": "d",
+     "unit_of_measurement": null
+    },
+    {
+     "aliases": [],
+     "aliases_v2": [
+      null
+     ],
+     "area_id": null,
+     "capabilities": null,
+     "categories": {},
+     "config_entry_id": "hue-entry",
+     "config_subentry_id": null,
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "device_class": null,
+     "device_id": null,
+     "disabled_by": null,
+     "entity_category": null,
+     "entity_id": "sensor.hidden",
+     "has_entity_name": false,
+     "hidden_by": "user",
+     "icon": null,
+     "id": "id-17",
+     "labels": [],
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": null,
+     "object_id_base": null,
+     "options": {},
+     "original_device_class": null,
+     "original_icon": null,
+     "original_name": null,
+     "platform": "hue",
+     "previous_unique_id": null,
+     "suggested_object_id": "hidden",
+     "supported_features": 0,
+     "translation_key": null,
+     "unique_id": "h",
+     "unit_of_measurement": null
+    },
+    {
+     "aliases": [],
+     "aliases_v2": [
+      null
+     ],
+     "area_id": null,
+     "capabilities": null,
+     "categories": {},
+     "config_entry_id": "hue-entry",
+     "config_subentry_id": null,
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "device_class": null,
+     "device_id": null,
+     "disabled_by": null,
+     "entity_category": "diagnostic",
+     "entity_id": "sensor.named",
+     "has_entity_name": false,
+     "hidden_by": null,
+     "icon": null,
+     "id": "id-18",
+     "labels": [],
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": null,
+     "object_id_base": null,
+     "options": {},
+     "original_device_class": null,
+     "original_icon": null,
+     "original_name": null,
+     "platform": "hue",
+     "previous_unique_id": null,
+     "suggested_object_id": "named",
+     "supported_features": 0,
+     "translation_key": null,
+     "unique_id": "n",
+     "unit_of_measurement": null
+    }
+   ]
+  }
+ },
+ "states": [
+  [
+   "binary_sensor.bell",
+   "on",
+   {}
+  ],
+  [
+   "climate.auto",
+   "auto",
+   {
+    "current_temperature": 20.5,
+    "hvac_modes": [
+     "auto",
+     "off"
+    ],
+    "max_temp": 35,
+    "min_temp": 7,
+    "supported_features": 1,
+    "target_temp_high": null,
+    "target_temp_low": null,
+    "temperature": 21
+   }
+  ],
+  [
+   "climate.dry",
+   "dry",
+   {
+    "current_temperature": 20.5,
+    "hvac_modes": [
+     "dry",
+     "fan_only",
+     "off"
+    ],
+    "max_temp": 35,
+    "min_temp": 7,
+    "supported_features": 1,
+    "target_temp_high": null,
+    "target_temp_low": null,
+    "temperature": 22
+   }
+  ],
+  [
+   "climate.fan",
+   "cool",
+   {
+    "current_temperature": 20.5,
+    "fan_mode": "on",
+    "fan_modes": [
+     "on",
+     "auto"
+    ],
+    "hvac_modes": [
+     "cool",
+     "off"
+    ],
+    "max_temp": 35,
+    "min_temp": 7,
+    "supported_features": 9,
+    "target_temp_high": null,
+    "target_temp_low": null,
+    "temperature": 30
+   }
+  ],
+  [
+   "climate.full",
+   "heat_cool",
+   {
+    "current_humidity": 44,
+    "current_temperature": 20.5,
+    "fan_mode": "medium",
+    "fan_modes": [
+     "Auto",
+     "Low",
+     "medium",
+     "HIGH",
+     "off"
+    ],
+    "humidity": 40,
+    "hvac_action": "heating",
+    "hvac_modes": [
+     "off",
+     "heat",
+     "cool",
+     "heat_cool",
+     "auto",
+     "dry"
+    ],
+    "max_humidity": 70,
+    "max_temp": 35,
+    "min_humidity": 20,
+    "min_temp": 7,
+    "supported_features": 47,
+    "swing_mode": "off",
+    "swing_modes": [
+     "vertical",
+     "horizontal",
+     "off"
+    ],
+    "target_temp_high": 25,
+    "target_temp_low": 18,
+    "temperature": null
+   }
+  ],
+  [
+   "climate.heat",
+   "heat",
+   {
+    "current_temperature": 20.5,
+    "hvac_modes": [
+     "heat",
+     "off"
+    ],
+    "max_temp": 30,
+    "min_temp": 5.3,
+    "supported_features": 1,
+    "target_temp_high": null,
+    "target_temp_low": null,
+    "temperature": 21
+   }
+  ],
+  [
+   "climate.lost",
+   "unavailable",
+   {
+    "current_temperature": 20.5,
+    "hvac_modes": [
+     "heat",
+     "off"
+    ],
+    "max_temp": 35,
+    "min_temp": 7,
+    "supported_features": 1,
+    "target_temp_high": null,
+    "target_temp_low": null,
+    "temperature": null
+   }
+  ],
+  [
+   "climate.odd",
+   "warming",
+   {
+    "hvac_modes": [
+     "warming"
+    ],
+    "supported_features": 1
+   }
+  ],
+  [
+   "climate.old",
+   "off",
+   {
+    "min_temp": 0,
+    "supported_features": 1,
+    "temperature": 0
+   }
+  ],
+  [
+   "climate.range",
+   "heat",
+   {
+    "current_temperature": 20.5,
+    "hvac_modes": [
+     "heat",
+     "cool",
+     "off"
+    ],
+    "max_temp": 40,
+    "min_temp": 60,
+    "supported_features": 2,
+    "target_temp_high": 26,
+    "target_temp_low": 18,
+    "temperature": null
+   }
+  ],
+  [
+   "climate.swing",
+   "off",
+   {
+    "current_temperature": 20.5,
+    "hvac_modes": [
+     "off",
+     "heat"
+    ],
+    "max_temp": 35,
+    "min_temp": 7,
+    "supported_features": 33,
+    "swing_mode": "on",
+    "swing_modes": [
+     "on",
+     "off"
+    ],
+    "target_temp_high": null,
+    "target_temp_low": null,
+    "temperature": null
+   }
+  ],
+  [
+   "event.bell",
+   "2026-06-15T11:00:00.000+00:00",
+   {
+    "device_class": "doorbell"
+   }
+  ],
+  [
+   "event.door",
+   "unknown",
+   {
+    "device_class": "doorbell"
+   }
+  ],
+  [
+   "lock.bell",
+   "locked",
+   {}
+  ],
+  [
+   "lock.door",
+   "locked",
+   {}
+  ],
+  [
+   "lock.event",
+   "unlocked",
+   {}
+  ],
+  [
+   "lock.lonely",
+   "locked",
+   {}
+  ],
+  [
+   "media_player.all",
+   "playing",
+   {
+    "device_class": "speaker",
+    "is_volume_muted": true,
+    "supported_features": 23949
+   }
+  ],
+  [
+   "media_player.none",
+   "idle",
+   {
+    "supported_features": 2
+   }
+  ],
+  [
+   "media_player.power",
+   "standby",
+   {
+    "supported_features": 128
+   }
+  ],
+  [
+   "media_player.receiver",
+   "on",
+   {
+    "device_class": "receiver",
+    "source": "Many 95",
+    "source_list": [
+     "Many 0",
+     "Many 1",
+     "Many 2",
+     "Many 3",
+     "Many 4",
+     "Many 5",
+     "Many 6",
+     "Many 7",
+     "Many 8",
+     "Many 9",
+     "Many 10",
+     "Many 11",
+     "Many 12",
+     "Many 13",
+     "Many 14",
+     "Many 15",
+     "Many 16",
+     "Many 17",
+     "Many 18",
+     "Many 19",
+     "Many 20",
+     "Many 21",
+     "Many 22",
+     "Many 23",
+     "Many 24",
+     "Many 25",
+     "Many 26",
+     "Many 27",
+     "Many 28",
+     "Many 29",
+     "Many 30",
+     "Many 31",
+     "Many 32",
+     "Many 33",
+     "Many 34",
+     "Many 35",
+     "Many 36",
+     "Many 37",
+     "Many 38",
+     "Many 39",
+     "Many 40",
+     "Many 41",
+     "Many 42",
+     "Many 43",
+     "Many 44",
+     "Many 45",
+     "Many 46",
+     "Many 47",
+     "Many 48",
+     "Many 49",
+     "Many 50",
+     "Many 51",
+     "Many 52",
+     "Many 53",
+     "Many 54",
+     "Many 55",
+     "Many 56",
+     "Many 57",
+     "Many 58",
+     "Many 59",
+     "Many 60",
+     "Many 61",
+     "Many 62",
+     "Many 63",
+     "Many 64",
+     "Many 65",
+     "Many 66",
+     "Many 67",
+     "Many 68",
+     "Many 69",
+     "Many 70",
+     "Many 71",
+     "Many 72",
+     "Many 73",
+     "Many 74",
+     "Many 75",
+     "Many 76",
+     "Many 77",
+     "Many 78",
+     "Many 79",
+     "Many 80",
+     "Many 81",
+     "Many 82",
+     "Many 83",
+     "Many 84",
+     "Many 85",
+     "Many 86",
+     "Many 87",
+     "Many 88",
+     "Many 89",
+     "Many 90",
+     "Many 91",
+     "Many 92",
+     "Many 93",
+     "Many 94",
+     "Many 95",
+     "Many 96"
+    ],
+    "supported_features": 3072
+   }
+  ],
+  [
+   "media_player.some",
+   "idle",
+   {
+    "supported_features": 19853
+   }
+  ],
+  [
+   "media_player.tv",
+   "on",
+   {
+    "device_class": "tv",
+    "is_volume_muted": false,
+    "source": "TV/Tuner",
+    "source_list": [
+     "HDMI 1",
+     "TV/Tuner",
+     "Net_flix!",
+     "HDMI 1"
+    ],
+    "supported_features": 19853
+   }
+  ],
+  [
+   "media_player.tv_plain",
+   "off",
+   {
+    "device_class": "tv",
+    "supported_features": 128
+   }
+  ],
+  [
+   "media_player.wrong",
+   "idle",
+   {
+    "supported_features": 128
+   }
+  ],
+  [
+   "remote.hub",
+   "on",
+   {
+    "activity_list": [
+     "Listen",
+     "Watch: TV"
+    ],
+    "current_activity": "Watch: TV",
+    "supported_features": 4
+   }
+  ],
+  [
+   "water_heater.modes",
+   "eco",
+   {
+    "current_temperature": 40.2,
+    "max_temp": 65,
+    "min_temp": 30,
+    "operation_list": [
+     "off",
+     "eco"
+    ],
+    "operation_mode": "eco",
+    "supported_features": 3,
+    "temperature": 45
+   }
+  ],
+  [
+   "water_heater.plain",
+   "off",
+   {
+    "current_temperature": null,
+    "supported_features": 1,
+    "temperature": 62
+   }
+  ],
+  [
+   "water_heater.switch",
+   "off",
+   {
+    "supported_features": 9,
+    "temperature": 55
+   }
+  ]
+ ],
+ "steps": [
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     0,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_hvac_mode",
+      "value": "TargetHeatingCoolingState to 0"
+     }
+    ],
+    [
+     "call_service",
+     0,
+     {
+      "domain": "climate",
+      "service": "set_hvac_mode",
+      "service_data": {
+       "entity_id": "climate.full",
+       "hvac_mode": "off"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     370071255,
+     10,
+     0,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 10,
+      "value": 0
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     1,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_hvac_mode",
+      "value": "TargetHeatingCoolingState to 1"
+     }
+    ],
+    [
+     "call_service",
+     1,
+     {
+      "domain": "climate",
+      "service": "set_hvac_mode",
+      "service_data": {
+       "entity_id": "climate.full",
+       "hvac_mode": "heat"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     370071255,
+     10,
+     1,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 10,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     2,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_hvac_mode",
+      "value": "TargetHeatingCoolingState to 2"
+     }
+    ],
+    [
+     "call_service",
+     2,
+     {
+      "domain": "climate",
+      "service": "set_hvac_mode",
+      "service_data": {
+       "entity_id": "climate.full",
+       "hvac_mode": "cool"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     370071255,
+     10,
+     2,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 10,
+      "value": 2
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     370071255,
+     10,
+     3,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 10,
+      "value": 3
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     3,
+     {
+      "display_name": "heat",
+      "entity_id": "climate.heat",
+      "service": "set_hvac_mode",
+      "value": "TargetHeatingCoolingState to 0"
+     }
+    ],
+    [
+     "call_service",
+     3,
+     {
+      "domain": "climate",
+      "service": "set_hvac_mode",
+      "service_data": {
+       "entity_id": "climate.heat",
+       "hvac_mode": "off"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     3206754168,
+     10,
+     0,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 3206754168,
+      "iid": 10,
+      "value": 0
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     3206754168,
+     10,
+     1,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 3206754168,
+      "iid": 10,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     4,
+     {
+      "display_name": "heat",
+      "entity_id": "climate.heat",
+      "service": "set_hvac_mode",
+      "value": "TargetHeatingCoolingState to 2"
+     }
+    ],
+    [
+     "call_service",
+     4,
+     {
+      "domain": "climate",
+      "service": "set_hvac_mode",
+      "service_data": {
+       "entity_id": "climate.heat",
+       "hvac_mode": "heat"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     3206754168,
+     10,
+     2,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 3206754168,
+      "iid": 10,
+      "value": 2
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     5,
+     {
+      "display_name": "heat",
+      "entity_id": "climate.heat",
+      "service": "set_hvac_mode",
+      "value": "TargetHeatingCoolingState to 3"
+     }
+    ],
+    [
+     "call_service",
+     5,
+     {
+      "domain": "climate",
+      "service": "set_hvac_mode",
+      "service_data": {
+       "entity_id": "climate.heat",
+       "hvac_mode": "heat"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     3206754168,
+     10,
+     3,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 3206754168,
+      "iid": 10,
+      "value": 3
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     6,
+     {
+      "display_name": "dry",
+      "entity_id": "climate.dry",
+      "service": "set_hvac_mode",
+      "value": "TargetHeatingCoolingState to 0"
+     }
+    ],
+    [
+     "call_service",
+     6,
+     {
+      "domain": "climate",
+      "service": "set_hvac_mode",
+      "service_data": {
+       "entity_id": "climate.dry",
+       "hvac_mode": "off"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     2184077319,
+     10,
+     0,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 2184077319,
+      "iid": 10,
+      "value": 0
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     7,
+     {
+      "display_name": "dry",
+      "entity_id": "climate.dry",
+      "service": "set_hvac_mode",
+      "value": "TargetHeatingCoolingState to 1"
+     }
+    ],
+    [
+     "call_service",
+     7,
+     {
+      "domain": "climate",
+      "service": "set_hvac_mode",
+      "service_data": {
+       "entity_id": "climate.dry",
+       "hvac_mode": "fan_only"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     2184077319,
+     10,
+     1,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 2184077319,
+      "iid": 10,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 2184077319,
+      "iid": 10,
+      "value": 2
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     8,
+     {
+      "display_name": "dry",
+      "entity_id": "climate.dry",
+      "service": "set_hvac_mode",
+      "value": "TargetHeatingCoolingState to 3"
+     }
+    ],
+    [
+     "call_service",
+     8,
+     {
+      "domain": "climate",
+      "service": "set_hvac_mode",
+      "service_data": {
+       "entity_id": "climate.dry",
+       "hvac_mode": "fan_only"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     2184077319,
+     10,
+     3,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 2184077319,
+      "iid": 10,
+      "value": 3
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     9,
+     {
+      "display_name": "auto",
+      "entity_id": "climate.auto",
+      "service": "set_hvac_mode",
+      "value": "TargetHeatingCoolingState to 0"
+     }
+    ],
+    [
+     "call_service",
+     9,
+     {
+      "domain": "climate",
+      "service": "set_hvac_mode",
+      "service_data": {
+       "entity_id": "climate.auto",
+       "hvac_mode": "off"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     3967502001,
+     10,
+     0,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 3967502001,
+      "iid": 10,
+      "value": 0
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     10,
+     {
+      "display_name": "auto",
+      "entity_id": "climate.auto",
+      "service": "set_hvac_mode",
+      "value": "TargetHeatingCoolingState to 1"
+     }
+    ],
+    [
+     "call_service",
+     10,
+     {
+      "domain": "climate",
+      "service": "set_hvac_mode",
+      "service_data": {
+       "entity_id": "climate.auto",
+       "hvac_mode": "auto"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     3967502001,
+     10,
+     1,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 3967502001,
+      "iid": 10,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     11,
+     {
+      "display_name": "auto",
+      "entity_id": "climate.auto",
+      "service": "set_hvac_mode",
+      "value": "TargetHeatingCoolingState to 2"
+     }
+    ],
+    [
+     "call_service",
+     11,
+     {
+      "domain": "climate",
+      "service": "set_hvac_mode",
+      "service_data": {
+       "entity_id": "climate.auto",
+       "hvac_mode": "auto"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     3967502001,
+     10,
+     2,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 3967502001,
+      "iid": 10,
+      "value": 2
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 3967502001,
+      "iid": 10,
+      "value": 3
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     12,
+     {
+      "display_name": "range",
+      "entity_id": "climate.range",
+      "service": "set_hvac_mode",
+      "value": "TargetHeatingCoolingState to 0"
+     }
+    ],
+    [
+     "call_service",
+     12,
+     {
+      "domain": "climate",
+      "service": "set_hvac_mode",
+      "service_data": {
+       "entity_id": "climate.range",
+       "hvac_mode": "off"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     736157147,
+     10,
+     0,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 736157147,
+      "iid": 10,
+      "value": 0
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     736157147,
+     10,
+     1,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 736157147,
+      "iid": 10,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     13,
+     {
+      "display_name": "range",
+      "entity_id": "climate.range",
+      "service": "set_hvac_mode",
+      "value": "TargetHeatingCoolingState to 2"
+     }
+    ],
+    [
+     "call_service",
+     13,
+     {
+      "domain": "climate",
+      "service": "set_hvac_mode",
+      "service_data": {
+       "entity_id": "climate.range",
+       "hvac_mode": "cool"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     736157147,
+     10,
+     2,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 736157147,
+      "iid": 10,
+      "value": 2
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     14,
+     {
+      "display_name": "range",
+      "entity_id": "climate.range",
+      "service": "set_hvac_mode",
+      "value": "TargetHeatingCoolingState to 3"
+     }
+    ],
+    [
+     "call_service",
+     14,
+     {
+      "domain": "climate",
+      "service": "set_hvac_mode",
+      "service_data": {
+       "entity_id": "climate.range",
+       "hvac_mode": "heat"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     736157147,
+     10,
+     3,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 736157147,
+      "iid": 10,
+      "value": 3
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 2751176907,
+      "iid": 10,
+      "value": 0
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     15,
+     {
+      "display_name": "old",
+      "entity_id": "climate.old",
+      "service": "set_hvac_mode",
+      "value": "TargetHeatingCoolingState to 1"
+     }
+    ],
+    [
+     "call_service",
+     15,
+     {
+      "domain": "climate",
+      "service": "set_hvac_mode",
+      "service_data": {
+       "entity_id": "climate.old",
+       "hvac_mode": "heat"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     2751176907,
+     10,
+     1,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 2751176907,
+      "iid": 10,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     16,
+     {
+      "display_name": "old",
+      "entity_id": "climate.old",
+      "service": "set_hvac_mode",
+      "value": "TargetHeatingCoolingState to 2"
+     }
+    ],
+    [
+     "call_service",
+     16,
+     {
+      "domain": "climate",
+      "service": "set_hvac_mode",
+      "service_data": {
+       "entity_id": "climate.old",
+       "hvac_mode": "cool"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     2751176907,
+     10,
+     2,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 2751176907,
+      "iid": 10,
+      "value": 2
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     17,
+     {
+      "display_name": "old",
+      "entity_id": "climate.old",
+      "service": "set_hvac_mode",
+      "value": "TargetHeatingCoolingState to 3"
+     }
+    ],
+    [
+     "call_service",
+     17,
+     {
+      "domain": "climate",
+      "service": "set_hvac_mode",
+      "service_data": {
+       "entity_id": "climate.old",
+       "hvac_mode": "heat_cool"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     2751176907,
+     10,
+     3,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 2751176907,
+      "iid": 10,
+      "value": 3
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     18,
+     {
+      "display_name": "heat",
+      "entity_id": "climate.heat",
+      "service": "set_hvac_mode",
+      "value": "TargetHeatingCoolingState to 3"
+     }
+    ],
+    [
+     "call_service",
+     18,
+     {
+      "domain": "climate",
+      "service": "set_hvac_mode",
+      "service_data": {
+       "entity_id": "climate.heat",
+       "hvac_mode": "heat"
+      }
+     }
+    ],
+    [
+     "homekit_state_change",
+     19,
+     {
+      "display_name": "heat",
+      "entity_id": "climate.heat",
+      "service": "set_temperature",
+      "value": "TargetHeatingCoolingState to 3, TargetTemperature to 15°C"
+     }
+    ],
+    [
+     "call_service",
+     19,
+     {
+      "domain": "climate",
+      "service": "set_temperature",
+      "service_data": {
+       "entity_id": "climate.heat",
+       "hvac_mode": "heat",
+       "temperature": 15
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     3206754168,
+     10,
+     3,
+     false
+    ],
+    [
+     3206754168,
+     12,
+     15.0,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 3206754168,
+      "iid": 10,
+      "value": 3
+     },
+     {
+      "aid": 3206754168,
+      "iid": 12,
+      "value": 15
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     20,
+     {
+      "display_name": "range",
+      "entity_id": "climate.range",
+      "service": "set_hvac_mode",
+      "value": "TargetHeatingCoolingState to 3"
+     }
+    ],
+    [
+     "call_service",
+     20,
+     {
+      "domain": "climate",
+      "service": "set_hvac_mode",
+      "service_data": {
+       "entity_id": "climate.range",
+       "hvac_mode": "cool"
+      }
+     }
+    ],
+    [
+     "homekit_state_change",
+     21,
+     {
+      "display_name": "range",
+      "entity_id": "climate.range",
+      "service": "set_temperature",
+      "value": "TargetHeatingCoolingState to 3, HeatingThresholdTemperature to 15°C"
+     }
+    ],
+    [
+     "call_service",
+     21,
+     {
+      "domain": "climate",
+      "service": "set_temperature",
+      "service_data": {
+       "entity_id": "climate.range",
+       "hvac_mode": "cool",
+       "target_temp_high": 40.0,
+       "target_temp_low": 40.0
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     736157147,
+     10,
+     3,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 736157147,
+      "iid": 10,
+      "value": 3
+     },
+     {
+      "aid": 736157147,
+      "iid": 12,
+      "value": 15
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     22,
+     {
+      "display_name": "range",
+      "entity_id": "climate.range",
+      "service": "set_hvac_mode",
+      "value": "TargetHeatingCoolingState to 3"
+     }
+    ],
+    [
+     "call_service",
+     22,
+     {
+      "domain": "climate",
+      "service": "set_hvac_mode",
+      "service_data": {
+       "entity_id": "climate.range",
+       "hvac_mode": "heat"
+      }
+     }
+    ],
+    [
+     "homekit_state_change",
+     23,
+     {
+      "display_name": "range",
+      "entity_id": "climate.range",
+      "service": "set_temperature",
+      "value": "TargetHeatingCoolingState to 3, HeatingThresholdTemperature to 30°C"
+     }
+    ],
+    [
+     "call_service",
+     23,
+     {
+      "domain": "climate",
+      "service": "set_temperature",
+      "service_data": {
+       "entity_id": "climate.range",
+       "hvac_mode": "heat",
+       "target_temp_high": 40.0,
+       "target_temp_low": 40.0
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     736157147,
+     10,
+     3,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 736157147,
+      "iid": 10,
+      "value": 3
+     },
+     {
+      "aid": 736157147,
+      "iid": 12,
+      "value": 30
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     3206754168,
+     12,
+     21.5,
+     false
+    ]
+   ],
+   "own": [
+    [
+     3206754168,
+     12,
+     21.5,
+     false
+    ]
+   ],
+   "state": [
+    "climate.heat",
+    "heat",
+    {
+     "current_temperature": 20.5,
+     "hvac_modes": [
+      "heat",
+      "off"
+     ],
+     "max_temp": 30,
+     "min_temp": 5.3,
+     "supported_features": 1,
+     "target_temp_high": null,
+     "target_temp_low": null,
+     "temperature": 21.5
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     24,
+     {
+      "display_name": "heat",
+      "entity_id": "climate.heat",
+      "service": "set_temperature",
+      "value": "TargetTemperature to 22.2°C"
+     }
+    ],
+    [
+     "call_service",
+     24,
+     {
+      "domain": "climate",
+      "service": "set_temperature",
+      "service_data": {
+       "entity_id": "climate.heat",
+       "temperature": 22.2
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     3206754168,
+     12,
+     22.2,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 3206754168,
+      "iid": 12,
+      "value": 22.2
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     25,
+     {
+      "display_name": "heat",
+      "entity_id": "climate.heat",
+      "service": "set_temperature",
+      "value": "TargetTemperature to 5°C"
+     }
+    ],
+    [
+     "call_service",
+     25,
+     {
+      "domain": "climate",
+      "service": "set_temperature",
+      "service_data": {
+       "entity_id": "climate.heat",
+       "temperature": 5
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     3206754168,
+     12,
+     5.5,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 3206754168,
+      "iid": 12,
+      "value": 5
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     26,
+     {
+      "display_name": "heat",
+      "entity_id": "climate.heat",
+      "service": "set_temperature",
+      "value": "TargetTemperature to 40°C"
+     }
+    ],
+    [
+     "call_service",
+     26,
+     {
+      "domain": "climate",
+      "service": "set_temperature",
+      "service_data": {
+       "entity_id": "climate.heat",
+       "temperature": 40
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     3206754168,
+     12,
+     30.0,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 3206754168,
+      "iid": 12,
+      "value": 40
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     27,
+     {
+      "display_name": "heat",
+      "entity_id": "climate.heat",
+      "service": "set_temperature",
+      "value": "TargetTemperature to 21°C"
+     }
+    ],
+    [
+     "call_service",
+     27,
+     {
+      "domain": "climate",
+      "service": "set_temperature",
+      "service_data": {
+       "entity_id": "climate.heat",
+       "temperature": 21
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     3206754168,
+     12,
+     21.0,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 3206754168,
+      "iid": 12,
+      "value": 21
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     28,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_temperature",
+      "value": "TargetTemperature to 22.2°C"
+     }
+    ],
+    [
+     "call_service",
+     28,
+     {
+      "domain": "climate",
+      "service": "set_temperature",
+      "service_data": {
+       "entity_id": "climate.full",
+       "temperature": 22.2
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     370071255,
+     12,
+     22.2,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 12,
+      "value": 22.2
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     29,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_temperature",
+      "value": "TargetTemperature to 5°C"
+     }
+    ],
+    [
+     "call_service",
+     29,
+     {
+      "domain": "climate",
+      "service": "set_temperature",
+      "service_data": {
+       "entity_id": "climate.full",
+       "temperature": 5
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     370071255,
+     12,
+     7.0,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 12,
+      "value": 5
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     30,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_temperature",
+      "value": "TargetTemperature to 40°C"
+     }
+    ],
+    [
+     "call_service",
+     30,
+     {
+      "domain": "climate",
+      "service": "set_temperature",
+      "service_data": {
+       "entity_id": "climate.full",
+       "temperature": 40
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     370071255,
+     12,
+     35.0,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 12,
+      "value": 40
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     31,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_temperature",
+      "value": "TargetTemperature to 21°C"
+     }
+    ],
+    [
+     "call_service",
+     31,
+     {
+      "domain": "climate",
+      "service": "set_temperature",
+      "service_data": {
+       "entity_id": "climate.full",
+       "temperature": 21
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     370071255,
+     12,
+     21.0,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 12,
+      "value": 21
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     32,
+     {
+      "display_name": "range",
+      "entity_id": "climate.range",
+      "service": "set_temperature",
+      "value": "HeatingThresholdTemperature to 22.2°C"
+     }
+    ],
+    [
+     "call_service",
+     32,
+     {
+      "domain": "climate",
+      "service": "set_temperature",
+      "service_data": {
+       "entity_id": "climate.range",
+       "target_temp_high": 40.0,
+       "target_temp_low": 40.0
+      }
+     }
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 736157147,
+      "iid": 12,
+      "value": 22.2
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     33,
+     {
+      "display_name": "range",
+      "entity_id": "climate.range",
+      "service": "set_temperature",
+      "value": "HeatingThresholdTemperature to 5°C"
+     }
+    ],
+    [
+     "call_service",
+     33,
+     {
+      "domain": "climate",
+      "service": "set_temperature",
+      "service_data": {
+       "entity_id": "climate.range",
+       "target_temp_high": 40.0,
+       "target_temp_low": 40.0
+      }
+     }
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 736157147,
+      "iid": 12,
+      "value": 5
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     34,
+     {
+      "display_name": "range",
+      "entity_id": "climate.range",
+      "service": "set_temperature",
+      "value": "HeatingThresholdTemperature to 40°C"
+     }
+    ],
+    [
+     "call_service",
+     34,
+     {
+      "domain": "climate",
+      "service": "set_temperature",
+      "service_data": {
+       "entity_id": "climate.range",
+       "target_temp_high": 40.0,
+       "target_temp_low": 40
+      }
+     }
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 736157147,
+      "iid": 12,
+      "value": 40
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     35,
+     {
+      "display_name": "range",
+      "entity_id": "climate.range",
+      "service": "set_temperature",
+      "value": "HeatingThresholdTemperature to 21°C"
+     }
+    ],
+    [
+     "call_service",
+     35,
+     {
+      "domain": "climate",
+      "service": "set_temperature",
+      "service_data": {
+       "entity_id": "climate.range",
+       "target_temp_high": 40.0,
+       "target_temp_low": 40.0
+      }
+     }
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 736157147,
+      "iid": 12,
+      "value": 21
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     736157147,
+     10,
+     2,
+     false
+    ]
+   ],
+   "own": [
+    [
+     736157147,
+     10,
+     2,
+     false
+    ]
+   ],
+   "state": [
+    "climate.range",
+    "cool",
+    {
+     "current_temperature": 20.5,
+     "hvac_modes": [
+      "heat",
+      "cool",
+      "off"
+     ],
+     "max_temp": 40,
+     "min_temp": 60,
+     "supported_features": 2,
+     "target_temp_high": 26,
+     "target_temp_low": 18,
+     "temperature": null
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     36,
+     {
+      "display_name": "range",
+      "entity_id": "climate.range",
+      "service": "set_temperature",
+      "value": "CoolingThresholdTemperature to 24°C"
+     }
+    ],
+    [
+     "call_service",
+     36,
+     {
+      "domain": "climate",
+      "service": "set_temperature",
+      "service_data": {
+       "entity_id": "climate.range",
+       "target_temp_high": 24,
+       "target_temp_low": 40.0
+      }
+     }
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 736157147,
+      "iid": 12,
+      "value": 24
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     736157147,
+     10,
+     0,
+     false
+    ]
+   ],
+   "own": [
+    [
+     736157147,
+     10,
+     0,
+     false
+    ]
+   ],
+   "state": [
+    "climate.range",
+    "off",
+    {
+     "current_temperature": 20.5,
+     "hvac_modes": [
+      "heat",
+      "cool",
+      "off"
+     ],
+     "max_temp": 40,
+     "min_temp": 60,
+     "supported_features": 2,
+     "target_temp_high": 26,
+     "target_temp_low": 18,
+     "temperature": null
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 736157147,
+      "iid": 12,
+      "value": 24
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     37,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_temperature",
+      "value": "CoolingThresholdTemperature to 24°C, HeatingThresholdTemperature to 20°C"
+     }
+    ],
+    [
+     "call_service",
+     37,
+     {
+      "domain": "climate",
+      "service": "set_temperature",
+      "service_data": {
+       "entity_id": "climate.full",
+       "target_temp_high": 24,
+       "target_temp_low": 20
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     370071255,
+     15,
+     20.0,
+     false
+    ],
+    [
+     370071255,
+     14,
+     24.0,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 15,
+      "value": 20
+     },
+     {
+      "aid": 370071255,
+      "iid": 14,
+      "value": 24
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     38,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_temperature",
+      "value": "CoolingThresholdTemperature to 23.5°C, HeatingThresholdTemperature to 19.5°C"
+     }
+    ],
+    [
+     "call_service",
+     38,
+     {
+      "domain": "climate",
+      "service": "set_temperature",
+      "service_data": {
+       "entity_id": "climate.full",
+       "target_temp_high": 23.5,
+       "target_temp_low": 19.5
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     370071255,
+     15,
+     19.5,
+     false
+    ],
+    [
+     370071255,
+     14,
+     23.5,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 15,
+      "value": 19.5
+     },
+     {
+      "aid": 370071255,
+      "iid": 14,
+      "value": 23.5
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     39,
+     {
+      "display_name": "range",
+      "entity_id": "climate.range",
+      "service": "set_temperature",
+      "value": "CoolingThresholdTemperature to 24°C, HeatingThresholdTemperature to 20°C"
+     }
+    ],
+    [
+     "call_service",
+     39,
+     {
+      "domain": "climate",
+      "service": "set_temperature",
+      "service_data": {
+       "entity_id": "climate.range",
+       "target_temp_high": 24,
+       "target_temp_low": 40.0
+      }
+     }
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 736157147,
+      "iid": 15,
+      "value": 20
+     },
+     {
+      "aid": 736157147,
+      "iid": 14,
+      "value": 24
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     40,
+     {
+      "display_name": "range",
+      "entity_id": "climate.range",
+      "service": "set_temperature",
+      "value": "CoolingThresholdTemperature to 23.5°C, HeatingThresholdTemperature to 19.5°C"
+     }
+    ],
+    [
+     "call_service",
+     40,
+     {
+      "domain": "climate",
+      "service": "set_temperature",
+      "service_data": {
+       "entity_id": "climate.range",
+       "target_temp_high": 23.5,
+       "target_temp_low": 40.0
+      }
+     }
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 736157147,
+      "iid": 15,
+      "value": 19.5
+     },
+     {
+      "aid": 736157147,
+      "iid": 14,
+      "value": 23.5
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     41,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_temperature",
+      "value": "HeatingThresholdTemperature to 17°C"
+     }
+    ],
+    [
+     "call_service",
+     41,
+     {
+      "domain": "climate",
+      "service": "set_temperature",
+      "service_data": {
+       "entity_id": "climate.full",
+       "target_temp_high": 23.5,
+       "target_temp_low": 17
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     370071255,
+     15,
+     17.0,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 15,
+      "value": 17
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     42,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_temperature",
+      "value": "HeatingThresholdTemperature to 28°C"
+     }
+    ],
+    [
+     "call_service",
+     42,
+     {
+      "domain": "climate",
+      "service": "set_temperature",
+      "service_data": {
+       "entity_id": "climate.full",
+       "target_temp_high": 33,
+       "target_temp_low": 28
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     370071255,
+     15,
+     28.0,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 15,
+      "value": 28
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     43,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_temperature",
+      "value": "HeatingThresholdTemperature to 12°C"
+     }
+    ],
+    [
+     "call_service",
+     43,
+     {
+      "domain": "climate",
+      "service": "set_temperature",
+      "service_data": {
+       "entity_id": "climate.full",
+       "target_temp_high": 23.5,
+       "target_temp_low": 12
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     370071255,
+     15,
+     12.0,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 15,
+      "value": 12
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     44,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_temperature",
+      "value": "CoolingThresholdTemperature to 17°C"
+     }
+    ],
+    [
+     "call_service",
+     44,
+     {
+      "domain": "climate",
+      "service": "set_temperature",
+      "service_data": {
+       "entity_id": "climate.full",
+       "target_temp_high": 17,
+       "target_temp_low": 12.0
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     370071255,
+     14,
+     17.0,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 14,
+      "value": 17
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     45,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_temperature",
+      "value": "CoolingThresholdTemperature to 28°C"
+     }
+    ],
+    [
+     "call_service",
+     45,
+     {
+      "domain": "climate",
+      "service": "set_temperature",
+      "service_data": {
+       "entity_id": "climate.full",
+       "target_temp_high": 28,
+       "target_temp_low": 12.0
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     370071255,
+     14,
+     28.0,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 14,
+      "value": 28
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     46,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_temperature",
+      "value": "CoolingThresholdTemperature to 12°C"
+     }
+    ],
+    [
+     "call_service",
+     46,
+     {
+      "domain": "climate",
+      "service": "set_temperature",
+      "service_data": {
+       "entity_id": "climate.full",
+       "target_temp_high": 12,
+       "target_temp_low": 12.0
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     370071255,
+     14,
+     12.0,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 14,
+      "value": 12
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     47,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_hvac_mode",
+      "value": "TargetHeatingCoolingState to 1"
+     }
+    ],
+    [
+     "call_service",
+     47,
+     {
+      "domain": "climate",
+      "service": "set_hvac_mode",
+      "service_data": {
+       "entity_id": "climate.full",
+       "hvac_mode": "heat"
+      }
+     }
+    ],
+    [
+     "homekit_state_change",
+     48,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_temperature",
+      "value": "TargetHeatingCoolingState to 1, TargetTemperature to 21.5°C, HeatingThresholdTemperature to 20°C"
+     }
+    ],
+    [
+     "call_service",
+     48,
+     {
+      "domain": "climate",
+      "service": "set_temperature",
+      "service_data": {
+       "entity_id": "climate.full",
+       "hvac_mode": "heat",
+       "target_temp_high": 25,
+       "target_temp_low": 20,
+       "temperature": 21.5
+      }
+     }
+    ],
+    [
+     "homekit_state_change",
+     49,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_humidity",
+      "value": "45%"
+     }
+    ],
+    [
+     "call_service",
+     49,
+     {
+      "domain": "climate",
+      "service": "set_humidity",
+      "service_data": {
+       "entity_id": "climate.full",
+       "humidity": 45
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     370071255,
+     10,
+     1,
+     false
+    ],
+    [
+     370071255,
+     12,
+     21.5,
+     false
+    ],
+    [
+     370071255,
+     15,
+     20.0,
+     false
+    ],
+    [
+     370071255,
+     17,
+     45,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 10,
+      "value": 1
+     },
+     {
+      "aid": 370071255,
+      "iid": 12,
+      "value": 21.5
+     },
+     {
+      "aid": 370071255,
+      "iid": 15,
+      "value": 20
+     },
+     {
+      "aid": 370071255,
+      "iid": 17,
+      "value": 45
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     370071255,
+     11,
+     20.0,
+     false
+    ],
+    [
+     370071255,
+     17,
+     40,
+     false
+    ],
+    [
+     370071255,
+     14,
+     25.0,
+     false
+    ],
+    [
+     370071255,
+     15,
+     18.0,
+     false
+    ],
+    [
+     370071255,
+     12,
+     18.0,
+     false
+    ],
+    [
+     370071255,
+     23,
+     1,
+     false
+    ]
+   ],
+   "own": [
+    [
+     370071255,
+     11,
+     20.0,
+     false
+    ],
+    [
+     370071255,
+     17,
+     40,
+     false
+    ],
+    [
+     370071255,
+     14,
+     25.0,
+     false
+    ],
+    [
+     370071255,
+     15,
+     18.0,
+     false
+    ],
+    [
+     370071255,
+     12,
+     18.0,
+     false
+    ],
+    [
+     370071255,
+     23,
+     1,
+     false
+    ]
+   ],
+   "state": [
+    "climate.full",
+    "heat",
+    {
+     "current_humidity": 44,
+     "current_temperature": 19.96,
+     "fan_mode": "medium",
+     "fan_modes": [
+      "Auto",
+      "Low",
+      "medium",
+      "HIGH",
+      "off"
+     ],
+     "humidity": 40,
+     "hvac_action": "preheating",
+     "hvac_modes": [
+      "off",
+      "heat",
+      "cool",
+      "heat_cool",
+      "auto",
+      "dry"
+     ],
+     "max_humidity": 70,
+     "max_temp": 35,
+     "min_humidity": 20,
+     "min_temp": 7,
+     "supported_features": 47,
+     "swing_mode": "off",
+     "swing_modes": [
+      "vertical",
+      "horizontal",
+      "off"
+     ],
+     "target_temp_high": 25,
+     "target_temp_low": 18,
+     "temperature": null
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     370071255,
+     10,
+     2,
+     false
+    ],
+    [
+     370071255,
+     9,
+     2,
+     false
+    ],
+    [
+     370071255,
+     11,
+     30.0,
+     false
+    ],
+    [
+     370071255,
+     12,
+     25.0,
+     false
+    ],
+    [
+     370071255,
+     23,
+     2,
+     false
+    ]
+   ],
+   "own": [
+    [
+     370071255,
+     10,
+     2,
+     false
+    ],
+    [
+     370071255,
+     9,
+     2,
+     false
+    ],
+    [
+     370071255,
+     11,
+     30.0,
+     false
+    ],
+    [
+     370071255,
+     12,
+     25.0,
+     false
+    ],
+    [
+     370071255,
+     23,
+     2,
+     false
+    ]
+   ],
+   "state": [
+    "climate.full",
+    "cool",
+    {
+     "current_humidity": 44,
+     "current_temperature": 30,
+     "fan_mode": "medium",
+     "fan_modes": [
+      "Auto",
+      "Low",
+      "medium",
+      "HIGH",
+      "off"
+     ],
+     "humidity": 40,
+     "hvac_action": "cooling",
+     "hvac_modes": [
+      "off",
+      "heat",
+      "cool",
+      "heat_cool",
+      "auto",
+      "dry"
+     ],
+     "max_humidity": 70,
+     "max_temp": 35,
+     "min_humidity": 20,
+     "min_temp": 7,
+     "supported_features": 47,
+     "swing_mode": "off",
+     "swing_modes": [
+      "vertical",
+      "horizontal",
+      "off"
+     ],
+     "target_temp_high": 25,
+     "target_temp_low": 18,
+     "temperature": null
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "state": [
+    "climate.full",
+    "dry",
+    {
+     "current_humidity": 44,
+     "current_temperature": null,
+     "fan_mode": "medium",
+     "fan_modes": [
+      "Auto",
+      "Low",
+      "medium",
+      "HIGH",
+      "off"
+     ],
+     "humidity": 40,
+     "hvac_action": "drying",
+     "hvac_modes": [
+      "off",
+      "heat",
+      "cool",
+      "heat_cool",
+      "auto",
+      "dry"
+     ],
+     "max_humidity": 70,
+     "max_temp": 35,
+     "min_humidity": 20,
+     "min_temp": 7,
+     "supported_features": 47,
+     "swing_mode": "off",
+     "swing_modes": [
+      "vertical",
+      "horizontal",
+      "off"
+     ],
+     "target_temp_high": 25,
+     "target_temp_low": 18,
+     "temperature": null
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "state": [
+    "climate.full",
+    "fan_only",
+    {
+     "current_humidity": 44,
+     "current_temperature": "x",
+     "fan_mode": "medium",
+     "fan_modes": [
+      "Auto",
+      "Low",
+      "medium",
+      "HIGH",
+      "off"
+     ],
+     "humidity": 40,
+     "hvac_action": "fan",
+     "hvac_modes": [
+      "off",
+      "heat",
+      "cool",
+      "heat_cool",
+      "auto",
+      "dry"
+     ],
+     "max_humidity": 70,
+     "max_temp": 35,
+     "min_humidity": 20,
+     "min_temp": 7,
+     "supported_features": 47,
+     "swing_mode": "off",
+     "swing_modes": [
+      "vertical",
+      "horizontal",
+      "off"
+     ],
+     "target_temp_high": 25,
+     "target_temp_low": 18,
+     "temperature": null
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     370071255,
+     10,
+     3,
+     false
+    ],
+    [
+     370071255,
+     9,
+     0,
+     false
+    ],
+    [
+     370071255,
+     11,
+     21.0,
+     false
+    ],
+    [
+     370071255,
+     23,
+     1,
+     false
+    ]
+   ],
+   "own": [
+    [
+     370071255,
+     10,
+     3,
+     false
+    ],
+    [
+     370071255,
+     9,
+     0,
+     false
+    ],
+    [
+     370071255,
+     11,
+     21.0,
+     false
+    ],
+    [
+     370071255,
+     23,
+     1,
+     false
+    ]
+   ],
+   "state": [
+    "climate.full",
+    "auto",
+    {
+     "current_humidity": 44,
+     "current_temperature": 21,
+     "fan_mode": "medium",
+     "fan_modes": [
+      "Auto",
+      "Low",
+      "medium",
+      "HIGH",
+      "off"
+     ],
+     "humidity": 40,
+     "hvac_action": "idle",
+     "hvac_modes": [
+      "off",
+      "heat",
+      "cool",
+      "heat_cool",
+      "auto",
+      "dry"
+     ],
+     "max_humidity": 70,
+     "max_temp": 35,
+     "min_humidity": 20,
+     "min_temp": 7,
+     "supported_features": 47,
+     "swing_mode": "off",
+     "swing_modes": [
+      "vertical",
+      "horizontal",
+      "off"
+     ],
+     "target_temp_high": 25,
+     "target_temp_low": 18,
+     "temperature": null
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     370071255,
+     9,
+     1,
+     false
+    ]
+   ],
+   "own": [
+    [
+     370071255,
+     9,
+     1,
+     false
+    ]
+   ],
+   "state": [
+    "climate.full",
+    "heat_cool",
+    {
+     "current_humidity": 44,
+     "current_temperature": 21.04,
+     "fan_mode": "medium",
+     "fan_modes": [
+      "Auto",
+      "Low",
+      "medium",
+      "HIGH",
+      "off"
+     ],
+     "humidity": 40,
+     "hvac_action": "defrosting",
+     "hvac_modes": [
+      "off",
+      "heat",
+      "cool",
+      "heat_cool",
+      "auto",
+      "dry"
+     ],
+     "max_humidity": 70,
+     "max_temp": 35,
+     "min_humidity": 20,
+     "min_temp": 7,
+     "supported_features": 47,
+     "swing_mode": "off",
+     "swing_modes": [
+      "vertical",
+      "horizontal",
+      "off"
+     ],
+     "target_temp_high": 25,
+     "target_temp_low": 18,
+     "temperature": null
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     370071255,
+     10,
+     0,
+     false
+    ],
+    [
+     370071255,
+     9,
+     0,
+     false
+    ],
+    [
+     370071255,
+     11,
+     -3.0,
+     false
+    ],
+    [
+     370071255,
+     23,
+     0,
+     false
+    ],
+    [
+     370071255,
+     19,
+     0,
+     false
+    ]
+   ],
+   "own": [
+    [
+     370071255,
+     10,
+     0,
+     false
+    ],
+    [
+     370071255,
+     9,
+     0,
+     false
+    ],
+    [
+     370071255,
+     11,
+     -3.0,
+     false
+    ],
+    [
+     370071255,
+     23,
+     0,
+     false
+    ],
+    [
+     370071255,
+     19,
+     0,
+     false
+    ]
+   ],
+   "state": [
+    "climate.full",
+    "off",
+    {
+     "current_humidity": 44,
+     "current_temperature": -3,
+     "fan_mode": "medium",
+     "fan_modes": [
+      "Auto",
+      "Low",
+      "medium",
+      "HIGH",
+      "off"
+     ],
+     "humidity": 40,
+     "hvac_action": "off",
+     "hvac_modes": [
+      "off",
+      "heat",
+      "cool",
+      "heat_cool",
+      "auto",
+      "dry"
+     ],
+     "max_humidity": 70,
+     "max_temp": 35,
+     "min_humidity": 20,
+     "min_temp": 7,
+     "supported_features": 47,
+     "swing_mode": "off",
+     "swing_modes": [
+      "vertical",
+      "horizontal",
+      "off"
+     ],
+     "target_temp_high": 25,
+     "target_temp_low": 18,
+     "temperature": null
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     370071255,
+     10,
+     1,
+     false
+    ],
+    [
+     370071255,
+     11,
+     20.0,
+     false
+    ],
+    [
+     370071255,
+     12,
+     18.0,
+     false
+    ],
+    [
+     370071255,
+     19,
+     1,
+     false
+    ]
+   ],
+   "own": [
+    [
+     370071255,
+     10,
+     1,
+     false
+    ],
+    [
+     370071255,
+     11,
+     20.0,
+     false
+    ],
+    [
+     370071255,
+     12,
+     18.0,
+     false
+    ],
+    [
+     370071255,
+     19,
+     1,
+     false
+    ]
+   ],
+   "state": [
+    "climate.full",
+    "heat",
+    {
+     "current_humidity": 44,
+     "current_temperature": 20,
+     "fan_mode": "medium",
+     "fan_modes": [
+      "Auto",
+      "Low",
+      "medium",
+      "HIGH",
+      "off"
+     ],
+     "humidity": 40,
+     "hvac_action": null,
+     "hvac_modes": [
+      "off",
+      "heat",
+      "cool",
+      "heat_cool",
+      "auto",
+      "dry"
+     ],
+     "max_humidity": 70,
+     "max_temp": 35,
+     "min_humidity": 20,
+     "min_temp": 7,
+     "supported_features": 47,
+     "swing_mode": "off",
+     "swing_modes": [
+      "vertical",
+      "horizontal",
+      "off"
+     ],
+     "target_temp_high": 25,
+     "target_temp_low": 18,
+     "temperature": null
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     370071255,
+     9,
+     1,
+     false
+    ],
+    [
+     370071255,
+     23,
+     2,
+     false
+    ]
+   ],
+   "own": [
+    [
+     370071255,
+     9,
+     1,
+     false
+    ],
+    [
+     370071255,
+     23,
+     2,
+     false
+    ]
+   ],
+   "state": [
+    "climate.full",
+    "strange",
+    {
+     "current_humidity": 44,
+     "current_temperature": 20,
+     "fan_mode": "medium",
+     "fan_modes": [
+      "Auto",
+      "Low",
+      "medium",
+      "HIGH",
+      "off"
+     ],
+     "humidity": 40,
+     "hvac_action": "heating",
+     "hvac_modes": [
+      "off",
+      "heat",
+      "cool",
+      "heat_cool",
+      "auto",
+      "dry"
+     ],
+     "max_humidity": 70,
+     "max_temp": 35,
+     "min_humidity": 20,
+     "min_temp": 7,
+     "supported_features": 47,
+     "swing_mode": "off",
+     "swing_modes": [
+      "vertical",
+      "horizontal",
+      "off"
+     ],
+     "target_temp_high": 25,
+     "target_temp_low": 18,
+     "temperature": null
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "state": [
+    "climate.full",
+    "unknown",
+    {
+     "current_humidity": 44,
+     "current_temperature": 20,
+     "fan_mode": "medium",
+     "fan_modes": [
+      "Auto",
+      "Low",
+      "medium",
+      "HIGH",
+      "off"
+     ],
+     "humidity": 40,
+     "hvac_action": "off",
+     "hvac_modes": [
+      "off",
+      "heat",
+      "cool",
+      "heat_cool",
+      "auto",
+      "dry"
+     ],
+     "max_humidity": 70,
+     "max_temp": 35,
+     "min_humidity": 20,
+     "min_temp": 7,
+     "supported_features": 47,
+     "swing_mode": "off",
+     "swing_modes": [
+      "vertical",
+      "horizontal",
+      "off"
+     ],
+     "target_temp_high": 25,
+     "target_temp_low": 18,
+     "temperature": null
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     370071255,
+     11,
+     20.5,
+     false
+    ],
+    [
+     370071255,
+     16,
+     51,
+     false
+    ]
+   ],
+   "own": [
+    [
+     370071255,
+     11,
+     20.5,
+     false
+    ],
+    [
+     370071255,
+     16,
+     51,
+     false
+    ]
+   ],
+   "state": [
+    "climate.full",
+    "heat",
+    {
+     "current_humidity": 51.4,
+     "current_temperature": 20.5,
+     "fan_mode": "medium",
+     "fan_modes": [
+      "Auto",
+      "Low",
+      "medium",
+      "HIGH",
+      "off"
+     ],
+     "humidity": null,
+     "hvac_action": "heating",
+     "hvac_modes": [
+      "off",
+      "heat",
+      "cool",
+      "heat_cool",
+      "auto",
+      "dry"
+     ],
+     "max_humidity": 70,
+     "max_temp": 35,
+     "min_humidity": 20,
+     "min_temp": 7,
+     "supported_features": 47,
+     "swing_mode": "off",
+     "swing_modes": [
+      "vertical",
+      "horizontal",
+      "off"
+     ],
+     "target_temp_high": 25,
+     "target_temp_low": 18,
+     "temperature": null
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     370071255,
+     17,
+     33,
+     false
+    ]
+   ],
+   "own": [
+    [
+     370071255,
+     17,
+     33,
+     false
+    ]
+   ],
+   "state": [
+    "climate.full",
+    "heat",
+    {
+     "current_humidity": null,
+     "current_temperature": 20.5,
+     "fan_mode": "medium",
+     "fan_modes": [
+      "Auto",
+      "Low",
+      "medium",
+      "HIGH",
+      "off"
+     ],
+     "humidity": 33,
+     "hvac_action": "heating",
+     "hvac_modes": [
+      "off",
+      "heat",
+      "cool",
+      "heat_cool",
+      "auto",
+      "dry"
+     ],
+     "max_humidity": 70,
+     "max_temp": 35,
+     "min_humidity": 20,
+     "min_temp": 7,
+     "supported_features": 47,
+     "swing_mode": "off",
+     "swing_modes": [
+      "vertical",
+      "horizontal",
+      "off"
+     ],
+     "target_temp_high": 25,
+     "target_temp_low": 18,
+     "temperature": null
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     370071255,
+     10,
+     3,
+     false
+    ],
+    [
+     370071255,
+     16,
+     44,
+     false
+    ],
+    [
+     370071255,
+     17,
+     40,
+     false
+    ],
+    [
+     370071255,
+     14,
+     27.7,
+     false
+    ],
+    [
+     370071255,
+     15,
+     16.2,
+     false
+    ]
+   ],
+   "own": [
+    [
+     370071255,
+     10,
+     3,
+     false
+    ],
+    [
+     370071255,
+     16,
+     44,
+     false
+    ],
+    [
+     370071255,
+     17,
+     40,
+     false
+    ],
+    [
+     370071255,
+     14,
+     27.7,
+     false
+    ],
+    [
+     370071255,
+     15,
+     16.2,
+     false
+    ]
+   ],
+   "state": [
+    "climate.full",
+    "heat_cool",
+    {
+     "current_humidity": 44,
+     "current_temperature": 20.5,
+     "fan_mode": "medium",
+     "fan_modes": [
+      "Auto",
+      "Low",
+      "medium",
+      "HIGH",
+      "off"
+     ],
+     "humidity": 40,
+     "hvac_action": "heating",
+     "hvac_modes": [
+      "off",
+      "heat",
+      "cool",
+      "heat_cool",
+      "auto",
+      "dry"
+     ],
+     "max_humidity": 70,
+     "max_temp": 35,
+     "min_humidity": 20,
+     "min_temp": 7,
+     "supported_features": 47,
+     "swing_mode": "off",
+     "swing_modes": [
+      "vertical",
+      "horizontal",
+      "off"
+     ],
+     "target_temp_high": 27.7,
+     "target_temp_low": 16.2,
+     "temperature": null
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     736157147,
+     10,
+     1,
+     false
+    ]
+   ],
+   "own": [
+    [
+     736157147,
+     10,
+     1,
+     false
+    ]
+   ],
+   "state": [
+    "climate.range",
+    "heat",
+    {
+     "current_temperature": 20.5,
+     "hvac_modes": [
+      "heat",
+      "cool",
+      "off"
+     ],
+     "max_temp": 40,
+     "min_temp": 60,
+     "supported_features": 2,
+     "target_temp_high": 26,
+     "target_temp_low": 17.5,
+     "temperature": null
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     736157147,
+     10,
+     2,
+     false
+    ]
+   ],
+   "own": [
+    [
+     736157147,
+     10,
+     2,
+     false
+    ]
+   ],
+   "state": [
+    "climate.range",
+    "cool",
+    {
+     "current_temperature": 20.5,
+     "hvac_modes": [
+      "heat",
+      "cool",
+      "off"
+     ],
+     "max_temp": 40,
+     "min_temp": 60,
+     "supported_features": 2,
+     "target_temp_high": 29,
+     "target_temp_low": 18,
+     "temperature": null
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     2751176907,
+     10,
+     1,
+     false
+    ]
+   ],
+   "own": [
+    [
+     2751176907,
+     10,
+     1,
+     false
+    ]
+   ],
+   "state": [
+    "climate.old",
+    "heat",
+    {
+     "min_temp": 0,
+     "supported_features": 1,
+     "temperature": 0
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     2326456212,
+     10,
+     1,
+     false
+    ],
+    [
+     2326456212,
+     12,
+     23.0,
+     false
+    ]
+   ],
+   "own": [
+    [
+     2326456212,
+     10,
+     1,
+     false
+    ],
+    [
+     2326456212,
+     12,
+     23.0,
+     false
+    ]
+   ],
+   "state": [
+    "climate.lost",
+    "heat",
+    {
+     "current_temperature": 20.5,
+     "hvac_modes": [
+      "heat",
+      "off"
+     ],
+     "max_temp": 35,
+     "min_temp": 7,
+     "supported_features": 1,
+     "target_temp_high": null,
+     "target_temp_low": null,
+     "temperature": 23
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     50,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_fan_mode",
+      "value": null
+     }
+    ],
+    [
+     "call_service",
+     50,
+     {
+      "domain": "climate",
+      "service": "set_fan_mode",
+      "service_data": {
+       "entity_id": "climate.full",
+       "fan_mode": "low"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     370071255,
+     20,
+     0,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 20,
+      "value": 0
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     51,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_fan_mode",
+      "value": null
+     }
+    ],
+    [
+     "call_service",
+     51,
+     {
+      "domain": "climate",
+      "service": "set_fan_mode",
+      "service_data": {
+       "entity_id": "climate.full",
+       "fan_mode": "low"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     370071255,
+     20,
+     33.33333333333334,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 20,
+      "value": 20
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     52,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_fan_mode",
+      "value": null
+     }
+    ],
+    [
+     "call_service",
+     52,
+     {
+      "domain": "climate",
+      "service": "set_fan_mode",
+      "service_data": {
+       "entity_id": "climate.full",
+       "fan_mode": "low"
+      }
+     }
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 20,
+      "value": 33
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     53,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_fan_mode",
+      "value": null
+     }
+    ],
+    [
+     "call_service",
+     53,
+     {
+      "domain": "climate",
+      "service": "set_fan_mode",
+      "service_data": {
+       "entity_id": "climate.full",
+       "fan_mode": "low"
+      }
+     }
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 20,
+      "value": 34
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     54,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_fan_mode",
+      "value": null
+     }
+    ],
+    [
+     "call_service",
+     54,
+     {
+      "domain": "climate",
+      "service": "set_fan_mode",
+      "service_data": {
+       "entity_id": "climate.full",
+       "fan_mode": "medium"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     370071255,
+     20,
+     66.66666666666667,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 20,
+      "value": 50
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     55,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_fan_mode",
+      "value": null
+     }
+    ],
+    [
+     "call_service",
+     55,
+     {
+      "domain": "climate",
+      "service": "set_fan_mode",
+      "service_data": {
+       "entity_id": "climate.full",
+       "fan_mode": "medium"
+      }
+     }
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 20,
+      "value": 67
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     56,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_fan_mode",
+      "value": null
+     }
+    ],
+    [
+     "call_service",
+     56,
+     {
+      "domain": "climate",
+      "service": "set_fan_mode",
+      "service_data": {
+       "entity_id": "climate.full",
+       "fan_mode": "high"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     370071255,
+     20,
+     100,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 20,
+      "value": 100
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     57,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_fan_mode",
+      "value": null
+     }
+    ],
+    [
+     "call_service",
+     57,
+     {
+      "domain": "climate",
+      "service": "set_fan_mode",
+      "service_data": {
+       "entity_id": "climate.full",
+       "fan_mode": "off"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     370071255,
+     19,
+     0,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 19,
+      "value": 0
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     58,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_fan_mode",
+      "value": null
+     }
+    ],
+    [
+     "call_service",
+     58,
+     {
+      "domain": "climate",
+      "service": "set_fan_mode",
+      "service_data": {
+       "entity_id": "climate.full",
+       "fan_mode": "medium"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     370071255,
+     19,
+     1,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 19,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     3090104879,
+     15,
+     1,
+     false
+    ]
+   ],
+   "own": [
+    [
+     3090104879,
+     15,
+     1,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 3090104879,
+      "iid": 15,
+      "value": 0
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     3090104879,
+     15,
+     1,
+     false
+    ]
+   ],
+   "own": [
+    [
+     3090104879,
+     15,
+     1,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 3090104879,
+      "iid": 15,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     3034442296,
+     15,
+     1,
+     false
+    ]
+   ],
+   "own": [
+    [
+     3034442296,
+     15,
+     1,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 3034442296,
+      "iid": 15,
+      "value": 0
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     3034442296,
+     15,
+     1,
+     false
+    ]
+   ],
+   "own": [
+    [
+     3034442296,
+     15,
+     1,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 3034442296,
+      "iid": 15,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     59,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_fan_mode",
+      "value": null
+     }
+    ],
+    [
+     "call_service",
+     59,
+     {
+      "domain": "climate",
+      "service": "set_fan_mode",
+      "service_data": {
+       "entity_id": "climate.full",
+       "fan_mode": "Auto"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     370071255,
+     21,
+     1,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 21,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     60,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_fan_mode",
+      "value": null
+     }
+    ],
+    [
+     "call_service",
+     60,
+     {
+      "domain": "climate",
+      "service": "set_fan_mode",
+      "service_data": {
+       "entity_id": "climate.full",
+       "fan_mode": "medium"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     370071255,
+     21,
+     0,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 21,
+      "value": 0
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     61,
+     {
+      "display_name": "fan",
+      "entity_id": "climate.fan",
+      "service": "set_fan_mode",
+      "value": null
+     }
+    ],
+    [
+     "call_service",
+     61,
+     {
+      "domain": "climate",
+      "service": "set_fan_mode",
+      "service_data": {
+       "entity_id": "climate.fan",
+       "fan_mode": "auto"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     3090104879,
+     16,
+     1,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 3090104879,
+      "iid": 16,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     62,
+     {
+      "display_name": "fan",
+      "entity_id": "climate.fan",
+      "service": "set_fan_mode",
+      "value": null
+     }
+    ],
+    [
+     "call_service",
+     62,
+     {
+      "domain": "climate",
+      "service": "set_fan_mode",
+      "service_data": {
+       "entity_id": "climate.fan",
+       "fan_mode": "on"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     3090104879,
+     16,
+     0,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 3090104879,
+      "iid": 16,
+      "value": 0
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     63,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_swing_mode",
+      "value": null
+     }
+    ],
+    [
+     "call_service",
+     63,
+     {
+      "domain": "climate",
+      "service": "set_swing_mode",
+      "service_data": {
+       "entity_id": "climate.full",
+       "swing_mode": "horizontal"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     370071255,
+     22,
+     1,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 22,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     64,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_swing_mode",
+      "value": null
+     }
+    ],
+    [
+     "call_service",
+     64,
+     {
+      "domain": "climate",
+      "service": "set_swing_mode",
+      "service_data": {
+       "entity_id": "climate.full",
+       "swing_mode": "off"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     370071255,
+     22,
+     0,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 22,
+      "value": 0
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     65,
+     {
+      "display_name": "swing",
+      "entity_id": "climate.swing",
+      "service": "set_swing_mode",
+      "value": null
+     }
+    ],
+    [
+     "call_service",
+     65,
+     {
+      "domain": "climate",
+      "service": "set_swing_mode",
+      "service_data": {
+       "entity_id": "climate.swing",
+       "swing_mode": "on"
+      }
+     }
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 3034442296,
+      "iid": 16,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     66,
+     {
+      "display_name": "swing",
+      "entity_id": "climate.swing",
+      "service": "set_swing_mode",
+      "value": null
+     }
+    ],
+    [
+     "call_service",
+     66,
+     {
+      "domain": "climate",
+      "service": "set_swing_mode",
+      "service_data": {
+       "entity_id": "climate.swing",
+       "swing_mode": "off"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     3034442296,
+     16,
+     0,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 3034442296,
+      "iid": 16,
+      "value": 0
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     370071255,
+     10,
+     1,
+     false
+    ],
+    [
+     370071255,
+     14,
+     25.0,
+     false
+    ],
+    [
+     370071255,
+     15,
+     18.0,
+     false
+    ],
+    [
+     370071255,
+     22,
+     1,
+     false
+    ],
+    [
+     370071255,
+     20,
+     33.33333333333334,
+     false
+    ]
+   ],
+   "own": [
+    [
+     370071255,
+     10,
+     1,
+     false
+    ],
+    [
+     370071255,
+     14,
+     25.0,
+     false
+    ],
+    [
+     370071255,
+     15,
+     18.0,
+     false
+    ],
+    [
+     370071255,
+     22,
+     1,
+     false
+    ],
+    [
+     370071255,
+     20,
+     33.33333333333334,
+     false
+    ]
+   ],
+   "state": [
+    "climate.full",
+    "heat",
+    {
+     "current_humidity": 44,
+     "current_temperature": 20.5,
+     "fan_mode": "Low",
+     "fan_modes": [
+      "Auto",
+      "Low",
+      "medium",
+      "HIGH",
+      "off"
+     ],
+     "humidity": 40,
+     "hvac_action": "heating",
+     "hvac_modes": [
+      "off",
+      "heat",
+      "cool",
+      "heat_cool",
+      "auto",
+      "dry"
+     ],
+     "max_humidity": 70,
+     "max_temp": 35,
+     "min_humidity": 20,
+     "min_temp": 7,
+     "supported_features": 47,
+     "swing_mode": "vertical",
+     "swing_modes": [
+      "vertical",
+      "horizontal",
+      "off"
+     ],
+     "target_temp_high": 25,
+     "target_temp_low": 18,
+     "temperature": null
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     370071255,
+     22,
+     0,
+     false
+    ],
+    [
+     370071255,
+     20,
+     100,
+     false
+    ]
+   ],
+   "own": [
+    [
+     370071255,
+     22,
+     0,
+     false
+    ],
+    [
+     370071255,
+     20,
+     100,
+     false
+    ]
+   ],
+   "state": [
+    "climate.full",
+    "heat",
+    {
+     "current_humidity": 44,
+     "current_temperature": 20.5,
+     "fan_mode": "HIGH",
+     "fan_modes": [
+      "Auto",
+      "Low",
+      "medium",
+      "HIGH",
+      "off"
+     ],
+     "humidity": 40,
+     "hvac_action": "heating",
+     "hvac_modes": [
+      "off",
+      "heat",
+      "cool",
+      "heat_cool",
+      "auto",
+      "dry"
+     ],
+     "max_humidity": 70,
+     "max_temp": 35,
+     "min_humidity": 20,
+     "min_temp": 7,
+     "supported_features": 47,
+     "swing_mode": "off",
+     "swing_modes": [
+      "vertical",
+      "horizontal",
+      "off"
+     ],
+     "target_temp_high": 25,
+     "target_temp_low": 18,
+     "temperature": null
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     370071255,
+     22,
+     1,
+     false
+    ],
+    [
+     370071255,
+     21,
+     1,
+     false
+    ]
+   ],
+   "own": [
+    [
+     370071255,
+     22,
+     1,
+     false
+    ],
+    [
+     370071255,
+     21,
+     1,
+     false
+    ]
+   ],
+   "state": [
+    "climate.full",
+    "heat",
+    {
+     "current_humidity": 44,
+     "current_temperature": 20.5,
+     "fan_mode": "Auto",
+     "fan_modes": [
+      "Auto",
+      "Low",
+      "medium",
+      "HIGH",
+      "off"
+     ],
+     "humidity": 40,
+     "hvac_action": "heating",
+     "hvac_modes": [
+      "off",
+      "heat",
+      "cool",
+      "heat_cool",
+      "auto",
+      "dry"
+     ],
+     "max_humidity": 70,
+     "max_temp": 35,
+     "min_humidity": 20,
+     "min_temp": 7,
+     "supported_features": 47,
+     "swing_mode": "both",
+     "swing_modes": [
+      "vertical",
+      "horizontal",
+      "off"
+     ],
+     "target_temp_high": 25,
+     "target_temp_low": 18,
+     "temperature": null
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     370071255,
+     21,
+     0,
+     false
+    ],
+    [
+     370071255,
+     19,
+     0,
+     false
+    ]
+   ],
+   "own": [
+    [
+     370071255,
+     21,
+     0,
+     false
+    ],
+    [
+     370071255,
+     19,
+     0,
+     false
+    ]
+   ],
+   "state": [
+    "climate.full",
+    "heat",
+    {
+     "current_humidity": 44,
+     "current_temperature": 20.5,
+     "fan_mode": "off",
+     "fan_modes": [
+      "Auto",
+      "Low",
+      "medium",
+      "HIGH",
+      "off"
+     ],
+     "humidity": 40,
+     "hvac_action": "heating",
+     "hvac_modes": [
+      "off",
+      "heat",
+      "cool",
+      "heat_cool",
+      "auto",
+      "dry"
+     ],
+     "max_humidity": 70,
+     "max_temp": 35,
+     "min_humidity": 20,
+     "min_temp": 7,
+     "supported_features": 47,
+     "swing_mode": null,
+     "swing_modes": [
+      "vertical",
+      "horizontal",
+      "off"
+     ],
+     "target_temp_high": 25,
+     "target_temp_low": 18,
+     "temperature": null
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     370071255,
+     19,
+     1,
+     false
+    ]
+   ],
+   "own": [
+    [
+     370071255,
+     19,
+     1,
+     false
+    ]
+   ],
+   "state": [
+    "climate.full",
+    "heat",
+    {
+     "current_humidity": 44,
+     "current_temperature": 20.5,
+     "fan_mode": "turbo",
+     "fan_modes": [
+      "Auto",
+      "Low",
+      "medium",
+      "HIGH",
+      "off"
+     ],
+     "humidity": 40,
+     "hvac_action": "heating",
+     "hvac_modes": [
+      "off",
+      "heat",
+      "cool",
+      "heat_cool",
+      "auto",
+      "dry"
+     ],
+     "max_humidity": 70,
+     "max_temp": 35,
+     "min_humidity": 20,
+     "min_temp": 7,
+     "supported_features": 47,
+     "swing_mode": "on",
+     "swing_modes": [
+      "vertical",
+      "horizontal",
+      "off"
+     ],
+     "target_temp_high": 25,
+     "target_temp_low": 18,
+     "temperature": null
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "state": [
+    "climate.full",
+    "heat",
+    {
+     "current_humidity": 44,
+     "current_temperature": 20.5,
+     "fan_mode": null,
+     "fan_modes": [
+      "Auto",
+      "Low",
+      "medium",
+      "HIGH",
+      "off"
+     ],
+     "humidity": 40,
+     "hvac_action": "heating",
+     "hvac_modes": [
+      "off",
+      "heat",
+      "cool",
+      "heat_cool",
+      "auto",
+      "dry"
+     ],
+     "max_humidity": 70,
+     "max_temp": 35,
+     "min_humidity": 20,
+     "min_temp": 7,
+     "supported_features": 47,
+     "swing_mode": "",
+     "swing_modes": [
+      "vertical",
+      "horizontal",
+      "off"
+     ],
+     "target_temp_high": 25,
+     "target_temp_low": 18,
+     "temperature": null
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     3090104879,
+     10,
+     0,
+     false
+    ],
+    [
+     3090104879,
+     16,
+     1,
+     false
+    ],
+    [
+     3090104879,
+     15,
+     0,
+     false
+    ]
+   ],
+   "own": [
+    [
+     3090104879,
+     10,
+     0,
+     false
+    ],
+    [
+     3090104879,
+     16,
+     1,
+     false
+    ],
+    [
+     3090104879,
+     15,
+     0,
+     false
+    ]
+   ],
+   "state": [
+    "climate.fan",
+    "off",
+    {
+     "current_temperature": 20.5,
+     "fan_mode": "auto",
+     "fan_modes": [
+      "on",
+      "auto"
+     ],
+     "hvac_modes": [
+      "cool",
+      "off"
+     ],
+     "max_temp": 35,
+     "min_temp": 7,
+     "supported_features": 9,
+     "target_temp_high": null,
+     "target_temp_low": null,
+     "temperature": 30
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     3090104879,
+     10,
+     2,
+     false
+    ],
+    [
+     3090104879,
+     15,
+     1,
+     false
+    ]
+   ],
+   "own": [
+    [
+     3090104879,
+     10,
+     2,
+     false
+    ],
+    [
+     3090104879,
+     15,
+     1,
+     false
+    ]
+   ],
+   "state": [
+    "climate.fan",
+    "cool",
+    {
+     "current_temperature": 20.5,
+     "fan_mode": "auto",
+     "fan_modes": [
+      "on",
+      "auto"
+     ],
+     "hvac_modes": [
+      "cool",
+      "off"
+     ],
+     "max_temp": 35,
+     "min_temp": 7,
+     "supported_features": 9,
+     "target_temp_high": null,
+     "target_temp_low": null,
+     "temperature": 30
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     67,
+     {
+      "display_name": "modes",
+      "entity_id": "water_heater.modes",
+      "service": "set_operation_mode",
+      "value": "off"
+     }
+    ],
+    [
+     "call_service",
+     67,
+     {
+      "domain": "water_heater",
+      "service": "set_operation_mode",
+      "service_data": {
+       "entity_id": "water_heater.modes",
+       "operation_mode": "off"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     3031596206,
+     10,
+     0,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 3031596206,
+      "iid": 10,
+      "value": 0
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     3031596206,
+     10,
+     1,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 3031596206,
+      "iid": 10,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "answer": {
+    "characteristics": [
+     {
+      "aid": 2246039990,
+      "iid": 10,
+      "status": -70402
+     }
+    ]
+   },
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 2246039990,
+      "iid": 10,
+      "value": 0
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 2246039990,
+      "iid": 10,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     68,
+     {
+      "display_name": "switch",
+      "entity_id": "water_heater.switch",
+      "service": "turn_off",
+      "value": "off"
+     }
+    ],
+    [
+     "call_service",
+     68,
+     {
+      "domain": "water_heater",
+      "service": "turn_off",
+      "service_data": {
+       "entity_id": "water_heater.switch"
+      }
+     }
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 9701962,
+      "iid": 10,
+      "value": 0
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     69,
+     {
+      "display_name": "switch",
+      "entity_id": "water_heater.switch",
+      "service": "turn_on",
+      "value": "on"
+     }
+    ],
+    [
+     "call_service",
+     69,
+     {
+      "domain": "water_heater",
+      "service": "turn_on",
+      "service_data": {
+       "entity_id": "water_heater.switch"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     9701962,
+     10,
+     1,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 9701962,
+      "iid": 10,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     3031596206,
+     11,
+     70.0,
+     false
+    ],
+    [
+     3031596206,
+     10,
+     0,
+     false
+    ],
+    [
+     3031596206,
+     9,
+     0,
+     false
+    ]
+   ],
+   "own": [
+    [
+     3031596206,
+     11,
+     70.0,
+     false
+    ],
+    [
+     3031596206,
+     10,
+     0,
+     false
+    ],
+    [
+     3031596206,
+     9,
+     0,
+     false
+    ]
+   ],
+   "state": [
+    "water_heater.modes",
+    "off",
+    {
+     "current_temperature": 70,
+     "max_temp": 65,
+     "min_temp": 30,
+     "operation_list": [
+      "off",
+      "eco"
+     ],
+     "operation_mode": "off",
+     "supported_features": 3,
+     "temperature": 45
+    }
+   ],
+   "version": 2
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     70,
+     {
+      "display_name": "modes",
+      "entity_id": "water_heater.modes",
+      "service": "set_operation_mode",
+      "value": "eco"
+     }
+    ],
+    [
+     "call_service",
+     70,
+     {
+      "domain": "water_heater",
+      "service": "set_operation_mode",
+      "service_data": {
+       "entity_id": "water_heater.modes",
+       "operation_mode": "eco"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     3031596206,
+     10,
+     1,
+     false
+    ]
+   ],
+   "version": 2,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 3031596206,
+      "iid": 10,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     3031596206,
+     12,
+     45.0,
+     false
+    ],
+    [
+     3031596206,
+     11,
+     40.2,
+     false
+    ]
+   ],
+   "own": [
+    [
+     3031596206,
+     12,
+     45.0,
+     false
+    ],
+    [
+     3031596206,
+     11,
+     40.2,
+     false
+    ]
+   ],
+   "state": [
+    "water_heater.modes",
+    "eco",
+    {
+     "current_temperature": 40.2,
+     "max_temp": 65,
+     "min_temp": 30,
+     "operation_list": [
+      "off"
+     ],
+     "operation_mode": null,
+     "supported_features": 3,
+     "temperature": 45
+    }
+   ],
+   "version": 3
+  },
+  {
+   "answer": null,
+   "version": 3,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 3031596206,
+      "iid": 10,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     71,
+     {
+      "display_name": "modes",
+      "entity_id": "water_heater.modes",
+      "service": "set_temperature",
+      "value": "50.0°C"
+     }
+    ],
+    [
+     "call_service",
+     71,
+     {
+      "domain": "water_heater",
+      "service": "set_temperature",
+      "service_data": {
+       "entity_id": "water_heater.modes",
+       "temperature": 50.0
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     3031596206,
+     12,
+     50.0,
+     false
+    ]
+   ],
+   "version": 3,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 3031596206,
+      "iid": 12,
+      "value": 50
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     72,
+     {
+      "display_name": "modes",
+      "entity_id": "water_heater.modes",
+      "service": "set_temperature",
+      "value": "48.3°C"
+     }
+    ],
+    [
+     "call_service",
+     72,
+     {
+      "domain": "water_heater",
+      "service": "set_temperature",
+      "service_data": {
+       "entity_id": "water_heater.modes",
+       "temperature": 48.3
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     3031596206,
+     12,
+     48.3,
+     false
+    ]
+   ],
+   "version": 3,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 3031596206,
+      "iid": 12,
+      "value": 48.3
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     73,
+     {
+      "display_name": "modes",
+      "entity_id": "water_heater.modes",
+      "service": "set_temperature",
+      "value": "65.0°C"
+     }
+    ],
+    [
+     "call_service",
+     73,
+     {
+      "domain": "water_heater",
+      "service": "set_temperature",
+      "service_data": {
+       "entity_id": "water_heater.modes",
+       "temperature": 65.0
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     3031596206,
+     12,
+     65.0,
+     false
+    ]
+   ],
+   "version": 3,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 3031596206,
+      "iid": 12,
+      "value": 90
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     9701962,
+     12,
+     51.2,
+     false
+    ],
+    [
+     9701962,
+     9,
+     1,
+     false
+    ]
+   ],
+   "own": [
+    [
+     9701962,
+     12,
+     51.2,
+     false
+    ],
+    [
+     9701962,
+     9,
+     1,
+     false
+    ]
+   ],
+   "state": [
+    "water_heater.switch",
+    "on",
+    {
+     "supported_features": 9,
+     "temperature": 51.2
+    }
+   ],
+   "version": 3
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     2246039990,
+     11,
+     12.3,
+     false
+    ]
+   ],
+   "own": [
+    [
+     2246039990,
+     11,
+     12.3,
+     false
+    ]
+   ],
+   "state": [
+    "water_heater.plain",
+    "off",
+    {
+     "current_temperature": 12.34,
+     "supported_features": 1,
+     "temperature": null
+    }
+   ],
+   "version": 3
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     3206754168,
+     10,
+     1,
+     false
+    ],
+    [
+     3206754168,
+     11,
+     20.5,
+     false
+    ]
+   ],
+   "own": [
+    [
+     3206754168,
+     10,
+     1,
+     false
+    ],
+    [
+     3206754168,
+     11,
+     20.5,
+     false
+    ]
+   ],
+   "state": [
+    "climate.heat",
+    "heat",
+    {
+     "current_temperature": 20.5,
+     "hvac_modes": [
+      "heat",
+      "off"
+     ],
+     "max_temp": 28,
+     "min_temp": 5.3,
+     "supported_features": 1,
+     "target_temp_high": null,
+     "target_temp_low": null,
+     "temperature": 21
+    }
+   ],
+   "version": 4
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     3090104879,
+     10,
+     2,
+     false
+    ],
+    [
+     3090104879,
+     11,
+     20.5,
+     false
+    ],
+    [
+     3090104879,
+     12,
+     30.0,
+     false
+    ]
+   ],
+   "own": [
+    [
+     3090104879,
+     10,
+     2,
+     false
+    ],
+    [
+     3090104879,
+     11,
+     20.5,
+     false
+    ],
+    [
+     3090104879,
+     12,
+     30.0,
+     false
+    ]
+   ],
+   "state": [
+    "climate.fan",
+    "cool",
+    {
+     "current_temperature": 20.5,
+     "fan_mode": "on",
+     "fan_modes": [
+      "on"
+     ],
+     "hvac_modes": [
+      "cool",
+      "off"
+     ],
+     "max_temp": 35,
+     "min_temp": 7,
+     "supported_features": 9,
+     "target_temp_high": null,
+     "target_temp_low": null,
+     "temperature": 30
+    }
+   ],
+   "version": 5
+  },
+  {
+   "answer": null,
+   "news": [
+    [
+     2246039990,
+     12,
+     60,
+     false
+    ]
+   ],
+   "own": [
+    [
+     2246039990,
+     12,
+     60,
+     false
+    ]
+   ],
+   "state": [
+    "water_heater.plain",
+    "on",
+    {
+     "current_temperature": null,
+     "min_temp": 20,
+     "supported_features": 1,
+     "temperature": 62
+    }
+   ],
+   "version": 6
+  },
+  {
+   "accessories": true,
+   "answer": [
+    {
+     "aid": 1,
+     "services": [
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 2,
+         "perms": [
+          "pw"
+         ],
+         "type": "14"
+        },
+        {
+         "format": "string",
+         "iid": 3,
+         "perms": [
+          "pr"
+         ],
+         "type": "20",
+         "value": "Home Assistant"
+        },
+        {
+         "format": "string",
+         "iid": 4,
+         "perms": [
+          "pr"
+         ],
+         "type": "21",
+         "value": "Bridge"
+        },
+        {
+         "format": "string",
+         "iid": 5,
+         "perms": [
+          "pr"
+         ],
+         "type": "23",
+         "value": "Warm"
+        },
+        {
+         "format": "string",
+         "iid": 6,
+         "perms": [
+          "pr"
+         ],
+         "type": "30",
+         "value": "homekit.bridge"
+        },
+        {
+         "format": "string",
+         "iid": 7,
+         "perms": [
+          "pr"
+         ],
+         "type": "52",
+         "value": "2026.6.1"
+        }
+       ],
+       "iid": 1,
+       "type": "3E"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "string",
+         "iid": 9,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "37",
+         "value": "01.01.00"
+        }
+       ],
+       "iid": 8,
+       "type": "A2"
+      }
+     ]
+    },
+    {
+     "aid": 3967502001,
+     "services": [
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 2,
+         "perms": [
+          "pw"
+         ],
+         "type": "14"
+        },
+        {
+         "format": "string",
+         "iid": 3,
+         "perms": [
+          "pr"
+         ],
+         "type": "20",
+         "value": "Home Assistant Climate"
+        },
+        {
+         "format": "string",
+         "iid": 4,
+         "perms": [
+          "pr"
+         ],
+         "type": "21",
+         "value": "Climate"
+        },
+        {
+         "format": "string",
+         "iid": 5,
+         "perms": [
+          "pr"
+         ],
+         "type": "23",
+         "value": "auto"
+        },
+        {
+         "format": "string",
+         "iid": 6,
+         "perms": [
+          "pr"
+         ],
+         "type": "30",
+         "value": "climate.auto"
+        },
+        {
+         "format": "string",
+         "iid": 7,
+         "perms": [
+          "pr"
+         ],
+         "type": "52",
+         "value": "2026.6.1"
+        }
+       ],
+       "iid": 1,
+       "primary": false,
+       "type": "3E"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "uint8",
+         "iid": 9,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "F",
+         "valid-values": [
+          0,
+          1,
+          2
+         ],
+         "value": 0
+        },
+        {
+         "format": "uint8",
+         "iid": 10,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "33",
+         "valid-values": [
+          0,
+          3
+         ],
+         "value": 3
+        },
+        {
+         "format": "float",
+         "iid": 11,
+         "maxValue": 1000,
+         "minStep": 0.1,
+         "minValue": -273.1,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "11",
+         "unit": "celsius",
+         "value": 20.5
+        },
+        {
+         "format": "float",
+         "iid": 12,
+         "maxValue": 35.0,
+         "minStep": 0.1,
+         "minValue": 7.0,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "35",
+         "unit": "celsius",
+         "value": 21.0
+        },
+        {
+         "format": "uint8",
+         "iid": 13,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "36",
+         "valid-values": [
+          0,
+          1
+         ],
+         "value": 0
+        }
+       ],
+       "iid": 8,
+       "primary": true,
+       "type": "4A"
+      }
+     ]
+    },
+    {
+     "aid": 2184077319,
+     "services": [
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 2,
+         "perms": [
+          "pw"
+         ],
+         "type": "14"
+        },
+        {
+         "format": "string",
+         "iid": 3,
+         "perms": [
+          "pr"
+         ],
+         "type": "20",
+         "value": "Home Assistant Climate"
+        },
+        {
+         "format": "string",
+         "iid": 4,
+         "perms": [
+          "pr"
+         ],
+         "type": "21",
+         "value": "Climate"
+        },
+        {
+         "format": "string",
+         "iid": 5,
+         "perms": [
+          "pr"
+         ],
+         "type": "23",
+         "value": "dry"
+        },
+        {
+         "format": "string",
+         "iid": 6,
+         "perms": [
+          "pr"
+         ],
+         "type": "30",
+         "value": "climate.dry"
+        },
+        {
+         "format": "string",
+         "iid": 7,
+         "perms": [
+          "pr"
+         ],
+         "type": "52",
+         "value": "2026.6.1"
+        }
+       ],
+       "iid": 1,
+       "primary": false,
+       "type": "3E"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "uint8",
+         "iid": 9,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "F",
+         "valid-values": [
+          0,
+          1,
+          2
+         ],
+         "value": 0
+        },
+        {
+         "format": "uint8",
+         "iid": 10,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "33",
+         "valid-values": [
+          0,
+          2
+         ],
+         "value": 2
+        },
+        {
+         "format": "float",
+         "iid": 11,
+         "maxValue": 1000,
+         "minStep": 0.1,
+         "minValue": -273.1,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "11",
+         "unit": "celsius",
+         "value": 20.5
+        },
+        {
+         "format": "float",
+         "iid": 12,
+         "maxValue": 35.0,
+         "minStep": 0.1,
+         "minValue": 7.0,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "35",
+         "unit": "celsius",
+         "value": 22.0
+        },
+        {
+         "format": "uint8",
+         "iid": 13,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "36",
+         "valid-values": [
+          0,
+          1
+         ],
+         "value": 0
+        }
+       ],
+       "iid": 8,
+       "primary": true,
+       "type": "4A"
+      }
+     ]
+    },
+    {
+     "aid": 370071255,
+     "services": [
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 2,
+         "perms": [
+          "pw"
+         ],
+         "type": "14"
+        },
+        {
+         "format": "string",
+         "iid": 3,
+         "perms": [
+          "pr"
+         ],
+         "type": "20",
+         "value": "Home Assistant Climate"
+        },
+        {
+         "format": "string",
+         "iid": 4,
+         "perms": [
+          "pr"
+         ],
+         "type": "21",
+         "value": "Climate"
+        },
+        {
+         "format": "string",
+         "iid": 5,
+         "perms": [
+          "pr"
+         ],
+         "type": "23",
+         "value": "full"
+        },
+        {
+         "format": "string",
+         "iid": 6,
+         "perms": [
+          "pr"
+         ],
+         "type": "30",
+         "value": "climate.full"
+        },
+        {
+         "format": "string",
+         "iid": 7,
+         "perms": [
+          "pr"
+         ],
+         "type": "52",
+         "value": "2026.6.1"
+        }
+       ],
+       "iid": 1,
+       "primary": false,
+       "type": "3E"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "uint8",
+         "iid": 9,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "F",
+         "valid-values": [
+          0,
+          1,
+          2
+         ],
+         "value": 1
+        },
+        {
+         "format": "uint8",
+         "iid": 10,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "33",
+         "valid-values": [
+          0,
+          1,
+          2,
+          3
+         ],
+         "value": 1
+        },
+        {
+         "format": "float",
+         "iid": 11,
+         "maxValue": 1000,
+         "minStep": 0.1,
+         "minValue": -273.1,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "11",
+         "unit": "celsius",
+         "value": 20.5
+        },
+        {
+         "format": "float",
+         "iid": 12,
+         "maxValue": 35.0,
+         "minStep": 0.1,
+         "minValue": 7.0,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "35",
+         "unit": "celsius",
+         "value": 18.0
+        },
+        {
+         "format": "uint8",
+         "iid": 13,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "36",
+         "valid-values": [
+          0,
+          1
+         ],
+         "value": 0
+        },
+        {
+         "format": "float",
+         "iid": 14,
+         "maxValue": 35.0,
+         "minStep": 0.1,
+         "minValue": 7.0,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "D",
+         "unit": "celsius",
+         "value": 25.0
+        },
+        {
+         "format": "float",
+         "iid": 15,
+         "maxValue": 35.0,
+         "minStep": 0.1,
+         "minValue": 7.0,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "12",
+         "unit": "celsius",
+         "value": 18.0
+        },
+        {
+         "format": "float",
+         "iid": 16,
+         "maxValue": 100,
+         "minStep": 1,
+         "minValue": 0,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "10",
+         "unit": "percentage",
+         "value": 44
+        },
+        {
+         "format": "float",
+         "iid": 17,
+         "maxValue": 100,
+         "minStep": 1,
+         "minValue": 20,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "34",
+         "unit": "percentage",
+         "value": 40
+        }
+       ],
+       "iid": 8,
+       "linked": [
+        18
+       ],
+       "primary": true,
+       "type": "4A"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "uint8",
+         "iid": 19,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "B0",
+         "valid-values": [
+          0,
+          1
+         ],
+         "value": 1
+        },
+        {
+         "description": "Fan Mode",
+         "format": "float",
+         "iid": 20,
+         "maxValue": 100,
+         "minStep": 33.333333333333336,
+         "minValue": 0,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "29",
+         "unit": "percentage",
+         "value": 100
+        },
+        {
+         "description": "Fan Auto",
+         "format": "uint8",
+         "iid": 21,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "BF",
+         "valid-values": [
+          0,
+          1
+         ],
+         "value": 0
+        },
+        {
+         "description": "Swing Mode",
+         "format": "uint8",
+         "iid": 22,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "B6",
+         "valid-values": [
+          0,
+          1
+         ],
+         "value": 1
+        },
+        {
+         "description": "Fan State",
+         "format": "uint8",
+         "iid": 23,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "AF",
+         "valid-values": [
+          0,
+          1,
+          2
+         ],
+         "value": 2
+        }
+       ],
+       "iid": 18,
+       "type": "B7"
+      }
+     ]
+    },
+    {
+     "aid": 2326456212,
+     "services": [
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 2,
+         "perms": [
+          "pw"
+         ],
+         "type": "14"
+        },
+        {
+         "format": "string",
+         "iid": 3,
+         "perms": [
+          "pr"
+         ],
+         "type": "20",
+         "value": "Home Assistant Climate"
+        },
+        {
+         "format": "string",
+         "iid": 4,
+         "perms": [
+          "pr"
+         ],
+         "type": "21",
+         "value": "Climate"
+        },
+        {
+         "format": "string",
+         "iid": 5,
+         "perms": [
+          "pr"
+         ],
+         "type": "23",
+         "value": "lost"
+        },
+        {
+         "format": "string",
+         "iid": 6,
+         "perms": [
+          "pr"
+         ],
+         "type": "30",
+         "value": "climate.lost"
+        },
+        {
+         "format": "string",
+         "iid": 7,
+         "perms": [
+          "pr"
+         ],
+         "type": "52",
+         "value": "2026.6.1"
+        }
+       ],
+       "iid": 1,
+       "primary": false,
+       "type": "3E"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "uint8",
+         "iid": 9,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "F",
+         "valid-values": [
+          0,
+          1,
+          2
+         ],
+         "value": 0
+        },
+        {
+         "format": "uint8",
+         "iid": 10,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "33",
+         "valid-values": [
+          0,
+          1
+         ],
+         "value": 1
+        },
+        {
+         "format": "float",
+         "iid": 11,
+         "maxValue": 1000,
+         "minStep": 0.1,
+         "minValue": -273.1,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "11",
+         "unit": "celsius",
+         "value": 20.5
+        },
+        {
+         "format": "float",
+         "iid": 12,
+         "maxValue": 35.0,
+         "minStep": 0.1,
+         "minValue": 7.0,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "35",
+         "unit": "celsius",
+         "value": 23.0
+        },
+        {
+         "format": "uint8",
+         "iid": 13,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "36",
+         "valid-values": [
+          0,
+          1
+         ],
+         "value": 0
+        }
+       ],
+       "iid": 8,
+       "primary": true,
+       "type": "4A"
+      }
+     ]
+    },
+    {
+     "aid": 2751176907,
+     "services": [
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 2,
+         "perms": [
+          "pw"
+         ],
+         "type": "14"
+        },
+        {
+         "format": "string",
+         "iid": 3,
+         "perms": [
+          "pr"
+         ],
+         "type": "20",
+         "value": "Home Assistant Climate"
+        },
+        {
+         "format": "string",
+         "iid": 4,
+         "perms": [
+          "pr"
+         ],
+         "type": "21",
+         "value": "Climate"
+        },
+        {
+         "format": "string",
+         "iid": 5,
+         "perms": [
+          "pr"
+         ],
+         "type": "23",
+         "value": "old"
+        },
+        {
+         "format": "string",
+         "iid": 6,
+         "perms": [
+          "pr"
+         ],
+         "type": "30",
+         "value": "climate.old"
+        },
+        {
+         "format": "string",
+         "iid": 7,
+         "perms": [
+          "pr"
+         ],
+         "type": "52",
+         "value": "2026.6.1"
+        }
+       ],
+       "iid": 1,
+       "primary": false,
+       "type": "3E"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "uint8",
+         "iid": 9,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "F",
+         "valid-values": [
+          0,
+          1,
+          2
+         ],
+         "value": 0
+        },
+        {
+         "format": "uint8",
+         "iid": 10,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "33",
+         "valid-values": [
+          0,
+          1,
+          2,
+          3
+         ],
+         "value": 1
+        },
+        {
+         "format": "float",
+         "iid": 11,
+         "maxValue": 1000,
+         "minStep": 0.1,
+         "minValue": -273.1,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "11",
+         "unit": "celsius",
+         "value": 21.0
+        },
+        {
+         "format": "float",
+         "iid": 12,
+         "maxValue": 35,
+         "minStep": 0.1,
+         "minValue": 7,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "35",
+         "unit": "celsius",
+         "value": 21.0
+        },
+        {
+         "format": "uint8",
+         "iid": 13,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "36",
+         "valid-values": [
+          0,
+          1
+         ],
+         "value": 0
+        }
+       ],
+       "iid": 8,
+       "primary": true,
+       "type": "4A"
+      }
+     ]
+    },
+    {
+     "aid": 736157147,
+     "services": [
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 2,
+         "perms": [
+          "pw"
+         ],
+         "type": "14"
+        },
+        {
+         "format": "string",
+         "iid": 3,
+         "perms": [
+          "pr"
+         ],
+         "type": "20",
+         "value": "Home Assistant Climate"
+        },
+        {
+         "format": "string",
+         "iid": 4,
+         "perms": [
+          "pr"
+         ],
+         "type": "21",
+         "value": "Climate"
+        },
+        {
+         "format": "string",
+         "iid": 5,
+         "perms": [
+          "pr"
+         ],
+         "type": "23",
+         "value": "range"
+        },
+        {
+         "format": "string",
+         "iid": 6,
+         "perms": [
+          "pr"
+         ],
+         "type": "30",
+         "value": "climate.range"
+        },
+        {
+         "format": "string",
+         "iid": 7,
+         "perms": [
+          "pr"
+         ],
+         "type": "52",
+         "value": "2026.6.1"
+        }
+       ],
+       "iid": 1,
+       "primary": false,
+       "type": "3E"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "uint8",
+         "iid": 9,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "F",
+         "valid-values": [
+          0,
+          1,
+          2
+         ],
+         "value": 0
+        },
+        {
+         "format": "uint8",
+         "iid": 10,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "33",
+         "valid-values": [
+          0,
+          1,
+          2
+         ],
+         "value": 2
+        },
+        {
+         "format": "float",
+         "iid": 11,
+         "maxValue": 1000,
+         "minStep": 0.1,
+         "minValue": -273.1,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "11",
+         "unit": "celsius",
+         "value": 20.5
+        },
+        {
+         "format": "float",
+         "iid": 12,
+         "maxValue": 60.0,
+         "minStep": 0.1,
+         "minValue": 40.0,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "35",
+         "unit": "celsius",
+         "value": 40.0
+        },
+        {
+         "format": "uint8",
+         "iid": 13,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "36",
+         "valid-values": [
+          0,
+          1
+         ],
+         "value": 0
+        },
+        {
+         "format": "float",
+         "iid": 14,
+         "maxValue": 60.0,
+         "minStep": 0.1,
+         "minValue": 40.0,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "D",
+         "unit": "celsius",
+         "value": 40.0
+        },
+        {
+         "format": "float",
+         "iid": 15,
+         "maxValue": 60.0,
+         "minStep": 0.1,
+         "minValue": 40.0,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "12",
+         "unit": "celsius",
+         "value": 40.0
+        }
+       ],
+       "iid": 8,
+       "primary": true,
+       "type": "4A"
+      }
+     ]
+    },
+    {
+     "aid": 3034442296,
+     "services": [
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 2,
+         "perms": [
+          "pw"
+         ],
+         "type": "14"
+        },
+        {
+         "format": "string",
+         "iid": 3,
+         "perms": [
+          "pr"
+         ],
+         "type": "20",
+         "value": "Home Assistant Climate"
+        },
+        {
+         "format": "string",
+         "iid": 4,
+         "perms": [
+          "pr"
+         ],
+         "type": "21",
+         "value": "Climate"
+        },
+        {
+         "format": "string",
+         "iid": 5,
+         "perms": [
+          "pr"
+         ],
+         "type": "23",
+         "value": "swing"
+        },
+        {
+         "format": "string",
+         "iid": 6,
+         "perms": [
+          "pr"
+         ],
+         "type": "30",
+         "value": "climate.swing"
+        },
+        {
+         "format": "string",
+         "iid": 7,
+         "perms": [
+          "pr"
+         ],
+         "type": "52",
+         "value": "2026.6.1"
+        }
+       ],
+       "iid": 1,
+       "primary": false,
+       "type": "3E"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "uint8",
+         "iid": 9,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "F",
+         "valid-values": [
+          0,
+          1,
+          2
+         ],
+         "value": 0
+        },
+        {
+         "format": "uint8",
+         "iid": 10,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "33",
+         "valid-values": [
+          0,
+          1
+         ],
+         "value": 0
+        },
+        {
+         "format": "float",
+         "iid": 11,
+         "maxValue": 1000,
+         "minStep": 0.1,
+         "minValue": -273.1,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "11",
+         "unit": "celsius",
+         "value": 20.5
+        },
+        {
+         "format": "float",
+         "iid": 12,
+         "maxValue": 35.0,
+         "minStep": 0.1,
+         "minValue": 7.0,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "35",
+         "unit": "celsius",
+         "value": 21.0
+        },
+        {
+         "format": "uint8",
+         "iid": 13,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "36",
+         "valid-values": [
+          0,
+          1
+         ],
+         "value": 0
+        }
+       ],
+       "iid": 8,
+       "linked": [
+        14
+       ],
+       "primary": true,
+       "type": "4A"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "uint8",
+         "iid": 15,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "B0",
+         "valid-values": [
+          0,
+          1
+         ],
+         "value": 1
+        },
+        {
+         "description": "Swing Mode",
+         "format": "uint8",
+         "iid": 16,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "B6",
+         "valid-values": [
+          0,
+          1
+         ],
+         "value": 0
+        }
+       ],
+       "iid": 14,
+       "type": "B7"
+      }
+     ]
+    },
+    {
+     "aid": 9701962,
+     "services": [
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 2,
+         "perms": [
+          "pw"
+         ],
+         "type": "14"
+        },
+        {
+         "format": "string",
+         "iid": 3,
+         "perms": [
+          "pr"
+         ],
+         "type": "20",
+         "value": "Home Assistant Water Heater"
+        },
+        {
+         "format": "string",
+         "iid": 4,
+         "perms": [
+          "pr"
+         ],
+         "type": "21",
+         "value": "Water Heater"
+        },
+        {
+         "format": "string",
+         "iid": 5,
+         "perms": [
+          "pr"
+         ],
+         "type": "23",
+         "value": "switch"
+        },
+        {
+         "format": "string",
+         "iid": 6,
+         "perms": [
+          "pr"
+         ],
+         "type": "30",
+         "value": "water_heater.switch"
+        },
+        {
+         "format": "string",
+         "iid": 7,
+         "perms": [
+          "pr"
+         ],
+         "type": "52",
+         "value": "2026.6.1"
+        }
+       ],
+       "iid": 1,
+       "type": "3E"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "uint8",
+         "iid": 9,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "F",
+         "valid-values": [
+          0,
+          1,
+          2
+         ],
+         "value": 1
+        },
+        {
+         "format": "uint8",
+         "iid": 10,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "33",
+         "valid-values": [
+          0,
+          1
+         ],
+         "value": 1
+        },
+        {
+         "format": "float",
+         "iid": 11,
+         "maxValue": 1000,
+         "minStep": 0.1,
+         "minValue": -273.1,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "11",
+         "unit": "celsius",
+         "value": 50.0
+        },
+        {
+         "format": "float",
+         "iid": 12,
+         "maxValue": 60,
+         "minStep": 0.1,
+         "minValue": 40,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "35",
+         "unit": "celsius",
+         "value": 51.2
+        },
+        {
+         "format": "uint8",
+         "iid": 13,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "36",
+         "valid-values": [
+          0,
+          1
+         ],
+         "value": 0
+        }
+       ],
+       "iid": 8,
+       "type": "4A"
+      }
+     ]
+    },
+    {
+     "aid": 3031596206,
+     "services": [
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 2,
+         "perms": [
+          "pw"
+         ],
+         "type": "14"
+        },
+        {
+         "format": "string",
+         "iid": 3,
+         "perms": [
+          "pr"
+         ],
+         "type": "20",
+         "value": "Home Assistant Water Heater"
+        },
+        {
+         "format": "string",
+         "iid": 4,
+         "perms": [
+          "pr"
+         ],
+         "type": "21",
+         "value": "Water Heater"
+        },
+        {
+         "format": "string",
+         "iid": 5,
+         "perms": [
+          "pr"
+         ],
+         "type": "23",
+         "value": "modes"
+        },
+        {
+         "format": "string",
+         "iid": 6,
+         "perms": [
+          "pr"
+         ],
+         "type": "30",
+         "value": "water_heater.modes"
+        },
+        {
+         "format": "string",
+         "iid": 7,
+         "perms": [
+          "pr"
+         ],
+         "type": "52",
+         "value": "2026.6.1"
+        }
+       ],
+       "iid": 1,
+       "type": "3E"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "uint8",
+         "iid": 9,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "F",
+         "valid-values": [
+          0,
+          1,
+          2
+         ],
+         "value": 1
+        },
+        {
+         "format": "uint8",
+         "iid": 10,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "33",
+         "valid-values": [
+          0,
+          1
+         ],
+         "value": 1
+        },
+        {
+         "format": "float",
+         "iid": 11,
+         "maxValue": 1000,
+         "minStep": 0.1,
+         "minValue": -273.1,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "11",
+         "unit": "celsius",
+         "value": 40.2
+        },
+        {
+         "format": "float",
+         "iid": 12,
+         "maxValue": 65.0,
+         "minStep": 0.1,
+         "minValue": 30.0,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "35",
+         "unit": "celsius",
+         "value": 65.0
+        },
+        {
+         "format": "uint8",
+         "iid": 13,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "36",
+         "valid-values": [
+          0,
+          1
+         ],
+         "value": 0
+        }
+       ],
+       "iid": 8,
+       "type": "4A"
+      }
+     ]
+    },
+    {
+     "aid": 3206754168,
+     "services": [
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 2,
+         "perms": [
+          "pw"
+         ],
+         "type": "14"
+        },
+        {
+         "format": "string",
+         "iid": 3,
+         "perms": [
+          "pr"
+         ],
+         "type": "20",
+         "value": "Home Assistant Climate"
+        },
+        {
+         "format": "string",
+         "iid": 4,
+         "perms": [
+          "pr"
+         ],
+         "type": "21",
+         "value": "Climate"
+        },
+        {
+         "format": "string",
+         "iid": 5,
+         "perms": [
+          "pr"
+         ],
+         "type": "23",
+         "value": "heat"
+        },
+        {
+         "format": "string",
+         "iid": 6,
+         "perms": [
+          "pr"
+         ],
+         "type": "30",
+         "value": "climate.heat"
+        },
+        {
+         "format": "string",
+         "iid": 7,
+         "perms": [
+          "pr"
+         ],
+         "type": "52",
+         "value": "2026.6.1"
+        }
+       ],
+       "iid": 1,
+       "primary": false,
+       "type": "3E"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "uint8",
+         "iid": 9,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "F",
+         "valid-values": [
+          0,
+          1,
+          2
+         ],
+         "value": 0
+        },
+        {
+         "format": "uint8",
+         "iid": 10,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "33",
+         "valid-values": [
+          0,
+          1
+         ],
+         "value": 1
+        },
+        {
+         "format": "float",
+         "iid": 11,
+         "maxValue": 1000,
+         "minStep": 0.1,
+         "minValue": -273.1,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "11",
+         "unit": "celsius",
+         "value": 20.5
+        },
+        {
+         "format": "float",
+         "iid": 12,
+         "maxValue": 28.0,
+         "minStep": 0.1,
+         "minValue": 5.5,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "35",
+         "unit": "celsius",
+         "value": 21.0
+        },
+        {
+         "format": "uint8",
+         "iid": 13,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "36",
+         "valid-values": [
+          0,
+          1
+         ],
+         "value": 0
+        }
+       ],
+       "iid": 8,
+       "primary": true,
+       "type": "4A"
+      }
+     ]
+    },
+    {
+     "aid": 3090104879,
+     "services": [
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 2,
+         "perms": [
+          "pw"
+         ],
+         "type": "14"
+        },
+        {
+         "format": "string",
+         "iid": 3,
+         "perms": [
+          "pr"
+         ],
+         "type": "20",
+         "value": "Home Assistant Climate"
+        },
+        {
+         "format": "string",
+         "iid": 4,
+         "perms": [
+          "pr"
+         ],
+         "type": "21",
+         "value": "Climate"
+        },
+        {
+         "format": "string",
+         "iid": 5,
+         "perms": [
+          "pr"
+         ],
+         "type": "23",
+         "value": "fan"
+        },
+        {
+         "format": "string",
+         "iid": 6,
+         "perms": [
+          "pr"
+         ],
+         "type": "30",
+         "value": "climate.fan"
+        },
+        {
+         "format": "string",
+         "iid": 7,
+         "perms": [
+          "pr"
+         ],
+         "type": "52",
+         "value": "2026.6.1"
+        }
+       ],
+       "iid": 1,
+       "primary": false,
+       "type": "3E"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "uint8",
+         "iid": 9,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "F",
+         "valid-values": [
+          0,
+          1,
+          2
+         ],
+         "value": 0
+        },
+        {
+         "format": "uint8",
+         "iid": 10,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "33",
+         "valid-values": [
+          0,
+          2
+         ],
+         "value": 2
+        },
+        {
+         "format": "float",
+         "iid": 11,
+         "maxValue": 1000,
+         "minStep": 0.1,
+         "minValue": -273.1,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "11",
+         "unit": "celsius",
+         "value": 20.5
+        },
+        {
+         "format": "float",
+         "iid": 12,
+         "maxValue": 35.0,
+         "minStep": 0.1,
+         "minValue": 7.0,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "35",
+         "unit": "celsius",
+         "value": 30.0
+        },
+        {
+         "format": "uint8",
+         "iid": 13,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "36",
+         "valid-values": [
+          0,
+          1
+         ],
+         "value": 0
+        }
+       ],
+       "iid": 8,
+       "primary": true,
+       "type": "4A"
+      }
+     ]
+    },
+    {
+     "aid": 2246039990,
+     "services": [
+      {
+       "characteristics": [
+        {
+         "format": "bool",
+         "iid": 2,
+         "perms": [
+          "pw"
+         ],
+         "type": "14"
+        },
+        {
+         "format": "string",
+         "iid": 3,
+         "perms": [
+          "pr"
+         ],
+         "type": "20",
+         "value": "Home Assistant Water Heater"
+        },
+        {
+         "format": "string",
+         "iid": 4,
+         "perms": [
+          "pr"
+         ],
+         "type": "21",
+         "value": "Water Heater"
+        },
+        {
+         "format": "string",
+         "iid": 5,
+         "perms": [
+          "pr"
+         ],
+         "type": "23",
+         "value": "plain"
+        },
+        {
+         "format": "string",
+         "iid": 6,
+         "perms": [
+          "pr"
+         ],
+         "type": "30",
+         "value": "water_heater.plain"
+        },
+        {
+         "format": "string",
+         "iid": 7,
+         "perms": [
+          "pr"
+         ],
+         "type": "52",
+         "value": "2026.6.1"
+        }
+       ],
+       "iid": 1,
+       "type": "3E"
+      },
+      {
+       "characteristics": [
+        {
+         "format": "uint8",
+         "iid": 9,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "F",
+         "valid-values": [
+          0,
+          1,
+          2
+         ],
+         "value": 1
+        },
+        {
+         "format": "uint8",
+         "iid": 10,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "33",
+         "valid-values": [
+          1
+         ],
+         "value": 1
+        },
+        {
+         "format": "float",
+         "iid": 11,
+         "maxValue": 1000,
+         "minStep": 0.1,
+         "minValue": -273.1,
+         "perms": [
+          "pr",
+          "ev"
+         ],
+         "type": "11",
+         "unit": "celsius",
+         "value": 50.0
+        },
+        {
+         "format": "float",
+         "iid": 12,
+         "maxValue": 60,
+         "minStep": 0.1,
+         "minValue": 20.0,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "35",
+         "unit": "celsius",
+         "value": 60
+        },
+        {
+         "format": "uint8",
+         "iid": 13,
+         "perms": [
+          "pr",
+          "pw",
+          "ev"
+         ],
+         "type": "36",
+         "valid-values": [
+          0,
+          1
+         ],
+         "value": 0
+        }
+       ],
+       "iid": 8,
+       "type": "4A"
+      }
+     ]
+    }
+   ],
+   "version": 6
+  }
+ ],
+ "version": 2
+}

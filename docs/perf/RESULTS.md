@@ -1619,6 +1619,8 @@ and 16,133,096 with `--features homekit`: 404,456 over the 15,728,640 limit,
 which is for the default image and doesn't cover this feature.
 Covers, fans, air purifiers, humidifiers and alarms add 30,528 to that
 (16,163,624) and nothing to the default build.
+Thermostats, water heaters, media players, remotes and doorbells add another
+41,408 (16,205,032).
 
 macOS aarch64 release build with debug assertions, so that the bridge keeps
 to 127.0.0.1. The stand-in accessory's entry is there in both runs; the

@@ -3,10 +3,12 @@
 //! and commands go to and fro. The larger ones have files of their own.
 
 use super::alarm::Alarm;
+use super::climate::{Thermostat, WaterHeater};
 use super::cover::{Garage, Opening};
 use super::fan::Fan;
 use super::humidifier::Humidifier;
 use super::light::Light;
+use super::media::{Player, Television, plays};
 use crate::hap::served::{Accessory, At, Limits, Num, Numbers};
 use crate::num::py_float_str;
 use ha_core::{EntityId, Hass, State};
@@ -20,6 +22,7 @@ mod category {
     pub const DOOR_LOCK: u8 = 6;
     pub const OUTLET: u8 = 7;
     pub const SWITCH: u8 = 8;
+    pub const THERMOSTAT: u8 = 9;
     pub const SENSOR: u8 = 10;
     pub const ALARM_SYSTEM: u8 = 11;
     pub const DOOR: u8 = 12;
@@ -30,6 +33,8 @@ mod category {
     pub const SPRINKLER: u8 = 28;
     pub const FAUCET: u8 = 29;
     pub const SHOWER_HEAD: u8 = 30;
+    pub const TELEVISION: u8 = 31;
+    pub const RECEIVER: u8 = 34;
 }
 
 /// `ACTIVATE_ONLY_RESET_SECONDS`.
@@ -105,8 +110,13 @@ pub(super) trait Thing: Send {
     fn follows(&self) -> Vec<EntityId> {
         Vec::new()
     }
-    /// The state of one of them.
-    fn linked(&mut self, _: &mut Desk<'_>, _: &State) {}
+    /// The state of one of them, before and now.
+    fn linked(&mut self, _: &mut Desk<'_>, _: Option<&State>, _: &State) {}
+    /// `_reload_on_change_attrs`, but for those of all: the attributes that
+    /// make it something else.
+    fn reshapes(&self) -> &'static [&'static str] {
+        &[]
+    }
 }
 
 /// The entity's config in the entry's options.
@@ -165,10 +175,21 @@ pub(super) fn float(state: &str) -> Option<f64> {
 
 /// Home Assistant serves these too.
 pub(super) fn not_yet(domain: &str) -> bool {
-    matches!(
-        domain,
-        "camera" | "climate" | "media_player" | "remote" | "water_heater"
-    )
+    domain == "camera"
+}
+
+/// `state_needs_accessory_mode`, of what is served.
+pub(super) fn is_best_alone(state: &State) -> bool {
+    match state.entity_id.domain() {
+        "lock" => true,
+        "media_player" => {
+            let class = state.attributes.get("device_class");
+            matches!(class.and_then(Value::as_str), Some("tv" | "receiver"))
+        }
+        // `ACTIVITY`.
+        "remote" => features(state) & 4 != 0,
+        _ => false,
+    }
 }
 
 /// What an entity becomes.
@@ -203,6 +224,13 @@ pub(super) enum Type {
     Fan,
     Purifier,
     Humidifier,
+    Thermostat,
+    WaterHeater,
+    Player,
+    Television,
+    Receiver,
+    /// A remote with activities.
+    Remote,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -258,8 +286,8 @@ pub(super) fn choose(state: &State, config: &Config) -> Option<Type> {
         "vacuum" => Type::Vacuum,
         // `DOCK` and `START_MOWING`.
         "lawn_mower" if features(state) & 5 == 5 => Type::Mower,
-        // One with activities is a television's.
-        "remote" if features(state) & 4 != 0 => return None,
+        // `ACTIVITY`.
+        "remote" if features(state) & 4 != 0 => Type::Remote,
         "automation" | "button" | "input_boolean" | "input_button" | "remote" | "scene"
         | "script" => Type::Switch,
         "input_select" | "select" => Type::Select,
@@ -283,6 +311,14 @@ pub(super) fn choose(state: &State, config: &Config) -> Option<Type> {
             _ => Type::Fan,
         },
         "humidifier" => Type::Humidifier,
+        "climate" => Type::Thermostat,
+        "water_heater" => Type::WaterHeater,
+        "media_player" => match class {
+            Some("receiver") => Type::Receiver,
+            Some("tv") => Type::Television,
+            _ if plays(state, config) => Type::Player,
+            _ => return None,
+        },
         _ => return None,
     })
 }
@@ -293,7 +329,12 @@ impl Type {
             Self::Light => category::LIGHTBULB,
             Self::Lock => category::DOOR_LOCK,
             Self::Outlet => category::OUTLET,
-            Self::Switch | Self::Vacuum | Self::Mower | Self::Select => category::SWITCH,
+            Self::Switch | Self::Vacuum | Self::Mower | Self::Select | Self::Player => {
+                category::SWITCH
+            }
+            Self::Thermostat | Self::WaterHeater => category::THERMOSTAT,
+            Self::Television | Self::Remote => category::TELEVISION,
+            Self::Receiver => category::RECEIVER,
             Self::ValveSwitch(category, _) | Self::Valve(category, _) => category,
             Self::Alarm => category::ALARM_SYSTEM,
             Self::Garage => category::GARAGE_DOOR_OPENER,
@@ -345,6 +386,12 @@ impl Type {
             Self::Fan => "Fan",
             Self::Purifier => "AirPurifier",
             Self::Humidifier => "HumidifierDehumidifier",
+            Self::Thermostat => "Thermostat",
+            Self::WaterHeater => "WaterHeater",
+            Self::Player => "MediaPlayer",
+            Self::Television => "TelevisionMediaPlayer",
+            Self::Receiver => "ReceiverMediaPlayer",
+            Self::Remote => "ActivityRemote",
         }
     }
 
@@ -403,6 +450,7 @@ impl Type {
                 simple(service, shown, How::Detected)
             }
             Self::Lock => {
+                let bell = Bell::new(a, numbers, desk.hass, config);
                 let lock = a.add(numbers, "LockMechanism", "", &[]);
                 let current = a.find(lock, "LockCurrentState");
                 let target = a.find(lock, "LockTargetState");
@@ -413,6 +461,7 @@ impl Type {
                     current,
                     target,
                     code: code.cloned(),
+                    bell,
                 })
             }
             Self::Air(kind) => {
@@ -492,6 +541,12 @@ impl Type {
                 Box::new(Fan::new(desk, numbers, state, config, purifies))
             }
             Self::Humidifier => Box::new(Humidifier::new(desk, numbers, state, config)?),
+            Self::Thermostat => Box::new(Thermostat::new(desk, numbers, state)?),
+            Self::WaterHeater => Box::new(WaterHeater::new(desk, numbers, state)),
+            Self::Player => Box::new(Player::new(desk, numbers, state, config)),
+            Self::Television | Self::Receiver | Self::Remote => {
+                Box::new(Television::new(desk, numbers, state))
+            }
         };
         // Of two that say the same, the later one counts: a humidifier's
         // sensor, but a garage door itself.
@@ -501,7 +556,7 @@ impl Type {
         }
         for entity in thing.follows() {
             if let Some(there) = desk.hass.states().get(&entity) {
-                thing.linked(desk, &there);
+                thing.linked(desk, None, &there);
             }
         }
         if !first {
@@ -611,9 +666,56 @@ struct Lock {
     current: At,
     target: At,
     code: Option<Value>,
+    bell: Option<Bell>,
+}
+
+/// The doorbell of a lock (`doorbell.py`).
+struct Bell {
+    entity: EntityId,
+    /// Of the bell, and of a button for automations.
+    rings: [At; 2],
+}
+
+impl Bell {
+    fn new(
+        a: &mut Accessory,
+        numbers: &mut dyn Numbers,
+        hass: &Hass,
+        config: &Config,
+    ) -> Option<Self> {
+        let entity = linked(config, "linked_doorbell_sensor")?;
+        hass.states().get(&entity)?;
+        let bell = a.add(numbers, "Doorbell", "", &[]);
+        a.lead(bell);
+        let button = a.add(numbers, "StatelessProgrammableSwitch", "", &[]);
+        a.add(numbers, "Speaker", "", &[]);
+        let rings = [bell, button].map(|s| a.find(s, "ProgrammableSwitchEvent"));
+        a.allow(rings[1], &[0]);
+        Some(Self { entity, rings })
+    }
 }
 
 impl Thing for Lock {
+    fn follows(&self) -> Vec<EntityId> {
+        self.bell.iter().map(|bell| bell.entity.clone()).collect()
+    }
+
+    fn linked(&mut self, desk: &mut Desk<'_>, old: Option<&State>, state: &State) {
+        let Some(bell) = &self.bell else { return };
+        if old.is_some_and(|old| old.state == state.state) {
+            return;
+        }
+        // An event entity's state is the time of the last press.
+        let pressed = bell.entity.domain() == "event"
+            && old.is_some_and(|old| old.state != "unavailable")
+            && !matches!(state.state.as_str(), "unknown" | "unavailable");
+        if pressed || state.state == "on" {
+            for at in bell.rings {
+                desk.accessory.set(at, 0);
+            }
+        }
+    }
+
     fn update(&mut self, desk: &mut Desk<'_>, state: &State) {
         let (current, target) = match state.state.as_str() {
             "unlocked" => (0, Some(0)),

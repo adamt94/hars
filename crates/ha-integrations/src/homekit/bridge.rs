@@ -27,12 +27,6 @@ use tokio::time::Instant;
 const MOST: usize = 150;
 /// `RELOAD_ON_CHANGE_ATTRS`.
 const SHAPE: [&str; 3] = ["supported_features", "device_class", "unit_of_measurement"];
-/// Those of lights.
-const LIGHT_SHAPE: [&str; 3] = [
-    "supported_color_modes",
-    "max_color_temp_kelvin",
-    "min_color_temp_kelvin",
-];
 
 /// More than the characteristics of all the accessories there may be.
 const MOST_SUBSCRIBED: usize = 8192;
@@ -477,8 +471,7 @@ impl Bridge {
             return false;
         }
         let domain = state.entity_id.domain();
-        // `state_needs_accessory_mode`, of what is served.
-        if !alone && domain == "lock" {
+        if !alone && super::kinds::is_best_alone(state) {
             if self.wanted.without_alone {
                 return false;
             }
@@ -670,13 +663,7 @@ impl Bridge {
                         && old.state != "unavailable"
                         && new.state != "unavailable"
                     {
-                        let more: &[&str] = match new.entity_id.domain() {
-                            "light" => &LIGHT_SHAPE,
-                            "fan" => &["percentage_step", "preset_modes"],
-                            "humidifier" => &["max_humidity", "min_humidity"],
-                            _ => &[],
-                        };
-                        let mut shape = SHAPE.iter().chain(more);
+                        let mut shape = SHAPE.iter().chain(part.thing.reshapes());
                         if shape.any(|key| {
                             let old = old.attributes.get(*key).unwrap_or(&Value::Null);
                             !eq_json(old, new.attributes.get(*key).unwrap_or(&Value::Null))
@@ -690,7 +677,7 @@ impl Bridge {
                 (_, None) => {}
                 (Role::Linked, Some(new)) => {
                     part.desk(&self.hass, &mut calls, |thing, desk| {
-                        thing.linked(desk, new)
+                        thing.linked(desk, old_state.as_deref(), new)
                     });
                 }
                 (Role::Battery, Some(new)) => {
@@ -1145,6 +1132,9 @@ fn link(
     let domain = state.entity_id.domain();
     if matches!(domain, "fan" | "humidifier") {
         look("linked_humidity_sensor", "sensor", "humidity");
+    }
+    if domain == "lock" {
+        look("linked_doorbell_sensor", "event", "doorbell");
     }
     if domain == "fan" {
         look("linked_temperature_sensor", "sensor", "temperature");

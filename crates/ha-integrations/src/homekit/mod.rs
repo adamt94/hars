@@ -9,18 +9,20 @@
 //! itself, and [`server`] talks to the controllers.
 //!
 //! Not yet: adding one from Settings or changing its options; the QR code;
-//! cameras, media players, televisions, thermostats and water heaters (they
-//! are left out, with their numbers kept); buttons of devices; its actions.
+//! cameras (they are left out, with their numbers kept); buttons of devices;
+//! its actions.
 
 mod about;
 mod alarm;
 mod bridge;
+mod climate;
 mod cover;
 mod fan;
 mod humidifier;
 mod ids;
 mod kinds;
 mod light;
+mod media;
 mod server;
 #[cfg(test)]
 mod tests;

@@ -39,7 +39,7 @@ def seed(directory, port):
         "subentries": [], "title": f"Test Bridge:{port}", "unique_id": None,
         "data": {"name": "Test Bridge", "port": port, "exclude_accessory_mode": True},
         "options": {"mode": "bridge", "filter": {
-            "include_domains": ["cover", "light", "sensor", "switch"],
+            "include_domains": ["climate", "cover", "light", "sensor", "switch"],
             "include_entities": [], "exclude_domains": [], "exclude_entities": []}}}
     kept["data"]["entries"].append(entry)
     store.write_text(json.dumps(kept))

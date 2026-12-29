@@ -63,7 +63,7 @@ impl Thing for Garage {
         self.sensor.iter().cloned().collect()
     }
 
-    fn linked(&mut self, desk: &mut Desk<'_>, state: &State) {
+    fn linked(&mut self, desk: &mut Desk<'_>, _: Option<&State>, state: &State) {
         desk.accessory.set(self.obstructed, state.state == "on");
     }
 }

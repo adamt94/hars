@@ -121,6 +121,11 @@ fn start(text: &str) -> Run {
     let v: Value = serde_json::from_str(text).unwrap();
     let now = "2026-06-15T12:00:00Z".parse().unwrap();
     let hass = Hass::with_clock(ha_core::SimulatedClock::new(now).clock());
+    if let Some(units) = v["units"].as_str() {
+        let mut config = (*hass.config()).clone();
+        config.unit_system_v2 = units.into();
+        hass.set_config(config);
+    }
     for row in v["states"].as_array().unwrap() {
         set(&hass, row);
     }
@@ -203,9 +208,13 @@ async fn replay(text: &str) {
     bridge.count();
     assert_eq!(bridge.host.lock().hash.as_deref(), v["hash"].as_str());
     // To those that only come later, too.
-    let aids = sorted(&v["accessories"]).into_keys();
-    let asked =
-        aids.flat_map(|aid| (1..60).map(move |iid| json!({"aid": aid, "iid": iid, "ev": true})));
+    let accessories = sorted(&v["accessories"]).into_iter();
+    let asked = accessories.flat_map(|(aid, accessory)| {
+        let services = accessory["services"].as_array().unwrap().iter();
+        let last = services.map(|s| s["characteristics"].as_array().unwrap().len() as u64 + 1);
+        let last = 60 + last.sum::<u64>();
+        (1..last).map(move |iid| json!({"aid": aid, "iid": iid, "ev": true}))
+    });
     let asked = json!({"characteristics": asked.collect::<Value>()});
     for id in [own, other] {
         assert_eq!(bridge.write(id, &asked), Ok(None));
@@ -310,6 +319,17 @@ async fn one_accessory_is_served_as_by_home_assistant() {
 #[tokio::test(start_paused = true)]
 async fn what_moves_blows_and_guards_is_served_as_by_home_assistant() {
     replay(include_str!("vectors/rig.json")).await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn what_heats_and_cools_is_served_as_by_home_assistant() {
+    replay(include_str!("vectors/climate.json")).await;
+    replay(include_str!("vectors/climate_us.json")).await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn televisions_players_and_doorbells_are_served_as_by_home_assistant() {
+    replay(include_str!("vectors/media.json")).await;
 }
 
 /// Home Assistant looks for linked sensors when a bridge starts, not when an

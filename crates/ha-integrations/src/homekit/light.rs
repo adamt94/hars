@@ -199,6 +199,14 @@ fn truthy(value: &Value) -> bool {
 }
 
 impl Thing for Light {
+    fn reshapes(&self) -> &'static [&'static str] {
+        &[
+            "supported_color_modes",
+            "max_color_temp_kelvin",
+            "min_color_temp_kelvin",
+        ]
+    }
+
     fn update(&mut self, desk: &mut Desk<'_>, state: &State) {
         let a = &mut *desk.accessory;
         let get = |key: &str| state.attributes.get(key).filter(|v| !v.is_null());
