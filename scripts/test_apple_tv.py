@@ -243,18 +243,24 @@ class TestAppleTV(unittest.IsolatedAsyncioTestCase):
         await asyncio.gather(*self.host.entries["e"].tasks)
         await self.call("select_source", source="Example")
         self.tv.apps.launch_app.assert_awaited_with("org.example")
+        for link in ("https://example.invalid/show", "example://show/abc"):
+            await self.call(
+                "play_media", media_content_type="url", media_content_id=link
+            )
+            self.tv.apps.launch_app.assert_awaited_with(link)
+        self.tv.stream.play_url.assert_not_awaited()
         await self.call("turn_off")
         self.tv.power.turn_off.assert_awaited_once()
         await self.call(
             "play_media",
-            media_content_type="url",
+            media_content_type="video",
             media_content_id="https://example.invalid/video",
         )
         await asyncio.gather(*self.host.entries["e"].tasks)
         self.tv.stream.play_url.assert_awaited_once()
         with self.assertRaises(ValueError):
             await self.call(
-                "play_media", media_content_type="url", media_content_id="/etc/hosts"
+                "play_media", media_content_type="video", media_content_id="/etc/hosts"
             )
         self.tv.power.power_state = NS(name="Off")
         self.tv.power.listener.powerstate_update(None, None)
@@ -265,6 +271,12 @@ class TestAppleTV(unittest.IsolatedAsyncioTestCase):
         self.params["options"]["start_off"] = True
         await self.setup()
         self.lib.scan.assert_not_called()
+        self.assertEqual(
+            self.out[2]["params"]["supported_features"], HA["disconnected_features"]
+        )
+        await self.call("turn_off")
+        await self.call("send_command", "remote", command=["up"])
+        self.tv.remote_control.up.assert_not_awaited()
         await self.call("turn_on", "remote")
         listener = self.tv.listener
         await self.call("turn_off", "remote")
@@ -286,3 +298,44 @@ class TestAppleTV(unittest.IsolatedAsyncioTestCase):
         count = len(self.out)
         self.tv.listener.playstatus_update(None, playing())
         self.assertEqual(len(self.out), count)
+
+    async def test_retry_preserves_remote_intent_and_serializes_connects(self):
+        self.params["options"]["start_off"] = True
+        await self.setup()
+        await self.call("turn_on", "remote")
+        self.tv.listener.connection_lost(OSError())
+        await self.setup()
+        self.assertEqual(self.lib.connect.await_count, 2)
+        self.tv.listener.connection_lost(OSError())
+        started = asyncio.Event()
+        resume = asyncio.Event()
+
+        async def slow_connect(*args):
+            started.set()
+            await resume.wait()
+            return self.tv
+
+        self.lib.connect.side_effect = slow_connect
+        for command in ("turn_on", "turn_off"):
+            started.clear()
+            resume.clear()
+            before = self.lib.connect.await_count
+            retry = asyncio.create_task(self.setup())
+            await asyncio.wait_for(started.wait(), 1)
+            control = asyncio.create_task(self.call(command, "remote"))
+            await asyncio.sleep(0)
+            resume.set()
+            await asyncio.gather(retry, control)
+            self.assertEqual(self.lib.connect.await_count, before + 1)
+            if command == "turn_on":
+                self.tv.listener.connection_lost(OSError())
+        self.assertIsNone(self.host.entries["e"].conn)
+        self.assertEqual(self.tv.close.call_count, 4)
+
+    async def test_turn_off_before_retry_stays_off(self):
+        await self.setup()
+        self.tv.listener.connection_lost(OSError())
+        await self.call("turn_off", "remote")
+        await self.setup()
+        self.lib.connect.assert_awaited_once()
+        self.assertIsNone(self.host.entries["e"].conn)

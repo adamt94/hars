@@ -37,8 +37,9 @@ the pairing or changes address, remove the old entry before adding it again.
   of delays. Use `wakeup` and `suspend` for device power.
 - Use the media player for sleep/wake, playback, seeking, volume, shuffle
   and repeat. Select a source by app name to launch it. Availability depends
-  on the advertised features. When AirPlay URL playback is available,
-  `play_media` accepts HTTP(S) URLs and app bundle IDs with type `app`.
+  on the advertised features. Use `play_media` with type
+  `app` for bundle IDs or `url` for app links, including custom schemes.
+  Use type `video` for HTTP(S) media when AirPlay playback is available.
   Playback continues asynchronously. A successful request confirms dispatch.
 - Check PIN setup and restart, app launch, navigation and volume. Start a
   track on the TV and check the title, position and paused state. Disconnect

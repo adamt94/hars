@@ -49,9 +49,13 @@ async def main():
     }
     media = AppleTvMediaPlayer("Den", "stable", manager)
     remote = AppleTVRemote("Den", "stable", manager)
+    disconnected = int(
+        media.supported_features & ~MediaPlayerEntityFeature.BROWSE_MEDIA
+    )
     media.atv = remote.atv = atv
     media.async_device_connected(atv)
     result = {
+        "disconnected_features": disconnected,
         "features": int(
             media.supported_features & ~MediaPlayerEntityFeature.BROWSE_MEDIA
         ),

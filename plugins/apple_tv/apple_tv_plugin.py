@@ -326,7 +326,7 @@ class Connection:
             await a.apps.launch_app(self.apps[data["source"]])
         elif service == "play_media":
             url = data["media_content_id"]
-            if data["media_content_type"] == "app":
+            if data["media_content_type"] in ("app", "url"):
                 await a.apps.launch_app(url)
                 return
             parsed = urlsplit(url)
@@ -371,6 +371,7 @@ class TV:
         self.conn = None
         self.tasks = set()
         self.closed = False
+        self.wanted = not p["options"].get("start_off", False)
         self.lock = asyncio.Lock()
 
     def spawn(self, coro):
@@ -413,6 +414,13 @@ class TV:
         )
 
     def offline(self, state="off"):
+        # HA advertises these controls while disconnected. The host checks
+        # features before dispatch, so a power-only profile would reject scripts.
+        features = POWER
+        for name, flag in FLAGS.items():
+            if name not in ("AppList", "LaunchApp"):
+                features |= flag
+        self.register(features)
         self.state("remote", "off", {})
         self.state("media_player", state, {"source_list": []})
 
@@ -424,7 +432,7 @@ class TV:
             conn.atv.close()
 
     async def connect(self):
-        if self.conn or self.closed:
+        if self.conn or self.closed or not self.wanted:
             return
         loop = asyncio.get_running_loop()
         creds = {
@@ -456,7 +464,7 @@ class TV:
                     raise ValueError("Missing service")
                 cfg.set_credentials(proto, value)
             atv = await self.lib.connect(cfg, loop)
-        if self.closed:
+        if self.closed or not self.wanted:
             atv.close()
             return
         self.conn = Connection(self, atv)
@@ -471,16 +479,17 @@ class TV:
         if self.closed or p["unique_id"] != f"{p['domain']}:{self.uid}":
             raise ValueError("Unknown entity")
         if p["domain"] == "remote" and service in ("turn_on", "turn_off"):
+            self.wanted = service == "turn_on"
             async with self.lock:
-                if service == "turn_on":
+                if self.wanted:
                     await self.connect()
                 else:
                     self.detach()
                     self.offline()
         elif self.conn:
             await self.conn.call(service, p["data"])
-        else:
-            raise ValueError("Remote is off")
+        elif service == "send_command":
+            print("Apple TV remote is disconnected", file=sys.stderr)
 
 
 class Plugin:
@@ -560,16 +569,19 @@ class Plugin:
                 self.pending.pop(fid, None)
         if method == "flow.cancel":
             await self.cancel(p["flow_id"])
-        elif method in ("entry.setup", "entry.unload"):
-            eid = p["entry_id"]
-            if old := self.entries.pop(eid, None):
+        elif method == "entry.unload":
+            if old := self.entries.pop(p["entry_id"], None):
                 old.closed = True
                 old.detach()
-            if method == "entry.setup":
-                tv = TV(self.lib, p, self.emit)
-                self.entries[eid] = tv
-                if p["options"].get("start_off"):
-                    tv.register(POWER)
+        elif method == "entry.setup":
+            # The host retries by replaying setup without an unload. Keep
+            # the user's current connection choice and any in-flight connect.
+            eid = p["entry_id"]
+            tv = self.entries.get(eid)
+            if tv is None:
+                tv = self.entries[eid] = TV(self.lib, p, self.emit)
+            async with tv.lock:
+                if not tv.wanted:
                     tv.offline()
                 else:
                     try:
