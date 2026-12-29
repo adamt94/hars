@@ -81,6 +81,713 @@
    ]
   },
   {
+   "aid": 1508717604,
+   "services": [
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 2,
+       "perms": [
+        "pw"
+       ],
+       "type": "14"
+      },
+      {
+       "format": "string",
+       "iid": 3,
+       "perms": [
+        "pr"
+       ],
+       "type": "20",
+       "value": "Home Assistant Media Player"
+      },
+      {
+       "format": "string",
+       "iid": 4,
+       "perms": [
+        "pr"
+       ],
+       "type": "21",
+       "value": "Media Player"
+      },
+      {
+       "format": "string",
+       "iid": 5,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "all"
+      },
+      {
+       "format": "string",
+       "iid": 6,
+       "perms": [
+        "pr"
+       ],
+       "type": "30",
+       "value": "media_player.all"
+      },
+      {
+       "format": "string",
+       "iid": 7,
+       "perms": [
+        "pr"
+       ],
+       "type": "52",
+       "value": "2026.6.1"
+      }
+     ],
+     "iid": 1,
+     "type": "3E"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 9,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "25",
+       "value": true
+      },
+      {
+       "format": "string",
+       "iid": 10,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "E3",
+       "value": "Power"
+      },
+      {
+       "format": "string",
+       "iid": 11,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "all Power"
+      }
+     ],
+     "iid": 8,
+     "type": "49"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 13,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "25",
+       "value": true
+      },
+      {
+       "format": "string",
+       "iid": 14,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "E3",
+       "value": "Play-Pause"
+      },
+      {
+       "format": "string",
+       "iid": 15,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "all Play-Pause"
+      }
+     ],
+     "iid": 12,
+     "type": "49"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 17,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "25",
+       "value": true
+      },
+      {
+       "format": "string",
+       "iid": 18,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "E3",
+       "value": "Play-Stop"
+      },
+      {
+       "format": "string",
+       "iid": 19,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "all Play-Stop"
+      }
+     ],
+     "iid": 16,
+     "type": "49"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 21,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "25",
+       "value": true
+      },
+      {
+       "format": "string",
+       "iid": 22,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "E3",
+       "value": "Mute"
+      },
+      {
+       "format": "string",
+       "iid": 23,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "all Mute"
+      }
+     ],
+     "iid": 20,
+     "type": "49"
+    }
+   ]
+  },
+  {
+   "aid": 750080934,
+   "services": [
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 2,
+       "perms": [
+        "pw"
+       ],
+       "type": "14"
+      },
+      {
+       "format": "string",
+       "iid": 3,
+       "perms": [
+        "pr"
+       ],
+       "type": "20",
+       "value": "Home Assistant Media Player"
+      },
+      {
+       "format": "string",
+       "iid": 4,
+       "perms": [
+        "pr"
+       ],
+       "type": "21",
+       "value": "Media Player"
+      },
+      {
+       "format": "string",
+       "iid": 5,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "power"
+      },
+      {
+       "format": "string",
+       "iid": 6,
+       "perms": [
+        "pr"
+       ],
+       "type": "30",
+       "value": "media_player.power"
+      },
+      {
+       "format": "string",
+       "iid": 7,
+       "perms": [
+        "pr"
+       ],
+       "type": "52",
+       "value": "2026.6.1"
+      }
+     ],
+     "iid": 1,
+     "type": "3E"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 9,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "25",
+       "value": false
+      },
+      {
+       "format": "string",
+       "iid": 10,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "E3",
+       "value": "Power"
+      },
+      {
+       "format": "string",
+       "iid": 11,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "power Power"
+      }
+     ],
+     "iid": 8,
+     "type": "49"
+    }
+   ]
+  },
+  {
+   "aid": 384108881,
+   "services": [
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 2,
+       "perms": [
+        "pw"
+       ],
+       "type": "14"
+      },
+      {
+       "format": "string",
+       "iid": 3,
+       "perms": [
+        "pr"
+       ],
+       "type": "20",
+       "value": "Home Assistant Media Player"
+      },
+      {
+       "format": "string",
+       "iid": 4,
+       "perms": [
+        "pr"
+       ],
+       "type": "21",
+       "value": "Media Player"
+      },
+      {
+       "format": "string",
+       "iid": 5,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "some"
+      },
+      {
+       "format": "string",
+       "iid": 6,
+       "perms": [
+        "pr"
+       ],
+       "type": "30",
+       "value": "media_player.some"
+      },
+      {
+       "format": "string",
+       "iid": 7,
+       "perms": [
+        "pr"
+       ],
+       "type": "52",
+       "value": "2026.6.1"
+      }
+     ],
+     "iid": 1,
+     "type": "3E"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 9,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "25",
+       "value": true
+      },
+      {
+       "format": "string",
+       "iid": 10,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "E3",
+       "value": "Power"
+      },
+      {
+       "format": "string",
+       "iid": 11,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "some Power"
+      }
+     ],
+     "iid": 8,
+     "type": "49"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 13,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "25",
+       "value": false
+      },
+      {
+       "format": "string",
+       "iid": 14,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "E3",
+       "value": "Play-Pause"
+      },
+      {
+       "format": "string",
+       "iid": 15,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "some Play-Pause"
+      }
+     ],
+     "iid": 12,
+     "type": "49"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 17,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "25",
+       "value": false
+      },
+      {
+       "format": "string",
+       "iid": 18,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "E3",
+       "value": "Play-Stop"
+      },
+      {
+       "format": "string",
+       "iid": 19,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "some Play-Stop"
+      }
+     ],
+     "iid": 16,
+     "type": "49"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 21,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "25",
+       "value": false
+      },
+      {
+       "format": "string",
+       "iid": 22,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "E3",
+       "value": "Mute"
+      },
+      {
+       "format": "string",
+       "iid": 23,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "some Mute"
+      }
+     ],
+     "iid": 20,
+     "type": "49"
+    }
+   ]
+  },
+  {
+   "aid": 512450262,
+   "services": [
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 2,
+       "perms": [
+        "pw"
+       ],
+       "type": "14"
+      },
+      {
+       "format": "string",
+       "iid": 3,
+       "perms": [
+        "pr"
+       ],
+       "type": "20",
+       "value": "Home Assistant Media Player"
+      },
+      {
+       "format": "string",
+       "iid": 4,
+       "perms": [
+        "pr"
+       ],
+       "type": "21",
+       "value": "Media Player"
+      },
+      {
+       "format": "string",
+       "iid": 5,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "wrong"
+      },
+      {
+       "format": "string",
+       "iid": 6,
+       "perms": [
+        "pr"
+       ],
+       "type": "30",
+       "value": "media_player.wrong"
+      },
+      {
+       "format": "string",
+       "iid": 7,
+       "perms": [
+        "pr"
+       ],
+       "type": "52",
+       "value": "2026.6.1"
+      }
+     ],
+     "iid": 1,
+     "type": "3E"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 9,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "25",
+       "value": true
+      },
+      {
+       "format": "string",
+       "iid": 10,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "E3",
+       "value": "Power"
+      },
+      {
+       "format": "string",
+       "iid": 11,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "wrong Power"
+      }
+     ],
+     "iid": 8,
+     "type": "49"
+    }
+   ]
+  },
+  {
+   "aid": 666852593,
+   "services": [
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 2,
+       "perms": [
+        "pw"
+       ],
+       "type": "14"
+      },
+      {
+       "format": "string",
+       "iid": 3,
+       "perms": [
+        "pr"
+       ],
+       "type": "20",
+       "value": "Home Assistant Remote"
+      },
+      {
+       "format": "string",
+       "iid": 4,
+       "perms": [
+        "pr"
+       ],
+       "type": "21",
+       "value": "Remote"
+      },
+      {
+       "format": "string",
+       "iid": 5,
+       "perms": [
+        "pr"
+       ],
+       "type": "23",
+       "value": "plain"
+      },
+      {
+       "format": "string",
+       "iid": 6,
+       "perms": [
+        "pr"
+       ],
+       "type": "30",
+       "value": "remote.plain"
+      },
+      {
+       "format": "string",
+       "iid": 7,
+       "perms": [
+        "pr"
+       ],
+       "type": "52",
+       "value": "2026.6.1"
+      }
+     ],
+     "iid": 1,
+     "type": "3E"
+    },
+    {
+     "characteristics": [
+      {
+       "format": "bool",
+       "iid": 9,
+       "perms": [
+        "pr",
+        "pw",
+        "ev"
+       ],
+       "type": "25",
+       "value": true
+      }
+     ],
+     "iid": 8,
+     "type": "49"
+    }
+   ]
+  },
+  {
    "aid": 2633855331,
    "services": [
     {
@@ -334,6 +1041,12 @@
   }
  ],
  "aids": {
+  "media_player.all": 1508717604,
+  "media_player.none": 3126518715,
+  "media_player.power": 750080934,
+  "media_player.some": 384108881,
+  "media_player.wrong": 512450262,
+  "remote.plain": 666852593,
   "sensor.temp_c": 2633855331,
   "sensor.temp_f": 2684188188,
   "sensor.temp_k": 2768076283
@@ -371,7 +1084,9 @@
     "exclude_entities": [],
     "exclude_entity_globs": [],
     "include_domains": [
-     "lock"
+     "lock",
+     "media_player",
+     "remote"
     ],
     "include_entities": [],
     "include_entity_globs": [
@@ -381,7 +1096,7 @@
   },
   "title": "Some"
  },
- "hash": "72c084762d9a021f1feeadcb67772405967fa3bd3147f61616c392e4d1c8ab1cf1e079846cacf00b8919b41605faa2c25f6da7a5536f3d472ba983b957df47bb",
+ "hash": "d9a16f5ef378a47fb21927e405b7b2af3d9fa16a8db17743cd958696fe72ee8c0de81c2079365bcd6faf9a30a526f5603fc650fcfcd83584bf48cd95e40794da",
  "iids": {
   "1": {
    "3E__14_": 2,
@@ -392,6 +1107,30 @@
    "3E__52_": 7,
    "A2__37_": 9,
    "A2___": 8
+  },
+  "1508717604": {
+   "3E__14_": 2,
+   "3E__20_": 3,
+   "3E__21_": 4,
+   "3E__23_": 5,
+   "3E__30_": 6,
+   "3E__52_": 7,
+   "49_on_off_23_": 11,
+   "49_on_off_25_": 9,
+   "49_on_off_E3_": 10,
+   "49_on_off__": 8,
+   "49_play_pause_23_": 15,
+   "49_play_pause_25_": 13,
+   "49_play_pause_E3_": 14,
+   "49_play_pause__": 12,
+   "49_play_stop_23_": 19,
+   "49_play_stop_25_": 17,
+   "49_play_stop_E3_": 18,
+   "49_play_stop__": 16,
+   "49_toggle_mute_23_": 23,
+   "49_toggle_mute_25_": 21,
+   "49_toggle_mute_E3_": 22,
+   "49_toggle_mute__": 20
   },
   "2633855331": {
    "3E__14_": 2,
@@ -422,6 +1161,64 @@
    "3E__52_": 7,
    "8A__11_": 9,
    "8A___": 8
+  },
+  "384108881": {
+   "3E__14_": 2,
+   "3E__20_": 3,
+   "3E__21_": 4,
+   "3E__23_": 5,
+   "3E__30_": 6,
+   "3E__52_": 7,
+   "49_on_off_23_": 11,
+   "49_on_off_25_": 9,
+   "49_on_off_E3_": 10,
+   "49_on_off__": 8,
+   "49_play_pause_23_": 15,
+   "49_play_pause_25_": 13,
+   "49_play_pause_E3_": 14,
+   "49_play_pause__": 12,
+   "49_play_stop_23_": 19,
+   "49_play_stop_25_": 17,
+   "49_play_stop_E3_": 18,
+   "49_play_stop__": 16,
+   "49_toggle_mute_23_": 23,
+   "49_toggle_mute_25_": 21,
+   "49_toggle_mute_E3_": 22,
+   "49_toggle_mute__": 20
+  },
+  "512450262": {
+   "3E__14_": 2,
+   "3E__20_": 3,
+   "3E__21_": 4,
+   "3E__23_": 5,
+   "3E__30_": 6,
+   "3E__52_": 7,
+   "49_on_off_23_": 11,
+   "49_on_off_25_": 9,
+   "49_on_off_E3_": 10,
+   "49_on_off__": 8
+  },
+  "666852593": {
+   "3E__14_": 2,
+   "3E__20_": 3,
+   "3E__21_": 4,
+   "3E__23_": 5,
+   "3E__30_": 6,
+   "3E__52_": 7,
+   "49__25_": 9,
+   "49___": 8
+  },
+  "750080934": {
+   "3E__14_": 2,
+   "3E__20_": 3,
+   "3E__21_": 4,
+   "3E__23_": 5,
+   "3E__30_": 6,
+   "3E__52_": 7,
+   "49_on_off_23_": 11,
+   "49_on_off_25_": 9,
+   "49_on_off_E3_": 10,
+   "49_on_off__": 8
   }
  },
  "registries": {
@@ -532,6 +1329,41 @@
      "serial_number": null,
      "sw_version": null,
      "via_device_id": null
+    },
+    {
+     "area_id": null,
+     "config_entries": [
+      "hue-entry"
+     ],
+     "config_entries_subentries": {
+      "hue-entry": [
+       null
+      ]
+     },
+     "configuration_url": null,
+     "connections": [],
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "disabled_by": null,
+     "entry_type": null,
+     "hw_version": null,
+     "id": "id-3",
+     "identifiers": [
+      [
+       "hue",
+       "door"
+      ]
+     ],
+     "labels": [],
+     "manufacturer": null,
+     "model": null,
+     "model_id": null,
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": "door",
+     "name_by_user": null,
+     "primary_config_entry": "hue-entry",
+     "serial_number": null,
+     "sw_version": null,
+     "via_device_id": null
     }
    ]
   },
@@ -557,7 +1389,7 @@
      "has_entity_name": false,
      "hidden_by": null,
      "icon": null,
-     "id": "id-3",
+     "id": "id-4",
      "labels": [],
      "modified_at": "2026-06-15T12:00:00+00:00",
      "name": null,
@@ -593,7 +1425,7 @@
      "has_entity_name": false,
      "hidden_by": null,
      "icon": null,
-     "id": "id-4",
+     "id": "id-5",
      "labels": [],
      "modified_at": "2026-06-15T12:00:00+00:00",
      "name": null,
@@ -629,7 +1461,7 @@
      "has_entity_name": false,
      "hidden_by": null,
      "icon": null,
-     "id": "id-5",
+     "id": "id-6",
      "labels": [],
      "modified_at": "2026-06-15T12:00:00+00:00",
      "name": null,
@@ -665,7 +1497,7 @@
      "has_entity_name": false,
      "hidden_by": null,
      "icon": null,
-     "id": "id-6",
+     "id": "id-7",
      "labels": [],
      "modified_at": "2026-06-15T12:00:00+00:00",
      "name": null,
@@ -701,7 +1533,7 @@
      "has_entity_name": false,
      "hidden_by": null,
      "icon": null,
-     "id": "id-7",
+     "id": "id-8",
      "labels": [],
      "modified_at": "2026-06-15T12:00:00+00:00",
      "name": null,
@@ -737,7 +1569,7 @@
      "has_entity_name": false,
      "hidden_by": null,
      "icon": null,
-     "id": "id-8",
+     "id": "id-9",
      "labels": [],
      "modified_at": "2026-06-15T12:00:00+00:00",
      "name": null,
@@ -773,7 +1605,7 @@
      "has_entity_name": false,
      "hidden_by": null,
      "icon": null,
-     "id": "id-9",
+     "id": "id-10",
      "labels": [],
      "modified_at": "2026-06-15T12:00:00+00:00",
      "name": null,
@@ -809,7 +1641,7 @@
      "has_entity_name": false,
      "hidden_by": null,
      "icon": null,
-     "id": "id-10",
+     "id": "id-11",
      "labels": [],
      "modified_at": "2026-06-15T12:00:00+00:00",
      "name": null,
@@ -845,7 +1677,7 @@
      "has_entity_name": false,
      "hidden_by": null,
      "icon": null,
-     "id": "id-11",
+     "id": "id-12",
      "labels": [],
      "modified_at": "2026-06-15T12:00:00+00:00",
      "name": null,
@@ -881,7 +1713,7 @@
      "has_entity_name": false,
      "hidden_by": null,
      "icon": null,
-     "id": "id-12",
+     "id": "id-13",
      "labels": [],
      "modified_at": "2026-06-15T12:00:00+00:00",
      "name": null,
@@ -910,6 +1742,78 @@
      "config_subentry_id": null,
      "created_at": "2026-06-15T12:00:00+00:00",
      "device_class": null,
+     "device_id": "id-3",
+     "disabled_by": null,
+     "entity_category": null,
+     "entity_id": "lock.door",
+     "has_entity_name": false,
+     "hidden_by": null,
+     "icon": null,
+     "id": "id-14",
+     "labels": [],
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": null,
+     "object_id_base": null,
+     "options": {},
+     "original_device_class": null,
+     "original_icon": null,
+     "original_name": null,
+     "platform": "hue",
+     "previous_unique_id": null,
+     "suggested_object_id": "door",
+     "supported_features": 0,
+     "translation_key": null,
+     "unique_id": "d-l",
+     "unit_of_measurement": null
+    },
+    {
+     "aliases": [],
+     "aliases_v2": [
+      null
+     ],
+     "area_id": null,
+     "capabilities": null,
+     "categories": {},
+     "config_entry_id": "hue-entry",
+     "config_subentry_id": null,
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "device_class": null,
+     "device_id": "id-3",
+     "disabled_by": null,
+     "entity_category": null,
+     "entity_id": "event.door",
+     "has_entity_name": false,
+     "hidden_by": null,
+     "icon": null,
+     "id": "id-15",
+     "labels": [],
+     "modified_at": "2026-06-15T12:00:00+00:00",
+     "name": null,
+     "object_id_base": null,
+     "options": {},
+     "original_device_class": "doorbell",
+     "original_icon": null,
+     "original_name": null,
+     "platform": "hue",
+     "previous_unique_id": null,
+     "suggested_object_id": "door",
+     "supported_features": 0,
+     "translation_key": null,
+     "unique_id": "d-e",
+     "unit_of_measurement": null
+    },
+    {
+     "aliases": [],
+     "aliases_v2": [
+      null
+     ],
+     "area_id": null,
+     "capabilities": null,
+     "categories": {},
+     "config_entry_id": "hue-entry",
+     "config_subentry_id": null,
+     "created_at": "2026-06-15T12:00:00+00:00",
+     "device_class": null,
      "device_id": null,
      "disabled_by": null,
      "entity_category": "diagnostic",
@@ -917,7 +1821,7 @@
      "has_entity_name": false,
      "hidden_by": null,
      "icon": null,
-     "id": "id-13",
+     "id": "id-16",
      "labels": [],
      "modified_at": "2026-06-15T12:00:00+00:00",
      "name": null,
@@ -953,7 +1857,7 @@
      "has_entity_name": false,
      "hidden_by": "user",
      "icon": null,
-     "id": "id-14",
+     "id": "id-17",
      "labels": [],
      "modified_at": "2026-06-15T12:00:00+00:00",
      "name": null,
@@ -989,7 +1893,7 @@
      "has_entity_name": false,
      "hidden_by": null,
      "icon": null,
-     "id": "id-15",
+     "id": "id-18",
      "labels": [],
      "modified_at": "2026-06-15T12:00:00+00:00",
      "name": null,
@@ -1016,6 +1920,11 @@
    {
     "friendly_name": "Night"
    }
+  ],
+  [
+   "binary_sensor.bell",
+   "on",
+   {}
   ],
   [
    "binary_sensor.co",
@@ -1073,11 +1982,215 @@
    }
   ],
   [
+   "climate.auto",
+   "auto",
+   {
+    "current_temperature": 20.5,
+    "hvac_modes": [
+     "auto",
+     "off"
+    ],
+    "max_temp": 35,
+    "min_temp": 7,
+    "supported_features": 1,
+    "target_temp_high": null,
+    "target_temp_low": null,
+    "temperature": 21
+   }
+  ],
+  [
+   "climate.dry",
+   "dry",
+   {
+    "current_temperature": 20.5,
+    "hvac_modes": [
+     "dry",
+     "fan_only",
+     "off"
+    ],
+    "max_temp": 35,
+    "min_temp": 7,
+    "supported_features": 1,
+    "target_temp_high": null,
+    "target_temp_low": null,
+    "temperature": 22
+   }
+  ],
+  [
+   "climate.fan",
+   "cool",
+   {
+    "current_temperature": 20.5,
+    "fan_mode": "on",
+    "fan_modes": [
+     "on",
+     "auto"
+    ],
+    "hvac_modes": [
+     "cool",
+     "off"
+    ],
+    "max_temp": 35,
+    "min_temp": 7,
+    "supported_features": 9,
+    "target_temp_high": null,
+    "target_temp_low": null,
+    "temperature": 30
+   }
+  ],
+  [
+   "climate.full",
+   "heat_cool",
+   {
+    "current_humidity": 44,
+    "current_temperature": 20.5,
+    "fan_mode": "medium",
+    "fan_modes": [
+     "Auto",
+     "Low",
+     "medium",
+     "HIGH",
+     "off"
+    ],
+    "humidity": 40,
+    "hvac_action": "heating",
+    "hvac_modes": [
+     "off",
+     "heat",
+     "cool",
+     "heat_cool",
+     "auto",
+     "dry"
+    ],
+    "max_humidity": 70,
+    "max_temp": 35,
+    "min_humidity": 20,
+    "min_temp": 7,
+    "supported_features": 47,
+    "swing_mode": "off",
+    "swing_modes": [
+     "vertical",
+     "horizontal",
+     "off"
+    ],
+    "target_temp_high": 25,
+    "target_temp_low": 18,
+    "temperature": null
+   }
+  ],
+  [
+   "climate.heat",
+   "heat",
+   {
+    "current_temperature": 20.5,
+    "hvac_modes": [
+     "heat",
+     "off"
+    ],
+    "max_temp": 30,
+    "min_temp": 5.3,
+    "supported_features": 1,
+    "target_temp_high": null,
+    "target_temp_low": null,
+    "temperature": 21
+   }
+  ],
+  [
+   "climate.lost",
+   "unavailable",
+   {
+    "current_temperature": 20.5,
+    "hvac_modes": [
+     "heat",
+     "off"
+    ],
+    "max_temp": 35,
+    "min_temp": 7,
+    "supported_features": 1,
+    "target_temp_high": null,
+    "target_temp_low": null,
+    "temperature": null
+   }
+  ],
+  [
+   "climate.odd",
+   "warming",
+   {
+    "hvac_modes": [
+     "warming"
+    ],
+    "supported_features": 1
+   }
+  ],
+  [
+   "climate.old",
+   "off",
+   {
+    "min_temp": 0,
+    "supported_features": 1,
+    "temperature": 0
+   }
+  ],
+  [
+   "climate.range",
+   "heat",
+   {
+    "current_temperature": 20.5,
+    "hvac_modes": [
+     "heat",
+     "cool",
+     "off"
+    ],
+    "max_temp": 40,
+    "min_temp": 60,
+    "supported_features": 2,
+    "target_temp_high": 26,
+    "target_temp_low": 18,
+    "temperature": null
+   }
+  ],
+  [
+   "climate.swing",
+   "off",
+   {
+    "current_temperature": 20.5,
+    "hvac_modes": [
+     "off",
+     "heat"
+    ],
+    "max_temp": 35,
+    "min_temp": 7,
+    "supported_features": 33,
+    "swing_mode": "on",
+    "swing_modes": [
+     "on",
+     "off"
+    ],
+    "target_temp_high": null,
+    "target_temp_low": null,
+    "temperature": null
+   }
+  ],
+  [
    "device_tracker.phone",
    "home",
    {
     "battery_charging": false,
     "battery_level": 15
+   }
+  ],
+  [
+   "event.bell",
+   "2026-06-15T11:00:00.000+00:00",
+   {
+    "device_class": "doorbell"
+   }
+  ],
+  [
+   "event.door",
+   "unknown",
+   {
+    "device_class": "doorbell"
    }
   ],
   [
@@ -1236,14 +2349,215 @@
    }
   ],
   [
+   "lock.bell",
+   "locked",
+   {}
+  ],
+  [
+   "lock.door",
+   "locked",
+   {}
+  ],
+  [
+   "lock.event",
+   "unlocked",
+   {}
+  ],
+  [
    "lock.gate",
    "locked",
    {}
   ],
   [
+   "lock.lonely",
+   "locked",
+   {}
+  ],
+  [
+   "media_player.all",
+   "playing",
+   {
+    "device_class": "speaker",
+    "is_volume_muted": true,
+    "supported_features": 23949
+   }
+  ],
+  [
+   "media_player.none",
+   "idle",
+   {
+    "supported_features": 2
+   }
+  ],
+  [
+   "media_player.power",
+   "standby",
+   {
+    "supported_features": 128
+   }
+  ],
+  [
+   "media_player.receiver",
+   "on",
+   {
+    "device_class": "receiver",
+    "source": "Many 95",
+    "source_list": [
+     "Many 0",
+     "Many 1",
+     "Many 2",
+     "Many 3",
+     "Many 4",
+     "Many 5",
+     "Many 6",
+     "Many 7",
+     "Many 8",
+     "Many 9",
+     "Many 10",
+     "Many 11",
+     "Many 12",
+     "Many 13",
+     "Many 14",
+     "Many 15",
+     "Many 16",
+     "Many 17",
+     "Many 18",
+     "Many 19",
+     "Many 20",
+     "Many 21",
+     "Many 22",
+     "Many 23",
+     "Many 24",
+     "Many 25",
+     "Many 26",
+     "Many 27",
+     "Many 28",
+     "Many 29",
+     "Many 30",
+     "Many 31",
+     "Many 32",
+     "Many 33",
+     "Many 34",
+     "Many 35",
+     "Many 36",
+     "Many 37",
+     "Many 38",
+     "Many 39",
+     "Many 40",
+     "Many 41",
+     "Many 42",
+     "Many 43",
+     "Many 44",
+     "Many 45",
+     "Many 46",
+     "Many 47",
+     "Many 48",
+     "Many 49",
+     "Many 50",
+     "Many 51",
+     "Many 52",
+     "Many 53",
+     "Many 54",
+     "Many 55",
+     "Many 56",
+     "Many 57",
+     "Many 58",
+     "Many 59",
+     "Many 60",
+     "Many 61",
+     "Many 62",
+     "Many 63",
+     "Many 64",
+     "Many 65",
+     "Many 66",
+     "Many 67",
+     "Many 68",
+     "Many 69",
+     "Many 70",
+     "Many 71",
+     "Many 72",
+     "Many 73",
+     "Many 74",
+     "Many 75",
+     "Many 76",
+     "Many 77",
+     "Many 78",
+     "Many 79",
+     "Many 80",
+     "Many 81",
+     "Many 82",
+     "Many 83",
+     "Many 84",
+     "Many 85",
+     "Many 86",
+     "Many 87",
+     "Many 88",
+     "Many 89",
+     "Many 90",
+     "Many 91",
+     "Many 92",
+     "Many 93",
+     "Many 94",
+     "Many 95",
+     "Many 96"
+    ],
+    "supported_features": 3072
+   }
+  ],
+  [
+   "media_player.some",
+   "idle",
+   {
+    "supported_features": 19853
+   }
+  ],
+  [
+   "media_player.tv",
+   "on",
+   {
+    "device_class": "tv",
+    "is_volume_muted": false,
+    "source": "TV/Tuner",
+    "source_list": [
+     "HDMI 1",
+     "TV/Tuner",
+     "Net_flix!",
+     "HDMI 1"
+    ],
+    "supported_features": 19853
+   }
+  ],
+  [
+   "media_player.tv_plain",
+   "off",
+   {
+    "device_class": "tv",
+    "supported_features": 128
+   }
+  ],
+  [
+   "media_player.wrong",
+   "idle",
+   {
+    "supported_features": 128
+   }
+  ],
+  [
    "person.sam",
    "not_home",
    {}
+  ],
+  [
+   "remote.hub",
+   "on",
+   {
+    "activity_list": [
+     "Listen",
+     "Watch: TV"
+    ],
+    "current_activity": "Watch: TV",
+    "supported_features": 4
+   }
   ],
   [
    "remote.plain",
@@ -1487,6 +2801,39 @@
    "valve.main",
    "open",
    {}
+  ],
+  [
+   "water_heater.modes",
+   "eco",
+   {
+    "current_temperature": 40.2,
+    "max_temp": 65,
+    "min_temp": 30,
+    "operation_list": [
+     "off",
+     "eco"
+    ],
+    "operation_mode": "eco",
+    "supported_features": 3,
+    "temperature": 45
+   }
+  ],
+  [
+   "water_heater.plain",
+   "off",
+   {
+    "current_temperature": null,
+    "supported_features": 1,
+    "temperature": 62
+   }
+  ],
+  [
+   "water_heater.switch",
+   "off",
+   {
+    "supported_features": 9,
+    "temperature": 55
+   }
   ]
  ],
  "steps": [],

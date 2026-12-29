@@ -73,11 +73,13 @@ python $C run 21964 < "$SEED.in" > "$SEED.out" &
 1. Notifications in the sidebar has "HomeKit Pairing" with a code. Settings
    shows a HomeKit Bridge entry.
 2. `echo "pair 111-22-333" >&9`: refused. `echo "pair CODE" >&9` with the
-   code shown: `$SEED.out` lists the bridge, Plug, Lamp, Blind and three sensors,
-   and the notification goes away.
+   code shown: `$SEED.out` lists the bridge, Plug, Lamp, Blind, Heating and
+   three sensors, and the notification goes away.
 3. `echo "set Plug 25 true" >&9`: `switch.plug` is `on`. Switch it off
    in the UI: `$SEED.out` has `told` with the new value at once. `echo "set
-   Blind 7C 40" >&9`: `cover.blind` is at 40%.
+   Blind 7C 40" >&9`: `cover.blind` is at 40%. `echo "set Heating 35 23" >&9`:
+   the stand-in accessory prints 23, as nobody sees it on a thermostat that
+   is off.
 4. Restart hars and `echo list >&9`: the same accessories with the same
    numbers, without pairing again.
 5. `echo unpair >&9`: a code is shown again. Delete the entry: the port is

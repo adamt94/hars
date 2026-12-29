@@ -364,12 +364,16 @@ impl Thing for Fan {
         }
     }
 
+    fn reshapes(&self) -> &'static [&'static str] {
+        &["percentage_step", "preset_modes"]
+    }
+
     fn follows(&self) -> Vec<EntityId> {
         let sensors = self.purifier.iter().flat_map(|p| &p.sensors);
         sensors.map(|(entity, _)| entity.clone()).collect()
     }
 
-    fn linked(&mut self, desk: &mut Desk<'_>, state: &State) {
+    fn linked(&mut self, desk: &mut Desk<'_>, _: Option<&State>, state: &State) {
         if matches!(state.state.as_str(), "unavailable" | "unknown") {
             return;
         }

@@ -85,9 +85,11 @@ impl Thing for Humidifier {
             desk.call("humidifier", service, data, said.into());
         }
         let Some(sent) = of(self.wanted) else { return };
-        let Some((wanted, state)) = Num::of(sent).zip(desk.hass.states().get(desk.entity)) else {
+        let Some(state) = desk.hass.states().get(desk.entity) else {
+            desk.failed = true;
             return;
         };
+        let Some(wanted) = Num::of(sent) else { return };
         let limit = |key: &str, usual: i64| {
             let limit = state.attributes.get(key).and_then(Value::as_f64);
             limit.map_or(usual, round_int)
@@ -106,11 +108,15 @@ impl Thing for Humidifier {
         desk.call("humidifier", "set_humidity", data, said.into());
     }
 
+    fn reshapes(&self) -> &'static [&'static str] {
+        &["max_humidity", "min_humidity"]
+    }
+
     fn follows(&self) -> Vec<EntityId> {
         self.sensor.iter().cloned().collect()
     }
 
-    fn linked(&mut self, desk: &mut Desk<'_>, state: &State) {
+    fn linked(&mut self, desk: &mut Desk<'_>, _: Option<&State>, state: &State) {
         if let Some(humidity) = float(&state.state) {
             desk.accessory.set(self.humidity, humidity);
         }

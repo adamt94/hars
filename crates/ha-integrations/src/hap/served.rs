@@ -143,6 +143,10 @@ pub(crate) struct Characteristic {
     value: Value,
     limits: Option<Box<Limits>>,
     valid: Option<Box<[i64]>>,
+    /// A controller may write what isn't valid.
+    lenient: bool,
+    /// What it is called instead of its type's name.
+    title: &'static str,
 }
 
 impl Characteristic {
@@ -153,6 +157,8 @@ impl Characteristic {
             value: Value::Null,
             limits: None,
             valid: None,
+            lenient: false,
+            title: "",
         };
         this.value = this.default();
         this
@@ -275,6 +281,9 @@ impl Characteristic {
             "perms": permissions.collect::<Value>(),
             "format": self.kind.format,
         });
+        if !self.title.is_empty() {
+            out["description"] = self.title.into();
+        }
         if matches!(self.kind.format(), Format::Whole | Format::Float) {
             let Limits { min, max, step } = self.limits();
             for (key, limit) in [("minValue", min), ("maxValue", max), ("minStep", step)] {
@@ -488,16 +497,32 @@ impl Accessory {
     /// `configure_char(value=…)`: nobody is told, and what counts as false
     /// in Python isn't set.
     pub fn init(&mut self, at: At, value: impl Into<Value>) {
-        let (value, before) = (value.into(), self.news.len());
+        let value = value.into();
         let falsy = match &value {
             Value::Null | Value::Bool(false) => true,
             Value::String(s) => s.is_empty(),
             value => Num::of(value).is_some_and(|n| n.float() == 0.0),
         };
         if !falsy {
-            self.set(at, value);
-            self.news.truncate(before);
+            self.quietly(at, value);
         }
+    }
+
+    /// [`set`](Self::set), but nobody is told.
+    pub fn quietly(&mut self, at: At, value: impl Into<Value>) {
+        let before = self.news.len();
+        self.set(at, value);
+        self.news.truncate(before);
+    }
+
+    /// `display_name`.
+    pub fn title(&mut self, at: At, title: &'static str) {
+        self.get_mut(at).title = title;
+    }
+
+    /// `allow_invalid_client_values`.
+    pub fn take_any(&mut self, at: At) {
+        self.get_mut(at).lenient = true;
     }
 
     /// `configure_char(properties=…)`.
@@ -532,7 +557,7 @@ impl Accessory {
     /// if it can't be; else whether it changed something.
     pub fn write(&mut self, at: At, value: &Value) -> Option<bool> {
         let c = self.get_mut(at);
-        let value = c.to_valid(value).filter(|v| c.is_valid(v))?;
+        let value = c.to_valid(value).filter(|v| c.lenient || c.is_valid(v))?;
         let before = std::mem::replace(&mut c.value, value);
         Some(!eq_json(&before, &c.value))
     }

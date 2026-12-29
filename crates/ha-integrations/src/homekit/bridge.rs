@@ -4,11 +4,12 @@
 
 use super::about;
 use super::ids::{Aids, Iids, aid_store, iid_store};
-use super::kinds::{Call, Config, Desk, Later, Thing, choose, text};
+use super::kinds::{Act, Config, Desk, Later, Thing, choose, text};
 use crate::hap::host::{self, Door, Host, Nonsense, Who};
 use crate::hap::served::{Accessory, At, News};
 use crate::hap::tlv;
 use crate::homekit_controller::Names;
+use futures_util::FutureExt;
 use ha_core::entityfilter::{EntityFilter, FilterLists};
 use ha_core::py::{eq_json, str_json};
 use ha_core::storage::write_atomic;
@@ -27,12 +28,6 @@ use tokio::time::Instant;
 const MOST: usize = 150;
 /// `RELOAD_ON_CHANGE_ATTRS`.
 const SHAPE: [&str; 3] = ["supported_features", "device_class", "unit_of_measurement"];
-/// Those of lights.
-const LIGHT_SHAPE: [&str; 3] = [
-    "supported_color_modes",
-    "max_color_temp_kelvin",
-    "min_color_temp_kelvin",
-];
 
 /// More than the characteristics of all the accessories there may be.
 const MOST_SUBSCRIBED: usize = 8192;
@@ -117,8 +112,9 @@ impl Wanted {
     }
 }
 
-/// What one request sent to a service of an accessory.
-type Together = (u64, u16, Vec<(At, Value)>);
+/// What one request sent to a service of an accessory, and where the results
+/// for it are.
+type Together = (u64, u16, Vec<(At, Value)>, Vec<usize>);
 
 /// What an entity is to an accessory.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -220,7 +216,7 @@ impl Part {
     fn desk<T>(
         &mut self,
         hass: &Hass,
-        calls: &mut Vec<Call>,
+        calls: &mut Vec<Act>,
         work: impl FnOnce(&mut dyn Thing, &mut Desk<'_>) -> T,
     ) -> T {
         let mut later = Vec::new();
@@ -230,6 +226,7 @@ impl Part {
             accessory: &mut self.accessory,
             calls,
             later: &mut later,
+            failed: false,
         };
         let done = work(&mut *self.thing, &mut desk);
         for later in later {
@@ -246,7 +243,7 @@ impl Part {
     }
 
     /// `async_update_state_callback`.
-    fn update(&mut self, hass: &Hass, calls: &mut Vec<Call>, state: &State) {
+    fn update(&mut self, hass: &Hass, calls: &mut Vec<Act>, state: &State) {
         if matches!(state.state.as_str(), "unavailable" | "unknown") {
             return;
         }
@@ -477,8 +474,7 @@ impl Bridge {
             return false;
         }
         let domain = state.entity_id.domain();
-        // `state_needs_accessory_mode`, of what is served.
-        if !alone && domain == "lock" {
+        if !alone && super::kinds::is_best_alone(state) {
             if self.wanted.without_alone {
                 return false;
             }
@@ -532,6 +528,7 @@ impl Bridge {
                 accessory: &mut accessory,
                 calls: &mut calls,
                 later: &mut Vec::new(),
+                failed: false,
             },
             iids,
             state,
@@ -670,13 +667,7 @@ impl Bridge {
                         && old.state != "unavailable"
                         && new.state != "unavailable"
                     {
-                        let more: &[&str] = match new.entity_id.domain() {
-                            "light" => &LIGHT_SHAPE,
-                            "fan" => &["percentage_step", "preset_modes"],
-                            "humidifier" => &["max_humidity", "min_humidity"],
-                            _ => &[],
-                        };
-                        let mut shape = SHAPE.iter().chain(more);
+                        let mut shape = SHAPE.iter().chain(part.thing.reshapes());
                         if shape.any(|key| {
                             let old = old.attributes.get(*key).unwrap_or(&Value::Null);
                             !eq_json(old, new.attributes.get(*key).unwrap_or(&Value::Null))
@@ -690,7 +681,7 @@ impl Bridge {
                 (_, None) => {}
                 (Role::Linked, Some(new)) => {
                     part.desk(&self.hass, &mut calls, |thing, desk| {
-                        thing.linked(desk, new)
+                        thing.linked(desk, old_state.as_deref(), new)
                     });
                 }
                 (Role::Battery, Some(new)) => {
@@ -953,9 +944,8 @@ impl Bridge {
         }
         let mut calls = Vec::new();
         let mut results = Vec::new();
-        let mut fine = true;
-        let mut parts = self.parts.lock();
-        let parts = &mut *parts;
+        let mut guard = self.parts.lock();
+        let parts = &mut *guard;
         // What each part of an accessory was sent.
         let mut together: Vec<Together> = Vec::new();
         for one in asked {
@@ -966,9 +956,20 @@ impl Bridge {
                 None => continue,
             };
             let (aid, iid) = id(one)?;
+            // The last word on each: one can be written twice.
             let mut result = |status: i64| {
-                fine &= status == 0;
-                results.push(json!({"aid": aid, "iid": iid, "status": status}));
+                let one = json!({"aid": aid, "iid": iid, "status": status});
+                let known = |r: &Value| r["aid"] == aid && r["iid"] == iid;
+                match results.iter().position(known) {
+                    Some(place) => {
+                        results[place] = one;
+                        place
+                    }
+                    None => {
+                        results.push(one);
+                        results.len() - 1
+                    }
+                }
             };
             if value.is_null() {
                 result(status::INVALID);
@@ -995,35 +996,47 @@ impl Bridge {
                 result(status::FAILED);
                 continue;
             };
-            result(0);
+            let place = result(0);
             let Some(part) = part else { continue };
             if at.0 == INFORMATION {
                 // "Identify" is all there is to write: nothing does it.
                 continue;
             }
             let kept = part.accessory.get(at).value().clone();
-            part.desk(&self.hass, &mut calls, |thing, desk| {
+            let failed = part.desk(&self.hass, &mut calls, |thing, desk| {
                 thing.written(desk, at, &kept);
+                desk.failed
             });
             self.publish(std::mem::take(&mut part.accessory.news), None);
-            if changed {
+            if failed {
+                results[place]["status"] = json!(status::FAILED);
+            } else if changed {
                 part.accessory.tell(at);
                 self.publish(std::mem::take(&mut part.accessory.news), Some(from));
             }
             let sent = (at, value.clone());
             match together.iter_mut().find(|t| (t.0, t.1) == (aid, at.0)) {
-                Some((_, _, all)) => all.push(sent),
-                None => together.push((aid, at.0, vec![sent])),
+                Some((_, _, all, places)) => {
+                    all.push(sent);
+                    places.push(place);
+                }
+                None => together.push((aid, at.0, vec![sent], vec![place])),
             }
         }
-        for (aid, _, all) in together {
+        for (aid, _, all, places) in together {
             if let Some(part) = parts.all.iter_mut().find(|p| p.accessory.aid == aid) {
-                part.desk(&self.hass, &mut calls, |thing, desk| {
+                let failed = part.desk(&self.hass, &mut calls, |thing, desk| {
                     thing.all_written(desk, &all);
+                    desk.failed
                 });
                 self.publish(std::mem::take(&mut part.accessory.news), None);
+                for place in places.into_iter().filter(|_| failed) {
+                    results[place]["status"] = json!(status::FAILED);
+                }
             }
         }
+        drop(guard);
+        let fine = results.iter().all(|one| one["status"] == 0);
         self.act(calls);
         self.sooner.notify_one();
         Ok((!fine).then(|| json!({"characteristics": results})))
@@ -1031,8 +1044,9 @@ impl Bridge {
 
     // ---- actions and time ----
 
-    /// `async_call_service`.
-    fn act(&self, calls: Vec<Call>) {
+    /// `async_call_service`. What services do at once is done when this
+    /// returns, so a later request comes after it: call it without a lock.
+    fn act(&self, calls: Vec<Act>) {
         if calls.is_empty() {
             return;
         }
@@ -1042,10 +1056,14 @@ impl Bridge {
             all.push((call, Context::at(now), now));
         }
         let hass = self.hass.clone();
-        tokio::spawn(async move {
-            let calls = all.into_iter().map(|(call, context, now)| {
+        let mut work = Box::pin(async move {
+            let calls = all.into_iter().map(|(act, context, now)| {
                 let hass = &hass;
                 async move {
+                    let call = match act {
+                        Act::Call(call) => call,
+                        Act::Fire(kind) => return hass.bus().fire(Event::new(kind, now, context)),
+                    };
                     let (domain, service) = (call.domain, call.service.as_str());
                     let own = Value::from(call.entity.as_str());
                     let said = json!({
@@ -1068,6 +1086,9 @@ impl Bridge {
             });
             futures_util::future::join_all(calls).await;
         });
+        if work.as_mut().now_or_never().is_none() {
+            tokio::spawn(work);
+        }
     }
 
     /// When the next accessory wants to go on.
@@ -1079,7 +1100,6 @@ impl Bridge {
     pub fn run_due(&self) {
         let now = Instant::now();
         let mut parts = self.parts.lock();
-        let parts = &mut *parts;
         let mut calls = Vec::new();
         for part in &mut parts.all {
             let before = part.due.len();
@@ -1089,6 +1109,7 @@ impl Bridge {
             }
             self.publish(std::mem::take(&mut part.accessory.news), None);
         }
+        drop(parts);
         self.act(calls);
     }
 }
@@ -1145,6 +1166,9 @@ fn link(
     let domain = state.entity_id.domain();
     if matches!(domain, "fan" | "humidifier") {
         look("linked_humidity_sensor", "sensor", "humidity");
+    }
+    if domain == "lock" {
+        look("linked_doorbell_sensor", "event", "doorbell");
     }
     if domain == "fan" {
         look("linked_temperature_sensor", "sensor", "temperature");
