@@ -1069,6 +1069,40 @@ async fn a_blind_out_of_reach_keeps_the_way_it_went() {
     assert_eq!((&sent["iid"], &sent["value"]), (&json!(13), &json!(0)));
 }
 
+/// Limits that change while the row has a new id the entity doesn't know of
+/// yet are the row's once it does.
+#[tokio::test]
+async fn limits_that_change_during_a_rename_reach_the_row() {
+    let c = |iid: u64, kind: &str, value: u64, min: u64, max: u64| json!({"iid": iid, "type": kind, "format": "float", "perms": ["pr", "pw", "ev"], "value": value, "minValue": min, "maxValue": max});
+    let thermostat = json!({"iid": 10, "type": "4A", "characteristics": [
+        c(11, "0F", 1, 0, 2), c(12, "33", 1, 0, 3), c(13, "11", 20, 0, 50),
+        c(14, "35", 21, 10, 30), c(15, "12", 18, 5, 25), c(16, "0D", 24, 15, 35),
+    ]});
+    let accessory = Accessory::start(PAIRING, &with(thermostat)).await;
+    let bench = Bench::loaded(&accessory).await;
+    let subscribed = || accessory.subscribed().contains(&(9, 12));
+    until("subscribed", subscribed).await;
+    let limits = |id: &str| {
+        let snapshot = bench.registry.snapshot();
+        let row = snapshot.entities.iter().find(|e| e.entity_id == *id);
+        let can = json!(row.unwrap().capabilities);
+        (can["min_temp"].as_f64(), can["max_temp"].as_f64())
+    };
+    let (from, to) = ("climate.other", "climate.hall");
+    assert_eq!(limits(from), (Some(10.0), Some(30.0)));
+    let follows = &crate::components::follows;
+    let patch = EntityPatch::default();
+    bench
+        .registry
+        .rename_entity(from, to, &patch, follows)
+        .unwrap();
+    accessory.tell(json!({"aid": 9, "iid": 12, "value": 3}));
+    until("on auto", || bench.shown(from) == "heat_cool").await;
+    bench.components.registry_edit(|| ());
+    assert_eq!(bench.shown(to), "heat_cool");
+    assert_eq!(limits(to), (Some(5.0), Some(35.0)));
+}
+
 #[tokio::test]
 async fn limits_no_real_one_has_do_no_harm() {
     let c = |iid: u64, kind: &str, value: Value| json!({"iid": iid, "type": kind, "format": "float", "perms": ["pr", "pw"], "value": value, "minValue": -1e300, "maxValue": 1e300, "minStep": 1e-300});

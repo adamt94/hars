@@ -798,6 +798,8 @@ impl Hub {
             now.items[i].ident = fresh;
             if moved {
                 let item = &mut now.items[i];
+                // What it listed since its row moved reached no row.
+                item.listed = None;
                 if matches!(item.plan.what, What::Button(_))
                     && let Some(last) = crate::button::restored(&self.hass, &item.ident.entity_id)
                 {
