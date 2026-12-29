@@ -1450,3 +1450,49 @@ async fn an_unpairing_that_fails_shows_no_code_later() {
     home.until(|| home.hass.notifications().list() == json!([]))
         .await;
 }
+
+/// Several that wait for an entry's first attempt all get their turn, one
+/// after the other.
+#[tokio::test]
+async fn those_that_wait_for_a_setup_take_turns() {
+    let home = Home::new().await;
+    let status = Status::new(home.entries.clone(), "bridge");
+    let (end, ended) = tokio::sync::oneshot::channel::<()>();
+    let running = crate::Running::start("bridge", status, |status| {
+        tokio::spawn(async move {
+            let _ = ended.await;
+            status.set(EntryState::Loaded, None);
+            std::future::pending().await
+        })
+    });
+    let endpoints = crate::Endpoints {
+        homekit: home.shared.clone(),
+        ..Default::default()
+    };
+    let setup = running.setup.clone();
+    let flows = crate::flow::Manager::new(
+        &home.hass,
+        home.entries.clone(),
+        home.components.clone(),
+        endpoints,
+        vec![running],
+        None,
+    )
+    .unwrap();
+    assert!(setup.try_lock().is_err());
+    let ends = async {
+        tokio::task::yield_now().await;
+        end.send(()).unwrap();
+    };
+    let all = async {
+        tokio::join!(
+            flows.reload("bridge"),
+            flows.reload("bridge"),
+            flows.remove_entry("bridge"),
+            ends
+        )
+    };
+    let (.., removed, ()) = tokio::time::timeout(TIME, all).await.unwrap();
+    assert!(removed.is_some());
+    assert!(home.entries.get("bridge").is_none());
+}

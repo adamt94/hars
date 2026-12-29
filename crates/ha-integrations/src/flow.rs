@@ -2255,23 +2255,25 @@ impl Manager {
     /// whose first attempt is running is waited for without holding up
     /// the others.
     async fn turn(&self, entry_id: &str) -> tokio::sync::OwnedMutexGuard<()> {
+        let of = || {
+            let tasks = self.tasks.lock();
+            let task = tasks.iter().find(|r| r.entry_id == entry_id)?;
+            Some(task.setup.clone())
+        };
         loop {
-            let removing = self.lifecycle.clone().lock_owned().await;
-            let setup = {
-                let tasks = self.tasks.lock();
-                tasks
-                    .iter()
-                    .find(|r| r.entry_id == entry_id)
-                    .map(|r| r.setup.clone())
+            let setup = of();
+            // Held by the entry's task until then. It is kept until this
+            // has the turn: two that wait would hand it to each other
+            // forever.
+            let ended = match &setup {
+                Some(setup) => Some(setup.lock().await),
+                None => None,
             };
-            match setup {
-                // Held by the entry's task: wait for it without holding
-                // up other entries, then look again.
-                Some(setup) if setup.try_lock().is_err() => {
-                    drop(removing);
-                    drop(setup.lock().await);
-                }
-                _ => return removing,
+            let turn = self.lifecycle.clone().lock_owned().await;
+            drop(ended);
+            // Unless another task runs for it by now.
+            if of().as_ref().map(Arc::as_ptr) == setup.as_ref().map(Arc::as_ptr) {
+                return turn;
             }
         }
     }
