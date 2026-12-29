@@ -252,7 +252,8 @@ impl Code<'_> {
             let host = bridge.host.lock();
             (!host.paired()).then(|| (host.code.clone(), host.setup_id.clone()))
         };
-        if code.is_some() == self.shown {
+        let again = code.is_some() && bridge.show_again.swap(false, Ordering::AcqRel);
+        if code.is_some() == self.shown && !again {
             return;
         }
         self.shown = code.is_some();
@@ -467,9 +468,6 @@ async fn run(
             () = bridge.sooner.notified() => {}
             () = bridge.changed.notified() => {
                 what.send_replace(said(&bridge, &host, &known, port));
-                if bridge.show_again.swap(false, Ordering::AcqRel) {
-                    code.shown = false;
-                }
                 code.show(&bridge);
             }
         }

@@ -17,15 +17,12 @@ pub fn load(dir: &Path) -> Result<Option<Yaml>, ha_core::yaml::YamlError> {
     ha_core::yaml::load_file(&file, Some(&secrets)).map(Some)
 }
 
-/// What `automation.reload` reads: the file's automations as they are
-/// now, or why HA's `load_yaml_config_file` would refuse the file (it is
-/// gone, doesn't parse, or isn't a mapping; an empty one is no
-/// automations). Blocking.
-pub fn automations(dir: &Path) -> Result<Vec<Yaml>, String> {
+/// The file as it is now, for a reload, or why HA's `load_yaml_config_file`
+/// would refuse it (it is gone, doesn't parse, or isn't a mapping; an empty
+/// one is a mapping of nothing). Blocking.
+fn reloaded(dir: &Path) -> Result<Yaml, String> {
     match load(dir) {
-        Ok(Some(config @ (Yaml::Map(_) | Yaml::Null))) => {
-            Ok(ha_automation::from_config_yaml(&config))
-        }
+        Ok(Some(config @ (Yaml::Map(_) | Yaml::Null))) => Ok(config),
         Ok(Some(_)) => {
             Err("The configuration file configuration.yaml does not contain a dictionary".into())
         }
@@ -37,17 +34,16 @@ pub fn automations(dir: &Path) -> Result<Vec<Yaml>, String> {
     }
 }
 
+/// What `automation.reload` reads: the file's automations. Blocking.
+pub fn automations(dir: &Path) -> Result<Vec<Yaml>, String> {
+    reloaded(dir).map(|config| ha_automation::from_config_yaml(&config))
+}
+
 /// Whether `homekit` is in the file, which `homekit.reload` starts the
 /// bridges anew for. Blocking.
 #[cfg(feature = "homekit")]
-pub fn has_homekit(dir: &Path) -> bool {
-    match load(dir) {
-        Ok(config) => config.is_some_and(|c| c.get("homekit").is_some()),
-        Err(e) => {
-            tracing::error!("configuration.yaml: {e}");
-            false
-        }
-    }
+pub fn has_homekit(dir: &Path) -> Result<bool, String> {
+    reloaded(dir).map(|config| config.get("homekit").is_some())
 }
 
 /// Whether hars reads a key's contents: `recorder:` exactly, and every
@@ -266,10 +262,15 @@ mod tests {
         assert_eq!(ignored(&config), vec![("homekit", Ignored::Options)]);
         let dir = std::env::temp_dir().join(format!("hars-homekit-yaml-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        assert!(!has_homekit(&dir));
-        for (text, has) in [("homekit:\n", true), ("sun:\n", false), ("a: [\n", false)] {
+        assert!(has_homekit(&dir).is_err());
+        for (text, has) in [
+            ("homekit:\n", Some(true)),
+            ("sun:\n", Some(false)),
+            ("a: [\n", None),
+            ("- a\n", None),
+        ] {
             std::fs::write(dir.join("configuration.yaml"), text).unwrap();
-            assert_eq!(has_homekit(&dir), has, "{text}");
+            assert_eq!(has_homekit(&dir).ok(), has, "{text}");
         }
         std::fs::remove_dir_all(&dir).unwrap();
     }

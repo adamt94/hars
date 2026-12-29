@@ -2349,6 +2349,10 @@ impl Manager {
     /// starts again from the entry as it is now. An entry with nothing
     /// running here is left as it is.
     pub async fn reload(self: &Arc<Self>, entry_id: &str) {
+        // `HomeKit.async_stop`: a reset comes to its end first. Not in this
+        // entry's turn, which others wait for too.
+        #[cfg(feature = "homekit")]
+        let _rest = self.endpoints.homekit.at_rest(entry_id).await;
         let _turn = self.turn(entry_id).await;
         let Some(entry) = self.entries.get(entry_id) else {
             return;
@@ -2391,6 +2395,10 @@ impl Manager {
     }
 
     async fn remove(&self, entry_id: &str) -> Option<bool> {
+        // `HomeKit.async_stop`: a reset comes to its end first. Not in this
+        // entry's turn, which others wait for too.
+        #[cfg(feature = "homekit")]
+        let _rest = self.endpoints.homekit.at_rest(entry_id).await;
         // `_async_remove` takes the entry's setup lock: an entry whose
         // first setup attempt is running is removed once it has ended, and
         // whoever added it has its answer.

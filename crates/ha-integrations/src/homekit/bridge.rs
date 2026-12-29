@@ -194,15 +194,14 @@ struct Parts {
 }
 
 impl Parts {
-    /// The entity's accessory goes. What it was linked with.
-    fn remove(&mut self, entity: &EntityId) -> Option<Config> {
-        let place = self.all.iter().position(|p| p.entity == *entity)?;
+    /// An accessory goes.
+    fn remove(&mut self, place: usize) -> Part {
         let old = self.all.remove(place);
         for of in self.by_entity.values_mut() {
             of.retain(|(aid, _)| *aid != old.accessory.aid);
         }
         self.by_entity.retain(|_, of| !of.is_empty());
-        Some(old.links)
+        old
     }
 }
 
@@ -236,7 +235,7 @@ pub(super) struct Bridge {
     /// arithmetic of a setup: one at a time.
     pub door: Arc<tokio::sync::Mutex<Door>>,
     /// `_reset_lock`.
-    pub resetting: tokio::sync::Mutex<()>,
+    pub resetting: Arc<tokio::sync::Mutex<()>>,
     /// The code is to be shown, though it is already.
     pub show_again: AtomicBool,
     running: Arc<AtomicBool>,
@@ -347,7 +346,7 @@ impl Bridge {
             sooner: Notify::new(),
             changed: Notify::new(),
             door: Arc::new(tokio::sync::Mutex::new(Door::new(Instant::now()))),
-            resetting: tokio::sync::Mutex::default(),
+            resetting: Arc::default(),
             show_again: AtomicBool::new(false),
             running,
         })
@@ -767,29 +766,57 @@ impl Bridge {
             return;
         };
         let mut parts = self.parts.lock();
-        let Some(links) = parts.remove(entity) else {
+        let Some(place) = parts.all.iter().position(|p| p.entity == *entity) else {
             return;
         };
-        self.create(&mut parts, &state, registries, domain_of, Some(links));
+        // One without a bridge stays as it was if it can't be made again.
+        let watched = self.is_alone().then(|| parts.by_entity.clone());
+        let old = parts.remove(place);
+        let links = Some(old.links.clone());
+        let made = self.create(&mut parts, &state, registries, domain_of, links);
+        if let (false, Some(watched)) = (made, watched) {
+            parts.all.push(old);
+            parts.by_entity = watched;
+        }
         drop(parts);
         self.save_numbers();
     }
 
-    /// `_async_remove_accessories_by_entity_id`: those that were there, with
-    /// what each was linked with.
-    pub fn take_out(&self, ids: &[EntityId]) -> Vec<(EntityId, Config)> {
+    /// `_async_remove_accessories_by_entity_id`: those that were there, by
+    /// the ids asked for, with what each was linked with. An entity may have
+    /// another id than when its accessory was made.
+    pub fn take_out(
+        &self,
+        ids: &[EntityId],
+        registries: &Registries,
+    ) -> Vec<(EntityId, Option<Config>)> {
         let mut parts = self.parts.lock();
-        let gone = ids
-            .iter()
-            .filter_map(|id| Some((id.clone(), parts.remove(id)?)));
-        gone.collect()
+        let mut gone = Vec::new();
+        for id in ids {
+            let row = registries
+                .entities
+                .iter()
+                .find(|e| e.entity_id == id.as_str());
+            let row = row.map(|r| &**r);
+            if !parts.aids.has(id.as_str(), row) {
+                continue;
+            }
+            let aid = parts.aids.of(id.as_str(), row);
+            let place = parts.all.iter().position(|p| Some(p.accessory.aid) == aid);
+            if let Some(place) = place {
+                let old = parts.remove(place);
+                let links = (old.entity == *id).then_some(old.links);
+                gone.push((id.clone(), links));
+            }
+        }
+        gone
     }
 
     /// `_async_recreate_removed_accessories_in_bridge_mode`. Blocking: it
     /// writes files.
     pub fn put_back(
         &self,
-        gone: Vec<(EntityId, Config)>,
+        gone: Vec<(EntityId, Option<Config>)>,
         registries: &Registries,
         domain_of: &dyn Fn(&str) -> Option<String>,
     ) {
@@ -800,7 +827,7 @@ impl Bridge {
                 tracing::warn!("The underlying entity {id} disappeared during reload");
                 continue;
             };
-            self.create(&mut parts, &state, registries, domain_of, Some(links));
+            self.create(&mut parts, &state, registries, domain_of, links);
         }
         self.save_numbers();
     }
@@ -810,7 +837,11 @@ impl Bridge {
         self.show_again.store(true, Ordering::Release);
         let nobody = |_: &mut Host| Ok((Vec::new(), Some(Vec::new())));
         // Any answer is that it failed.
-        self.pair(0, nobody).await.is_ok_and(|said| said.is_empty())
+        let done = self.pair(0, nobody).await.is_ok_and(|said| said.is_empty());
+        if !done {
+            self.show_again.store(false, Ordering::Release);
+        }
+        done
     }
 
     #[cfg(test)]

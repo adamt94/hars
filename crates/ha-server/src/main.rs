@@ -339,7 +339,8 @@ async fn run(thp_disabled: std::io::Result<bool>) -> anyhow::Result<()> {
                 let dir = dir.clone();
                 Box::pin(async move {
                     let has = move || config_yaml::has_homekit(&dir);
-                    tokio::task::spawn_blocking(has).await.unwrap_or(false)
+                    let has = tokio::task::spawn_blocking(has).await;
+                    has.unwrap_or_else(|e| Err(e.to_string()))
                 })
             }),
             flows: std::sync::Arc::downgrade(flows),

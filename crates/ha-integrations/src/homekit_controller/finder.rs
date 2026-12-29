@@ -106,6 +106,16 @@ impl Shared {
         Some(code.svg.clone())
     }
 
+    /// Once a bridge resets nothing, and until the guard is dropped.
+    pub(crate) async fn at_rest(&self, entry_id: &str) -> Option<tokio::sync::OwnedMutexGuard<()>> {
+        let resetting = {
+            let all = self.bridges.lock();
+            let live = all.iter().find(|l| l.is_of(entry_id))?;
+            live.resetting()
+        };
+        Some(resetting.lock_owned().await)
+    }
+
     /// What `homekit.reload` does, said once.
     pub fn set_reload(&self, how: crate::homekit::Reload) {
         let _ = self.reload.set(how);

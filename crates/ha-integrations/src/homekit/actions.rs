@@ -48,8 +48,10 @@ impl Drop for Listed<'_> {
 
 /// Whether the user with this id is an admin; `None` if there is none.
 type Admin = Box<dyn Fn(&str) -> Option<bool> + Send + Sync>;
-/// Whether Home Assistant's YAML configuration has bridges.
-type InYaml = Box<dyn Fn() -> Pin<Box<dyn Future<Output = bool> + Send>> + Send + Sync>;
+/// Whether Home Assistant's YAML configuration has bridges, or why it can't
+/// be read.
+type InYaml =
+    Box<dyn Fn() -> Pin<Box<dyn Future<Output = Result<bool, String>> + Send>> + Send + Sync>;
 
 /// What `homekit.reload` needs of the rest of hars.
 pub struct Reload {
@@ -59,10 +61,21 @@ pub struct Reload {
 }
 
 impl Live {
+    pub fn is_of(&self, entry_id: &str) -> bool {
+        self.bridge.entry_id == entry_id
+    }
+
+    pub fn resetting(&self) -> Arc<tokio::sync::Mutex<()>> {
+        self.bridge.resetting.clone()
+    }
+
     /// `async_reset_accessories`.
     async fn reset(self, ids: Vec<EntityId>) {
         let bridge = &self.bridge;
         let _one = bridge.resetting.lock().await;
+        if !bridge.runs() {
+            return;
+        }
         if bridge.is_alone() {
             // There is no bridge to take it out of.
             self.change(move |live| {
@@ -74,7 +87,12 @@ impl Live {
             .await;
             return;
         }
-        let gone = self.change(move |live| live.bridge.take_out(&ids)).await;
+        let gone = self
+            .change(move |live| {
+                let registries = live.components.registries();
+                live.bridge.take_out(&ids, &registries)
+            })
+            .await;
         let Some(gone) = gone.filter(|gone| !gone.is_empty()) else {
             return;
         };
@@ -226,7 +244,7 @@ async fn reload(how: &Reload, call: &ServiceCall) -> Result<(), ServiceError> {
             None => return Err(ServiceError::Failed("UnknownUser".into())),
         }
     }
-    if !(how.in_yaml)().await {
+    if !(how.in_yaml)().await.map_err(ServiceError::Failed)? {
         return Ok(());
     }
     let Some(flows) = how.flows.upgrade() else {
@@ -236,7 +254,12 @@ async fn reload(how: &Reload, call: &ServiceCall) -> Result<(), ServiceError> {
         "homekit.reload: the bridges start anew as they were. hars doesn't read 'homekit' in \
          configuration.yaml"
     );
-    let all = flows.entries_of(DOMAIN);
-    futures_util::future::join_all(all.iter().map(|id| flows.reload(id))).await;
+    // To its end, though whoever called is gone meanwhile: what was stopped
+    // has to start again.
+    let work = tokio::spawn(async move {
+        let all = flows.entries_of(DOMAIN);
+        futures_util::future::join_all(all.iter().map(|id| flows.reload(id))).await;
+    });
+    let _ = work.await;
     Ok(())
 }
