@@ -2,7 +2,7 @@
 //! mDNS (`HomeKitService` and `ZeroconfController`).
 
 use crate::mdns::{
-    Browser, Event, FIRST, MDNS, PACKET, SOCKET, Service, browse as browse_for, listen,
+    Browser, Event, FIRST, MDNS, PACKET, SOCKET, Service, browse as browse_for, listen, usable,
 };
 use parking_lot::Mutex;
 use std::net::{IpAddr, SocketAddrV4};
@@ -63,11 +63,15 @@ impl Shared {
         }
         let found = watch::Sender::new(Vec::new());
         let again = Arc::<Notify>::default();
-        let task = tokio::spawn(run(self.mdns, found.clone(), again.clone())).abort_handle();
+        let soon = Arc::<Notify>::default();
+        let run = run(self.mdns, found.clone(), again.clone(), soon.clone());
+        let task = tokio::spawn(run).abort_handle();
         let finder = Arc::new(Finder {
             found,
-            settled: Instant::now() + self.window,
+            window: self.window,
+            settled: Mutex::new(Instant::now() + self.window),
             again,
+            soon,
             task,
         });
         *known = Arc::downgrade(&finder);
@@ -94,11 +98,7 @@ impl Description {
     /// `HomeKitService.from_service_info`. `None` for one that says too
     /// little.
     pub fn new(service: &Service) -> Option<Self> {
-        let far = |a: &&IpAddr| match a {
-            IpAddr::V4(a) => !a.is_link_local() && !a.is_unspecified(),
-            IpAddr::V6(a) => !a.is_unicast_link_local() && !a.is_unspecified(),
-        };
-        let far = service.addresses.iter().filter(far);
+        let far = service.addresses.iter().filter(|a| usable(a));
         let addresses: Vec<String> = far.map(IpAddr::to_string).collect();
         // Of a key in several cases, the last counts.
         let said = |key: &str| {
@@ -199,9 +199,12 @@ impl Description {
 pub(super) struct Finder {
     found: watch::Sender<Vec<Description>>,
     /// When those that are there have had the time to say so.
-    settled: Instant,
+    settled: Mutex<Instant>,
+    window: Duration,
     /// Ask for the accessories again: one isn't where it was.
     pub again: Arc<Notify>,
+    /// Ask for them now: a user waits.
+    soon: Arc<Notify>,
     task: AbortHandle,
 }
 
@@ -212,9 +215,21 @@ impl Drop for Finder {
 }
 
 impl Finder {
+    /// Has the accessories asked for, unless they just were. They have
+    /// until then to answer.
+    fn look(&self) -> Instant {
+        let mut settled = self.settled.lock();
+        let now = Instant::now();
+        if *settled <= now {
+            *settled = now + self.window;
+            self.soon.notify_one();
+        }
+        *settled
+    }
+
     /// The accessories there are, in the order they were found.
     pub async fn all(&self) -> Vec<Description> {
-        tokio::time::sleep_until(self.settled).await;
+        tokio::time::sleep_until(self.look()).await;
         self.found.borrow().clone()
     }
 
@@ -227,6 +242,9 @@ impl Finder {
     pub async fn find(&self, id: &str, wait: Duration) -> Option<Description> {
         let mut found = self.found.subscribe();
         let is_it = |all: &Vec<Description>| all.iter().any(|d| d.id == id);
+        if !is_it(&found.borrow()) {
+            self.look();
+        }
         let all = tokio::time::timeout(wait, found.wait_for(is_it)).await;
         all.ok()?.ok()?.iter().find(|d| d.id == id).cloned()
     }
@@ -263,7 +281,12 @@ pub(super) fn change(all: &mut Vec<Description>, event: Event) -> bool {
     }
 }
 
-async fn run(at: SocketAddrV4, found: watch::Sender<Vec<Description>>, look: Arc<Notify>) {
+async fn run(
+    at: SocketAddrV4,
+    found: watch::Sender<Vec<Description>>,
+    look: Arc<Notify>,
+    soon: Arc<Notify>,
+) {
     let mut browser = Browser::new(KIND, KEYS, true);
     let mut packet = vec![0; PACKET];
     let mut told = false;
@@ -323,6 +346,10 @@ async fn run(at: SocketAddrV4, found: watch::Sender<Vec<Description>>, look: Arc
                 () = sleep => {}
                 () = look.notified() => {
                     again.get_or_insert((asked + AGAIN).max(Instant::now()));
+                }
+                () = soon.notified() => {
+                    let now = Instant::now();
+                    first = FIRST.map(|wait| now + wait).into_iter().peekable();
                 }
                 read = socket.recv_from(&mut packet) => match read {
                     Ok((n, _)) => {

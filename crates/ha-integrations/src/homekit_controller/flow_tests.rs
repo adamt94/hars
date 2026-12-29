@@ -495,6 +495,56 @@ fn an_ipv6_address_is_asked_for() {
     }
 }
 
+/// An address that nobody can use doesn't end the search for one, which
+/// itself ends whatever comes back.
+#[test]
+fn questions_end() {
+    for (addresses, queries) in [
+        (json!(["169.254.1.2"]), 3),
+        (json!([]), 3),
+        (json!(["fd00::1"]), 0),
+    ] {
+        let mut now = Instant::now();
+        let mut browser = Browser::new(KIND, &["id", "c#", "sf", "ff", "ci"], true);
+        let whole = announce(&json!(["Lamp", {"id": ID}, addresses, 80]), 4500);
+        let _ = browser.receive(&whole, now);
+        let mut asked = 0;
+        for _ in 0..600 {
+            if browser.tick(now).0.is_some() {
+                asked += 1;
+                let _ = browser.receive(&whole, now);
+            }
+            now += Duration::from_secs(1);
+        }
+        assert_eq!(asked, queries, "{addresses}");
+        // It has one now.
+        let address = announce(&json!(["Lamp", null, ["fd00::1"], 80]), 120);
+        let events = browser.receive(&address, now);
+        let usable = events.iter().find_map(|e| match e {
+            Event::Found(service) => Description::new(service),
+            Event::Lost(_) => None,
+        });
+        assert_eq!(usable.is_some(), queries > 0);
+    }
+}
+
+/// Another accessory that is only heard of when asked for, while an entry's
+/// listener has long asked.
+#[tokio::test]
+async fn a_dialog_has_accessories_asked_for_again() {
+    let accessory = Accessory::start(ID, &database()).await;
+    accessory.reset();
+    let network = Network::new(Vec::new()).await;
+    let home = Home::new(&network, Vec::new());
+    let entry = home.shared.finder();
+    assert!(entry.all().await.is_empty());
+    // Its last question of its own.
+    tokio::time::sleep(Duration::from_millis(3100)).await;
+    network.services.lock().push(lamp(&accessory));
+    let asks = home.half().await;
+    assert!(matches!(asks, FlowResult::Form { step_id, .. } if step_id == "pair"));
+}
+
 /// A replacement happens as a whole or not at all, whoever goes away.
 #[tokio::test]
 async fn a_replacement_is_never_left_half_done() {

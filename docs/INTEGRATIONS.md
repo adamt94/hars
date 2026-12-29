@@ -338,8 +338,8 @@ accessory that is in Apple Home has to be removed there, or reset, first. If
 you close the dialog while hars pairs, hars tries to end the pairing, so that
 the accessory can still be paired. If its last answer was lost, reset it.
 
-hars listens for accessories (mDNS) while you have an entry or the dialog is
-open, and follows an accessory whose address changes. mDNS stays within one
+hars listens for accessories (mDNS) while you have an entry or the dialog
+looks for them, and follows an accessory whose address changes. mDNS stays within one
 network: with the installer's set-up for Docker Desktop on a Mac or on
 Windows, or with accessories on another VLAN, hars finds nothing.
 

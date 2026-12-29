@@ -36,10 +36,22 @@ const MOST_ADDRESSES: usize = 16;
 pub(crate) const MIN_TTL: u32 = 1125;
 /// Questions for the records an instance's announcement left out.
 pub(crate) const TRIES: u8 = 3;
+/// Unanswered, they are only sent again for an announcement that comes this
+/// long after the last: an answer to them is one too.
+const REST: Duration = Duration::from_secs(20);
 /// More instances than a home has: what a packet can make is bounded.
 const MAX_INSTANCES: usize = 256;
 /// The questions about instances that a packet has room for.
 const QUESTIONS: usize = 16;
+
+/// Whether a service with this address can be reached there
+/// (`HomeKitService.from_service_info`'s filter).
+pub(crate) fn usable(address: &IpAddr) -> bool {
+    match address {
+        IpAddr::V4(a) => !a.is_link_local() && !a.is_unspecified(),
+        IpAddr::V6(a) => !a.is_unicast_link_local() && !a.is_unspecified(),
+    }
+}
 
 /// A socket that hears what is sent to `at`: the mDNS group, shared with
 /// the machine's other mDNS programs, or a stand-in on 127.0.0.1.
@@ -357,17 +369,17 @@ impl Browser {
         let lower = name.to_lowercase();
         let instance = lower.strip_suffix(self.kind);
         let instance = instance.and_then(|rest| rest.strip_suffix('.'));
-        if instance.is_none_or(|i| i.is_empty() || i.ends_with("_sub")) {
+        if instance.is_none_or(|i| i.is_empty() || i == "_sub" || i.ends_with("._sub")) {
             return;
         }
         let life = Duration::from_secs(ttl.max(MIN_TTL).into());
         if let Some(instance) = self.instance(&name) {
-            instance.seen = now;
-            instance.refreshed = 0;
             // What went unanswered is asked for again.
-            if instance.asked >= TRIES {
+            if instance.asked >= TRIES && now.duration_since(instance.seen) >= REST {
                 instance.asked = 0;
             }
+            instance.seen = now;
+            instance.refreshed = 0;
             // A goodbye.
             instance.ttl = if ttl == 0 { Duration::ZERO } else { life };
         } else if ttl > 0 && self.instances.len() < MAX_INSTANCES {
@@ -437,13 +449,12 @@ impl Browser {
             };
             let addresses = self.hosts.iter().find(|(host, _)| host == target);
             let addresses = addresses.map_or(&[][..], |(_, all)| all);
-            // The IPv4 one is asked for.
-            let known = addresses.first().is_some_and(IpAddr::is_ipv4);
+            // One that can be used is asked for.
+            let known = addresses.iter().any(|a| !self.v6 || usable(a));
             if !known && instance.asked < TRIES {
                 if instance.ask_at.is_none() {
                     instance.ask_at = Some(now);
                 }
-                // An IPv6 one will do until then.
                 if addresses.is_empty() {
                     continue;
                 }
