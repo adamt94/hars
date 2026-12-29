@@ -47,18 +47,9 @@ pub fn spawn(
         COMPONENTS,
         c.clone(),
         Arc::new(move |call| {
-            let (reply, done) = oneshot::channel();
-            let sent = sender
-                .lock()
-                .as_ref()
-                .is_some_and(|tx| tx.try_send((call, reply)).is_ok());
-            Box::pin(async move {
-                if sent && matches!(timeout(LIMIT, done).await, Ok(Ok(true))) {
-                    Ok(())
-                } else {
-                    Err(ServiceError::Failed("Z-Wave command failed".into()))
-                }
-            })
+            // Capture this connection before waiting for queue space. A
+            // reconnect drops its receiver and cannot replay a queued call.
+            Box::pin(dispatch(sender.lock().clone(), call))
         }),
     );
     let id = entry
@@ -120,6 +111,21 @@ pub fn spawn(
     })
 }
 
+async fn dispatch(
+    tx: Option<mpsc::Sender<Call>>,
+    call: EntityCallParams,
+) -> std::result::Result<(), ServiceError> {
+    let attempt = async {
+        let (reply, done) = oneshot::channel();
+        tx?.send((call, reply)).await.ok()?;
+        done.await.ok()
+    };
+    match timeout(LIMIT, attempt).await {
+        Ok(Some(true)) => Ok(()),
+        _ => Err(ServiceError::Failed("Z-Wave command failed".into())),
+    }
+}
+
 async fn listen(
     ws: &mut Socket,
     nodes: &mut entities::Nodes<'_>,
@@ -167,7 +173,6 @@ async fn listen(
                     Some(Command::Set{node,wait,request})=>(node,wait,request),
                 };
                 pending.retain(|(_,_,reply)|!reply.is_closed());
-                if wait && pending.len()>=16 { continue }
                 seq += 1;
                 request["messageId"]=json!(seq.to_string());
                 timeout(LIMIT,ws.send(Message::text(request.to_string()))).await.map_err(|_|OFFLINE)?.map_err(|_|OFFLINE)?;

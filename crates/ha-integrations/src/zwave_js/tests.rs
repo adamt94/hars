@@ -133,3 +133,41 @@ async fn strips_use_ha_endpoint_names() {
         }
     }
 }
+
+#[tokio::test(start_paused = true)]
+async fn group_larger_than_queue_reaches_server_before_any_reply() {
+    let entry = entry();
+    let mut nodes = entities::Nodes::new(42, &entry);
+    for id in 1..=32 {
+        nodes
+            .add(json!({"nodeId":id,"ready":true,"values":[
+                {"commandClass":37,"property":"currentValue","value":false},
+                {"commandClass":37,"property":"targetValue"}
+            ]}))
+            .unwrap();
+    }
+    let (local, remote) = tokio::io::duplex(4096);
+    let mut client = Socket::from_raw_socket(Box::new(local), Role::Client, None).await;
+    let mut peer = Socket::from_raw_socket(Box::new(remote), Role::Server, None).await;
+    let (tx, mut rx) = mpsc::channel::<Call>(16);
+    let group = crate::light::join_all((1..=32).map(|id| dispatch(Some(tx.clone()), call(id))));
+    let server = async {
+        let mut requests = std::collections::BTreeMap::new();
+        for _ in 0..32 {
+            let mut msg = crate::json_socket::read(&mut peer).await.unwrap();
+            requests.insert(msg["nodeId"].as_u64().unwrap(), msg["messageId"].take());
+        }
+        assert!(requests.keys().copied().eq(1..=32));
+        for id in requests.into_values().rev() {
+            let result = json!({"type":"result","messageId":id,"success":true});
+            peer.send(Message::text(result.to_string())).await.unwrap();
+        }
+    };
+    tokio::select! {
+        result=listen(&mut client,&mut nodes,&mut rx)=>panic!("unexpected disconnect: {result:?}"),
+        batch=timeout(LIMIT,async{tokio::join!(group,server)})=>{
+            let (results,())=batch.expect("all switches must reach the server");
+            assert!(results.iter().all(std::result::Result::is_ok));
+        }
+    }
+}
