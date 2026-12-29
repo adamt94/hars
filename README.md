@@ -27,6 +27,7 @@ to choose a message based on a sensor reading. Use `if`, `then` and optional
 - Control MQTT lights that use the default, JSON or template schema, including brightness, colour, colour temperature and effects.
 - Lock or unlock a door, move and tilt a cover, or control a fan's power, speed, preset, oscillation and direction through MQTT discovery.
 - Trigger automations directly from MQTT topics and filter messages by text or JSON fields.
+- Control [Sonos speakers](plugins/sonos/README.md), groups, favorites and queues with the optional local Python plugin.
 - Display still images from plugins on dashboards, including maps and snapshots.
 - Trigger automations from MQTT, ESPHome and plugin event entities, including repeated presses of the same button.
 - Run the actions an ESPHome device defines, and send it the states it follows.

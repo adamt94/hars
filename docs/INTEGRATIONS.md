@@ -21,6 +21,7 @@ using it.
 | Integration | Domain | Connection | Add it by |
 |---|---|---|---|
 | [ESPHome](#esphome) | `esphome` | Local, pushed over TCP (plaintext or Noise) | The UI, or import |
+| [Sonos](#sonos) | `sonos` | Local UPnP events and SOAP | Install the plugin after import or before UI setup |
 | [Google Cast](#google-cast) | `cast` | Local, found by mDNS, pushed over TLS | The UI, or import |
 | [Philips Hue](#philips-hue) | `hue` | Local, pushed by the bridge | The UI, or import |
 | [TP-Link Smart Home](#tp-link-smart-home) | `tplink` | Local, polled every 5 s | The UI, or import, with the `tplink` build feature |
@@ -443,6 +444,15 @@ Not yet: other Gen1 models and platforms, battery-powered sleeping Gen2/3/4 devi
 with outbound WebSocket wakeups, `update`/`climate`/`number`/`select`/`text`/
 `valve` platforms, BLU/BTHome gateways, zeroconf discovery, and reauth/options
 flows.
+
+### Sonos
+
+Install the [Sonos plugin and its Python environment](../plugins/sonos/README.md)
+to discover one household or activate an imported Sonos entry. Use media
+player controls for playback, grouping, favorites and URLs. The Sonos actions
+read, play and remove queue items. Queue positions start at zero. Target one
+room per group when removing tracks. Soundbar settings and battery level
+depend on the model.
 
 ### Google Cast
 

@@ -70,4 +70,24 @@ for source in ("TV", "LINE_IN", "AIRPLAY", "SPOTIFY_CONNECT", "LIBRARY"):
             speaker.media.queue_position,
         ]
     )
+player.hass = NS(loop=NS(call_soon_threadsafe=lambda *args: None))
+speaker.soco.get_queue = lambda **kw: [
+    NS(
+        title="Example",
+        album="Album",
+        creator="Artist",
+        get_uri=lambda: "https://audio.invalid/1",
+    ),
+    NS(get_uri=lambda: "https://audio.invalid/2"),
+]
+results["queue"] = player.get_queue()
+results["actions"] = []
+speaker.soco.play_from_queue = lambda index: results["actions"].append(
+    ["play_queue", index]
+)
+speaker.soco.remove_from_queue = lambda index: results["actions"].append(
+    ["remove_from_queue", index]
+)
+player.play_queue()
+player.remove_from_queue(2)
 print(json.dumps(results, indent=2))

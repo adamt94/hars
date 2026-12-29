@@ -1451,3 +1451,19 @@ limits of 15 MiB and one wakeup per second. A loopback KLAP stand-in
 served the replies in `ks240.json`. Both entities reported on after
 warm-up. Through the API the fan went from 50% to off, stayed off across
 a restart and reported 75% after a 51% request. The light stayed on.
+
+### Sonos queue services, 2026-12-28
+
+The default Linux aarch64 release binary measured 13,988,592 bytes both at
+`26982aaa` and with queue services. An imported v1 entry ran the installed
+0.2.0 plugin with two mock rooms. After 15 seconds the REST API returned
+all 130 tracks across three pages. We allowed another 15 seconds for the
+request worker to exit before measuring 60 quiet seconds.
+
+| build and config | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
+|---|---|---|---|---|---|---|---|---|
+| default, Sonos | 13.34 MiB | 10 ms | 13.5 MiB | 11.9 MiB | 0.000 % | 0.00 | 5 | 30s warm-up, 60s quiet |
+
+The host passed the resource gate. Its figures exclude the Python child,
+which used 25,164 KiB RSS after the request with a mocked SoCo library.
+This run does not measure the real library or physical speaker traffic.

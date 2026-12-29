@@ -190,6 +190,7 @@ fn write_mock_plugin(plugins_dir: &Path, domain: &str) -> PathBuf {
                 "image".into(),
             ],
             config_entry_version: 1,
+            sonos_queue: false,
         },
     };
     std::fs::write(
@@ -456,6 +457,7 @@ async fn unix_socket_sidecar_plugin_works_identically() {
         capabilities: Capabilities {
             entity_domains: vec!["sensor".into()],
             config_entry_version: 1,
+            sonos_queue: false,
         },
     };
     std::fs::write(
@@ -574,6 +576,7 @@ async fn store_flow_installs_from_http_catalog_verifies_sha256_and_removes() {
         capabilities: Capabilities {
             entity_domains: vec!["switch".into()],
             config_entry_version: 1,
+            sonos_queue: false,
         },
     };
 
@@ -1078,6 +1081,7 @@ async fn version_2_plugin_entry_starts_at_boot_and_respects_setup_error() {
         capabilities: Capabilities {
             entity_domains: vec!["sensor".into()],
             config_entry_version: 2,
+            sonos_queue: false,
         },
     };
     std::fs::write(
@@ -1184,6 +1188,7 @@ async fn stdio_plugin_vacuum_entities_and_services() {
         capabilities: Capabilities {
             entity_domains: vec!["vacuum".into(), "sensor".into()],
             config_entry_version: 1,
+            sonos_queue: false,
         },
     };
     std::fs::write(
@@ -1411,6 +1416,7 @@ async fn user_disabled_plugin_vacuum_cannot_be_commanded() {
         capabilities: Capabilities {
             entity_domains: vec!["vacuum".into(), "button".into()],
             config_entry_version: 1,
+            sonos_queue: false,
         },
     };
     std::fs::write(
@@ -1603,6 +1609,7 @@ async fn plugin_supports_select_number_cover_lock_and_fan() {
                 "fan".into(),
             ],
             config_entry_version: 1,
+            sonos_queue: false,
         },
     };
     std::fs::write(
@@ -1912,6 +1919,7 @@ async fn plugin_round1_edge_cases_default_code_reupsert_dynamic_attrs_and_droppe
                 "select".into(),
             ],
             config_entry_version: 1,
+            sonos_queue: false,
         },
     };
     std::fs::write(
@@ -4076,4 +4084,113 @@ async fn plugin_images_are_scoped_and_never_put_bytes_in_state() {
     ));
     assert!(hass.states().get(&id).is_none());
     std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn sonos_queue_services_follow_active_players_and_reject_mixed_pages() {
+    let dir = temp_dir("sonos-queue");
+    let root = dir.join("plugins");
+    let path = write_mock_plugin(&root, "sonos");
+    let mut manifest: PluginManifest =
+        serde_json::from_str(include_str!("../../../../plugins/sonos/plugin.json")).unwrap();
+    manifest.domain = "other".into();
+    assert!(manifest.validate(None).is_err());
+    manifest.domain = "sonos".into();
+    manifest.transport = Transport::Stdio {
+        command: "bin/plugin.py".into(),
+        args: vec![],
+    };
+    std::fs::write(
+        path.join("plugin.json"),
+        serde_json::to_vec(&manifest).unwrap(),
+    )
+    .unwrap();
+    std::fs::write(path.join("bin/plugin.py"),r#"#!/usr/bin/env python3
+import json,sys
+def send(**args):
+    print(json.dumps(dict(jsonrpc="2.0", **args)),flush=True)
+for line in sys.stdin:
+    msg=json.loads(line)
+    method=msg["method"]
+    result={}
+    if method=="initialize":
+        result={"protocol_version":1}
+    elif method=="entry.setup":
+        for uid in ("den","changed","offline"):
+            key={"entry_id":"E","unique_id":uid}
+            send(method="entity.upsert",params=dict(key,domain="media_player",name=uid))
+            send(method="state.set",params=dict(key,state="unavailable" if uid=="offline" else "playing",attributes={}))
+    elif method=="entity.call":
+        p=msg["params"]
+        assert p["entry_id"]=="E" and p["domain"]=="media_player"
+        if p["service"]=="get_queue":
+            start=p["data"]["start"]
+            result={"tracks":[{"media_title":str(start)}],"total":2,"revision":"new" if start and p["unique_id"]=="changed" else "old"}
+        else:
+            assert p["data"]=={"queue_position":2} and p["unique_id"]=="den"
+    send(id=msg["id"],result=result)
+    if method=="shutdown":break
+"#).unwrap();
+    let hass = Hass::new();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let components = Components::new(&hass, registry, Profiles::default());
+    let plugins = PluginManager::load(&dir);
+    let host = plugins.hosts.read()["sonos"].clone();
+    assert!(!hass.services().has_service("sonos", "get_queue"));
+    let entry = json!({"entry_id":"E","domain":"sonos"})
+        .as_object()
+        .unwrap()
+        .clone();
+    host.setup_entry(entry, components, Status::none()).await;
+    let call = |service, data: Value, respond| {
+        hass.call_service(
+            "sonos",
+            service,
+            data.as_object().unwrap().clone(),
+            None,
+            respond,
+            None,
+        )
+    };
+    let den = json!({"entity_id":"media_player.den"});
+    assert!(call("get_queue", den.clone(), false).await.is_err());
+    let result = call("get_queue", den.clone(), true).await.unwrap().unwrap();
+    assert_eq!(
+        result["media_player.den"],
+        json!([{"media_title":"0"},{"media_title":"1"}])
+    );
+    for id in [
+        "media_player.changed",
+        "media_player.offline",
+        "media_player.foreign",
+    ] {
+        assert!(
+            call("get_queue", json!({"entity_id":id}), true)
+                .await
+                .is_err()
+        );
+    }
+    for name in ["play_queue", "remove_from_queue"] {
+        assert!(
+            call(
+                name,
+                json!({"entity_id":"media_player.den","queue_position":-1}),
+                false
+            )
+            .await
+            .is_err()
+        );
+        call(
+            name,
+            json!({"entity_id":"media_player.den","queue_position":"2"}),
+            false,
+        )
+        .await
+        .unwrap();
+    }
+    host.unload_entry("E").await;
+    for name in ["play_queue", "remove_from_queue", "get_queue"] {
+        assert!(!hass.services().has_service("sonos", name));
+    }
 }

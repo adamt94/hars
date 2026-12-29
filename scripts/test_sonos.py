@@ -465,3 +465,57 @@ class SonosTest(unittest.TestCase):
         )
         lease.unsubscribe.assert_called_once()
         self.room.play.assert_called_once()
+
+    def test_platform_queue_actions(self):
+        class Page(list):
+            total_matches = 2
+            update_id = 4
+
+        self.room.group = self.second.group = NS(
+            coordinator=self.second, members=self.rooms
+        )
+        page = Page(
+            [
+                NS(
+                    title="Example",
+                    album="Album",
+                    creator="Artist",
+                    get_uri=lambda: "https://audio.invalid/1",
+                ),
+                NS(get_uri=lambda: "https://audio.invalid/2"),
+            ]
+        )
+        self.second.get_queue = Mock(return_value=page)
+        result = self.host.handle(
+            "entity.call",
+            {
+                "entry_id": "imported",
+                "unique_id": self.room.uid,
+                "service": "get_queue",
+                "data": {"start": 0},
+            },
+        )
+        self.assertEqual(result["tracks"], HA["queue"])
+        self.assertEqual(result["revision"], self.second.uid + "/4")
+        self.second.get_queue.assert_called_once_with(start=0, max_items=64)
+        self.assertTrue(self.host.inbox.empty())
+        actions = []
+        self.room.play_from_queue = lambda index: actions.append(["play_queue", index])
+        self.second.remove_from_queue = lambda index: actions.append(
+            ["remove_from_queue", index]
+        )
+        self.call("play_queue")
+        self.call("remove_from_queue", queue_position=2)
+        self.assertEqual(actions, HA["actions"])
+
+    def test_queue_page_limits_encoded_bytes(self):
+        class Page(list):
+            total_matches = 2
+            update_id = 4
+
+        track = NS(title="x" * 140000, get_uri=lambda: "https://audio.invalid/1")
+        self.room.get_queue = Mock(return_value=Page([track, track]))
+        self.assertEqual(len(plugin.queue_page(self.room, 0)["tracks"]), 1)
+        track.title = "x" * 270000
+        with self.assertRaises(ValueError):
+            plugin.queue_page(self.room, 0)

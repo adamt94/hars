@@ -13,6 +13,8 @@
 //!   `setup_retry`, its entities become `unavailable` on disconnect and it
 //!   retries on HA's backoff ladder (`5 s` doubling to `600 s`).
 
+mod sonos;
+
 use super::entities::PluginEntityStore;
 use super::manifest::{InstalledPlugin, Transport};
 use super::protocol::{
@@ -293,7 +295,7 @@ impl PluginHost {
                 let Some(host) = weak.upgrade() else {
                     return Err(ServiceError::Unknown("plugin stopped".into()));
                 };
-                host.call_entity(params).await
+                host.call_entity(&params).await.map(|_| ())
             })
         });
         *guard = Some(Arc::new(PluginEntityStore::new(
@@ -737,6 +739,9 @@ impl PluginHost {
             active.status_reported.store(false, Ordering::Release);
             active.needs_retry.store(false, Ordering::Release);
             let entry_id = active.entry_id.clone();
+            if self.plugin.manifest.capabilities.sonos_queue && self.entries.lock().is_empty() {
+                sonos::register(self, components.hass());
+            }
             self.entries.lock().insert(entry_id.clone(), active.clone());
             if let Some(store) = self.entity_store() {
                 store.activate_entry(&entry_id);
@@ -807,6 +812,9 @@ impl PluginHost {
         }
         if let Some(store) = self.entity_store() {
             store.deactivate_entry(entry_id);
+            if self.plugin.manifest.capabilities.sonos_queue && self.entries.lock().is_empty() {
+                sonos::unregister(store.components().hass());
+            }
         }
         if let Some(session) = self.session.lock().await.clone()
             && !session.is_closed()
@@ -851,6 +859,9 @@ impl PluginHost {
         let drained: Vec<ActiveEntry> = self.entries.lock().drain().map(|(_, v)| v).collect();
         let components = if let Some(store) = self.entity_store() {
             let comps = store.components();
+            if self.plugin.manifest.capabilities.sonos_queue && !drained.is_empty() {
+                sonos::unregister(comps.hass());
+            }
             store.deactivate_all();
             Some(comps)
         } else {
@@ -865,7 +876,10 @@ impl PluginHost {
         (drained, components)
     }
 
-    async fn call_entity(self: &Arc<Self>, params: EntityCallParams) -> Result<(), ServiceError> {
+    async fn call_entity(
+        self: &Arc<Self>,
+        params: &EntityCallParams,
+    ) -> Result<Option<Value>, ServiceError> {
         if self.retired.load(Ordering::Acquire) {
             return Err(ServiceError::Unknown(format!(
                 "plugin {} was reloaded or removed",
@@ -881,7 +895,7 @@ impl PluginHost {
             .ok_or_else(|| {
                 ServiceError::Unknown(format!("plugin {} is not running", self.plugin.domain()))
             })?;
-        let entry_id = params.entry_id.clone();
+        let entry_id = &params.entry_id;
         let val = serde_json::to_value(params).expect("serialisable");
         // Hold `self.entries` across the membership check AND committing the
         // frame to the FIFO outbox (via `reserve` + `permit.send`) so
@@ -890,14 +904,13 @@ impl PluginHost {
         session
             .call_guarded("entity.call", val, CALL_TIMEOUT, |enqueue| {
                 let entries = self.entries.lock();
-                if !entries.contains_key(&entry_id) {
+                if !entries.contains_key(entry_id) {
                     return false;
                 }
                 enqueue();
                 true
             })
             .await
-            .map(|_| ())
             .map_err(|e| ServiceError::Unknown(e.to_string()))
     }
 
