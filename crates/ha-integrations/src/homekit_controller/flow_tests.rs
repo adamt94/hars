@@ -1043,9 +1043,12 @@ async fn a_change_is_asked_for_once_and_again_if_that_fails() {
         until(state, || home.shown("switch.the_lamp") == state).await;
     }
 
-    // The button goes, and is back with its last press.
+    // The button goes, and is back with its last press. What has its number
+    // meanwhile is off, not a press.
     let button = all[0]["services"].as_array().unwrap().len() - 2;
-    all[0]["services"].as_array_mut().unwrap().remove(button);
+    all[0]["services"][button] = json!({"iid": 20, "type": "49", "characteristics": [
+        {"iid": 21, "type": "25", "format": "bool", "perms": ["pr", "pw", "ev"], "value": 0},
+    ]});
     accessory.becomes(&all);
     network.say(&says("5")).await;
     let event = ha_core::EntityId::parse("event.the_lamp").unwrap();

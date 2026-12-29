@@ -437,9 +437,11 @@ pub(super) struct Item {
     /// The capabilities its row has, for one whose own may change.
     listed: Option<Map<String, Value>>,
     recent: Recent,
-    /// Whether the accessory has it no longer. It keeps its place, which
-    /// is what the services know it by, for when it comes back.
+    /// Whether the accessory has it no longer. Its place is another's once
+    /// no command to it is under way.
     gone: bool,
+    /// Held by whoever knows it by its place.
+    held: Arc<()>,
 }
 
 struct Now {
@@ -453,6 +455,8 @@ struct Now {
     places: Vec<(Id, u32, u32)>,
     /// The accessories it has, with entities or not.
     accessories: Vec<u64>,
+    /// The platforms it brought up: they stay up.
+    platforms: Vec<&'static str>,
 }
 
 pub(super) struct Hub {
@@ -461,6 +465,8 @@ pub(super) struct Hub {
     pairing: String,
     client: Arc<Client>,
     now: Mutex<Now>,
+    /// Held during a poll, and while the accessory's parts are read.
+    pub polling: tokio::sync::Mutex<()>,
     /// Which characteristics there are to follow has changed.
     pub changed: tokio::sync::Notify,
     /// The connection is there again.
@@ -484,7 +490,9 @@ impl Hub {
                 items: Vec::new(),
                 places: Vec::new(),
                 accessories: Vec::new(),
+                platforms: Vec::new(),
             }),
+            polling: tokio::sync::Mutex::new(()),
             changed: tokio::sync::Notify::new(),
             connected: tokio::sync::Notify::new(),
             ask: tokio::sync::Notify::new(),
@@ -506,19 +514,24 @@ impl Hub {
     /// The entities of accessories whose rows are registered: the new ones
     /// are written and open to the services, and one that was there goes on
     /// as it was.
-    pub fn adopt(self: &Arc<Self>, accessories: Vec<u64>, plans: Vec<Plan>, disable_new: bool) {
+    pub fn adopt(
+        self: &Arc<Self>,
+        accessories: Vec<u64>,
+        platforms: Vec<&'static str>,
+        plans: Vec<Plan>,
+        disable_new: bool,
+    ) {
         let hass = &self.hass;
         let registries = self.components.registries();
         let names = crate::naming::Names::new(hass, &registries, DOMAIN);
         let mut now = self.now.lock();
-        if now.accessories.is_empty() {
+        if now.platforms.is_empty() {
             now.available = self.client.connected();
         }
-        now.accessories = accessories;
+        (now.accessories, now.platforms) = (accessories, platforms);
         for mut plan in plans {
             plan.parts.shrink_to_fit();
-            let was = now.items.iter().position(|i| i.is(&plan));
-            let there = was.filter(|i| !now.items[*i].gone);
+            let there = now.items.iter().position(|i| !i.gone && i.is(&plan));
             let ident = ident(hass, &names, &registries, &self.pairing, &plan).filter(|ident| {
                 let mut rows = registries.entities.iter();
                 !disable_new || rows.any(|e| e.entity_id == ident.entity_id.as_str())
@@ -551,15 +564,24 @@ impl Hub {
                 ident,
                 recent: Recent::default(),
                 gone: false,
+                held: Arc::new(()),
             };
-            let i = was.unwrap_or(now.items.len());
-            if was.is_some() {
+            let i = now.items.iter().position(Item::is_free);
+            let i = i.unwrap_or(now.items.len());
+            if i < now.items.len() {
                 now.items[i] = item;
             } else {
                 now.items.push(item);
             }
             self.serve(i, &now.items[i]);
             self.write(&mut now, i);
+        }
+        while now.items.last().is_some_and(Item::is_free) {
+            now.items.pop();
+        }
+        for item in now.items.iter_mut().filter(|i| i.is_free()) {
+            item.plan.parts = Vec::new();
+            (item.event, item.listed) = (None, None);
         }
         now.items.shrink_to_fit();
         let mut places: Vec<(Id, u32, u32)> = Vec::new();
@@ -574,8 +596,10 @@ impl Hub {
         places.sort_unstable();
         places.shrink_to_fit();
         now.places = places;
-        drop(now);
-        self.changed.notify_one();
+    }
+
+    pub fn platforms(&self) -> Vec<&'static str> {
+        self.now.lock().platforms.clone()
     }
 
     pub fn accessories(&self) -> usize {
@@ -585,6 +609,12 @@ impl Hub {
     pub fn entities(&self) -> usize {
         let now = self.now.lock();
         now.items.iter().filter(|i| !i.gone).count()
+    }
+
+    /// What it holds a place for.
+    #[cfg(test)]
+    pub fn held(&self) -> usize {
+        self.now.lock().items.len()
     }
 
     /// The characteristics to ask for, or to be told of.
@@ -608,11 +638,12 @@ impl Hub {
     }
 
     /// A characteristic as it is now, if an entity follows it.
-    pub fn known(&self, id: Id) -> Option<Characteristic> {
+    pub fn known(&self, id: Id, kind: Uuid) -> Option<Characteristic> {
         let now = self.now.lock();
         let at = now.places.binary_search_by_key(&id, |(of, ..)| *of).ok()?;
         let (_, i, part) = now.places[at];
-        Some(now.items[i as usize].plan.parts[part as usize].it.clone())
+        let it = &now.items[i as usize].plan.parts[part as usize].it;
+        (it.kind == kind).then(|| it.clone())
     }
 
     /// Open an entity to its component's services.
@@ -622,6 +653,7 @@ impl Hub {
                 hub: self.clone(),
                 i,
                 id: item.ident.entity_id.clone(),
+                _held: item.held.clone(),
             })
         };
         let c = &self.components;
@@ -885,6 +917,10 @@ impl Hub {
 }
 
 impl Item {
+    fn is_free(&self) -> bool {
+        self.gone && Arc::strong_count(&self.held) == 1
+    }
+
     fn is(&self, plan: &Plan) -> bool {
         self.plan.unique_id == plan.unique_id && self.plan.what.platform() == plan.what.platform()
     }
@@ -922,6 +958,7 @@ pub(super) struct Entity {
     hub: Arc<Hub>,
     i: usize,
     pub(super) id: EntityId,
+    _held: Arc<()>,
 }
 
 impl Entity {
