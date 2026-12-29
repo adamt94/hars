@@ -360,7 +360,8 @@ async def run(name, accessories):
         for entity_id in sorted(first):
             domain = entity_id.split(".")[0]
             asks = {
-                "light": [("turn_on", {}), ("turn_on", {"brightness": 77}), ("turn_on", {"hs_color": [211.3, 47.25]}),
+                "light": [("turn_on", {}), ("turn_on", {"brightness": 77}),
+                          ("turn_on", {"brightness_step": 3}), ("turn_on", {"brightness_step_pct": -7}), ("turn_on", {"hs_color": [211.3, 47.25]}),
                           ("turn_on", {"color_temp_kelvin": 3111, "brightness_pct": 40}),
                           ("turn_on", {"rgb_color": [255, 120, 7]}), ("turn_off", {}), ("toggle", {})],
                 "switch": [("turn_on", {}), ("turn_off", {}), ("toggle", {})],

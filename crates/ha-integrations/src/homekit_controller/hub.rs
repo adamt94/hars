@@ -140,10 +140,12 @@ impl Plan {
     fn light(&self, of: &Light) -> LightState {
         let number = |kind| self.value(kind).as_f64();
         let kelvin = number(COLOR_TEMPERATURE).and_then(|m| light::color::mired_to_kelvin(m).ok());
+        let brightness = number(BRIGHTNESS).map(|b| b * 255.0 / 100.0);
         LightState {
             on: self.is_on() == Some(true),
             color_mode: Some(of.mode),
-            brightness: number(BRIGHTNESS).map(|b| (b * 255.0 / 100.0) as i64),
+            brightness: brightness.map(|b| b as i64),
+            brightness_part: brightness.map_or(0.0, f64::fract),
             color_temp_kelvin: kelvin,
             min_color_temp_kelvin: of.min_kelvin,
             max_color_temp_kelvin: of.max_kelvin,
@@ -869,7 +871,8 @@ impl light::Light for Entity {
     fn turn_on(&self, p: Params) -> BoxFuture<'_> {
         let mut puts = Vec::new();
         if let Some(brightness) = p.brightness {
-            let percent = brightness * 100 / 255;
+            let brightness = brightness as f64 + p.brightness_part;
+            let percent = (brightness * 100.0 / 255.0) as i64;
             puts.push((BRIGHTNESS, percent.into()));
         }
         let mut color = p.hs_color;

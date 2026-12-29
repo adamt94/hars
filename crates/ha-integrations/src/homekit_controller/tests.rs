@@ -798,6 +798,26 @@ fn accessories_no_real_one_is_like_are_refused() {
     let long = plan::plans(PAIRING, &named("n".repeat(1 << 20), 1995)).unwrap();
     assert!(long.iter().all(|p| p.name.len() == 256));
     assert!(plan::plans(PAIRING, &named("n".into(), 3001)).is_none());
+    // Each of these would be written for whatever the one level says.
+    let sharing = |n: u64| {
+        let level = |i: u64| json!({"iid": i, "type": "8", "perms": ["pr", "ev"], "format": "int"});
+        let light = |i: u64| {
+            json!({"iid": i, "type": "43", "linked": [2], "characteristics": [
+                {"iid": i + 1, "type": "25", "perms": ["pr"], "format": "bool"},
+            ]})
+        };
+        let first = [
+            json!({"iid": 1, "type": "3E", "characteristics": []}),
+            json!({"iid": 2, "type": "FF", "characteristics": [level(3)]}),
+        ];
+        let lights = (0..n).map(|i| light(10 + 2 * i));
+        let services: Vec<Value> = first.into_iter().chain(lights).collect();
+        let all = json!({"accessories": [{"aid": 1, "services": services}]});
+        let all = crate::hap::model::parse(all.to_string().as_bytes()).unwrap();
+        plan::plans(PAIRING, &all).map(|plans| plans.len())
+    };
+    assert_eq!(sharing(20), Some(20));
+    assert_eq!(sharing(21), None);
     // A link is to one service, however many have its number.
     let mut services = vec![json!({"iid": 1, "type": "3E", "characteristics": []})];
     services.resize(

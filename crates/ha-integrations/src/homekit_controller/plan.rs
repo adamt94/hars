@@ -348,6 +348,10 @@ const MOST_PARTS: usize = 200_000;
 /// bridge there can be.
 const MOST_ENTITIES: usize = 3_000;
 
+/// The most entities one characteristic is of. In Home Assistant's 56
+/// recorded accessories, that is 2 at most.
+const MOST_FOLLOWERS: usize = 20;
+
 /// What a value takes, in characteristics: a text is short.
 fn weight(v: &Value) -> usize {
     v.as_str().map_or(0, |text| text.len() / 128)
@@ -420,5 +424,12 @@ pub(super) fn plans(pairing: &str, all: &[Accessory]) -> Option<Vec<Plan>> {
             return None;
         }
     }
-    Some(out)
+    // One it tells of is written for each of its entities, every time.
+    let mut followers: HashMap<(u64, u64), usize> = HashMap::new();
+    for plan in &out {
+        for part in plan.parts.iter().filter(|p| p.followed()) {
+            *followers.entry((plan.aid, part.it.iid)).or_default() += 1;
+        }
+    }
+    (followers.into_values().max() <= Some(MOST_FOLLOWERS)).then_some(out)
 }

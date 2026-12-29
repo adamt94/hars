@@ -2029,6 +2029,17 @@ pub fn available_entity_id(r: &Registries, hass: &Hass, domain: &str, object_id:
     available_id(r, hass, domain, object_id, None, &[])
 }
 
+/// [`available_entity_id`], where the `reserved` ids count as taken.
+pub fn available_entity_id_except(
+    r: &Registries,
+    hass: &Hass,
+    domain: &str,
+    object_id: &str,
+    reserved: &[String],
+) -> String {
+    available_id(r, hass, domain, object_id, None, reserved)
+}
+
 /// [`available_entity_id`], where `current` (the entity's own id) counts
 /// as free and the `reserved` ids as taken.
 fn available_id(
@@ -2041,7 +2052,7 @@ fn available_id(
 ) -> String {
     let preferred = format!("{domain}.{}", ha_core::slugify(object_id));
     // A slug is ASCII.
-    let cut = |n: usize| &preferred[..preferred.floor_char_boundary(n)];
+    let cut = |n: usize| preferred.get(..n).unwrap_or(&preferred);
     let shown = |id: &str| {
         let id = ha_core::EntityId::parse(id).ok();
         id.is_some_and(|id| hass.states().get(&id).is_some())

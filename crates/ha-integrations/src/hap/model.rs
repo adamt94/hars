@@ -99,7 +99,11 @@ const LONGEST: usize = 256;
 /// can be, and none of data's structures, which no entity is about.
 fn kept(value: &Value) -> Value {
     match value {
-        Value::String(text) => text[..text.floor_char_boundary(LONGEST)].into(),
+        Value::String(text) => {
+            let mut ends = (0..=LONGEST.min(text.len())).rev();
+            let end = ends.find(|i| text.is_char_boundary(*i));
+            text[..end.unwrap_or(0)].into()
+        }
         Value::Array(_) | Value::Object(_) => Value::Null,
         value => value.clone(),
     }
