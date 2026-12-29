@@ -2,10 +2,10 @@
 //! (`homekit_bridge.py`), and against `homekit_controller`'s side of the
 //! protocol.
 
-use super::bridge::{Bridge, Running};
+use super::bridge::{Bridge, Running, Wanted, lists};
 use super::{DOMAIN, forget, spawn};
 use crate::components::Components;
-use crate::config_entries::{ConfigEntries, Status};
+use crate::config_entries::{ConfigEntries, EntryState, Status};
 use crate::hap::client::{Client, News, Place};
 use crate::hap::host::{self, Who};
 use crate::hap::http::{Parser, request};
@@ -27,6 +27,17 @@ use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpStream, UdpSocket};
 use tokio::time::Instant;
+
+fn load(
+    hass: &Hass,
+    entry: &Map<String, Value>,
+    dir: std::path::PathBuf,
+    names: crate::homekit_controller::Names,
+    running: Arc<AtomicBool>,
+) -> Bridge {
+    let id = entry["entry_id"].as_str().unwrap().to_owned();
+    Bridge::load(hass, Wanted::parse(entry).unwrap(), id, dir, names, running).unwrap()
+}
 
 /// The names of the integrations in the vectors.
 fn names(domain: &str) -> Option<&'static str> {
@@ -52,7 +63,7 @@ fn domain_of(entry: &str) -> Option<String> {
     (entry == "hue-entry").then(|| "hue".to_owned())
 }
 
-fn set(hass: &Hass, row: &Value) {
+pub(super) fn set(hass: &Hass, row: &Value) {
     let attributes: Map<String, Value> = row[2].as_object().unwrap().clone();
     let id = EntityId::parse(row[0].as_str().unwrap()).unwrap();
     hass.set_state(id, row[1].as_str().unwrap(), attributes);
@@ -75,10 +86,10 @@ fn plain(value: &Value) -> Value {
 }
 
 /// A config directory that goes with the test.
-struct Dir(std::path::PathBuf);
+pub(super) struct Dir(pub std::path::PathBuf);
 
 impl Dir {
-    fn new() -> Self {
+    pub fn new() -> Self {
         let name = format!("hars-homekit-{:x}", rand::random::<u64>());
         let dir = std::env::temp_dir().join(name);
         std::fs::create_dir_all(dir.join(".storage")).unwrap();
@@ -133,7 +144,7 @@ fn start(text: &str) -> Run {
     let dir = Dir::new();
     let entry = v["entry"].as_object().unwrap();
     let running = Running(Arc::new(AtomicBool::new(true)));
-    let bridge = Bridge::load(&hass, entry, dir.0.clone(), names, running.0.clone()).unwrap();
+    let bridge = load(&hass, entry, dir.0.clone(), names, running.0.clone());
     let registries = registries(&v);
     let mut changes = hass.subscribe_state_changes();
     let states = std::mem::take(&mut changes.snapshot);
@@ -689,7 +700,7 @@ async fn with_too_many_entities_the_known_ones_stay() {
                        "options": {"filter": {"include_domains": ["switch"]}}});
     let running = Arc::new(AtomicBool::new(true));
     let entry = entry.as_object().unwrap();
-    let bridge = Bridge::load(&hass, entry, dir.0.clone(), names, running).unwrap();
+    let bridge = load(&hass, entry, dir.0.clone(), names, running);
     let states = hass.subscribe_state_changes().snapshot;
     bridge.build(&states, &Registries::default(), &domain_of);
     let all = bridge.database(false);
@@ -700,6 +711,38 @@ async fn with_too_many_entities_the_known_ones_stay() {
     }
     // They are served in the order they always are.
     assert_eq!(all[149]["aid"], 1059);
+}
+
+/// `FILTER_SCHEMA`, and an entry whose filter it refuses: what was to be left
+/// out isn't served.
+#[tokio::test]
+async fn a_filter_is_valid_or_nothing_is_served() {
+    let vectors: Value = serde_json::from_str(include_str!("vectors/flow.json")).unwrap();
+    for of in vectors["filters"].as_array().unwrap() {
+        let got = lists(&of[0]).ok().map(|[include, exclude]| {
+            json!({
+                "include_domains": include.domains, "include_entities": include.entities,
+                "include_entity_globs": include.entity_globs,
+                "exclude_domains": exclude.domains, "exclude_entities": exclude.entities,
+                "exclude_entity_globs": exclude.entity_globs,
+            })
+        });
+        assert_eq!(got.unwrap_or_default(), of[1], "{}", of[0]);
+    }
+    let home = Home::new().await;
+    home.entries.update("bridge", |entry| {
+        let row = "0123456789abcdef0123456789abcdef";
+        entry["data"]["filter"]["exclude_entities"] = json!([row]);
+        true
+    });
+    // It ends by itself.
+    tokio::time::timeout(TIME, home.start())
+        .await
+        .unwrap()
+        .unwrap();
+    let state = home.entries.runtime("bridge").unwrap().state;
+    assert_eq!(state, EntryState::SetupError);
+    assert!(TcpStream::connect(("127.0.0.1", home.port)).await.is_err());
 }
 
 /// Both families are listened to on one port, each by its own.
@@ -774,7 +817,7 @@ async fn a_valve_says_which_it_is() {
                         "entity_config": {id: config}}});
         let running = Arc::new(AtomicBool::new(true));
         let entry = entry.as_object().unwrap();
-        let bridge = Bridge::load(&hass, entry, dir.0.clone(), names, running).unwrap();
+        let bridge = load(&hass, entry, dir.0.clone(), names, running);
         let states = hass.subscribe_state_changes().snapshot;
         assert!(bridge.build(&states, &Registries::default(), &domain_of));
         assert_eq!(bridge.model(), model, "{id} {config}");

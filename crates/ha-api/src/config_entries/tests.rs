@@ -35,6 +35,8 @@ fn expected_handlers() -> &'static [&'static str] {
             "cast",
             "esphome",
             #[cfg(feature = "homekit")]
+            "homekit",
+            #[cfg(feature = "homekit")]
             "homekit_controller",
             "hue",
             "lifx",
@@ -51,6 +53,8 @@ fn expected_handlers() -> &'static [&'static str] {
         &[
             "cast",
             "esphome",
+            #[cfg(feature = "homekit")]
+            "homekit",
             #[cfg(feature = "homekit")]
             "homekit_controller",
             "hue",
@@ -1632,6 +1636,7 @@ async fn the_dialog_lists_what_can_be_added() {
     }
     if expected_handlers().contains(&"homekit_controller") {
         names["component.homekit_controller.title"] = json!("HomeKit Device");
+        names["component.homekit.title"] = json!("HomeKit Bridge");
     }
     if expected_handlers().contains(&"tplink") {
         names["component.tplink.title"] = ha["known"]["tplink"]["description"]["name"].clone();

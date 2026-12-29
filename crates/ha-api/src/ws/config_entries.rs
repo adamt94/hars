@@ -31,6 +31,8 @@ const HANDLERS: &[(&str, bool, bool)] = &[
     ("cast", false, false),
     ("esphome", true, true),
     #[cfg(feature = "homekit")]
+    ("homekit", true, true),
+    #[cfg(feature = "homekit")]
     ("homekit_controller", false, true),
     ("hue", true, true),
     ("lifx", false, true),

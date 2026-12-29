@@ -10,6 +10,8 @@ mod cors;
 mod cv;
 mod frontend;
 mod frontend_data;
+#[cfg(feature = "homekit")]
+mod homekit;
 mod i18n;
 mod image;
 mod labs;
@@ -73,6 +75,10 @@ pub struct ApiConfig {
     /// Why there are no flows though this install could have them (a
     /// store can't be written): what the flow views answer instead.
     pub flows_unavailable: Option<Arc<str>>,
+    /// The HomeKit bridges' setup codes. They are shown whether or not
+    /// there are flows.
+    #[cfg(feature = "homekit")]
+    pub homekit: Option<Arc<ha_integrations::homekit_controller::Shared>>,
     /// The frontend's per-user and system settings.
     pub frontend_data: Arc<FrontendData>,
     /// Home Assistant Labs' preview features.
@@ -264,6 +270,8 @@ pub fn router(hass: Hass, auth: Auth, config: &ApiConfig) -> Router {
         auth::require_auth,
     ));
     // The WebSocket authenticates inside the protocol, not over HTTP.
+    #[cfg(feature = "homekit")]
+    let api = api.merge(homekit::routes(shared.clone()));
     let mut router = api
         .merge(image::routes(auth.clone(), config.entities.clone()))
         .merge(auth::routes(auth.clone()))

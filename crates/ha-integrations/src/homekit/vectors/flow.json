@@ -1,0 +1,7228 @@
+{
+ "codes": [
+  {
+   "category": 2,
+   "pin": "031-45-154",
+   "rows": [
+    "1111111001000000101111111",
+    "1000001001111111001000001",
+    "1011101001100111001011101",
+    "1011101001001001001011101",
+    "1011101011101111101011101",
+    "1000001000101000001000001",
+    "1111111010101010101111111",
+    "0000000010101010100000000",
+    "0011001110101000011010000",
+    "0101100111100001010000000",
+    "0111001111011000011011110",
+    "1100000110101111001001001",
+    "1011001000101100010110111",
+    "0000000100001010011010111",
+    "0110111101010100100011110",
+    "1001100101100100111000110",
+    "0001001010001111111111101",
+    "0000000011110101100011010",
+    "1111111011000011101011011",
+    "1000001000010011100011011",
+    "1011101001101110111111001",
+    "1011101010110011001101101",
+    "1011101011000010000010010",
+    "1000001000011101111110101",
+    "1111111001000000101001001"
+   ],
+   "setup_id": "AB12",
+   "uri": "X-HM://0023ISYWYAB12"
+  },
+  {
+   "category": 6,
+   "pin": "999-99-998",
+   "rows": [
+    "1111111000001111101111111",
+    "1000001000010101101000001",
+    "1011101010100001001011101",
+    "1011101010110111101011101",
+    "1011101001101111001011101",
+    "1000001000011000001000001",
+    "1111111010101010101111111",
+    "0000000000000101100000000",
+    "0001101100110000000001100",
+    "0010010101100010011001100",
+    "1111111010011110001110111",
+    "1001010110010011101001010",
+    "0110011010000010110000001",
+    "1111100110000100010100100",
+    "1101111011110111111000111",
+    "1011100001100010001011010",
+    "1010111110111101111110100",
+    "0000000011101001100011001",
+    "1111111010011011101011101",
+    "1000001000001000100011000",
+    "1011101010100110111110000",
+    "1011101011101000110110001",
+    "1011101000101010110011011",
+    "1000001001100010001010110",
+    "1111111000010011011011111"
+   ],
+   "setup_id": "ZZZZ",
+   "uri": "X-HM://00636P0JIZZZZ"
+  },
+  {
+   "category": 31,
+   "pin": "000-00-001",
+   "rows": [
+    "1111111000111010001111111",
+    "1000001011001111001000001",
+    "1011101011000000101011101",
+    "1011101010011100101011101",
+    "1011101010110011001011101",
+    "1000001010001111001000001",
+    "1111111010101010101111111",
+    "0000000001011111100000000",
+    "0010011111010101110111110",
+    "1100110101110011110011001",
+    "1000001000000111110010011",
+    "1100010011010001001001101",
+    "1100101110111111101110001",
+    "0001110011011110010010101",
+    "1111001010100111101100101",
+    "0000100010000110010111111",
+    "1101101001011101111110000",
+    "0000000010101010100011110",
+    "1111111011000011101011101",
+    "1000001010001000100011001",
+    "1011101000100001111110010",
+    "1011101000101110001000100",
+    "1011101011000001111101111",
+    "1000001001010110000010001",
+    "1111111001110111111000111"
+   ],
+   "setup_id": "0000",
+   "uri": "X-HM://00UPF2CQP0000"
+  },
+  {
+   "category": 2,
+   "pin": "518-08-582",
+   "rows": [
+    "1111111000010110101111111",
+    "1000001011010111001000001",
+    "1011101010110110001011101",
+    "1011101011111100101011101",
+    "1011101011111001001011101",
+    "1000001011000110101000001",
+    "1111111010101010101111111",
+    "0000000000111010100000000",
+    "0010011111101110010111110",
+    "1000110111101001000011001",
+    "1110111010010001010000011",
+    "1001110100101000101001101",
+    "0000111101010001110000001",
+    "0001010001011110011110101",
+    "1101001000010111111000101",
+    "0000100111101011001101111",
+    "1110101110011010111110000",
+    "0000000010010111100011110",
+    "1111111011000101101011101",
+    "1000001011101000100011001",
+    "1011101000111001111110010",
+    "1011101001001110100100100",
+    "1011101010100111001111111",
+    "1000001001010111110010001",
+    "1111111000010101101111111"
+   ],
+   "setup_id": "7OSX",
+   "uri": "X-HM://0024BRZUU7OSX"
+  },
+  {
+   "category": 1,
+   "pin": "123-45-670",
+   "rows": [
+    "1111111001000101001111111",
+    "1000001000101100001000001",
+    "1011101011010111101011101",
+    "1011101011000011101011101",
+    "1011101000110010101011101",
+    "1000001001110010001000001",
+    "1111111010101010101111111",
+    "0000000001110001100000000",
+    "0001101100010011000001100",
+    "1010100101110110011111100",
+    "0110111100111100100000111",
+    "0111010011100000011001010",
+    "0111111110100110101000001",
+    "1011010001110010001110100",
+    "1111111100000111100010111",
+    "1000010000100000101111010",
+    "1011101111001000111110100",
+    "0000000010110111100011001",
+    "1111111010101000101011101",
+    "1000001001100100100011000",
+    "1011101011110011111110000",
+    "1011101011111101110110001",
+    "1011101001011111111011011",
+    "1000001000011111010100110",
+    "1111111001001111001111111"
+   ],
+   "setup_id": "Q9QA",
+   "uri": "X-HM://00145Q53AQ9QA"
+  },
+  {
+   "category": 32,
+   "pin": "876-54-320",
+   "rows": [
+    "1111111000110011101111111",
+    "1000001011101101101000001",
+    "1011101010101010001011101",
+    "1011101010110111001011101",
+    "1011101010000010101011101",
+    "1000001010111111001000001",
+    "1111111010101010101111111",
+    "0000000001010111100000000",
+    "0010011111100001010111110",
+    "0111100000100001011101001",
+    "1101011001001010001110011",
+    "0101010000110111100101101",
+    "0011101110011110110000001",
+    "0000100001110010011110101",
+    "1101111001100101100000101",
+    "0001110111010100000001111",
+    "1111101101100000111110000",
+    "0000000011010011100011110",
+    "1111111011010011101011101",
+    "1000001011101001100011001",
+    "1011101000111100111110010",
+    "1011101000111011100100100",
+    "1011101010001000100101111",
+    "1000001001000101000110001",
+    "1111111001101110101000111"
+   ],
+   "setup_id": "HOME",
+   "uri": "X-HM://00VQDT48GHOME"
+  }
+ ],
+ "domains": [
+  [
+   "alarm_control_panel",
+   "Alarm Control Panel"
+  ],
+  [
+   "automation",
+   "Automation"
+  ],
+  [
+   "binary_sensor",
+   "Binary Sensor"
+  ],
+  [
+   "button",
+   "Button"
+  ],
+  [
+   "camera",
+   "Camera"
+  ],
+  [
+   "climate",
+   "Climate"
+  ],
+  [
+   "cover",
+   "Cover"
+  ],
+  [
+   "demo",
+   "Demo"
+  ],
+  [
+   "device_tracker",
+   "Device Tracker"
+  ],
+  [
+   "fan",
+   "Fan"
+  ],
+  [
+   "humidifier",
+   "Humidifier"
+  ],
+  [
+   "input_boolean",
+   "Input Boolean"
+  ],
+  [
+   "input_button",
+   "Input Button"
+  ],
+  [
+   "input_select",
+   "Input Select"
+  ],
+  [
+   "light",
+   "Light"
+  ],
+  [
+   "lock",
+   "Lock"
+  ],
+  [
+   "media_player",
+   "Media Player"
+  ],
+  [
+   "person",
+   "Person"
+  ],
+  [
+   "remote",
+   "Remote"
+  ],
+  [
+   "scene",
+   "Scenes"
+  ],
+  [
+   "script",
+   "Scripts"
+  ],
+  [
+   "select",
+   "Select"
+  ],
+  [
+   "sensor",
+   "Sensor"
+  ],
+  [
+   "switch",
+   "Switch"
+  ],
+  [
+   "vacuum",
+   "Vacuum"
+  ],
+  [
+   "lawn_mower",
+   "Lawn Mower"
+  ],
+  [
+   "water_heater",
+   "Water Heater"
+  ],
+  [
+   "valve",
+   "Valve"
+  ]
+ ],
+ "filters": [
+  [
+   {},
+   {
+    "exclude_domains": [],
+    "exclude_entities": [],
+    "exclude_entity_globs": [],
+    "include_domains": [],
+    "include_entities": [],
+    "include_entity_globs": []
+   }
+  ],
+  [
+   null,
+   null
+  ],
+  [
+   [],
+   null
+  ],
+  [
+   {
+    "include_domains": null
+   },
+   {
+    "exclude_domains": [],
+    "exclude_entities": [],
+    "exclude_entity_globs": [],
+    "include_domains": [],
+    "include_entities": [],
+    "include_entity_globs": []
+   }
+  ],
+  [
+   {
+    "include_domains": "light"
+   },
+   {
+    "exclude_domains": [],
+    "exclude_entities": [],
+    "exclude_entity_globs": [],
+    "include_domains": [
+     "light"
+    ],
+    "include_entities": [],
+    "include_entity_globs": []
+   }
+  ],
+  [
+   {
+    "include_domains": [
+     "light",
+     1,
+     true
+    ]
+   },
+   {
+    "exclude_domains": [],
+    "exclude_entities": [],
+    "exclude_entity_globs": [],
+    "include_domains": [
+     "light",
+     "1",
+     "True"
+    ],
+    "include_entities": [],
+    "include_entity_globs": []
+   }
+  ],
+  [
+   {
+    "include_domains": [
+     null
+    ]
+   },
+   null
+  ],
+  [
+   {
+    "exclude_domains": [
+     [
+      "light"
+     ]
+    ]
+   },
+   null
+  ],
+  [
+   {
+    "include_entity_globs": "light.*"
+   },
+   {
+    "exclude_domains": [],
+    "exclude_entities": [],
+    "exclude_entity_globs": [],
+    "include_domains": [],
+    "include_entities": [],
+    "include_entity_globs": [
+     "light.*"
+    ]
+   }
+  ],
+  [
+   {
+    "exclude_entity_globs": [
+     "*.a",
+     2.5
+    ]
+   },
+   {
+    "exclude_domains": [],
+    "exclude_entities": [],
+    "exclude_entity_globs": [
+     "*.a",
+     "2.5"
+    ],
+    "include_domains": [],
+    "include_entities": [],
+    "include_entity_globs": []
+   }
+  ],
+  [
+   {
+    "include_entities": "light.a, LIGHT.B"
+   },
+   {
+    "exclude_domains": [],
+    "exclude_entities": [],
+    "exclude_entity_globs": [],
+    "include_domains": [],
+    "include_entities": [
+     "light.a",
+     "light.b"
+    ],
+    "include_entity_globs": []
+   }
+  ],
+  [
+   {
+    "include_entities": ""
+   },
+   null
+  ],
+  [
+   {
+    "include_entities": null
+   },
+   null
+  ],
+  [
+   {
+    "exclude_entities": []
+   },
+   {
+    "exclude_domains": [],
+    "exclude_entities": [],
+    "exclude_entity_globs": [],
+    "include_domains": [],
+    "include_entities": [],
+    "include_entity_globs": []
+   }
+  ],
+  [
+   {
+    "exclude_entities": [
+     "Light.A"
+    ]
+   },
+   {
+    "exclude_domains": [],
+    "exclude_entities": [
+     "light.a"
+    ],
+    "exclude_entity_globs": [],
+    "include_domains": [],
+    "include_entities": [],
+    "include_entity_globs": []
+   }
+  ],
+  [
+   {
+    "exclude_entities": [
+     " light.a"
+    ]
+   },
+   null
+  ],
+  [
+   {
+    "exclude_entities": [
+     "0123456789abcdef0123456789abcdef"
+    ]
+   },
+   null
+  ],
+  [
+   {
+    "exclude_entities": [
+     1
+    ]
+   },
+   null
+  ],
+  [
+   {
+    "domains": [],
+    "include_entities": [
+     "light.a"
+    ]
+   },
+   null
+  ],
+  [
+   {
+    "include_things": []
+   },
+   null
+  ]
+ ],
+ "rows": {
+  "light.hidden": {
+   "hidden_by": "user"
+  },
+  "switch.diagnostic": {
+   "entity_category": "config"
+  }
+ },
+ "runs": {
+  "a bridge's options": {
+   "before": [
+    {
+     "data": {
+      "exclude_accessory_mode": true,
+      "name": "Mine",
+      "port": 21070
+     },
+     "options": {
+      "devices": [
+       "one"
+      ],
+      "entity_config": {
+       "light.desk": {
+        "name": "Lamp"
+       }
+      },
+      "filter": {
+       "exclude_domains": [],
+       "exclude_entities": [
+        "light.zone",
+        "light.hidden",
+        "light.gone"
+       ],
+       "include_domains": [
+        "light",
+        "gone"
+       ],
+       "include_entities": []
+      },
+      "mode": "bridge"
+     },
+     "source": "user",
+     "title": "Mine:21070"
+    },
+    {
+     "data": {
+      "name": "Hub",
+      "port": 21071
+     },
+     "options": {
+      "filter": {
+       "exclude_domains": [],
+       "exclude_entities": [],
+       "include_domains": [],
+       "include_entities": [
+        "remote.hub"
+       ]
+      },
+      "mode": "accessory"
+     },
+     "source": "user",
+     "title": "Hub:21071"
+    }
+   ],
+   "states": [
+    [
+     "light.desk",
+     "on",
+     {
+      "friendly_name": "Desk"
+     }
+    ],
+    [
+     "light.hidden",
+     "on",
+     {}
+    ],
+    [
+     "light.zone",
+     "on",
+     {}
+    ],
+    [
+     "switch.pump",
+     "on",
+     {}
+    ],
+    [
+     "switch.diagnostic",
+     "on",
+     {}
+    ],
+    [
+     "lock.door",
+     "on",
+     {
+      "friendly_name": "Front Door (été)"
+     }
+    ],
+    [
+     "lock.gate",
+     "on",
+     {}
+    ],
+    [
+     "media_player.tv",
+     "on",
+     {
+      "device_class": "tv",
+      "friendly_name": "TV"
+     }
+    ],
+    [
+     "media_player.receiver",
+     "on",
+     {
+      "device_class": "receiver"
+     }
+    ],
+    [
+     "media_player.speaker",
+     "on",
+     {
+      "device_class": "speaker"
+     }
+    ],
+    [
+     "remote.hub",
+     "on",
+     {
+      "supported_features": 4
+     }
+    ],
+    [
+     "remote.plain",
+     "on",
+     {
+      "supported_features": 1
+     }
+    ],
+    [
+     "sensor.outside",
+     "on",
+     {}
+    ],
+    [
+     "vacuum.robot",
+     "on",
+     {}
+    ]
+   ],
+   "steps": [
+    {
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "entity_config": {
+         "light.desk": {
+          "name": "Lamp"
+         }
+        },
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [
+          "light.zone",
+          "light.hidden",
+          "light.gone"
+         ],
+         "include_domains": [
+          "light",
+          "gone"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "options": "Mine:21070",
+     "result": {
+      "data_schema": [
+       {
+        "default": "bridge",
+        "name": "mode",
+        "options": [
+         [
+          "bridge",
+          "bridge"
+         ],
+         [
+          "accessory",
+          "accessory"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": "exclude",
+        "name": "include_exclude_mode",
+        "options": [
+         [
+          "exclude",
+          "exclude"
+         ],
+         [
+          "include",
+          "include"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": [
+         "light",
+         "gone"
+        ],
+        "name": "domains",
+        "options": {
+         "alarm_control_panel": "Alarm Control Panel",
+         "automation": "Automation",
+         "binary_sensor": "Binary Sensor",
+         "button": "Button",
+         "camera": "Camera",
+         "climate": "Climate",
+         "cover": "Cover",
+         "demo": "Demo",
+         "device_tracker": "Device Tracker",
+         "fan": "Fan",
+         "humidifier": "Humidifier",
+         "input_boolean": "Input Boolean",
+         "input_button": "Input Button",
+         "input_select": "Input Select",
+         "lawn_mower": "Lawn Mower",
+         "light": "Light",
+         "lock": "Lock",
+         "media_player": "Media Player",
+         "person": "Person",
+         "remote": "Remote",
+         "scene": "Scenes",
+         "script": "Scripts",
+         "select": "Select",
+         "sensor": "Sensor",
+         "switch": "Switch",
+         "vacuum": "Vacuum",
+         "valve": "Valve",
+         "water_heater": "Water Heater"
+        },
+        "required": true,
+        "type": "multi_select"
+       }
+      ],
+      "description_placeholders": null,
+      "errors": null,
+      "step_id": "init",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "answer": {
+      "domains": [
+       "light"
+      ],
+      "include_exclude_mode": "exclude",
+      "mode": "neither"
+     },
+     "invalid": {
+      "mode": "value must be one of ['accessory', 'bridge']"
+     }
+    },
+    {
+     "answer": {
+      "domains": [
+       "nothing"
+      ],
+      "include_exclude_mode": "both",
+      "mode": "bridge"
+     },
+     "invalid": {
+      "domains": "nothing is not a valid option",
+      "include_exclude_mode": "value must be one of ['exclude', 'include']"
+     }
+    },
+    {
+     "answer": {
+      "include_exclude_mode": "include",
+      "mode": "bridge"
+     },
+     "invalid": {
+      "domains": "gone is not a valid option"
+     }
+    },
+    {
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "entity_config": {
+         "light.desk": {
+          "name": "Lamp"
+         }
+        },
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [
+          "light.zone",
+          "light.hidden",
+          "light.gone"
+         ],
+         "include_domains": [
+          "light",
+          "gone"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "options": "Mine:21070",
+     "result": {
+      "data_schema": [
+       {
+        "default": "bridge",
+        "name": "mode",
+        "options": [
+         [
+          "bridge",
+          "bridge"
+         ],
+         [
+          "accessory",
+          "accessory"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": "exclude",
+        "name": "include_exclude_mode",
+        "options": [
+         [
+          "exclude",
+          "exclude"
+         ],
+         [
+          "include",
+          "include"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": [
+         "light",
+         "gone"
+        ],
+        "name": "domains",
+        "options": {
+         "alarm_control_panel": "Alarm Control Panel",
+         "automation": "Automation",
+         "binary_sensor": "Binary Sensor",
+         "button": "Button",
+         "camera": "Camera",
+         "climate": "Climate",
+         "cover": "Cover",
+         "demo": "Demo",
+         "device_tracker": "Device Tracker",
+         "fan": "Fan",
+         "humidifier": "Humidifier",
+         "input_boolean": "Input Boolean",
+         "input_button": "Input Button",
+         "input_select": "Input Select",
+         "lawn_mower": "Lawn Mower",
+         "light": "Light",
+         "lock": "Lock",
+         "media_player": "Media Player",
+         "person": "Person",
+         "remote": "Remote",
+         "scene": "Scenes",
+         "script": "Scripts",
+         "select": "Select",
+         "sensor": "Sensor",
+         "switch": "Switch",
+         "vacuum": "Vacuum",
+         "valve": "Valve",
+         "water_heater": "Water Heater"
+        },
+        "required": true,
+        "type": "multi_select"
+       }
+      ],
+      "description_placeholders": null,
+      "errors": null,
+      "step_id": "init",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "answer": {
+      "domains": [
+       "light",
+       "switch"
+      ],
+      "include_exclude_mode": "exclude",
+      "mode": "bridge"
+     },
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "entity_config": {
+         "light.desk": {
+          "name": "Lamp"
+         }
+        },
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [
+          "light.zone",
+          "light.hidden",
+          "light.gone"
+         ],
+         "include_domains": [
+          "light",
+          "gone"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "result": {
+      "data_schema": [
+       {
+        "default": [
+         "light.zone"
+        ],
+        "name": "entities",
+        "optional": true,
+        "required": false,
+        "selector": {
+         "entity": {
+          "include_entities": [
+           "light.desk",
+           "light.zone",
+           "switch.pump"
+          ],
+          "multiple": true,
+          "reorder": false
+         }
+        }
+       }
+      ],
+      "description_placeholders": {
+       "domains": "Light, Switch"
+      },
+      "errors": null,
+      "step_id": "exclude",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "answer": {
+      "entities": [
+       "light.hidden"
+      ]
+     },
+     "invalid": {
+      "base": [
+       "value must be one of ['light.desk', 'light.zone', 'switch.pump'] @ data['entities'][0]"
+      ]
+     }
+    },
+    {
+     "answer": {
+      "entities": "light.desk"
+     },
+     "invalid": {
+      "entities": "Value should be a list"
+     }
+    },
+    {
+     "answer": {
+      "entities": [
+       "no entity"
+      ]
+     },
+     "invalid": {
+      "base": [
+       "Entity no entity is neither a valid entity ID nor a valid UUID @ data['entities'][0]"
+      ]
+     }
+    },
+    {
+     "answer": {
+      "entities": [
+       "light.desk",
+       "light.hidden",
+       1,
+       "gone.light"
+      ],
+      "more": 1
+     },
+     "invalid": {
+      "base": [
+       "value must be one of ['light.desk', 'light.zone', 'switch.pump'] @ data['entities'][1]",
+       "Entity 1 is neither a valid entity ID nor a valid UUID @ data['entities'][2]",
+       "value must be one of ['light.desk', 'light.zone', 'switch.pump'] @ data['entities'][3]",
+       "extra keys not allowed @ data['more']"
+      ]
+     }
+    },
+    {
+     "answer": {
+      "entities": [
+       "light.desk",
+       "switch.pump"
+      ]
+     },
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "entity_config": {
+         "light.desk": {
+          "name": "Lamp"
+         }
+        },
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [
+          "light.desk",
+          "switch.pump"
+         ],
+         "include_domains": [
+          "light",
+          "switch"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "result": {
+      "options": null,
+      "title": "",
+      "type": "create_entry"
+     },
+     "told": {
+      "Mine:21070": [
+       [
+        "updated",
+        "not_loaded"
+       ],
+       [
+        "updated",
+        "not_loaded"
+       ]
+      ]
+     }
+    },
+    {
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "entity_config": {
+         "light.desk": {
+          "name": "Lamp"
+         }
+        },
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [
+          "light.desk",
+          "switch.pump"
+         ],
+         "include_domains": [
+          "light",
+          "switch"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "options": "Mine:21070",
+     "result": {
+      "data_schema": [
+       {
+        "default": "bridge",
+        "name": "mode",
+        "options": [
+         [
+          "bridge",
+          "bridge"
+         ],
+         [
+          "accessory",
+          "accessory"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": "exclude",
+        "name": "include_exclude_mode",
+        "options": [
+         [
+          "exclude",
+          "exclude"
+         ],
+         [
+          "include",
+          "include"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": [
+         "light",
+         "switch"
+        ],
+        "name": "domains",
+        "options": {
+         "alarm_control_panel": "Alarm Control Panel",
+         "automation": "Automation",
+         "binary_sensor": "Binary Sensor",
+         "button": "Button",
+         "camera": "Camera",
+         "climate": "Climate",
+         "cover": "Cover",
+         "demo": "Demo",
+         "device_tracker": "Device Tracker",
+         "fan": "Fan",
+         "humidifier": "Humidifier",
+         "input_boolean": "Input Boolean",
+         "input_button": "Input Button",
+         "input_select": "Input Select",
+         "lawn_mower": "Lawn Mower",
+         "light": "Light",
+         "lock": "Lock",
+         "media_player": "Media Player",
+         "person": "Person",
+         "remote": "Remote",
+         "scene": "Scenes",
+         "script": "Scripts",
+         "select": "Select",
+         "sensor": "Sensor",
+         "switch": "Switch",
+         "vacuum": "Vacuum",
+         "valve": "Valve",
+         "water_heater": "Water Heater"
+        },
+        "required": true,
+        "type": "multi_select"
+       }
+      ],
+      "description_placeholders": null,
+      "errors": null,
+      "step_id": "init",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "answer": {
+      "domains": [
+       "light",
+       "switch",
+       "vacuum"
+      ],
+      "include_exclude_mode": "include",
+      "mode": "bridge"
+     },
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "entity_config": {
+         "light.desk": {
+          "name": "Lamp"
+         }
+        },
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [
+          "light.desk",
+          "switch.pump"
+         ],
+         "include_domains": [
+          "light",
+          "switch"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "result": {
+      "data_schema": [
+       {
+        "default": [],
+        "name": "entities",
+        "optional": true,
+        "required": false,
+        "selector": {
+         "entity": {
+          "include_entities": [
+           "light.desk",
+           "light.hidden",
+           "light.zone",
+           "switch.diagnostic",
+           "switch.pump",
+           "vacuum.robot"
+          ],
+          "multiple": true,
+          "reorder": false
+         }
+        }
+       }
+      ],
+      "description_placeholders": {
+       "domains": "Light, Switch, Vacuum"
+      },
+      "errors": null,
+      "step_id": "include",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "answer": {
+      "entities": [
+       "light.hidden",
+       "switch.diagnostic"
+      ]
+     },
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "entity_config": {
+         "light.desk": {
+          "name": "Lamp"
+         }
+        },
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [
+          "vacuum"
+         ],
+         "include_entities": [
+          "light.hidden",
+          "switch.diagnostic"
+         ]
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "result": {
+      "options": null,
+      "title": "",
+      "type": "create_entry"
+     },
+     "told": {
+      "Mine:21070": [
+       [
+        "updated",
+        "not_loaded"
+       ],
+       [
+        "updated",
+        "not_loaded"
+       ]
+      ]
+     }
+    },
+    {
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "entity_config": {
+         "light.desk": {
+          "name": "Lamp"
+         }
+        },
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [
+          "vacuum"
+         ],
+         "include_entities": [
+          "light.hidden",
+          "switch.diagnostic"
+         ]
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "options": "Mine:21070",
+     "result": {
+      "data_schema": [
+       {
+        "default": "bridge",
+        "name": "mode",
+        "options": [
+         [
+          "bridge",
+          "bridge"
+         ],
+         [
+          "accessory",
+          "accessory"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": "include",
+        "name": "include_exclude_mode",
+        "options": [
+         [
+          "exclude",
+          "exclude"
+         ],
+         [
+          "include",
+          "include"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": [
+         "vacuum",
+         "light",
+         "switch"
+        ],
+        "name": "domains",
+        "options": {
+         "alarm_control_panel": "Alarm Control Panel",
+         "automation": "Automation",
+         "binary_sensor": "Binary Sensor",
+         "button": "Button",
+         "camera": "Camera",
+         "climate": "Climate",
+         "cover": "Cover",
+         "demo": "Demo",
+         "device_tracker": "Device Tracker",
+         "fan": "Fan",
+         "humidifier": "Humidifier",
+         "input_boolean": "Input Boolean",
+         "input_button": "Input Button",
+         "input_select": "Input Select",
+         "lawn_mower": "Lawn Mower",
+         "light": "Light",
+         "lock": "Lock",
+         "media_player": "Media Player",
+         "person": "Person",
+         "remote": "Remote",
+         "scene": "Scenes",
+         "script": "Scripts",
+         "select": "Select",
+         "sensor": "Sensor",
+         "switch": "Switch",
+         "vacuum": "Vacuum",
+         "valve": "Valve",
+         "water_heater": "Water Heater"
+        },
+        "required": true,
+        "type": "multi_select"
+       }
+      ],
+      "description_placeholders": null,
+      "errors": null,
+      "step_id": "init",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "answer": {
+      "domains": [
+       "light",
+       "vacuum"
+      ],
+      "include_exclude_mode": "exclude",
+      "mode": "bridge"
+     },
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "entity_config": {
+         "light.desk": {
+          "name": "Lamp"
+         }
+        },
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [
+          "vacuum"
+         ],
+         "include_entities": [
+          "light.hidden",
+          "switch.diagnostic"
+         ]
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "result": {
+      "data_schema": [
+       {
+        "default": [],
+        "name": "entities",
+        "optional": true,
+        "required": false,
+        "selector": {
+         "entity": {
+          "include_entities": [
+           "light.desk",
+           "light.zone",
+           "vacuum.robot"
+          ],
+          "multiple": true,
+          "reorder": false
+         }
+        }
+       }
+      ],
+      "description_placeholders": {
+       "domains": "Light, Vacuum"
+      },
+      "errors": null,
+      "step_id": "exclude",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "answer": {},
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "entity_config": {
+         "light.desk": {
+          "name": "Lamp"
+         }
+        },
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [
+          "light",
+          "vacuum"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "result": {
+      "options": null,
+      "title": "",
+      "type": "create_entry"
+     },
+     "told": {
+      "Mine:21070": [
+       [
+        "updated",
+        "not_loaded"
+       ],
+       [
+        "updated",
+        "not_loaded"
+       ]
+      ]
+     }
+    },
+    {
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "entity_config": {
+         "light.desk": {
+          "name": "Lamp"
+         }
+        },
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [
+          "light",
+          "vacuum"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "options": "Mine:21070",
+     "result": {
+      "data_schema": [
+       {
+        "default": "bridge",
+        "name": "mode",
+        "options": [
+         [
+          "bridge",
+          "bridge"
+         ],
+         [
+          "accessory",
+          "accessory"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": "exclude",
+        "name": "include_exclude_mode",
+        "options": [
+         [
+          "exclude",
+          "exclude"
+         ],
+         [
+          "include",
+          "include"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": [
+         "light",
+         "vacuum"
+        ],
+        "name": "domains",
+        "options": {
+         "alarm_control_panel": "Alarm Control Panel",
+         "automation": "Automation",
+         "binary_sensor": "Binary Sensor",
+         "button": "Button",
+         "camera": "Camera",
+         "climate": "Climate",
+         "cover": "Cover",
+         "demo": "Demo",
+         "device_tracker": "Device Tracker",
+         "fan": "Fan",
+         "humidifier": "Humidifier",
+         "input_boolean": "Input Boolean",
+         "input_button": "Input Button",
+         "input_select": "Input Select",
+         "lawn_mower": "Lawn Mower",
+         "light": "Light",
+         "lock": "Lock",
+         "media_player": "Media Player",
+         "person": "Person",
+         "remote": "Remote",
+         "scene": "Scenes",
+         "script": "Scripts",
+         "select": "Select",
+         "sensor": "Sensor",
+         "switch": "Switch",
+         "vacuum": "Vacuum",
+         "valve": "Valve",
+         "water_heater": "Water Heater"
+        },
+        "required": true,
+        "type": "multi_select"
+       }
+      ],
+      "description_placeholders": null,
+      "errors": null,
+      "step_id": "init",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "answer": {
+      "domains": [
+       "vacuum"
+      ],
+      "include_exclude_mode": "include",
+      "mode": "bridge"
+     },
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "entity_config": {
+         "light.desk": {
+          "name": "Lamp"
+         }
+        },
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [
+          "light",
+          "vacuum"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "result": {
+      "data_schema": [
+       {
+        "default": [],
+        "name": "entities",
+        "optional": true,
+        "required": false,
+        "selector": {
+         "entity": {
+          "include_entities": [
+           "vacuum.robot"
+          ],
+          "multiple": true,
+          "reorder": false
+         }
+        }
+       }
+      ],
+      "description_placeholders": {
+       "domains": "Vacuum"
+      },
+      "errors": null,
+      "step_id": "include",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "answer": {
+      "entities": []
+     },
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "entity_config": {
+         "light.desk": {
+          "name": "Lamp"
+         }
+        },
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [
+          "vacuum"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "result": {
+      "options": null,
+      "title": "",
+      "type": "create_entry"
+     },
+     "told": {
+      "Mine:21070": [
+       [
+        "updated",
+        "not_loaded"
+       ],
+       [
+        "updated",
+        "not_loaded"
+       ]
+      ]
+     }
+    },
+    {
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "entity_config": {
+         "light.desk": {
+          "name": "Lamp"
+         }
+        },
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [
+          "vacuum"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "options": "Mine:21070",
+     "result": {
+      "data_schema": [
+       {
+        "default": "bridge",
+        "name": "mode",
+        "options": [
+         [
+          "bridge",
+          "bridge"
+         ],
+         [
+          "accessory",
+          "accessory"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": "exclude",
+        "name": "include_exclude_mode",
+        "options": [
+         [
+          "exclude",
+          "exclude"
+         ],
+         [
+          "include",
+          "include"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": [
+         "vacuum"
+        ],
+        "name": "domains",
+        "options": {
+         "alarm_control_panel": "Alarm Control Panel",
+         "automation": "Automation",
+         "binary_sensor": "Binary Sensor",
+         "button": "Button",
+         "camera": "Camera",
+         "climate": "Climate",
+         "cover": "Cover",
+         "demo": "Demo",
+         "device_tracker": "Device Tracker",
+         "fan": "Fan",
+         "humidifier": "Humidifier",
+         "input_boolean": "Input Boolean",
+         "input_button": "Input Button",
+         "input_select": "Input Select",
+         "lawn_mower": "Lawn Mower",
+         "light": "Light",
+         "lock": "Lock",
+         "media_player": "Media Player",
+         "person": "Person",
+         "remote": "Remote",
+         "scene": "Scenes",
+         "script": "Scripts",
+         "select": "Select",
+         "sensor": "Sensor",
+         "switch": "Switch",
+         "vacuum": "Vacuum",
+         "valve": "Valve",
+         "water_heater": "Water Heater"
+        },
+        "required": true,
+        "type": "multi_select"
+       }
+      ],
+      "description_placeholders": null,
+      "errors": null,
+      "step_id": "init",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "answer": {
+      "domains": [
+       "light"
+      ],
+      "include_exclude_mode": "exclude",
+      "mode": "bridge"
+     },
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "entity_config": {
+         "light.desk": {
+          "name": "Lamp"
+         }
+        },
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [
+          "vacuum"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "result": {
+      "data_schema": [
+       {
+        "default": [],
+        "name": "entities",
+        "optional": true,
+        "required": false,
+        "selector": {
+         "entity": {
+          "include_entities": [
+           "light.desk",
+           "light.zone"
+          ],
+          "multiple": true,
+          "reorder": false
+         }
+        }
+       }
+      ],
+      "description_placeholders": {
+       "domains": "Light"
+      },
+      "errors": null,
+      "step_id": "exclude",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "answer": {
+      "entities": [
+       "LIGHT.Desk",
+       "0123456789abcdef0123456789abcdef"
+      ]
+     },
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "entity_config": {
+         "light.desk": {
+          "name": "Lamp"
+         }
+        },
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [
+          "light.desk",
+          "0123456789abcdef0123456789abcdef"
+         ],
+         "include_domains": [
+          "light"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "result": {
+      "options": null,
+      "title": "",
+      "type": "create_entry"
+     },
+     "told": {
+      "Mine:21070": [
+       [
+        "updated",
+        "not_loaded"
+       ],
+       [
+        "updated",
+        "not_loaded"
+       ]
+      ]
+     }
+    },
+    {
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "entity_config": {
+         "light.desk": {
+          "name": "Lamp"
+         }
+        },
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [
+          "light.desk",
+          "0123456789abcdef0123456789abcdef"
+         ],
+         "include_domains": [
+          "light"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "options": "Mine:21070",
+     "result": {
+      "data_schema": [
+       {
+        "default": "bridge",
+        "name": "mode",
+        "options": [
+         [
+          "bridge",
+          "bridge"
+         ],
+         [
+          "accessory",
+          "accessory"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": "exclude",
+        "name": "include_exclude_mode",
+        "options": [
+         [
+          "exclude",
+          "exclude"
+         ],
+         [
+          "include",
+          "include"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": [
+         "light"
+        ],
+        "name": "domains",
+        "options": {
+         "alarm_control_panel": "Alarm Control Panel",
+         "automation": "Automation",
+         "binary_sensor": "Binary Sensor",
+         "button": "Button",
+         "camera": "Camera",
+         "climate": "Climate",
+         "cover": "Cover",
+         "demo": "Demo",
+         "device_tracker": "Device Tracker",
+         "fan": "Fan",
+         "humidifier": "Humidifier",
+         "input_boolean": "Input Boolean",
+         "input_button": "Input Button",
+         "input_select": "Input Select",
+         "lawn_mower": "Lawn Mower",
+         "light": "Light",
+         "lock": "Lock",
+         "media_player": "Media Player",
+         "person": "Person",
+         "remote": "Remote",
+         "scene": "Scenes",
+         "script": "Scripts",
+         "select": "Select",
+         "sensor": "Sensor",
+         "switch": "Switch",
+         "vacuum": "Vacuum",
+         "valve": "Valve",
+         "water_heater": "Water Heater"
+        },
+        "required": true,
+        "type": "multi_select"
+       }
+      ],
+      "description_placeholders": null,
+      "errors": null,
+      "step_id": "init",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "answer": {
+      "domains": [],
+      "include_exclude_mode": "exclude",
+      "mode": "bridge"
+     },
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "entity_config": {
+         "light.desk": {
+          "name": "Lamp"
+         }
+        },
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [
+          "light.desk",
+          "0123456789abcdef0123456789abcdef"
+         ],
+         "include_domains": [
+          "light"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "result": {
+      "data_schema": [
+       {
+        "default": [],
+        "name": "entities",
+        "optional": true,
+        "required": false,
+        "selector": {
+         "entity": {
+          "include_entities": [],
+          "multiple": true,
+          "reorder": false
+         }
+        }
+       }
+      ],
+      "description_placeholders": {
+       "domains": ""
+      },
+      "errors": null,
+      "step_id": "exclude",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "entity_config": {
+         "light.desk": {
+          "name": "Lamp"
+         }
+        },
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [
+          "light.desk",
+          "0123456789abcdef0123456789abcdef"
+         ],
+         "include_domains": [
+          "light"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "options": "Mine:21070",
+     "result": {
+      "data_schema": [
+       {
+        "default": "bridge",
+        "name": "mode",
+        "options": [
+         [
+          "bridge",
+          "bridge"
+         ],
+         [
+          "accessory",
+          "accessory"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": "exclude",
+        "name": "include_exclude_mode",
+        "options": [
+         [
+          "exclude",
+          "exclude"
+         ],
+         [
+          "include",
+          "include"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": [
+         "light"
+        ],
+        "name": "domains",
+        "options": {
+         "alarm_control_panel": "Alarm Control Panel",
+         "automation": "Automation",
+         "binary_sensor": "Binary Sensor",
+         "button": "Button",
+         "camera": "Camera",
+         "climate": "Climate",
+         "cover": "Cover",
+         "demo": "Demo",
+         "device_tracker": "Device Tracker",
+         "fan": "Fan",
+         "humidifier": "Humidifier",
+         "input_boolean": "Input Boolean",
+         "input_button": "Input Button",
+         "input_select": "Input Select",
+         "lawn_mower": "Lawn Mower",
+         "light": "Light",
+         "lock": "Lock",
+         "media_player": "Media Player",
+         "person": "Person",
+         "remote": "Remote",
+         "scene": "Scenes",
+         "script": "Scripts",
+         "select": "Select",
+         "sensor": "Sensor",
+         "switch": "Switch",
+         "vacuum": "Vacuum",
+         "valve": "Valve",
+         "water_heater": "Water Heater"
+        },
+        "required": true,
+        "type": "multi_select"
+       }
+      ],
+      "description_placeholders": null,
+      "errors": null,
+      "step_id": "init",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "answer": {
+      "domains": [
+       "vacuum"
+      ],
+      "include_exclude_mode": "include",
+      "mode": "accessory"
+     },
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "entity_config": {
+         "light.desk": {
+          "name": "Lamp"
+         }
+        },
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [
+          "light.desk",
+          "0123456789abcdef0123456789abcdef"
+         ],
+         "include_domains": [
+          "light"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "result": {
+      "data_schema": [
+       {
+        "default": null,
+        "name": "entities",
+        "required": true,
+        "selector": {
+         "entity": {
+          "include_entities": [
+           "vacuum.robot"
+          ],
+          "multiple": false,
+          "reorder": false
+         }
+        }
+       }
+      ],
+      "description_placeholders": null,
+      "errors": null,
+      "step_id": "accessory",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "answer": {},
+     "invalid": {
+      "entities": "Entity None is neither a valid entity ID nor a valid UUID"
+     }
+    },
+    {
+     "answer": {
+      "entities": "vacuum.robot"
+     },
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "entity_config": {
+         "light.desk": {
+          "name": "Lamp"
+         }
+        },
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "vacuum.robot"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "result": {
+      "options": null,
+      "title": "",
+      "type": "create_entry"
+     },
+     "told": {
+      "Mine:21070": [
+       [
+        "updated",
+        "not_loaded"
+       ]
+      ]
+     }
+    },
+    {
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "entity_config": {
+         "light.desk": {
+          "name": "Lamp"
+         }
+        },
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "vacuum.robot"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "options": "Mine:21070",
+     "result": {
+      "data_schema": [
+       {
+        "default": "accessory",
+        "name": "mode",
+        "options": [
+         [
+          "bridge",
+          "bridge"
+         ],
+         [
+          "accessory",
+          "accessory"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": "include",
+        "name": "include_exclude_mode",
+        "options": [
+         [
+          "exclude",
+          "exclude"
+         ],
+         [
+          "include",
+          "include"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": [
+         "vacuum"
+        ],
+        "name": "domains",
+        "options": {
+         "alarm_control_panel": "Alarm Control Panel",
+         "automation": "Automation",
+         "binary_sensor": "Binary Sensor",
+         "button": "Button",
+         "camera": "Camera",
+         "climate": "Climate",
+         "cover": "Cover",
+         "demo": "Demo",
+         "device_tracker": "Device Tracker",
+         "fan": "Fan",
+         "humidifier": "Humidifier",
+         "input_boolean": "Input Boolean",
+         "input_button": "Input Button",
+         "input_select": "Input Select",
+         "lawn_mower": "Lawn Mower",
+         "light": "Light",
+         "lock": "Lock",
+         "media_player": "Media Player",
+         "person": "Person",
+         "remote": "Remote",
+         "scene": "Scenes",
+         "script": "Scripts",
+         "select": "Select",
+         "sensor": "Sensor",
+         "switch": "Switch",
+         "vacuum": "Vacuum",
+         "valve": "Valve",
+         "water_heater": "Water Heater"
+        },
+        "required": true,
+        "type": "multi_select"
+       }
+      ],
+      "description_placeholders": null,
+      "errors": null,
+      "step_id": "init",
+      "type": "form"
+     },
+     "told": {}
+    }
+   ]
+  },
+  "a first bridge, and another": {
+   "before": [],
+   "states": [
+    [
+     "light.desk",
+     "on",
+     {
+      "friendly_name": "Desk"
+     }
+    ],
+    [
+     "light.hidden",
+     "on",
+     {}
+    ],
+    [
+     "light.zone",
+     "on",
+     {}
+    ],
+    [
+     "switch.pump",
+     "on",
+     {}
+    ],
+    [
+     "switch.diagnostic",
+     "on",
+     {}
+    ],
+    [
+     "lock.door",
+     "on",
+     {
+      "friendly_name": "Front Door (été)"
+     }
+    ],
+    [
+     "lock.gate",
+     "on",
+     {}
+    ],
+    [
+     "media_player.tv",
+     "on",
+     {
+      "device_class": "tv",
+      "friendly_name": "TV"
+     }
+    ],
+    [
+     "media_player.receiver",
+     "on",
+     {
+      "device_class": "receiver"
+     }
+    ],
+    [
+     "media_player.speaker",
+     "on",
+     {
+      "device_class": "speaker"
+     }
+    ],
+    [
+     "remote.hub",
+     "on",
+     {
+      "supported_features": 4
+     }
+    ],
+    [
+     "remote.plain",
+     "on",
+     {
+      "supported_features": 1
+     }
+    ],
+    [
+     "sensor.outside",
+     "on",
+     {}
+    ],
+    [
+     "vacuum.robot",
+     "on",
+     {}
+    ]
+   ],
+   "steps": [
+    {
+     "entries": [],
+     "result": {
+      "data_schema": [
+       {
+        "default": [
+         "alarm_control_panel",
+         "climate",
+         "camera",
+         "cover",
+         "humidifier",
+         "fan",
+         "light",
+         "lock",
+         "media_player",
+         "remote",
+         "switch",
+         "vacuum",
+         "lawn_mower",
+         "water_heater"
+        ],
+        "name": "include_domains",
+        "options": {
+         "alarm_control_panel": "Alarm Control Panel",
+         "automation": "Automation",
+         "binary_sensor": "Binary Sensor",
+         "button": "Button",
+         "camera": "Camera",
+         "climate": "Climate",
+         "cover": "Cover",
+         "demo": "Demo",
+         "device_tracker": "Device Tracker",
+         "fan": "Fan",
+         "humidifier": "Humidifier",
+         "input_boolean": "Input Boolean",
+         "input_button": "Input Button",
+         "input_select": "Input Select",
+         "lawn_mower": "Lawn Mower",
+         "light": "Light",
+         "lock": "Lock",
+         "media_player": "Media Player",
+         "person": "Person",
+         "remote": "Remote",
+         "scene": "Scenes",
+         "script": "Scripts",
+         "select": "Select",
+         "sensor": "Sensor",
+         "switch": "Switch",
+         "vacuum": "Vacuum",
+         "valve": "Valve",
+         "water_heater": "Water Heater"
+        },
+        "required": true,
+        "type": "multi_select"
+       }
+      ],
+      "description_placeholders": null,
+      "errors": null,
+      "step_id": "user",
+      "type": "form"
+     },
+     "start": "user",
+     "told": {}
+    },
+    {
+     "answer": {
+      "include_domains": "light"
+     },
+     "invalid": {
+      "include_domains": "Not a list"
+     }
+    },
+    {
+     "answer": {
+      "include_domains": [
+       "light",
+       "nothing"
+      ]
+     },
+     "invalid": {
+      "include_domains": "nothing is not a valid option"
+     }
+    },
+    {
+     "answer": {
+      "include_domains": [
+       1
+      ]
+     },
+     "invalid": {
+      "include_domains": "1 is not a valid option"
+     }
+    },
+    {
+     "answer": {
+      "include_domains": [
+       "light"
+      ],
+      "more": 1
+     },
+     "invalid": {
+      "base": [
+       "extra keys not allowed @ data['more']"
+      ]
+     }
+    },
+    {
+     "answer": {
+      "include_domains": [
+       "switch",
+       "camera",
+       "light",
+       "lock",
+       "media_player",
+       "remote"
+      ]
+     },
+     "entries": [],
+     "result": {
+      "data_schema": null,
+      "description_placeholders": {
+       "name": "HASS Bridge"
+      },
+      "errors": null,
+      "step_id": "pairing",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "answer": {},
+     "entries": [
+      {
+       "data": {
+        "name": "Front Door  t ",
+        "port": 21066
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "lock.door"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "Front Door (été):21066"
+      },
+      {
+       "data": {
+        "name": "lock gate",
+        "port": 21067
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "lock.gate"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "lock.gate:21067"
+      },
+      {
+       "data": {
+        "name": "media player receiver",
+        "port": 21069
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "media_player.receiver"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "media_player.receiver:21069"
+      },
+      {
+       "data": {
+        "name": "TV",
+        "port": 21070
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "media_player.tv"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "TV:21070"
+      },
+      {
+       "data": {
+        "name": "remote hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "remote.hub:21071"
+      },
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "HASS Bridge",
+        "port": 21064
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [
+          "switch",
+          "light",
+          "lock",
+          "media_player",
+          "remote"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "HASS Bridge:21064"
+      }
+     ],
+     "result": {
+      "options": {},
+      "title": "HASS Bridge:21064",
+      "type": "create_entry"
+     },
+     "told": {
+      "Front Door (été):21066": [
+       [
+        "added",
+        "not_loaded"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "loaded"
+       ]
+      ],
+      "HASS Bridge:21064": [
+       [
+        "added",
+        "not_loaded"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "loaded"
+       ]
+      ],
+      "TV:21070": [
+       [
+        "added",
+        "not_loaded"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "loaded"
+       ]
+      ],
+      "lock.gate:21067": [
+       [
+        "added",
+        "not_loaded"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "loaded"
+       ]
+      ],
+      "media_player.receiver:21069": [
+       [
+        "added",
+        "not_loaded"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "loaded"
+       ]
+      ],
+      "remote.hub:21071": [
+       [
+        "added",
+        "not_loaded"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "loaded"
+       ]
+      ]
+     }
+    },
+    {
+     "entries": [
+      {
+       "data": {
+        "name": "Front Door  t ",
+        "port": 21066
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "lock.door"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "Front Door (été):21066"
+      },
+      {
+       "data": {
+        "name": "lock gate",
+        "port": 21067
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "lock.gate"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "lock.gate:21067"
+      },
+      {
+       "data": {
+        "name": "media player receiver",
+        "port": 21069
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "media_player.receiver"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "media_player.receiver:21069"
+      },
+      {
+       "data": {
+        "name": "TV",
+        "port": 21070
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "media_player.tv"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "TV:21070"
+      },
+      {
+       "data": {
+        "name": "remote hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "remote.hub:21071"
+      },
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "HASS Bridge",
+        "port": 21064
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [
+          "switch",
+          "light",
+          "lock",
+          "media_player",
+          "remote"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "HASS Bridge:21064"
+      }
+     ],
+     "result": {
+      "data_schema": [
+       {
+        "default": [],
+        "name": "include_domains",
+        "options": {
+         "alarm_control_panel": "Alarm Control Panel",
+         "automation": "Automation",
+         "binary_sensor": "Binary Sensor",
+         "button": "Button",
+         "camera": "Camera",
+         "climate": "Climate",
+         "cover": "Cover",
+         "demo": "Demo",
+         "device_tracker": "Device Tracker",
+         "fan": "Fan",
+         "humidifier": "Humidifier",
+         "input_boolean": "Input Boolean",
+         "input_button": "Input Button",
+         "input_select": "Input Select",
+         "lawn_mower": "Lawn Mower",
+         "light": "Light",
+         "lock": "Lock",
+         "media_player": "Media Player",
+         "person": "Person",
+         "remote": "Remote",
+         "scene": "Scenes",
+         "script": "Scripts",
+         "select": "Select",
+         "sensor": "Sensor",
+         "switch": "Switch",
+         "vacuum": "Vacuum",
+         "valve": "Valve",
+         "water_heater": "Water Heater"
+        },
+        "required": true,
+        "type": "multi_select"
+       }
+      ],
+      "description_placeholders": null,
+      "errors": null,
+      "step_id": "user",
+      "type": "form"
+     },
+     "start": "user",
+     "told": {}
+    },
+    {
+     "answer": {
+      "include_domains": [
+       "lock",
+       "sensor"
+      ]
+     },
+     "entries": [
+      {
+       "data": {
+        "name": "Front Door  t ",
+        "port": 21066
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "lock.door"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "Front Door (été):21066"
+      },
+      {
+       "data": {
+        "name": "lock gate",
+        "port": 21067
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "lock.gate"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "lock.gate:21067"
+      },
+      {
+       "data": {
+        "name": "media player receiver",
+        "port": 21069
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "media_player.receiver"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "media_player.receiver:21069"
+      },
+      {
+       "data": {
+        "name": "TV",
+        "port": 21070
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "media_player.tv"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "TV:21070"
+      },
+      {
+       "data": {
+        "name": "remote hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "remote.hub:21071"
+      },
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "HASS Bridge",
+        "port": 21064
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [
+          "switch",
+          "light",
+          "lock",
+          "media_player",
+          "remote"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "HASS Bridge:21064"
+      }
+     ],
+     "result": {
+      "data_schema": null,
+      "description_placeholders": {
+       "name": "HASS Bridge ??"
+      },
+      "errors": null,
+      "step_id": "pairing",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "answer": {},
+     "entries": [
+      {
+       "data": {
+        "name": "Front Door  t ",
+        "port": 21066
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "lock.door"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "Front Door (été):21066"
+      },
+      {
+       "data": {
+        "name": "lock gate",
+        "port": 21067
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "lock.gate"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "lock.gate:21067"
+      },
+      {
+       "data": {
+        "name": "media player receiver",
+        "port": 21069
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "media_player.receiver"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "media_player.receiver:21069"
+      },
+      {
+       "data": {
+        "name": "TV",
+        "port": 21070
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "media_player.tv"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "TV:21070"
+      },
+      {
+       "data": {
+        "name": "remote hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "remote.hub:21071"
+      },
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "HASS Bridge",
+        "port": 21064
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [
+          "switch",
+          "light",
+          "lock",
+          "media_player",
+          "remote"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "HASS Bridge:21064"
+      },
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "HASS Bridge ??",
+        "port": 21072
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [
+          "lock",
+          "sensor"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "HASS Bridge ??:21072"
+      }
+     ],
+     "result": {
+      "options": {},
+      "title": "HASS Bridge ??:21072",
+      "type": "create_entry"
+     },
+     "told": {
+      "HASS Bridge ??:21072": [
+       [
+        "added",
+        "not_loaded"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "loaded"
+       ]
+      ]
+     }
+    },
+    {
+     "entries": [
+      {
+       "data": {
+        "name": "Front Door  t ",
+        "port": 21066
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "lock.door"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "Front Door (été):21066"
+      },
+      {
+       "data": {
+        "name": "lock gate",
+        "port": 21067
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "lock.gate"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "lock.gate:21067"
+      },
+      {
+       "data": {
+        "name": "media player receiver",
+        "port": 21069
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "media_player.receiver"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "media_player.receiver:21069"
+      },
+      {
+       "data": {
+        "name": "TV",
+        "port": 21070
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "media_player.tv"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "TV:21070"
+      },
+      {
+       "data": {
+        "name": "remote hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "remote.hub:21071"
+      },
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "HASS Bridge",
+        "port": 21064
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [
+          "switch",
+          "light",
+          "lock",
+          "media_player",
+          "remote"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "HASS Bridge:21064"
+      },
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "HASS Bridge ??",
+        "port": 21072
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [
+          "lock",
+          "sensor"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "HASS Bridge ??:21072"
+      }
+     ],
+     "options": "HASS Bridge:21064",
+     "result": {
+      "data_schema": [
+       {
+        "default": "bridge",
+        "name": "mode",
+        "options": [
+         [
+          "bridge",
+          "bridge"
+         ],
+         [
+          "accessory",
+          "accessory"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": "exclude",
+        "name": "include_exclude_mode",
+        "options": [
+         [
+          "exclude",
+          "exclude"
+         ],
+         [
+          "include",
+          "include"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": [
+         "switch",
+         "light",
+         "lock",
+         "media_player",
+         "remote"
+        ],
+        "name": "domains",
+        "options": {
+         "alarm_control_panel": "Alarm Control Panel",
+         "automation": "Automation",
+         "binary_sensor": "Binary Sensor",
+         "button": "Button",
+         "camera": "Camera",
+         "climate": "Climate",
+         "cover": "Cover",
+         "demo": "Demo",
+         "device_tracker": "Device Tracker",
+         "fan": "Fan",
+         "humidifier": "Humidifier",
+         "input_boolean": "Input Boolean",
+         "input_button": "Input Button",
+         "input_select": "Input Select",
+         "lawn_mower": "Lawn Mower",
+         "light": "Light",
+         "lock": "Lock",
+         "media_player": "Media Player",
+         "person": "Person",
+         "remote": "Remote",
+         "scene": "Scenes",
+         "script": "Scripts",
+         "select": "Select",
+         "sensor": "Sensor",
+         "switch": "Switch",
+         "vacuum": "Vacuum",
+         "valve": "Valve",
+         "water_heater": "Water Heater"
+        },
+        "required": true,
+        "type": "multi_select"
+       }
+      ],
+      "description_placeholders": null,
+      "errors": null,
+      "step_id": "init",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "answer": {
+      "domains": [
+       "lock",
+       "sensor"
+      ],
+      "include_exclude_mode": "exclude",
+      "mode": "bridge"
+     },
+     "entries": [
+      {
+       "data": {
+        "name": "Front Door  t ",
+        "port": 21066
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "lock.door"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "Front Door (été):21066"
+      },
+      {
+       "data": {
+        "name": "lock gate",
+        "port": 21067
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "lock.gate"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "lock.gate:21067"
+      },
+      {
+       "data": {
+        "name": "media player receiver",
+        "port": 21069
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "media_player.receiver"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "media_player.receiver:21069"
+      },
+      {
+       "data": {
+        "name": "TV",
+        "port": 21070
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "media_player.tv"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "TV:21070"
+      },
+      {
+       "data": {
+        "name": "remote hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "remote.hub:21071"
+      },
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "HASS Bridge",
+        "port": 21064
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [
+          "switch",
+          "light",
+          "lock",
+          "media_player",
+          "remote"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "HASS Bridge:21064"
+      },
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "HASS Bridge ??",
+        "port": 21072
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [
+          "lock",
+          "sensor"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "HASS Bridge ??:21072"
+      }
+     ],
+     "result": {
+      "data_schema": [
+       {
+        "default": [],
+        "name": "entities",
+        "optional": true,
+        "required": false,
+        "selector": {
+         "entity": {
+          "include_entities": [
+           "lock.door",
+           "lock.gate",
+           "sensor.outside"
+          ],
+          "multiple": true,
+          "reorder": false
+         }
+        }
+       }
+      ],
+      "description_placeholders": {
+       "domains": "Lock, Sensor"
+      },
+      "errors": null,
+      "step_id": "exclude",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "answer": {
+      "entities": [
+       "lock.gate"
+      ]
+     },
+     "entries": [
+      {
+       "data": {
+        "name": "Front Door  t ",
+        "port": 21066
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "lock.door"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "Front Door (été):21066"
+      },
+      {
+       "data": {
+        "name": "lock gate",
+        "port": 21067
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "lock.gate"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "lock.gate:21067"
+      },
+      {
+       "data": {
+        "name": "media player receiver",
+        "port": 21069
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "media_player.receiver"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "media_player.receiver:21069"
+      },
+      {
+       "data": {
+        "name": "TV",
+        "port": 21070
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "media_player.tv"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "TV:21070"
+      },
+      {
+       "data": {
+        "name": "remote hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "remote.hub:21071"
+      },
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "HASS Bridge",
+        "port": 21064
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [
+          "lock.gate"
+         ],
+         "include_domains": [
+          "lock",
+          "sensor"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "HASS Bridge:21064"
+      },
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "HASS Bridge ??",
+        "port": 21072
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [
+          "lock",
+          "sensor"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "HASS Bridge ??:21072"
+      }
+     ],
+     "result": {
+      "options": null,
+      "title": "",
+      "type": "create_entry"
+     },
+     "told": {
+      "HASS Bridge:21064": [
+       [
+        "updated",
+        "loaded"
+       ],
+       [
+        "updated",
+        "loaded"
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  "an accessory's options": {
+   "before": [
+    {
+     "data": {
+      "name": "Hub",
+      "port": 21071
+     },
+     "options": {
+      "filter": {
+       "exclude_domains": [],
+       "exclude_entities": [],
+       "include_domains": [],
+       "include_entities": [
+        "remote.hub"
+       ]
+      },
+      "mode": "accessory"
+     },
+     "source": "user",
+     "title": "Hub:21071"
+    }
+   ],
+   "states": [
+    [
+     "light.desk",
+     "on",
+     {
+      "friendly_name": "Desk"
+     }
+    ],
+    [
+     "light.hidden",
+     "on",
+     {}
+    ],
+    [
+     "light.zone",
+     "on",
+     {}
+    ],
+    [
+     "switch.pump",
+     "on",
+     {}
+    ],
+    [
+     "switch.diagnostic",
+     "on",
+     {}
+    ],
+    [
+     "lock.door",
+     "on",
+     {
+      "friendly_name": "Front Door (été)"
+     }
+    ],
+    [
+     "lock.gate",
+     "on",
+     {}
+    ],
+    [
+     "media_player.tv",
+     "on",
+     {
+      "device_class": "tv",
+      "friendly_name": "TV"
+     }
+    ],
+    [
+     "media_player.receiver",
+     "on",
+     {
+      "device_class": "receiver"
+     }
+    ],
+    [
+     "media_player.speaker",
+     "on",
+     {
+      "device_class": "speaker"
+     }
+    ],
+    [
+     "remote.hub",
+     "on",
+     {
+      "supported_features": 4
+     }
+    ],
+    [
+     "remote.plain",
+     "on",
+     {
+      "supported_features": 1
+     }
+    ],
+    [
+     "sensor.outside",
+     "on",
+     {}
+    ],
+    [
+     "vacuum.robot",
+     "on",
+     {}
+    ]
+   ],
+   "steps": [
+    {
+     "entries": [
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "options": "Hub:21071",
+     "result": {
+      "data_schema": [
+       {
+        "default": "accessory",
+        "name": "mode",
+        "options": [
+         [
+          "bridge",
+          "bridge"
+         ],
+         [
+          "accessory",
+          "accessory"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": "include",
+        "name": "include_exclude_mode",
+        "options": [
+         [
+          "exclude",
+          "exclude"
+         ],
+         [
+          "include",
+          "include"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": [
+         "remote"
+        ],
+        "name": "domains",
+        "options": {
+         "alarm_control_panel": "Alarm Control Panel",
+         "automation": "Automation",
+         "binary_sensor": "Binary Sensor",
+         "button": "Button",
+         "camera": "Camera",
+         "climate": "Climate",
+         "cover": "Cover",
+         "demo": "Demo",
+         "device_tracker": "Device Tracker",
+         "fan": "Fan",
+         "humidifier": "Humidifier",
+         "input_boolean": "Input Boolean",
+         "input_button": "Input Button",
+         "input_select": "Input Select",
+         "lawn_mower": "Lawn Mower",
+         "light": "Light",
+         "lock": "Lock",
+         "media_player": "Media Player",
+         "person": "Person",
+         "remote": "Remote",
+         "scene": "Scenes",
+         "script": "Scripts",
+         "select": "Select",
+         "sensor": "Sensor",
+         "switch": "Switch",
+         "vacuum": "Vacuum",
+         "valve": "Valve",
+         "water_heater": "Water Heater"
+        },
+        "required": true,
+        "type": "multi_select"
+       }
+      ],
+      "description_placeholders": null,
+      "errors": null,
+      "step_id": "init",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "answer": {
+      "domains": [
+       "remote"
+      ],
+      "include_exclude_mode": "exclude",
+      "mode": "accessory"
+     },
+     "entries": [
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "result": {
+      "data_schema": [
+       {
+        "default": "remote.hub",
+        "name": "entities",
+        "required": true,
+        "selector": {
+         "entity": {
+          "include_entities": [
+           "remote.hub",
+           "remote.plain"
+          ],
+          "multiple": false,
+          "reorder": false
+         }
+        }
+       }
+      ],
+      "description_placeholders": null,
+      "errors": null,
+      "step_id": "accessory",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "answer": {
+      "entities": [
+       "remote.plain"
+      ]
+     },
+     "invalid": {
+      "entities": "Entity ['remote.plain'] is neither a valid entity ID nor a valid UUID"
+     }
+    },
+    {
+     "answer": {
+      "entities": "lock.gate"
+     },
+     "invalid": {
+      "entities": "value must be one of ['remote.hub', 'remote.plain']"
+     }
+    },
+    {
+     "answer": {
+      "entities": "remote.plain"
+     },
+     "entries": [
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.plain"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "result": {
+      "options": null,
+      "title": "",
+      "type": "create_entry"
+     },
+     "told": {
+      "Hub:21071": [
+       [
+        "updated",
+        "not_loaded"
+       ]
+      ]
+     }
+    },
+    {
+     "entries": [
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.plain"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "options": "Hub:21071",
+     "result": {
+      "data_schema": [
+       {
+        "default": "accessory",
+        "name": "mode",
+        "options": [
+         [
+          "bridge",
+          "bridge"
+         ],
+         [
+          "accessory",
+          "accessory"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": "include",
+        "name": "include_exclude_mode",
+        "options": [
+         [
+          "exclude",
+          "exclude"
+         ],
+         [
+          "include",
+          "include"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": [
+         "remote"
+        ],
+        "name": "domains",
+        "options": {
+         "alarm_control_panel": "Alarm Control Panel",
+         "automation": "Automation",
+         "binary_sensor": "Binary Sensor",
+         "button": "Button",
+         "camera": "Camera",
+         "climate": "Climate",
+         "cover": "Cover",
+         "demo": "Demo",
+         "device_tracker": "Device Tracker",
+         "fan": "Fan",
+         "humidifier": "Humidifier",
+         "input_boolean": "Input Boolean",
+         "input_button": "Input Button",
+         "input_select": "Input Select",
+         "lawn_mower": "Lawn Mower",
+         "light": "Light",
+         "lock": "Lock",
+         "media_player": "Media Player",
+         "person": "Person",
+         "remote": "Remote",
+         "scene": "Scenes",
+         "script": "Scripts",
+         "select": "Select",
+         "sensor": "Sensor",
+         "switch": "Switch",
+         "vacuum": "Vacuum",
+         "valve": "Valve",
+         "water_heater": "Water Heater"
+        },
+        "required": true,
+        "type": "multi_select"
+       }
+      ],
+      "description_placeholders": null,
+      "errors": null,
+      "step_id": "init",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "answer": {
+      "domains": [
+       "remote",
+       "lock"
+      ],
+      "include_exclude_mode": "include",
+      "mode": "accessory"
+     },
+     "entries": [
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.plain"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "result": {
+      "data_schema": [
+       {
+        "default": "remote.plain",
+        "name": "entities",
+        "required": true,
+        "selector": {
+         "entity": {
+          "include_entities": [
+           "lock.door",
+           "lock.gate",
+           "remote.hub",
+           "remote.plain"
+          ],
+          "multiple": false,
+          "reorder": false
+         }
+        }
+       }
+      ],
+      "description_placeholders": null,
+      "errors": null,
+      "step_id": "accessory",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "answer": {
+      "entities": "0123456789abcdef0123456789abcdef"
+     },
+     "raised": "Invalid entity ID 0123456789abcdef0123456789abcdef"
+    },
+    {
+     "answer": {
+      "entities": "lock.gate"
+     },
+     "entries": [
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [
+          "remote"
+         ],
+         "include_entities": [
+          "lock.gate"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "result": {
+      "options": null,
+      "title": "",
+      "type": "create_entry"
+     },
+     "told": {
+      "Hub:21071": [
+       [
+        "updated",
+        "not_loaded"
+       ]
+      ]
+     }
+    },
+    {
+     "entries": [
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [
+          "remote"
+         ],
+         "include_entities": [
+          "lock.gate"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "options": "Hub:21071",
+     "result": {
+      "data_schema": [
+       {
+        "default": "accessory",
+        "name": "mode",
+        "options": [
+         [
+          "bridge",
+          "bridge"
+         ],
+         [
+          "accessory",
+          "accessory"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": "include",
+        "name": "include_exclude_mode",
+        "options": [
+         [
+          "exclude",
+          "exclude"
+         ],
+         [
+          "include",
+          "include"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": [
+         "remote",
+         "lock"
+        ],
+        "name": "domains",
+        "options": {
+         "alarm_control_panel": "Alarm Control Panel",
+         "automation": "Automation",
+         "binary_sensor": "Binary Sensor",
+         "button": "Button",
+         "camera": "Camera",
+         "climate": "Climate",
+         "cover": "Cover",
+         "demo": "Demo",
+         "device_tracker": "Device Tracker",
+         "fan": "Fan",
+         "humidifier": "Humidifier",
+         "input_boolean": "Input Boolean",
+         "input_button": "Input Button",
+         "input_select": "Input Select",
+         "lawn_mower": "Lawn Mower",
+         "light": "Light",
+         "lock": "Lock",
+         "media_player": "Media Player",
+         "person": "Person",
+         "remote": "Remote",
+         "scene": "Scenes",
+         "script": "Scripts",
+         "select": "Select",
+         "sensor": "Sensor",
+         "switch": "Switch",
+         "vacuum": "Vacuum",
+         "valve": "Valve",
+         "water_heater": "Water Heater"
+        },
+        "required": true,
+        "type": "multi_select"
+       }
+      ],
+      "description_placeholders": null,
+      "errors": null,
+      "step_id": "init",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "answer": {
+      "domains": [
+       "lock"
+      ],
+      "include_exclude_mode": "include",
+      "mode": "bridge"
+     },
+     "entries": [
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [
+          "remote"
+         ],
+         "include_entities": [
+          "lock.gate"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "result": {
+      "data_schema": [
+       {
+        "default": [
+         "lock.gate"
+        ],
+        "name": "entities",
+        "optional": true,
+        "required": false,
+        "selector": {
+         "entity": {
+          "include_entities": [
+           "lock.door",
+           "lock.gate"
+          ],
+          "multiple": true,
+          "reorder": false
+         }
+        }
+       }
+      ],
+      "description_placeholders": {
+       "domains": "Lock"
+      },
+      "errors": null,
+      "step_id": "include",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "answer": {
+      "entities": [
+       "lock.gate",
+       "0123456789abcdef0123456789abcdef"
+      ]
+     },
+     "raised": "Invalid entity ID 0123456789abcdef0123456789abcdef"
+    },
+    {
+     "answer": {
+      "entities": [
+       "lock.gate",
+       "lock.door"
+      ]
+     },
+     "entries": [
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "lock.gate",
+          "lock.door"
+         ]
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "result": {
+      "options": null,
+      "title": "",
+      "type": "create_entry"
+     },
+     "told": {
+      "Hub:21071": [
+       [
+        "updated",
+        "not_loaded"
+       ],
+       [
+        "updated",
+        "not_loaded"
+       ]
+      ]
+     }
+    },
+    {
+     "entries": [
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "lock.gate",
+          "lock.door"
+         ]
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "result": {
+      "data_schema": [
+       {
+        "default": [],
+        "name": "include_domains",
+        "options": {
+         "alarm_control_panel": "Alarm Control Panel",
+         "automation": "Automation",
+         "binary_sensor": "Binary Sensor",
+         "button": "Button",
+         "camera": "Camera",
+         "climate": "Climate",
+         "cover": "Cover",
+         "demo": "Demo",
+         "device_tracker": "Device Tracker",
+         "fan": "Fan",
+         "humidifier": "Humidifier",
+         "input_boolean": "Input Boolean",
+         "input_button": "Input Button",
+         "input_select": "Input Select",
+         "lawn_mower": "Lawn Mower",
+         "light": "Light",
+         "lock": "Lock",
+         "media_player": "Media Player",
+         "person": "Person",
+         "remote": "Remote",
+         "scene": "Scenes",
+         "script": "Scripts",
+         "select": "Select",
+         "sensor": "Sensor",
+         "switch": "Switch",
+         "vacuum": "Vacuum",
+         "valve": "Valve",
+         "water_heater": "Water Heater"
+        },
+        "required": true,
+        "type": "multi_select"
+       }
+      ],
+      "description_placeholders": null,
+      "errors": null,
+      "step_id": "user",
+      "type": "form"
+     },
+     "start": "user",
+     "told": {}
+    },
+    {
+     "answer": {
+      "include_domains": [
+       "lock",
+       "remote"
+      ]
+     },
+     "entries": [
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "lock.gate",
+          "lock.door"
+         ]
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      }
+     ],
+     "result": {
+      "data_schema": null,
+      "description_placeholders": {
+       "name": "HASS Bridge"
+      },
+      "errors": null,
+      "step_id": "pairing",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "answer": {},
+     "entries": [
+      {
+       "data": {
+        "name": "Hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "lock.gate",
+          "lock.door"
+         ]
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Hub:21071"
+      },
+      {
+       "data": {
+        "name": "Front Door  t ",
+        "port": 21066
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "lock.door"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "Front Door (été):21066"
+      },
+      {
+       "data": {
+        "name": "lock gate",
+        "port": 21067
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "lock.gate"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "lock.gate:21067"
+      },
+      {
+       "data": {
+        "name": "remote hub",
+        "port": 21069
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "remote.hub:21069"
+      },
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "HASS Bridge",
+        "port": 21064
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [
+          "lock",
+          "remote"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "HASS Bridge:21064"
+      }
+     ],
+     "result": {
+      "options": {},
+      "title": "HASS Bridge:21064",
+      "type": "create_entry"
+     },
+     "told": {
+      "Front Door (été):21066": [
+       [
+        "added",
+        "not_loaded"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "loaded"
+       ]
+      ],
+      "HASS Bridge:21064": [
+       [
+        "added",
+        "not_loaded"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "loaded"
+       ]
+      ],
+      "lock.gate:21067": [
+       [
+        "added",
+        "not_loaded"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "loaded"
+       ]
+      ],
+      "remote.hub:21069": [
+       [
+        "added",
+        "not_loaded"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "loaded"
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  "as it is offered": {
+   "before": [],
+   "states": [
+    [
+     "light.desk",
+     "on",
+     {
+      "friendly_name": "Desk"
+     }
+    ],
+    [
+     "light.hidden",
+     "on",
+     {}
+    ],
+    [
+     "light.zone",
+     "on",
+     {}
+    ],
+    [
+     "switch.pump",
+     "on",
+     {}
+    ],
+    [
+     "switch.diagnostic",
+     "on",
+     {}
+    ],
+    [
+     "lock.door",
+     "on",
+     {
+      "friendly_name": "Front Door (été)"
+     }
+    ],
+    [
+     "lock.gate",
+     "on",
+     {}
+    ],
+    [
+     "media_player.tv",
+     "on",
+     {
+      "device_class": "tv",
+      "friendly_name": "TV"
+     }
+    ],
+    [
+     "media_player.receiver",
+     "on",
+     {
+      "device_class": "receiver"
+     }
+    ],
+    [
+     "media_player.speaker",
+     "on",
+     {
+      "device_class": "speaker"
+     }
+    ],
+    [
+     "remote.hub",
+     "on",
+     {
+      "supported_features": 4
+     }
+    ],
+    [
+     "remote.plain",
+     "on",
+     {
+      "supported_features": 1
+     }
+    ],
+    [
+     "sensor.outside",
+     "on",
+     {}
+    ],
+    [
+     "vacuum.robot",
+     "on",
+     {}
+    ]
+   ],
+   "steps": [
+    {
+     "entries": [],
+     "result": {
+      "data_schema": [
+       {
+        "default": [
+         "alarm_control_panel",
+         "climate",
+         "camera",
+         "cover",
+         "humidifier",
+         "fan",
+         "light",
+         "lock",
+         "media_player",
+         "remote",
+         "switch",
+         "vacuum",
+         "lawn_mower",
+         "water_heater"
+        ],
+        "name": "include_domains",
+        "options": {
+         "alarm_control_panel": "Alarm Control Panel",
+         "automation": "Automation",
+         "binary_sensor": "Binary Sensor",
+         "button": "Button",
+         "camera": "Camera",
+         "climate": "Climate",
+         "cover": "Cover",
+         "demo": "Demo",
+         "device_tracker": "Device Tracker",
+         "fan": "Fan",
+         "humidifier": "Humidifier",
+         "input_boolean": "Input Boolean",
+         "input_button": "Input Button",
+         "input_select": "Input Select",
+         "lawn_mower": "Lawn Mower",
+         "light": "Light",
+         "lock": "Lock",
+         "media_player": "Media Player",
+         "person": "Person",
+         "remote": "Remote",
+         "scene": "Scenes",
+         "script": "Scripts",
+         "select": "Select",
+         "sensor": "Sensor",
+         "switch": "Switch",
+         "vacuum": "Vacuum",
+         "valve": "Valve",
+         "water_heater": "Water Heater"
+        },
+        "required": true,
+        "type": "multi_select"
+       }
+      ],
+      "description_placeholders": null,
+      "errors": null,
+      "step_id": "user",
+      "type": "form"
+     },
+     "start": "user",
+     "told": {}
+    },
+    {
+     "answer": {},
+     "entries": [],
+     "result": {
+      "data_schema": null,
+      "description_placeholders": {
+       "name": "HASS Bridge"
+      },
+      "errors": null,
+      "step_id": "pairing",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "answer": {},
+     "entries": [
+      {
+       "data": {
+        "name": "Front Door  t ",
+        "port": 21066
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "lock.door"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "Front Door (été):21066"
+      },
+      {
+       "data": {
+        "name": "lock gate",
+        "port": 21067
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "lock.gate"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "lock.gate:21067"
+      },
+      {
+       "data": {
+        "name": "media player receiver",
+        "port": 21069
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "media_player.receiver"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "media_player.receiver:21069"
+      },
+      {
+       "data": {
+        "name": "TV",
+        "port": 21070
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "media_player.tv"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "TV:21070"
+      },
+      {
+       "data": {
+        "name": "remote hub",
+        "port": 21071
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": [
+          "remote.hub"
+         ]
+        },
+        "mode": "accessory"
+       },
+       "source": "accessory",
+       "title": "remote.hub:21071"
+      },
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "HASS Bridge",
+        "port": 21064
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [
+          "alarm_control_panel",
+          "climate",
+          "cover",
+          "humidifier",
+          "fan",
+          "light",
+          "lock",
+          "media_player",
+          "remote",
+          "switch",
+          "vacuum",
+          "lawn_mower",
+          "water_heater"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "HASS Bridge:21064"
+      }
+     ],
+     "result": {
+      "options": {},
+      "title": "HASS Bridge:21064",
+      "type": "create_entry"
+     },
+     "told": {
+      "Front Door (été):21066": [
+       [
+        "added",
+        "not_loaded"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "loaded"
+       ]
+      ],
+      "HASS Bridge:21064": [
+       [
+        "added",
+        "not_loaded"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "loaded"
+       ]
+      ],
+      "TV:21070": [
+       [
+        "added",
+        "not_loaded"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "loaded"
+       ]
+      ],
+      "lock.gate:21067": [
+       [
+        "added",
+        "not_loaded"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "loaded"
+       ]
+      ],
+      "media_player.receiver:21069": [
+       [
+        "added",
+        "not_loaded"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "loaded"
+       ]
+      ],
+      "remote.hub:21071": [
+       [
+        "added",
+        "not_loaded"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "loaded"
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  "from YAML": {
+   "before": [
+    {
+     "data": {
+      "name": "Yaml",
+      "port": 21064
+     },
+     "options": {
+      "filter": {
+       "include_domains": [
+        "light"
+       ]
+      },
+      "mode": "bridge"
+     },
+     "source": "import",
+     "title": "Yaml:21064"
+    }
+   ],
+   "states": [
+    [
+     "light.desk",
+     "on",
+     {
+      "friendly_name": "Desk"
+     }
+    ],
+    [
+     "light.hidden",
+     "on",
+     {}
+    ],
+    [
+     "light.zone",
+     "on",
+     {}
+    ],
+    [
+     "switch.pump",
+     "on",
+     {}
+    ],
+    [
+     "switch.diagnostic",
+     "on",
+     {}
+    ],
+    [
+     "lock.door",
+     "on",
+     {
+      "friendly_name": "Front Door (été)"
+     }
+    ],
+    [
+     "lock.gate",
+     "on",
+     {}
+    ],
+    [
+     "media_player.tv",
+     "on",
+     {
+      "device_class": "tv",
+      "friendly_name": "TV"
+     }
+    ],
+    [
+     "media_player.receiver",
+     "on",
+     {
+      "device_class": "receiver"
+     }
+    ],
+    [
+     "media_player.speaker",
+     "on",
+     {
+      "device_class": "speaker"
+     }
+    ],
+    [
+     "remote.hub",
+     "on",
+     {
+      "supported_features": 4
+     }
+    ],
+    [
+     "remote.plain",
+     "on",
+     {
+      "supported_features": 1
+     }
+    ],
+    [
+     "sensor.outside",
+     "on",
+     {}
+    ],
+    [
+     "vacuum.robot",
+     "on",
+     {}
+    ]
+   ],
+   "steps": [
+    {
+     "entries": [
+      {
+       "data": {
+        "name": "Yaml",
+        "port": 21064
+       },
+       "options": {
+        "filter": {
+         "include_domains": [
+          "light"
+         ]
+        },
+        "mode": "bridge"
+       },
+       "source": "import",
+       "title": "Yaml:21064"
+      }
+     ],
+     "options": "Yaml:21064",
+     "result": {
+      "data_schema": null,
+      "description_placeholders": null,
+      "errors": null,
+      "step_id": "yaml",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "answer": {},
+     "entries": [
+      {
+       "data": {
+        "name": "Yaml",
+        "port": 21064
+       },
+       "options": {
+        "filter": {
+         "include_domains": [
+          "light"
+         ]
+        },
+        "mode": "bridge"
+       },
+       "source": "import",
+       "title": "Yaml:21064"
+      }
+     ],
+     "result": {
+      "options": null,
+      "title": "",
+      "type": "create_entry"
+     },
+     "told": {}
+    },
+    {
+     "entries": [
+      {
+       "data": {
+        "name": "Yaml",
+        "port": 21064
+       },
+       "options": {
+        "filter": {
+         "include_domains": [
+          "light"
+         ]
+        },
+        "mode": "bridge"
+       },
+       "source": "import",
+       "title": "Yaml:21064"
+      }
+     ],
+     "result": {
+      "data_schema": [
+       {
+        "default": [],
+        "name": "include_domains",
+        "options": {
+         "alarm_control_panel": "Alarm Control Panel",
+         "automation": "Automation",
+         "binary_sensor": "Binary Sensor",
+         "button": "Button",
+         "camera": "Camera",
+         "climate": "Climate",
+         "cover": "Cover",
+         "demo": "Demo",
+         "device_tracker": "Device Tracker",
+         "fan": "Fan",
+         "humidifier": "Humidifier",
+         "input_boolean": "Input Boolean",
+         "input_button": "Input Button",
+         "input_select": "Input Select",
+         "lawn_mower": "Lawn Mower",
+         "light": "Light",
+         "lock": "Lock",
+         "media_player": "Media Player",
+         "person": "Person",
+         "remote": "Remote",
+         "scene": "Scenes",
+         "script": "Scripts",
+         "select": "Select",
+         "sensor": "Sensor",
+         "switch": "Switch",
+         "vacuum": "Vacuum",
+         "valve": "Valve",
+         "water_heater": "Water Heater"
+        },
+        "required": true,
+        "type": "multi_select"
+       }
+      ],
+      "description_placeholders": null,
+      "errors": null,
+      "step_id": "user",
+      "type": "form"
+     },
+     "start": "user",
+     "told": {}
+    }
+   ]
+  },
+  "nothing": {
+   "before": [],
+   "states": [
+    [
+     "light.desk",
+     "on",
+     {
+      "friendly_name": "Desk"
+     }
+    ],
+    [
+     "light.hidden",
+     "on",
+     {}
+    ],
+    [
+     "light.zone",
+     "on",
+     {}
+    ],
+    [
+     "switch.pump",
+     "on",
+     {}
+    ],
+    [
+     "switch.diagnostic",
+     "on",
+     {}
+    ],
+    [
+     "lock.door",
+     "on",
+     {
+      "friendly_name": "Front Door (été)"
+     }
+    ],
+    [
+     "lock.gate",
+     "on",
+     {}
+    ],
+    [
+     "media_player.tv",
+     "on",
+     {
+      "device_class": "tv",
+      "friendly_name": "TV"
+     }
+    ],
+    [
+     "media_player.receiver",
+     "on",
+     {
+      "device_class": "receiver"
+     }
+    ],
+    [
+     "media_player.speaker",
+     "on",
+     {
+      "device_class": "speaker"
+     }
+    ],
+    [
+     "remote.hub",
+     "on",
+     {
+      "supported_features": 4
+     }
+    ],
+    [
+     "remote.plain",
+     "on",
+     {
+      "supported_features": 1
+     }
+    ],
+    [
+     "sensor.outside",
+     "on",
+     {}
+    ],
+    [
+     "vacuum.robot",
+     "on",
+     {}
+    ]
+   ],
+   "steps": [
+    {
+     "entries": [],
+     "result": {
+      "data_schema": [
+       {
+        "default": [
+         "alarm_control_panel",
+         "climate",
+         "camera",
+         "cover",
+         "humidifier",
+         "fan",
+         "light",
+         "lock",
+         "media_player",
+         "remote",
+         "switch",
+         "vacuum",
+         "lawn_mower",
+         "water_heater"
+        ],
+        "name": "include_domains",
+        "options": {
+         "alarm_control_panel": "Alarm Control Panel",
+         "automation": "Automation",
+         "binary_sensor": "Binary Sensor",
+         "button": "Button",
+         "camera": "Camera",
+         "climate": "Climate",
+         "cover": "Cover",
+         "demo": "Demo",
+         "device_tracker": "Device Tracker",
+         "fan": "Fan",
+         "humidifier": "Humidifier",
+         "input_boolean": "Input Boolean",
+         "input_button": "Input Button",
+         "input_select": "Input Select",
+         "lawn_mower": "Lawn Mower",
+         "light": "Light",
+         "lock": "Lock",
+         "media_player": "Media Player",
+         "person": "Person",
+         "remote": "Remote",
+         "scene": "Scenes",
+         "script": "Scripts",
+         "select": "Select",
+         "sensor": "Sensor",
+         "switch": "Switch",
+         "vacuum": "Vacuum",
+         "valve": "Valve",
+         "water_heater": "Water Heater"
+        },
+        "required": true,
+        "type": "multi_select"
+       }
+      ],
+      "description_placeholders": null,
+      "errors": null,
+      "step_id": "user",
+      "type": "form"
+     },
+     "start": "user",
+     "told": {}
+    },
+    {
+     "answer": {
+      "include_domains": []
+     },
+     "entries": [],
+     "result": {
+      "data_schema": null,
+      "description_placeholders": {
+       "name": "HASS Bridge"
+      },
+      "errors": null,
+      "step_id": "pairing",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "answer": {},
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "HASS Bridge",
+        "port": 21064
+       },
+       "options": {
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [],
+         "include_domains": [],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "HASS Bridge:21064"
+      }
+     ],
+     "result": {
+      "options": {},
+      "title": "HASS Bridge:21064",
+      "type": "create_entry"
+     },
+     "told": {
+      "HASS Bridge:21064": [
+       [
+        "added",
+        "not_loaded"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "setup_in_progress"
+       ],
+       [
+        "updated",
+        "loaded"
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  "options that change meanwhile": {
+   "before": [
+    {
+     "data": {
+      "exclude_accessory_mode": true,
+      "name": "Mine",
+      "port": 21070
+     },
+     "options": {
+      "devices": [
+       "one"
+      ],
+      "entity_config": {
+       "light.desk": {
+        "name": "Lamp"
+       }
+      },
+      "filter": {
+       "exclude_domains": [],
+       "exclude_entities": [
+        "light.zone",
+        "light.hidden",
+        "light.gone"
+       ],
+       "include_domains": [
+        "light",
+        "gone"
+       ],
+       "include_entities": []
+      },
+      "mode": "bridge"
+     },
+     "source": "user",
+     "title": "Mine:21070"
+    },
+    {
+     "data": {
+      "name": "Yaml",
+      "port": 21064
+     },
+     "options": {
+      "filter": {
+       "include_domains": [
+        "light"
+       ]
+      },
+      "mode": "bridge"
+     },
+     "source": "import",
+     "title": "Yaml:21064"
+    }
+   ],
+   "states": [
+    [
+     "light.desk",
+     "on",
+     {
+      "friendly_name": "Desk"
+     }
+    ],
+    [
+     "light.hidden",
+     "on",
+     {}
+    ],
+    [
+     "light.zone",
+     "on",
+     {}
+    ],
+    [
+     "switch.pump",
+     "on",
+     {}
+    ],
+    [
+     "switch.diagnostic",
+     "on",
+     {}
+    ],
+    [
+     "lock.door",
+     "on",
+     {
+      "friendly_name": "Front Door (été)"
+     }
+    ],
+    [
+     "lock.gate",
+     "on",
+     {}
+    ],
+    [
+     "media_player.tv",
+     "on",
+     {
+      "device_class": "tv",
+      "friendly_name": "TV"
+     }
+    ],
+    [
+     "media_player.receiver",
+     "on",
+     {
+      "device_class": "receiver"
+     }
+    ],
+    [
+     "media_player.speaker",
+     "on",
+     {
+      "device_class": "speaker"
+     }
+    ],
+    [
+     "remote.hub",
+     "on",
+     {
+      "supported_features": 4
+     }
+    ],
+    [
+     "remote.plain",
+     "on",
+     {
+      "supported_features": 1
+     }
+    ],
+    [
+     "sensor.outside",
+     "on",
+     {}
+    ],
+    [
+     "vacuum.robot",
+     "on",
+     {}
+    ]
+   ],
+   "steps": [
+    {
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "entity_config": {
+         "light.desk": {
+          "name": "Lamp"
+         }
+        },
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [
+          "light.zone",
+          "light.hidden",
+          "light.gone"
+         ],
+         "include_domains": [
+          "light",
+          "gone"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Yaml",
+        "port": 21064
+       },
+       "options": {
+        "filter": {
+         "include_domains": [
+          "light"
+         ]
+        },
+        "mode": "bridge"
+       },
+       "source": "import",
+       "title": "Yaml:21064"
+      }
+     ],
+     "options": "Mine:21070",
+     "result": {
+      "data_schema": [
+       {
+        "default": "bridge",
+        "name": "mode",
+        "options": [
+         [
+          "bridge",
+          "bridge"
+         ],
+         [
+          "accessory",
+          "accessory"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": "exclude",
+        "name": "include_exclude_mode",
+        "options": [
+         [
+          "exclude",
+          "exclude"
+         ],
+         [
+          "include",
+          "include"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": [
+         "light",
+         "gone"
+        ],
+        "name": "domains",
+        "options": {
+         "alarm_control_panel": "Alarm Control Panel",
+         "automation": "Automation",
+         "binary_sensor": "Binary Sensor",
+         "button": "Button",
+         "camera": "Camera",
+         "climate": "Climate",
+         "cover": "Cover",
+         "demo": "Demo",
+         "device_tracker": "Device Tracker",
+         "fan": "Fan",
+         "humidifier": "Humidifier",
+         "input_boolean": "Input Boolean",
+         "input_button": "Input Button",
+         "input_select": "Input Select",
+         "lawn_mower": "Lawn Mower",
+         "light": "Light",
+         "lock": "Lock",
+         "media_player": "Media Player",
+         "person": "Person",
+         "remote": "Remote",
+         "scene": "Scenes",
+         "script": "Scripts",
+         "select": "Select",
+         "sensor": "Sensor",
+         "switch": "Switch",
+         "vacuum": "Vacuum",
+         "valve": "Valve",
+         "water_heater": "Water Heater"
+        },
+        "required": true,
+        "type": "multi_select"
+       }
+      ],
+      "description_placeholders": null,
+      "errors": null,
+      "step_id": "init",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "change": {
+      "options": {
+       "devices": [
+        "one"
+       ],
+       "filter": {
+        "exclude_domains": [],
+        "exclude_entities": [
+         "lock.gate"
+        ],
+        "include_domains": [
+         "lock"
+        ],
+        "include_entities": []
+       },
+       "mode": "bridge"
+      },
+      "title": "Mine:21070"
+     },
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [
+          "lock.gate"
+         ],
+         "include_domains": [
+          "lock"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Yaml",
+        "port": 21064
+       },
+       "options": {
+        "filter": {
+         "include_domains": [
+          "light"
+         ]
+        },
+        "mode": "bridge"
+       },
+       "source": "import",
+       "title": "Yaml:21064"
+      }
+     ],
+     "result": {
+      "data_schema": [
+       {
+        "default": "bridge",
+        "name": "mode",
+        "options": [
+         [
+          "bridge",
+          "bridge"
+         ],
+         [
+          "accessory",
+          "accessory"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": "exclude",
+        "name": "include_exclude_mode",
+        "options": [
+         [
+          "exclude",
+          "exclude"
+         ],
+         [
+          "include",
+          "include"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": [
+         "lock"
+        ],
+        "name": "domains",
+        "options": {
+         "alarm_control_panel": "Alarm Control Panel",
+         "automation": "Automation",
+         "binary_sensor": "Binary Sensor",
+         "button": "Button",
+         "camera": "Camera",
+         "climate": "Climate",
+         "cover": "Cover",
+         "demo": "Demo",
+         "device_tracker": "Device Tracker",
+         "fan": "Fan",
+         "humidifier": "Humidifier",
+         "input_boolean": "Input Boolean",
+         "input_button": "Input Button",
+         "input_select": "Input Select",
+         "lawn_mower": "Lawn Mower",
+         "light": "Light",
+         "lock": "Lock",
+         "media_player": "Media Player",
+         "person": "Person",
+         "remote": "Remote",
+         "scene": "Scenes",
+         "script": "Scripts",
+         "select": "Select",
+         "sensor": "Sensor",
+         "switch": "Switch",
+         "vacuum": "Vacuum",
+         "valve": "Valve",
+         "water_heater": "Water Heater"
+        },
+        "required": true,
+        "type": "multi_select"
+       }
+      ],
+      "description_placeholders": null,
+      "errors": null,
+      "step_id": "init",
+      "type": "form"
+     },
+     "told": {
+      "Mine:21070": [
+       [
+        "updated",
+        "not_loaded"
+       ]
+      ]
+     }
+    },
+    {
+     "answer": {
+      "domains": [
+       "lock"
+      ],
+      "include_exclude_mode": "exclude",
+      "mode": "bridge"
+     },
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [
+          "lock.gate"
+         ],
+         "include_domains": [
+          "lock"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Yaml",
+        "port": 21064
+       },
+       "options": {
+        "filter": {
+         "include_domains": [
+          "light"
+         ]
+        },
+        "mode": "bridge"
+       },
+       "source": "import",
+       "title": "Yaml:21064"
+      }
+     ],
+     "result": {
+      "data_schema": [
+       {
+        "default": [
+         "lock.gate"
+        ],
+        "name": "entities",
+        "optional": true,
+        "required": false,
+        "selector": {
+         "entity": {
+          "include_entities": [
+           "lock.door",
+           "lock.gate"
+          ],
+          "multiple": true,
+          "reorder": false
+         }
+        }
+       }
+      ],
+      "description_placeholders": {
+       "domains": "Lock"
+      },
+      "errors": null,
+      "step_id": "exclude",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "answer": {
+      "entities": [
+       "lock.door"
+      ]
+     },
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [
+          "lock.door"
+         ],
+         "include_domains": [
+          "lock"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Yaml",
+        "port": 21064
+       },
+       "options": {
+        "filter": {
+         "include_domains": [
+          "light"
+         ]
+        },
+        "mode": "bridge"
+       },
+       "source": "import",
+       "title": "Yaml:21064"
+      }
+     ],
+     "result": {
+      "options": null,
+      "title": "",
+      "type": "create_entry"
+     },
+     "told": {
+      "Mine:21070": [
+       [
+        "updated",
+        "not_loaded"
+       ],
+       [
+        "updated",
+        "not_loaded"
+       ]
+      ]
+     }
+    },
+    {
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [
+          "lock.door"
+         ],
+         "include_domains": [
+          "lock"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Yaml",
+        "port": 21064
+       },
+       "options": {
+        "filter": {
+         "include_domains": [
+          "light"
+         ]
+        },
+        "mode": "bridge"
+       },
+       "source": "import",
+       "title": "Yaml:21064"
+      }
+     ],
+     "options": "Yaml:21064",
+     "result": {
+      "data_schema": null,
+      "description_placeholders": null,
+      "errors": null,
+      "step_id": "yaml",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "change": {
+      "options": {
+       "filter": {
+        "include_domains": [
+         "lock"
+        ]
+       },
+       "mode": "bridge"
+      },
+      "title": "Yaml:21064"
+     },
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [
+          "lock.door"
+         ],
+         "include_domains": [
+          "lock"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Yaml",
+        "port": 21064
+       },
+       "options": {
+        "filter": {
+         "include_domains": [
+          "lock"
+         ]
+        },
+        "mode": "bridge"
+       },
+       "source": "import",
+       "title": "Yaml:21064"
+      }
+     ],
+     "result": {
+      "data_schema": null,
+      "description_placeholders": null,
+      "errors": null,
+      "step_id": "yaml",
+      "type": "form"
+     },
+     "told": {
+      "Yaml:21064": [
+       [
+        "updated",
+        "not_loaded"
+       ]
+      ]
+     }
+    },
+    {
+     "answer": {},
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [
+          "lock.door"
+         ],
+         "include_domains": [
+          "lock"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Yaml",
+        "port": 21064
+       },
+       "options": {
+        "filter": {
+         "include_domains": [
+          "lock"
+         ]
+        },
+        "mode": "bridge"
+       },
+       "source": "import",
+       "title": "Yaml:21064"
+      }
+     ],
+     "result": {
+      "options": null,
+      "title": "",
+      "type": "create_entry"
+     },
+     "told": {}
+    }
+   ]
+  }
+ },
+ "taken": [
+  21065,
+  21068
+ ]
+}

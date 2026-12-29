@@ -31,7 +31,7 @@ using it.
 | [Philips Hue](#philips-hue) | `hue` | Local, pushed by the bridge | The UI, or import |
 | [TP-Link Smart Home](#tp-link-smart-home) | `tplink` | Local, polled every 5 s | The UI, or import, with the `tplink` build feature |
 | [HomeKit Device](#homekit-device) | `homekit_controller` | Local, pushed, and polled every 60 s | The UI, or import, with the `homekit` build feature |
-| [HomeKit Bridge](#homekit-bridge) | `homekit` | Local, pushed to Apple Home | Import, with the `homekit` build feature |
+| [HomeKit Bridge](#homekit-bridge) | `homekit` | Local, pushed to Apple Home | The UI, or import, with the `homekit` build feature |
 | [LIFX](#lifx) | `lifx` | Local, polled every 10 s | The UI, or import |
 | [SwitchBot Cloud](#switchbot-cloud) | `switchbot_cloud` | Cloud, polled every 600 s | The UI, or import |
 | [Z-Wave](#z-wave) | `zwave_js` | Local push from Z-Wave JS Server | The UI, or import |
@@ -376,10 +376,18 @@ Not yet in hars:
 
 ### HomeKit Bridge
 
-Your entities in Apple Home, through the bridge you had in Home Assistant. It
-needs the `homekit` build feature, as HomeKit Device does.
+Your entities in Apple Home, through a bridge you add in Settings or the one you
+had in Home Assistant. It needs the `homekit` build feature, as HomeKit Device
+does.
 
-**Look at what your bridge serves first.** hars doesn't serve cameras or the
+To add one, go to **Settings > Devices & services > Add integration > HomeKit
+Bridge** and choose the domains to include. Then open **Notifications** and scan
+the QR code there in Apple Home, or enter the code under it. Each lock,
+television, receiver and remote with activities becomes an entry of its own, to
+pair by itself, as in Home Assistant. **Configure** on the entry changes its
+mode and what it includes.
+
+**Before you move a bridge from Home Assistant, look at what it serves.** hars doesn't serve cameras or the
 buttons of devices (`devices` in the entry's options) yet, and leaves them out.
 Apple Home forgets an accessory that a bridge no longer has, with its room,
 scenes and automations. The log names each camera that is left out. If you need
@@ -410,15 +418,14 @@ remote that the player has no action for is the event
 `homekit_tv_remote_key_pressed`. Accessory mode works for the
 same entities.
 
-A bridge that isn't paired puts its code in a notification, for **Add
-accessory > More options** in Apple Home. After five wrong codes, each further
+A bridge that isn't paired puts its code in a notification. After five wrong codes, each further
 one has to wait, up to a minute. **Deleting an entry ends the pairing**: Apple
 Home then has to be set up again.
 
 Not yet in hars:
 
-- Adding a bridge in Settings, changing its options there, and the QR code.
-- Cameras, and the triggers of a device (`devices` in its options).
+- Cameras, and the triggers of a device (`devices` in its options). The options
+  in Settings don't offer them; what an imported entry has in `devices` stays.
 - The actions `homekit.reload`, `homekit.reset_accessory` and `homekit.unpair`.
 
 ### LIFX

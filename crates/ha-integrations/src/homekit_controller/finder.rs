@@ -22,6 +22,13 @@ const AGAIN: Duration = Duration::from_secs(60);
 /// An integration's name, by its domain.
 pub type Names = fn(&str) -> Option<&'static str>;
 
+/// A bridge's setup code to scan.
+pub(crate) struct QrCode {
+    pub entry_id: String,
+    pub secret: String,
+    pub svg: String,
+}
+
 /// Where accessories are looked for, and who does while anyone wants to
 /// know: the entries that run, and a flow.
 pub struct Shared {
@@ -30,6 +37,10 @@ pub struct Shared {
     finder: Mutex<Weak<Finder>>,
     /// Those the bridge says made a device.
     names: Names,
+    /// Whether a bridge could listen on a port.
+    free: fn(u16) -> bool,
+    /// The bridges' setup codes to scan, while they are shown.
+    codes: Mutex<Vec<QrCode>>,
 }
 
 impl Default for Shared {
@@ -53,11 +64,41 @@ impl Shared {
             window,
             finder: Mutex::default(),
             names: |_| None,
+            free: crate::homekit::is_free,
+            codes: Mutex::default(),
         }
     }
 
     pub fn with_names(self, names: Names) -> Self {
         Self { names, ..self }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_free(self, free: fn(u16) -> bool) -> Self {
+        Self { free, ..self }
+    }
+
+    pub(crate) fn is_free(&self, port: u16) -> bool {
+        (self.free)(port)
+    }
+
+    /// Shown to whoever has the secret, until it is hidden.
+    pub(crate) fn show_code(&self, code: QrCode) {
+        self.hide_code(&code.entry_id);
+        self.codes.lock().push(code);
+    }
+
+    pub(crate) fn hide_code(&self, entry_id: &str) {
+        self.codes.lock().retain(|code| code.entry_id != entry_id);
+    }
+
+    /// The picture at `/api/homekit/pairingqr?<query>`.
+    pub fn code(&self, query: &str) -> Option<String> {
+        let (entry_id, secret) = query.split_once('-')?;
+        let codes = self.codes.lock();
+        let mut all = codes.iter();
+        let code = all.find(|code| code.entry_id == entry_id && code.secret == secret)?;
+        Some(code.svg.clone())
     }
 
     pub(crate) fn names(&self) -> Names {

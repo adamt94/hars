@@ -621,7 +621,8 @@ and to the diagram above in the same pull request.
   It also enables `homekit`, the bridge that Apple Home connects to, on the
   accessory's side of `hap` (`host`, `served`, `announce`). Each of its entries
   is one task for the states, one that listens, one that announces the bridge
-  by mDNS, and one for each connection.
+  by mDNS, and one for each connection. While it isn't paired, `ha-api` serves
+  the picture of its setup code at `/api/homekit/pairingqr`.
   See [PERF.md](PERF.md#rules). Third-party integrations run out-of-process over NDJSON JSON-RPC
   (`ha_integrations::plugin`, [ADR 0011](adr/0011-plugin-system.md)): static
   binaries over `stdio` or sidecar containers over Unix sockets, managed via

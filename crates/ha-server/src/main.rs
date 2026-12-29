@@ -174,6 +174,10 @@ async fn run(thp_disabled: std::io::Result<bool>) -> anyhow::Result<()> {
         .and_then(|(_, port)| port.parse().ok())
         .unwrap_or_default();
     let endpoints = endpoints;
+    #[cfg(feature = "homekit")]
+    {
+        api_config.homekit = Some(endpoints.homekit.clone());
+    }
     let mut started = ha_integrations::start(
         &hass,
         registry.clone().into(),

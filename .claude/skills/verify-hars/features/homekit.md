@@ -84,3 +84,9 @@ python $C run 21964 < "$SEED.in" > "$SEED.out" &
    numbers, without pairing again.
 5. `echo unpair >&9`: a code is shown again. Delete the entry: the port is
    closed, and `.storage` has no `homekit.*` file left.
+
+A bridge added in Settings: `$V browser` with
+`scripts/journeys/homekit-bridge.mjs` adds one with the usual domains, shows
+its QR code among the notifications and opens its options. It listens on
+the first free port from 21064: `python $C run 21064` pairs with it, with the
+code of its own notification.

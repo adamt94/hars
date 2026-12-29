@@ -526,8 +526,8 @@ ids, addresses, names and coordinates replaced with fake ones
       thermostats, water heaters, media players, remotes, doorbells, alarms,
       sensors and binary sensors. What they serve, tell and
       do matches HA 2026.6.1 step by step.
-- [ ] `homekit`: adding a bridge in Settings, with its QR code and options;
-      cameras and device triggers; its actions.
+- [x] `homekit`: adding a bridge in Settings, with its QR code and options.
+- [ ] `homekit`: cameras and device triggers; its actions.
 - [ ] `tplink`: AES and KLAP over HTTPS; cameras, hubs and
       their children, vacuums, chimes, thermostats; light
       strips' built-in effects and the `tplink.*_effect` services; firmware

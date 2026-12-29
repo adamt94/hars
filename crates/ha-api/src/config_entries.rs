@@ -121,7 +121,7 @@ pub(crate) fn head(path: Option<&str>) -> Option<Response> {
 }
 
 /// aiohttp's `HTTPMethodNotAllowed`.
-fn not_allowed(allow: &'static str) -> Response {
+pub(crate) fn not_allowed(allow: &'static str) -> Response {
     (
         StatusCode::METHOD_NOT_ALLOWED,
         [
@@ -196,6 +196,7 @@ fn result_json(views: &Views, result: FlowResult) -> Value {
             title,
             version,
             minor_version,
+            options,
             entry,
             runtime,
         } => json!({
@@ -206,7 +207,7 @@ fn result_json(views: &Views, result: FlowResult) -> Value {
             "description_placeholders": null,
             "title": title,
             "minor_version": minor_version,
-            "options": entry.get("options").cloned().unwrap_or_else(|| json!({})),
+            "options": options,
             "subentries": [],
             "version": version,
             "result": crate::ws::config_entries::entry_json_at(
@@ -265,7 +266,7 @@ fn refusal(error: Error) -> Response {
         Error::UnknownHandler => json_message(StatusCode::NOT_FOUND, "Invalid handler specified"),
         Error::UnknownFlow => json_message(StatusCode::NOT_FOUND, "Invalid flow specified"),
         // Not caught by HA's views.
-        Error::UnknownEntry => crate::internal_error(),
+        Error::UnknownEntry | Error::Raised => crate::internal_error(),
         Error::UnknownStep(message) => json_message(StatusCode::BAD_REQUEST, &message),
         // Not HA's (it keeps every flow): "not now", said as its view
         // says a failed dependency.
