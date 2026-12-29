@@ -1632,9 +1632,20 @@ impl Manager {
                     // removal is told, once the new entry is set up.
                     Some(old) if crate::config_entries::ignored(&old) || replaces(&domain) => {
                         if let Some(id) = old.get("entry_id").and_then(Value::as_str) {
-                            let mut tasks = self.tasks.lock();
-                            let i = tasks.iter().position(|r| r.entry_id == id);
-                            stops = i.map(|i| tasks.swap_remove(i));
+                            {
+                                let mut tasks = self.tasks.lock();
+                                let i = tasks.iter().position(|r| r.entry_id == id);
+                                stops = i.map(|i| tasks.swap_remove(i));
+                            }
+                            if stops.is_some() {
+                                // `async_unload`, as subscribers see it.
+                                let was = self.entries.runtime(id).map(|r| r.state);
+                                if was == Some(EntryState::Loaded) {
+                                    let state = EntryState::UnloadInProgress;
+                                    self.entries.set_state(id, state, None);
+                                }
+                                self.entries.set_state(id, EntryState::NotLoaded, None);
+                            }
                             replaced = self.entries.take(id);
                         }
                     }

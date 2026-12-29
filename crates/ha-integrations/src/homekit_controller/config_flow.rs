@@ -5,7 +5,7 @@
 //! keys when a flow ends between the accessory's last word and the entry,
 //! and the accessory then has to be reset.
 
-use super::finder::{Description, Finder};
+use super::finder::Description;
 use super::kinds::kind::NAME;
 use super::{DOMAIN, forget};
 use crate::flow::{Cx, Field, Flow, Handler, Kind, Step, StepFuture};
@@ -58,7 +58,6 @@ impl Drop for Unclaimed {
 
 #[derive(Default)]
 struct Choice {
-    finder: Option<Arc<Finder>>,
     offered: Vec<Description>,
     device: Option<Description>,
     /// The accessory waits for its setup code.
@@ -148,7 +147,8 @@ pub(super) fn whereabouts(of: &Description) -> [(&'static str, Value); 3] {
 
 impl Choice {
     async fn user(&mut self, cx: &Cx<'_>) -> Step {
-        let finder = self.finder.insert(cx.endpoints.homekit.finder());
+        // Nobody listens while the user takes their time over a form.
+        let finder = cx.endpoints.homekit.finder();
         self.offered.clear();
         for found in finder.all().await {
             if found.paired() {
@@ -208,9 +208,7 @@ impl Choice {
             }
         }
         if self.half.is_none() {
-            let finder = self
-                .finder
-                .get_or_insert_with(|| cx.endpoints.homekit.finder());
+            let finder = cx.endpoints.homekit.finder();
             let Some(found) = finder.find(&device.id, FIND).await else {
                 return Step::abort("accessory_not_found_error");
             };

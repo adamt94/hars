@@ -1494,9 +1494,9 @@ player entities (2026-12-29, on `039b2d2e`), the same x86-64 build is
 accessories: 10.3 MiB without an entry, 12.1 MiB with it (11.8 before its
 first service call), and 0.00 s of CPU in 60 s.
 
-With pairing and the mDNS listener that an entry or an open flow has
-(2026-12-29, on `327ee74c`), the same x86-64 build is 15,225,384 bytes with
-the default features and 15,717,928 with `homekit` (+492,544): 10,712 bytes
+With pairing and the mDNS listener that an entry has
+(2026-12-29, on `327ee74c`), the same x86-64 build is 15,226,152 bytes with
+the default features and 15,718,504 with `homekit` (+492,352): 10,136 bytes
 under the limit. The same macOS measurement, with debug assertions so that the
 listener asks a loopback port instead of the network: 10.8 MiB without an
 entry, 13.0 MiB with it, and 0.00 s of CPU in 60 s. On a real network each

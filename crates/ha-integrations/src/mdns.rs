@@ -352,11 +352,12 @@ impl Browser {
     }
 
     pub(crate) fn announce(&mut self, name: String, ttl: u32, now: Instant) {
-        // A subtype's name, which some send.
-        if name
-            .to_lowercase()
-            .ends_with(&format!("_sub.{}", self.kind))
-        {
+        // Only a name of this type is an instance's, and a subtype's, which
+        // some send, isn't.
+        let lower = name.to_lowercase();
+        let instance = lower.strip_suffix(self.kind);
+        let instance = instance.and_then(|rest| rest.strip_suffix('.'));
+        if instance.is_none_or(|i| i.is_empty() || i.ends_with("_sub")) {
             return;
         }
         let life = Duration::from_secs(ttl.max(MIN_TTL).into());
@@ -491,6 +492,9 @@ impl Browser {
                     missing.push((instance.name.clone(), TXT));
                 } else if let Some((target, _)) = &instance.target {
                     missing.push((target.clone(), A));
+                    if self.v6 {
+                        missing.push((target.clone(), AAAA));
+                    }
                 }
             }
             while let Some(share) = REFRESH.get(instance.refreshed)

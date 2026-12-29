@@ -5,7 +5,7 @@
 
 use super::finder::{Description, Shared, change};
 use super::*;
-use crate::config_entries::{ConfigEntries, EntryState};
+use crate::config_entries::{Change, ConfigEntries, EntryState};
 use crate::flow::{Error, FlowResult, Manager, SOURCE_USER, schema_json};
 use crate::hap::accessory::Accessory;
 use crate::mdns::{Browser, Event};
@@ -39,10 +39,14 @@ fn announce(service: &Value, ttl: u32) -> Vec<u8> {
     let whole = name(&[instance, "_hap", "_tcp", "local"]);
     let host = name(&[&format!("host-{}", service[3]), "local"]);
     let port = service[3].as_u64().unwrap() as u16;
-    let text = service[1].as_object().unwrap().iter().flat_map(|(k, v)| {
-        let entry = format!("{k}={}", v.as_str().unwrap());
-        [&[entry.len() as u8], entry.as_bytes()].concat()
-    });
+    let text = service[1]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .flat_map(|(k, v)| {
+            let entry = format!("{k}={}", v.as_str().unwrap());
+            [&[entry.len() as u8], entry.as_bytes()].concat()
+        });
     let mut records = vec![
         (name(&kind), 12, whole.clone()),
         (
@@ -53,6 +57,10 @@ fn announce(service: &Value, ttl: u32) -> Vec<u8> {
         (whole, 16, text.collect()),
     ];
     for address in service[2].as_array().unwrap() {
+        // Its addresses can come on their own.
+        if service[1].is_null() {
+            records.clear();
+        }
         records.push(match address.as_str().unwrap().parse().unwrap() {
             IpAddr::V4(a) => (host.clone(), 1, a.octets().to_vec()),
             IpAddr::V6(a) => (host.clone(), 28, a.octets().to_vec()),
@@ -364,6 +372,8 @@ async fn a_connection_lost_while_the_code_is_typed_is_made_again() {
     let network = Network::new(vec![lamp(&accessory)]).await;
     let home = Home::new(&network, Vec::new());
     let asks = home.half().await;
+    // Nobody looks for accessories while a form waits.
+    assert!(!home.shared.looks());
     accessory.turn(false);
     tokio::time::sleep(Duration::from_millis(20)).await;
     accessory.turn(true);
@@ -445,6 +455,44 @@ fn what_an_accessory_says_is_kept_within_bounds() {
         Event::Lost("Lamp._hap._TCP.LOCAL.".into())
     ));
     assert!(all.is_empty());
+}
+
+/// A service of another type isn't taken for an accessory, as its goodbye
+/// wouldn't be either.
+#[test]
+fn a_service_of_another_type_is_no_accessory() {
+    let mut browser = Browser::new(KIND, &["id", "c#", "sf", "ff", "ci"], true);
+    let service = json!(["Lamp", {"id": ID}, ["127.0.0.1"], 80]);
+    let good = announce(&service, 4500);
+    // The type in the `PTR`'s owner stays; that of the instance changes.
+    let kind = b"\x04_hap\x04_tcp";
+    let mut bad = good.clone();
+    let places = (0..good.len()).filter(|i| good[*i..].starts_with(kind));
+    for at in places.skip(1) {
+        bad[at + 1..at + 5].copy_from_slice(b"_hat");
+    }
+    assert_ne!(good, bad);
+    assert_eq!(browser.receive(&bad, Instant::now()), []);
+    assert!(browser.instances.is_empty());
+    assert_eq!(browser.receive(&good, Instant::now()).len(), 1);
+}
+
+/// An accessory with IPv6 alone that leaves its address out is asked for it.
+#[test]
+fn an_ipv6_address_is_asked_for() {
+    let now = Instant::now();
+    for v6 in [true, false] {
+        let mut browser = Browser::new(KIND, &["id", "c#", "sf", "ff", "ci"], v6);
+        let split = announce(&json!(["Lamp", {"id": ID}, [], 80]), 4500);
+        assert_eq!(browser.receive(&split, now), []);
+        let query = browser.tick(now).0.unwrap();
+        let asks = |kind: u8| query.windows(5).any(|w| w == [0, 0, kind, 0, 1]);
+        assert!(asks(1));
+        assert_eq!(asks(28), v6);
+        let address = announce(&json!(["Lamp", null, ["fd00::1"], 80]), 120);
+        let events = browser.receive(&address, now);
+        assert_eq!(events.len(), usize::from(v6), "{events:?}");
+    }
 }
 
 /// A replacement happens as a whole or not at all, whoever goes away.
@@ -541,6 +589,19 @@ async fn an_accessory_paired_anew_replaces_its_entry() {
     accessory.turn(false);
     accessory.turn(true);
     accessory.take();
+    let heard = Arc::<Mutex<Vec<(String, String)>>>::default();
+    let (entries, hears) = (Arc::downgrade(&home.entries), heard.clone());
+    let listener = move |change: Change, entry: &Map<String, Value>| {
+        let id = entry["entry_id"].as_str().unwrap();
+        let runtime = entries.upgrade().unwrap().runtime(id);
+        let state = runtime.map_or("", |r| r.state.as_str());
+        hears
+            .lock()
+            .push((id.into(), format!("{change:?} {state}")));
+        true
+    };
+    let live = Arc::new(Mutex::new(true));
+    home.entries.subscribe(live, Box::new(listener), || {});
     let second = pair().await;
     assert_ne!(first, second);
     let entries = home.entries.list().unwrap();
@@ -550,6 +611,19 @@ async fn an_accessory_paired_anew_replaces_its_entry() {
     assert_eq!(runtime.state, EntryState::Loaded);
     assert_eq!(home.shown("switch.kettle"), "off");
     assert_eq!(home.shown("switch.the_lamp"), "none");
+    // The old one was unloaded before it went.
+    let of = |id: &str| {
+        let all = heard.lock();
+        let of = all.iter().filter(|(entry, _)| entry == id);
+        of.map(|(_, what)| what.clone()).collect::<Vec<_>>()
+    };
+    let gone = [
+        "Updated unload_in_progress",
+        "Updated not_loaded",
+        "Removed not_loaded",
+    ];
+    assert_eq!(of(&first), gone);
+    assert_eq!(of(&second).last().unwrap(), "Updated loaded");
     let snapshot = home.registry.snapshot();
     assert_eq!(snapshot.entities.len(), 1);
     assert_eq!(
