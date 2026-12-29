@@ -2335,6 +2335,15 @@ impl Manager {
         rows
     }
 
+    /// The ids of an integration's entries.
+    #[cfg(feature = "homekit")]
+    pub(crate) fn entries_of(&self, domain: &str) -> Vec<String> {
+        let all = self.entries.list().unwrap_or_default();
+        let all = all.iter().filter(|e| e["domain"] == domain);
+        all.filter_map(|e| Some(e["entry_id"].as_str()?.to_owned()))
+            .collect()
+    }
+
     /// `async_reload` of an entry whose data a flow changed: its
     /// integration stops, its entities and states going with it, and
     /// starts again from the entry as it is now. An entry with nothing

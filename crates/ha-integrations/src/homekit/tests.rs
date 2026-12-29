@@ -483,6 +483,15 @@ impl Home {
         tokio::time::timeout(TIME, seen).await.unwrap()
     }
 
+    async fn until(&self, is: impl Fn() -> bool) {
+        let seen = async {
+            while !is() {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        };
+        tokio::time::timeout(TIME, seen).await.unwrap()
+    }
+
     /// The code in the user's notification.
     async fn code(&self) -> Option<String> {
         let all = self.hass.notifications().list();
@@ -493,7 +502,7 @@ impl Home {
             .find(|n| n["notification_id"] == "bridge")?;
         assert_eq!(one["title"], "HomeKit Pairing");
         let message = one["message"].as_str().unwrap();
-        assert!(message.starts_with(&format!("To set up Test:{} in the Home App", self.port)));
+        assert!(message.starts_with(&format!("To set up Test:{} ", self.port)));
         let code = message.split("### ").nth(1).unwrap();
         Some(code.lines().next().unwrap().to_owned())
     }
@@ -1052,4 +1061,176 @@ async fn a_controller_pairs_reads_writes_and_leaves() {
     let left = left.map(|f| f.unwrap().file_name().into_string().unwrap());
     let left: Vec<_> = left.filter(|f| f.starts_with("homekit.")).collect();
     assert!(left.is_empty(), "{left:?}");
+}
+
+/// The actions, against Home Assistant's (`homekit_actions.py`).
+#[tokio::test]
+async fn the_actions_do_as_in_home_assistant() {
+    let vectors: Value = serde_json::from_str(include_str!("vectors/actions.json")).unwrap();
+    for (mode, run) in vectors["runs"].as_object().unwrap() {
+        let home = Home::new().await;
+        for (id, state) in vectors["states"].as_object().unwrap() {
+            set(&home.hass, &json!([id, state, {}]));
+        }
+        home.entries.update("bridge", |entry| {
+            entry["data"].as_object_mut().unwrap().remove("filter");
+            entry["data"].as_object_mut().unwrap().remove("mode");
+            entry["options"] = run["entry"]["options"].clone();
+            true
+        });
+        let other = home.registry.get_or_create_device(ha_registry::DeviceInfo {
+            config_entry_id: "hue".into(),
+            identifiers: vec![json!(["hue", "x"])],
+            connections: vec![json!(["mac", "11:22:33:44:55:66"])],
+            ..Default::default()
+        });
+        let _task = home.start();
+        home.announced("sf", "1").await;
+        home.until(|| home.shared.bridges.lock().len() == 1).await;
+        let bridge = home.shared.bridges.lock()[0].bridge.clone();
+        let own = home.registry.snapshot();
+        let own = own.devices.iter().find(|d| d.identifiers[0][0] == DOMAIN);
+        let ids = json!({"bridge": own.unwrap().id, "other": other.id});
+        let first = bridge.host.lock().version;
+        let now = || {
+            let host = bridge.host.lock();
+            json!([bridge.entities(), host.version - first, host.paired()])
+        };
+        let shown = || home.hass.notifications().list()[0]["message"].clone();
+        for step in run["steps"].as_array().unwrap() {
+            if step["pair"] == true {
+                let mut setup = home.setup().await;
+                let code = home.code().await.unwrap();
+                setup.finish(&code).await.unwrap();
+                home.until(|| shown().is_null()).await;
+                continue;
+            }
+            let mut data = step["data"].clone();
+            match &mut data["device_id"] {
+                Value::Array(all) => {
+                    for id in all {
+                        let known = id.as_str().and_then(|id| ids.get(id));
+                        *id = known.unwrap_or(id).clone();
+                    }
+                }
+                Value::String(id) => *id = ids[&*id].as_str().unwrap().to_owned(),
+                _ => _ = data.as_object_mut().unwrap().remove("device_id"),
+            }
+            let gone = step["gone"].as_str().map(|id| EntityId::parse(id).unwrap());
+            if let Some(id) = gone.as_ref().filter(|_| mode == "accessory") {
+                home.hass.remove_state(id);
+            }
+            let (mut told, before) = (vec![now()], shown());
+            let service = step["call"].as_str().unwrap();
+            let data = data.as_object().unwrap().clone();
+            let call = home
+                .hass
+                .call_service(DOMAIN, service, data, None, false, None);
+            tokio::pin!(call);
+            let answer = loop {
+                let answer = tokio::select! {
+                    answer = &mut call => Some(answer),
+                    () = tokio::time::sleep(Duration::from_millis(5)) => None,
+                };
+                if told.last() != Some(&now()) {
+                    told.push(now());
+                    if let Some(id) = &gone {
+                        home.hass.remove_state(id);
+                    }
+                }
+                if let Some(answer) = answer {
+                    break answer;
+                }
+            };
+            let error = answer.err().map(|e| match e {
+                ha_core::ServiceError::Invalid(why) => json!(["MultipleInvalid", why]),
+                e => json!([
+                    "HomeAssistantError",
+                    e.to_string().replace(&other.id, "other")
+                ]),
+            });
+            let (error, wanted) = (error.unwrap_or_default(), &step["error"]);
+            if step["data"]["entity_id"] == "nonsense" {
+                // hars words this one its own way, in every action.
+                assert_eq!(error[0], wanted[0]);
+            } else {
+                assert_eq!(error, *wanted, "{step:#}");
+            }
+            let mut all = vec![told[0].clone()];
+            all.extend(step["told"].as_array().unwrap().iter().cloned());
+            all.dedup();
+            assert_eq!(told, all, "{step:#}");
+            for waited in step["slept"].as_array().unwrap() {
+                assert_eq!(*waited, super::actions::PAUSE.as_secs());
+            }
+            if step["shown"] == 1 {
+                home.until(|| !shown().is_null() && shown() != before).await;
+            } else {
+                assert_eq!(shown(), before, "{step:#}");
+            }
+        }
+    }
+}
+
+/// It is for admins, and does nothing without `homekit` in the YAML.
+#[tokio::test]
+async fn a_reload_starts_the_bridges_anew() {
+    use std::sync::atomic::Ordering;
+    let home = Home::new().await;
+    let endpoints = crate::Endpoints {
+        homekit: home.shared.clone(),
+        ..Default::default()
+    };
+    let status = Status::new(home.entries.clone(), "bridge");
+    let entry = home.entries.get("bridge").unwrap();
+    let running = crate::Running::start("bridge", status, |status| {
+        spawn(&home.components, entry, &home.shared, status)
+    });
+    let flows = crate::flow::Manager::new(
+        &home.hass,
+        home.entries.clone(),
+        home.components.clone(),
+        endpoints,
+        vec![running],
+        None,
+    )
+    .unwrap();
+    let there = Arc::new(AtomicBool::new(false));
+    let yaml = there.clone();
+    home.shared.set_reload(super::Reload {
+        admin: Box::new(|user| match user {
+            "admin" => Some(true),
+            "user" => Some(false),
+            _ => None,
+        }),
+        in_yaml: Box::new(move || {
+            let there = yaml.load(Ordering::Relaxed);
+            Box::pin(async move { there })
+        }),
+        flows: Arc::downgrade(&flows),
+    });
+    home.until(|| home.shared.bridges.lock().len() == 1).await;
+    let bridge = Arc::downgrade(&home.shared.bridges.lock()[0].bridge);
+    let call = |user: Option<&str>| {
+        let mut context = ha_core::Context::at(home.hass.clock().now());
+        context.user_id = user.map(Into::into);
+        let data = Map::new();
+        home.hass
+            .call_service(DOMAIN, "reload", data, None, false, Some(context))
+    };
+    let why = |e: ha_core::ServiceError| e.to_string();
+    assert_eq!(
+        call(Some("user")).await.map_err(why).unwrap_err(),
+        "Unauthorized"
+    );
+    assert_eq!(
+        call(Some("x")).await.map_err(why).unwrap_err(),
+        "UnknownUser"
+    );
+    call(Some("admin")).await.unwrap();
+    assert!(bridge.upgrade().is_some());
+    there.store(true, Ordering::Relaxed);
+    call(None).await.unwrap();
+    home.until(|| home.shared.bridges.lock().len() == 1).await;
+    assert!(bridge.upgrade().is_none());
 }

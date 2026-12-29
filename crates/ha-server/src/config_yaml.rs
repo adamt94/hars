@@ -37,6 +37,19 @@ pub fn automations(dir: &Path) -> Result<Vec<Yaml>, String> {
     }
 }
 
+/// Whether `homekit` is in the file, which `homekit.reload` starts the
+/// bridges anew for. Blocking.
+#[cfg(feature = "homekit")]
+pub fn has_homekit(dir: &Path) -> bool {
+    match load(dir) {
+        Ok(config) => config.is_some_and(|c| c.get("homekit").is_some()),
+        Err(e) => {
+            tracing::error!("configuration.yaml: {e}");
+            false
+        }
+    }
+}
+
 /// Whether hars reads a key's contents: `recorder:` exactly, and every
 /// `automation` key (HA collects `automation <label>:` too).
 fn is_read(key: &str, domain: &str) -> bool {
@@ -95,7 +108,9 @@ pub fn ignored(config: &Yaml) -> Vec<(&str, Ignored)> {
             let domain = key.split(' ').next().unwrap_or(key);
             if is_read(key, domain) {
                 None
-            } else if !BARE_OK.contains(&domain) {
+            } else if !(BARE_OK.contains(&domain)
+                || cfg!(feature = "homekit") && domain == "homekit")
+            {
                 Some((key, Ignored::Unsupported))
             } else if holds_something(domain, v) {
                 Some((key, Ignored::Options))
@@ -241,6 +256,22 @@ mod tests {
                 ("light 2", Ignored::Unsupported),
             ]
         );
+    }
+
+    /// hars runs it, from Settings or an import, and leaves the YAML alone.
+    #[cfg(feature = "homekit")]
+    #[test]
+    fn the_options_of_homekit_are_ignored() {
+        let config = load("homekit:\n  filter:\n    include_domains: light\n");
+        assert_eq!(ignored(&config), vec![("homekit", Ignored::Options)]);
+        let dir = std::env::temp_dir().join(format!("hars-homekit-yaml-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(!has_homekit(&dir));
+        for (text, has) in [("homekit:\n", true), ("sun:\n", false), ("a: [\n", false)] {
+            std::fs::write(dir.join("configuration.yaml"), text).unwrap();
+            assert_eq!(has_homekit(&dir), has, "{text}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

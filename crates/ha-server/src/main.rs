@@ -330,6 +330,21 @@ async fn run(thp_disabled: std::io::Result<bool>) -> anyhow::Result<()> {
             auth.user(user_id).map(|u| u.is_admin())
         }));
     }
+    #[cfg(feature = "homekit")]
+    if let (Some(shared), Some(flows)) = (&api_config.homekit, &api_config.flows) {
+        let (auth, dir) = (auth.clone(), config_dir.clone());
+        shared.set_reload(ha_integrations::homekit::Reload {
+            admin: Box::new(move |user_id| auth.user(user_id).map(|u| u.is_admin())),
+            in_yaml: Box::new(move || {
+                let dir = dir.clone();
+                Box::pin(async move {
+                    let has = move || config_yaml::has_homekit(&dir);
+                    tokio::task::spawn_blocking(has).await.unwrap_or(false)
+                })
+            }),
+            flows: std::sync::Arc::downgrade(flows),
+        });
+    }
     if !auth.is_onboarded() {
         let port = addr.rsplit(':').next().unwrap_or("8123");
         tracing::info!(

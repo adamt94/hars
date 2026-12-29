@@ -193,6 +193,19 @@ struct Parts {
     iids: Iids,
 }
 
+impl Parts {
+    /// The entity's accessory goes. What it was linked with.
+    fn remove(&mut self, entity: &EntityId) -> Option<Config> {
+        let place = self.all.iter().position(|p| p.entity == *entity)?;
+        let old = self.all.remove(place);
+        for of in self.by_entity.values_mut() {
+            of.retain(|(aid, _)| *aid != old.accessory.aid);
+        }
+        self.by_entity.retain(|_, of| !of.is_empty());
+        Some(old.links)
+    }
+}
+
 /// A controller with a session.
 pub(super) struct Visitor {
     pub who: Who,
@@ -222,6 +235,10 @@ pub(super) struct Bridge {
     /// Lets those in that aren't paired yet. Whoever has it does the
     /// arithmetic of a setup: one at a time.
     pub door: Arc<tokio::sync::Mutex<Door>>,
+    /// `_reset_lock`.
+    pub resetting: tokio::sync::Mutex<()>,
+    /// The code is to be shown, though it is already.
+    pub show_again: AtomicBool,
     running: Arc<AtomicBool>,
 }
 
@@ -330,6 +347,8 @@ impl Bridge {
             sooner: Notify::new(),
             changed: Notify::new(),
             door: Arc::new(tokio::sync::Mutex::new(Door::new(Instant::now()))),
+            resetting: tokio::sync::Mutex::default(),
+            show_again: AtomicBool::new(false),
             running,
         })
     }
@@ -748,18 +767,64 @@ impl Bridge {
             return;
         };
         let mut parts = self.parts.lock();
-        let Some(place) = parts.all.iter().position(|p| p.entity == *entity) else {
+        let Some(links) = parts.remove(entity) else {
             return;
         };
-        let old = parts.all.remove(place);
-        for of in parts.by_entity.values_mut() {
-            of.retain(|(aid, _)| *aid != old.accessory.aid);
-        }
-        parts.by_entity.retain(|_, of| !of.is_empty());
-        let links = Some(old.links);
-        self.create(&mut parts, &state, registries, domain_of, links);
+        self.create(&mut parts, &state, registries, domain_of, Some(links));
         drop(parts);
         self.save_numbers();
+    }
+
+    /// `_async_remove_accessories_by_entity_id`: those that were there, with
+    /// what each was linked with.
+    pub fn take_out(&self, ids: &[EntityId]) -> Vec<(EntityId, Config)> {
+        let mut parts = self.parts.lock();
+        let gone = ids
+            .iter()
+            .filter_map(|id| Some((id.clone(), parts.remove(id)?)));
+        gone.collect()
+    }
+
+    /// `_async_recreate_removed_accessories_in_bridge_mode`. Blocking: it
+    /// writes files.
+    pub fn put_back(
+        &self,
+        gone: Vec<(EntityId, Config)>,
+        registries: &Registries,
+        domain_of: &dyn Fn(&str) -> Option<String>,
+    ) {
+        for (id, links) in gone {
+            // Locked first: a change after this one finds the accessory.
+            let mut parts = self.parts.lock();
+            let Some(state) = self.hass.states().get(&id) else {
+                tracing::warn!("The underlying entity {id} disappeared during reload");
+                continue;
+            };
+            self.create(&mut parts, &state, registries, domain_of, Some(links));
+        }
+        self.save_numbers();
+    }
+
+    /// `async_unpair`: whether it could be written down.
+    pub async fn unpair(self: &Arc<Self>) -> bool {
+        self.show_again.store(true, Ordering::Release);
+        let nobody = |_: &mut Host| Ok((Vec::new(), Some(Vec::new())));
+        // Any answer is that it failed.
+        self.pair(0, nobody).await.is_ok_and(|said| said.is_empty())
+    }
+
+    #[cfg(test)]
+    pub fn entities(&self) -> Vec<String> {
+        let parts = self.parts.lock();
+        parts.all.iter().map(|p| p.entity.to_string()).collect()
+    }
+
+    pub fn is_alone(&self) -> bool {
+        self.wanted.alone
+    }
+
+    pub fn runs(&self) -> bool {
+        self.running.load(Ordering::Acquire)
     }
 
     /// `_async_update_accessories_hash`: counts up when what it serves is

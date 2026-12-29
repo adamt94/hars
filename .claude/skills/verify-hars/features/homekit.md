@@ -82,7 +82,12 @@ python $C run 21964 < "$SEED.in" > "$SEED.out" &
    is off.
 4. Restart hars and `echo list >&9`: the same accessories with the same
    numbers, without pairing again.
-5. `echo unpair >&9`: a code is shown again. Delete the entry: the port is
+5. `$V api POST /api/services/homekit/reset_accessory
+   '{"entity_id":"switch.plug"}'`: `echo list >&9` has no Plug for 10
+   seconds, then the same one with the same numbers.
+   `homekit.unpair` with the bridge's device id: a code is shown again, and
+   the stand-in is no longer let in. Pair it with the new code.
+6. `echo unpair >&9`: a code is shown again. Delete the entry: the port is
    closed, and `.storage` has no `homekit.*` file left.
 
 A bridge added in Settings: `$V browser` with
