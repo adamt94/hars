@@ -1538,3 +1538,18 @@ allowed another 15 seconds before measuring.
 
 The host passed the resource gate. The Python child used another 23,716 KiB
 RSS. This excludes aiowebostv itself, real traffic and disconnected retries.
+
+### Samsung TV, 2026-12-29
+
+We installed the optional plugin on the same Linux aarch64 release host
+used for the LG run (13,988,592 bytes, before the HomeKit merge). This
+measures plugin overhead with that host, not a rebuild of main. A v2 entry
+connected to a mock transport. We verified the player via REST after 15
+seconds and waited another 15 seconds before the quiet interval.
+
+| build and config | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
+|---|---|---|---|---|---|---|---|---|
+| default, Samsung TV | 13.34 MiB | 28 ms | 12.6 MiB | 11.0 MiB | 0.000 % | 0.00 | 5 | 30s warm-up, 60s quiet |
+
+The host passed the gate. The Python child used another 20,652 KiB RSS
+without the actual aiohttp library, heartbeat traffic or reconnects.

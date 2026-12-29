@@ -1,0 +1,91 @@
+{
+  "apps": {
+    "method": "ms.channel.emit",
+    "params": {
+      "event": "ed.installedApp.get",
+      "to": "host"
+    }
+  },
+  "features": 24381,
+  "keys": {
+    "KEY_7": {
+      "method": "ms.remote.control",
+      "params": {
+        "Cmd": "Click",
+        "DataOfCmd": "KEY_7",
+        "Option": "false",
+        "TypeOfRemote": "SendRemoteKey"
+      }
+    },
+    "KEY_ENTER": {
+      "method": "ms.remote.control",
+      "params": {
+        "Cmd": "Click",
+        "DataOfCmd": "KEY_ENTER",
+        "Option": "false",
+        "TypeOfRemote": "SendRemoteKey"
+      }
+    },
+    "KEY_HDMI": {
+      "method": "ms.remote.control",
+      "params": {
+        "Cmd": "Click",
+        "DataOfCmd": "KEY_HDMI",
+        "Option": "false",
+        "TypeOfRemote": "SendRemoteKey"
+      }
+    },
+    "KEY_HOME": {
+      "method": "ms.remote.control",
+      "params": {
+        "Cmd": "Click",
+        "DataOfCmd": "KEY_HOME",
+        "Option": "false",
+        "TypeOfRemote": "SendRemoteKey"
+      }
+    },
+    "KEY_PAUSE": {
+      "method": "ms.remote.control",
+      "params": {
+        "Cmd": "Click",
+        "DataOfCmd": "KEY_PAUSE",
+        "Option": "false",
+        "TypeOfRemote": "SendRemoteKey"
+      }
+    },
+    "KEY_PLAY": {
+      "method": "ms.remote.control",
+      "params": {
+        "Cmd": "Click",
+        "DataOfCmd": "KEY_PLAY",
+        "Option": "false",
+        "TypeOfRemote": "SendRemoteKey"
+      }
+    },
+    "KEY_POWER": {
+      "method": "ms.remote.control",
+      "params": {
+        "Cmd": "Click",
+        "DataOfCmd": "KEY_POWER",
+        "Option": "false",
+        "TypeOfRemote": "SendRemoteKey"
+      }
+    }
+  },
+  "launch": {
+    "method": "ms.channel.emit",
+    "params": {
+      "data": {
+        "action_type": "DEEP_LINK",
+        "appId": "42",
+        "metaTag": ""
+      },
+      "event": "ed.apps.launch",
+      "to": "host"
+    }
+  },
+  "sources": {
+    "HDMI": "KEY_HDMI",
+    "TV": "KEY_TV"
+  }
+}
