@@ -2283,17 +2283,21 @@ impl Manager {
     }
 
     /// [`Manager::turn`], to stop the entry. `HomeKit.async_stop`: a bridge
-    /// ends a reset first, which is waited for without holding up others.
+    /// ends a reset first, which is waited for without the turn, as others
+    /// want theirs. Nobody waits for a reset with a turn.
     #[cfg(feature = "homekit")]
     async fn turn_at_rest(&self, entry_id: &str) -> impl Sized + use<> {
+        let of = || self.endpoints.homekit.resetting(entry_id);
         loop {
+            let resetting = of();
+            let rest = match &resetting {
+                Some(resetting) => Some(resetting.clone().lock_owned().await),
+                None => None,
+            };
             let turn = self.turn(entry_id).await;
-            match self.endpoints.homekit.at_rest(entry_id) {
-                Ok(rest) => return (turn, rest),
-                Err(resetting) => {
-                    drop(turn);
-                    drop(resetting.lock_owned().await);
-                }
+            // Unless another bridge runs for it by now.
+            if of().as_ref().map(Arc::as_ptr) == resetting.as_ref().map(Arc::as_ptr) {
+                return (turn, rest);
             }
         }
     }

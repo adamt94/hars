@@ -1294,10 +1294,16 @@ async fn a_reload_starts_the_bridges_anew() {
         drop(held);
     };
     let reload = async {
-        reload.await;
+        // Two that wait for the same reset both get their turn.
+        let second = async {
+            home.until(|| count() == 1).await;
+            flows.reload("bridge").await;
+        };
+        tokio::join!(reload, second);
         assert_eq!(count(), 2);
     };
-    tokio::join!(reset, go, reload);
+    let all = async { tokio::join!(reset, go, reload) };
+    tokio::time::timeout(TIME, all).await.unwrap();
 }
 
 /// `_reset_lock`: an accessory that has to be made anew meanwhile waits.
@@ -1330,6 +1336,12 @@ async fn a_reset_holds_back_what_changes_its_shape() {
     };
     let (reset, ()) = tokio::join!(reset, change);
     reset.unwrap();
+
+    // One that is gone by then goes from the bridge too.
+    let other = EntityId::parse("switch.other").unwrap();
+    set(&home.hass, &json!(["switch.other", "on", {}]));
+    home.hass.remove_state(&other);
+    home.until(|| bridge.entities() == ["switch.lamp"]).await;
 }
 
 /// An entity that has another id than when the bridge started, and one that
@@ -1420,7 +1432,12 @@ async fn an_unpairing_that_fails_shows_no_code_later() {
     std::fs::rename(&there, &away).unwrap();
     std::fs::write(&there, "").unwrap();
     assert!(!bridge.unpair().await);
-    assert!(bridge.unpair().now_or_never().is_none());
+    let own = home.registry.snapshot().devices[0].id.clone();
+    let data = json!({"device_id": own}).as_object().unwrap().clone();
+    let call = home
+        .hass
+        .call_service(DOMAIN, "unpair", data, None, false, None);
+    assert!(call.now_or_never().is_none());
     tokio::task::yield_now().await;
     let left = &bridge.show_again;
     home.until(|| !left.load(std::sync::atomic::Ordering::Relaxed))

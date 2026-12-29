@@ -106,22 +106,12 @@ impl Shared {
         Some(code.svg.clone())
     }
 
-    /// Keeps a bridge from a reset until the guard is dropped. `Err` has
-    /// what to wait for while it is at one.
-    pub(crate) fn at_rest(
-        &self,
-        entry_id: &str,
-    ) -> Result<Option<tokio::sync::OwnedMutexGuard<()>>, Arc<tokio::sync::Mutex<()>>> {
+    /// What the entry's bridge holds while it resets an accessory.
+    pub(crate) fn resetting(&self, entry_id: &str) -> Option<Arc<tokio::sync::Mutex<()>>> {
         let all = self.bridges.lock();
-        let Some(live) = all.iter().find(|l| l.is_of(entry_id)) else {
-            return Ok(None);
-        };
-        let resetting = live.resetting();
-        resetting
-            .clone()
-            .try_lock_owned()
-            .map(Some)
-            .map_err(|_| resetting)
+        all.iter()
+            .find(|l| l.is_of(entry_id))
+            .map(|l| l.resetting())
     }
 
     /// What `homekit.reload` does, said once.

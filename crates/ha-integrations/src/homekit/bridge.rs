@@ -769,10 +769,14 @@ impl Bridge {
     ) {
         // Locked first: a change after this one finds the new accessory.
         let mut parts = self.parts.lock();
-        let Some(state) = self.hass.states().get(entity) else {
+        let Some(place) = parts.all.iter().position(|p| p.entity == *entity) else {
             return;
         };
-        let Some(place) = parts.all.iter().position(|p| p.entity == *entity) else {
+        let Some(state) = self.hass.states().get(entity) else {
+            tracing::warn!("The underlying entity {entity} disappeared during reload");
+            if !self.is_alone() {
+                parts.remove(place);
+            }
             return;
         };
         // One without a bridge stays as it was if it can't be made again.
@@ -838,21 +842,16 @@ impl Bridge {
         self.save_numbers();
     }
 
-    /// `async_unpair`: whether it could be written down.
+    /// `async_unpair`: whether it could be written down. Not to be cut short.
     pub async fn unpair(self: &Arc<Self>) -> bool {
-        let this = self.clone();
-        // To its end, though whoever called is gone meanwhile.
-        let work = tokio::spawn(async move {
-            this.show_again.store(true, Ordering::Release);
-            let nobody = |_: &mut Host| Ok((Vec::new(), Some(Vec::new())));
-            // Any answer is that it failed.
-            let done = this.pair(0, nobody).await.is_ok_and(|said| said.is_empty());
-            if !done {
-                this.show_again.store(false, Ordering::Release);
-            }
-            done
-        });
-        work.await.unwrap_or(false)
+        self.show_again.store(true, Ordering::Release);
+        let nobody = |_: &mut Host| Ok((Vec::new(), Some(Vec::new())));
+        // Any answer is that it failed.
+        let done = self.pair(0, nobody).await.is_ok_and(|said| said.is_empty());
+        if !done {
+            self.show_again.store(false, Ordering::Release);
+        }
+        done
     }
 
     #[cfg(test)]

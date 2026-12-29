@@ -159,13 +159,15 @@ pub(super) fn register(components: &Components, shared: &Arc<Shared>) {
         SupportsResponse::None,
         move |call| {
             let (of, registry) = (of.clone(), registry.clone());
-            async move {
+            // All of them, though whoever called is gone meanwhile.
+            let work = tokio::spawn(async move {
                 let ids = call.data.get("device_id").and_then(Value::as_array);
                 for id in ids.into_iter().flatten().filter_map(Value::as_str) {
                     unpair(&of, registry.as_deref(), id).await?;
                 }
                 Ok(None)
-            }
+            });
+            async move { work.await.unwrap_or(Ok(None)) }
         },
     );
     let of = shared.clone();
