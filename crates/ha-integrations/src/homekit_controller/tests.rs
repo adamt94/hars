@@ -20,6 +20,7 @@ struct Bench {
     entries: Arc<ConfigEntries>,
     components: Arc<Components>,
     entry: Map<String, Value>,
+    shared: Shared,
     task: Option<tokio::task::JoinHandle<()>>,
 }
 
@@ -59,13 +60,20 @@ impl Bench {
             entries,
             components,
             entry,
+            // Nobody answers there.
+            shared: Shared::at("127.0.0.1:9".parse().unwrap(), Duration::ZERO),
             task: None,
         }
     }
 
     fn run(&mut self) {
         let status = Status::new(self.entries.clone(), "entry");
-        self.task = Some(spawn(&self.components, self.entry.clone(), status));
+        self.task = Some(spawn(
+            &self.components,
+            self.entry.clone(),
+            &self.shared,
+            status,
+        ));
     }
 
     async fn stop(&mut self) {
@@ -778,7 +786,8 @@ async fn one_that_never_stops_talking_is_cut_off() {
     let mut data = accessory.entry();
     let port = listener.local_addr().unwrap().port();
     data.insert("AccessoryPort".into(), port.into());
-    let client = entry::client(&data).unwrap();
+    let keys = Pairing::parse(&data).unwrap();
+    let client = Client::new(keys, Arc::new(config_flow::place(&data)));
     let flood = async {
         let (mut stream, _) = listener.accept().await.unwrap();
         let mut sent = 0;
@@ -789,7 +798,7 @@ async fn one_that_never_stops_talking_is_cut_off() {
     };
     tokio::select! {
         () = flood => {}
-        () = client.run(|_| {}) => {}
+        () = client.run(&|_| {}) => {}
         () = tokio::time::sleep(Duration::from_secs(20)) => panic!("still listening"),
     }
 }
@@ -945,7 +954,8 @@ async fn a_press_like_the_last_one_is_another_press() {
     ]});
     let accessory = Accessory::start(PAIRING, &with(button)).await;
     let bench = Bench::loaded(&accessory).await;
-    told(&accessory).await;
+    let subscribed = || accessory.subscribed().contains(&(9, 11));
+    until("subscribed", subscribed).await;
     let id = "event.other";
     let shown = || bench.states()[id].clone();
     assert_eq!(shown()["state"], "unknown");
@@ -1153,7 +1163,8 @@ async fn an_event_is_its_own_button_s_and_keeps_its_last_press() {
     services.push(button(20, json!([])));
     let accessory = Accessory::start(PAIRING, &all).await;
     let bench = Bench::loaded(&accessory).await;
-    told(&accessory).await;
+    let subscribed = || accessory.subscribed().contains(&(9, 21));
+    until("subscribed", subscribed).await;
     let (first, second) = ("event.other_button_10", "event.other_button_20");
     accessory.tell(json!({"aid": 9, "iid": 21, "value": 0}));
     until("pressed", || bench.shown(second) != "unknown").await;

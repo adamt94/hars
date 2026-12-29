@@ -126,6 +126,7 @@
      "known": [
       "cast",
       "esphome",
+      "homekit_controller",
       "hue",
       "lifx",
       "matter",
@@ -146,6 +147,7 @@
      "known": [
       "cast",
       "esphome",
+      "homekit_controller",
       "hue",
       "lifx",
       "matter",
@@ -3715,6 +3717,7 @@
      "known": [
       "cast",
       "esphome",
+      "homekit_controller",
       "hue",
       "lifx",
       "matter",

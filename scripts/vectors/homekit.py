@@ -14,7 +14,14 @@ the network. It writes, to crates/ha-integrations/src/hap/:
   controller and HAP-python's accessory (its keys are made up), and what
   each then says to the other in the session;
 - vectors/model.json: what aiohomekit makes of the made-up characteristics,
-  types and replies below.
+  types and replies below;
+- vectors/setup.json: two whole pairings with a setup code between the same
+  two, on fixed keys;
+
+and, to crates/ha-integrations/src/homekit_controller/vectors/, flow.json:
+what the mDNS announcements in `SERVICES` say, the choice the config flow
+offers of them, and what it shows and asks for with an accessory that answers
+as each of the `cases` says.
 
 With FIXTURES (the `fixtures` directory of Home Assistant's own tests of the
 integration, tests/components/homekit_controller/fixtures at tag 2026.6.1,
@@ -218,6 +225,90 @@ def model():
     })
 
 
+class Setup:
+    """The accessory's side of pair-setup, on fixed keys: HAP-python's SRP,
+    and what its `hap_handler` makes of it."""
+
+    MAC = "02:00:5E:10:00:01"
+    PIN = "031-45-154"
+
+    def __init__(self, salt=bytes(range(16)), b=int.from_bytes(bytes(range(1, 33)), "big")):
+        import hashlib
+
+        from cryptography.hazmat.primitives.asymmetric import ed25519
+        from pyhap import hsrp
+        from pyhap.params import get_srp_context
+
+        context = get_srp_context(3072, hashlib.sha512, 16)
+        self.key = ed25519.Ed25519PrivateKey.from_private_bytes(bytes(range(32)))
+        self.srp = hsrp.Server(context, b"Pair-Setup", self.PIN.encode(), s=salt, b=b)
+
+    def answer(self, body):
+        from chacha20poly1305_reuseable import ChaCha20Poly1305Reusable as Cipher
+        from cryptography.hazmat.primitives.asymmetric import ed25519
+        from pyhap import hap_crypto, tlv
+        from pyhap.hap_handler import HAP_TLV_TAGS as T
+
+        sent = tlv.decode(bytes(body))
+        state = sent[T.SEQUENCE_NUM]
+        if state == b"\x01":
+            self.method = sent[T.REQUEST_TYPE]
+            return tlv.encode(T.SEQUENCE_NUM, b"\x02", T.SALT, self.srp.s, T.PUBLIC_KEY, self.srp.Bb)
+        if state == b"\x03":
+            self.srp.set_A(sent[T.PUBLIC_KEY])
+            proof = self.srp.verify(sent[T.PASSWORD_PROOF])
+            if proof is None:
+                return tlv.encode(T.SEQUENCE_NUM, b"\x04", T.ERROR_CODE, b"\x02")
+            return tlv.encode(T.SEQUENCE_NUM, b"\x04", T.PASSWORD_PROOF, proof)
+        shared = self.srp.get_session_key().to_bytes(64, "big")
+        key = hap_crypto.hap_hkdf(shared, b"Pair-Setup-Encrypt-Salt", b"Pair-Setup-Encrypt-Info")
+        opened = tlv.decode(bytes(Cipher(key).decrypt(bytes(4) + b"PS-Msg05", bytes(sent[T.ENCRYPTED_DATA]), b"")))
+        said = hap_crypto.hap_hkdf(shared, b"Pair-Setup-Controller-Sign-Salt", b"Pair-Setup-Controller-Sign-Info")
+        ed25519.Ed25519PublicKey.from_public_bytes(opened[T.PUBLIC_KEY]).verify(
+            opened[T.PROOF], said + opened[T.USERNAME] + opened[T.PUBLIC_KEY])
+        says = hap_crypto.hap_hkdf(shared, b"Pair-Setup-Accessory-Sign-Salt", b"Pair-Setup-Accessory-Sign-Info")
+        public, mac = self.key.public_key().public_bytes_raw(), self.MAC.encode()
+        proof = tlv.encode(T.USERNAME, mac, T.PUBLIC_KEY, public, T.PROOF, self.key.sign(says + mac + public))
+        return tlv.encode(T.SEQUENCE_NUM, b"\x06", T.ENCRYPTED_DATA,
+                          Cipher(key).encrypt(bytes(4) + b"PS-Msg06", proof, b""))
+
+
+def setup():
+    """Whole pairings: aiohomekit's controller and HAP-python's accessory."""
+    from aiohomekit.protocol import perform_pair_setup_part1, perform_pair_setup_part2
+    from aiohomekit.protocol.tlv import TLV
+    from cryptography.hazmat.primitives.asymmetric import ed25519
+
+    ours = ed25519.Ed25519PrivateKey.from_private_bytes(bytes(range(32, 64)))
+    cases = []
+    for with_auth, salt, secret in ((True, bytes(range(16)), bytes(range(100, 116))),
+                                    (False, bytes(range(200, 216)), bytes([0, 0, *range(14)]))):
+        accessory = Setup(salt)
+        messages, result = [], None
+        with (
+            mock.patch("aiohomekit.crypto.srp.Srp.generate_private_key",
+                       staticmethod(lambda secret=secret: int.from_bytes(secret, "big"))),
+            mock.patch("aiohomekit.protocol.ed25519.Ed25519PrivateKey.generate", return_value=ours),
+        ):
+            def through(machine):
+                body, expected = machine.send(None)
+                while True:
+                    sent = bytes(TLV.encode_list(body))
+                    reply = accessory.answer(sent)
+                    messages.append([sent.hex(), reply.hex()])
+                    try:
+                        body, expected = machine.send(TLV.decode_bytes(reply, expected=expected))
+                    except StopIteration as done:
+                        return done.value
+
+            got_salt, public = through(perform_pair_setup_part1(with_auth))
+            result = through(perform_pair_setup_part2(
+                Setup.PIN, "00000000-0000-4000-8000-000000000001", got_salt, public))
+        cases.append({"with_auth": with_auth, "secret": secret.hex(), "seed": bytes(range(32, 64)).hex(),
+                      "pin": Setup.PIN, "messages": messages, "result": result})
+    write(HAP / "vectors/setup.json", cases)
+
+
 # ---- the integration ----
 
 
@@ -326,6 +417,189 @@ def push_of(c):
         step, high = 1, 1
     up = c.value + step
     return up if high is None or up <= high else (low or 0)
+
+
+SERVICES = (
+    # The name, what the TXT record says, the addresses, the port.
+    ("Lamp", {"id": "02:00:5E:10:00:01", "md": "Lamp1,1", "c#": "3", "s#": "1", "sf": "1", "ci": "5", "ff": "0"},
+     ["192.0.2.7"], 5001),
+    ("Desk. Lamp (2)", {"ID": "02:00:5e:10:00:02", "MD": "Lamp1,1", "SF": "1", "CI": "5", "FF": "1"},
+     ["192.0.2.8", "169.254.1.2", "2001:db8::8", "fe80::1"], 5002),
+    ("Ours", {"id": "02:00:5E:10:00:03", "sf": "0", "ci": "2"}, ["192.0.2.9"], 5003),
+    ("Says little", {"id": "02:00:5E:10:00:04"}, ["192.0.2.10"], 5004),
+    ("No id", {"md": "Lamp1,1", "sf": "1"}, ["192.0.2.11"], 5005),
+    ("No number", {"id": "02:00:5E:10:00:05", "sf": "one"}, ["192.0.2.12"], 5006),
+    ("No address", {"id": "02:00:5E:10:00:06", "sf": "1"}, ["169.254.1.3"], 5007),
+    ("Lamp", {"id": "02:00:5E:10:00:07", "sf": "3", "ci": "2"}, ["192.0.2.13"], 5008),
+    ("Six", {"id": "02:00:5E:10:00:08", "sf": "1", "ff": "3", "ci": "17"}, ["2001:db8::9"], 5009),
+    *((f"Of kind {n}", {"id": f"02:00:5E:10:01:{n:02X}", "sf": "1", "ci": str(n)}, ["192.0.2.14"], 6000 + n)
+      for n in (*range(0, 41), 63, 64, 65)),
+)
+
+
+async def flows():
+    """The config flow, with accessories that say this and that."""
+    import socket
+
+    from aiohomekit.characteristic_cache import CharacteristicCacheMemory
+    from aiohomekit.controller.ip.discovery import IpDiscovery
+    from aiohomekit.controller.ip.pairing import IpPairing
+    from aiohomekit.exceptions import AccessoryDisconnectedError, AccessoryNotFoundError
+    from aiohomekit.model import Accessories, AccessoriesState
+    from aiohomekit.protocol.tlv import TLV
+    from aiohomekit.zeroconf import HomeKitService
+    from homeassistant.helpers import config_validation as cv
+    import voluptuous_serialize
+    from zeroconf.asyncio import AsyncServiceInfo
+
+    hass = await started()
+    base = "homeassistant.components.homekit_controller"
+    kind = "_hap._tcp.local."
+
+    def described(name, text, addresses, port):
+        packed = [socket.inet_pton(socket.AF_INET6 if ":" in a else socket.AF_INET, a) for a in addresses]
+        info = AsyncServiceInfo(kind, f"{name}.{kind}", addresses=packed, port=port, properties=text, server="a.local.")
+        try:
+            return HomeKitService.from_service_info(info)
+        except ValueError:
+            return None
+
+    class Wire:
+        """Answers as asked to, and else as an accessory that can be paired."""
+
+        def __init__(self, replies):
+            self.replies, self.accessory, self.asked = list(replies), Setup(), []
+
+        async def ensure_connection(self):
+            pass
+
+        async def close(self):
+            pass
+
+        async def post_tlv(self, target, body, expected=None):
+            assert target == "/pair-setup"
+            sent = bytes(TLV.encode_list(body))
+            state = dict(TLV.decode_bytes(sent))[TLV.kTLVType_State][0]
+            self.asked.append(state)
+            reply = self.replies.pop(0) if self.replies else None
+            if reply == "gone":
+                raise AccessoryDisconnectedError("Connection closed")
+            real = self.accessory.answer(sent) if state != 1 else None
+            if state == 1:
+                self.accessory = Setup()
+                real = self.accessory.answer(sent)
+            return TLV.decode_bytes(real if reply is None else bytes.fromhex(reply), expected=expected)
+
+    class Controller:
+        def __init__(self, services, wire):
+            self.pairings, self._char_cache = {}, CharacteristicCacheMemory()
+            self.found = {}
+            for service in filter(None, services):
+                self.found[service.id] = IpDiscovery(self, service)
+                self.found[service.id].connection = wire
+
+        async def async_discover(self):
+            for discovery in self.found.values():
+                yield discovery
+
+        async def async_find(self, device_id):
+            if device_id not in self.found:
+                raise AccessoryNotFoundError(f"Accessory with device id {device_id} not found")
+            return self.found[device_id]
+
+    async def listed(self):
+        kinds = [{"iid": 2, "type": "23", "format": "string", "perms": ["pr"], "value": "The Lamp"}]
+        accessories = [{"aid": 1, "services": [{"iid": 1, "type": "3E", "characteristics": kinds}]}]
+        self._accessories_state = AccessoriesState(Accessories.from_list(accessories), 0)
+        return accessories
+
+    def told(result):
+        out = {k: result[k] for k in ("step_id", "reason", "errors", "description_placeholders", "title") if k in result}
+        out["type"] = plain(result["type"])
+        if out["type"] == "form":
+            schema = result["data_schema"]
+            out["data_schema"] = [] if schema is None else voluptuous_serialize.convert(
+                schema, custom_serializer=cv.custom_serializer)
+        if out["type"] == "create_entry":
+            entry = result["result"]
+            data = dict(entry.data)
+            for made_up in ("iOSPairingId", "iOSDeviceLTSK", "iOSDeviceLTPK"):
+                data[made_up] = len(data[made_up])
+            out |= {"data": data, "unique_id": entry.unique_id}
+        return json.loads(json.dumps(out))
+
+    async def play(services, replies, inputs):
+        wire = Wire(replies)
+        controller = Controller(services, wire)
+        with (
+            # HAP-python hashes a number without its leading zeros, and one
+            # of 256 has some.
+            mock.patch("aiohomekit.crypto.srp.Srp.generate_private_key",
+                       staticmethod(lambda: int.from_bytes(bytes(range(100, 116)), "big"))),
+            mock.patch(f"{base}.config_flow.async_get_controller", mock.AsyncMock(return_value=controller)),
+            mock.patch(f"{base}.async_setup", return_value=True),
+            mock.patch(f"{base}.async_setup_entry", return_value=True),
+            mock.patch(f"{base}.async_unload_entry", return_value=True),
+            mock.patch(f"{base}.async_remove_entry", return_value=None),
+            mock.patch.object(IpPairing, "list_accessories_and_characteristics", listed),
+        ):
+            result = await hass.config_entries.flow.async_init("homekit_controller", context={"source": "user"})
+            results = [told(result)]
+            for given in inputs:
+                if results[-1]["type"] != "form":
+                    break
+                result = await hass.config_entries.flow.async_configure(result["flow_id"], given)
+                results.append(told(result))
+            if results[-1]["type"] == "form":
+                hass.config_entries.flow.async_abort(result["flow_id"])
+            for entry in hass.config_entries.async_entries("homekit_controller"):
+                await hass.config_entries.async_remove(entry.entry_id)
+            await hass.async_block_till_done()
+        return {"replies": list(replies), "inputs": inputs, "results": results, "asked": wire.asked}
+
+    parsed = []
+    for service in SERVICES:
+        made = described(*service)
+        parsed.append(made and {
+            "id": made.id, "name": made.name, "addresses": made.addresses, "port": made.port,
+            "config_num": made.config_num, "category": int(made.category), "status": int(made.status_flags),
+            "features": int(made.feature_flags),
+        })
+    choice = await play([described(*s) for s in SERVICES], [], [])
+    nothing = await play([described(*s) for s in SERVICES if s[0] == "Ours"], [], [])
+
+    pick, code = {"device": "Lamp"}, {"pairing_code": Setup.PIN}
+    errors = [bytes([6, 1, 2, 7, 1, n]).hex() for n in range(1, 9)]
+    cases = [
+        ([], [pick, code]),
+        ([], [pick, {"pairing_code": " 03145154 "}]),
+        ([], [pick, {"pairing_code": "0314-5154"}, {"pairing_code": "031-45-15"}, code]),
+        ([], [pick, {"pairing_code": "123-45-678"}, code]),
+        ([], [pick, {"pairing_code": "111-11-111"}, {"pairing_code": "111-11-111", "allow_insecure_setup_codes": True}]),
+        ([], [pick, {"pairing_code": "031-45-155"}, code]),
+        # What it says to the first message.
+        *(([reply], [pick, code]) for reply in errors),
+        *(([reply], [pick, {}, code]) for reply in (errors[5], errors[4], "06")),
+        *(([reply], [pick]) for reply in (
+            "", "06", "0601", "060502", "060103", "060102", "0601020201aa", "0601020301aa", "070102", "ff00", "gone")),
+        # And to the others.
+        *(([None, bytes([6, 1, 4, 7, 1, n]).hex()], [pick, code, code]) for n in range(1, 9)),
+        *(([None, reply], [pick, code]) for reply in (
+            "", "06", "0601", "060104", "060102", "0601040402aabb", "070102", "gone")),
+        *(([None, None, bytes([6, 1, 6, 7, 1, n]).hex()], [pick, code]) for n in (2, 4, 7)),
+        *(([None, None, reply], [pick, code]) for reply in ("", "060106", "0601060502aabb", "gone")),
+        # Trying again fails as well.
+        ([None, errors[1], errors[0]], [pick, code, code]),
+        ([None, bytes([6, 1, 4, 7, 1, 2]).hex(), errors[6]], [pick, code, {}, code]),
+        ([None, bytes([6, 1, 4, 7, 1, 2]).hex(), errors[2]], [pick, code, code]),
+        ([errors[2], errors[2]], [pick, code, code]),
+    ]
+    lamp = [described(*SERVICES[0])]
+    played = [await play(lamp, *case) for case in cases]
+    write(OUT / "flow.json", {
+        "services": [list(s) for s in SERVICES], "parsed": parsed, "choice": choice["results"][0],
+        "nothing": nothing["results"][0], "cases": played,
+    })
 
 
 async def run(name, accessories):
@@ -485,6 +759,8 @@ def main():
         characteristics()
         verify()
         model()
+        setup()
+        asyncio.run(flows())
     if not args:
         return
     out = everything or OUT

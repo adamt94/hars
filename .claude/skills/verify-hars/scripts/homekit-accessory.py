@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """A HomeKit bridge on 127.0.0.1, for `features/homekit.md` and `scripts/perf.sh`.
 
-    homekit-accessory.py PORT CONFIG
+    homekit-accessory.py PORT CONFIG [MDNS]
 
 Needs HAP-python 5.0.0 (`pip install HAP-python==5.0.0`), which is the
 accessory's side of the protocol. It is paired from the start with a
 made-up controller, and writes a `homekit_controller` entry with that
 controller's keys to CONFIG/.storage/core.config_entries (a new or an empty
 config directory). Nothing is advertised: no mDNS is sent.
+
+With MDNS it isn't paired and no entry is written: its code is 031-45-154.
+MDNS is a port on 127.0.0.1 that stands in for the mDNS group, where it says
+that it is there to a debug build with `HARS_DEV_HOMEKIT=MDNS`.
 
 It has a plug (its load is always in use), a lamp with brightness and
 colours, a thermometer with a humidity sensor and a battery, a thermostat, a
@@ -19,6 +23,8 @@ standard input; a line with a number sets it, and `press` presses the button.
 import asyncio
 import json
 import pathlib
+import socket
+import struct
 import sys
 import threading
 import uuid
@@ -61,13 +67,36 @@ def printed(name):
     return lambda values: print(name, json.dumps(values), flush=True)
 
 
+def announce(at, port, paired):
+    """Answers every question on 127.0.0.1:`at`."""
+    def name(*labels):
+        return b"".join(bytes([len(x)]) + x.encode() for x in labels) + b"\0"
+
+    kind = ("_hap", "_tcp", "local")
+    whole, host = name("Stand-in Bridge", *kind), name("stand-in", "local")
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.bind(("127.0.0.1", at))
+        while True:
+            _, asker = sock.recvfrom(9000)
+            said = [f"id={MAC}", "md=Bridge1,1", "c#=1", "s#=1", "ff=0", "ci=2", f"sf={0 if paired() else 1}"]
+            records = [
+                (name(*kind), 12, whole),
+                (whole, 33, struct.pack("!HHH", 0, 0, port) + host),
+                (whole, 16, b"".join(bytes([len(x)]) + x.encode() for x in said)),
+                (host, 1, socket.inet_aton("127.0.0.1")),
+            ]
+            sock.sendto(struct.pack("!6H", 0, 0x8400, 0, len(records), 0, 0) + b"".join(
+                n + struct.pack("!HHIH", t, 1, 4500, len(data)) + data for n, t, data in records), asker)
+
+
 def main():
     port, config = int(sys.argv[1]), pathlib.Path(sys.argv[2])
+    mdns = int(sys.argv[3]) if len(sys.argv) > 3 else None
     accessory_key = ed25519.Ed25519PrivateKey.from_private_bytes(bytes(range(32)))
     controller_key = ed25519.Ed25519PrivateKey.from_private_bytes(bytes(range(32, 64)))
     store = config / ".storage/core.config_entries"
     store.parent.mkdir(parents=True, exist_ok=True)
-    if not store.exists():
+    if mdns is None and not store.exists():
         store.write_text(json.dumps({
             "version": 1, "minor_version": 5, "key": "core.config_entries",
             "data": {"entries": [entry(port, accessory_key, controller_key)]},
@@ -76,13 +105,16 @@ def main():
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
     driver = AccessoryDriver(
-        address="127.0.0.1", port=port, mac=MAC, loop=loop, persist_file=str(config / "accessory.state"),
+        address="127.0.0.1", port=port, mac=MAC, pincode=b"031-45-154", loop=loop, persist_file=str(config / "accessory.state"),
         async_zeroconf_instance=mock.AsyncMock(),
     )
     driver.state.private_key = accessory_key
     driver.state.public_key = accessory_key.public_key()
     public = controller_key.public_key().public_bytes_raw()
-    driver.state.add_paired_client(str(CONTROLLER).encode(), public, b"\x01")
+    if mdns is None:
+        driver.state.add_paired_client(str(CONTROLLER).encode(), public, b"\x01")
+    else:
+        threading.Thread(target=announce, args=(mdns, port, lambda: driver.state.paired), daemon=True).start()
 
     bridge = Bridge(driver, "Stand-in Bridge")
     plug = Accessory(driver, "Plug", aid=2)

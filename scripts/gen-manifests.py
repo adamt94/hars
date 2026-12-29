@@ -34,7 +34,7 @@ DOMAINS = set(
 )
 
 # What hars has a config flow for, or will next (docs/ROADMAP.md).
-FLOW_DOMAINS = {"cast", "esphome", "hue", "lifx", "matter", "mqtt", "shelly", "switchbot_cloud", "tplink", "tuya"}
+FLOW_DOMAINS = {"cast", "esphome", "homekit_controller", "hue", "lifx", "matter", "mqtt", "shelly", "switchbot_cloud", "tplink", "tuya"}
 
 # Only in builds with the feature that runs them.
 GATED = {"homekit_controller": "homekit"}
@@ -78,6 +78,8 @@ def main(wheel):
         text = json.dumps(described[d], separators=(",", ":"), ensure_ascii=False)
         assert '"#' not in text
         translated = "true" if d in listed["translated_name"] else "false"
+        if d in GATED:
+            out.append(f'    #[cfg(feature = "{GATED[d]}")]')
         out.append(f'    ("{d}", r#"{text}"#, {translated}),')
     out.append("];")
     open("crates/ha-api/src/manifests_data.rs", "w").write("\n".join(out) + "\n")

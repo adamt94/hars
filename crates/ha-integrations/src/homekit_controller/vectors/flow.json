@@ -1,0 +1,5694 @@
+{
+ "cases": [
+  {
+   "asked": [
+    1,
+    3,
+    5
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data": {
+      "AccessoryIP": "192.0.2.7",
+      "AccessoryIPs": [
+       "192.0.2.7"
+      ],
+      "AccessoryLTPK": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+      "AccessoryPairingID": "02:00:5E:10:00:01",
+      "AccessoryPort": 5001,
+      "Connection": "IP",
+      "iOSDeviceLTPK": 64,
+      "iOSDeviceLTSK": 64,
+      "iOSPairingId": 36
+     },
+     "description_placeholders": null,
+     "title": "The Lamp",
+     "type": "create_entry",
+     "unique_id": "02:00:5e:10:00:01"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    3,
+    5
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": " 03145154 "
+    }
+   ],
+   "replies": [],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data": {
+      "AccessoryIP": "192.0.2.7",
+      "AccessoryIPs": [
+       "192.0.2.7"
+      ],
+      "AccessoryLTPK": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+      "AccessoryPairingID": "02:00:5E:10:00:01",
+      "AccessoryPort": 5001,
+      "Connection": "IP",
+      "iOSDeviceLTPK": 64,
+      "iOSDeviceLTSK": 64,
+      "iOSPairingId": 36
+     },
+     "description_placeholders": null,
+     "title": "The Lamp",
+     "type": "create_entry",
+     "unique_id": "02:00:5e:10:00:01"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    3,
+    5
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "0314-5154"
+    },
+    {
+     "pairing_code": "031-45-15"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "authentication_error"
+     },
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "authentication_error"
+     },
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data": {
+      "AccessoryIP": "192.0.2.7",
+      "AccessoryIPs": [
+       "192.0.2.7"
+      ],
+      "AccessoryLTPK": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+      "AccessoryPairingID": "02:00:5E:10:00:01",
+      "AccessoryPort": 5001,
+      "Connection": "IP",
+      "iOSDeviceLTPK": 64,
+      "iOSDeviceLTSK": 64,
+      "iOSPairingId": 36
+     },
+     "description_placeholders": null,
+     "title": "The Lamp",
+     "type": "create_entry",
+     "unique_id": "02:00:5e:10:00:01"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    3,
+    5
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "123-45-678"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      },
+      {
+       "name": "allow_insecure_setup_codes",
+       "optional": true,
+       "required": false,
+       "type": "boolean"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "insecure_setup_code"
+     },
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data": {
+      "AccessoryIP": "192.0.2.7",
+      "AccessoryIPs": [
+       "192.0.2.7"
+      ],
+      "AccessoryLTPK": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+      "AccessoryPairingID": "02:00:5E:10:00:01",
+      "AccessoryPort": 5001,
+      "Connection": "IP",
+      "iOSDeviceLTPK": 64,
+      "iOSDeviceLTSK": 64,
+      "iOSPairingId": 36
+     },
+     "description_placeholders": null,
+     "title": "The Lamp",
+     "type": "create_entry",
+     "unique_id": "02:00:5e:10:00:01"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    3,
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "111-11-111"
+    },
+    {
+     "allow_insecure_setup_codes": true,
+     "pairing_code": "111-11-111"
+    }
+   ],
+   "replies": [],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      },
+      {
+       "name": "allow_insecure_setup_codes",
+       "optional": true,
+       "required": false,
+       "type": "boolean"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "insecure_setup_code"
+     },
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "authentication_error"
+     },
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    3,
+    1,
+    3,
+    5
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-155"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "authentication_error"
+     },
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data": {
+      "AccessoryIP": "192.0.2.7",
+      "AccessoryIPs": [
+       "192.0.2.7"
+      ],
+      "AccessoryLTPK": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+      "AccessoryPairingID": "02:00:5E:10:00:01",
+      "AccessoryPort": 5001,
+      "Connection": "IP",
+      "iOSDeviceLTPK": 64,
+      "iOSDeviceLTSK": 64,
+      "iOSPairingId": 36
+     },
+     "description_placeholders": null,
+     "title": "The Lamp",
+     "type": "create_entry",
+     "unique_id": "02:00:5e:10:00:01"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    "060102070101"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "step bytearray(b'\\x02')",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    "060102070102"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "step bytearray(b'\\x02')",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    "060102070103"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "step bytearray(b'\\x02')",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    "060102070104"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "step bytearray(b'\\x02')",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    "060102070105"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [],
+     "description_placeholders": null,
+     "errors": null,
+     "step_id": "max_tries_error",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    "060102070106"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "description_placeholders": null,
+     "reason": "already_paired",
+     "type": "abort"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    "060102070107"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [],
+     "description_placeholders": null,
+     "errors": null,
+     "step_id": "busy_error",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    "060102070108"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "step bytearray(b'\\x02')",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {},
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    "060102070106"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "description_placeholders": null,
+     "reason": "already_paired",
+     "type": "abort"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    1,
+    3,
+    5
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {},
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    "060102070105"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [],
+     "description_placeholders": null,
+     "errors": null,
+     "step_id": "max_tries_error",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data": {
+      "AccessoryIP": "192.0.2.7",
+      "AccessoryIPs": [
+       "192.0.2.7"
+      ],
+      "AccessoryLTPK": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+      "AccessoryPairingID": "02:00:5E:10:00:01",
+      "AccessoryPort": 5001,
+      "Connection": "IP",
+      "iOSDeviceLTPK": 64,
+      "iOSDeviceLTSK": 64,
+      "iOSPairingId": 36
+     },
+     "description_placeholders": null,
+     "title": "The Lamp",
+     "type": "create_entry",
+     "unique_id": "02:00:5e:10:00:01"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    1,
+    3,
+    5
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {},
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    "06"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [],
+     "description_placeholders": null,
+     "errors": null,
+     "step_id": "protocol_error",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data": {
+      "AccessoryIP": "192.0.2.7",
+      "AccessoryIPs": [
+       "192.0.2.7"
+      ],
+      "AccessoryLTPK": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+      "AccessoryPairingID": "02:00:5E:10:00:01",
+      "AccessoryPort": 5001,
+      "Connection": "IP",
+      "iOSDeviceLTPK": 64,
+      "iOSDeviceLTSK": 64,
+      "iOSPairingId": 36
+     },
+     "description_placeholders": null,
+     "title": "The Lamp",
+     "type": "create_entry",
+     "unique_id": "02:00:5e:10:00:01"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    }
+   ],
+   "replies": [
+    ""
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "M2: Accessory did not send public key",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    }
+   ],
+   "replies": [
+    "06"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [],
+     "description_placeholders": null,
+     "errors": null,
+     "step_id": "protocol_error",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    }
+   ],
+   "replies": [
+    "0601"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "Not enough data for length 1 while decoding 'bytearray(b'\\x06\\x01')'",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    }
+   ],
+   "replies": [
+    "060502"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "Not enough data for length 5 while decoding 'bytearray(b'\\x06\\x05\\x02')'",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    }
+   ],
+   "replies": [
+    "060103"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "Exepected state bytearray(b'\\x02') but got bytearray(b'\\x03')",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    }
+   ],
+   "replies": [
+    "060102"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "M2: Accessory did not send public key",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    }
+   ],
+   "replies": [
+    "0601020201aa"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "M2: Accessory did not send public key",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    }
+   ],
+   "replies": [
+    "0601020301aa"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "M2: Accessory did not send salt",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    }
+   ],
+   "replies": [
+    "070102"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "M2: Accessory did not send public key",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    }
+   ],
+   "replies": [
+    "ff00"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "M2: Accessory did not send public key",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    }
+   ],
+   "replies": [
+    "gone"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "description_placeholders": {
+      "error": "Connection closed"
+     },
+     "reason": "accessory_disconnected_error",
+     "type": "abort"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    3,
+    1,
+    3,
+    5
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    null,
+    "060104070101"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "step bytearray(b'\\x04')",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data": {
+      "AccessoryIP": "192.0.2.7",
+      "AccessoryIPs": [
+       "192.0.2.7"
+      ],
+      "AccessoryLTPK": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+      "AccessoryPairingID": "02:00:5E:10:00:01",
+      "AccessoryPort": 5001,
+      "Connection": "IP",
+      "iOSDeviceLTPK": 64,
+      "iOSDeviceLTSK": 64,
+      "iOSPairingId": 36
+     },
+     "description_placeholders": null,
+     "title": "The Lamp",
+     "type": "create_entry",
+     "unique_id": "02:00:5e:10:00:01"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    3,
+    1,
+    3,
+    5
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    null,
+    "060104070102"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "authentication_error"
+     },
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data": {
+      "AccessoryIP": "192.0.2.7",
+      "AccessoryIPs": [
+       "192.0.2.7"
+      ],
+      "AccessoryLTPK": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+      "AccessoryPairingID": "02:00:5E:10:00:01",
+      "AccessoryPort": 5001,
+      "Connection": "IP",
+      "iOSDeviceLTPK": 64,
+      "iOSDeviceLTSK": 64,
+      "iOSPairingId": 36
+     },
+     "description_placeholders": null,
+     "title": "The Lamp",
+     "type": "create_entry",
+     "unique_id": "02:00:5e:10:00:01"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    3,
+    1,
+    3,
+    5
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    null,
+    "060104070103"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "step bytearray(b'\\x04')",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data": {
+      "AccessoryIP": "192.0.2.7",
+      "AccessoryIPs": [
+       "192.0.2.7"
+      ],
+      "AccessoryLTPK": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+      "AccessoryPairingID": "02:00:5E:10:00:01",
+      "AccessoryPort": 5001,
+      "Connection": "IP",
+      "iOSDeviceLTPK": 64,
+      "iOSDeviceLTSK": 64,
+      "iOSPairingId": 36
+     },
+     "description_placeholders": null,
+     "title": "The Lamp",
+     "type": "create_entry",
+     "unique_id": "02:00:5e:10:00:01"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    3,
+    1,
+    3,
+    5
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    null,
+    "060104070104"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "max_peers_error"
+     },
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data": {
+      "AccessoryIP": "192.0.2.7",
+      "AccessoryIPs": [
+       "192.0.2.7"
+      ],
+      "AccessoryLTPK": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+      "AccessoryPairingID": "02:00:5E:10:00:01",
+      "AccessoryPort": 5001,
+      "Connection": "IP",
+      "iOSDeviceLTPK": 64,
+      "iOSDeviceLTSK": 64,
+      "iOSPairingId": 36
+     },
+     "description_placeholders": null,
+     "title": "The Lamp",
+     "type": "create_entry",
+     "unique_id": "02:00:5e:10:00:01"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    3,
+    1,
+    3,
+    5
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    null,
+    "060104070105"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "step bytearray(b'\\x04')",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data": {
+      "AccessoryIP": "192.0.2.7",
+      "AccessoryIPs": [
+       "192.0.2.7"
+      ],
+      "AccessoryLTPK": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+      "AccessoryPairingID": "02:00:5E:10:00:01",
+      "AccessoryPort": 5001,
+      "Connection": "IP",
+      "iOSDeviceLTPK": 64,
+      "iOSDeviceLTSK": 64,
+      "iOSPairingId": 36
+     },
+     "description_placeholders": null,
+     "title": "The Lamp",
+     "type": "create_entry",
+     "unique_id": "02:00:5e:10:00:01"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    3,
+    1,
+    3,
+    5
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    null,
+    "060104070106"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "step bytearray(b'\\x04')",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data": {
+      "AccessoryIP": "192.0.2.7",
+      "AccessoryIPs": [
+       "192.0.2.7"
+      ],
+      "AccessoryLTPK": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+      "AccessoryPairingID": "02:00:5E:10:00:01",
+      "AccessoryPort": 5001,
+      "Connection": "IP",
+      "iOSDeviceLTPK": 64,
+      "iOSDeviceLTSK": 64,
+      "iOSPairingId": 36
+     },
+     "description_placeholders": null,
+     "title": "The Lamp",
+     "type": "create_entry",
+     "unique_id": "02:00:5e:10:00:01"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    3,
+    1,
+    3,
+    5
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    null,
+    "060104070107"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "step bytearray(b'\\x04')",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data": {
+      "AccessoryIP": "192.0.2.7",
+      "AccessoryIPs": [
+       "192.0.2.7"
+      ],
+      "AccessoryLTPK": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+      "AccessoryPairingID": "02:00:5E:10:00:01",
+      "AccessoryPort": 5001,
+      "Connection": "IP",
+      "iOSDeviceLTPK": 64,
+      "iOSDeviceLTSK": 64,
+      "iOSPairingId": 36
+     },
+     "description_placeholders": null,
+     "title": "The Lamp",
+     "type": "create_entry",
+     "unique_id": "02:00:5e:10:00:01"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    3,
+    1,
+    3,
+    5
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    null,
+    "060104070108"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "step bytearray(b'\\x04')",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data": {
+      "AccessoryIP": "192.0.2.7",
+      "AccessoryIPs": [
+       "192.0.2.7"
+      ],
+      "AccessoryLTPK": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+      "AccessoryPairingID": "02:00:5E:10:00:01",
+      "AccessoryPort": 5001,
+      "Connection": "IP",
+      "iOSDeviceLTPK": 64,
+      "iOSDeviceLTSK": 64,
+      "iOSPairingId": 36
+     },
+     "description_placeholders": null,
+     "title": "The Lamp",
+     "type": "create_entry",
+     "unique_id": "02:00:5e:10:00:01"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    3,
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    null,
+    ""
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "M5: not an error or a proof",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    3,
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    null,
+    "06"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "pop from empty bytearray",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    3,
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    null,
+    "0601"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "Not enough data for length 1 while decoding 'bytearray(b'\\x06\\x01')'",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    3,
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    null,
+    "060104"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "M5: not an error or a proof",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    3,
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    null,
+    "060102"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "Exepected state bytearray(b'\\x04') but got bytearray(b'\\x02')",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    3,
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    null,
+    "0601040402aabb"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "authentication_error"
+     },
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    3,
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    null,
+    "070102"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "M5: not an error or a proof",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    3
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    null,
+    "gone"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "description_placeholders": {
+      "error": "Connection closed"
+     },
+     "reason": "accessory_disconnected_error",
+     "type": "abort"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    3,
+    5,
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    null,
+    null,
+    "060106070102"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "authentication_error"
+     },
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    3,
+    5,
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    null,
+    null,
+    "060106070104"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "max_peers_error"
+     },
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    3,
+    5,
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    null,
+    null,
+    "060106070107"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "step bytearray(b'\\x06')",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    3,
+    5,
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    null,
+    null,
+    ""
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "M6: Encrypted data not sent be accessory",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    3,
+    5,
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    null,
+    null,
+    "060106"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "M6: Encrypted data not sent be accessory",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    3,
+    5,
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    null,
+    null,
+    "0601060502aabb"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "step 7",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    3,
+    5
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    null,
+    null,
+    "gone"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "description_placeholders": {
+      "error": "Connection closed"
+     },
+     "reason": "accessory_disconnected_error",
+     "type": "abort"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    3,
+    1,
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    null,
+    "060102070102",
+    "060102070101"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "step bytearray(b'\\x02')",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    3,
+    1,
+    1,
+    3,
+    5
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    },
+    {},
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    null,
+    "060104070102",
+    "060102070107"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [],
+     "description_placeholders": null,
+     "errors": null,
+     "step_id": "busy_error",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data": {
+      "AccessoryIP": "192.0.2.7",
+      "AccessoryIPs": [
+       "192.0.2.7"
+      ],
+      "AccessoryLTPK": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+      "AccessoryPairingID": "02:00:5E:10:00:01",
+      "AccessoryPort": 5001,
+      "Connection": "IP",
+      "iOSDeviceLTPK": 64,
+      "iOSDeviceLTSK": 64,
+      "iOSPairingId": 36
+     },
+     "description_placeholders": null,
+     "title": "The Lamp",
+     "type": "create_entry",
+     "unique_id": "02:00:5e:10:00:01"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    3,
+    1,
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    null,
+    "060104070102",
+    "060102070103"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "step bytearray(b'\\x02')",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  },
+  {
+   "asked": [
+    1,
+    1,
+    1
+   ],
+   "inputs": [
+    {
+     "device": "Lamp"
+    },
+    {
+     "pairing_code": "031-45-154"
+    },
+    {
+     "pairing_code": "031-45-154"
+    }
+   ],
+   "replies": [
+    "060102070103",
+    "060102070103"
+   ],
+   "results": [
+    {
+     "data_schema": [
+      {
+       "name": "device",
+       "options": [
+        [
+         "Lamp",
+         "Lamp (Lightbulb)"
+        ]
+       ],
+       "required": true,
+       "type": "select"
+      }
+     ],
+     "description_placeholders": null,
+     "errors": {},
+     "step_id": "user",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "step bytearray(b'\\x02')",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "error": "step bytearray(b'\\x02')",
+      "name": "Lamp"
+     },
+     "errors": {
+      "pairing_code": "pairing_failed"
+     },
+     "step_id": "pair",
+     "type": "form"
+    },
+    {
+     "data_schema": [
+      {
+       "name": "pairing_code",
+       "required": true,
+       "strip": true,
+       "type": "string"
+      }
+     ],
+     "description_placeholders": {
+      "category": "Lightbulb",
+      "name": "Lamp"
+     },
+     "errors": {},
+     "step_id": "pair",
+     "type": "form"
+    }
+   ]
+  }
+ ],
+ "choice": {
+  "data_schema": [
+   {
+    "name": "device",
+    "options": [
+     [
+      "Lamp",
+      "Lamp (Bridge)"
+     ],
+     [
+      "Desk. Lamp (2)",
+      "Desk. Lamp (2) (Lightbulb)"
+     ],
+     [
+      "Six",
+      "Six (Ip Camera)"
+     ],
+     [
+      "Of kind 0",
+      "Of kind 0 (None)"
+     ],
+     [
+      "Of kind 1",
+      "Of kind 1 (Other)"
+     ],
+     [
+      "Of kind 2",
+      "Of kind 2 (Bridge)"
+     ],
+     [
+      "Of kind 3",
+      "Of kind 3 (Fan)"
+     ],
+     [
+      "Of kind 4",
+      "Of kind 4 (Garage)"
+     ],
+     [
+      "Of kind 5",
+      "Of kind 5 (Lightbulb)"
+     ],
+     [
+      "Of kind 6",
+      "Of kind 6 (Door Lock)"
+     ],
+     [
+      "Of kind 7",
+      "Of kind 7 (Outlet)"
+     ],
+     [
+      "Of kind 8",
+      "Of kind 8 (Switch)"
+     ],
+     [
+      "Of kind 9",
+      "Of kind 9 (Thermostat)"
+     ],
+     [
+      "Of kind 10",
+      "Of kind 10 (Sensor)"
+     ],
+     [
+      "Of kind 11",
+      "Of kind 11 (Security System)"
+     ],
+     [
+      "Of kind 12",
+      "Of kind 12 (Door)"
+     ],
+     [
+      "Of kind 13",
+      "Of kind 13 (Window)"
+     ],
+     [
+      "Of kind 14",
+      "Of kind 14 (Window Covering)"
+     ],
+     [
+      "Of kind 15",
+      "Of kind 15 (Programmable Switch)"
+     ],
+     [
+      "Of kind 16",
+      "Of kind 16 (Range Extender)"
+     ],
+     [
+      "Of kind 17",
+      "Of kind 17 (Ip Camera)"
+     ],
+     [
+      "Of kind 18",
+      "Of kind 18 (Video Door Bell)"
+     ],
+     [
+      "Of kind 19",
+      "Of kind 19 (Air Purifier)"
+     ],
+     [
+      "Of kind 20",
+      "Of kind 20 (Heater)"
+     ],
+     [
+      "Of kind 21",
+      "Of kind 21 (Air Conditioner)"
+     ],
+     [
+      "Of kind 22",
+      "Of kind 22 (Humidifier)"
+     ],
+     [
+      "Of kind 23",
+      "Of kind 23 (Dehumidifer)"
+     ],
+     [
+      "Of kind 24",
+      "Of kind 24 (Apple Tv)"
+     ],
+     [
+      "Of kind 25",
+      "Of kind 25 (Homepod)"
+     ],
+     [
+      "Of kind 26",
+      "Of kind 26 (Speaker)"
+     ],
+     [
+      "Of kind 27",
+      "Of kind 27 (Airport)"
+     ],
+     [
+      "Of kind 28",
+      "Of kind 28 (Sprinkler)"
+     ],
+     [
+      "Of kind 29",
+      "Of kind 29 (Faucet)"
+     ],
+     [
+      "Of kind 30",
+      "Of kind 30 (Shower Head)"
+     ],
+     [
+      "Of kind 31",
+      "Of kind 31 (Television)"
+     ],
+     [
+      "Of kind 32",
+      "Of kind 32 (Remote)"
+     ],
+     [
+      "Of kind 33",
+      "Of kind 33 (Router)"
+     ],
+     [
+      "Of kind 34",
+      "Of kind 34 (Bridge|Remote)"
+     ],
+     [
+      "Of kind 35",
+      "Of kind 35 (Other|Bridge|Remote)"
+     ],
+     [
+      "Of kind 36",
+      "Of kind 36 (Garage|Remote)"
+     ],
+     [
+      "Of kind 37",
+      "Of kind 37 (Other|Garage|Remote)"
+     ],
+     [
+      "Of kind 38",
+      "Of kind 38 (Bridge|Garage|Remote)"
+     ],
+     [
+      "Of kind 39",
+      "Of kind 39 (Other|Bridge|Garage|Remote)"
+     ],
+     [
+      "Of kind 40",
+      "Of kind 40 (Switch|Remote)"
+     ],
+     [
+      "Of kind 63",
+      "Of kind 63 (Other|Bridge|Garage|Switch|Range Extender|Remote)"
+     ],
+     [
+      "Of kind 64",
+      "Of kind 64 (None)"
+     ],
+     [
+      "Of kind 65",
+      "Of kind 65 (Other|64)"
+     ]
+    ],
+    "required": true,
+    "type": "select"
+   }
+  ],
+  "description_placeholders": null,
+  "errors": {},
+  "step_id": "user",
+  "type": "form"
+ },
+ "nothing": {
+  "description_placeholders": null,
+  "reason": "no_devices",
+  "type": "abort"
+ },
+ "parsed": [
+  {
+   "addresses": [
+    "192.0.2.7"
+   ],
+   "category": 5,
+   "config_num": 3,
+   "features": 0,
+   "id": "02:00:5e:10:00:01",
+   "name": "Lamp",
+   "port": 5001,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.8",
+    "2001:db8::8"
+   ],
+   "category": 5,
+   "config_num": 0,
+   "features": 1,
+   "id": "02:00:5e:10:00:02",
+   "name": "Desk. Lamp (2)",
+   "port": 5002,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.9"
+   ],
+   "category": 2,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:00:03",
+   "name": "Ours",
+   "port": 5003,
+   "status": 0
+  },
+  {
+   "addresses": [
+    "192.0.2.10"
+   ],
+   "category": 1,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:00:04",
+   "name": "Says little",
+   "port": 5004,
+   "status": 0
+  },
+  null,
+  null,
+  null,
+  {
+   "addresses": [
+    "192.0.2.13"
+   ],
+   "category": 2,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:00:07",
+   "name": "Lamp",
+   "port": 5008,
+   "status": 3
+  },
+  {
+   "addresses": [
+    "2001:db8::9"
+   ],
+   "category": 17,
+   "config_num": 0,
+   "features": 3,
+   "id": "02:00:5e:10:00:08",
+   "name": "Six",
+   "port": 5009,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 0,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:00",
+   "name": "Of kind 0",
+   "port": 6000,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 1,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:01",
+   "name": "Of kind 1",
+   "port": 6001,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 2,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:02",
+   "name": "Of kind 2",
+   "port": 6002,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 3,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:03",
+   "name": "Of kind 3",
+   "port": 6003,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 4,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:04",
+   "name": "Of kind 4",
+   "port": 6004,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 5,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:05",
+   "name": "Of kind 5",
+   "port": 6005,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 6,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:06",
+   "name": "Of kind 6",
+   "port": 6006,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 7,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:07",
+   "name": "Of kind 7",
+   "port": 6007,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 8,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:08",
+   "name": "Of kind 8",
+   "port": 6008,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 9,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:09",
+   "name": "Of kind 9",
+   "port": 6009,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 10,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:0a",
+   "name": "Of kind 10",
+   "port": 6010,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 11,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:0b",
+   "name": "Of kind 11",
+   "port": 6011,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 12,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:0c",
+   "name": "Of kind 12",
+   "port": 6012,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 13,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:0d",
+   "name": "Of kind 13",
+   "port": 6013,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 14,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:0e",
+   "name": "Of kind 14",
+   "port": 6014,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 15,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:0f",
+   "name": "Of kind 15",
+   "port": 6015,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 16,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:10",
+   "name": "Of kind 16",
+   "port": 6016,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 17,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:11",
+   "name": "Of kind 17",
+   "port": 6017,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 18,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:12",
+   "name": "Of kind 18",
+   "port": 6018,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 19,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:13",
+   "name": "Of kind 19",
+   "port": 6019,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 20,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:14",
+   "name": "Of kind 20",
+   "port": 6020,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 21,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:15",
+   "name": "Of kind 21",
+   "port": 6021,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 22,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:16",
+   "name": "Of kind 22",
+   "port": 6022,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 23,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:17",
+   "name": "Of kind 23",
+   "port": 6023,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 24,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:18",
+   "name": "Of kind 24",
+   "port": 6024,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 25,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:19",
+   "name": "Of kind 25",
+   "port": 6025,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 26,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:1a",
+   "name": "Of kind 26",
+   "port": 6026,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 27,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:1b",
+   "name": "Of kind 27",
+   "port": 6027,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 28,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:1c",
+   "name": "Of kind 28",
+   "port": 6028,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 29,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:1d",
+   "name": "Of kind 29",
+   "port": 6029,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 30,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:1e",
+   "name": "Of kind 30",
+   "port": 6030,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 31,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:1f",
+   "name": "Of kind 31",
+   "port": 6031,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 32,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:20",
+   "name": "Of kind 32",
+   "port": 6032,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 33,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:21",
+   "name": "Of kind 33",
+   "port": 6033,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 34,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:22",
+   "name": "Of kind 34",
+   "port": 6034,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 35,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:23",
+   "name": "Of kind 35",
+   "port": 6035,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 36,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:24",
+   "name": "Of kind 36",
+   "port": 6036,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 37,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:25",
+   "name": "Of kind 37",
+   "port": 6037,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 38,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:26",
+   "name": "Of kind 38",
+   "port": 6038,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 39,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:27",
+   "name": "Of kind 39",
+   "port": 6039,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 40,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:28",
+   "name": "Of kind 40",
+   "port": 6040,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 63,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:3f",
+   "name": "Of kind 63",
+   "port": 6063,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 64,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:40",
+   "name": "Of kind 64",
+   "port": 6064,
+   "status": 1
+  },
+  {
+   "addresses": [
+    "192.0.2.14"
+   ],
+   "category": 65,
+   "config_num": 0,
+   "features": 0,
+   "id": "02:00:5e:10:01:41",
+   "name": "Of kind 65",
+   "port": 6065,
+   "status": 1
+  }
+ ],
+ "services": [
+  [
+   "Lamp",
+   {
+    "c#": "3",
+    "ci": "5",
+    "ff": "0",
+    "id": "02:00:5E:10:00:01",
+    "md": "Lamp1,1",
+    "s#": "1",
+    "sf": "1"
+   },
+   [
+    "192.0.2.7"
+   ],
+   5001
+  ],
+  [
+   "Desk. Lamp (2)",
+   {
+    "CI": "5",
+    "FF": "1",
+    "ID": "02:00:5e:10:00:02",
+    "MD": "Lamp1,1",
+    "SF": "1"
+   },
+   [
+    "192.0.2.8",
+    "169.254.1.2",
+    "2001:db8::8",
+    "fe80::1"
+   ],
+   5002
+  ],
+  [
+   "Ours",
+   {
+    "ci": "2",
+    "id": "02:00:5E:10:00:03",
+    "sf": "0"
+   },
+   [
+    "192.0.2.9"
+   ],
+   5003
+  ],
+  [
+   "Says little",
+   {
+    "id": "02:00:5E:10:00:04"
+   },
+   [
+    "192.0.2.10"
+   ],
+   5004
+  ],
+  [
+   "No id",
+   {
+    "md": "Lamp1,1",
+    "sf": "1"
+   },
+   [
+    "192.0.2.11"
+   ],
+   5005
+  ],
+  [
+   "No number",
+   {
+    "id": "02:00:5E:10:00:05",
+    "sf": "one"
+   },
+   [
+    "192.0.2.12"
+   ],
+   5006
+  ],
+  [
+   "No address",
+   {
+    "id": "02:00:5E:10:00:06",
+    "sf": "1"
+   },
+   [
+    "169.254.1.3"
+   ],
+   5007
+  ],
+  [
+   "Lamp",
+   {
+    "ci": "2",
+    "id": "02:00:5E:10:00:07",
+    "sf": "3"
+   },
+   [
+    "192.0.2.13"
+   ],
+   5008
+  ],
+  [
+   "Six",
+   {
+    "ci": "17",
+    "ff": "3",
+    "id": "02:00:5E:10:00:08",
+    "sf": "1"
+   },
+   [
+    "2001:db8::9"
+   ],
+   5009
+  ],
+  [
+   "Of kind 0",
+   {
+    "ci": "0",
+    "id": "02:00:5E:10:01:00",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6000
+  ],
+  [
+   "Of kind 1",
+   {
+    "ci": "1",
+    "id": "02:00:5E:10:01:01",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6001
+  ],
+  [
+   "Of kind 2",
+   {
+    "ci": "2",
+    "id": "02:00:5E:10:01:02",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6002
+  ],
+  [
+   "Of kind 3",
+   {
+    "ci": "3",
+    "id": "02:00:5E:10:01:03",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6003
+  ],
+  [
+   "Of kind 4",
+   {
+    "ci": "4",
+    "id": "02:00:5E:10:01:04",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6004
+  ],
+  [
+   "Of kind 5",
+   {
+    "ci": "5",
+    "id": "02:00:5E:10:01:05",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6005
+  ],
+  [
+   "Of kind 6",
+   {
+    "ci": "6",
+    "id": "02:00:5E:10:01:06",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6006
+  ],
+  [
+   "Of kind 7",
+   {
+    "ci": "7",
+    "id": "02:00:5E:10:01:07",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6007
+  ],
+  [
+   "Of kind 8",
+   {
+    "ci": "8",
+    "id": "02:00:5E:10:01:08",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6008
+  ],
+  [
+   "Of kind 9",
+   {
+    "ci": "9",
+    "id": "02:00:5E:10:01:09",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6009
+  ],
+  [
+   "Of kind 10",
+   {
+    "ci": "10",
+    "id": "02:00:5E:10:01:0A",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6010
+  ],
+  [
+   "Of kind 11",
+   {
+    "ci": "11",
+    "id": "02:00:5E:10:01:0B",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6011
+  ],
+  [
+   "Of kind 12",
+   {
+    "ci": "12",
+    "id": "02:00:5E:10:01:0C",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6012
+  ],
+  [
+   "Of kind 13",
+   {
+    "ci": "13",
+    "id": "02:00:5E:10:01:0D",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6013
+  ],
+  [
+   "Of kind 14",
+   {
+    "ci": "14",
+    "id": "02:00:5E:10:01:0E",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6014
+  ],
+  [
+   "Of kind 15",
+   {
+    "ci": "15",
+    "id": "02:00:5E:10:01:0F",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6015
+  ],
+  [
+   "Of kind 16",
+   {
+    "ci": "16",
+    "id": "02:00:5E:10:01:10",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6016
+  ],
+  [
+   "Of kind 17",
+   {
+    "ci": "17",
+    "id": "02:00:5E:10:01:11",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6017
+  ],
+  [
+   "Of kind 18",
+   {
+    "ci": "18",
+    "id": "02:00:5E:10:01:12",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6018
+  ],
+  [
+   "Of kind 19",
+   {
+    "ci": "19",
+    "id": "02:00:5E:10:01:13",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6019
+  ],
+  [
+   "Of kind 20",
+   {
+    "ci": "20",
+    "id": "02:00:5E:10:01:14",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6020
+  ],
+  [
+   "Of kind 21",
+   {
+    "ci": "21",
+    "id": "02:00:5E:10:01:15",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6021
+  ],
+  [
+   "Of kind 22",
+   {
+    "ci": "22",
+    "id": "02:00:5E:10:01:16",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6022
+  ],
+  [
+   "Of kind 23",
+   {
+    "ci": "23",
+    "id": "02:00:5E:10:01:17",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6023
+  ],
+  [
+   "Of kind 24",
+   {
+    "ci": "24",
+    "id": "02:00:5E:10:01:18",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6024
+  ],
+  [
+   "Of kind 25",
+   {
+    "ci": "25",
+    "id": "02:00:5E:10:01:19",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6025
+  ],
+  [
+   "Of kind 26",
+   {
+    "ci": "26",
+    "id": "02:00:5E:10:01:1A",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6026
+  ],
+  [
+   "Of kind 27",
+   {
+    "ci": "27",
+    "id": "02:00:5E:10:01:1B",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6027
+  ],
+  [
+   "Of kind 28",
+   {
+    "ci": "28",
+    "id": "02:00:5E:10:01:1C",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6028
+  ],
+  [
+   "Of kind 29",
+   {
+    "ci": "29",
+    "id": "02:00:5E:10:01:1D",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6029
+  ],
+  [
+   "Of kind 30",
+   {
+    "ci": "30",
+    "id": "02:00:5E:10:01:1E",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6030
+  ],
+  [
+   "Of kind 31",
+   {
+    "ci": "31",
+    "id": "02:00:5E:10:01:1F",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6031
+  ],
+  [
+   "Of kind 32",
+   {
+    "ci": "32",
+    "id": "02:00:5E:10:01:20",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6032
+  ],
+  [
+   "Of kind 33",
+   {
+    "ci": "33",
+    "id": "02:00:5E:10:01:21",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6033
+  ],
+  [
+   "Of kind 34",
+   {
+    "ci": "34",
+    "id": "02:00:5E:10:01:22",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6034
+  ],
+  [
+   "Of kind 35",
+   {
+    "ci": "35",
+    "id": "02:00:5E:10:01:23",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6035
+  ],
+  [
+   "Of kind 36",
+   {
+    "ci": "36",
+    "id": "02:00:5E:10:01:24",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6036
+  ],
+  [
+   "Of kind 37",
+   {
+    "ci": "37",
+    "id": "02:00:5E:10:01:25",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6037
+  ],
+  [
+   "Of kind 38",
+   {
+    "ci": "38",
+    "id": "02:00:5E:10:01:26",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6038
+  ],
+  [
+   "Of kind 39",
+   {
+    "ci": "39",
+    "id": "02:00:5E:10:01:27",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6039
+  ],
+  [
+   "Of kind 40",
+   {
+    "ci": "40",
+    "id": "02:00:5E:10:01:28",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6040
+  ],
+  [
+   "Of kind 63",
+   {
+    "ci": "63",
+    "id": "02:00:5E:10:01:3F",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6063
+  ],
+  [
+   "Of kind 64",
+   {
+    "ci": "64",
+    "id": "02:00:5E:10:01:40",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6064
+  ],
+  [
+   "Of kind 65",
+   {
+    "ci": "65",
+    "id": "02:00:5E:10:01:41",
+    "sf": "1"
+   },
+   [
+    "192.0.2.14"
+   ],
+   6065
+  ]
+ ]
+}

@@ -30,7 +30,7 @@ using it.
 | [Google Cast](#google-cast) | `cast` | Local, found by mDNS, pushed over TLS | The UI, or import |
 | [Philips Hue](#philips-hue) | `hue` | Local, pushed by the bridge | The UI, or import |
 | [TP-Link Smart Home](#tp-link-smart-home) | `tplink` | Local, polled every 5 s | The UI, or import, with the `tplink` build feature |
-| [HomeKit Device](#homekit-device) | `homekit_controller` | Local, pushed, and polled every 60 s | Import, with the `homekit` build feature |
+| [HomeKit Device](#homekit-device) | `homekit_controller` | Local, pushed, and polled every 60 s | The UI, or import, with the `homekit` build feature |
 | [LIFX](#lifx) | `lifx` | Local, polled every 10 s | The UI, or import |
 | [SwitchBot Cloud](#switchbot-cloud) | `switchbot_cloud` | Cloud, polled every 600 s | The UI, or import |
 | [Matter](#matter) | `matter` | Local push from Matter Server | The UI, or import |
@@ -331,6 +331,18 @@ controlled on your own network. The default binary doesn't have it: build with
 `cargo build --release --locked -p ha-server --features homekit`, and keep the
 feature when you upgrade.
 
+To pair an accessory, open **Settings > Devices & services > Add integration**
+and pick **HomeKit Device**. hars lists the accessories on your network that no
+controller has paired with. Pick one and type its eight-digit code. An
+accessory that is in Apple Home has to be removed there, or reset, first. If
+you close the dialog while hars pairs, hars tries to end the pairing, so that
+the accessory can still be paired. If its last answer was lost, reset it.
+
+hars listens for accessories (mDNS) while you have an entry or the dialog
+looks for them, and follows an accessory whose address changes. mDNS stays within one
+network: with the installer's set-up for Docker Desktop on a Mac or on
+Windows, or with accessories on another VLAN, hars finds nothing.
+
 `hars import` brings Home Assistant's `homekit_controller` entries over with
 the keys they hold: nothing has to be paired again. Stop Home Assistant before
 you start hars. An accessory accepts both, but each would control it.
@@ -348,8 +360,8 @@ before you pair it with something else.
 
 Not yet in hars:
 
-- Pairing an accessory in the UI, and finding one again whose address changed.
-  Give your accessories fixed addresses in your router.
+- Offering new accessories by itself in **Discovered**. Start the dialog
+  yourself.
 - Cameras and alarms. Their imported entities stay in the registry and have no
   state.
 - Device triggers. Use the event entities of doorbells and remotes instead.

@@ -1,7 +1,7 @@
 //! The HomeKit Accessory Protocol over IP: its TLVs ([`tlv`]), the
-//! pair-verify handshake ([`verify`]), the encrypted session ([`session`]),
-//! the HTTP dialect it carries ([`http`]) and the accessory database
-//! ([`model`]).
+//! pair-setup ([`setup`]) and pair-verify ([`verify`]) handshakes, the
+//! encrypted session ([`session`]), the HTTP dialect it carries ([`http`])
+//! and the accessory database ([`model`]).
 //!
 //! What a controller sends, and what it puts up with from accessories that
 //! stray from the specification, is as in aiohomekit 3.2.20 (Apache-2.0),
@@ -13,6 +13,8 @@ pub(crate) mod client;
 pub(crate) mod http;
 pub(crate) mod model;
 pub(crate) mod session;
+pub(crate) mod setup;
+mod srp;
 pub(crate) mod tlv;
 pub(crate) mod verify;
 

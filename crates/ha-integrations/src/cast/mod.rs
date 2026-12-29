@@ -63,7 +63,7 @@ pub struct Where {
 impl Default for Where {
     fn default() -> Self {
         Self {
-            mdns: discovery::MDNS,
+            mdns: crate::mdns::MDNS,
             ports: Ports::default(),
             stand_ins: false,
             dial: connection::tls(),

@@ -12,7 +12,7 @@ use super::mdns::{self, Browser, Event};
 use super::models::{Device, Kind, Service};
 use super::status::CastType;
 use super::uuid::Uuid;
-use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
+use crate::mdns::{FIRST, PACKET, SOCKET, listen};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::UdpSocket;
@@ -25,49 +25,11 @@ const MAX_FAIL: u8 = 5;
 /// `HOST_BROWSER_BLOCKED_MODEL_PREFIXES`: these crash if they are polled.
 const POLLED_ONCE: [&str; 2] = ["HK", "JBL"];
 
-/// When devices are asked for after the start, then only as their
-/// announcements age.
-const FIRST: [Duration; 3] = [
-    Duration::ZERO,
-    Duration::from_secs(1),
-    Duration::from_secs(3),
-];
 /// A device that can't be reached has them asked for again, this often.
 const AGAIN: Duration = Duration::from_secs(60);
-/// Without a socket (no network yet), the wait to try again.
-const SOCKET: Duration = Duration::from_secs(60);
 /// More devices, models or hosts than a home has: what the network can make
 /// `hars` keep, and connect to, is bounded.
 const MOST: usize = 256;
-/// The largest mDNS packet.
-const PACKET: usize = 9000;
-
-/// Where mDNS is spoken.
-pub const MDNS: SocketAddrV4 = SocketAddrV4::new(Ipv4Addr::new(224, 0, 0, 251), 5353);
-
-/// A socket that hears what is sent to `at`: the mDNS group, shared with
-/// the machine's other mDNS programs, or a stand-in on 127.0.0.1.
-fn listen(at: SocketAddrV4) -> std::io::Result<UdpSocket> {
-    use socket2::{Domain, Protocol, Socket, Type};
-    let socket = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))?;
-    socket.set_nonblocking(true)?;
-    let from = if at.ip().is_multicast() {
-        socket.set_reuse_address(true)?;
-        #[cfg(all(unix, not(any(target_os = "solaris", target_os = "illumos"))))]
-        socket.set_reuse_port(true)?;
-        SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, at.port())
-    } else {
-        SocketAddrV4::new(Ipv4Addr::LOCALHOST, 0)
-    };
-    socket.bind(&SocketAddr::V4(from).into())?;
-    if at.ip().is_multicast() {
-        socket.join_multicast_v4(at.ip(), &Ipv4Addr::UNSPECIFIED)?;
-        // As mDNS asks (RFC 6762 section 11).
-        socket.set_multicast_ttl_v4(255)?;
-    }
-    UdpSocket::from_std(socket.into())
-}
-
 struct Known {
     device: Device,
     services: Vec<Service>,

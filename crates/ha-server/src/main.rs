@@ -487,7 +487,8 @@ fn api_config() -> anyhow::Result<ha_api::ApiConfig> {
 /// so a contributor can drive the UI against stand-ins on 127.0.0.1
 /// instead of SwitchBot's API, Hue's discovery service and a bridge, and
 /// LIFX's broadcast and bulbs (`HARS_DEV_LIFX`), and Google Cast's mDNS and
-/// devices (`HARS_DEV_CAST`), and TP-Link's discovery (`HARS_DEV_TPLINK`).
+/// devices (`HARS_DEV_CAST`), TP-Link's discovery (`HARS_DEV_TPLINK`)
+/// and HomeKit's (`HARS_DEV_HOMEKIT`).
 /// `HARS_DEV_HUE` is a base URL: discovery is asked at `<base>/discovery`
 /// and every bridge at `<base>/<scheme>/<host>/…`.
 fn endpoints() -> ha_integrations::Endpoints {
@@ -554,6 +555,16 @@ fn endpoints() -> ha_integrations::Endpoints {
         let window = std::time::Duration::from_secs(1);
         endpoints.tplink = ha_integrations::tplink::Shared::at(at, window).into();
         tracing::warn!("debug build: TP-Link devices are looked for at {at}");
+    }
+    #[cfg(all(debug_assertions, feature = "homekit"))]
+    if let Ok(port) = std::env::var("HARS_DEV_HOMEKIT") {
+        // The port on 127.0.0.1 of a stand-in for the mDNS group. HomeKit
+        // accessories aren't looked for elsewhere then, whatever the value.
+        let port = port.parse().unwrap_or(9);
+        let at = std::net::SocketAddrV4::new(std::net::Ipv4Addr::LOCALHOST, port);
+        let window = std::time::Duration::from_secs(1);
+        endpoints.homekit = ha_integrations::homekit_controller::Shared::at(at, window).into();
+        tracing::warn!("debug build: HomeKit accessories are looked for at {at}");
     }
     endpoints
 }

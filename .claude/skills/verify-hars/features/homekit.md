@@ -3,13 +3,15 @@
 Build with `--features homekit`; a default build doesn't have the
 integration. The stand-in is a HomeKit bridge on 127.0.0.1 that is already
 paired with the entry it writes. It needs HAP-python 5.0.0 in a virtual
-environment; nothing is sent to the network.
+environment. An entry has hars look for accessories on the network (mDNS):
+use a debug build with `HARS_DEV_HOMEKIT=9`, and it asks nobody.
 
 ```sh
 mkdir -p "$SEED"
 mkfifo "$SEED.in"; exec 9<>"$SEED.in"
 python .claude/skills/verify-hars/scripts/homekit-accessory.py 19950 "$SEED" < "$SEED.in" &
-$V up --seed "$SEED"        # HARS_BIN: the binary with the feature
+export HARS_DEV_HOMEKIT=9 HARS_BIN=target/debug/hars
+$V up --seed "$SEED"
 ```
 
 1. `GET /api/states`: `switch.plug` with `outlet_in_use`, `light.lamp`,
@@ -28,3 +30,20 @@ $V up --seed "$SEED"        # HARS_BIN: the binary with the feature
    `unavailable`. Start it again: it is back within a minute.
 7. Delete the entry: the stand-in is unpaired (its `accessory.state` has no
    `paired_clients`), and the entities are gone.
+
+Pairing needs a debug build, which looks for accessories at a stand-in for
+the mDNS group on 127.0.0.1 with `HARS_DEV_HOMEKIT`:
+
+```sh
+python .claude/skills/verify-hars/scripts/homekit-accessory.py 19950 "$STATE" 19951 &
+export HARS_DEV_HOMEKIT=19951 HARS_BIN=target/debug/hars   # before $V up
+```
+
+1. Add integration > HomeKit Device lists "Stand-in Bridge (Bridge)". Type
+   a wrong code: "Incorrect HomeKit code". Then 031-45-154: the entry has 7
+   devices, and its entities work.
+2. Start the stand-in again on another port with the same `$STATE`: the
+   entities work within a minute, and `AccessoryPort` in
+   `core.config_entries` is the new one.
+3. With the entry there, stop the stand-in, delete its `accessory.state` and
+   start it: it can be paired again, and the new entry replaces the old.

@@ -8,8 +8,10 @@ use super::model::{self, Id};
 use super::session::Half;
 use super::tlv::{self, Tlv};
 use super::verify::{Keys, Pairing, Verify};
+use parking_lot::Mutex;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::AsyncWriteExt;
 use tokio::net::TcpStream;
@@ -17,6 +19,7 @@ use tokio::sync::{Notify, mpsc, oneshot, watch};
 use tokio::time::Instant;
 
 const JSON: &str = "application/hap+json";
+const VERIFY: &str = "/pair-verify";
 const TLV: &str = "application/pairing+tlv8";
 /// What an accessory has to answer a request.
 const ANSWER: Duration = Duration::from_secs(30);
@@ -58,9 +61,12 @@ enum Means {
 /// What an accessory says of its characteristics.
 type Said = Vec<(Id, Map<String, Value>)>;
 
+/// Who hears the news. The connection's code is there once, whoever does.
+type Tell<'a> = &'a (dyn Fn(News) + Sync);
+
 /// Puts answers and events in order for whoever follows the news.
-struct Teller<'a, F: Fn(News)> {
-    news: &'a F,
+struct Teller<'a> {
+    news: Tell<'a>,
     /// A poll's answers so far, but for what was heard of since. They
     /// outlast a connection: the rest of the poll may come over the next.
     poll: BTreeMap<Id, Map<String, Value>>,
@@ -68,8 +74,8 @@ struct Teller<'a, F: Fn(News)> {
     left: usize,
 }
 
-impl<'a, F: Fn(News)> Teller<'a, F> {
-    fn new(news: &'a F) -> Self {
+impl<'a> Teller<'a> {
+    fn new(news: Tell<'a>) -> Self {
         Self {
             news,
             poll: BTreeMap::new(),
@@ -78,7 +84,7 @@ impl<'a, F: Fn(News)> Teller<'a, F> {
     }
 }
 
-impl<F: Fn(News)> Teller<'_, F> {
+impl Teller<'_> {
     fn tell(&mut self, said: Said) {
         if !said.is_empty() {
             for (id, _) in &said {
@@ -164,10 +170,49 @@ enum State {
     Up(Line),
 }
 
+/// Where an accessory is: its addresses and its port. It may move.
+pub(crate) struct Place {
+    now: Mutex<(Vec<String>, u16)>,
+    moved: Notify,
+    missed: Notify,
+}
+
+impl Place {
+    pub fn new(hosts: Vec<String>, port: u16) -> Self {
+        Self {
+            now: Mutex::new((hosts, port)),
+            moved: Notify::new(),
+            missed: Notify::new(),
+        }
+    }
+
+    pub fn now(&self) -> (Vec<String>, u16) {
+        self.now.lock().clone()
+    }
+
+    /// It is there now.
+    pub fn moves(&self, hosts: &[String], port: u16) {
+        let mut now = self.now.lock();
+        if (now.0.as_slice(), now.1) != (hosts, port) {
+            *now = (hosts.to_vec(), port);
+            self.moved.notify_one();
+        }
+    }
+
+    /// Until it is somewhere else than when it was last looked for.
+    pub async fn moved(&self) {
+        self.moved.notified().await;
+    }
+
+    /// Until it didn't answer there, or wasn't the one.
+    pub async fn missed(&self) {
+        self.missed.notified().await;
+    }
+}
+
 pub(crate) struct Client {
     pairing: Pairing,
-    hosts: Vec<String>,
-    port: u16,
+    at: Arc<Place>,
     state: watch::Sender<State>,
     /// Try to connect now.
     soon: Notify,
@@ -176,11 +221,10 @@ pub(crate) struct Client {
 }
 
 impl Client {
-    pub fn new(pairing: Pairing, hosts: Vec<String>, port: u16) -> Self {
+    pub fn new(pairing: Pairing, at: Arc<Place>) -> Self {
         Self {
             pairing,
-            hosts,
-            port,
+            at,
             state: watch::Sender::new(State::Down(None)),
             soon: Notify::new(),
             hang_up: Notify::new(),
@@ -192,9 +236,9 @@ impl Client {
     }
 
     /// Keeps the connection up. Without it, no request is answered.
-    pub async fn run(&self, news: impl Fn(News)) {
+    pub async fn run(&self, news: Tell<'_>) {
         let mut interval = Duration::from_millis(500);
-        let mut teller = Teller::new(&news);
+        let mut teller = Teller::new(news);
         loop {
             let why = match self.connect().await {
                 Ok((stream, host, keys)) => {
@@ -213,6 +257,7 @@ impl Client {
             tracing::debug!("HomeKit: {}: {why}", self.pairing.accessory_id);
             let refused = matches!(why, Error::Auth(_));
             self.state.send_replace(State::Down(Some(why)));
+            self.at.missed.notify_one();
             if refused {
                 // Only a request is a reason to ask it again.
                 self.soon.notified().await;
@@ -222,44 +267,20 @@ impl Client {
             tokio::select! {
                 () = tokio::time::sleep(interval) => {}
                 () = self.soon.notified() => {}
+                () = self.at.moved() => {}
             }
         }
-    }
-
-    /// The first of its addresses to answer.
-    async fn dial(&self) -> Result<(TcpStream, String), Error> {
-        let mut tries = tokio::task::JoinSet::new();
-        for (i, host) in self.hosts.iter().enumerate() {
-            let (host, port) = (host.clone(), self.port);
-            tries.spawn(async move {
-                tokio::time::sleep(STAGGER * i as u32).await;
-                let stream = TcpStream::connect((host.as_str(), port)).await?;
-                Ok::<_, Error>((stream, host))
-            });
-        }
-        let mut last = Error::Disconnected("It has no address".into());
-        let first = async {
-            while let Some(tried) = tries.join_next().await {
-                match tried {
-                    Ok(Ok(first)) => return Ok(first),
-                    Ok(Err(e)) => last = e,
-                    Err(_) => {}
-                }
-            }
-            Err(last)
-        };
-        let first = tokio::time::timeout(CONNECT, first).await;
-        first.unwrap_or_else(|_| Err(Error::Disconnected("Timeout".into())))
     }
 
     async fn connect(&self) -> Result<(TcpStream, String, Keys), Error> {
-        let (mut stream, host) = self.dial().await?;
+        let (hosts, port) = self.at.now();
+        let (mut stream, host) = dial(&hosts, port).await?;
         // Its going away without a word is noticed.
         socket2::SockRef::from(&stream).set_keepalive(true)?;
         let (verify, first) = Verify::start()?;
-        let reply = plain(&mut stream, &host, &first).await?;
+        let (_, reply) = plain(&mut stream, &host, VERIFY, &first).await?;
         let (last, keys) = verify.answer(&reply, &self.pairing)?;
-        let reply = plain(&mut stream, &host, &last).await?;
+        let (_, reply) = plain(&mut stream, &host, VERIFY, &last).await?;
         Verify::done(&reply)?;
         Ok((stream, host, keys))
     }
@@ -270,7 +291,7 @@ impl Client {
         mut stream: TcpStream,
         keys: Keys,
         mut calls: mpsc::Receiver<Call>,
-        teller: &mut Teller<'_, impl Fn(News)>,
+        teller: &mut Teller<'_>,
     ) -> Error {
         let halves = (
             Half::new(&keys.to_accessory),
@@ -349,7 +370,8 @@ impl Client {
         if let Ok(line) = tokio::time::timeout(CONNECT, line).await {
             return line;
         }
-        let at = format!("{:?}:{}", self.hosts, self.port);
+        let (hosts, port) = self.at.now();
+        let at = format!("{hosts:?}:{port}");
         Err(Error::Disconnected(match &*self.state.borrow() {
             State::Down(Some(why)) => format!("Error while connecting to device {at}: {why}"),
             _ => format!("Timeout while waiting for connection to device {at}"),
@@ -513,18 +535,50 @@ async fn send(stream: &mut TcpStream, out: &mut Half, text: &[u8]) -> Result<(),
     }
 }
 
-/// A step of the handshake: the only request sent in the clear.
-async fn plain(stream: &mut TcpStream, host: &str, body: &[u8]) -> Result<Vec<u8>, Error> {
+/// The first of an accessory's addresses to answer.
+pub(super) async fn dial(hosts: &[String], port: u16) -> Result<(TcpStream, String), Error> {
+    let mut tries = tokio::task::JoinSet::new();
+    for (i, host) in hosts.iter().enumerate() {
+        let host = host.clone();
+        tries.spawn(async move {
+            tokio::time::sleep(STAGGER * i as u32).await;
+            let stream = TcpStream::connect((host.as_str(), port)).await?;
+            Ok::<_, Error>((stream, host))
+        });
+    }
+    let mut last = Error::Disconnected("It has no address".into());
+    let first = async {
+        while let Some(tried) = tries.join_next().await {
+            match tried {
+                Ok(Ok(first)) => return Ok(first),
+                Ok(Err(e)) => last = e,
+                Err(_) => {}
+            }
+        }
+        Err(last)
+    };
+    let first = tokio::time::timeout(CONNECT, first).await;
+    first.unwrap_or_else(|_| Err(Error::Disconnected("Timeout".into())))
+}
+
+/// A step of a handshake: the only requests sent in the clear. The reply's
+/// status and body.
+pub(super) async fn plain(
+    stream: &mut TcpStream,
+    host: &str,
+    target: &str,
+    body: &[u8],
+) -> Result<(u16, Vec<u8>), Error> {
     let exchange = async {
-        let text = http::request("POST", "/pair-verify", host, Some((TLV, body)));
+        let text = http::request("POST", target, host, Some((TLV, body)));
         stream.write_all(&text).await?;
-        let mut parser = Parser::default();
+        let mut parser = Parser::plain();
         loop {
             stream.readable().await?;
             let more = read(stream, &mut parser.buffer);
             // An error's reply says which one in its body.
             if let Some(reply) = parser.next()? {
-                return Ok(reply.body);
+                return Ok((reply.status(), reply.body));
             }
             more?;
         }
@@ -537,17 +591,16 @@ async fn plain(stream: &mut TcpStream, host: &str, body: &[u8]) -> Result<Vec<u8
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::cell::RefCell;
 
     #[test]
     fn a_poll_in_parts_is_told_as_a_whole_with_nothing_older_than_an_event() {
-        let told = RefCell::new(Vec::new());
+        let told = Mutex::new(Vec::new());
         let news = |news| {
             if let News::Changes(said) = news {
                 let short = said
                     .into_iter()
                     .map(|((_, iid), said)| (iid, said["value"].clone()));
-                told.borrow_mut().push(short.collect::<Vec<_>>());
+                told.lock().push(short.collect::<Vec<_>>());
             }
         };
         let mut teller = Teller::new(&news);
@@ -555,7 +608,7 @@ mod tests {
             let one = |(iid, v): &(u64, i32)| json!({"aid": 1, "iid": iid, "value": v});
             json!({"characteristics": all.iter().map(one).collect::<Vec<_>>()})
         };
-        let part = |teller: &mut Teller<_>, first, last, all: &[(u64, i32)]| {
+        let part = |teller: &mut Teller<'_>, first, last, all: &[(u64, i32)]| {
             let answer = Message {
                 first: ["HTTP/1.1".into(), "200".into(), "OK".into()],
                 body: listed(all).to_string().into_bytes(),
@@ -566,19 +619,19 @@ mod tests {
         // One that was given up halfway leaves nothing behind.
         part(&mut teller, true, false, &[(9, 9)]);
         part(&mut teller, true, false, &[(1, 10), (2, 20)]);
-        assert!(told.borrow().is_empty());
+        assert!(told.lock().is_empty());
         teller.tell(model::changes(listed(&[(2, 21)]), &[]));
         part(&mut teller, false, true, &[(3, 30)]);
         let expected = [vec![(2, json!(21))], vec![(1, json!(10)), (3, json!(30))]];
-        assert_eq!(*told.borrow(), expected);
+        assert_eq!(*told.lock(), expected);
         // One that is in several answers is told of once.
-        told.borrow_mut().clear();
+        told.lock().clear();
         part(&mut teller, true, false, &[(1, 10), (2, 20)]);
         part(&mut teller, false, true, &[(1, 11), (3, 30)]);
         let expected = [vec![(1, json!(11)), (2, json!(20)), (3, json!(30))]];
-        assert_eq!(*told.borrow(), expected);
+        assert_eq!(*told.lock(), expected);
         // Nor does one that is too long in all leave anything.
-        told.borrow_mut().clear();
+        told.lock().clear();
         let mut long = Message {
             first: ["HTTP/1.1".into(), "200".into(), "OK".into()],
             body: listed(&[(1, 11)]).to_string().into_bytes(),
@@ -588,6 +641,6 @@ mod tests {
             let ids = vec![(1, 1)];
             teller.answer(Means::Values { ids, first, last }, &long);
         }
-        assert!(told.borrow().is_empty());
+        assert!(told.lock().is_empty());
     }
 }
