@@ -8,6 +8,9 @@ use super::Error;
 /// kilobytes.
 const MOST_HEAD: usize = 64 << 10;
 pub(crate) const MOST_BODY: usize = 4 << 20;
+/// The most of one from a device that hasn't said yet who it is: a step of a
+/// handshake is a few kilobytes, with a certificate in it.
+const MOST_PLAIN: usize = 16 << 10;
 
 /// A request or a response.
 #[derive(Debug, Default, PartialEq)]
@@ -38,11 +41,23 @@ enum Body {
 }
 
 /// Takes messages out of what a connection brings.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(crate) struct Parser {
     pub buffer: Vec<u8>,
+    /// The longest body it takes.
+    most: usize,
     /// The message whose head has come.
     message: Option<(Message, Body)>,
+}
+
+impl Default for Parser {
+    fn default() -> Self {
+        Self {
+            buffer: Vec::new(),
+            most: MOST_BODY,
+            message: None,
+        }
+    }
 }
 
 fn bad(what: &str) -> Error {
@@ -53,7 +68,7 @@ fn line_end(bytes: &[u8]) -> Option<usize> {
     bytes.windows(2).position(|w| w == b"\r\n")
 }
 
-fn head(text: &str) -> Result<(Message, Body), Error> {
+fn head(text: &str, most: usize) -> Result<(Message, Body), Error> {
     let mut lines = text.split("\r\n");
     let mut first = lines.next().unwrap_or_default().splitn(3, ' ');
     let mut part = || first.next().map(str::to_owned);
@@ -68,7 +83,7 @@ fn head(text: &str) -> Result<(Message, Body), Error> {
             body = Body::Chunked;
         } else if name.eq_ignore_ascii_case("content-length") && !matches!(body, Body::Chunked) {
             let length = value.parse().map_err(|_| bad("Content-Length"))?;
-            if length > MOST_BODY {
+            if length > most {
                 return Err(bad("too long"));
             }
             body = Body::Length(length);
@@ -82,6 +97,14 @@ fn head(text: &str) -> Result<(Message, Body), Error> {
 }
 
 impl Parser {
+    /// For the messages of a handshake.
+    pub fn plain() -> Self {
+        Self {
+            most: MOST_PLAIN,
+            ..Self::default()
+        }
+    }
+
     /// The next message, if all of it has come.
     pub fn next(&mut self) -> Result<Option<Message>, Error> {
         let (message, body) = match &mut self.message {
@@ -94,7 +117,7 @@ impl Parser {
                     };
                 };
                 let text = std::str::from_utf8(&self.buffer[..end]).map_err(|_| bad("head"))?;
-                let message = head(text)?;
+                let message = head(text, self.most)?;
                 self.buffer.drain(..end + 4);
                 none.insert(message)
             }
@@ -123,7 +146,7 @@ impl Parser {
                     let size = size.and_then(|s| s.split(';').next());
                     let size = size.and_then(|s| usize::from_str_radix(s.trim(), 16).ok());
                     let size = size.ok_or_else(|| bad("chunk"))?;
-                    if message.body.len().saturating_add(size) > MOST_BODY {
+                    if message.body.len().saturating_add(size) > self.most {
                         break false;
                     }
                     let Some(chunk) = rest.get(end + 2..end + 2 + size + 2) else {
@@ -187,6 +210,22 @@ mod tests {
             }
         }
         all
+    }
+
+    #[test]
+    fn a_stranger_s_message_is_short() {
+        let length = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", 20 << 10);
+        let chunk = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n2000\r\n";
+        let part = format!("{}\r\n", "x".repeat(0x2000));
+        let chunks = format!("{chunk}{part}2000\r\n{part}1\r\n");
+        for text in [length, chunks] {
+            let mut parser = Parser::plain();
+            parser.buffer.extend(text.as_bytes());
+            assert!(parser.next().is_err());
+            let mut parser = Parser::default();
+            parser.buffer.extend(text.as_bytes());
+            assert_eq!(parser.next().unwrap(), None);
+        }
     }
 
     #[test]

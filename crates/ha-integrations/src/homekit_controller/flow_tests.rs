@@ -373,7 +373,13 @@ async fn flows_go_as_home_assistant_s_do() {
     for (services, expected) in [(ours.collect(), &v["nothing"]), (services, &v["choice"])] {
         let network = Network::new(services).await;
         let home = Home::new(&network, Vec::new());
-        let result = home.start_until(|r| told(r) == *expected).await;
+        // Until all are heard, then it has to be right.
+        let n = |v: &Value| {
+            let options = v.pointer("/data_schema/0/options");
+            options.and_then(Value::as_array).map_or(0, Vec::len)
+        };
+        let all = |r: &FlowResult| n(&told(r)) >= n(expected);
+        let result = home.start_until(all).await;
         assert_eq!(told(&result), *expected);
     }
     let cases = v["cases"].as_array().unwrap().iter();
@@ -569,7 +575,7 @@ fn an_old_address_is_asked_for_again() {
     browser.doubt();
     assert!(browser.next().unwrap() <= now);
     let query = browser.tick(now).0.unwrap();
-    for kind in [1, 28] {
+    for kind in [1, 16, 28, 33] {
         assert!(query.windows(5).any(|w| w == [0, 0, kind, 0, 1]));
     }
     // Once.
@@ -580,6 +586,19 @@ fn an_old_address_is_asked_for_again() {
         panic!("{events:?}");
     };
     assert_eq!(json!(service.addresses), json!(["192.0.2.2"]));
+
+    // It started again on another port, and only its type's answer comes.
+    let mut only = announce(&json!(["Lamp", {}, [], 80]), 4500);
+    only[7] = 1;
+    assert_eq!(browser.receive(&only, now), []);
+    browser.doubt();
+    assert!(browser.tick(now).0.is_some());
+    let moved = announce(&json!(["Lamp", {"id": ID}, ["192.0.2.2"], 81]), 4500);
+    let events = browser.receive(&moved, now);
+    assert!(
+        matches!(&events[..], [Event::Found(s)] if s.port == 81),
+        "{events:?}"
+    );
 }
 
 /// Only a subtype's name is one, not an instance's that ends as it does.

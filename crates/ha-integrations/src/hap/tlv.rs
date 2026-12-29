@@ -11,6 +11,9 @@ pub const STATE: u8 = 6;
 pub const ERROR: u8 = 7;
 pub const SIGNATURE: u8 = 10;
 
+/// More items than any message has.
+const MOST_ITEMS: usize = 64;
+
 /// `kTLVError_Authentication`.
 pub const ERROR_AUTHENTICATION: u8 = 2;
 /// `RemovePairing`.
@@ -32,7 +35,7 @@ pub(crate) fn encode(items: &[(u8, &[u8])]) -> Vec<u8> {
 pub(crate) struct Tlv(Vec<(u8, Vec<u8>)>);
 
 impl Tlv {
-    /// `None` if it ends in the middle of an item. An item of a type that
+    /// `None` if it ends in the middle of an item, or has too many. An item of a type that
     /// isn't `expected` ends the message: some accessories send trailing
     /// rubbish. With none expected, all are taken.
     pub fn decode(mut bytes: &[u8], expected: &[u8]) -> Option<Self> {
@@ -46,6 +49,9 @@ impl Tlv {
             match items.last_mut() {
                 Some((last, whole)) if last == kind => whole.extend(value),
                 _ => items.push((*kind, value.to_vec())),
+            }
+            if items.len() > MOST_ITEMS {
+                return None;
             }
             bytes = &rest[value.len()..];
         }
@@ -72,6 +78,13 @@ mod tests {
         assert_eq!(back.get(PUBLIC_KEY), Some(&key[..]));
         assert_eq!(back.get(ERROR), Some(&[2][..]));
         assert_eq!(back.get(SIGNATURE), None);
+    }
+
+    #[test]
+    fn a_message_in_shreds_is_refused() {
+        let shreds = |n: usize| [STATE, 0, ERROR, 0].repeat(n);
+        assert!(Tlv::decode(&shreds(32), &[]).is_some());
+        assert_eq!(Tlv::decode(&shreds(33), &[]), None);
     }
 
     #[test]

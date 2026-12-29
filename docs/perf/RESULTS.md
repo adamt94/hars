@@ -1496,7 +1496,7 @@ first service call), and 0.00 s of CPU in 60 s.
 
 With pairing and the mDNS listener that an entry has
 (2026-12-29, on `37e2adcb`), the same x86-64 build is 15,228,328 bytes with
-the default features and 15,721,576 with `homekit` (+493,248): 7,064 bytes
+the default features and 15,721,448 with `homekit` (+493,120): 7,192 bytes
 under the limit. The same macOS measurement, with debug assertions so that the
 listener asks a loopback port instead of the network: 10.8 MiB without an
 entry, 13.0 MiB with it, and 0.00 s of CPU in 60 s. On a real network each

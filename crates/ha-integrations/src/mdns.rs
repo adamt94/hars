@@ -216,7 +216,7 @@ pub(crate) struct Instance {
     /// Questions sent for what is missing, and when to send another.
     pub(crate) asked: u8,
     ask_at: Option<Instant>,
-    /// Its address may be an old one: ask for it, once.
+    /// What it said may be old: ask for all of it, once.
     doubted: bool,
     /// What was said of it last.
     told: Option<Service>,
@@ -493,8 +493,8 @@ impl Browser {
         events
     }
 
-    /// The next [`Browser::tick`], due now, asks for every address again:
-    /// one may have changed without a word.
+    /// The next [`Browser::tick`], due now, asks for all there is to know of
+    /// every instance: it may have changed without a word.
     #[cfg(feature = "homekit")]
     pub fn doubt(&mut self) {
         for instance in &mut self.instances {
@@ -515,17 +515,22 @@ impl Browser {
         for instance in &mut self.instances {
             // The others stay due, and are asked for in the next packet.
             let due = instance.ask_at.is_some_and(|at| at <= now);
-            if (due || instance.doubted) && missing.len() + 2 <= QUESTIONS {
+            let doubted = instance.doubted;
+            let questions = if doubted { 4 } else { 2 };
+            if (due || doubted) && missing.len() + questions <= QUESTIONS {
                 instance.doubted = false;
                 if due {
                     instance.asked += 1;
                     instance.ask_at = (instance.asked < TRIES)
                         .then(|| now + Duration::from_secs(1 << instance.asked));
                 }
-                if !instance.complete() {
+                if doubted || !instance.complete() {
                     missing.push((instance.name.clone(), SRV));
                     missing.push((instance.name.clone(), TXT));
-                } else if let Some((target, _)) = &instance.target {
+                }
+                if instance.complete()
+                    && let Some((target, _)) = &instance.target
+                {
                     missing.push((target.clone(), A));
                     if self.v6 {
                         missing.push((target.clone(), AAAA));

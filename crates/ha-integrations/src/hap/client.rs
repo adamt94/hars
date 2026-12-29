@@ -572,7 +572,7 @@ pub(super) async fn plain(
     let exchange = async {
         let text = http::request("POST", target, host, Some((TLV, body)));
         stream.write_all(&text).await?;
-        let mut parser = Parser::default();
+        let mut parser = Parser::plain();
         loop {
             stream.readable().await?;
             let more = read(stream, &mut parser.buffer);
