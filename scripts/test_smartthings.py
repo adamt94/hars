@@ -10,7 +10,7 @@ import sys
 import tempfile
 from types import SimpleNamespace as NS
 import unittest
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "plugins/smartthings"))
@@ -1333,16 +1333,22 @@ class SmartThingsPluginTests(unittest.IsolatedAsyncioTestCase):
 
         self.backend.refresh_oauth_token = AsyncMock(side_effect=rotate)
         self.host.time_fn = lambda: 6000
-        request = asyncio.create_task(plugin.respond(self.host, {
-            "id": 42, "method": "entity.call", "params": {
-                "entry_id": "entry-1", "service": "turn_on",
-                "unique_id": "switch:dev-plug_main_switch_switch_switch", "data": {},
-            },
-        }))
-        await consumed.wait()
-        unload = asyncio.create_task(self.host.handle("entry.unload", {"entry_id": "entry-1"}))
-        await asyncio.sleep(0)
-        self.assertTrue(request.cancelling())
+        deadline = asyncio.timeout(None)
+        with patch.object(plugin.asyncio, "timeout", return_value=deadline):
+            request = asyncio.create_task(plugin.respond(self.host, {
+                "id": 42, "method": "entity.call", "params": {
+                    "entry_id": "entry-1", "service": "turn_on",
+                    "unique_id": "switch:dev-plug_main_switch_switch_switch", "data": {},
+                },
+            }))
+            await consumed.wait()
+            unload = asyncio.create_task(self.host.handle("entry.unload", {"entry_id": "entry-1"}))
+            await asyncio.sleep(0)
+            self.assertTrue(request.cancelling())
+            # The RPC deadline can expire while unload is draining rotation.
+            deadline.reschedule(asyncio.get_running_loop().time())
+            await asyncio.sleep(0)
+            self.assertEqual(request.cancelling(), 2)
         release.set()
         await asyncio.gather(request, unload)
         self.assertIn({"id": 42, "error": {

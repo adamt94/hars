@@ -3053,7 +3053,13 @@ class AccountRuntime:
         try:
             return await asyncio.shield(rotation)
         except asyncio.CancelledError:
-            await rotation
+            # Unload and the RPC deadline can both cancel the same caller.
+            while not rotation.done():
+                try:
+                    await asyncio.shield(rotation)
+                except asyncio.CancelledError:
+                    continue
+            rotation.result()
             raise
 
     async def _rotate_token(self) -> str:
