@@ -31,6 +31,8 @@ pub(crate) struct Behaviour {
     pub hold: bool,
     /// Says this right after the next answer, in one go with it.
     pub then: Option<Value>,
+    /// Ends the connection after the next answer.
+    pub leave: bool,
     /// Answers `PUT`s with this head and body.
     pub put: Option<(&'static str, &'static str)>,
     /// What it says of these instead of a value.
@@ -241,6 +243,9 @@ impl Accessory {
                         // In pieces that end anywhere.
                         for part in answer.chunks(1500) {
                             stream.write_all(part).await.ok()?;
+                        }
+                        if std::mem::take(&mut self.0.behaviour.lock().leave) {
+                            return None;
                         }
                     }
                 }

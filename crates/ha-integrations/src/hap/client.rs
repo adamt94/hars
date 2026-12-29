@@ -9,6 +9,7 @@ use super::session::Half;
 use super::tlv::{self, Tlv};
 use super::verify::{Keys, Pairing, Verify};
 use serde_json::{Map, Value, json};
+use std::collections::HashSet;
 use std::time::Duration;
 use tokio::io::AsyncWriteExt;
 use tokio::net::TcpStream;
@@ -60,15 +61,30 @@ type Said = Vec<(Id, Map<String, Value>)>;
 /// Puts answers and events in order for whoever follows the news.
 struct Teller<'a, F: Fn(News)> {
     news: &'a F,
-    /// A poll's answers so far, but for what was heard of since.
+    /// A poll's answers so far, but for what was heard of since. They
+    /// outlast a connection: the rest of the poll may come over the next.
     poll: Said,
+    /// How long they may still get, together.
+    left: usize,
+}
+
+impl<'a, F: Fn(News)> Teller<'a, F> {
+    fn new(news: &'a F) -> Self {
+        Self {
+            news,
+            poll: Vec::new(),
+            left: 0,
+        }
+    }
 }
 
 impl<F: Fn(News)> Teller<'_, F> {
     fn tell(&mut self, said: Said) {
         if !said.is_empty() {
-            self.poll
-                .retain(|(id, _)| !said.iter().any(|(of, _)| of == id));
+            if !self.poll.is_empty() {
+                let fresh: HashSet<Id> = said.iter().map(|(id, _)| *id).collect();
+                self.poll.retain(|(id, _)| !fresh.contains(id));
+            }
             (self.news)(News::Changes(said));
         }
     }
@@ -79,7 +95,14 @@ impl<F: Fn(News)> Teller<'_, F> {
             Means::Values { ids, first, last } => {
                 if first {
                     self.poll.clear();
+                    self.left = http::MOST_BODY;
                 }
+                let Ok(left) = Client::fits(self.left, answer) else {
+                    // Nor does any of the rest count.
+                    (self.poll, self.left) = (Vec::new(), 0);
+                    return;
+                };
+                self.left = left;
                 let fine = !(400..500).contains(&answer.status());
                 if let Ok(data) = serde_json::from_slice(&answer.body)
                     && fine
@@ -172,6 +195,7 @@ impl Client {
     /// Keeps the connection up. Without it, no request is answered.
     pub async fn run(&self, news: impl Fn(News)) {
         let mut interval = Duration::from_millis(500);
+        let mut teller = Teller::new(&news);
         loop {
             let why = match self.connect().await {
                 Ok((stream, host, keys)) => {
@@ -180,7 +204,7 @@ impl Client {
                     let line = Line { calls, host };
                     self.state.send_replace(State::Up(line));
                     news(News::Connected);
-                    let why = self.serve(stream, keys, waiting, &news).await;
+                    let why = self.serve(stream, keys, waiting, &mut teller).await;
                     self.state.send_replace(State::Down(None));
                     tracing::debug!("HomeKit: {} is gone: {why}", self.pairing.accessory_id);
                     continue;
@@ -247,7 +271,7 @@ impl Client {
         mut stream: TcpStream,
         keys: Keys,
         mut calls: mpsc::Receiver<Call>,
-        news: &impl Fn(News),
+        teller: &mut Teller<'_, impl Fn(News)>,
     ) -> Error {
         let halves = (
             Half::new(&keys.to_accessory),
@@ -257,10 +281,6 @@ impl Client {
             return Error::Disconnected("No session".into());
         };
         let (mut sealed, mut parser) = (Vec::new(), Parser::default());
-        let mut teller = Teller {
-            news,
-            poll: Vec::new(),
-        };
         let mut asked: Option<(oneshot::Sender<Message>, Means, Instant)> = None;
         loop {
             let late = asked.as_ref().map(|(.., at)| *at);
@@ -531,10 +551,7 @@ mod tests {
                 told.borrow_mut().push(short.collect::<Vec<_>>());
             }
         };
-        let mut teller = Teller {
-            news: &news,
-            poll: Vec::new(),
-        };
+        let mut teller = Teller::new(&news);
         let listed = |all: &[(u64, i32)]| {
             let one = |(iid, v): &(u64, i32)| json!({"aid": 1, "iid": iid, "value": v});
             json!({"characteristics": all.iter().map(one).collect::<Vec<_>>()})
@@ -555,5 +572,17 @@ mod tests {
         part(&mut teller, false, true, &[(3, 30)]);
         let expected = [vec![(2, json!(21))], vec![(1, json!(10)), (3, json!(30))]];
         assert_eq!(*told.borrow(), expected);
+        // Nor does one that is too long in all leave anything.
+        told.borrow_mut().clear();
+        let mut long = Message {
+            first: ["HTTP/1.1".into(), "200".into(), "OK".into()],
+            body: listed(&[(1, 11)]).to_string().into_bytes(),
+        };
+        long.body.resize(http::MOST_BODY / 2 + 1, b' ');
+        for (first, last) in [(true, false), (false, true)] {
+            let ids = vec![(1, 1)];
+            teller.answer(Means::Values { ids, first, last }, &long);
+        }
+        assert!(told.borrow().is_empty());
     }
 }

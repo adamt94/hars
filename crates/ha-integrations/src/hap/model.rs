@@ -92,6 +92,19 @@ fn truth(v: &Value) -> bool {
     }
 }
 
+/// The longest text there can be, in bytes: the specification's.
+const LONGEST: usize = 256;
+
+/// A value as it is kept, by each entity of it: a text no longer than one
+/// can be, and none of data's structures, which no entity is about.
+fn kept(value: &Value) -> Value {
+    match value {
+        Value::String(text) => text[..text.floor_char_boundary(LONGEST)].into(),
+        Value::Array(_) | Value::Object(_) => Value::Null,
+        value => value.clone(),
+    }
+}
+
 /// Python's `==`.
 fn same(a: &Value, b: &Value) -> bool {
     let number = |v: &Value| match v {
@@ -172,7 +185,7 @@ impl Characteristic {
             events: has("ev"),
         };
         match data.get("value") {
-            Some(value) if !value.is_null() => _ = this.set(value.clone()),
+            Some(value) if !value.is_null() => _ = this.set(value),
             _ if this.readable => this.value = this.first(),
             _ => {}
         }
@@ -202,11 +215,11 @@ impl Characteristic {
     }
 
     /// Whether it changed.
-    fn set(&mut self, value: Value) -> bool {
+    fn set(&mut self, value: &Value) -> bool {
         let value = match self.format {
             // Some say 1 and 0.
-            Format::Bool => truth(&value).into(),
-            _ => value,
+            Format::Bool => truth(value).into(),
+            _ => kept(value),
         };
         let changed = !same(&self.value, &value);
         self.value = value;
@@ -216,7 +229,7 @@ impl Characteristic {
     /// What a reply or an event says of it (`process_changes`): whether
     /// that is news.
     pub fn change(&mut self, said: &Map<String, Value>) -> bool {
-        let changed = said.get("value").is_some_and(|v| self.set(v.clone()));
+        let changed = said.get("value").is_some_and(|v| self.set(v));
         let code = said.get("status").and_then(Value::as_i64);
         let was = std::mem::replace(&mut self.status, status(code.unwrap_or(0)));
         changed || was != self.status
@@ -360,13 +373,15 @@ pub(crate) fn parse(body: &[u8]) -> Option<Vec<Accessory>> {
 
 /// `format_characteristic_list`: what a reply or an event says, by
 /// characteristic. A reply with a status for all of it says that of every
-/// one that was `asked` for.
+/// one that was `asked` for. Of one that is said twice, the last counts.
 pub(crate) fn changes(data: Value, asked: &[Id]) -> Vec<(Id, Map<String, Value>)> {
     let mut out: Vec<(Id, Map<String, Value>)> = Vec::new();
+    let mut at: HashMap<Id, usize> = HashMap::new();
     let status = data.get("status").and_then(Value::as_i64);
     if let Some(status) = status.filter(|s| *s != 0) {
         let said = Map::from_iter([("status".to_owned(), status.into())]);
         out.extend(asked.iter().map(|id| (*id, said.clone())));
+        at.extend(asked.iter().enumerate().map(|(i, id)| (*id, i)));
     }
     let Value::Object(mut data) = data else {
         return out;
@@ -381,9 +396,9 @@ pub(crate) fn changes(data: Value, asked: &[Id]) -> Vec<(Id, Map<String, Value>)
             continue;
         };
         let id = (aid, iid);
-        match status.and_then(|_| out.iter_mut().find(|(of, _)| *of == id)) {
-            Some((_, whole)) => *whole = said,
-            None => out.push((id, said)),
+        match *at.entry(id).or_insert(out.len()) {
+            i if i < out.len() => out[i].1 = said,
+            _ => out.push((id, said)),
         }
     }
     out
@@ -429,6 +444,31 @@ mod tests {
             got.sort_by_key(|g| (g[0].as_u64(), g[1].as_u64()));
             assert_eq!(json!(got), case["said"], "{case}");
         }
+    }
+
+    #[test]
+    fn a_value_is_kept_no_longer_than_one_can_be() {
+        let data = json!({"iid": 1, "type": "23", "perms": ["pr"], "format": "string"});
+        let mut c = Characteristic::parse(&data, &Known::new()).unwrap();
+        let mut set = |value: Value| {
+            c.change(&Map::from_iter([("value".to_owned(), value)]));
+            c.value.clone()
+        };
+        assert_eq!(set(json!("x".repeat(256))), json!("x".repeat(256)));
+        let long = format!("{}é{}", "x".repeat(255), "y".repeat(1 << 20));
+        assert_eq!(set(json!(long)), json!("x".repeat(255)));
+        assert_eq!(set(json!([1, 2])), Value::Null);
+    }
+
+    #[test]
+    fn what_is_said_twice_counts_once() {
+        let one = |iid: u64, value: u64| json!({"aid": 1, "iid": iid, "value": value});
+        let said = json!({"characteristics": [one(9, 1), one(10, 2), one(9, 3)]});
+        let got: Vec<_> = changes(said, &[])
+            .into_iter()
+            .map(|((_, iid), said)| (iid, said["value"].as_u64().unwrap()))
+            .collect();
+        assert_eq!(got, [(9, 3), (10, 2)]);
     }
 
     #[test]

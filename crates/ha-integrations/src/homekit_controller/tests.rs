@@ -778,7 +778,7 @@ fn accessories_no_real_one_is_like_are_refused() {
     };
     assert_eq!(plan::plans(PAIRING, &identify(100)).unwrap().len(), 100);
     assert!(plan::plans(PAIRING, &identify(4096)).is_none());
-    // Its name is in each of its entities'.
+    // Its name is in each of its entities', and no longer than can be.
     let named = |name: String| {
         let info = json!({"iid": 1, "type": "3E", "characteristics": [
             {"iid": 2, "type": "23", "perms": ["pr"], "format": "string", "value": name},
@@ -795,7 +795,30 @@ fn accessories_no_real_one_is_like_are_refused() {
     };
     let fine = named("n".repeat(64));
     assert_eq!(plan::plans(PAIRING, &fine).unwrap().len(), 1995);
-    assert!(plan::plans(PAIRING, &named("n".repeat(1 << 20))).is_none());
+    let long = plan::plans(PAIRING, &named("n".repeat(1 << 20))).unwrap();
+    assert!(long.iter().all(|p| p.name.len() == 256));
+}
+
+#[tokio::test]
+async fn a_poll_goes_on_over_the_next_connection() {
+    // More than it is asked for at once.
+    let mut all = bridge();
+    for aid in 8..40 {
+        let mut other = all[1].clone();
+        other["aid"] = json!(aid);
+        all.as_array_mut().unwrap().push(other);
+    }
+    let accessory = Accessory::start(PAIRING, &all).await;
+    accessory.behave(|b| b.no_events = true);
+    let bench = Bench::loaded(&accessory).await;
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    accessory.take();
+    accessory.set(ON, json!(true));
+    accessory.behave(|b| b.leave = true);
+    pass(70).await;
+    until("polled", || bench.shown(PLUG) == "on").await;
+    assert_eq!(accessory.take().len(), 2);
+    assert_eq!(accessory.connections(), 2);
 }
 
 #[tokio::test]

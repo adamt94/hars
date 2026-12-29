@@ -340,17 +340,12 @@ fn loads(platform: &str, all: &[Accessory]) -> bool {
 
 /// The most a pairing's entities may take, in characteristics: each has
 /// its own of those it is about. It is several times what the largest
-/// bridges need, and some 50 MB.
+/// bridges need, and some 80 MB if each is as long a text as can be.
 const MOST_PARTS: usize = 200_000;
 
-/// What a text or another value takes, in characteristics.
+/// What a value takes, in characteristics: a text is short.
 fn weight(v: &Value) -> usize {
-    let bytes = match v {
-        Value::String(text) => text.len(),
-        Value::Array(_) | Value::Object(_) => v.to_string().len() * 8,
-        _ => 0,
-    };
-    bytes / 128
+    v.as_str().map_or(0, |text| text.len() / 128)
 }
 
 /// What an entity of all of a service, and of those linked to it, takes.
