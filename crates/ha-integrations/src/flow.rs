@@ -90,6 +90,8 @@ pub const HANDLERS: &[&Handler] = &[
     &crate::cast::config_flow::HANDLER,
     &crate::esphome::config_flow::HANDLER,
     #[cfg(feature = "homekit")]
+    &crate::homekit::config_flow::HANDLER,
+    #[cfg(feature = "homekit")]
     &crate::homekit_controller::HANDLER,
     &crate::hue::config_flow::HANDLER,
     &crate::lifx::config_flow::HANDLER,
@@ -124,6 +126,12 @@ const OF_ENTRY: &[(&str, &[&str], OfEntry)] = &[
         crate::esphome::DOMAIN,
         &[SOURCE_REAUTH, SOURCE_RECONFIGURE, SOURCE_OPTIONS],
         crate::esphome::config_flow::of_entry,
+    ),
+    #[cfg(feature = "homekit")]
+    (
+        crate::homekit::DOMAIN,
+        &[SOURCE_OPTIONS],
+        crate::homekit::config_flow::options,
     ),
     (crate::tuya::DOMAIN, &[SOURCE_REAUTH], |_, entry| {
         crate::tuya::config_flow::reauth(entry)
@@ -189,6 +197,10 @@ pub trait Flow: Send {
     }
 }
 
+/// Another entry of the flow's integration: its source, title and data.
+#[cfg(feature = "homekit")]
+pub(crate) type Also = (&'static str, String, Map<String, Value>);
+
 /// What a step sees of the rest of `hars`.
 pub struct Cx<'a> {
     pub(crate) components: &'a Components,
@@ -202,6 +214,10 @@ pub struct Cx<'a> {
     /// it.
     #[cfg(feature = "homekit")]
     pub(crate) pairing: &'a mut Option<crate::homekit_controller::Unclaimed>,
+    /// Entries that come with the flow's own: flows of their own in HA,
+    /// which end at once.
+    #[cfg(feature = "homekit")]
+    pub(crate) also: &'a mut Vec<Also>,
     domain: &'a str,
     unique_id: &'a mut Option<String>,
     /// An entry to reload once the step has answered
@@ -362,6 +378,8 @@ pub enum DefaultVal {
     /// `default=None`: the field takes `None`, which its check then sees
     /// (voluptuous checks a default like a value sent).
     Null,
+    #[cfg(feature = "homekit")]
+    List(Vec<String>),
 }
 
 impl DefaultVal {
@@ -371,6 +389,8 @@ impl DefaultVal {
             Self::Int(n) => json!(n),
             Self::Bool(b) => json!(b),
             Self::Null => Value::Null,
+            #[cfg(feature = "homekit")]
+            Self::List(all) => json!(all),
         }
     }
 }
@@ -404,6 +424,9 @@ pub enum Kind {
     IntRange { min: i64, max: i64 },
     /// `vol.In({value: label, ...})`: one of the values, shown by label.
     Select(Vec<(String, String)>),
+    /// `cv.multi_select({value: label, …})`: a list of the values.
+    #[cfg(feature = "homekit")]
+    Several(&'static [(&'static str, &'static str)]),
     /// One of HA's selectors (`helpers/selector.py`).
     Selector(Selector),
 }
@@ -438,6 +461,12 @@ pub enum Selector {
     /// `SelectSelector(options=[], custom_value=True, multiple=True)`: any
     /// texts, as a list.
     Texts,
+    /// `EntitySelector(include_entities=…, multiple=…)`.
+    #[cfg(feature = "homekit")]
+    Entities {
+        include: Vec<String>,
+        multiple: bool,
+    },
 }
 
 // `Eq` for `Field`: the numbers are a form's constants, never NaN.
@@ -496,6 +525,9 @@ impl Selector {
             Self::Boolean => json!({"boolean": {}}),
             Self::Texts => json!({"select": {
                 "options": [], "custom_value": true, "multiple": true, "sort": false}}),
+            #[cfg(feature = "homekit")]
+            Self::Entities { include, multiple } => json!({"entity": {
+                "include_entities": include, "multiple": multiple, "reorder": false}}),
         };
         field.insert("selector".into(), config);
     }
@@ -518,6 +550,20 @@ impl Selector {
                 Value::Array(_) => Err("expected str".into()),
                 _ => Err("Value should be a list".into()),
             },
+            #[cfg(feature = "homekit")]
+            Self::Entities { include, multiple } => {
+                if !multiple {
+                    return entity(include, value);
+                }
+                match value {
+                    // Which are wrong is said by [`Field::wrong_items`].
+                    Value::Array(all) => {
+                        let all = all.iter().map(|one| entity(include, one));
+                        all.collect::<Result<_, _>>().map(Value::Array)
+                    }
+                    _ => Err("Value should be a list".into()),
+                }
+            }
             Self::Select { options, .. } => {
                 let Some(v) = value.as_str() else {
                     return Err("expected str".into());
@@ -547,6 +593,26 @@ impl Selector {
             }
         }
     }
+}
+
+/// `cv.entity_id_or_uuid`, and `vol.In` of those there are.
+#[cfg(feature = "homekit")]
+fn entity(include: &[String], value: &Value) -> Result<Value, String> {
+    let said = ha_core::py::str_json(value);
+    let id = said.to_lowercase();
+    let is_uuid = said.len() == 32 && !said.contains(|c| !matches!(c, '0'..='9' | 'a'..='f'));
+    if is_uuid {
+        return Ok(value.clone());
+    }
+    if !value.is_array() && !value.is_object() && ha_core::valid_entity_id(&id) {
+        if include.is_empty() || include.contains(&id) {
+            return Ok(id.into());
+        }
+        return Err(one_of(include.iter().map(String::as_str)));
+    }
+    Err(format!(
+        "Entity {said} is neither a valid entity ID nor a valid UUID"
+    ))
 }
 
 /// Python's `bool(value)` (`vol.Coerce(bool)`), which never fails.
@@ -605,6 +671,15 @@ impl Field {
             kind,
             default: None,
             suggested: None,
+        }
+    }
+
+    /// `vol.Required(name, default=default): kind`.
+    #[cfg(feature = "homekit")]
+    pub fn required_with(name: &'static str, kind: Kind, default: DefaultVal) -> Self {
+        Self {
+            default: Some(default),
+            ..Self::required(name, kind)
         }
     }
 
@@ -674,6 +749,15 @@ impl Field {
                 json!({"type": "select", "options": options, "name": self.name,
                        "required": self.required})
             }
+            #[cfg(feature = "homekit")]
+            Kind::Several(options) => {
+                let options: Map<String, Value> = options
+                    .iter()
+                    .map(|(v, l)| ((*v).to_owned(), json!(l)))
+                    .collect();
+                json!({"type": "multi_select", "options": options, "name": self.name,
+                       "required": self.required})
+            }
             Kind::Selector(selector) => {
                 let mut field = Map::new();
                 selector.json(&mut field);
@@ -694,6 +778,14 @@ impl Field {
         field
     }
 
+    fn checks_default(&self) -> bool {
+        #[cfg(feature = "homekit")]
+        if matches!(self.kind, Kind::Several(_)) {
+            return true;
+        }
+        matches!(self.kind, Kind::Selector(_))
+    }
+
     /// The field's check of a value: what the step gets (a selector's
     /// conversion), or its error message.
     fn check(&self, value: &Value) -> Result<Value, String> {
@@ -705,6 +797,27 @@ impl Field {
                 None => Err("expected str".into()),
             },
             _ => self.check_plain(value).map(|()| value.clone()),
+        }
+    }
+
+    /// The errors that aren't the field's but of what is in it, which HA
+    /// lists under `base` with their path.
+    fn wrong_items(&self, value: &Value) -> Vec<Value> {
+        match (&self.kind, value) {
+            #[cfg(feature = "homekit")]
+            (
+                Kind::Selector(Selector::Entities {
+                    include,
+                    multiple: true,
+                }),
+                Value::Array(all),
+            ) => {
+                let all = all.iter().enumerate();
+                let wrong = all.filter_map(|(i, one)| Some((i, entity(include, one).err()?)));
+                let said = |(i, why)| json!(format!("{why} @ data['{}'][{i}]", self.name));
+                wrong.map(said).collect()
+            }
+            _ => Vec::new(),
         }
     }
 
@@ -742,6 +855,18 @@ impl Field {
                 }
                 Err(one_of(options.iter().map(|(v, _)| v.as_str())))
             }
+            #[cfg(feature = "homekit")]
+            Kind::Several(options) => {
+                let all = value.as_array().ok_or("Not a list")?;
+                let known = |v: &&Value| options.iter().any(|(option, _)| **v == *option);
+                match all.iter().find(|v| !known(v)) {
+                    None => Ok(()),
+                    Some(v) => Err(format!(
+                        "{} is not a valid option",
+                        ha_core::py::str_json(v)
+                    )),
+                }
+            }
         }
     }
 }
@@ -760,6 +885,7 @@ fn validate(
 ) -> Result<Map<String, Value>, Map<String, Value>> {
     let mut errors = Map::new();
     let mut base = Vec::new();
+    let mut wrong = Vec::new();
     let mut values = Map::new();
     for (key, value) in input {
         match schema.iter().find(|f| f.name.as_ref() == key) {
@@ -767,22 +893,27 @@ fn validate(
                 Ok(value) => {
                     values.insert(key, value);
                 }
-                Err(message) => {
-                    errors.insert(key, json!(message));
-                }
+                Err(message) => match field.wrong_items(&value) {
+                    items if items.is_empty() => _ = errors.insert(key, json!(message)),
+                    items => {
+                        wrong.push(field.name.as_ref());
+                        base.extend(items);
+                    }
+                },
             },
             None => base.push(json!(format!("extra keys not allowed @ data['{key}']"))),
         }
     }
     for field in schema {
-        if values.contains_key(field.name.as_ref()) || errors.contains_key(field.name.as_ref()) {
+        let name = field.name.as_ref();
+        if values.contains_key(name) || errors.contains_key(name) || wrong.contains(&name) {
             continue;
         }
         if let Some(default) = &field.default {
             // A selector's default is checked like a value sent, as
             // voluptuous does. The plain kinds' are taken as they are (a
             // plugin's select may default to a value it doesn't list).
-            if !matches!(field.kind, Kind::Selector(_)) {
+            if !field.checks_default() {
                 values.insert(field.name.as_ref().into(), default.to_value());
                 continue;
             }
@@ -1414,6 +1545,12 @@ impl Manager {
             .await
     }
 
+    /// A HomeKit bridge's setup code as a picture, for the query of its URL.
+    #[cfg(feature = "homekit")]
+    pub fn homekit_code(&self, query: &str) -> Option<String> {
+        self.endpoints.homekit.code(query)
+    }
+
     /// Whether a flow in progress is an options flow, which HA has a manager
     /// of its own for: neither finds the other's.
     pub fn is_options(&self, flow_id: &str) -> Option<bool> {
@@ -1484,7 +1621,7 @@ impl Manager {
         #[cfg(feature = "tplink")]
         let mut pending_secret = None;
         #[cfg(feature = "homekit")]
-        let mut pairing = None;
+        let (mut pairing, mut also) = (None, Vec::new());
         let mut reload = None;
         let step = {
             let mut cx = Cx {
@@ -1499,6 +1636,8 @@ impl Manager {
                 pending_secret: &mut pending_secret,
                 #[cfg(feature = "homekit")]
                 pairing: &mut pairing,
+                #[cfg(feature = "homekit")]
+                also: &mut also,
             };
             // A flow deleted while its step runs: the step ends there, as
             // its reply would be `UnknownFlow` anyway. (HA lets the step run
@@ -1534,6 +1673,8 @@ impl Manager {
             }),
             _ => None,
         };
+        #[cfg(feature = "homekit")]
+        let mut others = Vec::new();
         let (title, entry, replaced, stops) = {
             let mut flows = self.flows.lock();
             let Some(i) = find(&flows) else {
@@ -1658,6 +1799,17 @@ impl Manager {
                     p.domain == domain && p.unique_id.as_ref() == Some(unique_id)
                 });
             }
+            // Home Assistant's are there before the flow's own is.
+            #[cfg(feature = "homekit")]
+            for (source, title, data) in also {
+                let mut entry = self
+                    .entries
+                    .new_entry(domain.as_ref(), source, &title, None, data);
+                entry.insert("version".into(), json!(version));
+                entry.insert("minor_version".into(), json!(minor_version));
+                self.entries.add_tracked(entry.clone());
+                others.push(entry);
+            }
             let mut entry = self.entries.new_entry(
                 domain.as_ref(),
                 SOURCE_USER,
@@ -1713,6 +1865,11 @@ impl Manager {
                     // Its rows stay for the new entry to take over.
                     let _one = switchbot_cloud::SETUP.lock();
                     this.unload_entities(&old.entry_id, true);
+                }
+                #[cfg(feature = "homekit")]
+                for other in &others {
+                    // The reply is only about the flow's own.
+                    this.setup_entry(other, tokio::sync::oneshot::channel().0);
                 }
                 let started = this.setup_entry(&entry, attempted);
                 drop(adding);

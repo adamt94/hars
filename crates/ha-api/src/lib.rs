@@ -10,6 +10,8 @@ mod cors;
 mod cv;
 mod frontend;
 mod frontend_data;
+#[cfg(feature = "homekit")]
+mod homekit;
 mod i18n;
 mod image;
 mod labs;
@@ -264,6 +266,8 @@ pub fn router(hass: Hass, auth: Auth, config: &ApiConfig) -> Router {
         auth::require_auth,
     ));
     // The WebSocket authenticates inside the protocol, not over HTTP.
+    #[cfg(feature = "homekit")]
+    let api = api.merge(homekit::routes(shared.clone()));
     let mut router = api
         .merge(image::routes(auth.clone(), config.entities.clone()))
         .merge(auth::routes(auth.clone()))

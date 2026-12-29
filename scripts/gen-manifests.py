@@ -34,7 +34,7 @@ DOMAINS = set(
 )
 
 # What hars has a config flow for, or will next (docs/ROADMAP.md).
-FLOW_DOMAINS = {"cast", "esphome", "homekit_controller", "hue", "lifx", "matter", "mqtt", "shelly", "switchbot_cloud", "tplink", "tuya", "zwave_js"}
+FLOW_DOMAINS = {"cast", "esphome", "homekit", "homekit_controller", "hue", "lifx", "matter", "mqtt", "shelly", "switchbot_cloud", "tplink", "tuya", "zwave_js"}
 
 # Only in builds with the feature that runs them.
 GATED = {"homekit": "homekit", "homekit_controller": "homekit"}

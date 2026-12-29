@@ -8,21 +8,26 @@
 //! with a file for each of the larger ones, [`about`] what it says of
 //! itself, and [`server`] talks to the controllers.
 //!
-//! Not yet: adding one from Settings or changing its options; the QR code;
-//! cameras (they are left out, with their numbers kept); buttons of devices;
-//! its actions.
+//! [`config_flow`] adds one in Settings, and [`qr`] draws its setup code.
+//!
+//! Not yet: cameras (they are left out, with their numbers kept); buttons of
+//! devices; its actions.
 
 mod about;
 mod alarm;
 mod bridge;
 mod climate;
+pub(crate) mod config_flow;
 mod cover;
 mod fan;
+#[cfg(test)]
+mod flow_tests;
 mod humidifier;
 mod ids;
 mod kinds;
 mod light;
 mod media;
+mod qr;
 mod server;
 #[cfg(test)]
 mod tests;
@@ -30,9 +35,10 @@ mod tests;
 use crate::components::Components;
 use crate::config_entries::{ConfigEntries, EntryState, Status};
 use crate::hap::announce::{self, Said};
-use crate::homekit_controller::Shared;
+use crate::homekit_controller::{QrCode, Shared};
 use base64::Engine;
 use bridge::Bridge;
+pub(crate) use config_flow::is_free;
 use ha_core::{Hass, SetupGuard};
 use ha_registry::{DeviceInfo, Registries, format_mac};
 use serde_json::{Map, Value, json};
@@ -154,7 +160,8 @@ fn addresses(data: &Value, key: &str) -> Result<Vec<SocketAddr>, String> {
     all.collect()
 }
 
-fn listen(at: SocketAddr) -> std::io::Result<TcpListener> {
+/// The port is its own, but nobody can connect yet.
+fn take(at: SocketAddr) -> std::io::Result<socket2::Socket> {
     use socket2::{Domain, Socket, Type};
     let socket = Socket::new(Domain::for_address(at), Type::STREAM, None)?;
     if at.is_ipv6() {
@@ -165,6 +172,11 @@ fn listen(at: SocketAddr) -> std::io::Result<TcpListener> {
     socket.set_reuse_address(true)?;
     socket.set_nonblocking(true)?;
     socket.bind(&at.into())?;
+    Ok(socket)
+}
+
+fn listen(at: SocketAddr) -> std::io::Result<TcpListener> {
+    let socket = take(at)?;
     socket.listen(128)?;
     TcpListener::from_std(socket.into())
 }
@@ -223,6 +235,7 @@ fn said(bridge: &Bridge, host: &str, addresses: &[IpAddr], port: u16) -> Said {
 struct Code<'a> {
     hass: &'a Hass,
     entry_id: &'a str,
+    shared: &'a Shared,
     shown: bool,
 }
 
@@ -231,7 +244,7 @@ impl Code<'_> {
     fn show(&mut self, bridge: &Bridge) {
         let code = {
             let host = bridge.host.lock();
-            (!host.paired()).then(|| host.code.clone())
+            (!host.paired()).then(|| (host.code.clone(), host.setup_id.clone()))
         };
         if code.is_some() == self.shown {
             return;
@@ -240,11 +253,35 @@ impl Code<'_> {
         let all = self.hass.notifications();
         let Some(code) = code else {
             all.dismiss(self.entry_id);
+            self.shared.hide_code(self.entry_id);
             return;
         };
-        let name = about::friendly(&bridge.wanted.title, &bridge.face().1);
-        let message =
-            format!("To set up {name} in the Home App, enter the following code:\n### {code}\n");
+        let (code, setup_id) = code;
+        let (category, name) = bridge.face();
+        let name = about::friendly(&bridge.wanted.title, &name);
+        let svg = qr::uri(category, &code, &setup_id).and_then(|uri| qr::svg(&uri));
+        let (scan, image) = match svg {
+            Some(svg) => {
+                let secret = format!(
+                    "{:032x}{:032x}",
+                    rand::random::<u128>(),
+                    rand::random::<u128>()
+                );
+                let id = self.entry_id;
+                let image = format!("![image](/api/homekit/pairingqr?{id}-{secret})");
+                self.shared.show_code(QrCode {
+                    entry_id: id.to_owned(),
+                    secret,
+                    svg,
+                });
+                ("scan the QR code or ", image)
+            }
+            // Its setup id isn't one that can be said in one.
+            None => ("", String::new()),
+        };
+        let message = format!(
+            "To set up {name} in the Home App, {scan}enter the following code:\n### {code}\n{image}"
+        );
         let id = Some(self.entry_id.into());
         // Its id is a text, which any can be.
         let _ = all.create(self.hass, &message, Some("HomeKit Pairing"), id);
@@ -255,6 +292,7 @@ impl Drop for Code<'_> {
     fn drop(&mut self) {
         if self.shown {
             self.hass.notifications().dismiss(self.entry_id);
+            self.shared.hide_code(self.entry_id);
         }
     }
 }
@@ -382,6 +420,7 @@ async fn run(
     let mut code = Code {
         hass,
         entry_id: &entry_id,
+        shared,
         shown: false,
     };
     code.show(&bridge);

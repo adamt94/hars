@@ -52,7 +52,7 @@ fn domain_of(entry: &str) -> Option<String> {
     (entry == "hue-entry").then(|| "hue".to_owned())
 }
 
-fn set(hass: &Hass, row: &Value) {
+pub(super) fn set(hass: &Hass, row: &Value) {
     let attributes: Map<String, Value> = row[2].as_object().unwrap().clone();
     let id = EntityId::parse(row[0].as_str().unwrap()).unwrap();
     hass.set_state(id, row[1].as_str().unwrap(), attributes);
@@ -75,10 +75,10 @@ fn plain(value: &Value) -> Value {
 }
 
 /// A config directory that goes with the test.
-struct Dir(std::path::PathBuf);
+pub(super) struct Dir(pub std::path::PathBuf);
 
 impl Dir {
-    fn new() -> Self {
+    pub fn new() -> Self {
         let name = format!("hars-homekit-{:x}", rand::random::<u64>());
         let dir = std::env::temp_dir().join(name);
         std::fs::create_dir_all(dir.join(".storage")).unwrap();
