@@ -22,7 +22,7 @@ jobs:
       - run: cargo clippy --all-targets --locked
       - run: cargo check --locked -p ha-server --no-default-features
       - run: cargo test --workspace --locked
-      - run: cargo test --locked -p ha-integrations --features homekit,tplink -- tplink homekit hap::
+      - run: 'cargo test --locked -p ha-integrations --features homekit,tplink -- tplink homekit hap::'
       - run: cargo test --locked -p ha-server --features homekit,tplink --test import -- tplink homekit
       - run: python3 -m unittest discover -s scripts
 
