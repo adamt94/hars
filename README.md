@@ -30,6 +30,7 @@ to choose a message based on a sensor reading. Use `if`, `then` and optional
 - Trigger automations directly from MQTT topics and filter messages by text or JSON fields.
 - Pair and control [Android TV Remote](plugins/androidtv_remote/README.md) devices with the optional local Python plugin.
 - Pair [Apple TV](plugins/apple_tv/README.md) and control playback, apps and navigation with the optional local Python plugin.
+- Pair [Samsung TVs](plugins/samsungtv/README.md) for local media controls, remote keys and Wake-on-LAN.
 - Pair [LG webOS TVs](plugins/webostv/README.md) for local media controls, live state updates and optional Wake-on-LAN.
 - Control [Sonos speakers](plugins/sonos/README.md), groups, favorites and queues with the optional local Python plugin.
 - Display still images from plugins on dashboards, including maps and snapshots.

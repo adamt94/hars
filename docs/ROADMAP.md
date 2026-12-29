@@ -1029,6 +1029,9 @@ integration items below for users.
 - Apple TV ([#103](https://github.com/adamt94/hars/issues/103)) supports
   PIN setup, v1 imports, local push, media player and remote controls via
   the [optional plugin](../plugins/apple_tv/README.md).
+- Samsung TV ([#104](https://github.com/adamt94/hars/issues/104)) supports
+  manual pairing, v2 WebSocket imports, remote keys, media player controls
+  and Wake-on-LAN via the [Samsung TV plugin](../plugins/samsungtv/README.md).
 - LG webOS TV ([#104](https://github.com/adamt94/hars/issues/104)) supports
   pairing, v1 imports, WebSocket updates, media player controls and optional
   network wake via the [webOS plugin](../plugins/webostv/README.md).
