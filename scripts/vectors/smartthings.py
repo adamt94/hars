@@ -10,6 +10,7 @@ import json
 import sys
 from types import SimpleNamespace as NS
 
+from homeassistant.util.unit_conversion import VolumeConverter
 from homeassistant.components.smartthings import FullDevice, process_status
 from homeassistant.components.smartthings.binary_sensor import (
     CAPABILITY_TO_SENSORS as BINARY_DESCRIPTIONS,
@@ -1007,6 +1008,11 @@ def main() -> None:
             "sound_mode_select_uid": sound_mode_sel.unique_id,
             "sound_mode_select_current": sound_mode_sel.current_option,
             "sound_mode_select_options": sound_mode_sel.options,
+        },
+        # HA tests/components/smartthings/fixtures/device_status/copper_water_meter_v03.json
+        "water_litres": {
+            key: format(VolumeConverter.convert(gal, "gal", "L"), ".15g")
+            for key, gal in (("energyUsageDay", 49.75), ("energyUsageMonth", 1276.75))
         },
         "catalog_coverage": catalog_coverage,
     }

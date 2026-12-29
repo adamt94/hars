@@ -1303,6 +1303,55 @@ class SmartThingsPluginTests(unittest.IsolatedAsyncioTestCase):
             ("dev-cool-only", "thermostatMode", "setThermostatMode", "main", "cool"),
         )
 
+    def test_water_meter_volume(self) -> None:
+        cap = "mirrorhappy40050.copperWaterMeter"
+        readings = {"energyUsageDay": 49.75, "energyUsageMonth": 1276.75}
+        status = {"main": {cap: {k: st(v, "gal") for k, v in readings.items()}}}
+        meter = dev("meter", "Meter", "WaterMeter", status)
+        for system, unit in (("C", "L"), ("F", "gal")):
+            _, entities = plugin.build_device_entities(meter, status, True, home_temp_unit=system)
+            actual = {
+                up["unique_id"].split("_")[-1]: (state["state"], up["unit_of_measurement"])
+                for up, state, _ in entities if up.get("device_class") == "water"
+            }
+            expected = VECTORS["water_litres"] if system == "C" else readings
+            self.assertEqual(actual, {k: (str(v), unit) for k, v in expected.items()})
+
+    async def test_unload_during_rotation_replies_and_preserves_token(self) -> None:
+        self.host.time_fn = lambda: 1000
+        creds = dict(client_id="cid", client_secret="secret", token={
+            "access_token": "old", "refresh_token": "single-use",
+            "expires_at": 5000, "installed_app_id": "app-1",
+        })
+        await self.start_entry(**creds)
+        consumed, release = asyncio.Event(), asyncio.Event()
+
+        async def rotate(cid, secret, token):
+            consumed.set()
+            await release.wait()
+            return {"access_token": "new", "refresh_token": "next", "expires_in": 3600}
+
+        self.backend.refresh_oauth_token = AsyncMock(side_effect=rotate)
+        self.host.time_fn = lambda: 6000
+        request = asyncio.create_task(plugin.respond(self.host, {
+            "id": 42, "method": "entity.call", "params": {
+                "entry_id": "entry-1", "service": "turn_on",
+                "unique_id": "switch:dev-plug_main_switch_switch_switch", "data": {},
+            },
+        }))
+        await consumed.wait()
+        unload = asyncio.create_task(self.host.handle("entry.unload", {"entry_id": "entry-1"}))
+        await asyncio.sleep(0)
+        self.assertTrue(request.cancelling())
+        release.set()
+        await asyncio.gather(request, unload)
+        self.assertIn({"id": 42, "error": {
+            "code": -32000, "message": "SmartThings request failed",
+        }}, self.out)
+        await self.start_entry(**creds)
+        self.backend.refresh_oauth_token.assert_awaited_once_with("cid", "secret", "single-use")
+        self.assertEqual(self.host.entries["entry-1"].refresh_token, "next")
+
     async def test_concurrent_single_use_refresh_and_unload_cancels_inflight_calls(
         self,
     ) -> None:

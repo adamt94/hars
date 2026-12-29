@@ -2787,6 +2787,11 @@ def build_device_entities(
                 ):
                     val = f"{convert_temp(float(val), resolved_unit, home_tu):.15g}"
                 resolved_unit = home_tsym
+            elif spec.device_class == "water" and resolved_unit == "gal" and home_tu == "C":
+                # HA VolumeConverter uses US gallons (231 cubic inches).
+                if isinstance(val, (int, float)):
+                    val = f"{val * 3.785411784:.15g}"
+                resolved_unit = "L"
             s_label = spec.label
             if spec.label_fn is not None:
                 s_label = spec.label_fn(comp)
@@ -3042,6 +3047,16 @@ class AccountRuntime:
         return bool(self.refresh_token and self.client_id and self.client_secret)
 
     async def _do_refresh_locked(self) -> str:
+        # A single-use token may already be consumed when unload cancels
+        # the caller. Keep the lock until the bounded exchange is persisted.
+        rotation = asyncio.create_task(self._rotate_token())
+        try:
+            return await asyncio.shield(rotation)
+        except asyncio.CancelledError:
+            await rotation
+            raise
+
+    async def _rotate_token(self) -> str:
         if not (self.refresh_token and self.client_id and self.client_secret):
             raise SmartThingsAuthError("Missing OAuth2 refresh credentials")
         refreshed = await self.plugin.backend.refresh_oauth_token(
@@ -4162,6 +4177,17 @@ class LiveBackend:
         client.add_device_lifecycle_event_listener(Lifecycle.DELETE, on_delete)
 
 
+async def respond(plugin: Plugin, msg: dict[str, Any]) -> None:
+    try:
+        async with asyncio.timeout(28):
+            result = await plugin.handle(msg["method"], msg.get("params", {}))
+        reply: dict[str, Any] = {"result": result}
+    except (asyncio.CancelledError, Exception):  # noqa: BLE001 - never leak tokens or raw cloud errors
+        reply = {"error": {"code": -32000, "message": "SmartThings request failed"}}
+    if "id" in msg:
+        plugin.emit(id=msg["id"], **reply)
+
+
 async def serve(plugin: Plugin) -> None:
     reader = asyncio.StreamReader(limit=256 * 1024)
     await asyncio.get_running_loop().connect_read_pipe(
@@ -4169,25 +4195,15 @@ async def serve(plugin: Plugin) -> None:
     )
     tasks: set[asyncio.Task[Any]] = set()
 
-    async def respond(msg: dict[str, Any]) -> None:
-        try:
-            async with asyncio.timeout(28):
-                result = await plugin.handle(msg["method"], msg.get("params", {}))
-            reply: dict[str, Any] = {"result": result}
-        except Exception:  # noqa: BLE001 - never leak tokens or raw cloud errors
-            reply = {"error": {"code": -32000, "message": "SmartThings request failed"}}
-        if "id" in msg:
-            send(id=msg["id"], **reply)
-
     try:
         while line := await reader.readline():
             msg = json.loads(line)
             if "method" not in msg:
                 continue
             if msg["method"] == "shutdown":
-                await respond(msg)
+                await respond(plugin, msg)
                 break
-            task = asyncio.create_task(respond(msg))
+            task = asyncio.create_task(respond(plugin, msg))
             tasks.add(task)
             task.add_done_callback(tasks.discard)
     finally:

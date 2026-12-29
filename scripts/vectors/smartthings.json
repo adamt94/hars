@@ -432,5 +432,9 @@
       "1200"
     ],
     "spin_uid": "dev-washer_main_custom.washerSpinLevel_washerSpinLevel_washerSpinLevel"
+  },
+  "water_litres": {
+    "energyUsageDay": "188.324236254",
+    "energyUsageMonth": "4833.024495222"
   }
 }
