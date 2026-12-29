@@ -115,7 +115,7 @@ async def play_media(d, data):
         override_dlna_features="*",
     )
     if d.can_stop:
-        await d.async_stop()
+        await d.stop_before_replace()
     await d.async_set_transport_uri(url, title, metadata)
     if not extra.get("autoplay", True):
         return
@@ -189,7 +189,16 @@ class Player:
         while not self.closed:
             try:
                 url = self.data["url"]
-                dev = await self.plugin.backend.describe(url)
+                try:
+                    dev = await self.plugin.backend.describe(url)
+                except ValueError:
+                    self.publish()
+                    self.notify(
+                        "entry.status",
+                        state="setup_error",
+                        reason="Enter a private IPv4 device description URL.",
+                    )
+                    return
                 if not dev or dev.udn != self.uid:
                     self.publish()
                     self.notify(
@@ -286,7 +295,10 @@ class Plugin:
             dev = await self.backend.describe(url)
             if not dev or not dev.udn:
                 return form("not_dmr")
-            if any(entry.uid == dev.udn for entry in self.entries.values()):
+            if any(
+                entry.uid == dev.udn and entry.data["url"] == url
+                for entry in self.entries.values()
+            ):
                 return {"type": "abort", "reason": "already_configured"}
             return {
                 "type": "create_entry",
@@ -332,8 +344,7 @@ class Plugin:
         return {}
 
     async def close(self):
-        for player in list(self.entries.values()):
-            await player.close()
+        await asyncio.gather(*(player.close() for player in self.entries.values()))
 
 
 async def main():

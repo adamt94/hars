@@ -1579,3 +1579,12 @@ the quiet interval.
 The host passed both runs. The separate Python child still refreshes the
 profile every ten seconds and used 23,336 KiB RSS in the second run.
 This excludes the actual UPnP library, event listener and network traffic.
+
+After adding host support for preserving imported device links and repairing
+description URLs, we rebuilt the default release on the Samsung merge
+(`327ee74c`) with the DLNA changes. The same mock setup passed the gate.
+The binary measured 13,988,592 bytes and the mock child used 23,368 KiB RSS.
+
+| build and config | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
+|---|---|---|---|---|---|---|---|---|
+| default, DLNA with import repairs | 13.34 MiB | 18 ms | 13.2 MiB | 11.6 MiB | 0.000 % | 0.00 | 5 | 30s warm-up, 60s quiet |

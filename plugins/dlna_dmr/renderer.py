@@ -2,6 +2,7 @@
 
 import asyncio
 import ipaddress
+import secrets
 from contextlib import asynccontextmanager
 
 import aiohttp
@@ -10,7 +11,11 @@ from async_upnp_client.client import UpnpRequester
 from async_upnp_client.client_factory import UpnpFactory
 from async_upnp_client.const import HttpRequest, HttpResponse
 from async_upnp_client.event_handler import UpnpEventHandler
-from async_upnp_client.exceptions import UpnpConnectionError, UpnpResponseError
+from async_upnp_client.exceptions import (
+    UpnpConnectionError,
+    UpnpError,
+    UpnpResponseError,
+)
 from async_upnp_client.profiles.dlna import DmrDevice
 from async_upnp_client.profiles.profile import find_device_of_type
 from async_upnp_client.utils import async_get_local_ip
@@ -45,29 +50,46 @@ class Requester(UpnpRequester):
         try:
             if renderer_host(request.url) != self.host:
                 raise ValueError
-            async with (
-                asyncio.timeout(6),
-                self.session.request(
-                    request.method,
-                    request.url,
-                    headers=request.headers,
-                    data=request.body,
-                    allow_redirects=False,
-                    ssl=False,
-                ) as response,
-            ):
-                body = bytearray()
-                async for part in response.content.iter_chunked(16384):
-                    body.extend(part)
-                    if len(body) > 1024 * 1024:
-                        raise ValueError
-                return HttpResponse(
-                    response.status,
-                    response.headers,
-                    body.decode(response.charset or "utf-8", errors="replace"),
-                )
+            for attempt in range(3):
+                try:
+                    return await self.request_once(request)
+                except aiohttp.ClientConnectionError:
+                    if attempt == 2:
+                        raise
         except (ValueError, LookupError, OSError, aiohttp.ClientError) as exc:
             raise UpnpConnectionError("Renderer request failed") from exc
+
+    async def request_once(self, request):
+        async with (
+            asyncio.timeout(6),
+            self.session.request(
+                request.method,
+                request.url,
+                headers=request.headers,
+                data=request.body,
+                allow_redirects=False,
+                ssl=False,
+            ) as response,
+        ):
+            body = bytearray()
+            async for part in response.content.iter_chunked(16384):
+                body.extend(part)
+                if len(body) > 1024 * 1024:
+                    raise ValueError
+            return HttpResponse(
+                response.status,
+                response.headers,
+                body.decode(response.charset or "utf-8", errors="replace"),
+            )
+
+
+class Renderer(DmrDevice):
+    async def stop_before_replace(self):
+        # HA tolerates Stop faults such as 701 when already idle.
+        try:
+            await self.async_stop()
+        except UpnpError:
+            pass
 
 
 class Events(UpnpEventHandler):
@@ -88,46 +110,73 @@ class Events(UpnpEventHandler):
 
 
 class Listener:
-    def __init__(self, requester):
-        self.host = requester.host
-        self.events = Events(self, requester)
+    def __init__(self):
+        self.routes = {}
+        app = web.Application(client_max_size=256 * 1024)
+        app.router.add_route("NOTIFY", "/{path:.*}", self.notify)
+        self.runner = web.AppRunner(app, access_log=None, shutdown_timeout=2)
+
+    async def start(self, local, port):
+        await self.runner.setup()
+        try:
+            await web.TCPSite(self.runner, local, port).start()
+            self.port = self.runner.addresses[0][1]
+        except BaseException:
+            await self.runner.cleanup()
+            raise
 
     async def notify(self, req):
-        if req.remote != self.host:
+        events = self.routes.get((req.remote, req.path))
+        if not events:
             raise web.HTTPForbidden
         async with asyncio.timeout(5):
             body = await req.text()
-        # The library buffers early NOTIFYs before SUBSCRIBE returns.
         sid = req.headers.get("SID")
-        if not self.events.service_for_sid(sid) and len(self.events._backlog) >= 8:
+        if not events.service_for_sid(sid) and len(events._backlog) >= 8:
             raise web.HTTPPreconditionFailed
-        status = await self.events.handle_notify(
-            HttpRequest("NOTIFY", self.callback_url, req.headers, body)
+        status = await events.handle_notify(
+            HttpRequest("NOTIFY", events.callback_url, req.headers, body)
         )
         return web.Response(status=status)
 
-    @asynccontextmanager
-    async def listen(self, url, options):
-        _, local = await async_get_local_ip(url)
-        app = web.Application(client_max_size=256 * 1024)
-        app.router.add_route("NOTIFY", "/{path:.*}", self.notify)
-        runner = web.AppRunner(app, access_log=None, shutdown_timeout=2)
-        await runner.setup()
-        try:
-            site = web.TCPSite(runner, local, options.get("listen_port") or 0)
-            await site.start()
-            port = runner.addresses[0][1]
-            self.callback_url = (
-                options.get("callback_url_override") or f"http://{local}:{port}/notify"
-            )
-            yield self.events
-        finally:
-            await runner.cleanup()
+
+class Callback:
+    def __init__(self, url):
+        self.callback_url = url
 
 
 class Backend:
     def __init__(self, session):
         self.session = session
+        self.listeners = {}
+        self.lock = asyncio.Lock()
+
+    @asynccontextmanager
+    async def listen(self, requester, url, options):
+        _, local = await async_get_local_ip(url)
+        port = options.get("listen_port") or 0
+        key = (local, port)
+        override = options.get("callback_url_override")
+        path = URL(override).path if override else "/notify/" + secrets.token_hex(12)
+        route = (requester.host, path)
+        async with self.lock:
+            listener = self.listeners.get(key)
+            if not listener:
+                listener = Listener()
+                await listener.start(local, port)
+                self.listeners[key] = listener
+            if route in listener.routes:
+                raise ValueError("Duplicate callback for this renderer")
+            callback = Callback(override or f"http://{local}:{listener.port}{path}")
+            events = listener.routes[route] = Events(callback, requester)
+        try:
+            yield events
+        finally:
+            async with self.lock:
+                del listener.routes[route]
+                if not listener.routes:
+                    del self.listeners[key]
+                    await listener.runner.cleanup()
 
     async def describe(self, url):
         requester = Requester(self.session, renderer_host(url))
@@ -141,9 +190,8 @@ class Backend:
 
     @asynccontextmanager
     async def connect(self, device, url, options):
-        listener = Listener(device.requester)
-        async with listener.listen(url, options) as handler:
-            dmr = DmrDevice(device, handler)
+        async with self.listen(device.requester, url, options) as handler:
+            dmr = Renderer(device, handler)
             try:
                 try:
                     await dmr.async_subscribe_services(auto_resubscribe=True)

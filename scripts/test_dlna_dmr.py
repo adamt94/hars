@@ -44,6 +44,7 @@ def device():
     )
     for method in (
         *plugin.COMMANDS.values(),
+        "stop_before_replace",
         "async_update",
         "async_mute_volume",
         "async_set_volume_level",
@@ -197,3 +198,15 @@ class Tests(unittest.IsolatedAsyncioTestCase):
             media_content_id="http://media.example.invalid/new.mp3",
         )
         self.d.async_play.assert_awaited_once()
+
+    async def test_repair_changed_url(self):
+        await self.start()
+        url = "http://192.168.1.42:1401/updated.xml"
+        result = await self.plugin.flow({"input": {"url": url}, "flow_id": "repair"})
+        self.assertEqual(result["unique_id"], DATA["device_id"])
+        self.assertEqual(result["data"]["url"], url)
+
+    async def test_invalid_import(self):
+        self.b.describe = AsyncMock(side_effect=ValueError)
+        await self.start()
+        self.assertEqual(self.out[-1]["params"]["state"], "setup_error")

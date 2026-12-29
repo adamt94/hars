@@ -131,3 +131,71 @@ class Protocol(unittest.IsolatedAsyncioTestCase):
             async with self.backend.connect(dev, self.url, {}) as d:
                 self.assertFalse(d.is_subscribed)
                 self.assertEqual(len(self.removed), 1)
+
+    async def test_shared_listener(self):
+        from aiohttp.test_utils import unused_port
+
+        options = {"listen_port": unused_port()}
+        req = renderer.Requester(self.session, "127.0.0.1")
+        async with self.backend.listen(req, self.url, options) as first:
+            async with self.backend.listen(req, self.url, options) as second:
+                self.assertEqual(len(self.backend.listeners), 1)
+                self.assertNotEqual(first.callback_url, second.callback_url)
+                async with self.session.request(
+                    "NOTIFY",
+                    second.callback_url,
+                    headers={
+                        "NT": "upnp:event",
+                        "NTS": "upnp:propchange",
+                        "SID": "uuid:second",
+                        "SEQ": "0",
+                    },
+                    data=EVENT,
+                ) as res:
+                    self.assertEqual(res.status, 200)
+                self.assertIn("uuid:second", second._backlog)
+                self.assertFalse(first._backlog)
+            async with self.session.request("NOTIFY", second.callback_url) as res:
+                self.assertEqual(res.status, 403)
+            self.assertEqual(len(self.backend.listeners), 1)
+        self.assertFalse(self.backend.listeners)
+
+    async def test_stop_fault_continues(self):
+        from unittest.mock import AsyncMock
+
+        from dlna_dmr_plugin import play_media
+
+        with patch.object(renderer, "LAN", (ipaddress.ip_network("127.0.0.0/8"),)):
+            dev = await self.backend.describe(self.url)
+            async with self.backend.connect(dev, self.url, {}) as d:
+                d.async_stop = AsyncMock(
+                    side_effect=renderer.UpnpResponseError(status=500, headers={})
+                )
+                d.async_set_transport_uri = AsyncMock()
+                d.async_wait_for_can_play = AsyncMock()
+                d.async_play = AsyncMock()
+                await play_media(
+                    d,
+                    {
+                        "media_content_id": "http://media.invalid/song.mp3",
+                        "media_content_type": "music",
+                    },
+                )
+                d.async_stop.assert_awaited_once()
+                d.async_set_transport_uri.assert_awaited_once()
+                d.async_play.assert_awaited_once()
+
+    async def test_connection_retry(self):
+        from unittest.mock import AsyncMock
+
+        req = renderer.Requester(self.session, "192.168.1.1")
+        request = HttpRequest("POST", "http://192.168.1.1/control", {}, None)
+        req.request_once = AsyncMock(
+            side_effect=[aiohttp.ServerDisconnectedError(), "ok"]
+        )
+        self.assertEqual(await req.async_http_request(request), "ok")
+        self.assertEqual(req.request_once.await_count, 2)
+        req.request_once = AsyncMock(side_effect=aiohttp.ServerDisconnectedError())
+        with self.assertRaises(UpnpConnectionError):
+            await req.async_http_request(request)
+        self.assertEqual(req.request_once.await_count, 3)

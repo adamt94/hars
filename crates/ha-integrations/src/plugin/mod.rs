@@ -541,6 +541,16 @@ impl Flow for PluginFlow {
                 } => {
                     if let Some(uid) = unique_id {
                         cx.set_unique_id(&uid);
+                        // A renderer can change description port while retaining
+                        // its UDN. Preserve all other data and the registry links.
+                        if self.host.plugin().domain() == "dlna_dmr"
+                            && data.get("device_id").and_then(Value::as_str) == Some(uid.as_str())
+                            && let Some(url) = data.get("url").and_then(Value::as_str)
+                            && let Some(abort) =
+                                cx.abort_if_unique_id_configured_updating("url", url)
+                        {
+                            return abort;
+                        }
                         if let Some(abort) = cx.abort_if_unique_id_configured() {
                             return abort;
                         }

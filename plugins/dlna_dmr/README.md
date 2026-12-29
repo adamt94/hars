@@ -9,7 +9,7 @@ AVTransport, ConnectionManager and RenderingControl services.
 
 Stop hars and set `HARS_CONFIG` to the destination configuration directory.
 For migration run `hars import` first. Import preserves v1 entries and
-entity IDs even though it reports external plugins as unsupported by
+entity IDs, including device links for imported UPnP rows, even though it reports external plugins as unsupported by
 built-in integrations. From the repository root with Python 3.11 or newer,
 run
 
@@ -24,7 +24,9 @@ dependencies. Start hars. Imported entries connect automatically. For
 a new entry select **Add integration → DLNA Digital Media Renderer**.
 Supply the renderer's XML device description URL, such as
 `http://192.168.1.42:1400/description.xml`. Find it in the renderer's
-UPnP LOCATION advertisement or an existing entry's `url`.
+UPnP LOCATION advertisement or an existing entry's `url`. If it changes,
+enter the new URL in Add integration. When the UDN matches an existing
+entry, hars updates its location and reports that it is already configured.
 
 Use a trusted LAN and a reserved private IPv4 address. The service
 URLs must use that same IP. Redirects, hostnames, IPv6 and credentials
@@ -34,12 +36,13 @@ the device. Neither the UDN nor UPnP notifications authenticate a device.
 
 ## Events and controls
 
-Allow inbound TCP from the renderer to the host. Each entry uses its own
-event listener on the local interface facing the renderer. The default
-port is dynamic. Imported `listen_port` values must be distinct per
-interface. A `callback_url_override` must reach this listener directly
+Allow inbound TCP from the renderer to the host. Entries on the same
+interface and `listen_port` share a listener with separate callback paths.
+The default port is dynamic. A `callback_url_override` must reach this listener directly
 from the renderer IP. The plugin refreshes position and availability
-at HA's ten-second interval and respects `poll_availability`. Rejected
+at HA's ten-second interval. Without SSDP, `poll_availability` defaults to
+true. An imported false setting can delay detection of an idle renderer
+going offline until the next subscription renewal. Rejected
 subscriptions and leases shorter than 70 seconds use polling. It retries
 a disconnected device after ten seconds.
 
@@ -53,6 +56,8 @@ in player state. Check physical controls, network recovery and the
 entity ID after import and restart.
 
 This plugin omits SSDP discovery, media browsing, relative and media-source
-URLs, artwork, repeat, shuffle, sound modes and an options editor. Run
+URLs, artwork, repeat, shuffle, sound modes and an options editor.
+Media class mapping covers common tracks, video, images and playlists.
+Less common classes such as containers may omit the media type. Run
 the client tests offline with `python3 -m unittest discover -s plugins/dlna_dmr`
 after installing the dependencies.
