@@ -193,6 +193,18 @@ struct Parts {
     iids: Iids,
 }
 
+impl Parts {
+    /// An accessory goes.
+    fn remove(&mut self, place: usize) -> Part {
+        let old = self.all.remove(place);
+        for of in self.by_entity.values_mut() {
+            of.retain(|(aid, _)| *aid != old.accessory.aid);
+        }
+        self.by_entity.retain(|_, of| !of.is_empty());
+        old
+    }
+}
+
 /// A controller with a session.
 pub(super) struct Visitor {
     pub who: Who,
@@ -222,6 +234,10 @@ pub(super) struct Bridge {
     /// Lets those in that aren't paired yet. Whoever has it does the
     /// arithmetic of a setup: one at a time.
     pub door: Arc<tokio::sync::Mutex<Door>>,
+    /// `_reset_lock`.
+    pub resetting: Arc<tokio::sync::Mutex<()>>,
+    /// The code is to be shown, though it is already.
+    pub show_again: AtomicBool,
     running: Arc<AtomicBool>,
 }
 
@@ -330,6 +346,8 @@ impl Bridge {
             sooner: Notify::new(),
             changed: Notify::new(),
             door: Arc::new(tokio::sync::Mutex::new(Door::new(Instant::now()))),
+            resetting: Arc::default(),
+            show_again: AtomicBool::new(false),
             running,
         })
     }
@@ -527,6 +545,11 @@ impl Bridge {
             tracing::error!("Unable to generate unique aid allocation for {id}");
             return false;
         };
+        if parts.all.iter().any(|p| p.accessory.aid == aid) {
+            // The entity had another id, and is served under that one.
+            tracing::error!("Failed to create a HomeKit accessory for {id}: it has one");
+            return false;
+        }
         let mut config = self.wanted.entities.get(id).cloned().unwrap_or_default();
         about::describe(&mut config, id, registries, domain_of, &|d| {
             (self.name_of)(d).map(str::to_owned)
@@ -744,22 +767,105 @@ impl Bridge {
         registries: &Registries,
         domain_of: &dyn Fn(&str) -> Option<String>,
     ) {
-        let Some(state) = self.hass.states().get(entity) else {
-            return;
-        };
+        // Locked first: a change after this one finds the new accessory.
         let mut parts = self.parts.lock();
         let Some(place) = parts.all.iter().position(|p| p.entity == *entity) else {
             return;
         };
-        let old = parts.all.remove(place);
-        for of in parts.by_entity.values_mut() {
-            of.retain(|(aid, _)| *aid != old.accessory.aid);
+        let Some(state) = self.hass.states().get(entity) else {
+            tracing::warn!("The underlying entity {entity} disappeared during reload");
+            if !self.is_alone() {
+                parts.remove(place);
+            }
+            return;
+        };
+        // One without a bridge stays as it was if it can't be made again.
+        let watched = self.is_alone().then(|| parts.by_entity.clone());
+        let old = parts.remove(place);
+        let links = Some(old.links.clone());
+        let made = self.create(&mut parts, &state, registries, domain_of, links);
+        if let (false, Some(watched)) = (made, watched) {
+            parts.all.push(old);
+            parts.by_entity = watched;
         }
-        parts.by_entity.retain(|_, of| !of.is_empty());
-        let links = Some(old.links);
-        self.create(&mut parts, &state, registries, domain_of, links);
         drop(parts);
         self.save_numbers();
+    }
+
+    /// `_async_remove_accessories_by_entity_id`: those that were there, by
+    /// the ids asked for, with what each was linked with. An entity may have
+    /// another id than when its accessory was made.
+    pub fn take_out(
+        &self,
+        ids: &[EntityId],
+        registries: &Registries,
+    ) -> Vec<(EntityId, Option<Config>)> {
+        let mut parts = self.parts.lock();
+        let mut gone = Vec::new();
+        for id in ids {
+            let row = registries
+                .entities
+                .iter()
+                .find(|e| e.entity_id == id.as_str());
+            let row = row.map(|r| &**r);
+            if !parts.aids.has(id.as_str(), row) {
+                continue;
+            }
+            let aid = parts.aids.of(id.as_str(), row);
+            let place = parts.all.iter().position(|p| Some(p.accessory.aid) == aid);
+            if let Some(place) = place {
+                let old = parts.remove(place);
+                let links = (old.entity == *id).then_some(old.links);
+                gone.push((id.clone(), links));
+            }
+        }
+        gone
+    }
+
+    /// `_async_recreate_removed_accessories_in_bridge_mode`. Blocking: it
+    /// writes files.
+    pub fn put_back(
+        &self,
+        gone: Vec<(EntityId, Option<Config>)>,
+        registries: &Registries,
+        domain_of: &dyn Fn(&str) -> Option<String>,
+    ) {
+        for (id, links) in gone {
+            // Locked first: a change after this one finds the accessory.
+            let mut parts = self.parts.lock();
+            let Some(state) = self.hass.states().get(&id) else {
+                tracing::warn!("The underlying entity {id} disappeared during reload");
+                continue;
+            };
+            self.create(&mut parts, &state, registries, domain_of, links);
+        }
+        self.save_numbers();
+    }
+
+    /// `async_unpair`: whether it could be written down. Not to be cut short.
+    pub async fn unpair(self: &Arc<Self>) -> bool {
+        self.show_again.store(true, Ordering::Release);
+        let nobody = |_: &mut Host| Ok((Vec::new(), Some(Vec::new())));
+        // Any answer is that it failed.
+        let done = self.pair(0, nobody).await.is_ok_and(|said| said.is_empty());
+        if !done {
+            self.show_again.store(false, Ordering::Release);
+        }
+        done
+    }
+
+    #[cfg(test)]
+    pub fn entities(&self) -> Vec<String> {
+        let parts = self.parts.lock();
+        parts.all.iter().map(|p| p.entity.to_string()).collect()
+    }
+
+    pub fn is_alone(&self) -> bool {
+        self.wanted.alone
+    }
+
+    pub fn runs(&self) -> bool {
+        self.running.load(Ordering::Acquire)
     }
 
     /// `_async_update_accessories_hash`: counts up when what it serves is

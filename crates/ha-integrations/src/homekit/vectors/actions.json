@@ -1,0 +1,450 @@
+{
+ "runs": {
+  "accessory": {
+   "entry": {
+    "data": {
+     "name": "Test"
+    },
+    "entry_id": "bridge",
+    "options": {
+     "filter": {
+      "include_entities": [
+       "switch.lamp"
+      ]
+     },
+     "mode": "accessory"
+    },
+    "title": "Test"
+   },
+   "steps": [
+    {
+     "call": "reset_accessory",
+     "data": {
+      "entity_id": "switch.lamp"
+     },
+     "shown": 0,
+     "slept": [],
+     "told": []
+    },
+    {
+     "call": "reset_accessory",
+     "data": {
+      "entity_id": "switch.other"
+     },
+     "shown": 0,
+     "slept": [],
+     "told": []
+    },
+    {
+     "pair": true
+    },
+    {
+     "call": "unpair",
+     "data": {
+      "device_id": [
+       "bridge"
+      ]
+     },
+     "shown": 1,
+     "slept": [],
+     "told": [
+      [
+       [
+        "switch.lamp"
+       ],
+       0,
+       false
+      ]
+     ]
+    },
+    {
+     "call": "reset_accessory",
+     "data": {
+      "entity_id": "switch.lamp"
+     },
+     "gone": "switch.lamp",
+     "shown": 0,
+     "slept": [],
+     "told": []
+    }
+   ]
+  },
+  "bridge": {
+   "entry": {
+    "data": {
+     "name": "Test"
+    },
+    "entry_id": "bridge",
+    "options": {
+     "filter": {
+      "include_domains": [
+       "switch"
+      ]
+     },
+     "mode": "bridge"
+    },
+    "title": "Test"
+   },
+   "steps": [
+    {
+     "call": "reset_accessory",
+     "data": {
+      "entity_id": "switch.lamp"
+     },
+     "shown": 0,
+     "slept": [
+      10
+     ],
+     "told": [
+      [
+       [
+        "switch.other",
+        "switch.third"
+       ],
+       1,
+       false
+      ],
+      [
+       [
+        "switch.other",
+        "switch.third",
+        "switch.lamp"
+       ],
+       2,
+       false
+      ]
+     ]
+    },
+    {
+     "call": "reset_accessory",
+     "data": {
+      "entity_id": "switch.third, switch.LAMP"
+     },
+     "shown": 0,
+     "slept": [
+      10
+     ],
+     "told": [
+      [
+       [
+        "switch.other"
+       ],
+       3,
+       false
+      ],
+      [
+       [
+        "switch.other",
+        "switch.third",
+        "switch.lamp"
+       ],
+       4,
+       false
+      ]
+     ]
+    },
+    {
+     "call": "reset_accessory",
+     "data": {
+      "entity_id": [
+       "switch.none",
+       "sun.sun"
+      ]
+     },
+     "shown": 0,
+     "slept": [],
+     "told": []
+    },
+    {
+     "call": "reset_accessory",
+     "data": {
+      "entity_id": [
+       "switch.none",
+       "switch.other",
+       "switch.other"
+      ]
+     },
+     "shown": 0,
+     "slept": [
+      10
+     ],
+     "told": [
+      [
+       [
+        "switch.third",
+        "switch.lamp"
+       ],
+       5,
+       false
+      ],
+      [
+       [
+        "switch.third",
+        "switch.lamp",
+        "switch.other"
+       ],
+       6,
+       false
+      ]
+     ]
+    },
+    {
+     "call": "reset_accessory",
+     "data": {
+      "entity_id": [
+       "switch.other",
+       "switch.lamp"
+      ]
+     },
+     "gone": "switch.other",
+     "shown": 0,
+     "slept": [
+      10
+     ],
+     "told": [
+      [
+       [
+        "switch.third"
+       ],
+       7,
+       false
+      ],
+      [
+       [
+        "switch.third",
+        "switch.lamp"
+       ],
+       8,
+       false
+      ]
+     ]
+    },
+    {
+     "call": "reset_accessory",
+     "data": {
+      "entity_id": "switch.other"
+     },
+     "shown": 0,
+     "slept": [],
+     "told": []
+    },
+    {
+     "call": "reset_accessory",
+     "data": {
+      "entity_id": "all"
+     },
+     "error": [
+      "MultipleInvalid",
+      "Entity ID all is an invalid entity ID for dictionary value @ data['entity_id']"
+     ],
+     "shown": 0,
+     "slept": [],
+     "told": []
+    },
+    {
+     "call": "reset_accessory",
+     "data": {
+      "entity_id": "nonsense"
+     },
+     "error": [
+      "MultipleInvalid",
+      "Entity ID nonsense is an invalid entity ID for dictionary value @ data['entity_id']"
+     ],
+     "shown": 0,
+     "slept": [],
+     "told": []
+    },
+    {
+     "call": "reset_accessory",
+     "data": {
+      "entity_id": []
+     },
+     "shown": 0,
+     "slept": [],
+     "told": []
+    },
+    {
+     "call": "reset_accessory",
+     "data": {},
+     "error": [
+      "MultipleInvalid",
+      "required key not provided @ data['entity_id']"
+     ],
+     "shown": 0,
+     "slept": [],
+     "told": []
+    },
+    {
+     "pair": true
+    },
+    {
+     "call": "unpair",
+     "data": {
+      "device_id": [
+       "bridge"
+      ]
+     },
+     "shown": 1,
+     "slept": [],
+     "told": [
+      [
+       [
+        "switch.third",
+        "switch.lamp"
+       ],
+       8,
+       false
+      ]
+     ]
+    },
+    {
+     "call": "unpair",
+     "data": {
+      "device_id": [
+       "bridge"
+      ]
+     },
+     "shown": 1,
+     "slept": [],
+     "told": [
+      [
+       [
+        "switch.third",
+        "switch.lamp"
+       ],
+       8,
+       false
+      ]
+     ]
+    },
+    {
+     "call": "unpair",
+     "data": {
+      "device_id": "bridge"
+     },
+     "shown": 1,
+     "slept": [],
+     "told": [
+      [
+       [
+        "switch.third",
+        "switch.lamp"
+       ],
+       8,
+       false
+      ]
+     ]
+    },
+    {
+     "call": "unpair",
+     "data": {
+      "device_id": [
+       "none such"
+      ]
+     },
+     "error": [
+      "HomeAssistantError",
+      "No device found for device id: none such"
+     ],
+     "shown": 0,
+     "slept": [],
+     "told": []
+    },
+    {
+     "call": "unpair",
+     "data": {
+      "device_id": [
+       "other"
+      ]
+     },
+     "error": [
+      "HomeAssistantError",
+      "No homekit accessory found for device id: other"
+     ],
+     "shown": 0,
+     "slept": [],
+     "told": []
+    },
+    {
+     "call": "unpair",
+     "data": {
+      "device_id": [
+       1
+      ]
+     },
+     "error": [
+      "MultipleInvalid",
+      "expected str @ data['device_id'][0]"
+     ],
+     "shown": 0,
+     "slept": [],
+     "told": []
+    },
+    {
+     "call": "unpair",
+     "data": {
+      "device_id": []
+     },
+     "shown": 0,
+     "slept": [],
+     "told": []
+    },
+    {
+     "call": "unpair",
+     "data": {},
+     "error": [
+      "MultipleInvalid",
+      "required key not provided @ data['device_id']"
+     ],
+     "shown": 0,
+     "slept": [],
+     "told": []
+    },
+    {
+     "call": "unpair",
+     "data": {
+      "area_id": [
+       "x"
+      ],
+      "device_id": [
+       "bridge"
+      ]
+     },
+     "error": [
+      "MultipleInvalid",
+      "extra keys not allowed @ data['area_id']"
+     ],
+     "shown": 0,
+     "slept": [],
+     "told": []
+    },
+    {
+     "call": "reload",
+     "data": {
+      "more": 1
+     },
+     "error": [
+      "MultipleInvalid",
+      "extra keys not allowed @ data['more']"
+     ],
+     "shown": 0,
+     "slept": [],
+     "told": []
+    },
+    {
+     "call": "reload",
+     "data": {},
+     "shown": 0,
+     "slept": [],
+     "told": []
+    }
+   ]
+  }
+ },
+ "states": {
+  "sun.sun": "x",
+  "switch.lamp": "off",
+  "switch.other": "on",
+  "switch.third": "off"
+ }
+}

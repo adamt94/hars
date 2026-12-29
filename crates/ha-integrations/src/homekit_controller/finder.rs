@@ -41,6 +41,9 @@ pub struct Shared {
     free: fn(u16) -> bool,
     /// The bridges' setup codes to scan, while they are shown.
     codes: Mutex<Vec<QrCode>>,
+    /// The bridges that are served, for their actions.
+    pub(crate) bridges: Mutex<Vec<crate::homekit::Live>>,
+    pub(crate) reload: std::sync::OnceLock<crate::homekit::Reload>,
 }
 
 impl Default for Shared {
@@ -66,6 +69,8 @@ impl Shared {
             names: |_| None,
             free: crate::homekit::is_free,
             codes: Mutex::default(),
+            bridges: Mutex::default(),
+            reload: std::sync::OnceLock::new(),
         }
     }
 
@@ -99,6 +104,19 @@ impl Shared {
         let mut all = codes.iter();
         let code = all.find(|code| code.entry_id == entry_id && code.secret == secret)?;
         Some(code.svg.clone())
+    }
+
+    /// What the entry's bridge holds while it resets an accessory.
+    pub(crate) fn resetting(&self, entry_id: &str) -> Option<Arc<tokio::sync::Mutex<()>>> {
+        let all = self.bridges.lock();
+        all.iter()
+            .find(|l| l.is_of(entry_id))
+            .map(|l| l.resetting())
+    }
+
+    /// What `homekit.reload` does, said once.
+    pub fn set_reload(&self, how: crate::homekit::Reload) {
+        let _ = self.reload.set(how);
     }
 
     pub(crate) fn names(&self) -> Names {

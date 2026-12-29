@@ -16,6 +16,7 @@ use crate::hap::verify::{Pairing, Verify};
 use crate::homekit_controller::Shared;
 use crate::mdns::{Browser, Event as Seen};
 
+use futures_util::FutureExt;
 use ha_core::{EntityId, EventKind, Hass};
 use ha_registry::Registries;
 use serde_json::{Map, Value, json};
@@ -483,6 +484,20 @@ impl Home {
         tokio::time::timeout(TIME, seen).await.unwrap()
     }
 
+    /// What the bridge that was stopped had announced isn't of the next.
+    fn hush(&self) {
+        while self.group.try_recv_from(&mut [0; 2000]).is_ok() {}
+    }
+
+    async fn until(&self, is: impl Fn() -> bool) {
+        let seen = async {
+            while !is() {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        };
+        tokio::time::timeout(TIME, seen).await.unwrap()
+    }
+
     /// The code in the user's notification.
     async fn code(&self) -> Option<String> {
         let all = self.hass.notifications().list();
@@ -493,7 +508,7 @@ impl Home {
             .find(|n| n["notification_id"] == "bridge")?;
         assert_eq!(one["title"], "HomeKit Pairing");
         let message = one["message"].as_str().unwrap();
-        assert!(message.starts_with(&format!("To set up Test:{} in the Home App", self.port)));
+        assert!(message.starts_with(&format!("To set up Test:{} ", self.port)));
         let code = message.split("### ").nth(1).unwrap();
         Some(code.lines().next().unwrap().to_owned())
     }
@@ -986,6 +1001,7 @@ async fn a_controller_pairs_reads_writes_and_leaves() {
     // It starts again as it was: the controller is still paired.
     task.abort();
     let _ = task.await;
+    home.hush();
     let task = home.start();
     home.announced("sf", "0").await;
     let pairing = Pairing::parse(&keys).unwrap();
@@ -1040,6 +1056,7 @@ async fn a_controller_pairs_reads_writes_and_leaves() {
     task.abort();
     let _ = task.await;
     assert_eq!(home.code().await, None);
+    home.hush();
     let task = home.start();
     home.announced("sf", "1").await;
     let code = home.code().await;
@@ -1052,4 +1069,430 @@ async fn a_controller_pairs_reads_writes_and_leaves() {
     let left = left.map(|f| f.unwrap().file_name().into_string().unwrap());
     let left: Vec<_> = left.filter(|f| f.starts_with("homekit.")).collect();
     assert!(left.is_empty(), "{left:?}");
+}
+
+/// The actions, against Home Assistant's (`homekit_actions.py`).
+#[tokio::test]
+async fn the_actions_do_as_in_home_assistant() {
+    let vectors: Value = serde_json::from_str(include_str!("vectors/actions.json")).unwrap();
+    for (mode, run) in vectors["runs"].as_object().unwrap() {
+        let home = Home::new().await;
+        for (id, state) in vectors["states"].as_object().unwrap() {
+            set(&home.hass, &json!([id, state, {}]));
+        }
+        home.entries.update("bridge", |entry| {
+            entry["data"].as_object_mut().unwrap().remove("filter");
+            entry["data"].as_object_mut().unwrap().remove("mode");
+            entry["options"] = run["entry"]["options"].clone();
+            true
+        });
+        let other = home.registry.get_or_create_device(ha_registry::DeviceInfo {
+            config_entry_id: "hue".into(),
+            identifiers: vec![json!(["hue", "x"])],
+            connections: vec![json!(["mac", "11:22:33:44:55:66"])],
+            ..Default::default()
+        });
+        let _task = home.start();
+        home.announced("sf", "1").await;
+        home.until(|| home.shared.bridges.lock().len() == 1).await;
+        let bridge = home.shared.bridges.lock()[0].bridge.clone();
+        let own = home.registry.snapshot();
+        let own = own.devices.iter().find(|d| d.identifiers[0][0] == DOMAIN);
+        let ids = json!({"bridge": own.unwrap().id, "other": other.id});
+        let first = bridge.host.lock().version;
+        let now = || {
+            let host = bridge.host.lock();
+            json!([bridge.entities(), host.version - first, host.paired()])
+        };
+        let shown = || home.hass.notifications().list()[0]["message"].clone();
+        for step in run["steps"].as_array().unwrap() {
+            if step["pair"] == true {
+                let mut setup = home.setup().await;
+                let code = home.code().await.unwrap();
+                setup.finish(&code).await.unwrap();
+                home.until(|| shown().is_null()).await;
+                continue;
+            }
+            let mut data = step["data"].clone();
+            match &mut data["device_id"] {
+                Value::Array(all) => {
+                    for id in all {
+                        let known = id.as_str().and_then(|id| ids.get(id));
+                        *id = known.unwrap_or(id).clone();
+                    }
+                }
+                Value::String(id) => *id = ids[&*id].as_str().unwrap().to_owned(),
+                _ => _ = data.as_object_mut().unwrap().remove("device_id"),
+            }
+            let gone = step["gone"].as_str().map(|id| EntityId::parse(id).unwrap());
+            if let Some(id) = gone.as_ref().filter(|_| mode == "accessory") {
+                home.hass.remove_state(id);
+            }
+            let (mut told, before) = (vec![now()], shown());
+            let service = step["call"].as_str().unwrap();
+            let data = data.as_object().unwrap().clone();
+            let call = home
+                .hass
+                .call_service(DOMAIN, service, data, None, false, None);
+            tokio::pin!(call);
+            let answer = loop {
+                let answer = tokio::select! {
+                    answer = &mut call => Some(answer),
+                    () = tokio::time::sleep(Duration::from_millis(5)) => None,
+                };
+                // What is served changes just before the version does.
+                let (seen, last) = (now(), &told[told.len() - 1]);
+                if (&seen[1], &seen[2]) != (&last[1], &last[2]) {
+                    told.push(seen);
+                    if let Some(id) = &gone {
+                        home.hass.remove_state(id);
+                    }
+                }
+                if let Some(answer) = answer {
+                    break answer;
+                }
+            };
+            let error = answer.err().map(|e| match e {
+                ha_core::ServiceError::Invalid(why) => json!(["MultipleInvalid", why]),
+                e => json!([
+                    "HomeAssistantError",
+                    e.to_string().replace(&other.id, "other")
+                ]),
+            });
+            let (error, wanted) = (error.unwrap_or_default(), &step["error"]);
+            if step["data"]["entity_id"] == "nonsense" {
+                // hars words this one its own way, in every action.
+                assert_eq!(error[0], wanted[0]);
+            } else {
+                assert_eq!(error, *wanted, "{step:#}");
+            }
+            let mut all = vec![told[0].clone()];
+            all.extend(step["told"].as_array().unwrap().iter().cloned());
+            all.dedup();
+            assert_eq!(told, all, "{step:#}");
+            for waited in step["slept"].as_array().unwrap() {
+                assert_eq!(*waited, super::actions::PAUSE.as_secs());
+            }
+            if step["shown"] == 1 {
+                home.until(|| !shown().is_null() && shown() != before).await;
+            } else {
+                assert_eq!(shown(), before, "{step:#}");
+            }
+        }
+    }
+}
+
+/// It is for admins, and does nothing without `homekit` in the YAML.
+#[tokio::test]
+async fn a_reload_starts_the_bridges_anew() {
+    let home = Home::new().await;
+    let endpoints = crate::Endpoints {
+        homekit: home.shared.clone(),
+        ..Default::default()
+    };
+    let status = Status::new(home.entries.clone(), "bridge");
+    let entry = home.entries.get("bridge").unwrap();
+    let running = crate::Running::start("bridge", status, |status| {
+        spawn(&home.components, entry, &home.shared, status)
+    });
+    let flows = crate::flow::Manager::new(
+        &home.hass,
+        home.entries.clone(),
+        home.components.clone(),
+        endpoints,
+        vec![running],
+        None,
+    )
+    .unwrap();
+    let there = Arc::new(parking_lot::Mutex::new(Ok(false)));
+    let yaml = there.clone();
+    home.shared.set_reload(super::Reload {
+        admin: Box::new(|user| match user {
+            "admin" => Some(true),
+            "user" => Some(false),
+            _ => None,
+        }),
+        in_yaml: Box::new(move || {
+            let there = yaml.lock().clone();
+            Box::pin(async move { there })
+        }),
+        flows: Arc::downgrade(&flows),
+    });
+    home.until(|| home.shared.bridges.lock().len() == 1).await;
+    let bridge = Arc::downgrade(&home.shared.bridges.lock()[0].bridge);
+    let call = |user: Option<&str>| {
+        let mut context = ha_core::Context::at(home.hass.clock().now());
+        context.user_id = user.map(Into::into);
+        let data = Map::new();
+        home.hass
+            .call_service(DOMAIN, "reload", data, None, false, Some(context))
+    };
+    let why = |e: ha_core::ServiceError| e.to_string();
+    assert_eq!(
+        call(Some("user")).await.map_err(why).unwrap_err(),
+        "Unauthorized"
+    );
+    assert_eq!(
+        call(Some("x")).await.map_err(why).unwrap_err(),
+        "UnknownUser"
+    );
+    call(Some("admin")).await.unwrap();
+    assert!(bridge.upgrade().is_some());
+    *there.lock() = Err("broken".into());
+    assert_eq!(call(None).await.map_err(why).unwrap_err(), "broken");
+    *there.lock() = Ok(true);
+    call(None).await.unwrap();
+    let running = || home.shared.bridges.lock().len() == 1;
+    home.until(running).await;
+    assert!(bridge.upgrade().is_none());
+
+    // Whoever called goes away: they start all the same.
+    let of = || home.shared.bridges.lock()[0].bridge.clone();
+    let before = Arc::downgrade(&of());
+    assert!(call(None).now_or_never().is_none());
+    home.until(|| before.upgrade().is_none()).await;
+    home.until(running).await;
+
+    // A reset under way ends first.
+    let bridge = of();
+    let count = || bridge.entities().len();
+    assert_eq!(count(), 2);
+    let data = json!({"entity_id": "switch.lamp"});
+    let data = data.as_object().unwrap().clone();
+    let reset = home
+        .hass
+        .call_service(DOMAIN, "reset_accessory", data, None, false, None);
+    let reload = async {
+        home.until(|| count() == 1).await;
+        call(None).await.unwrap();
+        assert_eq!(count(), 2);
+    };
+    let (reset, ()) = tokio::join!(reset, reload);
+    reset.unwrap();
+    home.until(running).await;
+    assert!(!Arc::ptr_eq(&of(), &bridge));
+
+    // Also one that begins while the reload waits for its turn, of a bridge
+    // that wasn't there yet when it was asked for.
+    let bridge = of();
+    let count = || bridge.entities().len();
+    let held = flows.hold_lifecycle().await;
+    let hidden = std::mem::take(&mut *home.shared.bridges.lock());
+    let mut reload = Box::pin(flows.reload("bridge"));
+    assert!(reload.as_mut().now_or_never().is_none());
+    *home.shared.bridges.lock() = hidden;
+    let reset = async {
+        let data = json!({"entity_id": "switch.lamp"});
+        let data = data.as_object().unwrap().clone();
+        let services = home
+            .hass
+            .call_service(DOMAIN, "reset_accessory", data, None, false, None);
+        services.await.unwrap();
+    };
+    let go = async {
+        home.until(|| count() == 1).await;
+        drop(held);
+    };
+    let reload = async {
+        // Two that wait for the same reset both get their turn.
+        let second = async {
+            home.until(|| count() == 1).await;
+            flows.reload("bridge").await;
+        };
+        tokio::join!(reload, second);
+        assert_eq!(count(), 2);
+    };
+    let all = async { tokio::join!(reset, go, reload) };
+    tokio::time::timeout(TIME, all).await.unwrap();
+}
+
+/// `_reset_lock`: an accessory that has to be made anew meanwhile waits.
+#[tokio::test]
+async fn a_reset_holds_back_what_changes_its_shape() {
+    let home = Home::new().await;
+    let _task = home.start();
+    home.until(|| home.shared.bridges.lock().len() == 1).await;
+    let bridge = home.shared.bridges.lock()[0].bridge.clone();
+    let outlet = || {
+        let all = bridge.database(false);
+        let all = all["accessories"].as_array().unwrap().iter();
+        all.flat_map(|a| a["services"].as_array().unwrap().clone())
+            .any(|s| s["type"] == "47")
+    };
+    let data = json!({"entity_id": "switch.lamp"});
+    let data = data.as_object().unwrap().clone();
+    let reset = home
+        .hass
+        .call_service(DOMAIN, "reset_accessory", data, None, false, None);
+    let change = async {
+        home.until(|| bridge.entities() == ["switch.other"]).await;
+        let other = json!(["switch.other", "on", {"device_class": "outlet"}]);
+        set(&home.hass, &other);
+        while bridge.entities().len() == 1 {
+            assert!(!outlet());
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        home.until(outlet).await;
+    };
+    let (reset, ()) = tokio::join!(reset, change);
+    reset.unwrap();
+
+    // One that is gone by then goes from the bridge too.
+    let other = EntityId::parse("switch.other").unwrap();
+    set(&home.hass, &json!(["switch.other", "on", {}]));
+    home.hass.remove_state(&other);
+    home.until(|| bridge.entities() == ["switch.lamp"]).await;
+}
+
+/// An entity that has another id than when the bridge started, and one that
+/// can't be served again for now.
+#[tokio::test]
+async fn what_is_reset_is_the_same_accessory() {
+    let hass = Hass::new();
+    let entry = |mode: &str| {
+        let entry = json!({"entry_id": "bridge", "title": "", "data": {"name": "Test"},
+                           "options": {"mode": mode, "filter": {}}});
+        entry.as_object().unwrap().clone()
+    };
+    let start = |mode: &str, registries: &Registries| {
+        let running = Arc::new(AtomicBool::new(true));
+        let dir = Dir::new();
+        let bridge = load(&hass, &entry(mode), dir.0.clone(), names, running);
+        let states = hass.subscribe_state_changes().snapshot;
+        bridge.build(&states, registries, &domain_of);
+        (bridge, dir)
+    };
+    let row = |id: &str| Registries {
+        entities: vec![Arc::new(ha_registry::Entity {
+            entity_id: id.into(),
+            platform: "hue".into(),
+            unique_id: Some("x".into()),
+            ..Default::default()
+        })],
+        ..Default::default()
+    };
+    set(&hass, &json!(["light.old", "on", {}]));
+    let (bridge, _dir) = start("bridge", &row("light.old"));
+    let aid = |bridge: &Bridge| bridge.database(false)["accessories"][1]["aid"].clone();
+    let before = aid(&bridge);
+    let (old, new) = ("light.old", "light.new");
+    let (old, new) = (EntityId::parse(old).unwrap(), EntityId::parse(new).unwrap());
+    hass.remove_state(&old);
+    set(&hass, &json!(["light.new", "on", {}]));
+    let now = row("light.new");
+    let gone = bridge.take_out(std::slice::from_ref(&new), &now);
+    assert!(bridge.entities().is_empty());
+    bridge.put_back(gone, &now, &domain_of);
+    assert_eq!(bridge.entities(), ["light.new"]);
+    assert_eq!(aid(&bridge), before);
+
+    // One whose id is another's meanwhile isn't served twice.
+    let rows = |of: [&str; 2]| Registries {
+        entities: ["x", "y"]
+            .into_iter()
+            .zip(of)
+            .flat_map(|(unique, id)| {
+                let mut row = (*row(id).entities[0]).clone();
+                row.unique_id = Some(unique.into());
+                [Arc::new(row)]
+            })
+            .collect(),
+        ..Default::default()
+    };
+    set(&hass, &json!(["light.b", "on", {}]));
+    let (bridge, _dir) = start("bridge", &rows(["light.new", "light.b"]));
+    let gone = bridge.take_out(std::slice::from_ref(&new), &rows(["light.new", "light.b"]));
+    bridge.put_back(gone, &rows(["light.c", "light.new"]), &domain_of);
+    assert_eq!(bridge.entities(), ["light.b"]);
+    hass.remove_state(&EntityId::parse("light.b").unwrap());
+
+    hass.remove_state(&new);
+    let cover = EntityId::parse("cover.gate").unwrap();
+    let there = json!(["cover.gate", "open", {"supported_features": 3}]);
+    set(&hass, &there);
+    let (bridge, _dir) = start("accessory", &Registries::default());
+    let whole = bridge.database(false);
+    set(&hass, &json!(["cover.gate", "unavailable", {}]));
+    bridge.renew(&cover, &Registries::default(), &domain_of);
+    assert_eq!(bridge.database(false), whole);
+    set(&hass, &there);
+    bridge.renew(&cover, &Registries::default(), &domain_of);
+    assert_eq!(bridge.database(false), whole);
+}
+
+/// One that couldn't be written down leaves nothing behind.
+#[tokio::test]
+async fn an_unpairing_that_fails_shows_no_code_later() {
+    let home = Home::new().await;
+    let _task = home.start();
+    home.until(|| home.shared.bridges.lock().len() == 1).await;
+    let bridge = home.shared.bridges.lock()[0].bridge.clone();
+    home.announced("sf", "1").await;
+    let (there, away) = (home.dir.0.join(".storage"), home.dir.0.join("away"));
+    std::fs::rename(&there, &away).unwrap();
+    std::fs::write(&there, "").unwrap();
+    assert!(!bridge.unpair().await);
+    let own = home.registry.snapshot().devices[0].id.clone();
+    let data = json!({"device_id": own}).as_object().unwrap().clone();
+    let call = home
+        .hass
+        .call_service(DOMAIN, "unpair", data, None, false, None);
+    assert!(call.now_or_never().is_none());
+    tokio::task::yield_now().await;
+    let left = &bridge.show_again;
+    home.until(|| !left.load(std::sync::atomic::Ordering::Relaxed))
+        .await;
+    std::fs::remove_file(&there).unwrap();
+    std::fs::rename(&away, &there).unwrap();
+    let code = home.code().await.unwrap();
+    home.setup().await.finish(&code).await.unwrap();
+    home.announced("sf", "0").await;
+    home.until(|| home.hass.notifications().list() == json!([]))
+        .await;
+}
+
+/// Several that wait for an entry's first attempt all get their turn, one
+/// after the other.
+#[tokio::test]
+async fn those_that_wait_for_a_setup_take_turns() {
+    let home = Home::new().await;
+    let status = Status::new(home.entries.clone(), "bridge");
+    let (end, ended) = tokio::sync::oneshot::channel::<()>();
+    let running = crate::Running::start("bridge", status, |status| {
+        tokio::spawn(async move {
+            let _ = ended.await;
+            status.set(EntryState::Loaded, None);
+            std::future::pending().await
+        })
+    });
+    let endpoints = crate::Endpoints {
+        homekit: home.shared.clone(),
+        ..Default::default()
+    };
+    let setup = running.setup.clone();
+    let flows = crate::flow::Manager::new(
+        &home.hass,
+        home.entries.clone(),
+        home.components.clone(),
+        endpoints,
+        vec![running],
+        None,
+    )
+    .unwrap();
+    assert!(setup.try_lock().is_err());
+    let ends = async {
+        tokio::task::yield_now().await;
+        end.send(()).unwrap();
+    };
+    let all = async {
+        tokio::join!(
+            flows.reload("bridge"),
+            flows.reload("bridge"),
+            flows.remove_entry("bridge"),
+            ends
+        )
+    };
+    let (.., removed, ()) = tokio::time::timeout(TIME, all).await.unwrap();
+    assert!(removed.is_some());
+    assert!(home.entries.get("bridge").is_none());
 }

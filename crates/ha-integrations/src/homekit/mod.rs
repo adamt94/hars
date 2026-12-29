@@ -9,11 +9,13 @@
 //! itself, and [`server`] talks to the controllers.
 //!
 //! [`config_flow`] adds one in Settings, and [`qr`] draws its setup code.
+//! [`actions`] are what automations can do with the bridges.
 //!
 //! Not yet: cameras (they are left out, with their numbers kept); buttons of
-//! devices; its actions.
+//! devices; `homekit` in `configuration.yaml`.
 
 mod about;
+mod actions;
 mod alarm;
 mod bridge;
 mod climate;
@@ -36,6 +38,9 @@ use crate::components::Components;
 use crate::config_entries::{ConfigEntries, EntryState, Status};
 use crate::hap::announce::{self, Said};
 use crate::homekit_controller::{QrCode, Shared};
+use actions::Listed;
+pub(crate) use actions::Live;
+pub use actions::Reload;
 use base64::Engine;
 use bridge::Bridge;
 pub(crate) use config_flow::is_free;
@@ -45,7 +50,7 @@ use serde_json::{Map, Value, json};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, ToSocketAddrs};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tokio::net::TcpListener;
 use tokio::sync::watch;
@@ -75,6 +80,7 @@ pub(crate) fn spawn(
     status: Status,
 ) -> tokio::task::JoinHandle<()> {
     let ready = components.hass().setup_guard();
+    actions::register(components, shared);
     let (components, shared) = (components.clone(), shared.clone());
     tokio::spawn(async move {
         if let Err(why) = run(&components, entry, &shared, &status, ready).await {
@@ -246,7 +252,8 @@ impl Code<'_> {
             let host = bridge.host.lock();
             (!host.paired()).then(|| (host.code.clone(), host.setup_id.clone()))
         };
-        if code.is_some() == self.shown {
+        let again = code.is_some() && bridge.show_again.swap(false, Ordering::AcqRel);
+        if code.is_some() == self.shown && !again {
             return;
         }
         self.shown = code.is_some();
@@ -430,6 +437,12 @@ async fn run(
         shown: false,
     };
     code.show(&bridge);
+    let live = Live {
+        bridge: bridge.clone(),
+        components: components.clone(),
+        domain_of: domain_of.clone(),
+    };
+    let _listed = Listed::new(shared, live.clone());
 
     loop {
         let due = bridge.next_due();
@@ -439,16 +452,8 @@ async fn run(
                 let Some(again) = bridge.state_changed(&event) else {
                     continue;
                 };
-                let (this, of) = (bridge.clone(), domain_of.clone());
-                let registries = components.registries();
-                let renewed = tokio::task::spawn_blocking(move || {
-                    this.renew(&again, &registries, &*of);
-                    this.count()
-                });
-                if renewed.await.unwrap_or(false) {
-                    bridge.save();
-                    what.send_replace(said(&bridge, &host, &known, port));
-                }
+                // The rest goes on meanwhile.
+                tokio::spawn(live.clone().reload(again));
             }
             () = async { tokio::time::sleep_until(due.unwrap_or_else(tokio::time::Instant::now)).await },
                 if due.is_some() => bridge.run_due(),

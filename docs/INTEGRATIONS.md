@@ -422,11 +422,24 @@ A bridge that isn't paired puts its code in a notification. After five wrong cod
 one has to wait, up to a minute. **Deleting an entry ends the pairing**: Apple
 Home then has to be set up again.
 
+Three actions, as in Home Assistant:
+
+- `homekit.reset_accessory` takes the accessories of the entities you name out
+  of their bridge for 10 seconds and puts them back, so that Apple Home reads
+  them anew. Apple Home forgets their rooms, scenes and automations.
+- `homekit.unpair` ends every pairing of the bridges whose devices you name,
+  and shows the setup code again.
+- `homekit.reload`, for admins, starts all bridges anew. Like Home Assistant's
+  it does nothing without `homekit` in `configuration.yaml`; hars doesn't read
+  what is there.
+
 Not yet in hars:
 
 - Cameras, and the triggers of a device (`devices` in its options). The options
   in Settings don't offer them; what an imported entry has in `devices` stays.
-- The actions `homekit.reload`, `homekit.reset_accessory` and `homekit.unpair`.
+- `homekit` in `configuration.yaml`. hars says at start that it leaves it out.
+  An entry that Home Assistant made from YAML is served as it was when you
+  imported it, and can't be changed in hars.
 
 ### LIFX
 

@@ -2255,23 +2255,25 @@ impl Manager {
     /// whose first attempt is running is waited for without holding up
     /// the others.
     async fn turn(&self, entry_id: &str) -> tokio::sync::OwnedMutexGuard<()> {
+        let of = || {
+            let tasks = self.tasks.lock();
+            let task = tasks.iter().find(|r| r.entry_id == entry_id)?;
+            Some(task.setup.clone())
+        };
         loop {
-            let removing = self.lifecycle.clone().lock_owned().await;
-            let setup = {
-                let tasks = self.tasks.lock();
-                tasks
-                    .iter()
-                    .find(|r| r.entry_id == entry_id)
-                    .map(|r| r.setup.clone())
+            let setup = of();
+            // Held by the entry's task until then. It is kept until this
+            // has the turn: two that wait would hand it to each other
+            // forever.
+            let ended = match &setup {
+                Some(setup) => Some(setup.lock().await),
+                None => None,
             };
-            match setup {
-                // Held by the entry's task: wait for it without holding
-                // up other entries, then look again.
-                Some(setup) if setup.try_lock().is_err() => {
-                    drop(removing);
-                    drop(setup.lock().await);
-                }
-                _ => return removing,
+            let turn = self.lifecycle.clone().lock_owned().await;
+            drop(ended);
+            // Unless another task runs for it by now.
+            if of().as_ref().map(Arc::as_ptr) == setup.as_ref().map(Arc::as_ptr) {
+                return turn;
             }
         }
     }
@@ -2280,6 +2282,31 @@ impl Manager {
     #[cfg(all(test, feature = "homekit"))]
     pub(crate) async fn hold_lifecycle(&self) -> tokio::sync::OwnedMutexGuard<()> {
         self.lifecycle.clone().lock_owned().await
+    }
+
+    /// [`Manager::turn`], to stop the entry. `HomeKit.async_stop`: a bridge
+    /// ends a reset first, which is waited for without the turn, as others
+    /// want theirs. Nobody waits for a reset with a turn.
+    #[cfg(feature = "homekit")]
+    async fn turn_at_rest(&self, entry_id: &str) -> impl Sized + use<> {
+        let of = || self.endpoints.homekit.resetting(entry_id);
+        loop {
+            let resetting = of();
+            let rest = match &resetting {
+                Some(resetting) => Some(resetting.clone().lock_owned().await),
+                None => None,
+            };
+            let turn = self.turn(entry_id).await;
+            // Unless another bridge runs for it by now.
+            if of().as_ref().map(Arc::as_ptr) == resetting.as_ref().map(Arc::as_ptr) {
+                return (turn, rest);
+            }
+        }
+    }
+
+    #[cfg(not(feature = "homekit"))]
+    async fn turn_at_rest(&self, entry_id: &str) -> tokio::sync::OwnedMutexGuard<()> {
+        self.turn(entry_id).await
     }
 
     /// The turn of the entry that a new one for the same thing replaces.
@@ -2335,12 +2362,21 @@ impl Manager {
         rows
     }
 
+    /// The ids of an integration's entries.
+    #[cfg(feature = "homekit")]
+    pub(crate) fn entries_of(&self, domain: &str) -> Vec<String> {
+        let all = self.entries.list().unwrap_or_default();
+        let all = all.iter().filter(|e| e["domain"] == domain);
+        all.filter_map(|e| Some(e["entry_id"].as_str()?.to_owned()))
+            .collect()
+    }
+
     /// `async_reload` of an entry whose data a flow changed: its
     /// integration stops, its entities and states going with it, and
     /// starts again from the entry as it is now. An entry with nothing
     /// running here is left as it is.
     pub async fn reload(self: &Arc<Self>, entry_id: &str) {
-        let _turn = self.turn(entry_id).await;
+        let _turn = self.turn_at_rest(entry_id).await;
         let Some(entry) = self.entries.get(entry_id) else {
             return;
         };
@@ -2385,7 +2421,7 @@ impl Manager {
         // `_async_remove` takes the entry's setup lock: an entry whose
         // first setup attempt is running is removed once it has ended, and
         // whoever added it has its answer.
-        let _removing = self.turn(entry_id).await;
+        let _removing = self.turn_at_rest(entry_id).await;
         let entry = self.entries.get(entry_id)?;
         let task = {
             let mut tasks = self.tasks.lock();
