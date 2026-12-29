@@ -12,8 +12,8 @@ crates/ha-integrations/src/homekit/vectors/flow.json:
 
 - `domains`: what can be included, with the names shown;
 - `runs`: for each of `RUNS` the entity registry, the states, the entries
-  there are before, and for each step (a flow started, answered, or started
-  for an entry's options) the answer the entries after it and what was
+  there are before, and for each step (a flow started, answered, shown again,
+  or started for an entry's options, which `change` changes just before) the answer the entries after it and what was
   told of them;
 - `codes`: the URI of a setup code, and the QR code's rows for it.
 
@@ -66,6 +66,10 @@ def options(title):
 
 def first(mode, how, *domains):
     return answer(mode=mode, include_exclude_mode=how, domains=list(domains))
+
+
+def again(title, **values):
+    return {"change": {"title": title, "options": values}}
 
 
 MINE = {
@@ -149,12 +153,25 @@ RUNS = {
         answer(entities="remote.plain"),
         options("Hub:21071"),
         first("accessory", "include", "remote", "lock"),
+        answer(entities="0123456789abcdef0123456789abcdef"),
         answer(entities="lock.gate"),
         options("Hub:21071"),
         first("bridge", "include", "lock"),
+        answer(entities=["lock.gate", "0123456789abcdef0123456789abcdef"]),
         answer(entities=["lock.gate", "lock.door"]),
         start(),
         answer(include_domains=["lock", "remote"]),
+        answer(),
+    ]),
+    "options that change meanwhile": ([MINE, YAML], [
+        options("Mine:21070"),
+        again("Mine:21070", mode="bridge", devices=["one"], filter={
+            "include_domains": ["lock"], "exclude_domains": [], "include_entities": [],
+            "exclude_entities": ["lock.gate"]}),
+        first("bridge", "exclude", "lock"),
+        answer(entities=["lock.door"]),
+        options("Yaml:21064"),
+        again("Yaml:21064", mode="bridge", filter={"include_domains": ["lock"]}),
         answer(),
     ]),
     "from YAML": ([YAML], [options("Yaml:21064"), answer(), start()]),
@@ -264,10 +281,18 @@ async def run(before, steps):
                                      if e.title == step["options"])
                         had = "devices" in entry.options and list(entry.options["devices"])
                         got = await manager.async_init(entry.entry_id)
+                    elif change := step.get("change"):
+                        of = next(e for e in hass.config_entries.async_entries("homekit")
+                                  if e.title == change["title"])
+                        hass.config_entries.async_update_entry(of, options=change["options"])
+                        got = await manager.async_configure(flow, None)
                     else:
                         got = await manager.async_configure(flow, dict(step["answer"]))
                 except InvalidData as e:
                     out.append({**step, "invalid": e.schema_errors})
+                    continue
+                except ValueError as e:
+                    out.append({**step, "raised": str(e)})
                     continue
                 flow = got["flow_id"]
                 if got.get("step_id") == "bridged_device_triggers":

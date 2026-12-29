@@ -4820,6 +4820,12 @@
     },
     {
      "answer": {
+      "entities": "0123456789abcdef0123456789abcdef"
+     },
+     "raised": "Invalid entity ID 0123456789abcdef0123456789abcdef"
+    },
+    {
+     "answer": {
       "entities": "lock.gate"
      },
      "entries": [
@@ -5025,6 +5031,15 @@
       "type": "form"
      },
      "told": {}
+    },
+    {
+     "answer": {
+      "entities": [
+       "lock.gate",
+       "0123456789abcdef0123456789abcdef"
+      ]
+     },
+     "raised": "Invalid entity ID 0123456789abcdef0123456789abcdef"
     },
     {
      "answer": {
@@ -6232,6 +6247,757 @@
        ]
       ]
      }
+    }
+   ]
+  },
+  "options that change meanwhile": {
+   "before": [
+    {
+     "data": {
+      "exclude_accessory_mode": true,
+      "name": "Mine",
+      "port": 21070
+     },
+     "options": {
+      "devices": [
+       "one"
+      ],
+      "entity_config": {
+       "light.desk": {
+        "name": "Lamp"
+       }
+      },
+      "filter": {
+       "exclude_domains": [],
+       "exclude_entities": [
+        "light.zone",
+        "light.hidden",
+        "light.gone"
+       ],
+       "include_domains": [
+        "light",
+        "gone"
+       ],
+       "include_entities": []
+      },
+      "mode": "bridge"
+     },
+     "source": "user",
+     "title": "Mine:21070"
+    },
+    {
+     "data": {
+      "name": "Yaml",
+      "port": 21064
+     },
+     "options": {
+      "filter": {
+       "include_domains": [
+        "light"
+       ]
+      },
+      "mode": "bridge"
+     },
+     "source": "import",
+     "title": "Yaml:21064"
+    }
+   ],
+   "states": [
+    [
+     "light.desk",
+     "on",
+     {
+      "friendly_name": "Desk"
+     }
+    ],
+    [
+     "light.hidden",
+     "on",
+     {}
+    ],
+    [
+     "light.zone",
+     "on",
+     {}
+    ],
+    [
+     "switch.pump",
+     "on",
+     {}
+    ],
+    [
+     "switch.diagnostic",
+     "on",
+     {}
+    ],
+    [
+     "lock.door",
+     "on",
+     {
+      "friendly_name": "Front Door (été)"
+     }
+    ],
+    [
+     "lock.gate",
+     "on",
+     {}
+    ],
+    [
+     "media_player.tv",
+     "on",
+     {
+      "device_class": "tv",
+      "friendly_name": "TV"
+     }
+    ],
+    [
+     "media_player.receiver",
+     "on",
+     {
+      "device_class": "receiver"
+     }
+    ],
+    [
+     "media_player.speaker",
+     "on",
+     {
+      "device_class": "speaker"
+     }
+    ],
+    [
+     "remote.hub",
+     "on",
+     {
+      "supported_features": 4
+     }
+    ],
+    [
+     "remote.plain",
+     "on",
+     {
+      "supported_features": 1
+     }
+    ],
+    [
+     "sensor.outside",
+     "on",
+     {}
+    ],
+    [
+     "vacuum.robot",
+     "on",
+     {}
+    ]
+   ],
+   "steps": [
+    {
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "entity_config": {
+         "light.desk": {
+          "name": "Lamp"
+         }
+        },
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [
+          "light.zone",
+          "light.hidden",
+          "light.gone"
+         ],
+         "include_domains": [
+          "light",
+          "gone"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Yaml",
+        "port": 21064
+       },
+       "options": {
+        "filter": {
+         "include_domains": [
+          "light"
+         ]
+        },
+        "mode": "bridge"
+       },
+       "source": "import",
+       "title": "Yaml:21064"
+      }
+     ],
+     "options": "Mine:21070",
+     "result": {
+      "data_schema": [
+       {
+        "default": "bridge",
+        "name": "mode",
+        "options": [
+         [
+          "bridge",
+          "bridge"
+         ],
+         [
+          "accessory",
+          "accessory"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": "exclude",
+        "name": "include_exclude_mode",
+        "options": [
+         [
+          "exclude",
+          "exclude"
+         ],
+         [
+          "include",
+          "include"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": [
+         "light",
+         "gone"
+        ],
+        "name": "domains",
+        "options": {
+         "alarm_control_panel": "Alarm Control Panel",
+         "automation": "Automation",
+         "binary_sensor": "Binary Sensor",
+         "button": "Button",
+         "camera": "Camera",
+         "climate": "Climate",
+         "cover": "Cover",
+         "demo": "Demo",
+         "device_tracker": "Device Tracker",
+         "fan": "Fan",
+         "humidifier": "Humidifier",
+         "input_boolean": "Input Boolean",
+         "input_button": "Input Button",
+         "input_select": "Input Select",
+         "lawn_mower": "Lawn Mower",
+         "light": "Light",
+         "lock": "Lock",
+         "media_player": "Media Player",
+         "person": "Person",
+         "remote": "Remote",
+         "scene": "Scenes",
+         "script": "Scripts",
+         "select": "Select",
+         "sensor": "Sensor",
+         "switch": "Switch",
+         "vacuum": "Vacuum",
+         "valve": "Valve",
+         "water_heater": "Water Heater"
+        },
+        "required": true,
+        "type": "multi_select"
+       }
+      ],
+      "description_placeholders": null,
+      "errors": null,
+      "step_id": "init",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "change": {
+      "options": {
+       "devices": [
+        "one"
+       ],
+       "filter": {
+        "exclude_domains": [],
+        "exclude_entities": [
+         "lock.gate"
+        ],
+        "include_domains": [
+         "lock"
+        ],
+        "include_entities": []
+       },
+       "mode": "bridge"
+      },
+      "title": "Mine:21070"
+     },
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [
+          "lock.gate"
+         ],
+         "include_domains": [
+          "lock"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Yaml",
+        "port": 21064
+       },
+       "options": {
+        "filter": {
+         "include_domains": [
+          "light"
+         ]
+        },
+        "mode": "bridge"
+       },
+       "source": "import",
+       "title": "Yaml:21064"
+      }
+     ],
+     "result": {
+      "data_schema": [
+       {
+        "default": "bridge",
+        "name": "mode",
+        "options": [
+         [
+          "bridge",
+          "bridge"
+         ],
+         [
+          "accessory",
+          "accessory"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": "exclude",
+        "name": "include_exclude_mode",
+        "options": [
+         [
+          "exclude",
+          "exclude"
+         ],
+         [
+          "include",
+          "include"
+         ]
+        ],
+        "required": true,
+        "type": "select"
+       },
+       {
+        "default": [
+         "lock"
+        ],
+        "name": "domains",
+        "options": {
+         "alarm_control_panel": "Alarm Control Panel",
+         "automation": "Automation",
+         "binary_sensor": "Binary Sensor",
+         "button": "Button",
+         "camera": "Camera",
+         "climate": "Climate",
+         "cover": "Cover",
+         "demo": "Demo",
+         "device_tracker": "Device Tracker",
+         "fan": "Fan",
+         "humidifier": "Humidifier",
+         "input_boolean": "Input Boolean",
+         "input_button": "Input Button",
+         "input_select": "Input Select",
+         "lawn_mower": "Lawn Mower",
+         "light": "Light",
+         "lock": "Lock",
+         "media_player": "Media Player",
+         "person": "Person",
+         "remote": "Remote",
+         "scene": "Scenes",
+         "script": "Scripts",
+         "select": "Select",
+         "sensor": "Sensor",
+         "switch": "Switch",
+         "vacuum": "Vacuum",
+         "valve": "Valve",
+         "water_heater": "Water Heater"
+        },
+        "required": true,
+        "type": "multi_select"
+       }
+      ],
+      "description_placeholders": null,
+      "errors": null,
+      "step_id": "init",
+      "type": "form"
+     },
+     "told": {
+      "Mine:21070": [
+       [
+        "updated",
+        "not_loaded"
+       ]
+      ]
+     }
+    },
+    {
+     "answer": {
+      "domains": [
+       "lock"
+      ],
+      "include_exclude_mode": "exclude",
+      "mode": "bridge"
+     },
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [
+          "lock.gate"
+         ],
+         "include_domains": [
+          "lock"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Yaml",
+        "port": 21064
+       },
+       "options": {
+        "filter": {
+         "include_domains": [
+          "light"
+         ]
+        },
+        "mode": "bridge"
+       },
+       "source": "import",
+       "title": "Yaml:21064"
+      }
+     ],
+     "result": {
+      "data_schema": [
+       {
+        "default": [
+         "lock.gate"
+        ],
+        "name": "entities",
+        "optional": true,
+        "required": false,
+        "selector": {
+         "entity": {
+          "include_entities": [
+           "lock.door",
+           "lock.gate"
+          ],
+          "multiple": true,
+          "reorder": false
+         }
+        }
+       }
+      ],
+      "description_placeholders": {
+       "domains": "Lock"
+      },
+      "errors": null,
+      "step_id": "exclude",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "answer": {
+      "entities": [
+       "lock.door"
+      ]
+     },
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [
+          "lock.door"
+         ],
+         "include_domains": [
+          "lock"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Yaml",
+        "port": 21064
+       },
+       "options": {
+        "filter": {
+         "include_domains": [
+          "light"
+         ]
+        },
+        "mode": "bridge"
+       },
+       "source": "import",
+       "title": "Yaml:21064"
+      }
+     ],
+     "result": {
+      "options": null,
+      "title": "",
+      "type": "create_entry"
+     },
+     "told": {
+      "Mine:21070": [
+       [
+        "updated",
+        "not_loaded"
+       ],
+       [
+        "updated",
+        "not_loaded"
+       ]
+      ]
+     }
+    },
+    {
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [
+          "lock.door"
+         ],
+         "include_domains": [
+          "lock"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Yaml",
+        "port": 21064
+       },
+       "options": {
+        "filter": {
+         "include_domains": [
+          "light"
+         ]
+        },
+        "mode": "bridge"
+       },
+       "source": "import",
+       "title": "Yaml:21064"
+      }
+     ],
+     "options": "Yaml:21064",
+     "result": {
+      "data_schema": null,
+      "description_placeholders": null,
+      "errors": null,
+      "step_id": "yaml",
+      "type": "form"
+     },
+     "told": {}
+    },
+    {
+     "change": {
+      "options": {
+       "filter": {
+        "include_domains": [
+         "lock"
+        ]
+       },
+       "mode": "bridge"
+      },
+      "title": "Yaml:21064"
+     },
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [
+          "lock.door"
+         ],
+         "include_domains": [
+          "lock"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Yaml",
+        "port": 21064
+       },
+       "options": {
+        "filter": {
+         "include_domains": [
+          "lock"
+         ]
+        },
+        "mode": "bridge"
+       },
+       "source": "import",
+       "title": "Yaml:21064"
+      }
+     ],
+     "result": {
+      "data_schema": null,
+      "description_placeholders": null,
+      "errors": null,
+      "step_id": "yaml",
+      "type": "form"
+     },
+     "told": {
+      "Yaml:21064": [
+       [
+        "updated",
+        "not_loaded"
+       ]
+      ]
+     }
+    },
+    {
+     "answer": {},
+     "entries": [
+      {
+       "data": {
+        "exclude_accessory_mode": true,
+        "name": "Mine",
+        "port": 21070
+       },
+       "options": {
+        "devices": [
+         "one"
+        ],
+        "filter": {
+         "exclude_domains": [],
+         "exclude_entities": [
+          "lock.door"
+         ],
+         "include_domains": [
+          "lock"
+         ],
+         "include_entities": []
+        },
+        "mode": "bridge"
+       },
+       "source": "user",
+       "title": "Mine:21070"
+      },
+      {
+       "data": {
+        "name": "Yaml",
+        "port": 21064
+       },
+       "options": {
+        "filter": {
+         "include_domains": [
+          "lock"
+         ]
+        },
+        "mode": "bridge"
+       },
+       "source": "import",
+       "title": "Yaml:21064"
+      }
+     ],
+     "result": {
+      "options": null,
+      "title": "",
+      "type": "create_entry"
+     },
+     "told": {}
     }
    ]
   }

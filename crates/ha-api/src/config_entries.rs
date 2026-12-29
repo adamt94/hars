@@ -266,7 +266,7 @@ fn refusal(error: Error) -> Response {
         Error::UnknownHandler => json_message(StatusCode::NOT_FOUND, "Invalid handler specified"),
         Error::UnknownFlow => json_message(StatusCode::NOT_FOUND, "Invalid flow specified"),
         // Not caught by HA's views.
-        Error::UnknownEntry => crate::internal_error(),
+        Error::UnknownEntry | Error::Raised => crate::internal_error(),
         Error::UnknownStep(message) => json_message(StatusCode::BAD_REQUEST, &message),
         // Not HA's (it keeps every flow): "not now", said as its view
         // says a failed dependency.

@@ -982,6 +982,9 @@ pub enum Step {
         reason: Cow<'static, str>,
         description_placeholders: Option<Map<String, Value>>,
     },
+    /// Where HA's step raises: the flow stays as it was.
+    #[cfg(feature = "homekit")]
+    Raised,
 }
 
 impl Step {
@@ -1061,6 +1064,8 @@ pub enum Error {
     UnknownStep(String),
     /// `InvalidData`: its `schema_errors`.
     InvalidData(Map<String, Value>),
+    /// The step raised, which HA's views don't catch.
+    Raised,
     /// Every one of the [`MAX_FLOWS`] flows is in the middle of a step, so
     /// none can make room for a new one. HA has no such case: it keeps
     /// every flow.
@@ -1753,6 +1758,8 @@ impl Manager {
                     data,
                     options,
                 } => (title, data, options),
+                #[cfg(feature = "homekit")]
+                Step::Raised => return Err(Error::Raised),
             };
             if flows[i].of.is_some() {
                 // Completion and removal both hold lifecycle. A cancelled

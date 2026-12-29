@@ -250,22 +250,33 @@ impl Flow for Add {
 struct Options {
     /// They don't come from Home Assistant's YAML.
     managed: bool,
-    before: Value,
+    entry_id: String,
     options: Value,
 }
 
 pub(crate) fn options(_: &str, entry: &Map<String, Value>) -> Box<dyn Flow> {
-    let options = entry.get("options").cloned().unwrap_or_else(|| json!({}));
+    let entry_id = entry.get("entry_id").and_then(Value::as_str);
     Box::new(Options {
         managed: entry.get("source").is_none_or(|s| s != "import"),
-        before: options.clone(),
-        options,
+        entry_id: entry_id.unwrap_or_default().to_owned(),
+        options: json!({}),
     })
 }
 
 impl Options {
-    fn init(&mut self) -> Step {
-        self.options = self.before.clone();
+    /// The entry's options as they are now: they may have changed since the
+    /// flow began.
+    fn current(&self, cx: &Cx<'_>) -> Option<Map<String, Value>> {
+        let entry = cx.entries.get(&self.entry_id)?;
+        let options = entry.get("options").and_then(Value::as_object);
+        Some(options.cloned().unwrap_or_default())
+    }
+
+    fn init(&mut self, cx: &Cx<'_>) -> Step {
+        let Some(options) = self.current(cx) else {
+            return Step::Raised;
+        };
+        self.options = Value::Object(options);
         let filter = &self.options["filter"];
         let mode = self.options["mode"].as_str().unwrap_or("bridge");
         let entities = texts(filter, "include_entities");
@@ -340,6 +351,11 @@ impl Options {
         let filter = if how == "exclude" {
             filter(&domains, &[], &entities)
         } else {
+            // `split_entity_id`: one by the id of its registry row has no
+            // domain.
+            if entities.iter().any(|id| !id.contains('.')) {
+                return Step::Raised;
+            }
             // `_async_build_entities_filter`: a domain is there as a whole
             // unless some of it was chosen.
             let of = |d: &String| entities.iter().any(|id| id.split('.').next() == Some(d));
@@ -370,12 +386,15 @@ impl Flow for Options {
     ) -> StepFuture<'a> {
         Box::pin(async move {
             if !self.managed {
-                let Some(options) = input.and(self.before.as_object()) else {
+                if input.is_none() {
                     return form("yaml", None, None);
+                }
+                let Some(data) = self.current(cx) else {
+                    return Step::Raised;
                 };
                 return Step::CreateEntry {
                     title: String::new(),
-                    data: options.clone(),
+                    data,
                     options: None,
                 };
             }
@@ -384,7 +403,7 @@ impl Flow for Options {
             match (how, input) {
                 (Some(how), Some(input)) => self.finish(how, &Value::Object(input)),
                 (Some(how), None) => self.entities(cx, how),
-                (None, None) => self.init(),
+                (None, None) => self.init(cx),
                 (None, Some(input)) => {
                     let input = Value::Object(input);
                     for key in ["mode", "include_exclude_mode", "domains"] {

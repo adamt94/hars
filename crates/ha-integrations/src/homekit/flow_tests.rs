@@ -186,6 +186,14 @@ async fn bridges_are_added_and_changed_as_in_home_assistant() {
                 flows
                     .init_options(entry["entry_id"].as_str().unwrap())
                     .await
+            } else if let Some(change) = step.get("change") {
+                let all = entries.list().unwrap_or_default();
+                let entry = all.iter().find(|e| e["title"] == change["title"]).unwrap();
+                entries.update(entry["entry_id"].as_str().unwrap(), |entry| {
+                    entry.insert("options".into(), change["options"].clone());
+                    true
+                });
+                flows.configure(&flow, None).await
             } else if let Some(given) = step.get("answer") {
                 flows.configure(&flow, answer(given)).await
             } else {
@@ -195,6 +203,10 @@ async fn bridges_are_added_and_changed_as_in_home_assistant() {
             match result {
                 Err(Error::InvalidData(errors)) => {
                     assert_eq!(json!(errors), step["invalid"], "{at}");
+                    continue;
+                }
+                Err(Error::Raised) => {
+                    assert!(step["raised"].is_string(), "{at}");
                     continue;
                 }
                 Err(e) => panic!("{e:?}: {at}"),
