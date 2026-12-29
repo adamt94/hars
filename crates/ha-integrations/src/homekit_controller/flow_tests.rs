@@ -979,50 +979,117 @@ async fn a_change_is_asked_for_once_and_again_if_that_fails() {
     until("the press", || home.shown("event.the_lamp") != "unknown").await;
     let pressed = home.shown("event.the_lamp");
 
-    // The same number, and a lower one, are no change.
+    // What it said first may have come after it was read: then it is read
+    // once more. The same number, and a lower one, are no change.
     let asked = || {
         let all = accessory.asked();
         all.iter().filter(|(r, _)| r == "GET /accessories").count()
     };
-    assert_eq!(asked(), 1);
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let first = asked();
+    assert!(first <= 2, "{first}");
     let mut other = says("3");
     other[1]["ci"] = json!("7");
     network.say(&other).await;
     network.say(&says("2")).await;
     tokio::time::sleep(Duration::from_millis(100)).await;
-    assert_eq!(asked(), 1);
+    assert_eq!(asked(), first);
 
-    // It can't be reached as it says that it changed.
+    // It can't be reached as it says that it changed: that is tried again,
+    // and it is polled all the while, so it becomes unavailable.
     let lock = json!({"iid": 30, "type": "49", "characteristics": [
         {"iid": 31, "type": "25", "format": "bool", "perms": ["pr", "pw", "ev"], "value": true},
     ]});
+    let without = all.clone();
     all[0]["services"].as_array_mut().unwrap().push(lock);
     accessory.becomes(&all);
     accessory.turn(false);
     until("its end", || !accessory.busy()).await;
     network.say(&says("4")).await;
-    tokio::time::sleep(Duration::from_millis(50)).await;
+    let pass = async |times: usize| {
+        for _ in 0..times {
+            tokio::time::pause();
+            tokio::time::advance(Duration::from_secs(5)).await;
+            tokio::time::resume();
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    };
+    pass(80).await;
+    assert_eq!(home.shown("switch.the_lamp"), "unavailable");
+    assert_eq!(asked(), first);
     accessory.turn(true);
-    for _ in 0..16 {
-        tokio::time::pause();
-        tokio::time::advance(Duration::from_secs(5)).await;
-        tokio::time::resume();
-        tokio::time::sleep(Duration::from_millis(20)).await;
+    let there = ha_core::EntityId::parse("switch.the_lamp_2").unwrap();
+    // It connects within a minute, and the next try is at most one later.
+    for _ in 0..40 {
+        if home.hass.states().get(&there).is_none() {
+            pass(1).await;
+        }
     }
     let new = || home.shown("switch.the_lamp_2");
     until("the new switch", || new() == "on").await;
+    assert_eq!(asked(), first + 1);
     assert_eq!(home.shown("event.the_lamp"), pressed);
     until("the button", || accessory.subscribed().contains(&(1, 21))).await;
     // One subscribes to all of them again, and commands reach both.
     until("the switch", || accessory.subscribed().contains(&(1, 31))).await;
-    let data = json!({"entity_id": ["switch.the_lamp_2"]});
-    let data = data.as_object().unwrap().clone();
-    let off = home
-        .hass
-        .call_service("switch", "turn_off", data, None, false, None);
-    off.await.unwrap();
-    until("off", || new() == "off").await;
-    assert_eq!(home.shown("switch.the_lamp"), "off");
+    for (service, state) in [("turn_on", "on"), ("turn_off", "off")] {
+        let data = json!({"entity_id": ["switch.the_lamp", "switch.the_lamp_2"]});
+        let data = data.as_object().unwrap().clone();
+        let call = home
+            .hass
+            .call_service("switch", service, data, None, false, None);
+        call.await.unwrap();
+        until(state, || new() == state).await;
+        until(state, || home.shown("switch.the_lamp") == state).await;
+    }
+
+    // The button goes, and is back with its last press.
+    let button = all[0]["services"].as_array().unwrap().len() - 2;
+    all[0]["services"].as_array_mut().unwrap().remove(button);
+    accessory.becomes(&all);
+    network.say(&says("5")).await;
+    let event = ha_core::EntityId::parse("event.the_lamp").unwrap();
+    until("its end", || home.hass.states().get(&event).is_none()).await;
+    accessory.becomes(&without);
+    network.say(&says("6")).await;
+    until("the button", || home.hass.states().get(&event).is_some()).await;
+    assert_eq!(home.shown("event.the_lamp"), pressed);
     let state = home.entries.runtime("entry").unwrap().state;
     assert_eq!(state, EntryState::Loaded);
+}
+
+/// What an accessory says first is news too: it may have changed since it
+/// was read. An answer that makes no sense isn't the last word either.
+#[tokio::test]
+async fn the_first_word_of_an_accessory_is_news() {
+    let mut all = database();
+    let accessory = Accessory::start(ID, &all).await;
+    let network = Network::new(Vec::new()).await;
+    let entry = json!({
+        "entry_id": "entry", "domain": DOMAIN, "title": "Test", "version": 1,
+        "minor_version": 1, "unique_id": ID.to_lowercase(), "data": accessory.entry(),
+    });
+    let entry = entry.as_object().unwrap().clone();
+    let home = Home::new(&network, vec![entry.clone()]);
+    home.flows.run_entry(entry);
+    until("the lamp", || home.shown("switch.the_lamp") == "off").await;
+    until("the browser", || network.asker.lock().is_some()).await;
+    let lock = json!({"iid": 30, "type": "49", "characteristics": [
+        {"iid": 31, "type": "25", "format": "bool", "perms": ["pr", "pw", "ev"], "value": true},
+    ]});
+    all[0]["services"].as_array_mut().unwrap().push(lock);
+    accessory.becomes(&json!("nonsense"));
+    let asked = || {
+        let all = accessory.asked();
+        all.iter().filter(|(r, _)| r == "GET /accessories").count()
+    };
+    let before = asked();
+    network.say(&lamp(&accessory)).await;
+    until("an answer", || asked() == before + 1).await;
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    accessory.becomes(&all);
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(61)).await;
+    tokio::time::resume();
+    until("the new switch", || home.shown("switch.the_lamp_2") == "on").await;
 }

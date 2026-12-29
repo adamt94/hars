@@ -417,7 +417,10 @@ impl Accessory {
             for id in asked.split(',') {
                 let (aid, iid) = id.split_once('.').unwrap();
                 let id = (aid.parse().unwrap(), iid.parse().unwrap());
-                let found = Self::find(&mut database, id).unwrap();
+                let Some(found) = Self::find(&mut database, id) else {
+                    all.push(json!({"aid": id.0, "iid": id.1, "status": GONE}));
+                    continue;
+                };
                 assert!(found["perms"].as_array().unwrap().contains(&json!("pr")));
                 let mut said = json!({"aid": id.0, "iid": id.1, "status": code(id)});
                 // One without a value says nothing of it.
@@ -439,7 +442,10 @@ impl Accessory {
             }
             for c in sent.as_array().unwrap() {
                 let id = ids(c);
-                let found = Self::find(&mut database, id).unwrap();
+                let Some(found) = Self::find(&mut database, id) else {
+                    all.push(json!({"aid": id.0, "iid": id.1, "status": GONE}));
+                    continue;
+                };
                 if c.get("ev").is_some() {
                     if behaviour.no_events {
                         let head = "HTTP/1.1 400 Bad Request";
@@ -470,6 +476,10 @@ impl Accessory {
         Some(response(head, kind, body.as_bytes()))
     }
 }
+
+/// "Resource does not exist": it was asked for by someone who has yet to
+/// hear that the accessory changed.
+const GONE: i64 = -70409;
 
 fn response(head: &str, kind: &str, body: &[u8]) -> Vec<u8> {
     let length = body.len();

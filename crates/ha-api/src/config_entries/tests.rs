@@ -3516,7 +3516,25 @@ async fn a_device_its_accessory_no_longer_has_is_removed() {
                "device_id": id_of(device), "config_entry_id": entry})
     };
     let mut admin = Socket::open(&home, "admin").await;
-    // An entry that doesn't run can't say.
+    // Whether an entry can is learned as it is set up.
+    use ha_integrations::config_entries::EntryState;
+    for device in [lamp, "gone"] {
+        let reply = admin.call(&ask(device, &ids[0])).await.pop().unwrap();
+        let why = &reply["error"]["message"];
+        assert_eq!(why, "Config entry does not support device removal");
+    }
+    let offers = |of: &str| {
+        let entry = entries.get(of).unwrap();
+        crate::ws::config_entries::entry_json(&home.config, &entry)["supports_remove_device"]
+            .clone()
+    };
+    assert_eq!(offers(&ids[0]), false);
+    entries.set_state(&ids[0], EntryState::SetupInProgress, None);
+    assert_eq!(offers(&ids[0]), false);
+    entries.set_state(&ids[0], EntryState::Loaded, None);
+    assert_eq!(offers(&ids[0]), true);
+    assert_eq!(offers(&ids[1]), false);
+    // One that doesn't run now can't say.
     let reply = admin.call(&ask(lamp, &ids[0])).await.pop().unwrap();
     assert_eq!(reply["error"]["code"], "unknown_error");
     let mut user = Socket::open(&home, "user").await;
@@ -3540,16 +3558,17 @@ async fn a_device_its_accessory_no_longer_has_is_removed() {
         let left: Vec<_> = names().into_iter().map(|(name, _)| name).collect();
         assert_eq!(json!(left), removal["devices"]);
     }
-    // The page offers it once the integration is loaded.
-    let offers = |of: &str| {
-        let entry = entries.get(of).unwrap();
-        crate::ws::config_entries::entry_json(&home.config, &entry)["supports_remove_device"]
-            .clone()
+    // One that another entry has too stays with that one.
+    let shared = |entry: &str| ha_registry::DeviceInfo {
+        config_entry_id: entry.to_owned(),
+        identifiers: vec![json!(["homekit_controller:accessory-id", lamp])],
+        ..Default::default()
     };
-    use ha_integrations::config_entries::EntryState;
-    entries.set_state(&ids[0], EntryState::SetupInProgress, None);
-    assert_eq!(offers(&ids[0]), false);
-    entries.set_state(&ids[0], EntryState::Loaded, None);
-    assert_eq!(offers(&ids[0]), true);
-    assert_eq!(offers(&ids[1]), false);
+    home.registry.get_or_create_device(shared(&ids[1]));
+    let reply = admin.call(&ask(lamp, &ids[0])).await.pop().unwrap();
+    let why = &reply["error"]["message"];
+    assert_eq!(why, "Config entry not in device");
+    home.registry.get_or_create_device(shared(&ids[0]));
+    let reply = admin.call(&ask(lamp, &ids[0])).await.pop().unwrap();
+    assert_eq!(reply["result"]["config_entries"], json!([ids[1]]));
 }

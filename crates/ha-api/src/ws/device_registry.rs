@@ -175,8 +175,7 @@ fn remove_entry(conn: &Conn, id: u64, msg: &Map<String, Value>) -> Result<(), In
         fails("Unknown config entry");
         return Ok(());
     };
-    let domain = entry.get("domain").and_then(Value::as_str);
-    if !domain.is_some_and(super::config_entries::supports_remove_device) {
+    if !super::config_entries::supports_remove_device(config, &entry) {
         fails("Config entry does not support device removal");
         return Ok(());
     }

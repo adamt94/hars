@@ -1503,10 +1503,11 @@ entry, 13.0 MiB with it, and 0.00 s of CPU in 60 s. On a real network each
 mDNS packet wakes the listener, as Google Cast's does.
 
 With an accessory's parts that come and go (2026-12-29, on `e6f5b658`), the
-same x86-64 build is 15,228,712 bytes with the default features and 15,729,128
-with `homekit` (+500,416). That is 488 bytes over 15 MiB. The limit is for the
-default image, which doesn't have `homekit`. There is no new task or timer: a
-change is heard by the listener an entry already has.
+same x86-64 build is 15,229,352 bytes with the default features and 15,732,648
+with `homekit` (+503,296). That is 4,008 bytes over 15 MiB. The limit is for
+the default image, which doesn't have `homekit`. There is no new task: a
+change is heard by the listener an entry already has. A timer runs only after
+a refresh failed, once a minute until one succeeds.
 
 ### Android TV Remote, 2026-12-29
 
