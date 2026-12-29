@@ -155,7 +155,9 @@ impl Add {
 
     /// The entry, and one for each that has to be paired by itself
     /// (`_async_add_entries_for_accessory_mode_entities`).
-    fn finish(&self, cx: &mut Cx<'_>) -> Step {
+    async fn finish(&self, cx: &mut Cx<'_>) -> Step {
+        // Two that end together would choose the same ports.
+        cx.alone().await;
         let known = entries(cx.entries);
         let data = known.iter().filter_map(|e| e.get("data"));
         let ports: Vec<u64> = data.filter_map(|d| d["port"].as_u64()).collect();
@@ -231,7 +233,7 @@ impl Flow for Add {
     ) -> StepFuture<'a> {
         Box::pin(async move {
             match (step_id, input) {
-                ("pairing", Some(_)) => return self.finish(cx),
+                ("pairing", Some(_)) => return self.finish(cx).await,
                 ("pairing", None) => {}
                 (_, Some(input)) => {
                     self.domains = texts(&Value::Object(input), "include_domains");

@@ -218,6 +218,12 @@ pub struct Cx<'a> {
     /// which end at once.
     #[cfg(feature = "homekit")]
     pub(crate) also: &'a mut Vec<Also>,
+    /// Held once [`Cx::alone`] was asked for, until the entry is added.
+    #[cfg(feature = "homekit")]
+    adding: (
+        &'a Arc<tokio::sync::Mutex<()>>,
+        &'a mut Option<tokio::sync::OwnedMutexGuard<()>>,
+    ),
     domain: &'a str,
     unique_id: &'a mut Option<String>,
     /// An entry to reload once the step has answered
@@ -229,6 +235,16 @@ impl Cx<'_> {
     /// `async_set_unique_id(unique_id, raise_on_progress=False)`.
     pub fn set_unique_id(&mut self, unique_id: &str) {
         *self.unique_id = Some(unique_id.to_owned());
+    }
+
+    /// For what is chosen by the entries there are: no other is added from
+    /// here until the one this step makes is.
+    #[cfg(feature = "homekit")]
+    pub(crate) async fn alone(&mut self) {
+        let (lifecycle, held) = &mut self.adding;
+        if held.is_none() {
+            **held = Some(lifecycle.clone().lock_owned().await);
+        }
     }
 
     /// Whether the flow has a unique id yet.
@@ -1010,6 +1026,8 @@ pub enum FlowResult {
         title: String,
         version: u32,
         minor_version: u32,
+        /// The options the flow gave it. Its setup may have added more.
+        options: Map<String, Value>,
         /// The entry as stored, after its first setup attempt.
         entry: Map<String, Value>,
         /// Where that attempt left it: read before anything else (a
@@ -1545,12 +1563,6 @@ impl Manager {
             .await
     }
 
-    /// A HomeKit bridge's setup code as a picture, for the query of its URL.
-    #[cfg(feature = "homekit")]
-    pub fn homekit_code(&self, query: &str) -> Option<String> {
-        self.endpoints.homekit.code(query)
-    }
-
     /// Whether a flow in progress is an options flow, which HA has a manager
     /// of its own for: neither finds the other's.
     pub fn is_options(&self, flow_id: &str) -> Option<bool> {
@@ -1622,6 +1634,8 @@ impl Manager {
         let mut pending_secret = None;
         #[cfg(feature = "homekit")]
         let (mut pairing, mut also) = (None, Vec::new());
+        #[allow(unused_mut)]
+        let mut held = None;
         let mut reload = None;
         let step = {
             let mut cx = Cx {
@@ -1638,6 +1652,8 @@ impl Manager {
                 pairing: &mut pairing,
                 #[cfg(feature = "homekit")]
                 also: &mut also,
+                #[cfg(feature = "homekit")]
+                adding: (&self.lifecycle, &mut held),
             };
             // A flow deleted while its step runs: the step ends there, as
             // its reply would be `UnknownFlow` anyway. (HA lets the step run
@@ -1667,15 +1683,16 @@ impl Manager {
         // Held from adding an entry until its task can be found and
         // stopped, so a removal comes before both or after both.
         let adding = match step {
-            Step::CreateEntry { .. } => Some(match &unique_id {
-                Some(id) if replaces(&domain) => self.make_way(&domain, id).await,
+            Step::CreateEntry { .. } => Some(match (held, &unique_id) {
+                (Some(held), _) => held,
+                (None, Some(id)) if replaces(&domain) => self.make_way(&domain, id).await,
                 _ => self.lifecycle.clone().lock_owned().await,
             }),
             _ => None,
         };
         #[cfg(feature = "homekit")]
         let mut others = Vec::new();
-        let (title, entry, replaced, stops) = {
+        let (title, options, entry, replaced, stops) = {
             let mut flows = self.flows.lock();
             let Some(i) = find(&flows) else {
                 // Deleted while the step ran: `UnknownFlow`, unless the
@@ -1817,8 +1834,9 @@ impl Manager {
                 unique_id.as_deref(),
                 data,
             );
-            if let Some(opts) = options {
-                entry.insert("options".into(), Value::Object(opts));
+            let options = options.unwrap_or_default();
+            if !options.is_empty() {
+                entry.insert("options".into(), Value::Object(options.clone()));
             }
             entry.insert("version".into(), json!(version));
             entry.insert("minor_version".into(), json!(minor_version));
@@ -1831,7 +1849,7 @@ impl Manager {
             if let Some(pairing) = pairing {
                 pairing.claim();
             }
-            (title, entry, replaced, stops)
+            (title, options, entry, replaced, stops)
         };
         let entry_id = entry
             .get("entry_id")
@@ -1868,6 +1886,10 @@ impl Manager {
                 }
                 #[cfg(feature = "homekit")]
                 for other in &others {
+                    if let Some(id) = other.get("entry_id").and_then(Value::as_str) {
+                        let state = EntryState::SetupInProgress;
+                        this.entries.set_state(id, state, None);
+                    }
                     // The reply is only about the flow's own.
                     this.setup_entry(other, tokio::sync::oneshot::channel().0);
                 }
@@ -1909,6 +1931,7 @@ impl Manager {
             title,
             version,
             minor_version,
+            options,
             runtime,
             entry: self.entries.get(&entry_id).unwrap_or(entry),
         })

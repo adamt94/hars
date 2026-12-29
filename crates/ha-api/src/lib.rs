@@ -75,6 +75,10 @@ pub struct ApiConfig {
     /// Why there are no flows though this install could have them (a
     /// store can't be written): what the flow views answer instead.
     pub flows_unavailable: Option<Arc<str>>,
+    /// The HomeKit bridges' setup codes. They are shown whether or not
+    /// there are flows.
+    #[cfg(feature = "homekit")]
+    pub homekit: Option<Arc<ha_integrations::homekit_controller::Shared>>,
     /// The frontend's per-user and system settings.
     pub frontend_data: Arc<FrontendData>,
     /// Home Assistant Labs' preview features.

@@ -13,7 +13,8 @@ crates/ha-integrations/src/homekit/vectors/flow.json:
 - `domains`: what can be included, with the names shown;
 - `runs`: for each of `RUNS` the entity registry, the states, the entries
   there are before, and for each step (a flow started, answered, or started
-  for an entry's options) the answer and the entries after it;
+  for an entry's options) the answer the entries after it and what was
+  told of them;
 - `codes`: the URI of a setup code, and the QR code's rows for it.
 
 The end of a name that was taken is random; it is `??` here. What Home
@@ -177,9 +178,11 @@ async def run(before, steps):
     from homeassistant import bootstrap, core, loader
     from homeassistant.components import homekit
     from homeassistant.components.homekit import config_flow, util
-    from homeassistant.config_entries import ConfigEntries, ConfigEntry
+    from homeassistant.config_entries import (
+        SIGNAL_CONFIG_ENTRY_CHANGED, ConfigEntries, ConfigEntry)
     from homeassistant.data_entry_flow import InvalidData
     from homeassistant.helpers import config_validation as cv, entity_registry as er
+    from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
     async def set_up(hass, entry):
         homekit._async_import_options_from_data_if_missing(hass, entry)
@@ -212,7 +215,8 @@ async def run(before, steps):
         def result(got):
             kind = str(got["type"])
             if kind != "form":
-                return {"type": kind, "title": got["title"]}
+                # An options flow's has none.
+                return {"type": kind, "title": got["title"], "options": got.get("options")}
             schema = got["data_schema"]
             if schema is not None:
                 schema = voluptuous_serialize.convert(
@@ -228,6 +232,15 @@ async def run(before, steps):
 
         alone = config_flow._async_get_entity_ids_for_accessory_mode
         domains = config_flow._domains_set_from_entities
+
+        # What subscribers to the entries are told, for each entry.
+        told = {}
+
+        @core.callback
+        def heard(change, entry):
+            told.setdefault(entry.title, []).append([change.value, entry.state.value])
+
+        async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, heard)
 
         out = []
         with (
@@ -265,7 +278,9 @@ async def run(before, steps):
                         entry, options=kept if had is False else {**kept, "devices": had})
                 for _ in range(3):
                     await hass.async_block_till_done()
-                out.append({**step, "result": result(got), "entries": entries()})
+                out.append({**step, "result": result(got), "entries": entries(),
+                            "told": told})
+                told = {}
         got = json.loads(json.dumps(out))
         states = [[s.entity_id, s.state, dict(s.attributes)] for s in hass.states.async_all()]
         await hass.async_stop(force=True)

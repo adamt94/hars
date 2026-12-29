@@ -93,7 +93,7 @@ impl Shared {
     }
 
     /// The picture at `/api/homekit/pairingqr?<query>`.
-    pub(crate) fn code(&self, query: &str) -> Option<String> {
+    pub fn code(&self, query: &str) -> Option<String> {
         let (entry_id, secret) = query.split_once('-')?;
         let codes = self.codes.lock();
         let mut all = codes.iter();

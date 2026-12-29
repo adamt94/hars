@@ -12,14 +12,19 @@ use axum::{
 
 pub(crate) fn routes(shared: Shared) -> Router {
     Router::new()
-        .route("/api/homekit/pairingqr", get(show))
+        // HA's view has no `head`.
+        .route("/api/homekit/pairingqr", get(show).head(only_get))
         .with_state(shared)
+}
+
+async fn only_get() -> Response {
+    crate::config_entries::not_allowed("GET,OPTIONS")
 }
 
 /// The secret in the query is all that is asked for.
 async fn show(State(shared): State<Shared>, RawQuery(query): RawQuery) -> Response {
-    let flows = shared.config.flows.as_ref();
-    match flows.and_then(|flows| flows.homekit_code(&query?)) {
+    let homekit = shared.config.homekit.as_ref();
+    match homekit.and_then(|homekit| homekit.code(&query?)) {
         Some(svg) => {
             let headers = [
                 (header::CONTENT_TYPE, "image/svg+xml"),
@@ -60,8 +65,9 @@ mod tests {
         let components = Components::new(&hass, registry, Default::default());
         // With a stand-in for the mDNS group it keeps to this machine.
         let nobody = SocketAddrV4::new(Ipv4Addr::LOCALHOST, 9);
+        let shared = Arc::new(Shared::at(nobody, Duration::ZERO));
         let endpoints = ha_integrations::Endpoints {
-            homekit: Arc::new(Shared::at(nobody, Duration::ZERO)),
+            homekit: shared.clone(),
             ..Default::default()
         };
         let flows = Manager::new(&hass, entries, components, endpoints, Vec::new(), None).unwrap();
@@ -98,18 +104,21 @@ mod tests {
 
         let auth = crate::test_util::auth(true);
         let config = ApiConfig {
-            flows: Some(flows.clone()),
+            homekit: Some(shared),
             ..Default::default()
         };
         let router = crate::router(hass.clone(), auth, &config);
-        let get = async |url: &str| {
-            let request = Request::builder().uri(url).body(Body::empty()).unwrap();
+        let ask = async |method: &str, url: &str| {
+            let request = Request::builder().method(method).uri(url);
+            let request = request.body(Body::empty()).unwrap();
             let response = router.clone().oneshot(request).await.unwrap();
             let kind = response.headers().get("content-type").cloned();
             let status = response.status().as_u16();
             let body = to_bytes(response.into_body(), 1 << 20).await.unwrap();
             (status, kind, String::from_utf8(body.to_vec()).unwrap())
         };
+        let get = async |url: &str| ask("GET", url).await;
+        assert_eq!(ask("HEAD", url).await.0, 405);
         let (status, kind, svg) = get(url).await;
         assert_eq!(status, 200);
         assert_eq!(kind.unwrap(), "image/svg+xml");

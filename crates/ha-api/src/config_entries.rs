@@ -121,7 +121,7 @@ pub(crate) fn head(path: Option<&str>) -> Option<Response> {
 }
 
 /// aiohttp's `HTTPMethodNotAllowed`.
-fn not_allowed(allow: &'static str) -> Response {
+pub(crate) fn not_allowed(allow: &'static str) -> Response {
     (
         StatusCode::METHOD_NOT_ALLOWED,
         [
@@ -196,6 +196,7 @@ fn result_json(views: &Views, result: FlowResult) -> Value {
             title,
             version,
             minor_version,
+            options,
             entry,
             runtime,
         } => json!({
@@ -206,7 +207,7 @@ fn result_json(views: &Views, result: FlowResult) -> Value {
             "description_placeholders": null,
             "title": title,
             "minor_version": minor_version,
-            "options": entry.get("options").cloned().unwrap_or_else(|| json!({})),
+            "options": options,
             "subentries": [],
             "version": version,
             "result": crate::ws::config_entries::entry_json_at(
