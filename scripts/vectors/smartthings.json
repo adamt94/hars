@@ -1,0 +1,244 @@
+{
+  "air_conditioner": {
+    "beep_is_on": true,
+    "beep_switch_uid": "dev-ac_main_samsungce.airConditionerBeep_beep_beep",
+    "current_temperature": 24.5,
+    "extra_state_attributes": {
+      "drlc_status_duration": 60,
+      "drlc_status_level": 1,
+      "drlc_status_override": false
+    },
+    "fan_mode": "medium",
+    "fan_modes": [
+      "auto",
+      "low",
+      "medium",
+      "high",
+      "turbo"
+    ],
+    "hvac_mode": "cool",
+    "hvac_modes": [
+      "off",
+      "auto",
+      "cool",
+      "dry",
+      "fan_only",
+      "heat"
+    ],
+    "lighting_is_on": false,
+    "lighting_switch_uid": "dev-ac_main_samsungce.airConditionerLighting_lighting_lighting",
+    "preset_mode": "wind_free",
+    "preset_modes": [
+      "none",
+      "sleep",
+      "boost",
+      "wind_free",
+      "quiet"
+    ],
+    "supported_features": 441,
+    "swing_mode": "vertical",
+    "swing_modes": [
+      "off",
+      "vertical",
+      "horizontal",
+      "both"
+    ],
+    "target_temperature": 22.0,
+    "unique_id": "dev-ac_main"
+  },
+  "button_event": {
+    "device_class": "button",
+    "event_types": [
+      "pushed",
+      "double",
+      "held"
+    ],
+    "unique_id": "dev-btn_main_button"
+  },
+  "cover": {
+    "current_cover_position": 65,
+    "device_class": "shade",
+    "extra_state_attributes": {
+      "battery_level": 88
+    },
+    "is_closed": false,
+    "is_closing": false,
+    "is_opening": false,
+    "supported_features": 7,
+    "unique_id": "dev-shade_main"
+  },
+  "fan": {
+    "is_on": true,
+    "percentage": 66,
+    "speed_count": 3,
+    "supported_features": 49,
+    "unique_id": "dev-fan_main"
+  },
+  "fridge": {
+    "cooler_max": 7,
+    "cooler_min": 1,
+    "cooler_step": 1,
+    "cooler_uid": "dev-fridge_cooler_thermostatCoolingSetpoint_coolingSetpoint_coolingSetpoint",
+    "cooler_unit": "\u00b0C",
+    "cooler_value": 3,
+    "dishwasher_cancel_suffix": "samsungce.dishwasherOperation_cancel_drain",
+    "filter_reset_uid": "dev-fridge_main_custom.waterFilter_resetWaterFilter",
+    "icemaker_is_on": true,
+    "icemaker_uid": "dev-fridge_icemaker_switch_switch_switch",
+    "power_cool_is_on": true,
+    "power_cool_uid": "dev-fridge_main_samsungce.powerCool_activated_activated"
+  },
+  "lamp": {
+    "brightness": 255,
+    "is_on": true,
+    "supported_color_modes": [
+      "brightness"
+    ],
+    "unique_id": "dev-hood_lamp"
+  },
+  "light": {
+    "brightness": 128,
+    "color_mode": "hs",
+    "color_temp_kelvin": 2700,
+    "hs_color": [
+      180.0,
+      80
+    ],
+    "is_on": true,
+    "max_color_temp_kelvin": 9000,
+    "min_color_temp_kelvin": 2000,
+    "supported_color_modes": [
+      "color_temp",
+      "hs"
+    ],
+    "supported_features": 32,
+    "unique_id": "dev-bulb_main"
+  },
+  "lock": {
+    "extra_state_attributes": {
+      "code_id": "1",
+      "code_name": "Owner",
+      "lock_state": "locked",
+      "method": "keypad"
+    },
+    "is_locked": true,
+    "unique_id": "dev-lock_main"
+  },
+  "media_player": {
+    "device_class": "speaker",
+    "is_volume_muted": false,
+    "media_artist": "Synth",
+    "media_title": "Dawn Chorus",
+    "repeat": "one",
+    "shuffle": true,
+    "source": "bluetooth",
+    "source_list": [
+      "digital_input",
+      "bluetooth",
+      "hdmi1",
+      "wifi"
+    ],
+    "state": "playing",
+    "supported_features": 318909,
+    "unique_id": "dev-bar_main",
+    "volume_level": 0.35
+  },
+  "plug_switch": {
+    "is_on": true,
+    "unique_id": "dev-plug_main_switch_switch_switch"
+  },
+  "process_status": {
+    "remaining_components": [
+      "lamp",
+      "main"
+    ],
+    "remaining_main_capabilities": [
+      "custom.disabledCapabilities",
+      "custom.disabledComponents",
+      "washerOperatingState"
+    ]
+  },
+  "scene": {
+    "extra_state_attributes": {
+      "color": "FF9900",
+      "icon": "213",
+      "location_id": "loc-home"
+    },
+    "name": "Evening",
+    "unique_id": "scene-evening"
+  },
+  "thermostat": {
+    "current_humidity": 48,
+    "current_temperature": 20.5,
+    "fan_mode": "auto",
+    "fan_modes": [
+      "auto",
+      "on"
+    ],
+    "hvac_action": "heating",
+    "hvac_mode": "heat_cool",
+    "hvac_modes": [
+      "off",
+      "heat",
+      "cool",
+      "heat_cool",
+      "auto"
+    ],
+    "supported_features": 395,
+    "target_temperature": null,
+    "target_temperature_high": 24.0,
+    "target_temperature_low": 19.0,
+    "unique_id": "dev-therm_main"
+  },
+  "vacuum": {
+    "activity": "returning",
+    "fan_speed": "quiet",
+    "fan_speed_list": [
+      "normal",
+      "maximum",
+      "smart",
+      "quiet"
+    ],
+    "supported_features": 12340,
+    "unique_id": "dev-vac_main"
+  },
+  "washer": {
+    "energy_sensor_uid": "dev-washer_main_powerConsumptionReport_powerConsumption_energy_meter",
+    "energy_sensor_unit": "kWh",
+    "energy_sensor_value": 1.45,
+    "job_sensor_uid": "dev-washer_main_washerOperatingState_washerJobState_washerJobState",
+    "job_sensor_value": "ai_wash",
+    "operating_state_current": "run",
+    "operating_state_options": [
+      "stop",
+      "run",
+      "pause"
+    ],
+    "operating_state_uid": "dev-washer_main_washerOperatingState_machineState_machineState",
+    "power_binary_sensor_device_class": "power",
+    "power_binary_sensor_is_on": true,
+    "power_binary_sensor_uid": "dev-washer_main_switch_switch_switch",
+    "power_sensor_extra": {
+      "power_consumption_end": "2026-06-01T10:15:00Z",
+      "power_consumption_start": "2026-06-01T10:00:00Z"
+    },
+    "power_sensor_uid": "dev-washer_main_powerConsumptionReport_powerConsumption_power_meter",
+    "power_sensor_unit": "W",
+    "power_sensor_value": 320,
+    "rinse_max": 5,
+    "rinse_min": 1,
+    "rinse_mode": "box",
+    "rinse_step": 1.0,
+    "rinse_uid": "dev-washer_main_custom.washerRinseCycles_washerRinseCycles_washerRinseCycles",
+    "rinse_value": 2,
+    "spin_current": "rinse_hold",
+    "spin_options": [
+      "no_spin",
+      "rinse_hold",
+      "400",
+      "800",
+      "1200"
+    ],
+    "spin_uid": "dev-washer_main_custom.washerSpinLevel_washerSpinLevel_washerSpinLevel"
+  }
+}

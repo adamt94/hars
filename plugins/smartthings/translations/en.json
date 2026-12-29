@@ -1,0 +1,34 @@
+{
+  "title": "SmartThings",
+  "config": {
+    "step": {
+      "user": {
+        "title": "SmartThings",
+        "description": "Enter a SmartThings Personal Access Token or OAuth2 credentials.",
+        "data": {
+          "access_token": "Access token",
+          "installed_app_id": "Installed SmartApp ID for SSE push (optional)",
+          "refresh_token": "OAuth2 refresh token (optional)",
+          "client_id": "OAuth2 client ID (optional)",
+          "client_secret": "OAuth2 client secret (optional)"
+        }
+      },
+      "location": {
+        "title": "Select SmartThings location",
+        "data": {
+          "location_id": "Location"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Authentication failed. Check your SmartThings token.",
+      "cannot_connect": "Could not reach SmartThings.",
+      "no_locations": "No SmartThings locations found on this account.",
+      "invalid_location": "Pick a valid SmartThings location."
+    },
+    "abort": {
+      "already_configured": "This SmartThings location is already configured.",
+      "already_in_progress": "A setup flow is already in progress."
+    }
+  }
+}

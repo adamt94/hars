@@ -27,6 +27,7 @@ using it.
 | [Samsung TV](#samsung-tv) | `samsungtv` | Local WebSocket and Wake-on-LAN | Install the plugin after import or before pairing |
 | [LG webOS TV](#lg-webos-tv) | `webostv` | Local WebSocket, optional Wake-on-LAN | Install the plugin after import or before pairing |
 | [Sonos](#sonos) | `sonos` | Local UPnP events and SOAP | Install the plugin after import or before UI setup |
+| [SmartThings](#smartthings) | `smartthings` | Cloud SSE push or PAT polling | Install the plugin after import or before token setup |
 | [Google Cast](#google-cast) | `cast` | Local, found by mDNS, pushed over TLS | The UI, or import |
 | [Philips Hue](#philips-hue) | `hue` | Local, pushed by the bridge | The UI, or import |
 | [TP-Link Smart Home](#tp-link-smart-home) | `tplink` | Local, polled every 5 s | The UI, or import, with the `tplink` build feature |
@@ -613,6 +614,17 @@ player controls for playback, grouping, favorites and URLs. The Sonos actions
 read, play and remove queue items. Queue positions start at zero. Target one
 room per group when removing tracks. Soundbar settings and battery level
 depend on the model.
+
+### SmartThings
+
+Install the [SmartThings plugin and its Python environment](../plugins/smartthings/README.md)
+to activate imported v3 SmartThings entries or add a location by OAuth2
+token or Personal Access Token. SmartApp entries use SmartThings SSE push and
+clean up subscriptions on unload; PAT entries poll every 60 seconds and skip
+unchanged updates. Supported devices cover Samsung air conditioners,
+thermostats, washers, dryers, dishwashers, refrigerators, ovens, hoods, Jet
+Bot vacuums and soundbars alongside SmartThings lights, switches, fans,
+covers, locks, button events, sensors and scenes.
 
 ### Google Cast
 
