@@ -484,6 +484,9 @@ Home Assistant's interval.
 
 Not yet:
 
+- An air conditioner with °F: its temperatures are °C numbers whatever your
+  unit, here and in Apple Home. Use it with °C only
+  ([#197](https://github.com/adamt94/hars/issues/197)).
 - A Bot in switch mode.
 - Every other SwitchBot device type.
 - SwitchBot webhooks. They need a public URL, and hars has no remote access
