@@ -77,6 +77,8 @@ pub(super) struct Desk<'a> {
     pub calls: &'a mut Vec<Act>,
     /// When the accessory wants [`Thing::due`].
     pub later: &'a mut Vec<Later>,
+    /// What was asked for can't be done: the controller is told so.
+    pub failed: bool,
 }
 
 impl Desk<'_> {

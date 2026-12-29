@@ -280,11 +280,11 @@ impl Television {
             tracing::warn!("{}: Unhandled key press for {value}", desk.entity);
             return;
         };
-        let state = desk.hass.states().get(desk.entity);
-        if let Some(state) = state
-            && key == "play_pause"
-            && self.plays
-        {
+        if key == "play_pause" && self.plays {
+            let Some(state) = desk.hass.states().get(desk.entity) else {
+                desk.failed = true;
+                return;
+            };
             let service = match state.state.as_str() {
                 "playing" => "media_pause",
                 "paused" => "media_play",

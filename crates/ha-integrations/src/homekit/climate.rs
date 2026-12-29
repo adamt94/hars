@@ -505,6 +505,10 @@ impl Thing for Thermostat {
 
     /// `_set_chars`.
     fn all_written(&mut self, desk: &mut Desk<'_>, sent: &[(At, Value)]) {
+        // Its fan's are another service's.
+        if sent.iter().all(|(at, _)| at.0 != self.target.0) {
+            return;
+        }
         let of = |at: Option<At>| {
             let sent = sent.iter().rev().find(|(to, _)| Some(*to) == at);
             sent.map(|(_, value)| value)
@@ -512,6 +516,7 @@ impl Thing for Thermostat {
         let of_target = of(Some(self.target));
         let target = of_target.and_then(Num::of).map(Num::float);
         let Some(state) = desk.hass.states().get(desk.entity) else {
+            desk.failed = true;
             return;
         };
         let has = |feature| features(&state) & feature != 0;

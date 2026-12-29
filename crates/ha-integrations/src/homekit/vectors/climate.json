@@ -11262,6 +11262,164 @@
     }
    ],
    "version": 6
+  },
+  {
+   "answer": null,
+   "gone": "climate.full",
+   "version": 6
+  },
+  {
+   "answer": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 10,
+      "status": -70402
+     },
+     {
+      "aid": 370071255,
+      "iid": 12,
+      "status": -70402
+     },
+     {
+      "aid": 370071255,
+      "iid": 20,
+      "status": 0
+     }
+    ]
+   },
+   "calls": [
+    [
+     "homekit_state_change",
+     74,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_fan_mode",
+      "value": null
+     }
+    ],
+    [
+     "call_service",
+     74,
+     {
+      "domain": "climate",
+      "service": "set_fan_mode",
+      "service_data": {
+       "entity_id": "climate.full",
+       "fan_mode": "medium"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     370071255,
+     12,
+     23.0,
+     false
+    ],
+    [
+     370071255,
+     20,
+     66.66666666666667,
+     false
+    ]
+   ],
+   "version": 6,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 10,
+      "value": 1
+     },
+     {
+      "aid": 370071255,
+      "iid": 12,
+      "value": 23
+     },
+     {
+      "aid": 370071255,
+      "iid": 20,
+      "value": 60
+     }
+    ]
+   }
+  },
+  {
+   "answer": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 15,
+      "status": -70402
+     }
+    ]
+   },
+   "news": [
+    [
+     370071255,
+     15,
+     19.0,
+     false
+    ]
+   ],
+   "version": 6,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 15,
+      "value": 19
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     75,
+     {
+      "display_name": "full",
+      "entity_id": "climate.full",
+      "service": "set_fan_mode",
+      "value": null
+     }
+    ],
+    [
+     "call_service",
+     75,
+     {
+      "domain": "climate",
+      "service": "set_fan_mode",
+      "service_data": {
+       "entity_id": "climate.full",
+       "fan_mode": "low"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     370071255,
+     20,
+     33.33333333333334,
+     false
+    ]
+   ],
+   "version": 6,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 370071255,
+      "iid": 20,
+      "value": 20
+     }
+    ]
+   }
   }
  ],
  "version": 2

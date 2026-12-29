@@ -85,9 +85,11 @@ impl Thing for Humidifier {
             desk.call("humidifier", service, data, said.into());
         }
         let Some(sent) = of(self.wanted) else { return };
-        let Some((wanted, state)) = Num::of(sent).zip(desk.hass.states().get(desk.entity)) else {
+        let Some(state) = desk.hass.states().get(desk.entity) else {
+            desk.failed = true;
             return;
         };
+        let Some(wanted) = Num::of(sent) else { return };
         let limit = |key: &str, usual: i64| {
             let limit = state.attributes.get(key).and_then(Value::as_f64);
             limit.map_or(usual, round_int)

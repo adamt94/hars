@@ -9,6 +9,7 @@ use crate::hap::host::{self, Door, Host, Nonsense, Who};
 use crate::hap::served::{Accessory, At, News};
 use crate::hap::tlv;
 use crate::homekit_controller::Names;
+use futures_util::FutureExt;
 use ha_core::entityfilter::{EntityFilter, FilterLists};
 use ha_core::py::{eq_json, str_json};
 use ha_core::storage::write_atomic;
@@ -111,8 +112,9 @@ impl Wanted {
     }
 }
 
-/// What one request sent to a service of an accessory.
-type Together = (u64, u16, Vec<(At, Value)>);
+/// What one request sent to a service of an accessory, and where the results
+/// for it are.
+type Together = (u64, u16, Vec<(At, Value)>, Vec<usize>);
 
 /// What an entity is to an accessory.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -224,6 +226,7 @@ impl Part {
             accessory: &mut self.accessory,
             calls,
             later: &mut later,
+            failed: false,
         };
         let done = work(&mut *self.thing, &mut desk);
         for later in later {
@@ -525,6 +528,7 @@ impl Bridge {
                 accessory: &mut accessory,
                 calls: &mut calls,
                 later: &mut Vec::new(),
+                failed: false,
             },
             iids,
             state,
@@ -940,9 +944,8 @@ impl Bridge {
         }
         let mut calls = Vec::new();
         let mut results = Vec::new();
-        let mut fine = true;
-        let mut parts = self.parts.lock();
-        let parts = &mut *parts;
+        let mut guard = self.parts.lock();
+        let parts = &mut *guard;
         // What each part of an accessory was sent.
         let mut together: Vec<Together> = Vec::new();
         for one in asked {
@@ -954,7 +957,6 @@ impl Bridge {
             };
             let (aid, iid) = id(one)?;
             let mut result = |status: i64| {
-                fine &= status == 0;
                 results.push(json!({"aid": aid, "iid": iid, "status": status}));
             };
             if value.is_null() {
@@ -989,28 +991,41 @@ impl Bridge {
                 continue;
             }
             let kept = part.accessory.get(at).value().clone();
-            part.desk(&self.hass, &mut calls, |thing, desk| {
+            let failed = part.desk(&self.hass, &mut calls, |thing, desk| {
                 thing.written(desk, at, &kept);
+                desk.failed
             });
             self.publish(std::mem::take(&mut part.accessory.news), None);
-            if changed {
+            let place = results.len() - 1;
+            if failed {
+                results[place]["status"] = json!(status::FAILED);
+            } else if changed {
                 part.accessory.tell(at);
                 self.publish(std::mem::take(&mut part.accessory.news), Some(from));
             }
             let sent = (at, value.clone());
             match together.iter_mut().find(|t| (t.0, t.1) == (aid, at.0)) {
-                Some((_, _, all)) => all.push(sent),
-                None => together.push((aid, at.0, vec![sent])),
+                Some((_, _, all, places)) => {
+                    all.push(sent);
+                    places.push(place);
+                }
+                None => together.push((aid, at.0, vec![sent], vec![place])),
             }
         }
-        for (aid, _, all) in together {
+        for (aid, _, all, places) in together {
             if let Some(part) = parts.all.iter_mut().find(|p| p.accessory.aid == aid) {
-                part.desk(&self.hass, &mut calls, |thing, desk| {
+                let failed = part.desk(&self.hass, &mut calls, |thing, desk| {
                     thing.all_written(desk, &all);
+                    desk.failed
                 });
                 self.publish(std::mem::take(&mut part.accessory.news), None);
+                for place in places.into_iter().filter(|_| failed) {
+                    results[place]["status"] = json!(status::FAILED);
+                }
             }
         }
+        drop(guard);
+        let fine = results.iter().all(|one| one["status"] == 0);
         self.act(calls);
         self.sooner.notify_one();
         Ok((!fine).then(|| json!({"characteristics": results})))
@@ -1018,7 +1033,8 @@ impl Bridge {
 
     // ---- actions and time ----
 
-    /// `async_call_service`.
+    /// `async_call_service`. What services do at once is done when this
+    /// returns, so a later request comes after it: call it without a lock.
     fn act(&self, calls: Vec<Act>) {
         if calls.is_empty() {
             return;
@@ -1029,7 +1045,7 @@ impl Bridge {
             all.push((call, Context::at(now), now));
         }
         let hass = self.hass.clone();
-        tokio::spawn(async move {
+        let mut work = Box::pin(async move {
             let calls = all.into_iter().map(|(act, context, now)| {
                 let hass = &hass;
                 async move {
@@ -1059,6 +1075,9 @@ impl Bridge {
             });
             futures_util::future::join_all(calls).await;
         });
+        if work.as_mut().now_or_never().is_none() {
+            tokio::spawn(work);
+        }
     }
 
     /// When the next accessory wants to go on.
@@ -1070,7 +1089,6 @@ impl Bridge {
     pub fn run_due(&self) {
         let now = Instant::now();
         let mut parts = self.parts.lock();
-        let parts = &mut *parts;
         let mut calls = Vec::new();
         for part in &mut parts.all {
             let before = part.due.len();
@@ -1080,6 +1098,7 @@ impl Bridge {
             }
             self.publish(std::mem::take(&mut part.accessory.news), None);
         }
+        drop(parts);
         self.act(calls);
     }
 }

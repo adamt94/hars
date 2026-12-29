@@ -461,6 +461,11 @@ RIG_STEPS = [
     shown("cover.blind", "open", supported_features=1 | 2),
     shown("cover.curtain", "open", device_class="garage"),
     {"accessories": True},
+    # What is gone can't be asked for its limits.
+    {"gone": "humidifier.wet"},
+    written("humidifier.wet", to("Active", 0),
+            to("RelativeHumidityHumidifierThreshold", 41)),
+    written("humidifier.wet", to("Active", 1)),
 ]
 
 def warm(features, modes=None, low=None, high=None, **more):
@@ -593,6 +598,11 @@ CLIMATE_STEPS = [
     now_("climate.fan", "cool", fan_modes=["on"]),
     now_("water_heater.plain", "on", min_temp=20),
     {"accessories": True},
+    # Nothing is known of what is gone.
+    {"gone": "climate.full"},
+    written("climate.full", to(MODE, 1), to(WARMTH, 23), to("Fan Mode", 60)),
+    written("climate.full", to(HEATS, 19)),
+    written("climate.full", to("Fan Mode", 20)),
 ]
 KEY = "RemoteKey"
 MEDIA_STEPS = [
@@ -648,6 +658,10 @@ MEDIA_STEPS = [
     now_("remote.hub", "on", activity_list=["One"]),
     now_("media_player.all", "playing", source_list=["Not", "looked", "at"]),
     {"accessories": True},
+    # Whether what is gone plays can't be told.
+    {"gone": "media_player.tv"},
+    written("media_player.tv", to(KEY, 11), to("Mute", False)),
+    written("media_player.tv", to(KEY, 4)),
 ]
 
 

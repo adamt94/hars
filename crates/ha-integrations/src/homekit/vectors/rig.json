@@ -20621,6 +20621,123 @@
     }
    ],
    "version": 8
+  },
+  {
+   "answer": null,
+   "gone": "humidifier.wet",
+   "version": 8
+  },
+  {
+   "answer": {
+    "characteristics": [
+     {
+      "aid": 3648914439,
+      "iid": 12,
+      "status": -70402
+     },
+     {
+      "aid": 3648914439,
+      "iid": 13,
+      "status": -70402
+     }
+    ]
+   },
+   "calls": [
+    [
+     "homekit_state_change",
+     121,
+     {
+      "display_name": "wet",
+      "entity_id": "humidifier.wet",
+      "service": "turn_off",
+      "value": "Active to 0"
+     }
+    ],
+    [
+     "call_service",
+     121,
+     {
+      "domain": "humidifier",
+      "service": "turn_off",
+      "service_data": {
+       "entity_id": "humidifier.wet"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     3648914439,
+     12,
+     0,
+     false
+    ],
+    [
+     3648914439,
+     13,
+     41,
+     false
+    ]
+   ],
+   "version": 8,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 3648914439,
+      "iid": 12,
+      "value": 0
+     },
+     {
+      "aid": 3648914439,
+      "iid": 13,
+      "value": 41
+     }
+    ]
+   }
+  },
+  {
+   "answer": null,
+   "calls": [
+    [
+     "homekit_state_change",
+     122,
+     {
+      "display_name": "wet",
+      "entity_id": "humidifier.wet",
+      "service": "turn_on",
+      "value": "Active to 1"
+     }
+    ],
+    [
+     "call_service",
+     122,
+     {
+      "domain": "humidifier",
+      "service": "turn_on",
+      "service_data": {
+       "entity_id": "humidifier.wet"
+      }
+     }
+    ]
+   ],
+   "news": [
+    [
+     3648914439,
+     12,
+     1,
+     false
+    ]
+   ],
+   "version": 8,
+   "write": {
+    "characteristics": [
+     {
+      "aid": 3648914439,
+      "iid": 12,
+      "value": 1
+     }
+    ]
+   }
   }
  ],
  "version": 2

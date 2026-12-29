@@ -332,6 +332,36 @@ async fn televisions_players_and_doorbells_are_served_as_by_home_assistant() {
     replay(include_str!("vectors/media.json")).await;
 }
 
+/// What one request does starts before the next one is looked at.
+#[tokio::test(start_paused = true)]
+async fn requests_are_acted_on_in_their_order() {
+    let run = start(include_str!("vectors/media.json"));
+    // Those after the television is gone, which it isn't here: Play/Pause and
+    // Mute, and then an arrow.
+    let steps = run.v["steps"].as_array().unwrap();
+    let writes: Vec<_> = steps.iter().filter_map(|s| s.get("write")).collect();
+    let (own, _) = run.bridge.enter(Who::any(1));
+    let mut events = run.hass.bus().subscribe();
+    // Nothing else gets a turn between these.
+    for sent in &writes[writes.len() - 2..] {
+        assert_eq!(run.bridge.write(own, sent), Ok(None));
+    }
+    let mut seen = Vec::new();
+    while let Ok(event) = events.try_recv() {
+        seen.push(match &event.kind {
+            EventKind::Custom { name, .. } => name.to_string(),
+            EventKind::CallService { service, .. } => service.to_string(),
+            other => panic!("{other:?}"),
+        });
+    }
+    let changed = "homekit_state_change";
+    let key = "homekit_tv_remote_key_pressed";
+    assert_eq!(
+        seen,
+        [changed, "media_play_pause", changed, "volume_mute", key]
+    );
+}
+
 /// Home Assistant looks for linked sensors when a bridge starts, not when an
 /// accessory is made again.
 #[tokio::test(start_paused = true)]
