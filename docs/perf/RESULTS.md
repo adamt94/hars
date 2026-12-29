@@ -1603,3 +1603,10 @@ The binary measured 13,988,592 bytes and the mock child used 23,368 KiB RSS.
 | build and config | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
 |---|---|---|---|---|---|---|---|---|
 | default, DLNA with import repairs | 13.34 MiB | 18 ms | 13.2 MiB | 11.6 MiB | 0.000 % | 0.00 | 5 | 30s warm-up, 60s quiet |
+
+### Persistent notifications, 2026-12-29
+
+The x86-64 musl build with the default features (relocations packed, as the
+image's) went from 15,229,352 to 15,255,464 bytes: 26,112 more, under the
+15,728,640 limit. There is no new task or timer: a notification is stored and
+sent to open panels when an action makes it.

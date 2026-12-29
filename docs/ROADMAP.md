@@ -328,8 +328,7 @@ ids, addresses, names and coordinates replaced with fake ones
 - [x] WS frontend: `frontend/{get,set,subscribe}_{user,system}_data` in HA's
       `.storage/frontend.*` files, `frontend/get_themes`,
       `frontend/get_translations` and `frontend/get_icons` (bundled English
-      translations and icons, described below), `persistent_notification/subscribe`,
-      `repairs/list_issues`; the frontend's cold load gets every answer it
+      translations and icons, described below), `repairs/list_issues`; the frontend's cold load gets every answer it
       waits for (test replays it)
 - [x] Bundle translations and icons (`frontend/get_translations`,
       `frontend/get_icons`): HA 2026.6.1's generated English strings and
@@ -826,8 +825,14 @@ ids, addresses, names and coordinates replaced with fake ones
       cloud push to the registration's `push_url` with HA's body, 10 s
       timeout, status handling, errors and log lines. All 126 steps of
       `scripts/vectors/mobile_app_notify.py`'s 15 scenarios and its 20
-      rate-limit lines match. Not done: `notify.persistent_notification`,
-      Assist timer notifications (`mobile_app/timers.py`)
+      rate-limit lines match. Not done: Assist timer notifications
+      (`mobile_app/timers.py`)
+- [x] Persistent notifications (the frontend's notification panel):
+      `persistent_notification.create`, `.dismiss`, `.dismiss_all`,
+      `notify.persistent_notification`, WS `persistent_notification/get` and
+      `/subscribe`. Checked against HA by
+      `scripts/vectors/persistent_notification.py`. Not done: the
+      `persistent_notification` trigger
 - [x] WS `subscribe_entities` `include`/`exclude` filters (HA's `entityfilter`
       cases 1-6, `fnmatch` globs, `cv.entity_ids`): the app subscribes to
       zones and persons only

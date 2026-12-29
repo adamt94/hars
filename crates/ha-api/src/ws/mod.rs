@@ -168,8 +168,7 @@ pub(crate) enum Subscription {
     /// `config_entries/subscribe`: a [`Subscription::Listener`] whose
     /// listener the config entries drop as soon as it ends.
     Entries(Arc<parking_lot::Mutex<bool>>),
-    /// Registered so it can be unsubscribed, but nothing ever fires it
-    /// (`persistent_notification/subscribe` while there are none).
+    /// Registered so it can be unsubscribed, but nothing ever fires it.
     Idle,
     /// The companion app's push notification channel: torn down when
     /// unsubscribed or when the connection closes.

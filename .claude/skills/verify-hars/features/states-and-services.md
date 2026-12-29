@@ -29,13 +29,14 @@ Preconditions:
 - **Fresh states.** Run `$V api GET /api/states --save states`. `HTTP 200`; the list has `sun.sun`, `zone.home` and six `sensor.sun_next_*`.
 - **Report a state.** Run `$V api POST /api/states/sensor.verify_temp '{"state":"21.5","attributes":{"unit_of_measurement":"°C","friendly_name":"Verify temp"}}' --save temp-new`. `HTTP 201` (first time), then the same with `"22"` gives `HTTP 200`.
 - **Live events.** In one call, change a state while listening: `( sleep 1.5; $V api POST /api/states/sensor.verify_temp '{"state":"23"}' >/dev/null ) & $V ws --listen 3 --save events '{"type":"subscribe_events","event_type":"state_changed"}'; wait`. The transcript has an event with `"entity_id":"sensor.verify_temp"`, `old_state.state` `22` and `new_state.state` `23`.
-- **Services.** Run `$V api GET /api/services --save services`. Without a seed: only `system_log` (`clear`, `write`). With the automations seed: also `automation` (`reload`, `toggle`, `trigger`, `turn_off`, `turn_on`).
+- **Services.** Run `$V api GET /api/services --save services`. Without a seed: `system_log` (`clear`, `write`), `persistent_notification` (`create`, `dismiss`, `dismiss_all`) and `notify` (`persistent_notification`). With the automations seed: also `automation` (`reload`, `toggle`, `trigger`, `turn_off`, `turn_on`).
 - **Call a service.** Run `$V ws --save call '{"type":"call_service","domain":"system_log","service":"write","service_data":{"message":"from verify","level":"warning"}}'`, then `$V ws --until 'from verify' '{"type":"system_log/list"}'`. The first result is `success`; the log has `from verify`.
+- **Notification panel.** Run `$V api POST /api/services/persistent_notification/create '{"title":"Bins","message":"Put the **green** bin out","notification_id":"bins"}'`. In a `$V browser` script, click `getByText("Notifications", { exact: true })` in the sidebar: the message shows, and its `Dismiss` button takes it out of `$V ws '{"type":"persistent_notification/get"}'`.
 - **Overview.** Run `$V shot /home/overview overview --wait-text Overview`. Exit 0; with no devices the page reads `No devices here yet` with `Add new device`.
 
 ## Gotchas
 
-- A fresh install has no lights, switches or other controllable entities, and no `homeassistant.*` or `persistent_notification.*` services; controlling a device needs an integration (see "Not mapped yet" in README.md).
+- A fresh install has no lights, switches or other controllable entities, and no `homeassistant.*` services; controlling a device needs an integration (see "Not mapped yet" in README.md).
 - `POST /api/states` sets the state as a report; it doesn't call the device. It's the right stand-in for a sensor, not for "turn on the light".
 - WebSocket `call_service` takes `service_data` (or `target`), REST takes the data as the body.
 - The Overview on a new install is the generated "new overview dashboard"; `ws lovelace/config -> config_not_found` in `browser-errors.txt` is normal.

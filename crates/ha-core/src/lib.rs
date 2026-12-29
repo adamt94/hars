@@ -17,6 +17,7 @@ mod entity_id;
 pub mod entityfilter;
 mod event;
 mod lifecycle;
+pub mod notifications;
 pub mod py;
 pub mod recorded;
 pub mod restore;
@@ -67,6 +68,7 @@ struct HassInner {
     stop: lifecycle::StopHandlers,
     /// Entities' own unrecorded attributes ([`Hass::set_unrecorded`]).
     unrecorded: parking_lot::RwLock<std::collections::HashMap<EntityId, &'static [&'static str]>>,
+    notifications: notifications::Notifications,
     /// Shadow mode ([`shadow`]): set once at start-up.
     shadow: std::sync::atomic::AtomicBool,
 }
@@ -84,6 +86,7 @@ impl Default for HassInner {
             setups: Default::default(),
             stop: Default::default(),
             unrecorded: Default::default(),
+            notifications: Default::default(),
             shadow: Default::default(),
         }
     }
@@ -134,6 +137,11 @@ impl Hass {
     /// waking on any other event.
     pub fn watch_config(&self) -> tokio::sync::watch::Receiver<Arc<config::CoreConfig>> {
         self.inner.config.subscribe()
+    }
+
+    /// The notifications in the frontend's panel.
+    pub fn notifications(&self) -> &notifications::Notifications {
+        &self.inner.notifications
     }
 
     /// Last states for entities that restore themselves.

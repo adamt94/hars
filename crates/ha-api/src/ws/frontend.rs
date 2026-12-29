@@ -97,12 +97,25 @@ pub(super) fn dispatch(
         }),
         "labs/subscribe" => labs_subscribe(conn, id, msg),
         "labs/update" => labs_update(conn, id, msg),
+        "persistent_notification/get" => only_keys(msg, &[]).map(|()| {
+            conn.out.result(id, conn.shared.hass.notifications().list());
+        }),
         "persistent_notification/subscribe" => only_keys(msg, &[]).map(|()| {
-            // Result first, then the current notifications (none), as HA.
+            let out = conn.out.clone();
+            let live = Arc::new(parking_lot::Mutex::new(true));
+            let listener = Box::new(move |update: &Value| out.event(id, update));
+            // Held until the first event is queued, so a change can't come
+            // first.
+            let guard = live.lock();
+            let current = conn
+                .shared
+                .hass
+                .notifications()
+                .subscribe(live.clone(), listener);
             conn.out.result(id, Value::Null);
-            conn.out
-                .event(id, &json!({"type": "current", "notifications": {}}));
-            conn.subs.insert(id, Subscription::Idle);
+            conn.out.event(id, &current);
+            drop(guard);
+            conn.subs.insert(id, Subscription::Listener(live));
         }),
         _ => return None,
     })
