@@ -170,7 +170,12 @@ impl Description {
             "Remote",
             "Router",
         ];
-        let name = |n: i64| usize::try_from(n - 1).ok().and_then(|n| NAMES.get(n));
+        let name = |n: i64| {
+            usize::try_from(n)
+                .ok()?
+                .checked_sub(1)
+                .and_then(|n| NAMES.get(n))
+        };
         if let Some(name) = name(self.category) {
             return (*name).to_owned();
         }
@@ -228,7 +233,7 @@ impl Finder {
 }
 
 /// Whether what is known changes with this news.
-fn change(all: &mut Vec<Description>, event: Event) -> bool {
+pub(super) fn change(all: &mut Vec<Description>, event: Event) -> bool {
     match event {
         Event::Found(service) => {
             let Some(said) = Description::new(&service) else {
@@ -247,7 +252,11 @@ fn change(all: &mut Vec<Description>, event: Event) -> bool {
         }
         Event::Lost(name) => {
             let before = all.len();
-            let gone = |d: &Description| name.strip_prefix(&d.name) == Some(&format!(".{KIND}"));
+            let end = format!(".{KIND}");
+            let gone = |d: &Description| {
+                let rest = name.strip_prefix(&d.name);
+                rest.is_some_and(|rest| rest.eq_ignore_ascii_case(&end))
+            };
             all.retain(|d| !gone(d));
             all.len() != before
         }

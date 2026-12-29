@@ -252,6 +252,7 @@ impl Choice {
         let half = self.half.take();
         let mut half = half.ok_or_else(|| no("Not started".into()))?;
         let at = whereabouts(device);
+        let id = device.id.clone();
         let done = tokio::spawn(async move {
             let mut data = half.finish(&code).await?;
             data.extend(at.map(|(key, value)| (key.to_owned(), value)));
@@ -259,6 +260,10 @@ impl Choice {
             // Some accessories take one connection at a time.
             drop(half);
             let keys = Unclaimed(Some(data.clone()));
+            let signed = data.get("AccessoryPairingID").and_then(Value::as_str);
+            if signed.map(str::to_lowercase) != Some(id) {
+                return Err(no("It isn't the accessory that it says it is".into()));
+            }
             Ok((name(&data).await?, data, keys))
         });
         done.await.unwrap_or_else(|e| Err(no(e.to_string())))

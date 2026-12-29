@@ -335,8 +335,8 @@ To pair an accessory, open **Settings > Devices & services > Add integration**
 and pick **HomeKit Device**. hars lists the accessories on your network that no
 controller has paired with. Pick one and type its eight-digit code. An
 accessory that is in Apple Home has to be removed there, or reset, first. If
-you close the dialog while hars pairs, hars ends the pairing, so that the
-accessory can still be paired. Home Assistant leaves you to reset it.
+you close the dialog while hars pairs, hars tries to end the pairing, so that
+the accessory can still be paired. If its last answer was lost, reset it.
 
 hars listens for accessories (mDNS) while you have an entry or the dialog is
 open, and follows an accessory whose address changes. mDNS stays within one

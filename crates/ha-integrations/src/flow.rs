@@ -1049,7 +1049,7 @@ pub struct Manager {
     plugins: OnceLock<Arc<PluginManager>>,
     /// An entry is added with its task, or removed, one at a time, so a
     /// removal never misses a task that is about to start.
-    lifecycle: tokio::sync::Mutex<()>,
+    lifecycle: Arc<tokio::sync::Mutex<()>>,
 }
 
 /// A request at work on a flow, counted in its [`Progress::busy`] until
@@ -1121,7 +1121,7 @@ impl Manager {
             tasks: Mutex::new(tasks),
             mobile_app,
             plugins: OnceLock::new(),
-            lifecycle: tokio::sync::Mutex::new(()),
+            lifecycle: Arc::default(),
         });
         {
             let mut requests = manager.entries.reauth.lock();
@@ -1529,11 +1529,11 @@ impl Manager {
         let adding = match step {
             Step::CreateEntry { .. } => Some(match &unique_id {
                 Some(id) if replaces(&domain) => self.make_way(&domain, id).await,
-                _ => self.lifecycle.lock().await,
+                _ => self.lifecycle.clone().lock_owned().await,
             }),
             _ => None,
         };
-        let (title, entry, replaced) = {
+        let (title, entry, replaced, stops) = {
             let mut flows = self.flows.lock();
             let Some(i) = find(&flows) else {
                 // Deleted while the step ran: `UnknownFlow`, unless the
@@ -1621,6 +1621,7 @@ impl Manager {
                 self.end_flows(&mut flows, |p| p.domain == domain);
             }
             let mut replaced = None;
+            let mut stops = None;
             if let Some(unique_id) = &unique_id {
                 // An entry that is set up is found before an ignored one.
                 match self.entries.find_unique(domain.as_ref(), unique_id) {
@@ -1631,6 +1632,9 @@ impl Manager {
                     // removal is told, once the new entry is set up.
                     Some(old) if crate::config_entries::ignored(&old) || replaces(&domain) => {
                         if let Some(id) = old.get("entry_id").and_then(Value::as_str) {
+                            let mut tasks = self.tasks.lock();
+                            let i = tasks.iter().position(|r| r.entry_id == id);
+                            stops = i.map(|i| tasks.swap_remove(i));
                             replaced = self.entries.take(id);
                         }
                     }
@@ -1663,7 +1667,7 @@ impl Manager {
             if let Some(pairing) = pairing {
                 pairing.claim();
             }
-            (title, entry, replaced)
+            (title, entry, replaced, stops)
         };
         let entry_id = entry
             .get("entry_id")
@@ -1676,8 +1680,6 @@ impl Manager {
         // entry before it lets go of the entry's setup lock, on which a
         // removal waits: the reply is of that moment.
         let (attempted, attempt) = tokio::sync::oneshot::channel();
-        let started = self.setup_entry(&entry, attempted);
-        drop(adding);
         // The flow is over: a request that queued behind this one finds
         // that out now, not when the entry's setup ends.
         drop(flow);
@@ -1691,7 +1693,17 @@ impl Manager {
         // setup attempt, so the entry's devices are there when it comes.
         let finishing = {
             let (this, entry_id) = (self.clone(), entry_id.clone());
+            let entry = entry.clone();
             tokio::spawn(async move {
+                if let Some(old) = stops {
+                    old.task.abort();
+                    let _ = old.task.await;
+                    // Its rows stay for the new entry to take over.
+                    let _one = switchbot_cloud::SETUP.lock();
+                    this.unload_entities(&old.entry_id, true);
+                }
+                let started = this.setup_entry(&entry, attempted);
+                drop(adding);
                 let runtime = match (started, attempt.await) {
                     (true, Ok(runtime)) => runtime,
                     // The task ended, or was stopped, without a word.
@@ -2017,9 +2029,9 @@ impl Manager {
     /// entry's first setup attempt has ended (HA's `setup_lock`). An entry
     /// whose first attempt is running is waited for without holding up
     /// the others.
-    async fn turn(&self, entry_id: &str) -> tokio::sync::MutexGuard<'_, ()> {
+    async fn turn(&self, entry_id: &str) -> tokio::sync::OwnedMutexGuard<()> {
         loop {
-            let removing = self.lifecycle.lock().await;
+            let removing = self.lifecycle.clone().lock_owned().await;
             let setup = {
                 let tasks = self.tasks.lock();
                 tasks
@@ -2039,9 +2051,14 @@ impl Manager {
         }
     }
 
-    /// The turn of the entry that a new one for the same thing replaces,
-    /// which is stopped. Its rows stay for the new one to take over.
-    async fn make_way(&self, domain: &str, unique_id: &str) -> tokio::sync::MutexGuard<'_, ()> {
+    /// Keeps entries from being added and removed.
+    #[cfg(all(test, feature = "homekit"))]
+    pub(crate) async fn hold_lifecycle(&self) -> tokio::sync::OwnedMutexGuard<()> {
+        self.lifecycle.clone().lock_owned().await
+    }
+
+    /// The turn of the entry that a new one for the same thing replaces.
+    async fn make_way(&self, domain: &str, unique_id: &str) -> tokio::sync::OwnedMutexGuard<()> {
         let find = || {
             let old = self.entries.find_unique(domain, unique_id)?;
             Some(old.get("entry_id")?.as_str()?.to_owned())
@@ -2049,22 +2066,9 @@ impl Manager {
         loop {
             let old = find();
             let turn = self.turn(old.as_deref().unwrap_or_default()).await;
-            if find() != old {
-                continue;
+            if find() == old {
+                return turn;
             }
-            let task = {
-                let mut tasks = self.tasks.lock();
-                let i = tasks.iter().position(|r| Some(&r.entry_id) == old.as_ref());
-                i.map(|i| tasks.swap_remove(i).task)
-            };
-            if let (Some(old), Some(task)) = (old, task) {
-                task.abort();
-                let _ = task.await;
-                let _one = switchbot_cloud::SETUP.lock();
-                self.unload_entities(&old, true);
-                self.entries.set_state(&old, EntryState::NotLoaded, None);
-            }
-            return turn;
         }
     }
 

@@ -3,7 +3,7 @@
 //! Home Assistant 2026.6.1's flow made of the same announcements, answers
 //! and inputs (`scripts/vectors/homekit.py`).
 
-use super::finder::{Description, Shared};
+use super::finder::{Description, Shared, change};
 use super::*;
 use crate::config_entries::{ConfigEntries, EntryState};
 use crate::flow::{Error, FlowResult, Manager, SOURCE_USER, schema_json};
@@ -281,11 +281,6 @@ async fn announcements_say_what_they_do_to_aiohomekit() {
             Event::Lost(_) => None,
         });
         let found = found.flatten();
-        // One with IPv6 alone is only told of once it was asked for the
-        // other.
-        if service[0] == "Six" {
-            continue;
-        }
         let Some(found) = found else {
             assert_eq!(*expected, Value::Null, "{service}");
             continue;
@@ -348,16 +343,9 @@ async fn flows_go_as_home_assistant_s_do() {
     let services = v["services"].as_array().unwrap().clone();
     let ours = services.iter().filter(|s| s[0] == "Ours").cloned();
     for (services, expected) in [(ours.collect(), &v["nothing"]), (services, &v["choice"])] {
-        let mut services: Vec<Value> = services;
-        // One with IPv6 alone comes after its questions went unanswered.
-        services.retain(|s| s[0] != "Six");
-        let mut expected = expected.clone();
-        if let Some(options) = expected.pointer_mut("/data_schema/0/options") {
-            options.as_array_mut().unwrap().retain(|o| o[0] != "Six");
-        }
         let network = Network::new(services).await;
         let home = Home::new(&network, Vec::new());
-        assert_eq!(told(&home.start().await), expected);
+        assert_eq!(told(&home.start().await), *expected);
     }
     let cases = v["cases"].as_array().unwrap().iter();
     let cases = cases.map(|case| tokio::spawn(replay(case.clone())));
@@ -400,12 +388,10 @@ async fn a_pairing_nobody_gets_to_use_ends() {
         let FlowResult::Form { flow_id, .. } = &asks else {
             unreachable!()
         };
-        accessory.behave(|b| b.hold = true);
+        accessory.behave(|b| b.keep = Some(5));
         let answer = home.answer(&asks, json!({"pairing_code": CODE}));
         let leave = async {
-            until("the proof", || accessory.states().contains(&3)).await;
-            // Its last answer is on the way.
-            accessory.behave(|b| b.hold = false);
+            // It has paired, and its answer is on the way.
             until("the keys", || accessory.states().contains(&5)).await;
             if closes {
                 home.flows.abort(flow_id).unwrap();
@@ -416,10 +402,113 @@ async fn a_pairing_nobody_gets_to_use_ends() {
             done = answer => assert_eq!(done, Err(Error::UnknownFlow)),
             () = leave => {}
         }
+        assert!(accessory.paired());
+        accessory.behave(|b| b.keep = None);
         until("the end of the pairing", || !accessory.paired()).await;
         assert_eq!(home.entries.list().unwrap().len(), 0);
         assert!(accessory.take().iter().any(|(r, _)| r == "POST /pairings"));
     }
+}
+
+/// One that announces another's id isn't taken for it.
+#[tokio::test]
+async fn an_accessory_that_signs_with_another_id_is_refused() {
+    let accessory = Accessory::start("02:00:5E:10:00:02", &database()).await;
+    accessory.reset();
+    let network = Network::new(vec![lamp(&accessory)]).await;
+    let home = Home::new(&network, Vec::new());
+    let asks = home.half().await;
+    let done = home.answer(&asks, json!({"pairing_code": CODE})).await;
+    assert!(matches!(done, Ok(FlowResult::Form { .. })), "{done:?}");
+    assert!(accessory.states().contains(&5));
+    until("the end of the pairing", || !accessory.paired()).await;
+    assert_eq!(home.entries.list().unwrap().len(), 0);
+}
+
+#[test]
+fn what_an_accessory_says_is_kept_within_bounds() {
+    let mut browser = Browser::new(KIND, &["id", "c#", "sf", "ff", "ci"], true);
+    let text = json!({"id": ID, "ci": i64::MIN.to_string()});
+    let service = json!(["Lamp", text, ["127.0.0.1"], 80]);
+    let mut all = Vec::new();
+    for event in browser.receive(&announce(&service, 4500), Instant::now()) {
+        change(&mut all, event);
+    }
+    assert_eq!(all[0].category(), "None");
+    // Names are the same in any case.
+    assert!(!change(
+        &mut all,
+        Event::Lost("Lam._hap._tcp.local.".into())
+    ));
+    assert!(change(
+        &mut all,
+        Event::Lost("Lamp._hap._TCP.LOCAL.".into())
+    ));
+    assert!(all.is_empty());
+}
+
+/// A replacement happens as a whole or not at all, whoever goes away.
+#[tokio::test]
+async fn a_replacement_is_never_left_half_done() {
+    let accessory = Accessory::start(ID, &database()).await;
+    accessory.reset();
+    let network = Network::new(vec![lamp(&accessory)]).await;
+    let home = Home::new(&network, Vec::new());
+    let code = || json!({"pairing_code": CODE});
+    let asks = home.half().await;
+    home.answer(&asks, code()).await.unwrap();
+    let id = || home.entries.list().unwrap()[0]["entry_id"].clone();
+    let first = id();
+    let reset = || {
+        accessory.reset();
+        accessory.turn(false);
+        accessory.turn(true);
+        accessory.take();
+    };
+
+    // The dialog is closed while the old entry's turn is waited for.
+    reset();
+    let asks = home.half().await;
+    let FlowResult::Form { flow_id, .. } = &asks else {
+        unreachable!()
+    };
+    let turn = home.flows.hold_lifecycle().await;
+    let close = async {
+        let read = |(r, _): &(String, Value)| r.starts_with("GET /accessories");
+        until("the name", || accessory.take().iter().any(read)).await;
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        home.flows.abort(flow_id).unwrap();
+        drop(turn);
+    };
+    let (done, ()) = tokio::join!(home.answer(&asks, code()), close);
+    assert_eq!(done, Err(Error::UnknownFlow));
+    assert_eq!(id(), first);
+    assert_eq!(home.flows.tasks(), 1);
+    until("the end of the pairing", || !accessory.paired()).await;
+
+    // The client goes away as soon as the new entry is there.
+    reset();
+    let asks = home.half().await;
+    let there = async {
+        while id() == first {
+            tokio::task::yield_now().await;
+        }
+    };
+    tokio::select! {
+        done = home.answer(&asks, code()) => panic!("too soon: {done:?}"),
+        () = there => {}
+    }
+    let state = || {
+        let runtime = home.entries.runtime(id().as_str().unwrap());
+        runtime.map(|r| r.state)
+    };
+    until("the set-up", || state() == Some(EntryState::Loaded)).await;
+    assert_eq!(home.entries.list().unwrap().len(), 1);
+    assert_eq!(home.flows.tasks(), 1);
+    assert_eq!(home.shown("switch.the_lamp"), "off");
+    let owner = || home.registry.snapshot().entities[0].config_entry_id.clone();
+    assert_eq!(owner().as_deref(), id().as_str());
+    assert!(accessory.paired());
 }
 
 /// An accessory that was reset and paired again keeps its entities, and its
@@ -568,8 +657,8 @@ async fn an_accessory_found_elsewhere_is_set_up_at_once() {
     tokio::time::resume();
     let state = || home.entries.runtime("entry").map(|r| r.state);
     until("the wait", || state() == Some(EntryState::SetupRetry)).await;
-    let from = std::time::Instant::now();
+    // Home Assistant hasn't started, so the next try waits for that: only
+    // the news can bring it on.
     network.say(&lamp(&there)).await;
     until("the lamp", || home.shown("switch.the_lamp") == "off").await;
-    assert!(from.elapsed() < Duration::from_secs(4));
 }

@@ -42,6 +42,8 @@ pub(crate) struct Behaviour {
     /// What it answers the next messages of a pair-setup, in hex: nothing
     /// for "gone", and for `None` what it should.
     pub setup: VecDeque<Option<String>>,
+    /// Keeps its answer to this message of a pair-setup.
+    pub keep: Option<u8>,
 }
 
 /// The accessory's side of a pair-setup.
@@ -218,7 +220,8 @@ impl Accessory {
         let mut m1 = plain_request(stream, &mut parser).await?;
         while m1.first[1] == "/pair-setup" {
             let answer = self.set_up(&m1.body)?;
-            while self.0.behaviour.lock().hold {
+            let state = self.states().last().copied();
+            while state.is_some() && self.0.behaviour.lock().keep == state {
                 tokio::time::sleep(std::time::Duration::from_millis(1)).await;
             }
             plain_answer(stream, &answer).await?;

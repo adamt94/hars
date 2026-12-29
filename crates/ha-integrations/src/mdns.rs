@@ -442,7 +442,10 @@ impl Browser {
                 if instance.ask_at.is_none() {
                     instance.ask_at = Some(now);
                 }
-                continue;
+                // An IPv6 one will do until then.
+                if addresses.is_empty() {
+                    continue;
+                }
             }
             if known {
                 instance.ask_at = None;
