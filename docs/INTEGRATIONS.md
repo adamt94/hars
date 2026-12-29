@@ -354,6 +354,11 @@ behind a bridge, with the entities they have in Home Assistant 2026.6.1. An acce
 hars of changes at once, and is also asked every minute. After three polls
 without an answer its entities are `unavailable`.
 
+When an update or a bridge gives an accessory new parts, their entities appear
+by themselves: the accessory says so by mDNS. Where hars hears no mDNS,
+reload the entry. The entities of a part that is gone go too. Its device stays,
+as in Home Assistant, until you delete it on the device's page.
+
 **Deleting an entry unpairs the accessory**, as in Home Assistant, so that it
 can be paired again. If the accessory can't be reached at that moment, reset it
 before you pair it with something else.
@@ -366,7 +371,6 @@ Not yet in hars:
   state.
 - Device triggers. Use the event entities of doorbells and remotes instead.
 - Accessories on Bluetooth or Thread. The import report names them.
-- What an update adds to an accessory, until you reload its entry.
 
 ### LIFX
 

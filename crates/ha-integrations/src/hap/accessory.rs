@@ -31,8 +31,8 @@ pub(crate) struct Behaviour {
     pub deaf: Option<u64>,
     /// Takes its time over every answer until this is off again.
     pub hold: bool,
-    /// Says this right after the next answer, in one go with it.
-    pub then: Option<Value>,
+    /// Says these right after the next answer, in one go with it.
+    pub then: Vec<Value>,
     /// Ends the connection after the next answer.
     pub leave: bool,
     /// Answers `PUT`s with this head and body.
@@ -201,6 +201,11 @@ impl Accessory {
         self.0.events.send(said).unwrap();
     }
 
+    /// Has other parts from now on.
+    pub fn becomes(&self, accessories: &Value) {
+        *self.0.database.lock() = json!({"accessories": accessories});
+    }
+
     /// Changes a value without a word.
     pub fn set(&self, (aid, iid): Id, value: Value) {
         let mut database = self.0.database.lock();
@@ -362,7 +367,7 @@ impl Accessory {
                             tokio::time::sleep(std::time::Duration::from_millis(1)).await;
                         }
                         let mut answer = out.seal(&answer).unwrap();
-                        if let Some(said) = self.0.behaviour.lock().then.take() {
+                        for said in std::mem::take(&mut self.0.behaviour.lock().then) {
                             answer.extend(out.seal(&event(&said)).unwrap());
                         }
                         // In pieces that end anywhere.
@@ -412,7 +417,10 @@ impl Accessory {
             for id in asked.split(',') {
                 let (aid, iid) = id.split_once('.').unwrap();
                 let id = (aid.parse().unwrap(), iid.parse().unwrap());
-                let found = Self::find(&mut database, id).unwrap();
+                let Some(found) = Self::find(&mut database, id) else {
+                    all.push(json!({"aid": id.0, "iid": id.1, "status": GONE}));
+                    continue;
+                };
                 assert!(found["perms"].as_array().unwrap().contains(&json!("pr")));
                 let mut said = json!({"aid": id.0, "iid": id.1, "status": code(id)});
                 // One without a value says nothing of it.
@@ -434,7 +442,10 @@ impl Accessory {
             }
             for c in sent.as_array().unwrap() {
                 let id = ids(c);
-                let found = Self::find(&mut database, id).unwrap();
+                let Some(found) = Self::find(&mut database, id) else {
+                    all.push(json!({"aid": id.0, "iid": id.1, "status": GONE}));
+                    continue;
+                };
                 if c.get("ev").is_some() {
                     if behaviour.no_events {
                         let head = "HTTP/1.1 400 Bad Request";
@@ -465,6 +476,10 @@ impl Accessory {
         Some(response(head, kind, body.as_bytes()))
     }
 }
+
+/// "Resource does not exist": it was asked for by someone who has yet to
+/// hear that the accessory changed.
+const GONE: i64 = -70409;
 
 fn response(head: &str, kind: &str, body: &[u8]) -> Vec<u8> {
     let length = body.len();

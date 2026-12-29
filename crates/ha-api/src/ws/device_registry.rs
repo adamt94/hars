@@ -8,6 +8,8 @@
 //!   ([`ha_integrations::components::Follower`]); a name is refused for a
 //!   device with an entity that wouldn't, and so is disabling or enabling
 //!   a device, which HA's entities follow by stopping and starting.
+//! - `config/device_registry/remove_config_entry` (admin): the device page's
+//!   Delete, for a device its integration can do without.
 //! - `config/area_registry/create` (admin).
 //!
 //! Nothing is changed when its store can't be written
@@ -152,6 +154,65 @@ fn update(conn: &Conn, id: u64, msg: &Map<String, Value>) -> Result<(), Invalid>
     Ok(())
 }
 
+/// `websocket_remove_config_entry_from_device`.
+fn remove_entry(conn: &Conn, id: u64, msg: &Map<String, Value>) -> Result<(), Invalid> {
+    only_keys(msg, &["config_entry_id", "device_id"])?;
+    let required = |key: &str| {
+        text(msg, key)?.ok_or_else(|| format!("required key not provided @ data['{key}']"))
+    };
+    let (entry_id, device_id) = (required("config_entry_id")?, required("device_id")?);
+    if conn.principal.permission < Permission::Admin {
+        conn.out.error(json!(id), "unauthorized", "Unauthorized");
+        return Ok(());
+    }
+    let config = &conn.shared.config;
+    let fails = |why: &str| _ = conn.out.error(json!(id), "home_assistant_error", why);
+    let entry = config
+        .config_entries
+        .as_ref()
+        .and_then(|all| all.get(&entry_id));
+    let Some(entry) = entry else {
+        fails("Unknown config entry");
+        return Ok(());
+    };
+    if !super::config_entries::supports_remove_device(config, &entry) {
+        fails("Config entry does not support device removal");
+        return Ok(());
+    }
+    let unknown = || _ = conn.out.error(json!(id), "unknown_error", "Unknown error");
+    let (Some(registry), Some(entities)) = (&config.registry, &config.entities) else {
+        unknown();
+        return Ok(());
+    };
+    if let Some(key) = registry.read_only() {
+        unwritable(conn, id, key);
+        return Ok(());
+    }
+    // The entry isn't set up again in between.
+    entities.registry_edit(|| {
+        let find = || {
+            let all = registry.snapshot();
+            all.devices.iter().find(|d| d.id == device_id).cloned()
+        };
+        let Some(device) = find() else {
+            return fails("Unknown device");
+        };
+        if !device.config_entries.contains(&entry_id) {
+            return fails("Config entry not in device");
+        }
+        match entities.lets_go(&entry_id, &device) {
+            Some(true) => {
+                registry.remove_device_entry(&device_id, &entry_id);
+                let left = find().map_or(Value::Null, |d| d.json());
+                conn.out.result(id, left);
+            }
+            Some(false) => fails("Failed to remove device entry, rejected by integration"),
+            None => unknown(),
+        }
+    });
+    Ok(())
+}
+
 fn create_area(conn: &Conn, id: u64, msg: &Map<String, Value>) -> Result<(), Invalid> {
     only_keys(
         msg,
@@ -231,6 +292,7 @@ pub(super) fn dispatch(
 ) -> Option<Result<(), Invalid>> {
     Some(match ty {
         "config/device_registry/update" => update(conn, id, msg),
+        "config/device_registry/remove_config_entry" => remove_entry(conn, id, msg),
         "config/area_registry/create" => create_area(conn, id, msg),
         _ => return None,
     })

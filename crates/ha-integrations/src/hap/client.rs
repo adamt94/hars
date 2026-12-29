@@ -33,6 +33,9 @@ const MOST: usize = 49;
 
 /// What an accessory says without being asked.
 pub(crate) enum News {
+    /// It sent the list of what it has: whatever comes from now on is of
+    /// that.
+    Listed,
     /// The connection is there (again).
     Connected,
     Changes(Said),
@@ -47,6 +50,8 @@ struct Call {
 /// What an answer is news of. The connection tells that itself, in turn
 /// with the events around it, and whether or not who asked still waits.
 enum Means {
+    /// What the accessory has.
+    List,
     Nothing,
     /// The values of these: a part of a poll, which is told of as a whole.
     Values {
@@ -97,6 +102,7 @@ impl Teller<'_> {
     fn answer(&mut self, means: Means, answer: &Message) {
         match means {
             Means::Nothing => {}
+            Means::List => (self.news)(News::Listed),
             Means::Values { ids, first, last } => {
                 if first {
                     self.poll.clear();
@@ -404,7 +410,7 @@ impl Client {
 
     pub async fn accessories(&self) -> Result<Vec<model::Accessory>, Error> {
         let reply = self
-            .request("GET", "/accessories", None, Means::Nothing)
+            .request("GET", "/accessories", None, Means::List)
             .await?;
         model::parse(&reply.body)
             .ok_or_else(|| Error::Malformed("It sent no list of accessories".into()))

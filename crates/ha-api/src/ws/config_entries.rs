@@ -23,7 +23,8 @@ use std::sync::Arc;
 
 /// What each config flow handler of an integration `hars` runs supports
 /// (HA 2026.6.1): (domain, options flow, `async_unload_entry`).
-/// None of them removes devices or has subentries.
+/// None of them has subentries; [`removes_devices`] says which removes
+/// devices.
 const HANDLERS: &[(&str, bool, bool)] = &[
     // HA has an options flow; `hars` doesn't yet, so it offers none. Its
     // `cast` has no `async_unload_entry`.
@@ -46,6 +47,22 @@ const HANDLERS: &[(&str, bool, bool)] = &[
     ("tplink", false, true),
     ("tuya", false, true),
 ];
+
+/// The integrations here with an `async_remove_config_entry_device`, as
+/// far as `hars` has it. HA learns that for an entry when it sets it up.
+fn removes_devices(domain: &str, learned: bool) -> bool {
+    learned && cfg!(feature = "homekit") && domain == "homekit_controller"
+}
+
+/// [`removes_devices`] of a stored entry, as it is now.
+pub(super) fn supports_remove_device(config: &ApiConfig, entry: &Map<String, Value>) -> bool {
+    let text = |key: &str| entry.get(key).and_then(Value::as_str);
+    let runtime = config.config_entries.as_ref().zip(text("entry_id"));
+    let learned = runtime
+        .and_then(|(entries, id)| entries.runtime(id))
+        .is_some_and(|r| r.integration_loaded);
+    removes_devices(text("domain").unwrap_or_default(), learned)
+}
 
 pub(super) fn dispatch(
     conn: &mut Conn,
@@ -243,6 +260,7 @@ pub(crate) fn entry_json_at(
         .find(|(d, ..)| *d == domain)
         .map_or((false, is_plugin), |&(_, o, u)| (o, u));
     // Where its setup is, if the setup says; else whether it runs.
+    let learned = runtime.as_ref().is_some_and(|r| r.integration_loaded);
     let (state, reason, unload) = match runtime {
         // HA learns `supports_unload` when it loads the integration for
         // the entry's setup.
@@ -274,7 +292,7 @@ pub(crate) fn entry_json_at(
         "source": str_of("source"),
         "state": state,
         "supports_options": options,
-        "supports_remove_device": false,
+        "supports_remove_device": removes_devices(domain, learned),
         "supports_unload": unload,
         "supports_reconfigure": ha_integrations::flow::supports_reconfigure(domain),
         "supported_subentry_types": {},

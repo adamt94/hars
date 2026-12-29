@@ -21,7 +21,9 @@ the network. It writes, to crates/ha-integrations/src/hap/:
 and, to crates/ha-integrations/src/homekit_controller/vectors/, flow.json:
 what the mDNS announcements in `SERVICES` say, the choice the config flow
 offers of them, and what it shows and asks for with an accessory that answers
-as each of the `cases` says.
+as each of the `cases` says; and changes.json: the states and rows of a made-up
+bridge as what is behind it changes, and the replies to the removal of its
+devices.
 
 With FIXTURES (the `fixtures` directory of Home Assistant's own tests of the
 integration, tests/components/homekit_controller/fixtures at tag 2026.6.1,
@@ -602,6 +604,140 @@ async def flows():
     })
 
 
+def made_up():
+    """A bridge and what is behind it as that changes, step by step."""
+    def c(iid, kind, form, perms, value=None, **more):
+        return {"iid": iid, "type": kind, "format": form, "perms": perms,
+                **({} if value is None else {"value": value}), **more}
+
+    def info(name, version="1.0"):
+        return {"iid": 1, "type": "3E", "characteristics": [
+            c(2, "14", "bool", ["pw"]), c(3, "23", "string", ["pr"], name), c(4, "20", "string", ["pr"], "Maker"),
+            c(5, "21", "string", ["pr"], "Model"), c(6, "30", "string", ["pr"], f"{name}-1"),
+            c(7, "52", "string", ["pr"], version)]}
+
+    def outlet(on):
+        return {"iid": 10, "type": "47", "characteristics": [
+            c(11, "25", "bool", ["pr", "pw", "ev"], on), c(12, "26", "bool", ["pr", "ev"], True)]}
+
+    def lamp(*more):
+        return {"iid": 10, "type": "43", "characteristics": [c(11, "25", "bool", ["pr", "pw", "ev"], True), *more]}
+
+    motion = {"iid": 20, "type": "85", "characteristics": [c(21, "22", "bool", ["pr", "ev"], True)]}
+    button = {"iid": 30, "type": "89", "characteristics": [
+        c(31, "73", "uint8", ["pr", "ev"], **{"valid-values": [0, 1]})]}
+    bright = c(12, "8", "int", ["pr", "pw", "ev"], 40, minValue=0, maxValue=100, minStep=1)
+    bridge = {"aid": 1, "services": [info("Bridge")]}
+
+    def plug(on, *more, version="1.0"):
+        return {"aid": 7, "services": [info("Plug", version), outlet(on), *more]}
+
+    def light(*more):
+        return {"aid": 8, "services": [info("Lamp"), lamp(*more)]}
+
+    return [
+        ("a plug behind a bridge", [bridge, plug(False)]),
+        ("the plug gets a motion sensor, a button and other firmware, and a lamp comes",
+         [bridge, plug(True, motion, button, version="1.1"), light()]),
+        ("the lamp can be dimmed", [bridge, plug(True, motion, button, version="1.1"), light(bright)]),
+        ("the motion sensor goes", [bridge, plug(True, button, version="1.1"), light(bright)]),
+        ("the lamp goes", [bridge, plug(True, button, version="1.1")]),
+        ("the lamp is back", [bridge, plug(True, button, version="1.1"), light(bright)]),
+    ]
+
+
+async def changes():
+    """An accessory that says that what it has changed, and the removal of
+    devices that are no longer there."""
+    import logging
+
+    from aiohomekit.model import Accessories, AccessoriesState
+    from aiohomekit.testing import FakeController, FakeDescription
+    from homeassistant.auth.models import User
+    from homeassistant.components import websocket_api
+    from homeassistant.components.config import device_registry as commands
+    from homeassistant.config_entries import ConfigEntry
+    from homeassistant.helpers import device_registry as dr, entity_registry as er
+
+    hass = await started()
+    controller = FakeController()
+    base = "homeassistant.components.homekit_controller"
+    ereg, dreg = er.async_get(hass), dr.async_get(hass)
+    websocket_api.async_register_command(hass, commands.websocket_remove_config_entry_from_device)
+    replies = []
+    user = mock.MagicMock(spec=User, is_admin=True)
+    user.name = "Test"
+    connection = websocket_api.ActiveConnection(logging.getLogger("ws"), hass, replies.append, user, mock.MagicMock(), None)
+
+    def names():
+        return {d.id: sorted(d.identifiers)[0][1] for d in dreg.devices.values()}
+
+    async def removes(device, entry):
+        """Removes a device, by its name, from an entry."""
+        ids = {v: k for k, v in names().items()}
+        connection.async_handle({
+            "id": len(replies) + 1, "type": "config/device_registry/remove_config_entry",
+            "config_entry_id": entry, "device_id": ids.get(device, device)})
+        await hass.async_block_till_done()
+        reply = replies[-1]
+        reply = json.loads(reply) if isinstance(reply, (bytes, str)) else json.loads(json.dumps(reply))
+        return {"device": device, "entry": "entry" if entry == ours_.entry_id else entry,
+                "success": reply["success"], "error": reply.get("error"),
+                "result": reply.get("result"), "devices": sorted(names().values())}
+
+    def entry_of(domain):
+        return ConfigEntry(
+            domain=domain, title=domain, version=1, minor_version=1, source="user",
+            data={"AccessoryPairingID": PAIRING}, options={}, unique_id=PAIRING, discovery_keys={},
+            subentries_data=None)
+
+    steps, removals = [], []
+    with (
+        mock.patch(f"{base}.utils.Controller", return_value=controller),
+        mock.patch(f"{base}.utils.zeroconf.async_get_async_instance", mock.AsyncMock()),
+        mock.patch(f"{base}.utils.bluetooth.async_get_scanner"),
+        mock.patch(f"{base}.connection.SUBSCRIBE_COOLDOWN", 0),
+    ):
+        said = made_up()
+        pairing = await controller.add_paired_device(Accessories.from_list(copy.deepcopy(said[0][1])), PAIRING)
+        ours_ = entry_of("homekit_controller")
+        await hass.config_entries.async_add(ours_)
+        await hass.async_block_till_done()
+        assert plain(ours_.state) == "loaded"
+        for number, (what, accessories) in enumerate(said):
+            if number:
+                listed = Accessories.from_list(copy.deepcopy(accessories))
+                pairing._accessories_state = AccessoriesState(listed, number)
+                pairing._async_description_update(FakeDescription(config_num=number + 1))
+                await hass.async_block_till_done()
+                await asyncio.sleep(0.05)
+                await hass.async_block_till_done()
+            steps.append({
+                "what": what, "accessories": accessories,
+                "states": timeless({s.entity_id: {"state": s.state, "attributes": json.loads(json.dumps(dict(s.attributes)))}
+                                    for s in hass.states.async_all() if ours(s.entity_id)}),
+                "entities": {e.entity_id: e.unique_id for e in ereg.entities.values() if ours(e.entity_id)},
+                "devices": {sorted(d.identifiers)[0][1]: d.sw_version for d in dreg.devices.values()},
+            })
+            if what == "the lamp goes":
+                entry = ours_.entry_id
+                other = entry_of("sun")
+                hass.config_entries._entries[other.entry_id] = other
+                can = [ours_.supports_remove_device, other.supports_remove_device]
+                assert can == [True, None], can
+                plug, lamp = f"{PAIRING}:aid:7", f"{PAIRING}:aid:8"
+                for device, of in ((plug, entry), (f"{PAIRING}:aid:1", entry), ("nothing", entry), (lamp, "nobody"),
+                                   (lamp, other.entry_id), (lamp, entry), (lamp, entry)):
+                    done = await removes(device, of)
+                    if done["entry"] == other.entry_id:
+                        done["entry"] = "other"
+                    removals.append(done)
+                del hass.config_entries._entries[other.entry_id]
+        assert await hass.config_entries.async_unload(ours_.entry_id)
+    await hass.async_stop(force=True)
+    write(OUT / "changes.json", {"steps": steps, "removals": removals})
+
+
 async def run(name, accessories):
     from aiohomekit.model import Accessories
     from aiohomekit.model.characteristics import CharacteristicsTypes
@@ -761,6 +897,7 @@ def main():
         model()
         setup()
         asyncio.run(flows())
+        asyncio.run(changes())
     if not args:
         return
     out = everything or OUT

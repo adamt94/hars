@@ -9,11 +9,11 @@
 //! larger ones show and do.
 //!
 //! [`config_flow`] pairs with an accessory from Settings, and [`finder`]
-//! knows where accessories are: an entry follows its own.
+//! knows where accessories are: an entry follows its own, and reads what it
+//! has again when it says that this changed.
 //!
 //! Not yet: cameras and alarms (their rows are left as Home
-//! Assistant made them); accessories on Bluetooth and Thread. An
-//! accessory's new parts appear once its entry is reloaded. The identifiers
+//! Assistant made them); accessories on Bluetooth and Thread. The identifiers
 //! that Home Assistant itself gave up in 2022 are not migrated: it does
 //! that when it last starts before an import.
 

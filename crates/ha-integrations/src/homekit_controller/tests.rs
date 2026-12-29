@@ -710,14 +710,14 @@ async fn news_counts_in_the_order_it_came() {
     told(&accessory).await;
     // It is turned on just after a poll found it off.
     let on = json!({"aid": 7, "iid": 11, "value": true});
-    accessory.behave(|b| b.then = Some(on));
+    accessory.behave(|b| b.then = vec![on]);
     pass(70).await;
     until("on", || bench.shown(PLUG) == "on").await;
     tokio::time::sleep(Duration::from_millis(50)).await;
     assert_eq!(bench.shown(PLUG), "on");
     // And off just after it did as it was told.
     let off = json!({"aid": 7, "iid": 11, "value": false});
-    accessory.behave(|b| b.then = Some(off));
+    accessory.behave(|b| b.then = vec![off]);
     turn(&bench, true).await.unwrap().unwrap();
     until("off", || bench.shown(PLUG) == "off").await;
     tokio::time::sleep(Duration::from_millis(50)).await;
@@ -803,6 +803,106 @@ async fn one_that_never_stops_talking_is_cut_off() {
     }
 }
 
+fn parsed(mut services: Value) -> Vec<crate::hap::model::Accessory> {
+    let info = json!({"iid": 1, "type": "3E", "characteristics": []});
+    services.as_array_mut().unwrap().insert(0, info);
+    let all = json!({"accessories": [{"aid": 1, "services": services}]});
+    crate::hap::model::parse(all.to_string().as_bytes()).unwrap()
+}
+
+/// A platform stays up when what brought it up goes (`self.platforms`): the
+/// low battery makes no binary sensor by itself.
+#[test]
+fn a_platform_stays_up() {
+    let motion = json!({"iid": 10, "type": "85", "characteristics": [
+        {"iid": 11, "type": "22", "perms": ["pr", "ev"], "format": "bool"},
+    ]});
+    let battery = json!({"iid": 20, "type": "96", "characteristics": [
+        {"iid": 21, "type": "79", "perms": ["pr", "ev"], "format": "uint8"},
+    ]});
+    let both = parsed(json!([motion, battery]));
+    let battery = parsed(json!([battery]));
+    let low = |all, up: &mut _| {
+        let plans = plan::plans(PAIRING, all, up).unwrap();
+        plans.iter().any(|p| p.unique_id.ends_with("_1_20"))
+    };
+    assert!(!low(&battery, &mut Vec::new()));
+    let mut up = Vec::new();
+    assert!(low(&both, &mut up));
+    assert!(low(&battery, &mut up));
+}
+
+/// Who wants a poll while one runs has it with that one.
+#[tokio::test]
+async fn polls_do_not_queue() {
+    let switch = json!([
+        {"iid": 1, "type": "3E", "characteristics": []},
+        {"iid": 2, "type": "49", "characteristics": [
+            {"iid": 3, "type": "25", "perms": ["pr", "pw"], "format": "bool", "value": 1},
+        ]},
+    ]);
+    let all = json!([{"aid": 1, "services": switch}]);
+    let accessory = Accessory::start(PAIRING, &all).await;
+    let bench = Bench::new(&accessory);
+    let data = accessory.entry();
+    let keys = Pairing::parse(&data).unwrap();
+    let client = Arc::new(Client::new(keys, Arc::new(config_flow::place(&data))));
+    let hub = hub::Hub::new(&bench.components, client.clone(), PAIRING);
+    let all = crate::hap::model::parse(json!({"accessories": all}).to_string().as_bytes());
+    let (all, mut up) = (all.unwrap(), Vec::new());
+    let plans = plan::plans(PAIRING, &all, &mut up).unwrap();
+    let registry = &bench.registry;
+    hub::register(&bench.hass, registry, "entry", PAIRING, &all, &plans, false);
+    hub.adopt(vec![1], up, plans, false);
+    let tell = |news| hub.news(news);
+    let polls = async {
+        let poll = || entry::poll(&hub, &client);
+        tokio::join!(poll(), poll(), poll());
+        assert_eq!(accessory.asked().len(), 1);
+        poll().await;
+        assert_eq!(accessory.asked().len(), 2);
+    };
+    tokio::select! {
+        () = client.run(&tell) => panic!("it ended"),
+        () = polls => {}
+    }
+}
+
+/// Parts that come and go leave nothing behind, unless a command to one is
+/// under way.
+#[tokio::test]
+async fn what_is_gone_takes_no_room() {
+    let accessory = Accessory::start(PAIRING, &json!([])).await;
+    let bench = Bench::new(&accessory);
+    let data = accessory.entry();
+    let keys = crate::hap::verify::Pairing::parse(&data).unwrap();
+    let client = crate::hap::client::Client::new(keys, Arc::new(config_flow::place(&data)));
+    let hub = hub::Hub::new(&bench.components, Arc::new(client), PAIRING);
+    let becomes = |iids: &[u64]| {
+        let switch = |i: &u64| {
+            json!({"iid": i, "type": "49", "characteristics": [
+                {"iid": i + 1, "type": "25", "perms": ["pr", "pw"], "format": "bool"},
+            ]})
+        };
+        let all = parsed(iids.iter().map(switch).collect());
+        let mut up = hub.platforms();
+        let plans = plan::plans(PAIRING, &all, &mut up).unwrap();
+        hub.retire(&plans);
+        let registry = &bench.registry;
+        hub::register(&bench.hass, registry, "entry", PAIRING, &all, &plans, false);
+        hub.adopt(vec![1], up, plans, false);
+        hub.reveal();
+        assert_eq!(hub.entities(), iids.len());
+    };
+    for i in 1..50 {
+        becomes(&[2, 10 * i, 10 * i + 5]);
+        assert_eq!(hub.held(), 3);
+    }
+    assert_eq!(bench.hass.states().all().len(), 3);
+    becomes(&[]);
+    assert_eq!(hub.held(), 0);
+}
+
 #[test]
 fn accessories_no_real_one_is_like_are_refused() {
     let identify = |n: usize| {
@@ -813,8 +913,13 @@ fn accessories_no_real_one_is_like_are_refused() {
         ]}]});
         crate::hap::model::parse(all.to_string().as_bytes()).unwrap()
     };
-    assert_eq!(plan::plans(PAIRING, &identify(100)).unwrap().len(), 100);
-    assert!(plan::plans(PAIRING, &identify(4096)).is_none());
+    assert_eq!(
+        plan::plans(PAIRING, &identify(100), &mut Vec::new())
+            .unwrap()
+            .len(),
+        100
+    );
+    assert!(plan::plans(PAIRING, &identify(4096), &mut Vec::new()).is_none());
     // Its name is in each of its entities', and no longer than can be.
     let named = |name: String, n: u64| {
         let info = json!({"iid": 1, "type": "3E", "characteristics": [
@@ -831,10 +936,13 @@ fn accessories_no_real_one_is_like_are_refused() {
         crate::hap::model::parse(all.to_string().as_bytes()).unwrap()
     };
     let fine = named("n".repeat(64), 1995);
-    assert_eq!(plan::plans(PAIRING, &fine).unwrap().len(), 1995);
-    let long = plan::plans(PAIRING, &named("n".repeat(1 << 20), 1995)).unwrap();
+    assert_eq!(
+        plan::plans(PAIRING, &fine, &mut Vec::new()).unwrap().len(),
+        1995
+    );
+    let long = plan::plans(PAIRING, &named("n".repeat(1 << 20), 1995), &mut Vec::new()).unwrap();
     assert!(long.iter().all(|p| p.name.len() == 256));
-    assert!(plan::plans(PAIRING, &named("n".into(), 3001)).is_none());
+    assert!(plan::plans(PAIRING, &named("n".into(), 3001), &mut Vec::new()).is_none());
     // Each of these would be written for whatever the one level says.
     let sharing = |n: u64| {
         let level = |i: u64| json!({"iid": i, "type": "8", "perms": ["pr", "ev"], "format": "int"});
@@ -851,7 +959,7 @@ fn accessories_no_real_one_is_like_are_refused() {
         let services: Vec<Value> = first.into_iter().chain(lights).collect();
         let all = json!({"accessories": [{"aid": 1, "services": services}]});
         let all = crate::hap::model::parse(all.to_string().as_bytes()).unwrap();
-        plan::plans(PAIRING, &all).map(|plans| plans.len())
+        plan::plans(PAIRING, &all, &mut Vec::new()).map(|plans| plans.len())
     };
     assert_eq!(sharing(20), Some(20));
     assert_eq!(sharing(21), None);
@@ -865,7 +973,7 @@ fn accessories_no_real_one_is_like_are_refused() {
     );
     let all = json!({"accessories": [{"aid": 1, "services": services}]});
     let all = crate::hap::model::parse(all.to_string().as_bytes()).unwrap();
-    let plans = plan::plans(PAIRING, &all).unwrap();
+    let plans = plan::plans(PAIRING, &all, &mut Vec::new()).unwrap();
     assert_eq!(plans.len(), 1);
     assert_eq!(plans[0].parts.len(), 2);
 }
@@ -1201,8 +1309,13 @@ fn a_television_has_no_more_inputs_than_can_be() {
         let all = json!({"accessories": [{"aid": 1, "services": services}]});
         crate::hap::model::parse(all.to_string().as_bytes()).unwrap()
     };
-    assert_eq!(plan::plans(PAIRING, &inputs(100)).unwrap().len(), 1);
-    assert!(plan::plans(PAIRING, &inputs(101)).is_none());
+    assert_eq!(
+        plan::plans(PAIRING, &inputs(100), &mut Vec::new())
+            .unwrap()
+            .len(),
+        1
+    );
+    assert!(plan::plans(PAIRING, &inputs(101), &mut Vec::new()).is_none());
 }
 
 /// Home Assistant raises an error for these, and so has no state.

@@ -607,7 +607,13 @@ fn weigh(accessory: &Accessory, (service, linked): &(&Service, Vec<&Service>)) -
 
 /// Every entity of a pairing's accessories, platform by platform. `None`
 /// for accessories no real one is like, which would take all there is.
-pub(super) fn plans(pairing: &str, all: &[Accessory]) -> Option<Vec<Plan>> {
+/// `loaded` has the platforms there are already: what brought one up may go,
+/// and it stays.
+pub(super) fn plans(
+    pairing: &str,
+    all: &[Accessory],
+    loaded: &mut Vec<&'static str>,
+) -> Option<Vec<Plan>> {
     let mut each = Vec::new();
     for accessory in all {
         // Of several of a number, the last is what a link is to.
@@ -635,8 +641,11 @@ pub(super) fn plans(pairing: &str, all: &[Accessory]) -> Option<Vec<Plan>> {
     };
     let mut out: Vec<Plan> = Vec::new();
     for platform in super::PLATFORMS {
-        if !loads(platform, all) {
-            continue;
+        if !loaded.contains(platform) {
+            if !loads(platform, all) {
+                continue;
+            }
+            loaded.push(platform);
         }
         let from = out.len();
         for (accessory, service, weight) in &each {

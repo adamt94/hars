@@ -873,3 +873,335 @@ async fn an_accessory_found_elsewhere_is_set_up_at_once() {
     network.say(&lamp(&there)).await;
     until("the lamp", || home.shown("switch.the_lamp") == "off").await;
 }
+
+/// A bridge that says that what it has changed, and the removal of its
+/// devices, as `vectors/changes.json` has them of Home Assistant.
+#[tokio::test]
+async fn an_accessory_changes_as_in_home_assistant() {
+    let v: Value = serde_json::from_str(include_str!("vectors/changes.json")).unwrap();
+    let steps = v["steps"].as_array().unwrap();
+    let pairing = "00:00:00:00:00:00";
+    let accessory = Accessory::start(pairing, &steps[0]["accessories"]).await;
+    let says = |config: usize| {
+        let text = json!({"id": pairing, "c#": config.to_string(), "sf": "0", "ci": "2"});
+        json!(["Bridge", text, ["127.0.0.1"], accessory.port()])
+    };
+    let network = Network::new(vec![says(1)]).await;
+    let entry = json!({
+        "entry_id": "entry", "domain": DOMAIN, "title": "Test", "version": 1,
+        "minor_version": 1, "unique_id": pairing, "data": accessory.entry(),
+    });
+    let entry = entry.as_object().unwrap().clone();
+    let home = Home::new(&network, vec![entry.clone()]);
+    home.flows.run_entry(entry);
+    let now = || {
+        let snapshot = home.registry.snapshot();
+        let states = home.hass.states().all().into_iter();
+        let states = states.map(|s| {
+            let state = json!({"state": s.state.as_str(), "attributes": s.attributes});
+            (s.entity_id.to_string(), state)
+        });
+        let entities = snapshot.entities.iter();
+        let devices = snapshot.devices.iter();
+        let id = |d: &ha_registry::Device| d.identifiers[0][1].as_str().unwrap().to_owned();
+        json!({
+            "states": states.collect::<Map<_, _>>(),
+            "entities": entities.map(|e| (e.entity_id.to_string(), json!(e.unique_id))).collect::<Map<_, _>>(),
+            "devices": devices.map(|d| (id(d), json!(d.sw_version))).collect::<Map<_, _>>(),
+        })
+    };
+    for (i, step) in steps.iter().enumerate() {
+        if i > 0 {
+            accessory.becomes(&step["accessories"]);
+            network.say(&says(i + 1)).await;
+        }
+        let mut expected = json!({});
+        for key in ["states", "entities", "devices"] {
+            expected[key] = step[key].clone();
+        }
+        let mut last = Value::Null;
+        for _ in 0..400 {
+            last = now();
+            if last == expected {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        assert_eq!(last, expected, "{}", step["what"]);
+        if step["what"] != "the lamp goes" {
+            continue;
+        }
+        for removal in v["removals"].as_array().unwrap() {
+            if removal["entry"] != "entry" {
+                continue;
+            }
+            let snapshot = home.registry.snapshot();
+            let its = |d: &&Arc<ha_registry::Device>| d.identifiers[0][1] == removal["device"];
+            let Some(device) = snapshot.devices.iter().find(its) else {
+                assert_eq!(removal["error"]["message"], "Unknown device");
+                continue;
+            };
+            let goes = home.components.lets_go("entry", device).unwrap();
+            assert_eq!(json!(goes), removal["success"], "{removal}");
+            if goes {
+                home.registry.remove_device_entry(&device.id, "entry");
+            }
+        }
+    }
+    assert_eq!(accessory.connections(), 1);
+}
+
+/// An accessory is only asked for what it has when that changed, until it
+/// says; what an entity remembers stays.
+#[tokio::test]
+async fn a_change_is_asked_for_once_and_again_if_that_fails() {
+    let mut all = database();
+    let button = json!({"iid": 20, "type": "89", "characteristics": [
+        {"iid": 21, "type": "73", "format": "uint8", "perms": ["pr", "ev"]},
+    ]});
+    all[0]["services"].as_array_mut().unwrap().push(button);
+    let accessory = Accessory::start(ID, &all).await;
+    let says = |config: &str| {
+        let mut said = lamp(&accessory);
+        said[1]["c#"] = json!(config);
+        said
+    };
+    let network = Network::new(vec![says("3")]).await;
+    let entry = json!({
+        "entry_id": "entry", "domain": DOMAIN, "title": "Test", "version": 1,
+        "minor_version": 1, "unique_id": ID.to_lowercase(), "data": accessory.entry(),
+    });
+    let entry = entry.as_object().unwrap().clone();
+    let home = Home::new(&network, vec![entry.clone()]);
+    home.flows.run_entry(entry);
+    until("the button", || accessory.subscribed().contains(&(1, 21))).await;
+    accessory.tell(json!({"aid": 1, "iid": 21, "value": 0}));
+    until("the press", || home.shown("event.the_lamp") != "unknown").await;
+    let pressed = home.shown("event.the_lamp");
+
+    // What it said first may have come after it was read: then it is read
+    // once more. The same number, and a lower one, are no change.
+    let asked = || {
+        let all = accessory.asked();
+        all.iter().filter(|(r, _)| r == "GET /accessories").count()
+    };
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let first = asked();
+    assert!(first <= 2, "{first}");
+    let mut other = says("3");
+    other[1]["ci"] = json!("7");
+    network.say(&other).await;
+    network.say(&says("2")).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(asked(), first);
+
+    // It can't be reached as it says that it changed: that is tried again,
+    // and it is polled all the while, so it becomes unavailable.
+    let lock = json!({"iid": 30, "type": "49", "characteristics": [
+        {"iid": 31, "type": "25", "format": "bool", "perms": ["pr", "pw", "ev"], "value": true},
+    ]});
+    let without = all.clone();
+    all[0]["services"].as_array_mut().unwrap().push(lock);
+    accessory.becomes(&all);
+    accessory.turn(false);
+    until("its end", || !accessory.busy()).await;
+    network.say(&says("4")).await;
+    let pass = async |times: usize| {
+        for _ in 0..times {
+            tokio::time::pause();
+            tokio::time::advance(Duration::from_secs(5)).await;
+            tokio::time::resume();
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    };
+    pass(80).await;
+    assert_eq!(home.shown("switch.the_lamp"), "unavailable");
+    assert_eq!(asked(), first);
+    accessory.turn(true);
+    let there = ha_core::EntityId::parse("switch.the_lamp_2").unwrap();
+    // It connects within a minute, and the next try is at most one later.
+    for _ in 0..40 {
+        if home.hass.states().get(&there).is_none() {
+            pass(1).await;
+        }
+    }
+    let new = || home.shown("switch.the_lamp_2");
+    until("the new switch", || new() == "on").await;
+    assert_eq!(asked(), first + 1);
+    assert_eq!(home.shown("event.the_lamp"), pressed);
+    until("the button", || accessory.subscribed().contains(&(1, 21))).await;
+    // One subscribes to all of them again, and commands reach both.
+    until("the switch", || accessory.subscribed().contains(&(1, 31))).await;
+    for (service, state) in [("turn_on", "on"), ("turn_off", "off")] {
+        let data = json!({"entity_id": ["switch.the_lamp", "switch.the_lamp_2"]});
+        let data = data.as_object().unwrap().clone();
+        let call = home
+            .hass
+            .call_service("switch", service, data, None, false, None);
+        call.await.unwrap();
+        until(state, || new() == state).await;
+        until(state, || home.shown("switch.the_lamp") == state).await;
+    }
+
+    // The button goes, and is back with its last press. What has its number
+    // meanwhile is off, not a press.
+    let button = all[0]["services"].as_array().unwrap().len() - 2;
+    all[0]["services"][button] = json!({"iid": 20, "type": "49", "characteristics": [
+        {"iid": 21, "type": "25", "format": "bool", "perms": ["pr", "pw", "ev"], "value": 0},
+    ]});
+    accessory.becomes(&all);
+    network.say(&says("5")).await;
+    let event = ha_core::EntityId::parse("event.the_lamp").unwrap();
+    until("its end", || home.hass.states().get(&event).is_none()).await;
+    accessory.becomes(&without);
+    network.say(&says("6")).await;
+    until("the button", || home.hass.states().get(&event).is_some()).await;
+    assert_eq!(home.shown("event.the_lamp"), pressed);
+    let state = home.entries.runtime("entry").unwrap().state;
+    assert_eq!(state, EntryState::Loaded);
+}
+
+/// What an accessory says first is news too: it may have changed since it
+/// was read. An answer that makes no sense isn't the last word either.
+#[tokio::test]
+async fn the_first_word_of_an_accessory_is_news() {
+    let mut all = database();
+    let accessory = Accessory::start(ID, &all).await;
+    let network = Network::new(Vec::new()).await;
+    let entry = json!({
+        "entry_id": "entry", "domain": DOMAIN, "title": "Test", "version": 1,
+        "minor_version": 1, "unique_id": ID.to_lowercase(), "data": accessory.entry(),
+    });
+    let entry = entry.as_object().unwrap().clone();
+    let home = Home::new(&network, vec![entry.clone()]);
+    home.flows.run_entry(entry);
+    until("the lamp", || home.shown("switch.the_lamp") == "off").await;
+    until("the browser", || network.asker.lock().is_some()).await;
+    let lock = json!({"iid": 30, "type": "49", "characteristics": [
+        {"iid": 31, "type": "25", "format": "bool", "perms": ["pr", "pw", "ev"], "value": true},
+    ]});
+    all[0]["services"].as_array_mut().unwrap().push(lock);
+    accessory.becomes(&json!("nonsense"));
+    let asked = || {
+        let all = accessory.asked();
+        all.iter().filter(|(r, _)| r == "GET /accessories").count()
+    };
+    let before = asked();
+    network.say(&lamp(&accessory)).await;
+    until("an answer", || asked() == before + 1).await;
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    accessory.becomes(&all);
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(61)).await;
+    tokio::time::resume();
+    until("the new switch", || home.shown("switch.the_lamp_2") == "on").await;
+}
+
+/// Numbers may be another's after a change: neither what is told from the
+/// moment of the new list on, nor a command, is for who had them before.
+#[tokio::test]
+async fn numbers_are_whose_they_are_now() {
+    let on = |iid: u64| {
+        json!({"iid": iid, "type": "25", "format": "bool",
+               "perms": ["pr", "pw", "ev"], "value": 1})
+    };
+    let switch = |sid: u64, c: Value| json!({"iid": sid, "type": "49", "characteristics": [c]});
+    let press = json!({"iid": 21, "type": "73", "format": "uint8", "perms": ["pr", "ev"]});
+    let button = json!({"iid": 20, "type": "89", "characteristics": [press]});
+    let info = database()[0]["services"][0].clone();
+    let with = |services: Value| json!([{"aid": 1, "services": services}]);
+    let accessory = Accessory::start(
+        ID,
+        &with(json!([
+            info,
+            switch(10, on(11)),
+            switch(15, on(16)),
+            button
+        ])),
+    )
+    .await;
+    let says = |config: &str| {
+        let mut said = lamp(&accessory);
+        said[1]["c#"] = json!(config);
+        said
+    };
+    let network = Network::new(vec![says("3")]).await;
+    let entry = json!({
+        "entry_id": "entry", "domain": DOMAIN, "title": "Test", "version": 1,
+        "minor_version": 1, "unique_id": ID.to_lowercase(), "data": accessory.entry(),
+    });
+    let entry = entry.as_object().unwrap().clone();
+    let home = Home::new(&network, vec![entry.clone()]);
+    home.flows.run_entry(entry);
+    until("the button", || accessory.subscribed().contains(&(1, 21))).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(home.shown("event.the_lamp"), "unknown");
+    let row = |sid: u64| {
+        let id = json!(format!("{ID}_1_{sid}"));
+        let snapshot = home.registry.snapshot();
+        let mut rows = snapshot.entities.iter();
+        let row = rows.find(|e| {
+            let row = e.unique_id.as_ref().and_then(Value::as_str);
+            row.is_some_and(|row| row.eq_ignore_ascii_case(id.as_str().unwrap()))
+        });
+        row.unwrap().entity_id.to_string()
+    };
+    let (first, second) = (row(10), row(15));
+    let mut events = home.hass.bus().subscribe();
+
+    // The switches swap numbers, and a third is what the button was.
+    let swapped = [switch(10, on(16)), switch(15, on(11)), switch(20, on(21))];
+    let [a, b, c] = swapped;
+    accessory.becomes(&with(json!([info, a, b, c])));
+    let asked = accessory.asked().len();
+    accessory.behave(|behaviour| {
+        behaviour.hold = true;
+        let said = |iid: u64, value: u64| json!({"aid": 1, "iid": iid, "value": value});
+        // The second switch is off for a moment.
+        behaviour.then = vec![said(21, 0), said(11, 0), said(11, 1)];
+    });
+    network.say(&says("4")).await;
+    until("the question", || accessory.asked().len() > asked).await;
+    let data = json!({"entity_id": [first]});
+    let data = data.as_object().unwrap().clone();
+    let off = home
+        .hass
+        .call_service("switch", "turn_off", data, None, false, None);
+    let go_on = async {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        accessory.behave(|behaviour| behaviour.hold = false);
+    };
+    let (done, ()) = tokio::join!(off, go_on);
+    done.unwrap();
+    let sent: Vec<Value> = accessory
+        .asked()
+        .into_iter()
+        .filter(|(name, sent)| name == "PUT /characteristics" && sent[0].get("ev").is_none())
+        .map(|(_, sent)| sent[0]["iid"].clone())
+        .collect();
+    assert_eq!(sent, [16]);
+    until("off", || home.shown(&first) == "off").await;
+    assert_eq!(home.shown(&second), "on");
+    until("the third", || {
+        home.hass.states().all().iter().any(|s| {
+            s.entity_id.as_str().starts_with("switch.")
+                && ![&first, &second].contains(&&s.entity_id.to_string())
+        })
+    })
+    .await;
+    let mut seconds = Vec::new();
+    while let Ok(event) = events.try_recv() {
+        if let ha_core::EventKind::StateChanged {
+            entity_id,
+            new_state: Some(new),
+            ..
+        } = &event.kind
+            && entity_id.as_str() == second
+        {
+            seconds.push(new.state.to_string());
+        }
+        let said = format!("{event:?}");
+        assert!(!said.contains(r#""event_type": String("#), "{said}");
+    }
+    assert_eq!(seconds, ["off", "on"]);
+}

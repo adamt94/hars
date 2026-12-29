@@ -17,10 +17,14 @@ use ha_core::SetupGuard;
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
 use std::pin::Pin;
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 use std::time::Duration;
+use tokio::sync::watch;
 use tokio::time::Instant;
 
+/// Less than any `c#`: whatever is said first is news. Home Assistant asks
+/// again then too, as what was read may be older.
+const UNHEARD: i64 = -1;
 const POLL: Duration = Duration::from_secs(60);
 /// `DEBOUNCE_COOLDOWN`: a poll comes this long after it is due.
 const SETTLE: Duration = Duration::from_secs(10);
@@ -39,7 +43,16 @@ impl Drop for Running {
 
 /// Keeps to where the accessory says it is. Home Assistant writes that into
 /// the entry's data unless the accessory says it isn't paired with anyone.
-async fn follow(finder: &Finder, id: &str, place: &Place, status: &Status) {
+///
+/// `config` is the highest `c#` it said, which goes up when what it has
+/// changes.
+async fn follow(
+    finder: &Finder,
+    id: &str,
+    place: &Place,
+    status: &Status,
+    config: &watch::Sender<i64>,
+) {
     let mut found = finder.watch();
     loop {
         let said = {
@@ -48,6 +61,11 @@ async fn follow(finder: &Finder, id: &str, place: &Place, status: &Status) {
         };
         if let Some(said) = said {
             place.moves(&said.addresses, said.port);
+            config.send_if_modified(|config| {
+                let more = said.config > *config;
+                *config = said.config.max(*config);
+                more
+            });
             if let Some((entries, entry_id)) = status.entry()
                 && said.paired()
             {
@@ -92,16 +110,99 @@ pub(super) async fn run(
         .unwrap_or_default()
         .to_lowercase();
     let place = Arc::new(data.map_or_else(|| Place::new(Vec::new(), 0), place));
+    let config = watch::Sender::new(UNHEARD);
     let follow = async {
         match &finder {
-            Some(finder) => follow(finder, &id, &place, &status).await,
+            Some(finder) => follow(finder, &id, &place, &status, &config).await,
             None => std::future::pending().await,
         }
     };
     tokio::select! {
         () = follow => {}
-        () = live(components, &entry, &status, ready, &place) => {}
+        () = live(components, &entry, &status, ready, &place, &config) => {}
     }
+}
+
+/// Reads what the accessory has and sets its entities up, or changes those
+/// there are to match.
+async fn read_and_set_up(
+    hub: &Arc<Hub>,
+    components: &Arc<Components>,
+    client: &Client,
+    entry_id: &str,
+    pairing: &str,
+    disable_new: bool,
+) -> Result<(), Error> {
+    // Polls wait: what one says is of the accessory as it was, or as it is.
+    let _polling = hub.polling.lock().await;
+    let mut platforms = hub.platforms();
+    let first = platforms.is_empty();
+    // So do commands: they are for what has the number that they go to.
+    let topology = hub.topology.write().await;
+    let mut all = client.accessories().await?;
+    // The list may hold old values: some accessories only look when they
+    // are asked for one. Later, a poll follows.
+    let mut failed = false;
+    if first {
+        let readable = all
+            .iter()
+            .flat_map(|a| a.services.iter().map(move |s| (a.aid, s)))
+            .flat_map(|(aid, s)| s.characteristics.iter().map(move |c| (aid, c)))
+            .filter(|(_, c)| c.readable && !super::kinds::pressed(c.kind))
+            .map(|(aid, c)| (aid, c.iid));
+        let readable: Vec<Id> = readable.collect();
+        let read = client.read(&readable).await;
+        failed = read.is_err();
+        let said: HashMap<Id, _> = read.unwrap_or_default().into_iter().collect();
+        for a in &mut all {
+            for c in a.services.iter_mut().flat_map(|s| &mut s.characteristics) {
+                if let Some(said) = said.get(&(a.aid, c.iid)) {
+                    c.change(said);
+                }
+            }
+        }
+    }
+    let plans = plans(pairing, &all, &mut platforms)
+        .ok_or_else(|| Error::Malformed("It has more parts than can be".into()))?;
+    {
+        // One entry's rows and entities are made at a time. Nothing awaits
+        // under this lock.
+        let _one = crate::switchbot_cloud::SETUP.lock();
+        hub.retire(&plans);
+        if let Some(registry) = components.registry() {
+            let hass = components.hass();
+            register(hass, registry, entry_id, pairing, &all, &plans, disable_new);
+        }
+        let aids = all.iter().map(|a| a.aid).collect();
+        hub.adopt(aids, platforms, plans, disable_new);
+        components.follow(entry_id, Arc::new(Follow(Arc::downgrade(hub))));
+    }
+    drop(topology);
+    if !first {
+        hub.changed.notify_one();
+        ask(hub, client).await;
+        hub.reveal();
+    } else if failed {
+        hub.failed();
+    }
+    Ok(())
+}
+
+/// [`read_and_set_up`], after which the news is for whom it was if that came
+/// to nothing.
+async fn load(
+    hub: &Arc<Hub>,
+    components: &Arc<Components>,
+    client: &Client,
+    entry_id: &str,
+    pairing: &str,
+    disable_new: bool,
+) -> Result<(), Error> {
+    let done = read_and_set_up(hub, components, client, entry_id, pairing, disable_new).await;
+    if done.is_err() {
+        hub.release();
+    }
+    done
 }
 
 async fn live(
@@ -110,6 +211,7 @@ async fn live(
     status: &Status,
     ready: SetupGuard,
     place: &Arc<Place>,
+    config: &watch::Sender<i64>,
 ) {
     let mut ready = Some(ready);
     let text = |key: &str| entry.get(key).and_then(Value::as_str).unwrap_or_default();
@@ -144,65 +246,48 @@ async fn live(
             return refused("The entry's pairing data is incomplete".into());
         };
         let client = Arc::new(Client::new(keys, place.clone()));
-        let hub: OnceLock<Running> = OnceLock::new();
-        let tell = |news| {
-            if let Some(Running(hub)) = hub.get() {
-                hub.news(news);
-            }
-        };
+        let hub = Hub::new(&components, client.clone(), pairing);
+        let _running = Running(hub.clone());
+        let tell = |news| hub.news(news);
         let link = client.run(&tell);
-        let set_up = async {
-            let mut all = client.accessories().await?;
-            // The list may hold old values: some accessories only look
-            // when they are asked for one.
-            let readable: Vec<Id> = all
-                .iter()
-                .flat_map(|a| a.services.iter().map(move |s| (a.aid, s)))
-                .flat_map(|(aid, s)| s.characteristics.iter().map(move |c| (aid, c)))
-                .filter(|(_, c)| c.readable && !super::kinds::pressed(c.kind))
-                .map(|(aid, c)| (aid, c.iid))
-                .collect();
-            let read = client.read(&readable).await;
-            let failed = read.is_err();
-            let said: HashMap<Id, _> = read.unwrap_or_default().into_iter().collect();
-            for a in &mut all {
-                for c in a.services.iter_mut().flat_map(|s| &mut s.characteristics) {
-                    if let Some(said) = said.get(&(a.aid, c.iid)) {
-                        c.change(said);
-                    }
-                }
-            }
-            let plans = plans(pairing, &all)
-                .ok_or_else(|| Error::Malformed("It has more parts than can be".into()))?;
-            // One entry's rows and entities are made at a time. Nothing
-            // awaits under this lock.
-            let _one = crate::switchbot_cloud::SETUP.lock();
-            if let Some(registry) = components.registry() {
-                let hass = components.hass();
-                register(hass, registry, entry_id, pairing, &all, &plans, disable_new);
-            }
-            let made = Hub::start(&components, client.clone(), pairing, plans, disable_new);
-            components.follow(entry_id, Arc::new(Follow(Arc::downgrade(&made))));
+        let load = || load(&hub, &components, &client, entry_id, pairing, disable_new);
+        let mut config = config.subscribe();
+        let runs = async {
+            let mut read = *config.borrow_and_update();
+            load().await?;
             tracing::info!(
                 "homekit_controller: '{title}': {} accessories, {} entities",
-                all.len(),
-                made.entities()
+                hub.accessories(),
+                hub.entities()
             );
-            if failed {
-                made.failed();
-            }
-            let _ = hub.set(Running(made.clone()));
-            Ok::<_, Error>(made)
-        };
-        let watch = async {
-            let hub = set_up.await?;
             status.set(EntryState::Loaded, None);
             drop(ready.take());
-            watch(&hub, &client).await;
+            // `async_update_new_accessories_state`, while it is polled as
+            // ever.
+            let changes = async {
+                let mut told = false;
+                while let Ok(said) = config.wait_for(|said| *said > read).await.map(|said| *said) {
+                    match load().await {
+                        Ok(()) => (read, told) = (said, false),
+                        Err(why) => {
+                            if !std::mem::replace(&mut told, true) {
+                                tracing::warn!(
+                                    "homekit_controller: '{title}' has changed, but: {why}"
+                                );
+                            }
+                            tokio::time::sleep(POLL).await;
+                        }
+                    }
+                }
+            };
+            tokio::select! {
+                () = changes => {}
+                () = poll_and_subscribe(&hub, &client) => {}
+            }
             Ok::<_, Error>(())
         };
         let ended = tokio::select! {
-            ended = watch => ended,
+            ended = runs => ended,
             () = link => Ok(()),
         };
         let Err(why) = ended else { return };
@@ -293,14 +378,13 @@ impl Polls {
 }
 
 /// Follows an accessory that is set up. Never ends.
-async fn watch(hub: &Hub, client: &Client) {
+async fn poll_and_subscribe(hub: &Hub, client: &Client) {
     let mut polls = Polls::new(Instant::now());
-    let told = hub.ids(|p| p.it.events);
-    let polled = hub.ids(|p| p.polled());
+    let mut told = hub.ids(|p| p.it.events);
     let mut running: Option<Pin<Box<dyn Future<Output = ()> + Send + '_>>> = None;
     // Not every accessory can tell. One that fails at being asked to is
     // only polled from then on, or asking could be what cuts it off.
-    let mut tells = !told.is_empty();
+    let mut tells = true;
     tokio::time::sleep(SUBSCRIBE).await;
     hub.connected.notify_one();
     loop {
@@ -313,11 +397,18 @@ async fn watch(hub: &Hub, client: &Client) {
         let starts = tokio::select! {
             () = hub.connected.notified(), if tells && !polls.running => {
                 if client.connected()
+                    && !told.is_empty()
                     && let Err(why) = client.subscribe(&told).await
                 {
                     tracing::info!("HomeKit: {why}; it is only polled from now on");
                     tells = false;
                 }
+                false
+            }
+            // Asked for at once if it is connected.
+            () = hub.changed.notified() => {
+                told = hub.ids(|p| p.it.events);
+                hub.connected.notify_one();
                 false
             }
             () = hub.ask.notified() => {
@@ -338,21 +429,35 @@ async fn watch(hub: &Hub, client: &Client) {
             }
         };
         if starts {
-            running = Some(Box::pin(poll(hub, client, &polled)));
+            running = Some(Box::pin(poll(hub, client)));
         }
     }
 }
 
 /// `async_update`.
-async fn poll(hub: &Hub, client: &Client, ids: &[Id]) {
-    if ids.is_empty() {
-        return hub.look();
+pub(super) async fn poll(hub: &Hub, client: &Client) {
+    let before = hub.polls();
+    let _polling = hub.polling.lock().await;
+    // One that ran meanwhile will do.
+    if hub.polls() == before {
+        ask(hub, client).await;
     }
-    match client.poll(ids).await {
-        Ok(()) => hub.answered(),
+}
+
+/// A poll, by who holds `Hub::polling`.
+async fn ask(hub: &Hub, client: &Client) {
+    let ids = hub.ids(|p| p.polled());
+    let done = match ids.is_empty() {
+        true => None,
+        false => Some(client.poll(&ids).await),
+    };
+    hub.count_poll();
+    match done {
+        None => hub.look(),
+        Some(Ok(())) => hub.answered(),
         // Home Assistant only logs these.
-        Err(Error::Malformed(why)) => tracing::warn!("HomeKit: {why}"),
-        Err(why) => {
+        Some(Err(Error::Malformed(why))) => tracing::warn!("HomeKit: {why}"),
+        Some(Err(why)) => {
             tracing::debug!("HomeKit: {why}");
             hub.failed();
         }

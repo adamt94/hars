@@ -31,6 +31,12 @@ pub trait Follower: Send + Sync {
     /// Called with `switchbot_cloud::SETUP` held: no entry is set up or
     /// removed meanwhile.
     fn registry_changed(&self, components: &Components);
+
+    /// `async_remove_config_entry_device`: whether the entry can do without
+    /// this device of its. `None` if it can't say, as it isn't running.
+    fn lets_go(&self, _device: &ha_registry::Device) -> Option<bool> {
+        None
+    }
 }
 
 /// The integrations whose entries are [`Follower`]s. The entities of
@@ -168,6 +174,17 @@ impl Components {
         let mut all = self.followers.lock();
         all.retain(|(id, _)| id != entry_id);
         all.push((entry_id.to_owned(), follower));
+    }
+
+    /// [`Follower::lets_go`] of an entry.
+    pub fn lets_go(&self, entry_id: &str, device: &ha_registry::Device) -> Option<bool> {
+        let follower = {
+            let all = self.followers.lock();
+            all.iter()
+                .find(|(id, _)| id == entry_id)
+                .map(|(_, f)| f.clone())
+        };
+        follower?.lets_go(device)
     }
 
     /// The entry is gone: nothing of it is left to follow.

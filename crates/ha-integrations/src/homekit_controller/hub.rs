@@ -437,6 +437,13 @@ pub(super) struct Item {
     /// The capabilities its row has, for one whose own may change.
     listed: Option<Map<String, Value>>,
     recent: Recent,
+    /// Whether the accessory has it no longer. Its place is another's once
+    /// no command to it is under way.
+    gone: bool,
+    /// Whether it is yet to be shown: its values are being asked for.
+    fresh: bool,
+    /// Held by whoever knows it by its place.
+    held: Arc<()>,
 }
 
 struct Now {
@@ -445,7 +452,21 @@ struct Now {
     available: bool,
     failures: u8,
     items: Vec<Item>,
+    /// Where each characteristic is, in order: the item, and which of its
+    /// parts.
+    places: Vec<(Id, u32, u32)>,
+    /// The accessories it has, with entities or not.
+    accessories: Vec<u64>,
+    /// The platforms it brought up: they stay up.
+    platforms: Vec<&'static str>,
+    /// What was said since the accessory listed what it has, one time after
+    /// the other, until its entities are changed to match.
+    waiting: Option<Vec<Changes>>,
+    /// How many polls there were.
+    polls: u64,
 }
+
+type Changes = Vec<(Id, Map<String, Value>)>;
 
 pub(super) struct Hub {
     hass: Hass,
@@ -453,9 +474,13 @@ pub(super) struct Hub {
     pairing: String,
     client: Arc<Client>,
     now: Mutex<Now>,
-    /// Where each characteristic is, in order: the item, and which of its
-    /// parts.
-    places: Vec<(Id, u32, u32)>,
+    /// Held during a poll, and while the accessory's parts are read.
+    pub polling: tokio::sync::Mutex<()>,
+    /// Held by commands, and against them while it is read what has which
+    /// number.
+    pub topology: tokio::sync::RwLock<()>,
+    /// Which characteristics there are to follow has changed.
+    pub changed: tokio::sync::Notify,
     /// The connection is there again.
     pub connected: tokio::sync::Notify,
     /// Something was told to do what it may not tell of.
@@ -463,49 +488,139 @@ pub(super) struct Hub {
 }
 
 impl Hub {
-    /// The entities of accessories whose rows are registered, written once
-    /// and open to the services.
-    pub fn start(
-        components: &Arc<Components>,
-        client: Arc<Client>,
-        pairing: &str,
+    /// Of an accessory whose parts aren't known yet.
+    pub fn new(components: &Arc<Components>, client: Arc<Client>, pairing: &str) -> Arc<Self> {
+        Arc::new(Self {
+            hass: components.hass().clone(),
+            components: components.clone(),
+            pairing: pairing.to_owned(),
+            client,
+            now: Mutex::new(Now {
+                alive: true,
+                available: false,
+                failures: 0,
+                items: Vec::new(),
+                places: Vec::new(),
+                accessories: Vec::new(),
+                platforms: Vec::new(),
+                waiting: None,
+                polls: 0,
+            }),
+            topology: tokio::sync::RwLock::new(()),
+            polling: tokio::sync::Mutex::new(()),
+            changed: tokio::sync::Notify::new(),
+            connected: tokio::sync::Notify::new(),
+            ask: tokio::sync::Notify::new(),
+        })
+    }
+
+    /// What the accessory has no longer goes, before its rows do: what is
+    /// to be restored of it is kept with its state.
+    pub fn retire(&self, plans: &[Plan]) {
+        let mut now = self.now.lock();
+        for item in now.items.iter_mut().filter(|i| !i.gone) {
+            if !plans.iter().any(|plan| item.is(plan)) {
+                self.dismiss(item);
+                item.gone = true;
+            }
+        }
+    }
+
+    /// The entities of accessories whose rows are registered: the new ones
+    /// are written and open to the services ([`Self::reveal`] does that with
+    /// those that come later), and one that was there goes on as it was.
+    pub fn adopt(
+        self: &Arc<Self>,
+        accessories: Vec<u64>,
+        platforms: Vec<&'static str>,
         plans: Vec<Plan>,
         disable_new: bool,
-    ) -> Arc<Self> {
-        let hass = components.hass();
-        let registries = components.registries();
+    ) {
+        let hass = &self.hass;
+        let registries = self.components.registries();
         let names = crate::naming::Names::new(hass, &registries, DOMAIN);
-        let mut items: Vec<Item> = Vec::new();
+        let mut now = self.now.lock();
+        let first = now.platforms.is_empty();
+        if first {
+            now.available = self.client.connected();
+        }
+        (now.accessories, now.platforms) = (accessories, platforms);
         for mut plan in plans {
-            let Some(ident) = ident(hass, &names, &registries, pairing, &plan) else {
+            plan.parts.shrink_to_fit();
+            let there = now.items.iter().position(|i| !i.gone && i.is(&plan));
+            let of_row = |e: &Arc<ha_registry::Entity>| {
+                let id = e.unique_id.as_ref().and_then(Value::as_str);
+                e.platform == DOMAIN && id == Some(&plan.unique_id)
+            };
+            let has_row = registries.entities.iter().any(of_row);
+            let ident = ident(hass, &names, &registries, &self.pairing, &plan).filter(|ident| {
+                let mut rows = registries.entities.iter();
+                !disable_new || rows.any(|e| e.entity_id == ident.entity_id.as_str())
+            });
+            let Some(ident) = ident else {
+                if let Some(i) = there {
+                    self.dismiss(&now.items[i]);
+                    now.items[i].gone = true;
+                }
                 continue;
             };
-            let has_row = registries
-                .entities
-                .iter()
-                .any(|e| e.entity_id == ident.entity_id.as_str());
-            if disable_new && !has_row {
+            if let Some(i) = there {
+                let item = &mut now.items[i];
+                // The list may hold older values than were heard since.
+                for part in &mut plan.parts {
+                    let same = |p: &&Part| (p.it.iid, p.it.kind) == (part.it.iid, part.it.kind);
+                    if let Some(was) = item.plan.parts.iter().find(same) {
+                        part.it.keep(&was.it);
+                    }
+                }
+                item.plan = plan;
+                // What it lists may be new.
+                item.listed = None;
+                // Without a row its id is its own: it has it.
+                if has_row {
+                    self.rename(&mut now, i, ident);
+                }
+                self.write(&mut now, i);
                 continue;
             }
-            let pressed = match plan.what {
-                What::Button(_) => crate::button::restore(hass, &ident.entity_id),
-                _ => None,
-            };
-            let event = matches!(plan.what, What::Event { .. })
-                .then(|| LastEvent::register(hass, &ident.entity_id));
-            plan.parts.shrink_to_fit();
-            items.push(Item {
-                event,
+            let item = Item {
+                event: matches!(plan.what, What::Event { .. })
+                    .then(|| LastEvent::register(hass, &ident.entity_id)),
                 opened: true,
                 listed: None,
+                pressed: match plan.what {
+                    What::Button(_) => crate::button::restore(hass, &ident.entity_id),
+                    _ => None,
+                },
                 plan,
                 ident,
-                pressed,
                 recent: Recent::default(),
-            });
+                gone: false,
+                fresh: !first && has_row,
+                held: Arc::new(()),
+            };
+            let i = now.items.iter().position(Item::is_free);
+            let i = i.unwrap_or(now.items.len());
+            if i < now.items.len() {
+                now.items[i] = item;
+            } else {
+                now.items.push(item);
+            }
+            if !now.items[i].fresh {
+                self.serve(i, &now.items[i]);
+                self.write(&mut now, i);
+            }
         }
+        while now.items.last().is_some_and(Item::is_free) {
+            now.items.pop();
+        }
+        for item in now.items.iter_mut().filter(|i| i.is_free()) {
+            item.plan.parts = Vec::new();
+            (item.event, item.listed) = (None, None);
+        }
+        now.items.shrink_to_fit();
         let mut places: Vec<(Id, u32, u32)> = Vec::new();
-        for (i, item) in items.iter().enumerate() {
+        for (i, item) in now.items.iter().enumerate().filter(|(_, item)| !item.gone) {
             for (part, p) in item.plan.parts.iter().enumerate() {
                 if p.followed() {
                     let id = (item.plan.aid, p.it.iid);
@@ -515,33 +630,59 @@ impl Hub {
         }
         places.sort_unstable();
         places.shrink_to_fit();
-        items.shrink_to_fit();
-        let hub = Arc::new(Self {
-            hass: hass.clone(),
-            components: components.clone(),
-            pairing: pairing.to_owned(),
-            now: Mutex::new(Now {
-                alive: true,
-                available: client.connected(),
-                failures: 0,
-                items,
-            }),
-            client,
-            places,
-            connected: tokio::sync::Notify::new(),
-            ask: tokio::sync::Notify::new(),
-        });
-        {
-            let mut now = hub.now.lock();
-            for i in 0..now.items.len() {
-                hub.serve(i, &now.items[i]);
-                hub.write(&mut now, i);
+        now.places = places;
+        self.catch_up(&mut now);
+    }
+
+    /// Those that came with a change are written and open to the services.
+    pub fn reveal(self: &Arc<Self>) {
+        let mut now = self.now.lock();
+        for i in 0..now.items.len() {
+            if std::mem::take(&mut now.items[i].fresh) && !now.items[i].gone {
+                self.close(&now.items[i]);
+                self.serve(i, &now.items[i]);
+                self.write(&mut now, i);
             }
         }
-        hub
+    }
+
+    /// The accessory's list was of no use: things are as they were.
+    pub fn release(&self) {
+        let mut now = self.now.lock();
+        self.catch_up(&mut now);
+    }
+
+    /// Each is a change of its own, as it would have been.
+    fn catch_up(&self, now: &mut Now) {
+        for changes in now.waiting.take().unwrap_or_default() {
+            self.change(now, changes);
+        }
+    }
+
+    pub fn polls(&self) -> u64 {
+        self.now.lock().polls
+    }
+
+    pub fn count_poll(&self) {
+        self.now.lock().polls += 1;
+    }
+
+    pub fn platforms(&self) -> Vec<&'static str> {
+        self.now.lock().platforms.clone()
+    }
+
+    pub fn accessories(&self) -> usize {
+        self.now.lock().accessories.len()
     }
 
     pub fn entities(&self) -> usize {
+        let now = self.now.lock();
+        now.items.iter().filter(|i| !i.gone).count()
+    }
+
+    /// What it holds a place for.
+    #[cfg(test)]
+    pub fn held(&self) -> usize {
         self.now.lock().items.len()
     }
 
@@ -549,7 +690,7 @@ impl Hub {
     pub fn ids(&self, wanted: impl Fn(&Part) -> bool) -> Vec<Id> {
         let now = self.now.lock();
         let part = |i: &u32, part: &u32| &now.items[*i as usize].plan.parts[*part as usize];
-        let wanted = self.places.iter().filter(|(_, i, p)| wanted(part(i, p)));
+        let wanted = now.places.iter().filter(|(_, i, p)| wanted(part(i, p)));
         let mut ids: Vec<Id> = wanted.map(|(id, ..)| *id).collect();
         ids.dedup();
         ids
@@ -560,7 +701,7 @@ impl Hub {
     pub fn stop(&self) {
         let mut now = self.now.lock();
         now.alive = false;
-        for item in &now.items {
+        for item in now.items.iter().filter(|i| !i.gone) {
             self.dismiss(item);
         }
     }
@@ -572,6 +713,7 @@ impl Hub {
                 hub: self.clone(),
                 i,
                 id: item.ident.entity_id.clone(),
+                _held: item.held.clone(),
             })
         };
         let c = &self.components;
@@ -592,15 +734,17 @@ impl Hub {
     }
 
     fn dismiss(&self, item: &Item) {
+        self.close(item);
+        self.forget(item);
+    }
+
+    /// No longer a target of the services.
+    fn close(&self, item: &Item) {
         let (c, id) = (&self.components, &item.ident.entity_id);
         match item.plan.what.platform() {
-            "button" => {
-                c.buttons().remove(id);
-                self.hass.restore().unregister(&self.hass, id.as_str());
-            }
+            "button" => c.buttons().remove(id),
             "climate" => c.climates().remove(id),
             "cover" => c.covers().remove(id),
-            "event" => self.hass.restore().unregister(&self.hass, id.as_str()),
             "fan" => c.fans().remove(id),
             "humidifier" => c.humidifiers().remove(id),
             "light" => c.lights().remove(id),
@@ -611,12 +755,20 @@ impl Hub {
             "switch" => c.switches().remove(id),
             _ => {}
         }
+    }
+
+    /// Its state goes.
+    fn forget(&self, item: &Item) {
+        let id = &item.ident.entity_id;
+        if matches!(item.plan.what, What::Button(_) | What::Event { .. }) {
+            self.hass.restore().unregister(&self.hass, id.as_str());
+        }
         self.hass.remove_state(id);
     }
 
     /// Write an entity's state as it is now.
     fn write(&self, now: &mut Now, i: usize) {
-        if !now.alive {
+        if !now.alive || now.items[i].gone || now.items[i].fresh {
             return;
         }
         let available = now.available;
@@ -700,6 +852,13 @@ impl Hub {
     /// there, then.
     pub fn news(&self, news: News) {
         let changes = match news {
+            News::Listed => {
+                let mut now = self.now.lock();
+                if !now.platforms.is_empty() {
+                    now.waiting.get_or_insert_default();
+                }
+                return;
+            }
             News::Connected => {
                 self.connected.notify_one();
                 Vec::new()
@@ -711,11 +870,24 @@ impl Hub {
         if self.set_available(&mut now, true) {
             write.extend(0..now.items.len());
         }
+        for i in write {
+            self.write(&mut now, i);
+        }
+        match &mut now.waiting {
+            Some(waiting) => waiting.push(changes),
+            None => self.change(&mut now, changes),
+        }
+    }
+
+    /// What characteristics changed to.
+    fn change(&self, now: &mut Now, changes: Changes) {
+        let mut write = Vec::new();
+        let Now { items, places, .. } = now;
         for (id, said) in &changes {
-            let from = self.places.partition_point(|(of, ..)| of < id);
-            let places = self.places[from..].iter().take_while(|(of, ..)| of == id);
+            let from = places.partition_point(|(of, ..)| of < id);
+            let places = places[from..].iter().take_while(|(of, ..)| of == id);
             for (_, i, part) in places {
-                let item = &mut now.items[*i as usize];
+                let item = &mut items[*i as usize];
                 let part = &mut item.plan.parts[*part as usize];
                 let changed = part.it.change(said) && !part.aside;
                 // The same press again is another one.
@@ -737,7 +909,7 @@ impl Hub {
         write.sort_unstable();
         write.dedup();
         for i in write {
-            self.write(&mut now, i);
+            self.write(now, i);
         }
     }
 
@@ -780,6 +952,9 @@ impl Hub {
         }
         for i in 0..now.items.len() {
             let item = &now.items[i];
+            if item.gone {
+                continue;
+            }
             let id = Some(item.plan.unique_id.as_str());
             let of_row = |e: &Arc<ha_registry::Entity>| {
                 e.platform == DOMAIN && e.unique_id.as_ref().and_then(Value::as_str) == id
@@ -791,35 +966,48 @@ impl Hub {
             let Some(fresh) = fresh.filter(|fresh| *fresh != item.ident) else {
                 continue;
             };
-            let moved = fresh.entity_id != item.ident.entity_id;
-            if moved {
-                self.dismiss(item);
-            }
-            now.items[i].ident = fresh;
-            if moved {
-                let item = &mut now.items[i];
-                // What it listed since its row moved reached no row.
-                item.listed = None;
-                if matches!(item.plan.what, What::Button(_))
-                    && let Some(last) = crate::button::restored(&self.hass, &item.ident.entity_id)
-                {
-                    item.pressed = last;
-                }
-                if let Some(last) = item.event.take() {
-                    item.event = Some(last.moved(&self.hass, &item.ident.entity_id));
-                }
-                self.serve(i, &now.items[i]);
-            }
+            self.rename(&mut now, i, fresh);
             self.write(&mut now, i);
+        }
+    }
+
+    /// An entity goes on as the registry has it now.
+    fn rename(self: &Arc<Self>, now: &mut Now, i: usize, fresh: Ident) {
+        let item = &mut now.items[i];
+        let moved = fresh.entity_id != item.ident.entity_id;
+        if moved {
+            self.dismiss(item);
+        }
+        item.ident = fresh;
+        if moved {
+            // What it listed since its row moved reached no row.
+            item.listed = None;
+            if matches!(item.plan.what, What::Button(_))
+                && let Some(last) = crate::button::restored(&self.hass, &item.ident.entity_id)
+            {
+                item.pressed = last;
+            }
+            if let Some(last) = item.event.take() {
+                item.event = Some(last.moved(&self.hass, &item.ident.entity_id));
+            }
+            self.serve(i, &now.items[i]);
         }
     }
 }
 
 impl Item {
+    fn is_free(&self) -> bool {
+        self.gone && Arc::strong_count(&self.held) == 1
+    }
+
+    fn is(&self, plan: &Plan) -> bool {
+        self.plan.unique_id == plan.unique_id && self.plan.what.platform() == plan.what.platform()
+    }
+
     /// `HomeKitEntity.available`.
     fn available(&self, connected: bool) -> bool {
         let reached = |p: &Part| !p.own || p.aside || !p.followed() || p.it.available();
-        connected && self.plan.parts.iter().all(reached)
+        connected && !self.gone && self.plan.parts.iter().all(reached)
     }
 }
 
@@ -833,6 +1021,14 @@ impl crate::components::Follower for Follow {
             hub.follow();
         }
     }
+
+    /// `async_remove_config_entry_device`: not one that is still there.
+    fn lets_go(&self, device: &ha_registry::Device) -> Option<bool> {
+        let hub = self.0.upgrade()?;
+        let its = |aid: &u64| json!([ACCESSORY_ID, device_id(&hub.pairing, *aid)]);
+        let is = |aid: &u64| device.identifiers.contains(&its(aid));
+        Some(!hub.now.lock().accessories.iter().any(is))
+    }
 }
 
 /// An entity, as its component knows it: by the id it had when it was
@@ -841,6 +1037,7 @@ pub(super) struct Entity {
     hub: Arc<Hub>,
     i: usize,
     pub(super) id: EntityId,
+    _held: Arc<()>,
 }
 
 impl Entity {
@@ -869,7 +1066,12 @@ impl Entity {
     /// `async_put_characteristics`. What the accessory takes is shown at
     /// once.
     pub(super) async fn put(&self, values: Vec<(Uuid, Value)>) -> Result<(), ServiceError> {
+        let _there = self.hub.topology.read().await;
         let values: Result<Vec<(Id, Value, bool)>, ServiceError> = self.with(|item| {
+            if item.gone {
+                let why = "The accessory doesn't have it any more";
+                return Err(ServiceError::Unknown(why.into()));
+            }
             let one = |(kind, value): &(Uuid, Value)| {
                 let mut parts = item.plan.parts.iter().rev();
                 let part = parts.find(|p| p.own && p.it.kind == *kind);

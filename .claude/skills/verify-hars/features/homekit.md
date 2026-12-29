@@ -47,3 +47,6 @@ export HARS_DEV_HOMEKIT=19951 HARS_BIN=target/debug/hars   # before $V up
    `core.config_entries` is the new one.
 3. With the entry there, stop the stand-in, delete its `accessory.state` and
    start it: it can be paired again, and the new entry replaces the old.
+4. With the entry there, write `more` to the stand-in: `switch.second_plug`
+   appears at once and works, and the other entities keep their states. Write
+   `less`: the switch goes, and its device can be deleted on its page.
