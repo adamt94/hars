@@ -178,6 +178,8 @@ pub enum FlowStepResult {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EntrySetupParams {
     pub entry_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unique_id: Option<String>,
     pub title: String,
     pub data: Map<String, Value>,
     #[serde(default)]

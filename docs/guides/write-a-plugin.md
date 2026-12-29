@@ -61,7 +61,7 @@ Every message is one JSON object followed by `\n` (max 256 KiB per line).
      - `{"type": "create_entry", "title": "Desk Plug", "unique_id": "plug-1", "data": {"host": "192.168.1.50"}}`
      - `{"type": "abort", "reason": "cannot_connect"}`
 3. **`flow.cancel`** — user closed the dialog (`{"flow_id": "..."}`).
-4. **`entry.setup`** — start running one config entry (`{"entry_id": "...", "title": "...", "data": {...}, "options": {...}}`).
+4. **`entry.setup`** — start running one config entry. The optional `unique_id` is the saved HA entry identifier, which can differ from the ID advertised today. Example request parameters (`{"entry_id": "...", "unique_id": "...", "title": "...", "data": {...}, "options": {...}}`).
 5. **`entry.unload`** — stop managing an entry (`{"entry_id": "..."}`).
 6. **`entity.call`** — user or automation called a service (`{"entry_id": "...", "unique_id": "...", "domain": "switch", "service": "turn_on", "data": {...}}`).
 7. **`shutdown`** — graceful exit before `hars` stops.

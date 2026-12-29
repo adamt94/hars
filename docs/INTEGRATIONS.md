@@ -22,6 +22,7 @@ using it.
 |---|---|---|---|
 | [ESPHome](#esphome) | `esphome` | Local, pushed over TCP (plaintext or Noise) | The UI, or import |
 | [Android TV Remote](#android-tv-remote) | `androidtv_remote` | Local TLS with protobuf | Install the plugin after import or before PIN setup |
+| [Apple TV](#apple-tv) | `apple_tv` | Local AirPlay, Companion and MRP | Install the plugin after import or before PIN setup |
 | [Sonos](#sonos) | `sonos` | Local UPnP events and SOAP | Install the plugin after import or before UI setup |
 | [Google Cast](#google-cast) | `cast` | Local, found by mDNS, pushed over TLS | The UI, or import |
 | [Philips Hue](#philips-hue) | `hue` | Local, pushed by the bridge | The UI, or import |
@@ -485,6 +486,13 @@ for Remote Service v2. Enter the host and on-screen PIN or import an HA v1
 entry with its certificate and key. The media player and remote show power
 and foreground app and support navigation, volume, playback and app launch.
 The TV does not supply track metadata through this protocol.
+
+### Apple TV
+
+Install the [Apple TV plugin](../plugins/apple_tv/README.md) and enter the
+device IPv4 address and each PIN, or import a paired v1 entry. The remote
+controls the connection and navigation. The media player shows now-playing
+data and offers playback, power, app and volume controls as supported by the TV.
 
 ### Sonos
 

@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+python=${HARS_APPLE_TV_PYTHON:-"$dir/../.data/apple_tv/.venv/bin/python3"}
+if [ ! -x "$python" ]; then
+  python=python3
+fi
+exec "$python" -B -u "$dir/apple_tv_plugin.py"

@@ -1,0 +1,72 @@
+{
+  "Loading": [
+    "idle",
+    {
+      "app_id": "org.example",
+      "app_name": "Example",
+      "media_album_name": "Album",
+      "media_artist": "Artist",
+      "media_content_type": "music",
+      "media_duration": 80,
+      "media_position": 8,
+      "media_title": "Track",
+      "repeat": "one",
+      "shuffle": false,
+      "volume_level": 0.32
+    }
+  ],
+  "Playing": [
+    "playing",
+    {
+      "app_id": "org.example",
+      "app_name": "Example",
+      "media_album_name": "Album",
+      "media_artist": "Artist",
+      "media_content_type": "music",
+      "media_duration": 80,
+      "media_position": 8,
+      "media_title": "Track",
+      "repeat": "one",
+      "shuffle": false,
+      "volume_level": 0.32
+    }
+  ],
+  "Stopped": [
+    "paused",
+    {
+      "app_id": "org.example",
+      "app_name": "Example",
+      "media_album_name": "Album",
+      "media_artist": "Artist",
+      "media_content_type": "music",
+      "media_duration": 80,
+      "media_position": 8,
+      "media_title": "Track",
+      "repeat": "one",
+      "shuffle": false,
+      "volume_level": 0.32
+    }
+  ],
+  "calls": [
+    [
+      "up"
+    ],
+    [
+      "menu"
+    ],
+    [
+      "play_pause"
+    ],
+    [
+      "set_position",
+      4
+    ],
+    [
+      "set_volume",
+      42.0
+    ]
+  ],
+  "disconnected_features": 317367,
+  "features": 319415,
+  "remote": "on"
+}

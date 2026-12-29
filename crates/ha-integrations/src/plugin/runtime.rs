@@ -80,6 +80,7 @@ pub enum RuntimeError {
 #[derive(Clone)]
 pub(crate) struct ActiveEntry {
     pub entry_id: String,
+    pub unique_id: Option<String>,
     pub title: String,
     pub data: Map<String, Value>,
     pub options: Map<String, Value>,
@@ -716,6 +717,10 @@ impl PluginHost {
             .cloned()
             .unwrap_or_default();
         let active = ActiveEntry {
+            unique_id: entry
+                .get("unique_id")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
             entry_id,
             title,
             data,
@@ -747,14 +752,7 @@ impl PluginHost {
                 store.activate_entry(&entry_id);
             }
 
-            let res = self
-                .send_entry_setup(
-                    &active.entry_id,
-                    &active.title,
-                    active.data.clone(),
-                    active.options.clone(),
-                )
-                .await;
+            let res = self.send_entry_setup(&active).await;
             match res {
                 Ok(()) => {
                     // Respect any explicit `setup_error` / `setup_retry` the plugin
@@ -781,19 +779,14 @@ impl PluginHost {
         self.ensure_supervisor(components.hass().clone());
     }
 
-    async fn send_entry_setup(
-        self: &Arc<Self>,
-        entry_id: &str,
-        title: &str,
-        data: Map<String, Value>,
-        options: Map<String, Value>,
-    ) -> Result<(), RuntimeError> {
+    async fn send_entry_setup(self: &Arc<Self>, entry: &ActiveEntry) -> Result<(), RuntimeError> {
         let session = self.ensure_session().await?;
         let params = serde_json::to_value(EntrySetupParams {
-            entry_id: entry_id.to_owned(),
-            title: title.to_owned(),
-            data,
-            options,
+            entry_id: entry.entry_id.clone(),
+            unique_id: entry.unique_id.clone(),
+            title: entry.title.clone(),
+            data: entry.data.clone(),
+            options: entry.options.clone(),
         })
         .expect("serialisable");
         session.call("entry.setup", params, CALL_TIMEOUT).await?;
@@ -1006,14 +999,7 @@ impl PluginHost {
                                 continue;
                             }
                             e.status_reported.store(false, Ordering::Release);
-                            let res = host
-                                .send_entry_setup(
-                                    &e.entry_id,
-                                    &e.title,
-                                    e.data.clone(),
-                                    e.options.clone(),
-                                )
-                                .await;
+                            let res = host.send_entry_setup(&e).await;
                             if host.retired.load(Ordering::Acquire)
                                 || !host.entries.lock().contains_key(&e.entry_id)
                             {

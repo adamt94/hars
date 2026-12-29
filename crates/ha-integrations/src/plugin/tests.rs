@@ -1151,6 +1151,7 @@ for line in sys.stdin:
     if meth == "initialize":
         send({"jsonrpc": "2.0", "id": mid, "result": {"protocol_version": 1}})
     elif meth == "entry.setup":
+        assert p["unique_id"] == "imported-id"
         send({"jsonrpc": "2.0", "method": "entry.status", "params": {
             "entry_id": p["entry_id"], "state": "setup_error", "reason": "bad key"
         }})
@@ -1167,7 +1168,13 @@ for line in sys.stdin:
     let hass = Hass::new();
     let registry = Registry::new(&hass, &dir, Registries::default());
     let entries = ConfigEntries::load(&hass, &dir);
-    let mut entry = entries.new_entry("v2_plug", SOURCE_USER, "V2", None, Map::new());
+    let mut entry = entries.new_entry(
+        "v2_plug",
+        SOURCE_USER,
+        "V2",
+        Some("imported-id"),
+        Map::new(),
+    );
     entry.insert("version".into(), json!(2));
     let entry_id = entry["entry_id"].as_str().unwrap().to_owned();
     entries.add(entry);
