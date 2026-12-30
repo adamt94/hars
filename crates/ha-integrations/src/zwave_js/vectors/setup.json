@@ -4,6 +4,7 @@
       "domain": "number",
       "uid": "42.7-38-1-currentValue",
       "name": "Valve control",
+      "category": null,
       "values": [
         {
           "commandClass": 38,
@@ -29,6 +30,8 @@
           }
         }
       ],
+      "mode": "auto",
+      "step": 1.0,
       "state": "42.0",
       "service": "set_value",
       "data": {
@@ -52,6 +55,7 @@
       "domain": "select",
       "uid": "42.7-117-1-local",
       "name": "Local protection",
+      "category": "config",
       "values": [
         {
           "commandClass": 117,
@@ -70,6 +74,10 @@
           }
         }
       ],
+      "options": [
+        "Off",
+        "Locked"
+      ],
       "state": "Locked",
       "service": "select_option",
       "data": {
@@ -87,9 +95,53 @@
       }
     },
     {
+      "domain": "select",
+      "uid": "42.7-117-1-rf",
+      "name": "RF protection",
+      "category": "config",
+      "values": [
+        {
+          "commandClass": 117,
+          "endpoint": 1,
+          "property": "rf",
+          "value": 0,
+          "metadata": {
+            "type": "number",
+            "label": "RF protection",
+            "writeable": true,
+            "readable": true,
+            "states": {
+              "0": "Off",
+              "1": "Protected"
+            }
+          }
+        }
+      ],
+      "options": [
+        "Off",
+        "Protected"
+      ],
+      "state": "Off",
+      "service": "select_option",
+      "data": {
+        "option": "Off"
+      },
+      "command": {
+        "command": "node.set_value",
+        "nodeId": 7,
+        "valueId": {
+          "commandClass": 117,
+          "property": "rf",
+          "endpoint": 1
+        },
+        "value": 0
+      }
+    },
+    {
       "domain": "button",
       "uid": "42.7-50-1-reset",
       "name": "Reset meter",
+      "category": "config",
       "values": [
         {
           "commandClass": 50,
@@ -122,6 +174,7 @@
       "domain": "button",
       "uid": "42.7-135-1-80-1",
       "name": "Identify",
+      "category": "config",
       "values": [
         {
           "commandClass": 135,

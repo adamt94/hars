@@ -684,8 +684,10 @@ impl PluginEntityStore {
         // so metadata re-upserts do not reset availability/toggle/position
         // before the next `state.set` arrives.
         let prev_handle = entry.entities.remove(&params.unique_id).map(|old| {
-            if matches!(old.handle, EntityHandle::Event(_) | EntityHandle::Image)
-                && (disabled || old.entity_id != entity_id)
+            if matches!(
+                old.handle,
+                EntityHandle::Event(_) | EntityHandle::Image | EntityHandle::Button(_)
+            ) && (disabled || old.entity_id != entity_id)
             {
                 self.deactivate_entity(&old, self.components.hass());
                 return EntityHandle::Disabled;
@@ -796,7 +798,10 @@ impl PluginEntityStore {
                         }
                         _ => ButtonInner {
                             available: true,
-                            last_pressed: None,
+                            last_pressed: crate::button::restore(
+                                self.components.hass(),
+                                &entity_id,
+                            ),
                         },
                     };
                     let btn = Arc::new(PluginButton {
@@ -1223,6 +1228,12 @@ impl PluginEntityStore {
                 // Serialize availability/recovery writes with `Button::pressed`
                 // so a recovery write can never overwrite a concurrent press.
                 let mut inner = btn.state.lock();
+                let hass = self.components.hass();
+                if available && !inner.available {
+                    hass.restore().register(reg.entity_id.as_str(), None);
+                } else if !available && inner.available {
+                    hass.restore().unregister(hass, reg.entity_id.as_str());
+                }
                 inner.available = available;
                 if available
                     && state_str == "unknown"
@@ -1730,6 +1741,9 @@ impl PluginEntityStore {
                     }
                     EntityHandle::Button(btn) => {
                         let mut inner = btn.state.lock();
+                        // Capture the last press before disconnect overwrites
+                        // the HA state and a reconnect replaces this adapter.
+                        hass.restore().unregister(hass, reg.entity_id.as_str());
                         inner.available = false;
                         hass.set_state(reg.entity_id.clone(), "unavailable", attrs);
                         continue;
@@ -1844,6 +1858,10 @@ impl PluginEntityStore {
     fn deactivate_entity(&self, reg: &RegisteredEntity, hass: &ha_core::Hass) {
         if let EntityHandle::Notify(n) = &reg.handle {
             n.state.lock().active = false;
+            hass.restore().unregister(hass, reg.entity_id.as_str());
+        }
+        if let EntityHandle::Button(btn) = &reg.handle {
+            btn.state.lock().available = false;
             hass.restore().unregister(hass, reg.entity_id.as_str());
         }
         if matches!(reg.handle, EntityHandle::Event(_)) {
@@ -2145,6 +2163,9 @@ impl Button for PluginButton {
 
     fn press(&self, at: String, context: &Context) -> BoxFuture<'_> {
         let mut inner = self.state.lock();
+        if !inner.available {
+            return Box::pin(async { Err(ServiceError::Failed("Button unavailable".into())) });
+        }
         inner.last_pressed = Some(at.clone());
         let mut attrs = Attributes::new();
         if let Some(name) = &self.friendly_name {

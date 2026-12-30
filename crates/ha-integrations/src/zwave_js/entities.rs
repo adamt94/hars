@@ -26,7 +26,12 @@ pub(super) struct Nodes<'a> {
     controls: HashMap<u16, Vec<Control>>,
 }
 fn endpoint(v: &Value) -> Option<u8> {
-    u8::try_from(v.get("endpoint").map_or(Some(0), Value::as_u64)?).ok()
+    u8::try_from(
+        v.get("endpoint")
+            .filter(|e| !e.is_null())
+            .map_or(Some(0), Value::as_u64)?,
+    )
+    .ok()
 }
 impl<'a> Nodes<'a> {
     pub fn new(home: u32, entry: &'a Entry) -> Self {

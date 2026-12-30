@@ -1,6 +1,7 @@
 """Run with HA 2026.6.1, its USB, ESPHome and Z-Wave JS requirements."""
 import asyncio
 import json
+from importlib.metadata import version
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -67,6 +68,7 @@ async def controls(driver):
     for cc, prop, label, raw, metadata, cls in [
         (38, "currentValue", "Dimmer", 42, dict(min=0, max=99, unit="%", writeable=False), ZwaveNumberEntity),
         (117, "local", "Local protection", 2, dict(states={"0": "Off", "2": "Locked"}), ZwaveSelectEntity),
+        (117, "rf", "RF protection", 0, dict(states={"0": "Off", "1": "Protected"}), ZwaveSelectEntity),
         (50, "reset", "Reset meter", False, {}, ZwaveBooleanNodeButton),
         (135, 80, "Identify", False, dict(readable=False), ZwaveBooleanNodeButton),
     ]:
@@ -86,20 +88,22 @@ async def controls(driver):
         node.values[value.value_id] = value
         device = SimpleNamespace(id="fixture", name="Test device", name_by_user=None)
         info = next(discovery.async_discover_single_value(value, device, {device.id: set()}))
-        entity = object.__new__(cls)
-        entity.info = info
-        case = dict(domain=info.platform, uid=helpers.get_unique_id(driver, value.value_id),
-                    name=entity.generate_name(include_value_name=True, alternate_value_name=info.platform_hint if cc == 38 else None),
-                    values=[data])
+        values = [data]
         if cc == 38:
-            target = dict(commandClass=cc, endpoint=1, property="targetValue", metadata={"writeable": True})
-            case["values"].append(target)
-            entity._target_value = Value(node, target)
+            target = Value(node, dict(commandClass=cc, endpoint=1, property="targetValue",
+                                      metadata={"writeable": True}))
+            node.values[target.value_id] = target
+            values.append(target.data)
+        entity = cls(Mock(), driver, info)
+        case = dict(domain=info.platform, uid=entity.unique_id, name=entity.name,
+                    category=entity.entity_category, values=values)
+        if cc == 38:
+            case.update(mode=entity.mode, step=entity.step)
             case.update(state=str(entity.native_value), service="set_value", data={"value": 65.0},
                         min=entity.native_min_value, max=entity.native_max_value, unit=entity.native_unit_of_measurement)
             await entity.async_set_native_value(65.0)
         elif cc == 117:
-            case.update(state=entity.current_option, service="select_option", data={"option": "Off"})
+            case.update(options=entity.options, state=entity.current_option, service="select_option", data={"option": "Off"})
             await entity.async_select_option("Off")
         else:
             case.update(state="unknown", service="press", data={})
@@ -110,6 +114,8 @@ async def controls(driver):
 
 
 async def main():
+    assert version("homeassistant") == "2026.6.1"
+    assert version("zwave-js-server-python") == "0.71.0"
     flow = config_flow.ZWaveJSConfigFlow()
     form = await flow.async_step_manual()
     url = form["data_schema"]({})["url"]
