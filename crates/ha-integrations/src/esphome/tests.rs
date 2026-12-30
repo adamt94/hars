@@ -4,6 +4,7 @@
 //! Noise handshake/error, and unload cleanup tests.
 
 mod actions;
+mod bluetooth;
 mod climate;
 mod entry_flows;
 
@@ -376,7 +377,10 @@ impl FakeNode {
                             }
                             self.subscribed.notify_waiters();
                         }
-                        msg::SUBSCRIBE_LOGS_REQUEST
+                        msg::SUBSCRIBE_BLUETOOTH_ADVERTISEMENTS
+                        | msg::UNSUBSCRIBE_BLUETOOTH_ADVERTISEMENTS
+                        | msg::BLUETOOTH_SCANNER_SET_MODE
+                        | msg::SUBSCRIBE_LOGS_REQUEST
                         | msg::SUBSCRIBE_HOMEASSISTANT_SERVICES_REQUEST
                         | msg::SUBSCRIBE_HOME_ASSISTANT_STATES_REQUEST
                         | msg::HOME_ASSISTANT_STATE_RESPONSE

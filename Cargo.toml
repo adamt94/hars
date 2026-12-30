@@ -71,7 +71,7 @@ opt-level = "s"
 
 # Keep device protocol implementations within the release binary budget.
 [profile.release.package.ha-integrations]
-opt-level = "s"
+opt-level = "z"
 
 # Logins, registry edits and YAML files: no state write or push goes through
 # them, so they are built for size.

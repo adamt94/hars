@@ -23,7 +23,7 @@
 //!
 //! Where `hars` differs from HA, on purpose:
 //! - User flows are supported, and the flows of an existing entry
-//!   ([`OF_ENTRY`]): reauthentication (`tuya`, `esphome`), reconfigure
+//!   ([`OF_ENTRY`]): reauthentication (`tuya`, `esphome`, `bthome`), reconfigure
 //!   and options (`esphome`). Discovery, import and subentry flows, and
 //!   steps that are menus, are still pending.
 //! - A handler must abort when its unique id is configured
@@ -87,6 +87,7 @@ pub const EXPIRES: Duration = Duration::from_secs(60 * 60);
 
 /// The flow handlers, by domain (`HANDLERS` in `config_entries.py`).
 pub const HANDLERS: &[&Handler] = &[
+    &crate::bthome::config_flow::HANDLER,
     &crate::cast::config_flow::HANDLER,
     &crate::esphome::config_flow::HANDLER,
     #[cfg(feature = "homekit")]
@@ -124,6 +125,9 @@ type OfEntry = fn(&str, &Map<String, Value>) -> Box<dyn Flow>;
 /// The integrations with flows for an entry that exists: from which
 /// sources, and how one is made.
 const OF_ENTRY: &[(&str, &[&str], OfEntry)] = &[
+    (crate::bthome::DOMAIN, &[SOURCE_REAUTH], |_, entry| {
+        crate::bthome::config_flow::reauth(entry)
+    }),
     (
         crate::esphome::DOMAIN,
         &[SOURCE_REAUTH, SOURCE_RECONFIGURE, SOURCE_OPTIONS],
@@ -439,7 +443,6 @@ pub enum Kind {
     /// `str`.
     Str,
     /// `vol.All(str, vol.Strip)`.
-    #[cfg(feature = "homekit")]
     Stripped,
     /// `bool`.
     Bool,
@@ -760,7 +763,6 @@ impl Field {
     fn json(&self) -> Value {
         let mut field = match &self.kind {
             Kind::Str => json!({"type": "string", "name": self.name, "required": self.required}),
-            #[cfg(feature = "homekit")]
             Kind::Stripped => json!({"type": "string", "name": self.name,
                                      "required": self.required, "strip": true}),
             Kind::Bool => json!({"type": "boolean", "name": self.name, "required": self.required}),
@@ -814,7 +816,6 @@ impl Field {
     fn check(&self, value: &Value) -> Result<Value, String> {
         match &self.kind {
             Kind::Selector(selector) => selector.check(value),
-            #[cfg(feature = "homekit")]
             Kind::Stripped => match value.as_str() {
                 Some(text) => Ok(json!(text.trim())),
                 None => Err("expected str".into()),
@@ -848,7 +849,6 @@ impl Field {
     fn check_plain(&self, value: &Value) -> Result<(), String> {
         match &self.kind {
             Kind::Selector(_) => Ok(()),
-            #[cfg(feature = "homekit")]
             Kind::Stripped => self.check(value).map(|_| ()),
             Kind::Str if value.is_string() => Ok(()),
             Kind::Str => Err("expected str".into()),
@@ -1138,8 +1138,18 @@ impl ReauthRequests {
         }
     }
 
+    /// Whether `id` is already queued to start reauthentication.
+    pub(crate) fn is_pending(&self, id: &str) -> bool {
+        self.pending.iter().any(|p| p == id)
+    }
+
+    /// The attached flow manager, if startup has created it.
+    pub(crate) fn manager(&self) -> Option<Arc<Manager>> {
+        self.manager.upgrade()
+    }
+
     /// Whether a request still stands, which is then answered.
-    fn take(&mut self, id: &str) -> bool {
+    pub(crate) fn take(&mut self, id: &str) -> bool {
         let i = self.pending.iter().position(|p| p == id);
         i.map(|i| self.pending.swap_remove(i)).is_some()
     }
@@ -1358,6 +1368,18 @@ impl Manager {
             e.get("domain").and_then(Value::as_str) == Some(domain)
                 && !crate::config_entries::ignored(e)
         })
+    }
+
+    /// Whether an active reauthentication or reconfigure flow already exists
+    /// for `entry_id`.
+    pub(crate) fn has_reauth(&self, entry_id: &str) -> bool {
+        self.flows
+            .lock()
+            .iter()
+            .filter_map(|p| p.of.as_ref())
+            .any(|of| {
+                of.entry_id == entry_id && matches!(of.source, SOURCE_REAUTH | SOURCE_RECONFIGURE)
+            })
     }
 
     /// How many flows are in progress, whoever started them.
@@ -2035,6 +2057,22 @@ impl Manager {
         let status = Status::new(self.entries.clone(), entry_id);
         let domain = entry.get("domain").and_then(Value::as_str);
         let (running, domains): (Running, Vec<Cow<'static, str>>) = match domain {
+            Some(crate::bluetooth::DOMAIN) => (
+                Running::start_told(entry_id, status, attempted, |status| {
+                    crate::bluetooth::spawn(self.components.hass(), entry, status)
+                }),
+                Vec::new(),
+            ),
+            Some(crate::bthome::DOMAIN) => (
+                Running::start_told(entry_id, status, attempted, |status| {
+                    crate::spawn_bthome(&self.components, entry.clone(), status)
+                }),
+                crate::bthome::COMPONENTS
+                    .iter()
+                    .copied()
+                    .map(Cow::Borrowed)
+                    .collect(),
+            ),
             Some(crate::tuya::DOMAIN) => (
                 Running::start_told(entry_id, status, attempted, |status| {
                     crate::spawn_tuya(
@@ -2433,7 +2471,8 @@ impl Manager {
         ) {
             plugins.unload_entry(domain, entry_id).await;
         }
-        if loaded && entry.get("domain").and_then(Value::as_str) == Some(crate::tuya::DOMAIN) {
+        let domain = entry.get("domain").and_then(Value::as_str);
+        if loaded && matches!(domain, Some(crate::bthome::DOMAIN | crate::tuya::DOMAIN)) {
             let _one = switchbot_cloud::SETUP.lock();
             self.unload_entities(entry_id, true);
         }

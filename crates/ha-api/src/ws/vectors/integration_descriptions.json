@@ -15,6 +15,24 @@
   "helper": {}
  },
  "known": {
+  "bluetooth": {
+   "brand": null,
+   "description": {
+    "name": "Bluetooth",
+    "integration_type": "hub",
+    "config_flow": true,
+    "iot_class": "local_push"
+   }
+  },
+  "bthome": {
+   "brand": null,
+   "description": {
+    "name": "BTHome",
+    "integration_type": "hub",
+    "config_flow": true,
+    "iot_class": "local_push"
+   }
+  },
   "cast": {
    "brand": "google",
    "description": {

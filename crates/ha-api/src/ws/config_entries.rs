@@ -27,6 +27,8 @@ use std::sync::Arc;
 /// devices.
 const HANDLERS: &[(&str, bool, bool)] = &[
     // HA has an options flow; `hars` doesn't yet, so it offers none. Its
+    ("bluetooth", false, true),
+    ("bthome", false, true),
     // `cast` has no `async_unload_entry`.
     ("cast", false, false),
     ("esphome", true, true),

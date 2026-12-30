@@ -292,9 +292,10 @@ async fn adding_the_device_that_answers_ends_its_other_form() {
     assert_eq!(last, Some(removed));
 }
 
-/// A Bluetooth option an imported entry has isn't on the form, and stays.
+/// The Bluetooth option an imported entry has is on the form, whether or
+/// not the node is there.
 #[tokio::test]
-async fn saving_the_options_keeps_what_the_form_lacks() {
+async fn a_saved_scanning_mode_can_be_changed() {
     let hass = Hass::new();
     let vectors = vectors();
     let mut entry = stored(&vectors["options_new"]["entries"][0], "e0");
@@ -304,12 +305,13 @@ async fn saving_the_options_keeps_what_the_form_lacks() {
     let answer = vec![
         ("allow_service_calls".into(), json!(true)),
         ("subscribe_logs".into(), json!(true)),
+        ("bluetooth_scanning_mode".into(), json!("passive")),
     ];
     flows.configure(&id, Some(answer)).await.unwrap();
     assert_eq!(
         entries.get("e0").unwrap()["options"],
         json!({"allow_service_calls": true, "subscribe_logs": true,
-               "bluetooth_scanning_mode": "active"})
+               "bluetooth_scanning_mode": "passive"})
     );
 }
 

@@ -11,6 +11,8 @@ pub struct Names<'a> {
     registries: &'a Registries,
     /// The integration's domain (the registry's `platform`).
     platform: &'a str,
+    /// The domain of its devices' identifiers, when it isn't its own.
+    pub devices: &'a str,
     /// Ids given out already, before their states are written.
     given: Mutex<Vec<String>>,
 }
@@ -21,11 +23,12 @@ impl<'a> Names<'a> {
             hass,
             registries,
             platform,
+            devices: platform,
             given: Mutex::default(),
         }
     }
 
-    /// The registry device with identifier `(platform, id)`.
+    /// The registry device with identifier `(devices, id)`.
     pub fn registry_device(&self, id: &str) -> Option<&ha_registry::Device> {
         self.registries
             .devices
@@ -33,7 +36,7 @@ impl<'a> Names<'a> {
             .find(|d| {
                 d.identifiers
                     .iter()
-                    .any(|i| i[0] == self.platform && i[1] == id)
+                    .any(|i| i[0] == self.devices && i[1] == id)
             })
             .map(|v| &**v)
     }

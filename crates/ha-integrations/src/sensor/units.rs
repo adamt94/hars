@@ -74,8 +74,8 @@ impl Class {
         Some(match (self.name, from, to) {
             ("temperature", ..) => temperature(v, from, to),
             // `round(x ** 1.5)`: HA's scale is in whole numbers.
-            ("wind_speed", "Beaufort", _) => 0.836 * v.powf(1.5) * to_ratio,
-            ("wind_speed", _, "Beaufort") => (v / from_ratio / 0.836)
+            ("speed" | "wind_speed", "Beaufort", _) => 0.836 * v.powf(1.5) * to_ratio,
+            ("speed" | "wind_speed", _, "Beaufort") => (v / from_ratio / 0.836)
                 .powi(2)
                 .powf(1.0 / 3.0)
                 .round_ties_even(),
@@ -98,9 +98,11 @@ impl Class {
 
     /// `_calculate_precision_from_ratio`.
     fn scaled_precision(&self, from: &str, to: &str, digits: i64) -> Option<i64> {
-        let ((_, Some(from)), (_, Some(to))) = (self.find(from)?, self.find(to)?) else {
-            return None;
-        };
+        self.scaled(self.find(from)?.1?, to, digits)
+    }
+
+    fn scaled(&self, from: f64, to: &str, digits: i64) -> Option<i64> {
+        let to = self.find(to)?.1?;
         let log = (from / to).log10();
         let log = if log > 0.0 { log.floor() } else { log.ceil() };
         Some((digits + log as i64).max(0))
@@ -122,6 +124,9 @@ impl Class {
         let digits: i64 = digits.parse().ok()?;
         let precision = if base == unit {
             digits
+        } else if let Some((_, ratio)) = base.split_once('=') {
+            // Not a unit of the class.
+            self.scaled(ratio.parse().ok()?, unit, digits)?
         } else {
             self.scaled_precision(base, unit, digits)?
         };

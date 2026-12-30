@@ -19,6 +19,7 @@ type StopHandler = (&'static str, Box<dyn FnOnce() -> StopFuture + Send>);
 /// Work `finish_stop` waits for ([`Hass::on_final_write`], [`Hass::on_close`]).
 #[derive(Default)]
 pub(crate) struct StopHandlers {
+    stopping: std::sync::atomic::AtomicBool,
     final_write: Stage,
     close: Stage,
 }
@@ -244,9 +245,23 @@ impl Hass {
         }
     }
 
+    /// Whether shutdown has begun (`begin_stop` or `finish_stop`). Stays true
+    /// across `Stopping`, `FinalWrite`, `NotRunning` (during `homeassistant_close`),
+    /// and `Stopped`, while remaining false during startup's `NotRunning`.
+    pub fn is_stopping(&self) -> bool {
+        self.inner
+            .stop
+            .stopping
+            .load(std::sync::atomic::Ordering::Acquire)
+    }
+
     /// First stop stage: `STOPPING` + `homeassistant_stop`. Integrations
     /// disconnect and the HTTP server stops accepting work.
     pub fn begin_stop(&self) {
+        self.inner
+            .stop
+            .stopping
+            .store(true, std::sync::atomic::Ordering::Release);
         self.enter(CoreState::Stopping, EventKind::HomeassistantStop {});
     }
 
@@ -256,6 +271,10 @@ impl Hass {
     /// `NOT_RUNNING` + `homeassistant_close` and up to 30 s for the
     /// [`Hass::on_close`] handlers, then `STOPPED`.
     pub async fn finish_stop(&self) {
+        self.inner
+            .stop
+            .stopping
+            .store(true, std::sync::atomic::Ordering::Release);
         self.enter(CoreState::FinalWrite, EventKind::HomeassistantFinalWrite {});
         let stop = &self.inner.stop;
         stop.final_write

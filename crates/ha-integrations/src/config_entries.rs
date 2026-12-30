@@ -176,7 +176,6 @@ pub type Listener = Box<dyn Fn(Change, &Map<String, Value>) -> bool + Send + Syn
 pub struct ConfigEntries {
     // An imported entry can fail before the flow manager is attached.
     pub(crate) reauth: parking_lot::Mutex<crate::flow::ReauthRequests>,
-    #[cfg(any(feature = "tplink", feature = "homekit"))]
     pub(crate) secret_dir: Option<std::path::PathBuf>,
     hass: Hass,
     /// `None`: there was no file (a fresh install).
@@ -267,7 +266,6 @@ impl ConfigEntries {
                 tracing::warn!("{KEY} is not at minor version {MINOR}; it won't be written");
             }
             Self {
-                #[cfg(any(feature = "tplink", feature = "homekit"))]
                 secret_dir: Some(config_dir.join(".storage")),
                 hass: hass.clone(),
                 entries: RwLock::new(entries),
@@ -284,7 +282,6 @@ impl ConfigEntries {
     /// Kept in memory only (tests).
     pub fn in_memory(hass: &Hass, entries: Vec<Map<String, Value>>) -> Arc<Self> {
         Arc::new(Self {
-            #[cfg(any(feature = "tplink", feature = "homekit"))]
             secret_dir: None,
             hass: hass.clone(),
             entries: RwLock::new(Some(entries)),
@@ -298,9 +295,31 @@ impl ConfigEntries {
     }
 
     /// Where an integration keeps files of its own. `None` in memory.
-    #[cfg(feature = "homekit")]
     pub(crate) fn config_dir(&self) -> Option<std::path::PathBuf> {
         Some(self.secret_dir.as_ref()?.parent()?.to_owned())
+    }
+
+    /// Queue a reauthentication flow for `entry_id` unless one is already
+    /// pending or active on the flow manager. Returns `true` when newly queued.
+    pub(crate) fn request_reauth(&self, entry_id: &str) -> bool {
+        let manager = {
+            let reauth = self.reauth.lock();
+            if reauth.is_pending(entry_id) {
+                return false;
+            }
+            reauth.manager()
+        };
+        if let Some(manager) = manager
+            && manager.has_reauth(entry_id)
+        {
+            return false;
+        }
+        let mut reauth = self.reauth.lock();
+        if reauth.is_pending(entry_id) {
+            return false;
+        }
+        reauth.request(entry_id.to_owned());
+        true
     }
 
     /// Whether the entries can't be saved (see [`Self::load`]): then

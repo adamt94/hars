@@ -32,6 +32,7 @@ mod mqtt_fake;
 fn expected_handlers() -> &'static [&'static str] {
     if ha_integrations::SUPPORTED.contains(&"tplink") {
         &[
+            "bthome",
             "cast",
             "esphome",
             #[cfg(feature = "homekit")]
@@ -53,6 +54,7 @@ fn expected_handlers() -> &'static [&'static str] {
         ]
     } else {
         &[
+            "bthome",
             "cast",
             "esphome",
             #[cfg(feature = "homekit")]
@@ -1634,7 +1636,7 @@ async fn the_dialog_lists_what_can_be_added() {
     let titles = json!({"type": "frontend/get_translations", "language": "en",
                         "category": "title", "config_flow": true});
     let reply = admin.call(&titles).await;
-    let mut names = json!({"component.cast.title":"Google Cast","component.esphome.title":"ESPHome","component.hue.title":"Philips Hue","component.lifx.title":"LIFX","component.matter.title":"Matter","component.mqtt.title":"MQTT","component.shelly.title":"Shelly","component.switchbot_cloud.title":"SwitchBot Cloud"});
+    let mut names = json!({"component.bthome.title":"BTHome","component.cast.title":"Google Cast","component.esphome.title":"ESPHome","component.hue.title":"Philips Hue","component.lifx.title":"LIFX","component.matter.title":"Matter","component.mqtt.title":"MQTT","component.shelly.title":"Shelly","component.switchbot_cloud.title":"SwitchBot Cloud"});
     names["component.octopus_energy_uk.title"] = json!("Octopus Energy UK");
     names["component.wled.title"] = ha["known"]["wled"]["description"]["name"].clone();
     names["component.zwave_js.title"] = ha["known"]["zwave_js"]["description"]["name"].clone();

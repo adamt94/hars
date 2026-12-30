@@ -7,8 +7,10 @@ distance|cm=100.0,ft=3.280839895013124,in=39.37007874015748,km=0.001,m=1,mi=0.00
 duration|d=1.1574074074074073e-05,h=0.0002777777777777778,min=0.016666666666666666,ms=1000,s=1,μs=1000000|||ms,0
 energy|GJ=0.0036,GWh=1e-06,Gcal=0.0008604206500956022,J=3600000.0,MJ=3.6,MWh=0.001,Mcal=0.8604206500956022,TWh=1e-09,Wh=1000.0,cal=860420.6500956023,kJ=3600,kWh=1,kcal=860.4206500956022,mWh=1000000.0|||Wh,0
 frequency|GHz=1e-09,Hz=1,MHz=1e-06,kHz=0.001,mHz=1000.0|||Hz,0
+gas|CCF=0.353146667214886,L=1000.0,MCF=0.0353146667214886,ft³=35.3146667214886,m³=1|CCF>m³,MCF>m³,ft³>m³|L>ft³,m³>ft³|mL=1000000.0,0
 humidity|%
 illuminance|lx
+moisture|%
 ph
 pm1|μg/m³
 pm10|μg/m³
@@ -18,9 +20,15 @@ precipitation|cm=100.0,in=39.37007874015748,mm=1000.0|in>mm|cm>in,mm>in|cm,0
 precipitation_intensity|in/d=3401574.8031496066,in/h=141732.28346456692,mm/d=86400000.0,mm/h=3600000.0|in/d>mm/d,in/h>mm/h|mm/d>in/d,mm/h>in/h|mm/h,0
 pressure|Pa=1,bar=1e-05,cbar=0.001,hPa=0.01,inHg=0.00029529983301010095,inH₂O=0.0040146307866177,kPa=0.001,mPa=1000,mbar=0.01,mmHg=0.007500615758456563,psi=0.00014503774389728312|inHg>hPa,inH₂O>kPa,psi>kPa|Pa>psi,bar>psi,cbar>psi,hPa>psi,inH₂O>psi,kPa>psi,mPa>psi,mbar>psi,mmHg>inHg|Pa,0
 temperature|K=1.0,°C=1.0,°F=1.8|||K,1
+signal_strength|dB,dBm
 sound_pressure|dB,dBA|||dB,0
+speed|Beaufort=1,ft/s=3.280839895013124,in/d=3401574.8031496066,in/h=141732.28346456692,in/s=39.37007874015748,km/h=3.6,kn=1.9438444924406046,m/min=60,m/s=1,mm/d=86400000.0,mm/h=3600000.0,mm/s=1000.0,mph=2.2369362920544025|ft/s>km/h,in/d>mm/d,in/h>mm/h,in/s>mm/s,mph>km/h|km/h>mph,m/min>in/s,m/s>mph,mm/d>in/d,mm/h>in/h,mm/s>in/s|mm/s,0
 volatile_organic_compounds|mg/m³=1000.0,μg/m³=1000000.0
 voltage|MV=1e-06,V=1,kV=0.001,mV=1000.0,μV=1000000.0|||V,0
+volume|CCF=0.353146667214886,L=1000.0,MCF=0.0353146667214886,fl. oz.=33814.022701843,ft³=35.3146667214886,gal=264.17205235814845,mL=1000000.0,m³=1|CCF>m³,MCF>m³,fl. oz.>mL,ft³>m³,gal>L|L>gal,mL>fl. oz.,m³>ft³|mL,0
+volume_flow_rate|L/h=1000.0,L/min=16.666666666666668,L/s=0.2777777777777778,ft³/min=0.5885777786914768,gal/d=6340.129256595563,gal/h=264.17205235814845,gal/min=4.402867539302474,mL/s=277.77777777777777,m³/h=1,m³/min=0.016666666666666666,m³/s=0.0002777777777777778|||L/s,0
+volume_storage|CCF=0.353146667214886,L=1000.0,MCF=0.0353146667214886,fl. oz.=33814.022701843,ft³=35.3146667214886,gal=264.17205235814845,mL=1000000.0,m³=1|CCF>m³,MCF>m³,fl. oz.>mL,ft³>m³,gal>L|L>gal,mL>fl. oz.,m³>ft³|mL,0
+water|CCF=0.353146667214886,L=1000.0,MCF=0.0353146667214886,ft³=35.3146667214886,gal=264.17205235814845,m³=1|CCF>m³,MCF>m³,ft³>m³,gal>L|L>gal,m³>ft³|mL=1000000.0,0
 weight|g=1,kg=0.001,lb=0.002204622621848776,mg=1000,oz=0.035273961949580414,st=0.0001574730444177697,μg=1000000|||g,0
 wind_direction|°
 wind_speed|Beaufort=1,ft/s=3.280839895013124,in/s=39.37007874015748,km/h=3.6,kn=1.9438444924406046,m/min=60,m/s=1,mm/s=1000.0,mph=2.2369362920544025|Beaufort>km/h,ft/s>km/h,in/s>km/h,m/min>km/h,m/s>km/h,mm/s>km/h,mph>km/h|Beaufort>mph,ft/s>mph,in/s>mph,km/h>mph,m/min>mph,m/s>mph,mm/s>mph|mm/s,0

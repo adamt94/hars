@@ -29,7 +29,6 @@ impl LastEvent {
 
     /// The entity is added again under another id: it keeps its last event
     /// unless one was kept under that id.
-    #[cfg(feature = "homekit")]
     pub fn moved(self, hass: &Hass, id: &EntityId) -> Self {
         let kept = Self::kept(hass, id);
         let (at, data) = kept.unwrap_or_else(|| (self.at, std::mem::take(&mut self.extra.lock())));
@@ -67,11 +66,11 @@ impl LastEvent {
     pub fn trigger(
         &mut self,
         hass: &Hass,
-        types: &[String],
+        types: &[impl AsRef<str>],
         kind: &str,
         attributes: Option<Attributes>,
     ) -> bool {
-        if !types.iter().any(|t| t == kind) {
+        if !types.iter().any(|t| t.as_ref() == kind) {
             return false;
         }
         self.at = Some(hass.clock().now());

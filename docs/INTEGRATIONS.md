@@ -21,6 +21,8 @@ using it.
 | Integration | Domain | Connection | Add it by |
 |---|---|---|---|
 | [ESPHome](#esphome) | `esphome` | Local, pushed over TCP (plaintext or Noise) | The UI, or import |
+| [Bluetooth](#bluetooth) | `bluetooth` | Local, heard by ESPHome Bluetooth proxies | Add the proxy as an ESPHome device |
+| [BTHome](#bthome) | `bthome` | Local, pushed over Bluetooth | The UI, or import |
 | [Android TV Remote](#android-tv-remote) | `androidtv_remote` | Local TLS with protobuf | Install the plugin after import or before PIN setup |
 | [Apple TV](#apple-tv) | `apple_tv` | Local AirPlay, Companion and MRP | Install the plugin after import or before PIN setup |
 | [DLNA Digital Media Renderer](#dlna-digital-media-renderer) | `dlna_dmr` | Local UPnP events and SOAP | Install the plugin after import or before URL setup |
@@ -188,7 +190,51 @@ log (as much of it as hars's log level shows).
 
 Not yet: `valve`, `update`, `text`,
 `date`/`time`/`datetime`, `alarm_control_panel`, and `camera` entities;
-Bluetooth proxy and Assist voice satellite; zeroconf/DHCP discovery.
+connections through a [Bluetooth proxy](#bluetooth) and Assist voice
+satellite; zeroconf/DHCP discovery.
+
+### Bluetooth
+
+hars hears Bluetooth devices through ESPHome devices that are Bluetooth
+proxies (`bluetooth_proxy:` in their YAML, ESPHome 2023.6 or later). Add one
+under [ESPHome](#esphome) and there is nothing else to set up. With several
+proxies hars uses the one nearest to each device, as Home Assistant does.
+
+A proxy only sends what it hears while something needs it: a device you added,
+or the form that looks for one. Home Assistant listens all the time.
+
+**Scanning mode.** The proxy's ESPHome entry has it under **Configure**, for
+devices that can be told: automatic (mostly passive, asking for names now and
+then), active or passive. It is taken from the device the first time.
+
+Not yet: the Bluetooth adapter of the computer hars runs on; connecting to
+devices; discovering devices by itself; the Bluetooth page in Settings. An
+imported entry of a local adapter says that it can't be used, and those of
+proxies are loaded and need nothing.
+
+### BTHome
+
+Sensors, buttons and the like that use the [BTHome](https://bthome.io) format
+(version 1 and 2, plain or encrypted), such as Shelly BLU, `pvvx` thermometers
+and your own ESPHome builds. You need a [Bluetooth proxy](#bluetooth).
+
+**Adding a device.** In **Settings > Devices & services > Add integration**,
+pick **BTHome**. hars listens for 10 seconds and lists what it heard. Press a
+button or open a door sensor meanwhile: a device that sleeps isn't heard
+otherwise. An encrypted device asks for its 32-character key.
+
+- **Readings** are the `sensor` and `binary_sensor` entities Home Assistant
+  makes, with the same names, ids and units. A new kind of reading gets its
+  entity when it is first heard. The last ones are kept over a restart, and
+  imported ones are taken over.
+- **Buttons and dimmers** are `event` entities, and fire `bthome_ble_event`
+  as in Home Assistant.
+- A device that hasn't been heard for a while (as long as it is usually
+  silent, or 15 minutes) is unavailable, unless it says that it sleeps.
+- A device that changes its key asks for the new one. What a device sends
+  unencrypted once it has a key is ignored, and the log says so.
+
+Not yet: device triggers, and lines in Activity for presses.
 
 ### Philips Hue
 
@@ -1130,7 +1176,8 @@ New integrations and features:
 | Planned | What it brings |
 |---|---|
 | MQTT, what remains | Other discovery types, remaining climate controls, vacuum area cleaning, discovered device triggers, additional trigger encodings, custom CA uploads in the UI, client certificates, changing the broker's settings from the UI |
-| ESPHome, what remains | More entity types; Bluetooth proxy; Assist; discovery |
+| ESPHome, what remains | More entity types; Assist; discovery |
+| Bluetooth, what remains | Xiaomi BLE and SwitchBot devices, connections through a proxy, the computer's own adapter, discovery |
 | Google Cast, what remains | Options in the UI, media browsing and media sources, YouTube by video id, `cast.show_lovelace_view`, artwork through hars |
 | Shelly, what remains | remaining Gen1 devices, sleeping outbound-WS devices, `update`/additional platforms, BLU gateways, zeroconf discovery, reauth/options |
 | Helpers (`input_*`, `template`) | Toggles, numbers, and template entities |

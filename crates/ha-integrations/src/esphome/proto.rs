@@ -73,6 +73,11 @@ pub mod msg {
     pub const LIST_ENTITIES_MEDIA_PLAYER_RESPONSE: u32 = 63;
     pub const MEDIA_PLAYER_STATE_RESPONSE: u32 = 64;
     pub const MEDIA_PLAYER_COMMAND_REQUEST: u32 = 65;
+    pub const SUBSCRIBE_BLUETOOTH_ADVERTISEMENTS: u32 = 66;
+    pub const UNSUBSCRIBE_BLUETOOTH_ADVERTISEMENTS: u32 = 87;
+    pub const BLUETOOTH_RAW_ADVERTISEMENTS: u32 = 93;
+    pub const BLUETOOTH_SCANNER_STATE: u32 = 126;
+    pub const BLUETOOTH_SCANNER_SET_MODE: u32 = 127;
     pub const LIST_ENTITIES_EVENT_RESPONSE: u32 = 107;
     pub const EVENT_RESPONSE: u32 = 108;
     pub const HOMEASSISTANT_ACTION_RESPONSE: u32 = 130;
@@ -449,6 +454,8 @@ pub struct DeviceInfoResponse {
     pub friendly_name: String,
     pub suggested_area: String,
     pub bluetooth_mac_address: String,
+    pub legacy_bluetooth_proxy_version: u32,
+    pub bluetooth_proxy_feature_flags: u32,
     pub api_encryption_supported: bool,
     pub devices: Vec<SubDeviceInfo>,
     pub areas: Vec<AreaInfo>,
@@ -471,8 +478,10 @@ impl DeviceInfoResponse {
                 (8, 2) => out.project_name = d.read_string()?,
                 (9, 2) => out.project_version = d.read_string()?,
                 (10, 0) => out.webserver_port = d.read_u32()?,
+                (11, 0) => out.legacy_bluetooth_proxy_version = d.read_u32()?,
                 (12, 2) => out.manufacturer = d.read_string()?,
                 (13, 2) => out.friendly_name = d.read_string()?,
+                (15, 0) => out.bluetooth_proxy_feature_flags = d.read_u32()?,
                 (16, 2) => out.suggested_area = d.read_string()?,
                 (18, 2) => out.bluetooth_mac_address = d.read_string()?,
                 (19, 0) => out.api_encryption_supported = d.read_bool()?,

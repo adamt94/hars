@@ -46,6 +46,7 @@ pub trait Follower: Send + Sync {
 pub fn follows(platform: &str) -> bool {
     [
         crate::switchbot_cloud::DOMAIN,
+        crate::bthome::DOMAIN,
         crate::hue::DOMAIN,
         crate::lifx::DOMAIN,
         crate::cast::DOMAIN,
@@ -85,6 +86,7 @@ pub struct Components {
     notifiers: OnceLock<Arc<Notifiers>>,
     /// What every Hue bridge shares, made with the first.
     hue: OnceLock<Arc<crate::hue::Platforms>>,
+    pub(crate) bluetooth: Arc<crate::bluetooth::Bluetooth>,
     pub(crate) shelly_coap: crate::shelly::coap::Shared,
     /// The entries that follow the registry, by entry id, from their
     /// set-up until they are removed (so that one whose task was stopped
@@ -164,6 +166,7 @@ impl Components {
             images: OnceLock::new(),
             notifiers: OnceLock::new(),
             hue: OnceLock::new(),
+            bluetooth: Default::default(),
             shelly_coap: Default::default(),
             followers: Mutex::default(),
             running: Mutex::default(),

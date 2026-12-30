@@ -97,6 +97,26 @@ aioesphomeapi 45.3.1
   The ESPHome Native API framing, Noise_NNpsk0 handshake, keepalive timers,
   and reconnect backoff in crates/ha-integrations/src/esphome are a port.
 
+habluetooth 6.8.1
+  https://github.com/Bluetooth-Devices/habluetooth
+  Apache License 2.0. Copyright J. Nick Koston.
+bluetooth-data-tools 1.29.18
+  https://github.com/Bluetooth-Devices/bluetooth-data-tools
+  Apache License 2.0. Copyright J. Nick Koston.
+  How advertisements are read and merged, and the nearest scanner chosen, in
+  crates/ha-integrations/src/bluetooth is a port of these two.
+
+bthome-ble 3.23.2
+  https://github.com/Bluetooth-Devices/bthome-ble
+  MIT License. Copyright (c) 2022 Ernst Klamer.
+  The parser in crates/ha-integrations/src/bthome is a port, and its
+  objects.txt is generated from bthome-ble's table.
+
+bleak-esphome 3.9.1
+  https://github.com/bluetooth-devices/bleak-esphome
+  MIT License. Copyright (c) 2023 J. Nick Koston.
+  crates/ha-integrations/src/esphome/proxy.rs is a port of its scanner.
+
 aioshelly 13.26.1
   https://github.com/home-assistant-libs/aioshelly
   Apache License 2.0. Copyright 2018 Paulus Schoutsen and the aioshelly
@@ -157,7 +177,7 @@ Jinja 3.1.6
   behaviour where minijinja's differs.
 
 The MIT License, which applies to PyMetno, aiolifx, switchbot-api,
-aioesphomeapi, PyYAML, and ciso8601:
+aioesphomeapi, bleak-esphome, bthome-ble, PyYAML, and ciso8601:
 
   Permission is hereby granted, free of charge, to any person obtaining a
   copy of this software and associated documentation files (the "Software"),

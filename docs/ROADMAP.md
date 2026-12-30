@@ -1032,8 +1032,14 @@ integration items below for users.
   are done (`crates/ha-integrations/src/esphome/`); left: the remaining
   entity platforms (`valve`, `update`,
   `alarm_control_panel`, `camera`, `date`/`time`/`datetime`, `text`),
-  Bluetooth proxy, Assist voice satellite, zeroconf/DHCP discovery, and
+  Assist voice satellite, zeroconf/DHCP discovery, and
   moving an entry to a replacement board of the same name
+- Bluetooth ([#106](https://github.com/adamt94/hars/issues/106)):
+  advertisements heard by ESPHome Bluetooth proxies, the nearest proxy per
+  device, and BTHome sensors, buttons and dimmers, plain and encrypted
+  (`crates/ha-integrations/src/bluetooth/`, `src/bthome/`) are done. Proxies
+  only send while something needs it. Left: Xiaomi BLE, SwitchBot BLE,
+  connections through proxies, BlueZ adapters and discovery
 - Shelly ([#96](https://github.com/adamt94/hars/issues/96)):
   Gen2/Gen3/Gen4 local HTTP (`/shelly`) + WebSocket JSON-RPC (`/rpc`,
   optional SHA-256 Digest auth) client, user/credentials config flow,
