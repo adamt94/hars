@@ -91,16 +91,11 @@ class Account:
             for key in (CONNECTED, *previous):
                 self.states.pop(f"{aid}-{key}", None)
         self.devices[aid] = appliance
-        self.publish(aid, CONNECTED, appliance.connected)
-        if not appliance.connected:
-            self.connection(aid, False)
-            return
-        snapshot = (await client.get_status(aid)).status
-        self.status[aid] = dict.fromkeys(previous)
-        for item in snapshot:
-            if item.key in CATALOG and item.key != CONNECTED:
-                self.status[aid][item.key] = item.value
-        self.connection(aid, True)
+        # HA restores cached readings on reconnect, then merges the
+        # snapshot. A failed or partial read leaves omitted keys intact.
+        self.connection(aid, appliance.connected)
+        if appliance.connected:
+            self.update(aid, (await client.get_status(aid)).status)
 
     async def event(self, client, event):
         aid = event.ha_id

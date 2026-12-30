@@ -122,8 +122,12 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
 
         from aiohomeconnect.model.error import HomeConnectRequestError
 
+        key = "BSH.Common.Status.RemoteControlActive"
+
         async def events():
+            yield NS(type="DISCONNECTED", ha_id="first")
             yield NS(type="CONNECTED", ha_id="first")
+            yield NS(type="PAIRED", ha_id="third")
             yield NS(type="DISCONNECTED", ha_id="second")
             raise asyncio.CancelledError
 
@@ -134,16 +138,31 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
         client = NS(
             get_home_appliances=AsyncMock(return_value=NS(homeappliances=appliances)),
             get_specific_appliance=AsyncMock(
-                side_effect=HomeConnectRequestError("offline")
+                side_effect=[
+                    NS(
+                        ha_id="first",
+                        name="first",
+                        brand="Brand",
+                        vib="Model",
+                        connected=True,
+                    ),
+                    HomeConnectRequestError("offline"),
+                ]
             ),
             get_status=AsyncMock(
-                side_effect=[HomeConnectRequestError("offline"), NS(status=[])]
+                side_effect=[
+                    NS(status=[NS(key=key, value=True)]),
+                    HomeConnectRequestError("offline"),
+                    HomeConnectRequestError("offline"),
+                ]
             ),
             stream_all_events=events,
         )
         account = Account("entry", lambda **m: None)
         with self.assertRaises(asyncio.CancelledError):
             await account.monitor(client)
+        self.assertEqual(account.states["first-BSH.Common.Appliance.Connected"], "on")
+        self.assertEqual(account.states[f"first-{key}"], "on")
         self.assertFalse(account.devices["second"].connected)
 
     async def test_stream_retry_backoff_and_reset(self):

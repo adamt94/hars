@@ -79,6 +79,11 @@ class HomeConnectTests(unittest.IsolatedAsyncioTestCase):
             "unknown", [m["params"].get("state") for m in self.messages[before:]]
         )
         self.assertEqual(self.account.states[f"demo-{key}"], "off")
+        # A partial response must not erase the previously reported key.
+        await event("DISCONNECTED")
+        client.get_status.return_value = NS(status=[])
+        await event("CONNECTED")
+        self.assertEqual(self.account.states[f"demo-{key}"], "off")
         await event("DEPAIRED")
         await event("STATUS")
         self.assertEqual(set(self.account.states.values()), {"unavailable"})
