@@ -15,7 +15,8 @@ crates/ha-integrations/src/sensor/:
   its units (`DEVICE_CLASS_UNITS`) and their ratios in the class's
   converter (without a ratio: units that are never converted), the unit
   each unit system shows one in, and the unit and number of decimals
-  `UNITS_PRECISION` gives the class.
+  `UNITS_PRECISION` gives the class (the unit with its ratio if it is
+  not one of the class's).
 - units_vectors.json: values converted between every two units of a class,
   the unit a new sensor is first shown in, and its display precision, all
   computed by HA.
@@ -34,9 +35,10 @@ OUT = ROOT / "crates/ha-integrations/src/sensor"
 # The classes hars' integrations convert or check through this table.
 CLASSES = [
     "battery", "carbon_dioxide", "carbon_monoxide", "conductivity", "current", "distance",
-    "duration", "energy", "frequency", "humidity", "illuminance", "ph", "pm1", "pm10", "pm25",
-    "power", "precipitation", "precipitation_intensity", "pressure", "temperature",
-    "sound_pressure", "volatile_organic_compounds", "voltage", "weight", "wind_direction", "wind_speed",
+    "duration", "energy", "frequency", "gas", "humidity", "illuminance", "moisture", "ph", "pm1",
+    "pm10", "pm25", "power", "precipitation", "precipitation_intensity", "pressure", "temperature",
+    "signal_strength", "sound_pressure", "speed", "volatile_organic_compounds", "voltage", "volume",
+    "volume_flow_rate", "volume_storage", "water", "weight", "wind_direction", "wind_speed",
 ]
 
 
@@ -73,7 +75,8 @@ def main():
             cells.append(",".join(f"{a}>{b}" for a, b in to.items()))
             shown[system._name] = to
         base = sensor.UNITS_PRECISION.get(cls)
-        cells.append(f"{base[0]},{base[1]}" if base else "")
+        own = "" if not base or base[0] in names else f"={conv._UNIT_CONVERSION[base[0]]!r}"
+        cells.append(f"{base[0]}{own},{base[1]}" if base else "")
         lines.append("|".join(cells).rstrip("|"))
 
         v = {"units": names, "shown": shown, "convert": [], "precision": []}

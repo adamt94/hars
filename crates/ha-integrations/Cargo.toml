@@ -61,7 +61,6 @@ required-features = ["mqtt"]
 
 [dependencies.aes]
 version = "0.9.2"
-optional = true
 default-features = false
 
 [dependencies.cbc]
@@ -84,4 +83,4 @@ default-features = false
 default = ["mqtt"]
 homekit = ["dep:crypto-bigint"]
 mqtt = ["dep:ha-mqtt"]
-tplink = ["dep:tapo", "dep:aes", "dep:cbc", "dep:rsa", "dep:rand10"]
+tplink = ["dep:tapo", "dep:cbc", "dep:rsa", "dep:rand10"]

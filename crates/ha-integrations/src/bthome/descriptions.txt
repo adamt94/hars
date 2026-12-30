@@ -1,0 +1,72 @@
+sensor|acceleration|m/s²|acceleration_m/s²||m/s²|measurement|||acceleration|Acceleration
+sensor|battery|%|battery_%|battery|%|measurement|diagnostic|||Battery
+sensor|channel||channel|||measurement|||channel|Channel
+sensor|conductivity|µS/cm|conductivity_µS/cm|conductivity|μS/cm|measurement||||Conductivity
+sensor|count||count|||measurement|||count|Count
+sensor|carbon_dioxide|ppm|carbon_dioxide_ppm|carbon_dioxide|ppm|measurement||||Carbon dioxide
+sensor|current|A|current_A|current|A|measurement||||Current
+sensor|dew_point|°C|dew_point_°C|temperature|°C|measurement|||dew_point|Dew point
+sensor|direction|°|direction_°||°|measurement|||direction|Direction
+sensor|distance|mm|distance_mm|distance|mm|measurement||||Distance
+sensor|distance|m|distance_m|distance|m|measurement||||Distance
+sensor|duration|s|duration_s|duration|s|measurement||||Duration
+sensor|energy|kWh|energy_kWh|energy|kWh|total||||Energy
+sensor|gas|m³|gas_m³|gas|m³|total||||Gas
+sensor|gyroscope|°/s|gyroscope_°/s||°/s|measurement|||gyroscope|Gyroscope
+sensor|humidity|%|humidity_%|humidity|%|measurement||||Humidity
+sensor|illuminance|lx|illuminance_lx|illuminance|lx|measurement||||Illuminance
+sensor|light_level||light_level|||measurement|||light_level|Light level
+sensor|mass|kg|mass_kg|weight|kg|measurement||||Weight
+sensor|mass|lb|mass_lb|weight|lb|measurement||||Weight
+sensor|moisture|%|moisture_%|moisture|%|measurement||||Moisture
+sensor|packet_id||packet_id|||measurement|diagnostic|x|packet_id|Packet ID
+sensor|pm10|µg/m³|pm10_µg/m³|pm10|μg/m³|measurement||||PM10
+sensor|pm25|µg/m³|pm25_µg/m³|pm25|μg/m³|measurement||||PM2.5
+sensor|power|W|power_W|power|W|measurement||||Power
+sensor|precipitation|mm|precipitation_mm|precipitation|mm|measurement||||Precipitation
+sensor|pressure|mbar|pressure_mbar|pressure|mbar|measurement||||Pressure
+sensor|raw||raw||||||raw|Raw
+sensor|rotation|°|rotation_°||°|measurement|||rotation|Rotation
+sensor|rotational_speed|rpm|rotational_speed_rpm||rpm|measurement|||rotational_speed|Rotational speed
+sensor|settings_revision||settings_revision||||diagnostic||settings_revision|Settings revision
+sensor|signal_strength|dBm|signal_strength_dBm|signal_strength|dBm|measurement|diagnostic|x||Signal strength
+sensor|speed|m/s|speed_m/s|speed|m/s|measurement||||Speed
+sensor|temperature|°C|temperature_°C|temperature|°C|measurement||||Temperature
+sensor|text||text||||||text|Text
+sensor|timestamp||timestamp|timestamp||||||Timestamp
+sensor|uv_index||uv_index|||measurement|||uv_index|UV Index
+sensor|volatile_organic_compounds|µg/m³|volatile_organic_compounds_µg/m³|volatile_organic_compounds|μg/m³|measurement||||Volatile organic compounds
+sensor|voltage|V|voltage_V|voltage|V|measurement||||Voltage
+sensor|volume|L|volume_L|volume|L|total||||Volume
+sensor|volume|mL|volume_mL|volume|mL|total||||Volume
+sensor|volume_flow_rate|m³/h|volume_flow_rate_m³/h|volume_flow_rate|m³/h|measurement||||Volume flow rate
+sensor|volume_storage|L|volume_storage_L|volume_storage|L|measurement||||Stored volume
+sensor|water|L|water_L|water|L|total||||Water
+binary_sensor|battery||battery|battery||||||Battery
+binary_sensor|battery_charging||battery_charging|battery_charging||||||Charging
+binary_sensor|carbon_monoxide||carbon_monoxide|carbon_monoxide||||||Carbon monoxide
+binary_sensor|cold||cold|cold||||||Cold
+binary_sensor|connectivity||connectivity|connectivity||||||Connectivity
+binary_sensor|door||door|door||||||Door
+binary_sensor|heat||heat|heat||||||Heat
+binary_sensor|garage_door||garage_door|garage_door||||||Garage door
+binary_sensor|gas||gas|gas||||||Gas
+binary_sensor|generic||generic||||||generic|Generic
+binary_sensor|light||light|light||||||Light
+binary_sensor|lock||lock|lock||||||Lock
+binary_sensor|moisture||moisture|moisture||||||Moisture
+binary_sensor|motion||motion|motion||||||Motion
+binary_sensor|moving||moving|moving||||||Moving
+binary_sensor|occupancy||occupancy|occupancy||||||Occupancy
+binary_sensor|opening||opening|opening||||||Opening
+binary_sensor|plug||plug|plug||||||Plug
+binary_sensor|power||power|power||||||Power
+binary_sensor|presence||presence|presence||||||Presence
+binary_sensor|problem||problem|problem||||||Problem
+binary_sensor|running||running|running||||||Running
+binary_sensor|safety||safety|safety||||||Safety
+binary_sensor|smoke||smoke|smoke||||||Smoke
+binary_sensor|sound||sound|sound||||||Sound
+binary_sensor|tamper||tamper|tamper||||||Tamper
+binary_sensor|vibration||vibration|vibration||||||Vibration
+binary_sensor|window||window|window||||||Window

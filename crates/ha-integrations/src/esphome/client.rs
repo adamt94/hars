@@ -531,6 +531,11 @@ impl Session {
         Ok(self.framed.read_packet(&mut self.read_buf).await?)
     }
 
+    /// The packet last read.
+    pub fn packet(&self) -> &[u8] {
+        &self.read_buf
+    }
+
     /// Process a packet read by [`Session::read_packet`], handling control
     /// responses (with bounded write timeouts) outside `select!`.
     pub async fn handle_packet(

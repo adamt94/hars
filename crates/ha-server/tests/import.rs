@@ -4453,3 +4453,40 @@ fn wled_import_preserves_controller_identity_and_main_light_option() {
     assert!(!out.status.success());
     assert!(String::from_utf8_lossy(&out.stderr).contains("1.3"));
 }
+
+#[test]
+fn bthome_import_copies_and_validates_passive_restore_store() {
+    let vector: Value = serde_json::from_str(include_str!(
+        "../../ha-integrations/src/bthome/vectors.json"
+    ))
+    .unwrap();
+    let stored = &vector["entries"]["sensor"]["stored"];
+    let src = temp("bthome-restore");
+    let dest = temp("bthome-restore-dest");
+    release("2026.6.1", &src, &[]);
+    let key = ha_integrations::BLUETOOTH_RESTORE_KEY;
+    let file = json!({
+        "version": 1,
+        "minor_version": 1,
+        "key": key,
+        "data": stored,
+    });
+    std::fs::write(src.join(".storage").join(key), file.to_string()).unwrap();
+
+    let out = hars(&dest, &["import", src.to_str().unwrap()]);
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(read_json(&dest.join(".storage").join(key)), file);
+
+    // A malformed passive_update_processor store fails import cleanly.
+    std::fs::write(
+        src.join(".storage").join(key),
+        json!({"version": 1, "minor_version": 1, "key": key, "data": [1, 2, 3]}).to_string(),
+    )
+    .unwrap();
+    let out = hars(&dest, &["import", src.to_str().unwrap(), "--force"]);
+    assert!(!out.status.success());
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stderr.contains(key), "{stderr}");
+    // Destination keeps the last valid store untouched.
+    assert_eq!(read_json(&dest.join(".storage").join(key)), file);
+}

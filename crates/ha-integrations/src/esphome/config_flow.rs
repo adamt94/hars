@@ -11,15 +11,17 @@
 //! - The `name_conflict` menu is not implemented yet: a new device with the
 //!   name of another is added beside it, and reconfiguring an entry to a
 //!   replacement with its name ends as with any other device.
-//! - The options have no Bluetooth scanning mode, as there is no Bluetooth
-//!   proxy. A saved one is kept.
+//! - The Bluetooth scanning mode is offered if it is saved, or while the
+//!   device is connected; not between its connections.
 
 use super::client::{ApiError, ConnectParams, Session};
 use super::frame::FrameError;
 use super::proto::DeviceInfoResponse;
+use super::proxy::{DEFAULT_MODE, MODE_OPTION, MODES};
 use super::{DEFAULT_PORT, DOMAIN};
 use crate::flow::{
-    Cx, DefaultVal, Field, Flow, Handler, Kind, SOURCE_REAUTH, SOURCE_RECONFIGURE, Step, StepFuture,
+    Cx, DefaultVal, Field, Flow, Handler, Kind, SOURCE_REAUTH, SOURCE_RECONFIGURE, Selector, Step,
+    StepFuture,
 };
 use serde_json::{Map, Value, json};
 use std::borrow::Cow;
@@ -52,7 +54,7 @@ pub fn of_entry(source: &str, entry: &Map<String, Value>) -> Box<dyn Flow> {
     let reauth = match source {
         SOURCE_REAUTH => true,
         SOURCE_RECONFIGURE => false,
-        _ => return Box::new(OptionsFlow(object(entry, "options"))),
+        _ => return Box::new(OptionsFlow::new(entry)),
     };
     let of = Existing {
         reauth,
@@ -575,12 +577,31 @@ fn abort(reason: &'static str, placeholders: Value) -> Step {
 }
 
 /// `OptionsFlowHandler`, with the options the entry has.
-struct OptionsFlow(Map<String, Value>);
+struct OptionsFlow {
+    options: Map<String, Value>,
+    /// The entry's Bluetooth proxy, if it has one.
+    scanner: String,
+}
+
+impl OptionsFlow {
+    fn new(entry: &Map<String, Value>) -> Self {
+        let mac = object(entry, "data").remove("bluetooth_mac_address");
+        let mac = mac.or_else(|| entry.get("unique_id").cloned());
+        Self {
+            options: object(entry, "options"),
+            scanner: mac
+                .as_ref()
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+        }
+    }
+}
 
 impl Flow for OptionsFlow {
     fn step<'a>(
         &'a mut self,
-        _: &'a mut Cx<'_>,
+        cx: &'a mut Cx<'_>,
         _: &'a str,
         input: Option<Map<String, Value>>,
     ) -> StepFuture<'a> {
@@ -589,31 +610,41 @@ impl Flow for OptionsFlow {
             required: true,
             kind: Kind::Bool,
             default: Some(DefaultVal::Bool(
-                self.0.get(name).map_or(default, |v| v == true),
+                self.options.get(name).map_or(default, |v| v == true),
             )),
             suggested: None,
         };
         let step = match input {
-            None => Step::Form {
-                step_id: Cow::Borrowed("init"),
+            None => {
                 // An entry from before the option had what it allows now.
-                schema: Some(vec![
+                let mut schema = vec![
                     field("allow_service_calls", true),
                     field("subscribe_logs", false),
-                ]),
-                errors: None,
-                description_placeholders: None,
-            },
-            Some(mut data) => {
-                if let Some(mode) = self.0.get("bluetooth_scanning_mode") {
-                    data.insert("bluetooth_scanning_mode".into(), mode.clone());
+                ];
+                let mode = self.options.get(MODE_OPTION);
+                if mode.is_some() || cx.components.bluetooth.has_modes(&self.scanner) {
+                    let mode = mode.and_then(Value::as_str).unwrap_or(DEFAULT_MODE);
+                    schema.push(Field::required_selector(
+                        MODE_OPTION,
+                        Selector::Select {
+                            options: MODES,
+                            translation_key: Some(MODE_OPTION),
+                        },
+                        DefaultVal::Str(mode.to_owned().into()),
+                    ));
                 }
-                Step::CreateEntry {
-                    title: String::new(),
-                    data,
-                    options: None,
+                Step::Form {
+                    step_id: Cow::Borrowed("init"),
+                    schema: Some(schema),
+                    errors: None,
+                    description_placeholders: None,
                 }
             }
+            Some(data) => Step::CreateEntry {
+                title: String::new(),
+                data,
+                options: None,
+            },
         };
         Box::pin(std::future::ready(step))
     }

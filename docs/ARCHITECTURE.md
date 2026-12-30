@@ -33,7 +33,7 @@ Eleven crates in `crates/`. `ha-server` builds the only binary, `hars`.
 | `ha-http` | The one outbound HTTP(S) client: HTTP/1.1, rustls with compiled-in roots, timeouts, redirects as aiohttp follows them (no `Authorization`, `Cookie` or `Proxy-Authorization` to another origin), server-sent events; raw TLS streams for MQTT, Tuya and Matter (`stream`) | `aiohttp` client session |
 | `ha-recorder` | History: an append-only segment log, its intake, retention, and the history and logbook queries | `components/recorder`, `history`, `logbook` |
 | `ha-components` | Built-in `zone` and `person`; the `persistent_notification` actions (the notifications are `Hass::notifications`); new entity ids for them (with `ha_core::slugify`, re-exported here) | `components/zone`, `components/person`, `components/persistent_notification` |
-| `ha-integrations` | Config entries; the shared entity components (`light`, `switch`, `scene`, `button`, `climate`, `humidifier`, `vacuum`, `select`, `number`, `cover`, `lock`, `fan`, `media_player`, `remote`, `notify`, `weather`); every integration (`sun`, `met`, `hue`, `lifx`, `switchbot_cloud`, `mobile_app`, `matter`, `mqtt`, `shelly`, `tuya`, `esphome`, `cast`); out-of-process plugins (`plugin`); config flows (`flow`: the engine, and `cast`'s, `esphome`'s, `shelly`'s, `switchbot_cloud`'s, `hue`'s, `lifx`'s and `tuya`'s); the config flows onboarding starts (`met`'s) | `config_entries.py`, `data_entry_flow.py`, `components/<domain>`, `components/onboarding/views.py` |
+| `ha-integrations` | Config entries; the shared entity components (`light`, `switch`, `scene`, `button`, `climate`, `humidifier`, `vacuum`, `select`, `number`, `cover`, `lock`, `fan`, `media_player`, `remote`, `notify`, `weather`); every integration (`sun`, `met`, `hue`, `lifx`, `switchbot_cloud`, `mobile_app`, `matter`, `mqtt`, `shelly`, `tuya`, `esphome`, `cast`, `bthome`); `bluetooth` (what the ESPHome proxies hear, for those that need it); out-of-process plugins (`plugin`); config flows (`flow`: the engine, and `bthome`'s, `cast`'s, `esphome`'s, `shelly`'s, `switchbot_cloud`'s, `hue`'s, `lifx`'s and `tuya`'s); the config flows onboarding starts (`met`'s) | `config_entries.py`, `data_entry_flow.py`, `components/<domain>`, `components/onboarding/views.py` |
 | `ha-automation` | YAML automations: triggers, conditions, actions, modes | `components/automation`, `helpers/script.py` |
 | `ha-api` | Everything served over HTTP: REST, WebSocket, auth views, the companion app's webhook, the frontend, brands | `components/api`, `websocket_api`, `http`, `frontend`, `auth` views |
 | `ha-server` | The `hars` binary: start-up wiring, signals, the allocator, the `auth add` and `import` commands, shadow mode's log | `__main__.py`, `bootstrap.py` |
@@ -191,7 +191,7 @@ through a `config_entries::Status` (`setup_in_progress`, `loaded`,
 An entry's own flows (`flow_of_entry`) are its options, reconfigure and
 reauthentication. They change that entry and reload it, and make none.
 
-A login or key refused by Tuya or an ESPHome node starts a
+A login or key refused by Tuya, an ESPHome node or a BTHome sensor starts a
 reauthentication flow for that entry.
 `ConfigEntries` queues failed entry IDs until the manager attaches during
 startup. The manager holds at most one reauthentication flow per entry

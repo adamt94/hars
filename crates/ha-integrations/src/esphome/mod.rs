@@ -5,10 +5,10 @@
 //! entity platforms (`sensor`, `text_sensor`, `binary_sensor`, `switch`,
 //! `button`, `number`, `select`, `light`, `cover`, `fan`, `lock`, `event`,
 //! `climate`, `media_player`), the node's own actions, its Home Assistant actions, events and
-//! state subscriptions, its log, keepalive pings, `GetTimeResponse`, and HA's reconnect
+//! state subscriptions, its log, its Bluetooth proxy (advertisements),  keepalive pings, `GetTimeResponse`, and HA's reconnect
 //! backoff.
 //!
-//! Not yet: Bluetooth proxy, Assist satellite / voice assistant, Z-Wave /
+//! Not yet: connections through the Bluetooth proxy, Assist satellite / voice assistant, Z-Wave /
 //! serial proxies, ESPHome dashboard key lookup, dynamic encryption key
 //! provisioning, HA's stored listing (an offline node's actions and entities
 //! at startup), repair issues, zeroconf/mDNS-triggered fast reconnect, and
@@ -26,6 +26,7 @@ mod logs;
 mod media_player;
 pub mod noise;
 pub mod proto;
+mod proxy;
 pub mod register;
 mod requests;
 #[cfg(test)]
@@ -40,6 +41,7 @@ use client::{
 use entity::NodeEntities;
 use frame::FrameError;
 use ha_core::{CoreState, Hass, SetupGuard};
+use proxy::Proxy;
 use requests::Requests;
 use serde_json::{Map, Value};
 use std::sync::Arc;
@@ -83,6 +85,7 @@ pub struct Config {
     pub password: String,
     pub noise_psk: String,
     pub device_name: Option<String>,
+    pub bluetooth_mac: Option<String>,
     /// Whether the node may call Home Assistant's actions.
     pub allow_service_calls: bool,
     /// Whether the node's log goes to that of hars.
@@ -144,6 +147,10 @@ impl Config {
                 .and_then(Value::as_str)
                 .filter(|s| !s.is_empty())
                 .map(str::to_owned),
+            bluetooth_mac: data
+                .get("bluetooth_mac_address")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
             // `DEFAULT_ALLOW_SERVICE_CALLS`: an entry from before the option
             // existed may. New ones are made with `false`.
             allow_service_calls: match entry
@@ -162,10 +169,11 @@ impl Config {
 }
 
 pub(crate) fn is_stopping(hass: &Hass) -> bool {
-    matches!(
-        hass.core_state(),
-        CoreState::Stopping | CoreState::FinalWrite | CoreState::Stopped
-    )
+    hass.is_stopping()
+        || matches!(
+            hass.core_state(),
+            CoreState::Stopping | CoreState::FinalWrite | CoreState::Stopped
+        )
 }
 
 /// `ReconnectLogic` backoff: `round(min(1.8 ** tries, 60.0))` seconds.
@@ -285,7 +293,15 @@ pub async fn run(
         if claims {
             cfg.unique_id = Some(device_mac);
         }
-        if claims || cfg.device_name.as_deref() != Some(device_info.name.as_str()) {
+        let bluetooth = Some(device_info.bluetooth_mac_address.as_str())
+            .filter(|mac| !mac.is_empty() && cfg.bluetooth_mac.as_deref() != Some(*mac));
+        if claims
+            || bluetooth.is_some()
+            || cfg.device_name.as_deref() != Some(device_info.name.as_str())
+        {
+            if bluetooth.is_some() {
+                cfg.bluetooth_mac = bluetooth.map(str::to_owned);
+            }
             cfg.device_name = Some(device_info.name.clone());
             if let Some(store) = &entries {
                 store.update(&cfg.entry_id, |e| {
@@ -298,6 +314,12 @@ pub async fn run(
                             "device_name".into(),
                             Value::String(device_info.name.clone()),
                         );
+                        changed = true;
+                    }
+                    if let Some(mac) = bluetooth
+                        && let Some(data) = e.get_mut("data").and_then(Value::as_object_mut)
+                    {
+                        data.insert("bluetooth_mac_address".into(), mac.into());
                         changed = true;
                     }
                     if claims {
@@ -329,10 +351,30 @@ pub async fn run(
             continue;
         }
 
+        // A node sends what it hears to one client: not to a shadow.
+        let bluetooth = (!hass.is_shadow()).then_some(&components.bluetooth);
+        let proxy = bluetooth.and_then(|bluetooth| {
+            let api = session.api_version;
+            Proxy::new(
+                bluetooth,
+                entries.as_ref(),
+                &cfg.entry_id,
+                api,
+                &device_info,
+            )
+        });
+
         // Steady-state event & keepalive loop (zero polling; sleeps until next
         // socket frame, command, or 20 s keepalive deadline).
-        let disconnect_reason =
-            run_session_loop(&hass, &mut session, &mut nodes, &mut requests, &mut cmd_rx).await;
+        let disconnect_reason = run_session_loop(
+            &hass,
+            &mut session,
+            &mut nodes,
+            &mut requests,
+            &mut cmd_rx,
+            proxy,
+        )
+        .await;
         let expected = matches!(disconnect_reason, Err(ApiError::ExpectedDisconnect));
 
         requests.on_disconnect();
@@ -404,16 +446,21 @@ async fn run_session_loop(
     nodes: &mut NodeEntities,
     requests: &mut Requests,
     cmd_rx: &mut mpsc::Receiver<Command>,
+    mut proxy: Option<Proxy>,
 ) -> Result<(), ApiError> {
+    if let Some(proxy) = &mut proxy {
+        for cmd in proxy.settle(Instant::now()) {
+            session.send_command(&cmd).await?;
+        }
+    }
     let mut ping_due = Instant::now() + KEEP_ALIVE_INTERVAL;
     let mut send_pending_ping = true;
     let mut pong_deadline: Option<Instant> = None;
 
     loop {
-        let next_timer = match pong_deadline {
-            Some(d) => d.min(ping_due),
-            None => ping_due,
-        };
+        let sweep = proxy.as_ref().and_then(|p| p.timer);
+        let timers = [pong_deadline, sweep].into_iter().flatten();
+        let next_timer = timers.fold(ping_due, Instant::min);
         let sleep = tokio::time::sleep_until(next_timer);
         tokio::pin!(sleep);
 
@@ -421,15 +468,25 @@ async fn run_session_loop(
             Packet(Result<u32, ApiError>),
             Cmd(Command),
             States(Result<Vec<Vec<u8>>, ApiError>),
+            Bluetooth,
             Timer,
         }
+        let bluetooth = async {
+            match &mut proxy {
+                Some(proxy) => proxy.changed().await,
+                None => std::future::pending().await,
+            }
+        };
 
         let ev = tokio::select! {
             res = session.read_packet() => LoopEvent::Packet(res),
             Some(cmd) = cmd_rx.recv() => LoopEvent::Cmd(cmd),
             states = requests.next_states() => LoopEvent::States(states),
+            () = bluetooth => LoopEvent::Bluetooth,
             () = &mut sleep => LoopEvent::Timer,
         };
+        let sweep = sweep.is_some_and(|at| at <= Instant::now());
+        let mut told = sweep || matches!(ev, LoopEvent::Bluetooth);
 
         match ev {
             LoopEvent::Packet(Ok(mid)) => {
@@ -437,21 +494,29 @@ async fn run_session_loop(
                 // matching `aioesphomeapi/connection.py` lines 1102-1110.
                 pong_deadline = None;
                 send_pending_ping = false;
-                match session.handle_packet(mid, hass).await? {
-                    Some(Incoming::State(state)) => nodes.on_state(state),
-                    Some(Incoming::Executed(answer)) => nodes.link().answered(answer),
-                    // Not subscribed to, and answered neither: the node
-                    // acts on the answers.
-                    Some(Incoming::Action(_) | Incoming::StateRequest(_)) if hass.is_shadow() => {}
-                    Some(Incoming::Action(request)) => {
-                        requests.on_action(*request, nodes.device_id()).await;
-                    }
-                    Some(Incoming::StateRequest(request)) => {
-                        if let Some(state) = requests.on_state_request(&request) {
-                            session.send_state(&state).await?;
+                if let Some(proxy) = &mut proxy
+                    && proxy.takes(mid, session.packet())?
+                {
+                    // Its mode may be another.
+                    told |= mid == proto::msg::BLUETOOTH_SCANNER_STATE;
+                } else {
+                    match session.handle_packet(mid, hass).await? {
+                        Some(Incoming::State(state)) => nodes.on_state(state),
+                        Some(Incoming::Executed(answer)) => nodes.link().answered(answer),
+                        // Not subscribed to, and answered neither: the node
+                        // acts on the answers.
+                        Some(Incoming::Action(_) | Incoming::StateRequest(_))
+                            if hass.is_shadow() => {}
+                        Some(Incoming::Action(request)) => {
+                            requests.on_action(*request, nodes.device_id()).await;
                         }
+                        Some(Incoming::StateRequest(request)) => {
+                            if let Some(state) = requests.on_state_request(&request) {
+                                session.send_state(&state).await?;
+                            }
+                        }
+                        None => {}
                     }
-                    None => {}
                 }
             }
             LoopEvent::Packet(Err(err)) => return Err(err),
@@ -478,6 +543,12 @@ async fn run_session_loop(
                     send_pending_ping = true;
                     ping_due = now + KEEP_ALIVE_INTERVAL;
                 }
+            }
+            LoopEvent::Bluetooth => {}
+        }
+        if told && let Some(proxy) = &mut proxy {
+            for cmd in proxy.settle(Instant::now()) {
+                session.send_command(&cmd).await?;
             }
         }
     }

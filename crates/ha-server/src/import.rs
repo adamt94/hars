@@ -120,6 +120,13 @@ const STORES: &[StoreSpec] = &[
         (1, 1),
         Minor::Any,
     ),
+    // Last readings of passive Bluetooth devices (BTHome, etc.).
+    (
+        ha_integrations::BLUETOOTH_RESTORE_KEY,
+        false,
+        (1, 1),
+        Minor::Any,
+    ),
 ];
 
 /// The integrations `hars` runs, by domain: `SUPPORTED`'s and the
@@ -420,6 +427,13 @@ pub fn run(opts: &Options) -> anyhow::Result<Report> {
     }
     ha_core::restore::RestoreState::check(&staging.root)
         .map_err(|e| anyhow::anyhow!("core.restore_state doesn't load ({})", sanitized(&e)))?;
+    ha_integrations::check_bluetooth_restore(&staging.root).map_err(|e| {
+        anyhow::anyhow!(
+            "{} doesn't load ({})",
+            ha_integrations::BLUETOOTH_RESTORE_KEY,
+            sanitized(&e)
+        )
+    })?;
     ha_api::Labs::check(&staging.root)
         .map_err(|e| anyhow::anyhow!("core.labs doesn't load ({})", sanitized(&e)))?;
     ha_api::Analytics::check(&staging.root)
@@ -1490,6 +1504,9 @@ fn load_entries(config_dir: &Path) -> anyhow::Result<Vec<Map<String, Value>>> {
 fn entry_supported(domain: &str, entry: &Map<String, Value>) -> bool {
     if !runs(domain) {
         return false;
+    }
+    if domain == ha_integrations::BLUETOOTH {
+        return ha_integrations::bluetooth_supported(entry);
     }
     if domain == ha_integrations::shelly::DOMAIN {
         return ha_integrations::shelly::entry_supported(entry);

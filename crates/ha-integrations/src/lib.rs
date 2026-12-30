@@ -1,6 +1,8 @@
 //! Integrations: what turns devices and services into entities. Each one is
 //! started for its config entries (HA's `core.config_entries`).
 
+mod bluetooth;
+mod bthome;
 pub mod button;
 pub mod cast;
 pub mod climate;
@@ -62,10 +64,18 @@ use ha_registry::Registries;
 use serde_json::{Map, Value};
 use std::sync::Arc;
 
+/// The Bluetooth adapters of HA: its own, and one for each proxy.
+pub const BLUETOOTH: &str = bluetooth::DOMAIN;
+pub use bluetooth::entry_supported as bluetooth_supported;
+pub use bluetooth::passive::KEY as BLUETOOTH_RESTORE_KEY;
+pub use bluetooth::passive::check_store as check_bluetooth_restore;
+
 /// The integrations `hars` can run, by HA domain.
 pub const SUPPORTED: &[&str] = &[
     sun::DOMAIN,
     met::DOMAIN,
+    bluetooth::DOMAIN,
+    bthome::DOMAIN,
     hue::DOMAIN,
     switchbot_cloud::DOMAIN,
     lifx::DOMAIN,
@@ -319,6 +329,16 @@ pub(crate) fn spawn_switchbot(
         components.hass().setup_guard(),
         status,
     ))
+}
+
+/// Start a `bthome` entry.
+pub(crate) fn spawn_bthome(
+    components: &Arc<components::Components>,
+    entry: Map<String, Value>,
+    status: config_entries::Status,
+) -> tokio::task::JoinHandle<()> {
+    let ready = components.hass().setup_guard();
+    tokio::spawn(bthome::run(components.clone(), entry, ready, status))
 }
 
 /// Start a `tuya` entry. Its components exist before its setup, so their
@@ -608,6 +628,27 @@ pub fn start(
             tplink::spawn(&components, entry, &endpoints.tplink, status)
         }));
         running.extend(tplink::COMPONENTS);
+    }
+    for entry in enabled(bluetooth::DOMAIN) {
+        let entry_id = field(entry, "entry_id").unwrap_or_default();
+        let status = match store {
+            Some(store) => config_entries::Status::new(store.clone(), &entry_id),
+            None => config_entries::Status::none(),
+        };
+        tasks.push(Running::start(&entry_id, status, |status| {
+            bluetooth::spawn(components.hass(), entry, status)
+        }));
+    }
+    for entry in enabled(bthome::DOMAIN).cloned().collect::<Vec<_>>() {
+        let entry_id = field(&entry, "entry_id").unwrap_or_default();
+        let status = match store {
+            Some(store) => config_entries::Status::new(store.clone(), &entry_id),
+            None => config_entries::Status::none(),
+        };
+        tasks.push(Running::start(&entry_id, status, |status| {
+            spawn_bthome(&components, entry, status)
+        }));
+        running.extend(bthome::COMPONENTS);
     }
     for entry in enabled(tuya::DOMAIN).cloned().collect::<Vec<_>>() {
         let entry_id = field(&entry, "entry_id").unwrap_or_default();

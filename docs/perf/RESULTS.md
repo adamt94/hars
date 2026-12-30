@@ -1730,3 +1730,36 @@ the Python process at 35,592 KiB RSS. The host passed `PERF_GATE=1 scripts/perf.
 | build and config | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
 |---|---|---|---|---|---|---|---|---|
 | default, Home Connect buttons | 13.10 MiB | 8 ms | 11.0 MiB | 10.9 MiB | 0.000 % | 0.00 | 4 | 30s warm-up, 60s quiet |
+
+### Bluetooth proxy and BTHome, 2026-12-30
+
+Adds the `bluetooth` advertisement manager, ESPHome Bluetooth proxy support,
+and the `bthome` passive BLE integration (v1/v2, plain and AES-128-CCM
+encrypted). No new crates were added to `Cargo.lock` (`aes` 0.9.2, already in
+the tree for `tplink`, is now linked in the default build for CCM).
+
+The default Linux arm64 musl release (cross-compiled with Zig and `rust-lld`
+with packed relative relocations) measured 13,642,528 bytes (+165,312 bytes
+over `124b3b46` at 13,477,216 bytes; macOS arm64 release: 12,527,696 bytes,
++149,104 bytes over Z-Wave JS). After rebasing onto WLED (`e3e2a543`), the
+CI x86-64 musl binary reached 15.05 MiB (15,779,176 B, 49 KiB over the 15 MiB
+budget). Switching `[profile.release.package.ha-integrations]` from
+`opt-level = "s"` to `"z"` (leaving `ha-core` and hot paths at `opt-level = 3`)
+reduced the stripped x86-64 musl binary to 15,183,272 bytes (14.48 MiB,
+−595,904 B) and the arm64 musl binary to 12,893,600 bytes (12.30 MiB,
+−748,928 B).
+
+Ran `PERF_GATE=1 PERF_CONFIG=... scripts/perf.sh` in OrbStack (`--network=none`)
+with an active ESPHome Bluetooth proxy entry connected to `bluetooth-proxy.py`
+and a BTHome sensor entry (advertising during warm-up, silenced for the 60 s
+quiet window):
+
+| build | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
+|---|---|---|---|---|---|---|---|---|
+| `ha-integrations` `opt-level = "s"` (`124b3b46` base) | 13.01 MiB | 36 ms | 9.7 MiB | 9.7 MiB | 0.000 % | 0.13 | 12 | 15s warm-up, 60s quiet |
+| `ha-integrations` `opt-level = "z"` (`e3e2a543` base) | 12.30 MiB | 54 ms | 11.2 MiB | 11.2 MiB | 0.000 % | 0.15 | 12 | 15s warm-up, 60s quiet |
+
+The 0.13–0.15 wakeups/s is the ESPHome proxy's 20 s TCP keepalive; no Bluetooth
+timer wakes during the quiet window. When no BTHome entry is active and no
+config flow is scanning, proxies stay unsubscribed and no Bluetooth task or
+timer runs.

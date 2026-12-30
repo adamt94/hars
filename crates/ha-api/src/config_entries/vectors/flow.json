@@ -124,6 +124,8 @@
      "handlers": "",
      "status": 200,
      "known": [
+      "bluetooth",
+      "bthome",
       "cast",
       "esphome",
       "homekit",
@@ -148,6 +150,8 @@
      "handlers": "?type=integration",
      "status": 200,
      "known": [
+      "bluetooth",
+      "bthome",
       "cast",
       "esphome",
       "homekit",
@@ -172,7 +176,7 @@
      "handlers": "?type=helper",
      "status": 200,
      "known": [],
-     "has_more": true
+     "has_more": false
     },
     {
      "handlers": "?type=hub",
@@ -3721,6 +3725,8 @@
      "content_type": "application/json",
      "allow": null,
      "known": [
+      "bluetooth",
+      "bthome",
       "cast",
       "esphome",
       "homekit",

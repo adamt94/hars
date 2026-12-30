@@ -23,7 +23,7 @@ import zipfile
 # What hars runs or will run (docs/ROADMAP.md), plus the core domains the
 # frontend asks about. Others are answered with nothing.
 DOMAINS = sorted(
-    """api auth automation binary_sensor button cast climate config cover
+    """api auth automation binary_sensor bluetooth bthome button cast climate config cover
     device_tracker esphome event fan frontend group history homeassistant homekit homekit_controller http hue
     humidifier image input_boolean lifx light lock logbook lovelace matter media_player met mobile_app mqtt
     notify number onboarding person persistent_notification recorder remote
