@@ -652,6 +652,7 @@ impl PluginEntityStore {
             })
         });
         let friendly_name = if self.domain == crate::matter::DOMAIN
+            || self.domain == crate::wiz::DOMAIN
             || self.domain == crate::wled::DOMAIN
             || self.domain == crate::zwave_js::DOMAIN
             || self.domain == "home_connect"
@@ -2132,14 +2133,19 @@ fn update_light_state(state: &mut LightState, caps: &LightCaps, attrs: &Map<Stri
     {
         state.rgbw_color = Some(channels);
     }
+    if let Some(c) = attrs.get("rgbww_color")
+        && let Ok(channels) = <[f64; 5] as serde::Deserialize>::deserialize(c)
+    {
+        state.rgbww_color = Some(channels);
+    }
     if let Some(arr) = attrs.get("xy_color").and_then(Value::as_array)
         && arr.len() == 2
         && let (Some(x), Some(y)) = (arr[0].as_f64(), arr[1].as_f64())
     {
         state.xy_color = Some((x, y));
     }
-    if let Some(e) = attrs.get("effect").and_then(Value::as_str) {
-        state.effect = Some(e.to_owned());
+    if let Some(e) = attrs.get("effect").filter(|e| e.is_string() || e.is_null()) {
+        state.effect = e.as_str().map(str::to_owned);
     }
 }
 

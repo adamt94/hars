@@ -88,6 +88,7 @@ pub struct Components {
     hue: OnceLock<Arc<crate::hue::Platforms>>,
     pub(crate) bluetooth: Arc<crate::bluetooth::Bluetooth>,
     pub(crate) shelly_coap: crate::shelly::coap::Shared,
+    pub(crate) wiz_push: crate::wiz::push::Shared,
     /// The entries that follow the registry, by entry id, from their
     /// set-up until they are removed (so that one whose task was stopped
     /// can still move its entities for the removal to find). Empty, and
@@ -168,6 +169,7 @@ impl Components {
             hue: OnceLock::new(),
             bluetooth: Default::default(),
             shelly_coap: Default::default(),
+            wiz_push: Default::default(),
             followers: Mutex::default(),
             running: Mutex::default(),
         })

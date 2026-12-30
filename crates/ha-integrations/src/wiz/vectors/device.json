@@ -1,0 +1,935 @@
+[
+  {
+    "config": {
+      "mac": "0200000abcde",
+      "moduleName": "ESP01_RGBDH_01",
+      "fwVersion": "1.30"
+    },
+    "model": {
+      "nowc": 2,
+      "cctRange": [
+        2200,
+        2700,
+        6500,
+        6500
+      ]
+    },
+    "title": "WiZ RGBWW Tunable 0ABCDE",
+    "uid": "0200000abcde",
+    "modes": [
+      "color_temp",
+      "rgbww"
+    ],
+    "effects": [
+      "Alarm",
+      "Bedtime",
+      "Candlelight",
+      "Christmas",
+      "Cozy",
+      "Cool white",
+      "Daylight",
+      "Diwali",
+      "Deep dive",
+      "Fall",
+      "Fireplace",
+      "Forest",
+      "Focus",
+      "Golden white",
+      "Halloween",
+      "Jungle",
+      "Mojito",
+      "Night light",
+      "Ocean",
+      "Party",
+      "Pulse",
+      "Pastel colors",
+      "Plantgrowth",
+      "Romance",
+      "Relax",
+      "Sunset",
+      "Spring",
+      "Summer",
+      "Steampunk",
+      "True colors",
+      "TV time",
+      "White",
+      "Wake-up",
+      "Warm white",
+      "Rhythm"
+    ],
+    "states": [
+      [
+        {
+          "state": false,
+          "mac": "0200000abcde",
+          "rssi": -54
+        },
+        "off",
+        {
+          "effect": null,
+          "color_mode": null,
+          "brightness": null,
+          "color_temp_kelvin": null,
+          "hs_color": null,
+          "rgb_color": null,
+          "xy_color": null,
+          "rgbww_color": null
+        }
+      ],
+      [
+        {
+          "state": true,
+          "dimming": 50,
+          "temp": 3010,
+          "mac": "0200000abcde",
+          "rssi": -54
+        },
+        "on",
+        {
+          "effect": null,
+          "color_mode": "color_temp",
+          "brightness": 128,
+          "color_temp_kelvin": 3010,
+          "hs_color": [
+            27.809,
+            56.624
+          ],
+          "rgb_color": [
+            255,
+            178,
+            111
+          ],
+          "xy_color": [
+            0.494,
+            0.383
+          ],
+          "rgbww_color": null
+        }
+      ],
+      [
+        {
+          "state": true,
+          "dimming": 30,
+          "sceneId": 35,
+          "speed": 90,
+          "mac": "0200000abcde",
+          "rssi": -54
+        },
+        "on",
+        {
+          "effect": "Alarm",
+          "color_mode": "brightness",
+          "brightness": 76,
+          "color_temp_kelvin": null,
+          "hs_color": null,
+          "rgb_color": null,
+          "xy_color": null,
+          "rgbww_color": null
+        }
+      ],
+      [
+        {
+          "state": true,
+          "dimming": 70,
+          "schdPsetId": 1,
+          "mac": "0200000abcde",
+          "rssi": -54
+        },
+        "on",
+        {
+          "effect": "Rhythm",
+          "color_mode": "brightness",
+          "brightness": 178,
+          "color_temp_kelvin": null,
+          "hs_color": null,
+          "rgb_color": null,
+          "xy_color": null,
+          "rgbww_color": null
+        }
+      ],
+      [
+        {
+          "state": true,
+          "dimming": 10,
+          "r": 30,
+          "g": 70,
+          "b": 150,
+          "w": 22,
+          "c": 44,
+          "mac": "0200000abcde",
+          "rssi": -54
+        },
+        "on",
+        {
+          "effect": null,
+          "color_mode": "rgbww",
+          "brightness": 26,
+          "color_temp_kelvin": null,
+          "hs_color": [
+            221.591,
+            58.667
+          ],
+          "rgb_color": [
+            62,
+            89,
+            150
+          ],
+          "xy_color": [
+            0.194,
+            0.19
+          ],
+          "rgbww_color": [
+            30,
+            70,
+            150,
+            44,
+            22
+          ]
+        }
+      ]
+    ],
+    "commands": [
+      [
+        {},
+        {
+          "method": "setPilot",
+          "params": {
+            "state": true
+          }
+        }
+      ],
+      [
+        {
+          "brightness": 1
+        },
+        {
+          "method": "setPilot",
+          "params": {
+            "dimming": 10,
+            "state": true
+          }
+        }
+      ],
+      [
+        {
+          "brightness": 127
+        },
+        {
+          "method": "setPilot",
+          "params": {
+            "dimming": 50,
+            "state": true
+          }
+        }
+      ],
+      [
+        {
+          "brightness": 255
+        },
+        {
+          "method": "setPilot",
+          "params": {
+            "dimming": 100,
+            "state": true
+          }
+        }
+      ],
+      [
+        {
+          "color_temp_kelvin": 3000,
+          "brightness": 123
+        },
+        {
+          "method": "setPilot",
+          "params": {
+            "dimming": 48,
+            "temp": 3000,
+            "state": true
+          }
+        }
+      ],
+      [
+        {
+          "effect": "Alarm",
+          "brightness": 45
+        },
+        {
+          "method": "setPilot",
+          "params": {
+            "sceneId": 35,
+            "dimming": 18,
+            "state": true
+          }
+        }
+      ],
+      [
+        {
+          "effect": "Rhythm",
+          "brightness": 180
+        },
+        {
+          "method": "setPilot",
+          "params": {
+            "state": true
+          }
+        }
+      ],
+      [
+        {
+          "rgbww_color": [
+            30,
+            70,
+            150,
+            44,
+            22
+          ]
+        },
+        {
+          "method": "setPilot",
+          "params": {
+            "r": 30,
+            "g": 70,
+            "b": 150,
+            "c": 44,
+            "w": 22,
+            "state": true
+          }
+        }
+      ]
+    ]
+  },
+  {
+    "config": {
+      "mac": "0200000abcde",
+      "moduleName": "ESP01_RGB_01",
+      "fwVersion": "1.30"
+    },
+    "model": {
+      "nowc": 1,
+      "cctRange": [
+        2200,
+        2700,
+        6500,
+        6500
+      ]
+    },
+    "title": "WiZ RGBW Tunable 0ABCDE",
+    "uid": "0200000abcde",
+    "modes": [
+      "color_temp",
+      "rgbw"
+    ],
+    "effects": [
+      "Alarm",
+      "Bedtime",
+      "Candlelight",
+      "Christmas",
+      "Cozy",
+      "Cool white",
+      "Daylight",
+      "Diwali",
+      "Deep dive",
+      "Fall",
+      "Fireplace",
+      "Forest",
+      "Focus",
+      "Golden white",
+      "Halloween",
+      "Jungle",
+      "Mojito",
+      "Night light",
+      "Ocean",
+      "Party",
+      "Pulse",
+      "Pastel colors",
+      "Plantgrowth",
+      "Romance",
+      "Relax",
+      "Sunset",
+      "Spring",
+      "Summer",
+      "Steampunk",
+      "True colors",
+      "TV time",
+      "White",
+      "Wake-up",
+      "Warm white",
+      "Rhythm"
+    ],
+    "states": [
+      [
+        {
+          "state": false,
+          "mac": "0200000abcde",
+          "rssi": -54
+        },
+        "off",
+        {
+          "effect": null,
+          "color_mode": null,
+          "brightness": null,
+          "color_temp_kelvin": null,
+          "hs_color": null,
+          "rgb_color": null,
+          "xy_color": null,
+          "rgbw_color": null
+        }
+      ],
+      [
+        {
+          "state": true,
+          "dimming": 50,
+          "temp": 3010,
+          "mac": "0200000abcde",
+          "rssi": -54
+        },
+        "on",
+        {
+          "effect": null,
+          "color_mode": "color_temp",
+          "brightness": 128,
+          "color_temp_kelvin": 3010,
+          "hs_color": [
+            27.809,
+            56.624
+          ],
+          "rgb_color": [
+            255,
+            178,
+            111
+          ],
+          "xy_color": [
+            0.494,
+            0.383
+          ],
+          "rgbw_color": null
+        }
+      ],
+      [
+        {
+          "state": true,
+          "dimming": 30,
+          "sceneId": 35,
+          "speed": 90,
+          "mac": "0200000abcde",
+          "rssi": -54
+        },
+        "on",
+        {
+          "effect": "Alarm",
+          "color_mode": "brightness",
+          "brightness": 76,
+          "color_temp_kelvin": null,
+          "hs_color": null,
+          "rgb_color": null,
+          "xy_color": null,
+          "rgbw_color": null
+        }
+      ],
+      [
+        {
+          "state": true,
+          "dimming": 70,
+          "schdPsetId": 1,
+          "mac": "0200000abcde",
+          "rssi": -54
+        },
+        "on",
+        {
+          "effect": "Rhythm",
+          "color_mode": "brightness",
+          "brightness": 178,
+          "color_temp_kelvin": null,
+          "hs_color": null,
+          "rgb_color": null,
+          "xy_color": null,
+          "rgbw_color": null
+        }
+      ],
+      [
+        {
+          "state": true,
+          "dimming": 10,
+          "r": 30,
+          "g": 70,
+          "b": 150,
+          "w": 22,
+          "c": 44,
+          "mac": "0200000abcde",
+          "rssi": -54
+        },
+        "on",
+        {
+          "effect": null,
+          "color_mode": "rgbw",
+          "brightness": 26,
+          "color_temp_kelvin": null,
+          "hs_color": [
+            220.0,
+            70.0
+          ],
+          "rgb_color": [
+            45,
+            80,
+            150
+          ],
+          "xy_color": [
+            0.172,
+            0.164
+          ],
+          "rgbw_color": [
+            30,
+            70,
+            150,
+            22
+          ]
+        }
+      ]
+    ],
+    "commands": [
+      [
+        {},
+        {
+          "method": "setPilot",
+          "params": {
+            "state": true
+          }
+        }
+      ],
+      [
+        {
+          "brightness": 1
+        },
+        {
+          "method": "setPilot",
+          "params": {
+            "dimming": 10,
+            "state": true
+          }
+        }
+      ],
+      [
+        {
+          "brightness": 127
+        },
+        {
+          "method": "setPilot",
+          "params": {
+            "dimming": 50,
+            "state": true
+          }
+        }
+      ],
+      [
+        {
+          "brightness": 255
+        },
+        {
+          "method": "setPilot",
+          "params": {
+            "dimming": 100,
+            "state": true
+          }
+        }
+      ],
+      [
+        {
+          "color_temp_kelvin": 3000,
+          "brightness": 123
+        },
+        {
+          "method": "setPilot",
+          "params": {
+            "dimming": 48,
+            "temp": 3000,
+            "state": true
+          }
+        }
+      ],
+      [
+        {
+          "effect": "Alarm",
+          "brightness": 45
+        },
+        {
+          "method": "setPilot",
+          "params": {
+            "sceneId": 35,
+            "dimming": 18,
+            "state": true
+          }
+        }
+      ],
+      [
+        {
+          "effect": "Rhythm",
+          "brightness": 180
+        },
+        {
+          "method": "setPilot",
+          "params": {
+            "state": true
+          }
+        }
+      ],
+      [
+        {
+          "rgbw_color": [
+            30,
+            70,
+            150,
+            22
+          ]
+        },
+        {
+          "method": "setPilot",
+          "params": {
+            "r": 30,
+            "g": 70,
+            "b": 150,
+            "w": 22,
+            "state": true
+          }
+        }
+      ]
+    ]
+  },
+  {
+    "config": {
+      "mac": "0200000abcde",
+      "moduleName": "ESP01_TW_01",
+      "fwVersion": "1.30"
+    },
+    "model": {
+      "nowc": 2,
+      "cctRange": [
+        2200,
+        2700,
+        6500,
+        6500
+      ]
+    },
+    "title": "WiZ Tunable White 0ABCDE",
+    "uid": "0200000abcde",
+    "modes": [
+      "color_temp"
+    ],
+    "effects": [
+      "Cozy",
+      "Wake-up",
+      "Bedtime",
+      "Warm white",
+      "Daylight",
+      "Cool white",
+      "Night light",
+      "Focus",
+      "Relax",
+      "TV time",
+      "Candlelight",
+      "Golden white",
+      "Pulse",
+      "Steampunk",
+      "Diwali",
+      "Alarm"
+    ],
+    "states": [
+      [
+        {
+          "state": false,
+          "mac": "0200000abcde",
+          "rssi": -54
+        },
+        "off",
+        {
+          "effect": null,
+          "color_mode": null,
+          "brightness": null,
+          "color_temp_kelvin": null,
+          "hs_color": null,
+          "rgb_color": null,
+          "xy_color": null
+        }
+      ],
+      [
+        {
+          "state": true,
+          "dimming": 50,
+          "temp": 3010,
+          "mac": "0200000abcde",
+          "rssi": -54
+        },
+        "on",
+        {
+          "effect": null,
+          "color_mode": "color_temp",
+          "brightness": 128,
+          "color_temp_kelvin": 3010,
+          "hs_color": [
+            27.809,
+            56.624
+          ],
+          "rgb_color": [
+            255,
+            178,
+            111
+          ],
+          "xy_color": [
+            0.494,
+            0.383
+          ]
+        }
+      ],
+      [
+        {
+          "state": true,
+          "dimming": 30,
+          "sceneId": 6,
+          "speed": 90,
+          "mac": "0200000abcde",
+          "rssi": -54
+        },
+        "on",
+        {
+          "effect": "Cozy",
+          "color_mode": "brightness",
+          "brightness": 76,
+          "color_temp_kelvin": null,
+          "hs_color": null,
+          "rgb_color": null,
+          "xy_color": null
+        }
+      ]
+    ],
+    "commands": [
+      [
+        {},
+        {
+          "method": "setPilot",
+          "params": {
+            "state": true
+          }
+        }
+      ],
+      [
+        {
+          "brightness": 1
+        },
+        {
+          "method": "setPilot",
+          "params": {
+            "dimming": 10,
+            "state": true
+          }
+        }
+      ],
+      [
+        {
+          "brightness": 127
+        },
+        {
+          "method": "setPilot",
+          "params": {
+            "dimming": 50,
+            "state": true
+          }
+        }
+      ],
+      [
+        {
+          "brightness": 255
+        },
+        {
+          "method": "setPilot",
+          "params": {
+            "dimming": 100,
+            "state": true
+          }
+        }
+      ],
+      [
+        {
+          "color_temp_kelvin": 3000,
+          "brightness": 123
+        },
+        {
+          "method": "setPilot",
+          "params": {
+            "dimming": 48,
+            "temp": 3000,
+            "state": true
+          }
+        }
+      ],
+      [
+        {
+          "effect": "Cozy",
+          "brightness": 45
+        },
+        {
+          "method": "setPilot",
+          "params": {
+            "sceneId": 6,
+            "dimming": 18,
+            "state": true
+          }
+        }
+      ]
+    ]
+  },
+  {
+    "config": {
+      "mac": "0200000abcde",
+      "moduleName": "ESP01_DIM_01",
+      "fwVersion": "1.30"
+    },
+    "model": {
+      "nowc": 1,
+      "cctRange": [
+        2200,
+        2700,
+        6500,
+        6500
+      ]
+    },
+    "title": "WiZ Dimmable White 0ABCDE",
+    "uid": "0200000abcde",
+    "modes": [
+      "brightness"
+    ],
+    "effects": [
+      "Wake-up",
+      "Bedtime",
+      "Night light",
+      "Candlelight",
+      "Pulse",
+      "Steampunk",
+      "White",
+      "Alarm"
+    ],
+    "states": [
+      [
+        {
+          "state": false,
+          "mac": "0200000abcde",
+          "rssi": -54
+        },
+        "off",
+        {
+          "color_mode": null,
+          "brightness": null
+        }
+      ],
+      [
+        {
+          "state": true,
+          "dimming": 50,
+          "mac": "0200000abcde",
+          "rssi": -54
+        },
+        "on",
+        {
+          "color_mode": "brightness",
+          "brightness": 128
+        }
+      ]
+    ],
+    "commands": [
+      [
+        {},
+        {
+          "method": "setPilot",
+          "params": {
+            "state": true
+          }
+        }
+      ],
+      [
+        {
+          "brightness": 1
+        },
+        {
+          "method": "setPilot",
+          "params": {
+            "dimming": 10,
+            "state": true
+          }
+        }
+      ],
+      [
+        {
+          "brightness": 127
+        },
+        {
+          "method": "setPilot",
+          "params": {
+            "dimming": 50,
+            "state": true
+          }
+        }
+      ],
+      [
+        {
+          "brightness": 255
+        },
+        {
+          "method": "setPilot",
+          "params": {
+            "dimming": 100,
+            "state": true
+          }
+        }
+      ]
+    ]
+  },
+  {
+    "config": {
+      "mac": "0200000abcde",
+      "moduleName": "ESP01_SOCKET_01",
+      "fwVersion": "1.30"
+    },
+    "model": {
+      "nowc": 0,
+      "cctRange": [
+        2200,
+        2700,
+        6500,
+        6500
+      ]
+    },
+    "title": "WiZ Socket 0ABCDE",
+    "uid": "0200000abcde",
+    "modes": [],
+    "effects": [],
+    "states": [
+      [
+        {
+          "state": false,
+          "mac": "0200000abcde",
+          "rssi": -54
+        },
+        "off",
+        null
+      ],
+      [
+        {
+          "state": true,
+          "mac": "0200000abcde",
+          "rssi": -54
+        },
+        "on",
+        null
+      ]
+    ],
+    "commands": [
+      [
+        {},
+        {
+          "method": "setPilot",
+          "params": {
+            "state": true
+          }
+        }
+      ]
+    ]
+  }
+]

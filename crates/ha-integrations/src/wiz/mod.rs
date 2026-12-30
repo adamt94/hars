@@ -1,0 +1,311 @@
+//! Local WiZ UDP protocol, Home Assistant 2026.6.1 and pywizlight 0.6.3.
+pub(crate) mod config_flow;
+mod entities;
+pub(crate) mod push;
+mod scenes;
+use crate::{
+    components::Components,
+    config_entries::{EntryState, Status},
+    plugin::{entities::PluginEntityStore, protocol::EntityCallParams},
+};
+use serde_json::{Map, Value, json};
+use std::{
+    net::{IpAddr, SocketAddr},
+    sync::Arc,
+    time::Duration,
+};
+use tokio::{
+    net::UdpSocket,
+    sync::{mpsc, oneshot},
+    time::{Instant, sleep_until, timeout_at},
+};
+
+pub const DOMAIN: &str = "wiz";
+pub const COMPONENTS: &[&str] = &[DOMAIN, "light", "switch", "sensor", "number"];
+const PORT: u16 = 38899;
+const OFFLINE: &str = "cannot_connect";
+const INVALID: &str = "no_wiz_light";
+type Result<T> = std::result::Result<T, &'static str>;
+type Call = (EntityCallParams, oneshot::Sender<bool>);
+
+fn valid_mac(value: &Value) -> Option<&str> {
+    value
+        .as_str()
+        .filter(|m| m.len() == 12 && m.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+fn short(mac: &str) -> String {
+    mac[6..].to_ascii_uppercase()
+}
+
+async fn socket(addr: SocketAddr) -> Result<UdpSocket> {
+    let socket = UdpSocket::bind(if addr.is_ipv4() {
+        "0.0.0.0:0"
+    } else {
+        "[::]:0"
+    })
+    .await
+    .map_err(|_| OFFLINE)?;
+    socket.connect(addr).await.map_err(|_| OFFLINE)?;
+    Ok(socket)
+}
+// The protocol has no transaction ID. Use a fresh source port per exchange
+// so a delayed reply cannot acknowledge a subsequent setPilot.
+async fn request(addr: SocketAddr, method: &str, params: Value) -> Result<Value> {
+    let sock = socket(addr).await?;
+    let mut msg = json!({"method":method});
+    if !params.is_null() {
+        msg["params"] = params;
+    }
+    let bytes = msg.to_string();
+    let mut buf = [0; 8192];
+    let deadline = Instant::now() + Duration::from_secs(13);
+    for delay in [750, 1500, 3000, 3000, 3000, 3000] {
+        sock.send(bytes.as_bytes()).await.map_err(|_| OFFLINE)?;
+        let until = deadline.min(Instant::now() + Duration::from_millis(delay));
+        while Instant::now() < until {
+            let Ok(n) = timeout_at(until, sock.recv(&mut buf)).await else {
+                break;
+            };
+            let Ok(mut reply) = serde_json::from_slice::<Value>(&buf[..n.map_err(|_| OFFLINE)?])
+            else {
+                continue;
+            };
+            if reply["method"] != method {
+                continue;
+            }
+            if reply["error"]["code"] == -32601 {
+                return Ok(Value::Null);
+            }
+            if !reply["result"].is_object() || reply["result"]["success"] == false {
+                return Err(INVALID);
+            }
+            return Ok(reply["result"].take());
+        }
+        if Instant::now() >= deadline {
+            break;
+        }
+    }
+    Err("bulb_time_out")
+}
+async fn probe(addr: SocketAddr, expected: Option<&str>) -> Result<Device> {
+    let config = request(addr, "getSystemConfig", json!({})).await?;
+    let mac = valid_mac(&config["mac"]).ok_or(INVALID)?;
+    if expected.is_some_and(|id| !mac.eq_ignore_ascii_case(id)) {
+        return Err(INVALID);
+    }
+    let mut model = request(addr, "getModelConfig", json!({})).await?;
+    if model.is_null() {
+        model = request(addr, "getUserConfig", json!({})).await?;
+    }
+    Device::new(&config, &model)
+}
+struct Device {
+    mac: String,
+    kind: &'static str,
+    model: Option<String>,
+    firmware: Option<String>,
+    kelvin: Option<(i64, i64)>,
+    effects: bool,
+    dual: bool,
+}
+
+struct Entry {
+    id: String,
+    store: PluginEntityStore,
+}
+impl Drop for Entry {
+    fn drop(&mut self) {
+        self.store.deactivate_entry(&self.id);
+    }
+}
+
+pub fn spawn(
+    c: &Arc<Components>,
+    entry: Map<String, Value>,
+    status: Status,
+) -> tokio::task::JoinHandle<()> {
+    let mut ready = Some(c.hass().setup_guard());
+    let hass = c.hass().clone();
+    let active = Arc::new(parking_lot::Mutex::new(None::<mpsc::Sender<Call>>));
+    let sender = active.clone();
+    let store = PluginEntityStore::builtin(
+        DOMAIN,
+        COMPONENTS,
+        c.clone(),
+        Arc::new(move |call| {
+            let tx = sender.lock().clone();
+            Box::pin(async move {
+                let send = async {
+                    let (reply, done) = oneshot::channel();
+                    tx?.send((call, reply)).await.ok()?;
+                    done.await.ok()
+                };
+                if tokio::time::timeout(Duration::from_secs(30), send)
+                    .await
+                    .is_ok_and(|v| v == Some(true))
+                {
+                    Ok(())
+                } else {
+                    Err(ha_core::ServiceError::Failed("WiZ command failed".into()))
+                }
+            })
+        }),
+    );
+    let id = entry
+        .get("entry_id")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    store.activate_entry(&id);
+    let e = Entry { id, store };
+    tokio::spawn(async move {
+        let ip = entry
+            .get("data")
+            .and_then(|d| d["host"].as_str()?.parse::<IpAddr>().ok());
+        let mac = entry.get("unique_id").and_then(valid_mac);
+        let (Some(ip), Some(mac)) = (ip, mac) else {
+            status.set(EntryState::SetupError, None);
+            return;
+        };
+        let addr = SocketAddr::new(ip, PORT);
+        let mut delay = 5;
+        loop {
+            let result: Result<()> = async {
+                let device = probe(addr, Some(mac)).await?;
+                let mut power = None;
+                let pilot = device.refresh(addr, &mut power, true).await?;
+                e.setup(
+                    &device,
+                    entry.get("title").and_then(Value::as_str),
+                    power.is_some(),
+                )?;
+                e.publish(&device, &pilot, power)?;
+                let (tx, mut rx) = mpsc::channel(16);
+                *active.lock() = Some(tx);
+                status.set(EntryState::Loaded, None);
+                drop(ready.take());
+                delay = 5;
+                device
+                    .listen(
+                        addr,
+                        &e,
+                        &mut rx,
+                        power,
+                        entry.get("pref_disable_polling") != Some(&Value::Bool(true)),
+                    )
+                    .await
+            }
+            .await;
+            active.lock().take();
+            e.store.mark_all_unavailable();
+            status.set(EntryState::SetupRetry, result.err().map(str::to_owned));
+            drop(ready.take());
+            hass.setup_retry_wait(Duration::from_secs(delay)).await;
+            delay = (delay * 2).min(600);
+        }
+    })
+}
+impl Device {
+    async fn refresh(
+        &self,
+        addr: SocketAddr,
+        power: &mut Option<f64>,
+        initial: bool,
+    ) -> Result<Value> {
+        let pilot = request(addr, "getPilot", json!({})).await?;
+        if !pilot["state"].is_boolean()
+            || (!pilot["mac"].is_null()
+                && valid_mac(&pilot["mac"]).is_none_or(|m| !m.eq_ignore_ascii_case(&self.mac)))
+        {
+            return Err(INVALID);
+        }
+        if initial || power.is_some() {
+            let watts = request(addr, "getPower", Value::Null).await?;
+            *power = watts["power"].as_f64().map(|v| v / 1000.);
+        }
+        Ok(pilot)
+    }
+    async fn listen(
+        &self,
+        addr: SocketAddr,
+        e: &Entry,
+        rx: &mut mpsc::Receiver<Call>,
+        mut power: Option<f64>,
+        poll: bool,
+    ) -> Result<()> {
+        let sock = socket(addr).await?;
+        let mut push = e
+            .store
+            .components()
+            .wiz_push
+            .subscribe(addr.ip(), &self.mac)
+            .ok();
+        let mut ack = [0; 512];
+        let registration = json!({
+            "method": "registration",
+            "params": {
+                "phoneIp": sock.local_addr().map_err(|_| OFFLINE)?.ip(),
+                "phoneMac": format!("{:012x}", rand::random::<u64>() & 0xffffffffffff),
+                "register": true
+            }
+        })
+        .to_string();
+        let mut register = Instant::now();
+        let interval = Duration::from_secs(15);
+        let mut refresh = Instant::now() + interval;
+        let mut requested = false;
+        let mut last_push = None;
+        loop {
+            tokio::select! {
+                _ = sleep_until(register), if push.is_some() => {
+                    if sock.send(registration.as_bytes()).await.is_err() {
+                        push = None;
+                    }
+                    register = Instant::now() + Duration::from_secs(20);
+                }
+                result = sock.recv(&mut ack), if push.is_some() => {
+                    if result.is_err() {
+                        push = None;
+                    }
+                }
+                pilot = async { push.as_mut().unwrap().next().await }, if push.is_some() => {
+                    e.publish(self, &pilot, power)?;
+                    last_push = Some(Instant::now());
+                    refresh = Instant::now() + interval;
+                    requested = false;
+                }
+                Some((call, reply)) = rx.recv() => {
+                    if reply.is_closed() {
+                        continue;
+                    }
+                    let Some(params) = self.command(&call) else {
+                        let _ = reply.send(false);
+                        continue;
+                    };
+                    match request(addr, "setPilot", params).await {
+                        Ok(result) if result["success"] == true => {
+                            let _ = reply.send(true);
+                            refresh = Instant::now() + Duration::from_millis(350);
+                            requested = true;
+                        }
+                        Ok(_) | Err(INVALID) => {
+                            let _ = reply.send(false);
+                        }
+                        Err(error) => return Err(error),
+                    }
+                }
+                _ = sleep_until(refresh), if poll || requested => {
+                    if requested || last_push.is_none_or(|t: Instant| t.elapsed() > Duration::from_secs(33)) {
+                        let pilot = self.refresh(addr, &mut power, false).await?;
+                        e.publish(self, &pilot, power)?;
+                    }
+                    requested = false;
+                    refresh = Instant::now() + interval;
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;
