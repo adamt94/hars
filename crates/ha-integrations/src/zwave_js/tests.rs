@@ -535,17 +535,109 @@ async fn multilevel_switch_dimmers_and_fans_match_ha() {
         let restore = || call(&case["commands"][0]);
         nodes.prepare(restore(), 7).unwrap();
         assert_eq!(state().state.as_str(), "off");
-        nodes.completed(7, 7).unwrap();
+        nodes.completed(7, 7, None).unwrap();
         assert_eq!(state().state.as_str(), "on");
         nodes.prepare(restore(), 8).unwrap();
         nodes.event(event(&json!(0))).unwrap();
-        nodes.completed(7, 8).unwrap();
+        nodes.completed(7, 8, None).unwrap();
         assert_eq!(state().state.as_str(), "off");
         nodes.prepare(restore(), 9).unwrap();
         nodes
             .add(json!({"nodeId":7,"name":"Test level","ready":true,"values":[]}))
             .unwrap();
-        nodes.completed(7, 9).unwrap();
+        nodes.completed(7, 9, None).unwrap();
         assert_eq!(state().state.as_str(), "unavailable");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn motor_and_barrier_states_and_commands_match_ha() {
+    let fixtures: Value = serde_json::from_str(include_str!("vectors/setup.json")).unwrap();
+    for case in fixtures["covers"].as_array().unwrap() {
+        let entry = entry();
+        let mut nodes = entities::Nodes::new(42, &entry);
+        let snapshot = json!({"nodeId":7,"name":"Test cover","ready":true,"deviceClass":{"generic":{"label":"Multilevel Switch"},"specific":{"label":"Motor Control Class A"}},"values":case["values"]});
+        nodes.add(snapshot).unwrap();
+        let components = entry.store.components();
+        let id = ha_core::EntityId::parse("cover.test_cover").unwrap();
+        let state = || components.hass().states().get(&id).unwrap();
+        let event = |index: usize, raw: &Value| {
+            let mut args = case["values"][index].clone();
+            args["newValue"] = raw.clone();
+            json!({"type":"event","event":{"source":"node","nodeId":7,"event":"value updated","args":args}})
+        };
+        assert_eq!(state().attributes["device_class"], case["device_class"]);
+        assert_eq!(state().attributes["supported_features"], case["features"]);
+        for report in case["reports"].as_array().unwrap() {
+            nodes.event(event(0, &report[0])).unwrap();
+            assert_eq!(
+                state().state.as_str(),
+                report[1].as_str().unwrap_or("unknown")
+            );
+            assert_eq!(
+                state()
+                    .attributes
+                    .get("current_position")
+                    .unwrap_or(&Value::Null),
+                &report[2]
+            );
+        }
+        nodes.event(event(0, &json!(50))).unwrap();
+        let call = |action: &Value| EntityCallParams {
+            unique_id: format!("cover:{}", case["uid"].as_str().unwrap()),
+            domain: "cover".into(),
+            service: action[0].as_str().unwrap().into(),
+            data: action[1].as_object().unwrap().clone(),
+            ..call(7)
+        };
+        let actions = case["commands"].as_array().unwrap();
+        for (seq, action) in (1..).zip(actions) {
+            let Some(entities::Command::Set { request, .. }) = nodes.prepare(call(action), seq)
+            else {
+                panic!()
+            };
+            assert_eq!(request, action[2]);
+            nodes.completed(7, seq, action[3].as_u64()).unwrap();
+            assert_eq!(state().state.as_str(), action[4]);
+        }
+        if case["features"] == 15 {
+            nodes.prepare(call(&actions[0]), 10).unwrap();
+            nodes.prepare(call(&actions[1]), 11).unwrap();
+            nodes.completed(7, 11, Some(1)).unwrap();
+            nodes.completed(7, 10, Some(1)).unwrap();
+            assert_eq!(state().state.as_str(), "closing");
+            nodes.event(event(1, &json!(0))).unwrap();
+            nodes.event(event(0, &json!(0))).unwrap();
+            assert_eq!(state().state.as_str(), "closed");
+        }
+    }
+}
+
+#[tokio::test]
+async fn cover_commands_respect_endpoint_and_write_permissions() {
+    let fixtures: Value = serde_json::from_str(include_str!("vectors/setup.json")).unwrap();
+    for case in fixtures["covers"].as_array().unwrap() {
+        let entry = entry();
+        let mut nodes = entities::Nodes::new(42, &entry);
+        let mut snapshot = json!({"nodeId":7,"name":"Test cover","ready":true,"deviceClass":{"generic":{"label":"Multilevel Switch"},"specific":{"label":"Motor Control Class A"}},"values":case["values"]});
+        let call = |service: &str| EntityCallParams {
+            unique_id: format!("cover:{}", case["uid"].as_str().unwrap()),
+            domain: "cover".into(),
+            service: service.into(),
+            ..call(7)
+        };
+        snapshot["values"][1]["endpoint"] = json!(2);
+        nodes.add(snapshot.clone()).unwrap();
+        assert!(nodes.command(call("open_cover")).is_none());
+        snapshot["values"][1]["endpoint"] = json!(1);
+        snapshot["values"][1]["metadata"]["writeable"] = json!(false);
+        nodes.add(snapshot.clone()).unwrap();
+        assert!(nodes.command(call("close_cover")).is_none());
+        if case["features"] == 15 {
+            assert!(nodes.command(call("stop_cover")).is_some());
+            snapshot["values"][2]["metadata"]["writeable"] = json!(false);
+            nodes.add(snapshot).unwrap();
+            assert!(nodes.command(call("stop_cover")).is_none());
+        }
     }
 }

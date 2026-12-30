@@ -1,4 +1,5 @@
 //! HA components/zwave_js/{discovery,entity,helpers,switch,button,number,select,lock,fan,light}.py.
+use super::cover::{self, Motor};
 use super::{EntityCallParams, Entry, OFFLINE, Result};
 use crate::plugin::protocol::{DeviceUpsertParams, EntityUpsertParams};
 use serde_json::{Value, json};
@@ -6,6 +7,8 @@ use std::collections::HashMap;
 
 enum Kind {
     Switch,
+    Motor(Box<Motor>),
+    Barrier,
     Level(Level),
     Valve,
     Lock,
@@ -55,7 +58,7 @@ pub(super) struct Nodes<'a> {
     home: u32,
     controls: HashMap<u16, Vec<Control>>,
 }
-fn endpoint(v: &Value) -> Option<u8> {
+pub(super) fn endpoint(v: &Value) -> Option<u8> {
     u8::try_from(
         v.get("endpoint")
             .filter(|e| !e.is_null())
@@ -144,10 +147,15 @@ impl<'a> Nodes<'a> {
                     uid.push_str(&prop(&v["propertyKey"]));
                 }
                 let target = if door_mode(v)
-                    || matches!(kind, Kind::Switch | Kind::Level(_))
+                    || matches!(
+                        kind,
+                        Kind::Switch | Kind::Level(_) | Kind::Motor(_) | Kind::Barrier
+                    )
                     || (matches!(kind, Kind::Valve) && v["metadata"]["writeable"] != true)
                 {
-                    let property = if door_mode(v) {
+                    let property = if matches!(kind, Kind::Barrier) {
+                        "targetState"
+                    } else if door_mode(v) {
                         "targetMode"
                     } else {
                         "targetValue"
@@ -186,6 +194,9 @@ impl<'a> Nodes<'a> {
         for mut old in self.controls.remove(&id).into_iter().flatten() {
             if !controls.iter().any(|c| c.uid == old.uid) {
                 old.present = false;
+                if let Kind::Motor(motor) = &mut old.kind {
+                    motor.unavailable();
+                }
                 publish(self.entry, &old, &Value::Null)?;
                 controls.push(old);
             }
@@ -259,9 +270,25 @@ impl<'a> Nodes<'a> {
                     .and_then(|n| u16::try_from(n).ok())
                     .ok_or(OFFLINE)?;
                 for c in self.controls.get_mut(&id).into_iter().flatten() {
+                    if let Kind::Motor(motor) = &mut c.kind
+                        && c.present
+                        && c.target.as_ref().is_some_and(|t| {
+                            same_property(t, args) && endpoint(t) == endpoint(args)
+                        })
+                    {
+                        motor.report(true, args.get("newValue").unwrap_or(&args["value"]));
+                        motor.publish(self.entry, &c.uid)?;
+                    }
                     if same_property(&c.primary, args) && endpoint(&c.primary) == endpoint(args) {
                         c.present = e["event"] != "value removed";
                         let value = args.get("newValue").unwrap_or(&args["value"]);
+                        if let Kind::Motor(motor) = &mut c.kind {
+                            if c.present {
+                                motor.report(false, value);
+                            } else {
+                                motor.unavailable();
+                            }
+                        }
                         if let Kind::Level(level) = &mut c.kind {
                             level.reported = reported(value);
                             level.restore = None;
@@ -274,10 +301,17 @@ impl<'a> Nodes<'a> {
         }
         Ok(())
     }
-    /// HA shows on after a successful restore-previous-level command. A
-    /// newer command, report or re-interview supersedes that acknowledgement.
-    pub fn completed(&mut self, node: u16, seq: u64) -> Result<()> {
+    /// Apply motion or restore-previous-level feedback only to the matching
+    /// command. A newer command or re-interview supersedes the old one.
+    pub fn completed(&mut self, node: u16, seq: u64, status: Option<u64>) -> Result<()> {
         for c in self.controls.get_mut(&node).into_iter().flatten() {
+            if c.present
+                && let Kind::Motor(motor) = &mut c.kind
+                && motor.completed(seq, status)
+            {
+                motor.publish(self.entry, &c.uid)?;
+                break;
+            }
             if c.present
                 && let Kind::Level(level) = &mut c.kind
                 && level.restore == Some(seq)
@@ -299,10 +333,25 @@ impl<'a> Nodes<'a> {
         let (node, s) = self.controls.iter_mut().find_map(|(&node, controls)| {
             controls
                 .iter_mut()
-                .find(|c| c.uid == call.unique_id && c.present && c.writable)
+                .find(|c| {
+                    c.uid == call.unique_id
+                        && c.present
+                        && (c.writable
+                            || (matches!(c.kind, Kind::Motor(_)) && call.service == "stop_cover"))
+                })
                 .map(|c| (node, c))
         })?;
+        if let Kind::Motor(motor) = &mut s.kind {
+            let (key, value) = motor.prepare(&call, seq, s.target.as_ref())?;
+            return Some(Command::Set {
+                node,
+                wait: !s.sleeping,
+                request: json!({"command":"node.set_value","nodeId":node,"valueId":key,"value":value}),
+            });
+        }
         let value = match (&s.kind, call.service.as_str()) {
+            (Kind::Barrier, "open_cover") => json!(255),
+            (Kind::Barrier, "close_cover") => json!(0),
             (Kind::Level(level), _) => json!(level.set(&call)?),
             (Kind::DoorLock, "lock") => json!(255),
             (Kind::DoorLock, "unlock") => json!(0),
@@ -351,7 +400,7 @@ pub(super) enum Command {
     },
 }
 
-fn value_id(v: &Value) -> Value {
+pub(super) fn value_id(v: &Value) -> Value {
     Value::Object(
         ["commandClass", "endpoint", "property", "propertyKey"]
             .into_iter()
@@ -403,7 +452,10 @@ fn multilevel(
         .iter()
         .any(|label| class("specific", label))
     {
-        return None;
+        return Some((
+            "cover",
+            Kind::Motor(Box::new(Motor::new(values, v, params)?)),
+        ));
     }
     let fan = switch
         && class("specific", "Fan Switch")
@@ -457,6 +509,19 @@ fn discover(node: &Value, values: &[Value], v: &Value) -> Option<(Kind, EntityUp
     ) {
         (37, Some("currentValue"), _) if binary_switch(values, ep) => ("switch", Kind::Switch),
         (38, Some("currentValue"), Some("number")) => multilevel(node, values, v, ep, &mut params)?,
+        (102, Some("currentState"), Some("number"))
+            if values.iter().any(|x| {
+                x["commandClass"] == 102
+                    && endpoint(x) == Some(ep)
+                    && x["property"] == "targetState"
+                    && x["metadata"]["type"] == "number"
+                    && x["propertyKey"] == v["propertyKey"]
+            }) =>
+        {
+            params.device_class = Some("garage".into());
+            params.supported_features = crate::cover::feature::OPEN | crate::cover::feature::CLOSE;
+            ("cover", Kind::Barrier)
+        }
         (118, Some("locked"), Some("boolean"))
             if !values
                 .iter()
@@ -483,7 +548,7 @@ fn discover(node: &Value, values: &[Value], v: &Value) -> Option<(Kind, EntityUp
     };
     params.domain = domain.into();
     let label = match kind {
-        Kind::Switch | Kind::Lock | Kind::Level(_) => "",
+        Kind::Switch | Kind::Lock | Kind::Level(_) | Kind::Barrier | Kind::Motor(_) => "",
         Kind::Valve => "Valve control",
         _ => {
             params.entity_category = Some("config".into());
@@ -543,6 +608,8 @@ fn publish(entry: &Entry, c: &Control, value: &Value) -> Result<()> {
         "unavailable".into()
     } else {
         match &c.kind {
+            Kind::Motor(motor) => return motor.publish(entry, &c.uid),
+            Kind::Barrier => cover::barrier_state(value),
             Kind::Level(_) => return publish_level(entry, c, false),
             Kind::DoorLock => match value.as_u64() {
                 None | Some(254) => None,
