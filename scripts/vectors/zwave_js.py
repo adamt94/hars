@@ -309,6 +309,87 @@ async def windows(driver):
     return cases
 
 
+async def notifications(driver):
+    """Use HA's platform callbacks, including multiple entities for one value."""
+    from homeassistant.components.zwave_js import binary_sensor, sensor
+
+    callbacks = {}
+    entities = []
+    entry = Mock(entry_id="test")
+    entry.runtime_data.client.driver = driver
+
+    def connect(hass, signal, callback):
+        callbacks[signal] = callback
+
+    for module in (binary_sensor, sensor):
+        with patch.object(module, "async_dispatcher_connect", connect), patch.object(
+            sensor.entity_platform, "async_get_current_platform", return_value=Mock()
+        ):
+            await module.async_setup_entry(Mock(), entry, entities.extend)
+
+    cases = []
+    for kind, key, states, legacy in [
+        (1, "Smoke", [0, 1, 2, 4, 7, 9], False),
+        (2, "CO", [0, 2, 4, 6], False), (3, "CO2", [0, 1, 5, 9], False),
+        (4, "Heat", [0, 2, 8, 9], False), (5, "Water", [0, 2, 11, 12], False),
+        (6, "Lock state", [0, 1, 2, 11], False),
+        (6, "Opening state", [0, 1, 2], False),
+        (6, "Door state (simple)", [22, 23], False),
+        (6, "Door state", [22, 23, 5632, 5633], False),
+        (6, "Door tilt state", [0, 1], False),
+        (6, "Door state", [22, 23, 5632, 5633], True),
+        (6, "Door tilt state", [0, 1], True),
+        (6, "Door state (simple)", [22, 23], True),
+        (6, "Door state (simple)", [0, 22, 23], False),
+        (6, "Barrier", [0, 70], False),
+        (7, "Home Security", [0, 1, 3, 5, 8], False),
+        (8, "Power", [0, 2, 3, 6, 10], False),
+        (9, "System", [0, 1, 8], False), (10, "Emergency", [0, 1], False),
+        (14, "Siren", [0, 1], False), (18, "Gas", [0, 2, 6, 7], False),
+        (12, "Appliance", [0, 4], False), (7, "Motion", [8], False),
+        (7, "No states", [], False), (0, "alarmType", [0, 1, 2], False),
+        (0, "alarmLevel", [], False),
+        (98, "doorStatus", ["open", "closed"], False),
+        (118, "doorStatus", ["open", "closed"], False),
+    ]:
+        node = SimpleNamespace(node_id=7, values={}, endpoints={}, device_class=None,
+            manufacturer_id=None, product_id=None, product_type=None, firmware_version=None)
+
+        def make(label, codes):
+            prop = "Access Control" if kind == 6 else key
+            data = dict(commandClass=113, endpoint=1, property=prop, propertyName=prop,
+                        metadata=dict(type="number", label="Test label", readable=True, writeable=False,
+                        ccSpecific={"notificationType": kind},
+                        states={str(i): f"Event {i}" for i in codes}))
+            if label == "doorStatus":
+                data.update(commandClass=kind, metadata=dict(type="any", label="Door status"))
+            elif kind:
+                data.update(propertyKey=label, propertyKeyName=label)
+            value = Value(node, data)
+            node.values[value.value_id] = value
+            return value
+
+        primary = make(key, states)
+        source = make("Opening state", [0, 1, 2]) if legacy else primary
+        device = SimpleNamespace(id="fixture", name="Test", name_by_user=None)
+        entities.clear()
+        with patch.object(binary_sensor, "_async_check_legacy_entity_repair"):
+            for info in discovery.async_discover_single_value(primary, device, {device.id: set()}):
+                callbacks[f"zwave_js_test_add_{info.platform}"](info)
+        reports = [None, 0, 1, 2, 99] if legacy else [None, *states, 99]
+        case = dict(values=[v.data.copy() for v in node.values.values()], reports=reports, entities=[])
+        for e in entities:
+            results = []
+            for raw in reports:
+                source.update({"value": raw})
+                state = e.state if isinstance(e, binary_sensor.BinarySensorEntity) else e.native_value
+                results.append(None if state is None else str(state))
+            case["entities"].append([e.unique_id, e.name, e.device_class, e.entity_category,
+                                     e.entity_registry_enabled_default, results])
+        cases.append(case)
+    return cases
+
+
 async def sirens(driver):
     from homeassistant.components.siren import TURN_ON_SCHEMA, process_turn_on_params
     from homeassistant.components.zwave_js.siren import ZwaveSirenEntity
@@ -559,6 +640,9 @@ async def main():
         data={"commandClass": 37, "endpoint": 0, "property": "targetValue"},
     )
     await switch.async_turn_on()
+    if sys.argv[1:] == ["--notifications"]:
+        print("[\n" + ",\n".join(json.dumps(row) for row in await notifications(driver)) + "\n]")
+        return
     if sys.argv[1:] == ["--scales"]:
         print("[\n" + ",\n".join(json.dumps(row, ensure_ascii=False) for row in scales(driver)) + "\n]")
         return

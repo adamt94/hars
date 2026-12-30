@@ -1120,3 +1120,99 @@ async fn siren_reports_services_and_defaults_match_ha() {
         );
     }
 }
+
+#[tokio::test]
+async fn notification_entities_and_reports_match_ha_platforms() {
+    let cases: Vec<Value> =
+        serde_json::from_str(include_str!("vectors/notifications.json")).unwrap();
+    for case in cases {
+        let entry = entry();
+        let mut nodes = entities::Nodes::new(42, &entry);
+        let components = entry.store.components();
+        let registry = components.registry().unwrap();
+        let values = case["values"].as_array().unwrap();
+        let snapshot = json!({"nodeId":7,"name":"Test","ready":true,"values":values});
+        nodes.add(snapshot.clone()).unwrap();
+        let rows = registry.snapshot();
+        let expected = case["entities"].as_array().unwrap();
+        // A second input provides the replacement Opening state entities.
+        assert_eq!(
+            rows.entities.len(),
+            expected.len() + 2 * (values.len() - 1),
+            "{case}"
+        );
+        for e in expected {
+            let row = rows
+                .entities
+                .iter()
+                .find(|r| r.unique_id.as_ref() == Some(&e[0]))
+                .unwrap_or_else(|| panic!("{e}"));
+            assert_eq!(row.original_name.as_deref().unwrap_or(""), e[1], "{e}");
+            assert_eq!(row.original_device_class.as_deref(), e[2].as_str(), "{e}");
+            assert_eq!(row.entity_category.as_deref(), e[3].as_str(), "{e}");
+            assert_eq!(row.disabled_by.is_none(), e[4], "{e}");
+            let id = ha_core::EntityId::parse(&row.entity_id).unwrap();
+            if e[4] == false {
+                assert!(components.hass().states().get(&id).is_none());
+                registry
+                    .update_entity(
+                        &row.entity_id,
+                        ha_registry::EntityPatch {
+                            disabled_by: Some(None),
+                            ..Default::default()
+                        },
+                    )
+                    .unwrap();
+                nodes.add(snapshot.clone()).unwrap();
+            }
+            let mut args = values.last().unwrap().clone();
+            for (i, raw) in case["reports"].as_array().unwrap().iter().enumerate() {
+                args["newValue"] = raw.clone();
+                nodes.event(json!({"type":"event","event":{"source":"node","nodeId":7,"event":"value updated","args":args}})).unwrap();
+                let state = components.hass().states().get(&id).unwrap();
+                assert_eq!(
+                    state.state.as_str(),
+                    e[5][i].as_str().unwrap_or("unknown"),
+                    "{e} {raw}"
+                );
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn opening_state_replacement_is_endpoint_local() {
+    let cases: Vec<Value> =
+        serde_json::from_str(include_str!("vectors/notifications.json")).unwrap();
+    let mut values = cases
+        .iter()
+        .find(|c| {
+            c["values"].as_array().unwrap().len() == 2
+                && c["values"][0]["propertyKey"] == "Door state"
+        })
+        .unwrap()["values"]
+        .clone();
+    values[1]["endpoint"] = json!(2);
+    values[1]["value"] = json!(2);
+    values[0]["value"] = json!(22);
+    let entry = entry();
+    let mut nodes = entities::Nodes::new(42, &entry);
+    nodes
+        .add(json!({"nodeId":7,"ready":true,"name":"Test","values":values}))
+        .unwrap();
+    let components = entry.store.components();
+    let rows = components.registry().unwrap().snapshot();
+    let row = rows
+        .entities
+        .iter()
+        .find(|r| r.unique_id == Some(json!("42.7-113-1-Access Control-Door state.22")))
+        .unwrap();
+    assert!(row.disabled_by.is_none());
+    let id = ha_core::EntityId::parse(&row.entity_id).unwrap();
+    let state = || components.hass().states().get(&id).unwrap();
+    assert_eq!(state().state, "on");
+    nodes.event(json!({"type":"event","event":{"source":"node","nodeId":7,"event":"value removed","args":values[1]}})).unwrap();
+    assert_eq!(state().state, "on");
+    nodes.event(json!({"type":"event","event":{"source":"node","nodeId":7,"event":"value removed","args":values[0]}})).unwrap();
+    assert_eq!(state().state, "unavailable");
+}

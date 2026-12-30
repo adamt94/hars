@@ -6,6 +6,7 @@ use client::connect;
 pub(crate) mod config_flow;
 mod cover;
 mod entities;
+mod notification;
 mod scales;
 mod sensor;
 mod thermostat;
