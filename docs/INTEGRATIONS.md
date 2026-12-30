@@ -753,7 +753,9 @@ HA loads the entry and raises a repair. The server snapshot is limited to
 64 MiB in hars.
 Supported controls include Binary Switch, thermostat valve position (number),
 local and RF protection (select), meter reset and write-only indicator buttons.
-Door Lock provides a lock and a mode selector. The older Lock command class
+Multilevel Switch supports dimmers with optional transitions and generic fan
+switches with percentage control. Color channels and model-specific speed
+tables are pending. Door Lock provides a lock and a mode selector. The older Lock command class
 provides a lock on endpoints without Door Lock. User code and credential
 management, other command classes and Supervisor add-on management are pending.
 

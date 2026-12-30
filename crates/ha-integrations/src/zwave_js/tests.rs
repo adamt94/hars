@@ -350,7 +350,8 @@ async fn null_endpoint_is_root_and_valve_writes_require_a_target() {
             .unwrap()
             .snapshot()
             .entities
-            .is_empty()
+            .iter()
+            .all(|r| r.entity_id.starts_with("light."))
     );
     node["deviceClass"] = json!({"generic":{"label":"Thermostat"}});
     nodes.add(node.clone()).unwrap();
@@ -487,4 +488,64 @@ async fn door_lock_never_writes_a_different_endpoint_or_read_only_target() {
         .unwrap();
     assert!(nodes.command(request("lock", "unlock")).is_none());
     assert!(nodes.command(request("select", "select_option")).is_none());
+}
+
+#[tokio::test(start_paused = true)]
+async fn multilevel_switch_dimmers_and_fans_match_ha() {
+    let fixtures: Value = serde_json::from_str(include_str!("vectors/setup.json")).unwrap();
+    for case in fixtures["levels"].as_array().unwrap() {
+        let entry = entry();
+        let mut nodes = entities::Nodes::new(42, &entry);
+        nodes.add(json!({"nodeId":7,"name":"Test level","ready":true,"endpoints":[{"index":1,"deviceClass":{"generic":{"label":"Multilevel Switch"},"specific":{"label":case["specific"]}}}],"values":case["values"]})).unwrap();
+        let components = entry.store.components();
+        let domain = case["domain"].as_str().unwrap();
+        let id = ha_core::EntityId::parse(&format!("{domain}.test_level")).unwrap();
+        let state = || components.hass().states().get(&id).unwrap();
+        let event = |raw: &Value| json!({"type":"event","event":{"source":"node","nodeId":7,"event":"value updated","args":{"commandClass":38,"property":"currentValue","endpoint":1,"newValue":raw}}});
+        for report in case["reports"].as_array().unwrap() {
+            nodes.event(event(&report[0])).unwrap();
+            assert_eq!(
+                state().state.as_str(),
+                report[1].as_str().unwrap_or("unknown")
+            );
+            assert_eq!(state().attributes["supported_features"], case["features"]);
+            if domain == "fan" || report[1] == "on" {
+                let field = if domain == "fan" {
+                    "percentage"
+                } else {
+                    "brightness"
+                };
+                assert_eq!(state().attributes[field], report[2]);
+            }
+        }
+        let call = |action: &Value| EntityCallParams {
+            unique_id: format!("{domain}:{}", case["uid"].as_str().unwrap()),
+            domain: domain.into(),
+            service: action[0].as_str().unwrap().into(),
+            data: action[1].as_object().unwrap().clone(),
+            ..call(7)
+        };
+        for action in case["commands"].as_array().unwrap() {
+            let Some(entities::Command::Set { request, .. }) = nodes.command(call(action)) else {
+                panic!()
+            };
+            assert_eq!(request, action[2]);
+        }
+        nodes.event(event(&json!(0))).unwrap();
+        let restore = || call(&case["commands"][0]);
+        nodes.prepare(restore(), 7).unwrap();
+        assert_eq!(state().state.as_str(), "off");
+        nodes.completed(7, 7).unwrap();
+        assert_eq!(state().state.as_str(), "on");
+        nodes.prepare(restore(), 8).unwrap();
+        nodes.event(event(&json!(0))).unwrap();
+        nodes.completed(7, 8).unwrap();
+        assert_eq!(state().state.as_str(), "off");
+        nodes.prepare(restore(), 9).unwrap();
+        nodes
+            .add(json!({"nodeId":7,"name":"Test level","ready":true,"values":[]}))
+            .unwrap();
+        nodes.completed(7, 9).unwrap();
+        assert_eq!(state().state.as_str(), "unavailable");
+    }
 }

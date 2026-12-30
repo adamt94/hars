@@ -1,4 +1,4 @@
-//! HA components/zwave_js/{discovery,entity,helpers,switch,button,number,select,lock}.py.
+//! HA components/zwave_js/{discovery,entity,helpers,switch,button,number,select,lock,fan,light}.py.
 use super::{EntityCallParams, Entry, OFFLINE, Result};
 use crate::plugin::protocol::{DeviceUpsertParams, EntityUpsertParams};
 use serde_json::{Value, json};
@@ -6,11 +6,39 @@ use std::collections::HashMap;
 
 enum Kind {
     Switch,
+    Level(Level),
     Valve,
     Lock,
     DoorLock,
     Select(Vec<(i64, String)>),
     Button,
+}
+
+struct Level {
+    fan: bool,
+    transition: bool,
+    reported: Option<u8>,
+    restore: Option<u64>,
+}
+
+impl Level {
+    fn set(&self, call: &EntityCallParams) -> Option<u8> {
+        let field = if self.fan { "percentage" } else { "brightness" };
+        match call.service.as_str() {
+            "turn_off" => return Some(0),
+            "turn_on" if !call.data.contains_key(field) => return Some(255),
+            "turn_on" => (),
+            "set_percentage" if self.fan => (),
+            _ => return None,
+        }
+        let n = u16::try_from(call.data.get(field)?.as_u64()?).ok()?;
+        match (self.fan, n) {
+            (_, 0) => Some(0),
+            (true, 1..=100) => Some((n * 99).div_ceil(100) as u8),
+            (false, 1..=255) => Some(((n * 99 + 127) / 255).max(1) as u8),
+            _ => None,
+        }
+    }
 }
 
 struct Control {
@@ -116,7 +144,7 @@ impl<'a> Nodes<'a> {
                     uid.push_str(&prop(&v["propertyKey"]));
                 }
                 let target = if door_mode(v)
-                    || matches!(kind, Kind::Switch)
+                    || matches!(kind, Kind::Switch | Kind::Level(_))
                     || (matches!(kind, Kind::Valve) && v["metadata"]["writeable"] != true)
                 {
                     let property = if door_mode(v) {
@@ -233,11 +261,12 @@ impl<'a> Nodes<'a> {
                 for c in self.controls.get_mut(&id).into_iter().flatten() {
                     if same_property(&c.primary, args) && endpoint(&c.primary) == endpoint(args) {
                         c.present = e["event"] != "value removed";
-                        publish(
-                            self.entry,
-                            c,
-                            args.get("newValue").unwrap_or(&args["value"]),
-                        )?;
+                        let value = args.get("newValue").unwrap_or(&args["value"]);
+                        if let Kind::Level(level) = &mut c.kind {
+                            level.reported = reported(value);
+                            level.restore = None;
+                        }
+                        publish(self.entry, c, value)?;
                     }
                 }
             }
@@ -245,14 +274,36 @@ impl<'a> Nodes<'a> {
         }
         Ok(())
     }
-    pub fn command(&self, call: EntityCallParams) -> Option<Command> {
-        let (node, s) = self.controls.iter().find_map(|(&node, controls)| {
+    /// HA shows on after a successful restore-previous-level command. A
+    /// newer command, report or re-interview supersedes that acknowledgement.
+    pub fn completed(&mut self, node: u16, seq: u64) -> Result<()> {
+        for c in self.controls.get_mut(&node).into_iter().flatten() {
+            if c.present
+                && let Kind::Level(level) = &mut c.kind
+                && level.restore == Some(seq)
+            {
+                level.restore = None;
+                publish_level(self.entry, c, true)?;
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    #[cfg(test)]
+    pub fn command(&mut self, call: EntityCallParams) -> Option<Command> {
+        self.prepare(call, 1)
+    }
+
+    pub fn prepare(&mut self, call: EntityCallParams, seq: u64) -> Option<Command> {
+        let (node, s) = self.controls.iter_mut().find_map(|(&node, controls)| {
             controls
-                .iter()
+                .iter_mut()
                 .find(|c| c.uid == call.unique_id && c.present && c.writable)
                 .map(|c| (node, c))
         })?;
         let value = match (&s.kind, call.service.as_str()) {
+            (Kind::Level(level), _) => json!(level.set(&call)?),
             (Kind::DoorLock, "lock") => json!(255),
             (Kind::DoorLock, "unlock") => json!(0),
             (Kind::Lock, "lock") => Value::Bool(true),
@@ -267,12 +318,26 @@ impl<'a> Nodes<'a> {
             _ => return None,
         };
         let Some(key) = s.target.as_ref() else {
-            return matches!(s.kind, Kind::Switch | Kind::DoorLock).then_some(Command::Noop);
+            return matches!(s.kind, Kind::Switch | Kind::DoorLock | Kind::Level(_))
+                .then_some(Command::Noop);
         };
+        let mut request =
+            json!({"command":"node.set_value","nodeId":node,"valueId":key,"value":value});
+        if let Kind::Level(level) = &mut s.kind {
+            level.restore = (value == 255).then_some(seq);
+            if level.transition {
+                let duration = call
+                    .data
+                    .get("transition")
+                    .and_then(Value::as_f64)
+                    .map_or_else(|| "default".into(), |t| format!("{}s", t as u64));
+                request["options"] = json!({"transitionDuration":duration});
+            }
+        }
         Some(Command::Set {
             node,
             wait: !s.sleeping,
-            request: json!({"command":"node.set_value","nodeId":node,"valueId":key,"value":value}),
+            request,
         })
     }
 }
@@ -302,12 +367,79 @@ fn same_property(a: &Value, b: &Value) -> bool {
         .all(|k| a[*k] == b[*k])
 }
 
-fn thermostat(node: &Value, ep: u8) -> bool {
-    let matches = |v: &Value| v["deviceClass"]["generic"]["label"] == "Thermostat";
-    matches(node)
-        || node["endpoints"]
-            .as_array()
-            .is_some_and(|eps| eps.iter().any(|e| e["index"] == ep && matches(e)))
+fn reported(value: &Value) -> Option<u8> {
+    value.as_u64().filter(|n| *n <= 99).map(|n| n as u8)
+}
+
+fn multilevel(
+    node: &Value,
+    values: &[Value],
+    v: &Value,
+    ep: u8,
+    params: &mut EntityUpsertParams,
+) -> Option<(&'static str, Kind)> {
+    use crate::fan::feature;
+    let class = |field: &str, label: &str| {
+        let matches = |v: &Value| v["deviceClass"][field]["label"] == label;
+        matches(node)
+            || node["endpoints"]
+                .as_array()
+                .is_some_and(|eps| eps.iter().any(|e| e["index"] == ep && matches(e)))
+    };
+    let target = values.iter().find(|x| {
+        x["commandClass"] == 38
+            && x["property"] == "targetValue"
+            && endpoint(x) == Some(ep)
+            && x["propertyKey"] == v["propertyKey"]
+    });
+    let switch = class("generic", "Multilevel Switch");
+    if switch
+        && [
+            "Motor Control Class A",
+            "Motor Control Class B",
+            "Motor Control Class C",
+            "Multiposition Motor",
+        ]
+        .iter()
+        .any(|label| class("specific", label))
+    {
+        return None;
+    }
+    let fan = switch
+        && class("specific", "Fan Switch")
+        && target.is_some_and(|x| x["metadata"]["type"] == "number");
+    if !fan && class("generic", "Thermostat") {
+        let meta = &v["metadata"];
+        params.min_value = Some(meta["min"].as_f64().unwrap_or(0.0));
+        params.max_value = Some(meta["max"].as_f64().unwrap_or(255.0));
+        params.unit_of_measurement = meta["unit"].as_str().map(str::to_owned);
+        return Some(("number", Kind::Valve));
+    }
+    let transition = !fan
+        && target.is_some_and(|x| {
+            x["metadata"]["valueChangeOptions"]
+                .as_array()
+                .is_some_and(|options| options.iter().any(|s| s == "transitionDuration"))
+        });
+    let domain = if fan {
+        params.supported_features = feature::SET_SPEED | feature::TURN_ON | feature::TURN_OFF;
+        "fan"
+    } else {
+        params.supported_color_modes = vec!["brightness".into()];
+        if transition {
+            params.supported_features = crate::light::FEATURE_TRANSITION;
+        }
+        "light"
+    };
+    Some((
+        domain,
+        Kind::Level(Level {
+            fan,
+            transition,
+            reported: reported(&v["value"]),
+            restore: None,
+        }),
+    ))
 }
 
 fn door_mode(v: &Value) -> bool {
@@ -324,12 +456,7 @@ fn discover(node: &Value, values: &[Value], v: &Value) -> Option<(Kind, EntityUp
         meta["type"].as_str(),
     ) {
         (37, Some("currentValue"), _) if binary_switch(values, ep) => ("switch", Kind::Switch),
-        (38, Some("currentValue"), Some("number")) if thermostat(node, ep) => {
-            params.min_value = Some(meta["min"].as_f64().unwrap_or(0.0));
-            params.max_value = Some(meta["max"].as_f64().unwrap_or(255.0));
-            params.unit_of_measurement = meta["unit"].as_str().map(str::to_owned);
-            ("number", Kind::Valve)
-        }
+        (38, Some("currentValue"), Some("number")) => multilevel(node, values, v, ep, &mut params)?,
         (118, Some("locked"), Some("boolean"))
             if !values
                 .iter()
@@ -356,7 +483,7 @@ fn discover(node: &Value, values: &[Value], v: &Value) -> Option<(Kind, EntityUp
     };
     params.domain = domain.into();
     let label = match kind {
-        Kind::Switch | Kind::Lock => "",
+        Kind::Switch | Kind::Lock | Kind::Level(_) => "",
         Kind::Valve => "Valve control",
         _ => {
             params.entity_category = Some("config".into());
@@ -383,11 +510,40 @@ fn endpoint_name(values: &[Value], v: &Value, label: &str) -> Option<String> {
     }
 }
 
+fn publish_level(entry: &Entry, c: &Control, optimistic: bool) -> Result<()> {
+    let Kind::Level(level) = &c.kind else {
+        unreachable!()
+    };
+    let state = match (optimistic, level.reported) {
+        (true, _) => "on",
+        (_, None) => "unknown",
+        (_, Some(0)) => "off",
+        _ => "on",
+    };
+    let mut attrs = serde_json::Map::new();
+    if level.fan {
+        attrs.insert(
+            "percentage".into(),
+            json!(level.reported.map(|n| u16::from(n) * 100 / 99)),
+        );
+    } else {
+        attrs.insert(
+            "brightness".into(),
+            json!(level.reported.map(|n| (u16::from(n) * 255 + 49) / 99)),
+        );
+    }
+    entry
+        .store
+        .publish(&entry.id, &c.uid, state.into(), attrs)
+        .map_err(|_| OFFLINE)
+}
+
 fn publish(entry: &Entry, c: &Control, value: &Value) -> Result<()> {
     let state = if !c.present {
         "unavailable".into()
     } else {
         match &c.kind {
+            Kind::Level(_) => return publish_level(entry, c, false),
             Kind::DoorLock => match value.as_u64() {
                 None | Some(254) => None,
                 Some(255) => Some("locked".into()),
