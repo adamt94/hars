@@ -6,6 +6,10 @@ plan looks like this is in [ADR 0009](adr/0009-mvp-reference-install.md).
 
 ## Additional integrations
 
+- [x] [Octopus Energy UK](https://github.com/adamt94/hars/issues/213)
+  native electricity import monitoring, estimates and optional Home Mini
+  demand. See [coverage and limits](INTEGRATIONS.md#octopus-energy-uk).
+
 - [x] [Matter Server](https://github.com/adamt94/hars/issues/95) manual setup,
   import and push updates for [supported clusters](INTEGRATIONS.md#matter).
   Uses a single external server. Changing its URL requires removing and

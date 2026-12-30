@@ -17,6 +17,11 @@ use serde_json::{Map, Value, json};
 use std::borrow::Cow;
 
 fn manifest(domain: &str) -> Option<&'static str> {
+    if domain == "octopus_energy_uk" {
+        return Some(
+            r#"{"domain":"octopus_energy_uk","name":"Octopus Energy UK","is_built_in":true,"integration_type":"hub","config_flow":true,"iot_class":"cloud_polling"}"#,
+        );
+    }
     MANIFESTS
         .binary_search_by(|(d, _)| (*d).cmp(domain))
         .ok()
@@ -163,6 +168,10 @@ pub(super) fn dispatch(
                         .map(|(domain, ..)| format!("\"{domain}\""))
                 })
                 .collect();
+            if handlers.iter().any(|h| h.as_ref() == "octopus_energy_uk") {
+                integrations.push(r#""octopus_energy_uk":{"name":"Octopus Energy UK","integration_type":"hub","config_flow":true,"iot_class":"cloud_polling"}"#.into());
+                translated.push(r#""octopus_energy_uk""#.into());
+            }
             let mut custom_integrations: Vec<String> = Vec::new();
             if let Some(plugins) = &conn.shared.config.plugins {
                 if handlers.iter().any(|h| h.as_ref() == STORE_DOMAIN) {

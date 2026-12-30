@@ -9,6 +9,16 @@ use crate::i18n_data::{ICONS, TRANSLATIONS};
 /// domain)`: what a flow says where `hars` stops and HA would go on.
 static OWN: &[(&str, &str, &str)] = &[
     (
+        "title",
+        "octopus_energy_uk",
+        r#""component.octopus_energy_uk.title":"Octopus Energy UK""#,
+    ),
+    (
+        "config",
+        "octopus_energy_uk",
+        r#""component.octopus_energy_uk.config.step.user.data.account":"Account number (A-…)","component.octopus_energy_uk.config.step.user.data.api_key":"API key","component.octopus_energy_uk.config.step.user.data.home_mini":"Read live demand from Home Mini","component.octopus_energy_uk.config.error.invalid_auth":"Check your API key and account number","component.octopus_energy_uk.config.error.no_meters":"No active electricity import meters found","component.octopus_energy_uk.config.error.cannot_connect":"Could not reach Octopus Energy","component.octopus_energy_uk.config.abort.already_configured":"Account already configured""#,
+    ),
+    (
         "config",
         "hue",
         r#""component.hue.config.abort.not_v2_bridge":"This bridge only has the first version of the Hue API, which hars can't use. hars needs a bridge with the current Hue software (the square bridge)""#,
