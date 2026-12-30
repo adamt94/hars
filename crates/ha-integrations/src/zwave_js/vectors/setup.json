@@ -1,4 +1,384 @@
 {
+  "covers": [
+    {
+      "uid": "42.7-102-1-currentState",
+      "device_class": "garage",
+      "values": [
+        {
+          "commandClass": 102,
+          "endpoint": 1,
+          "ccVersion": 1,
+          "property": "currentState",
+          "value": 50,
+          "metadata": {
+            "type": "number",
+            "writeable": false
+          }
+        },
+        {
+          "commandClass": 102,
+          "endpoint": 1,
+          "ccVersion": 1,
+          "property": "targetState",
+          "value": 50,
+          "metadata": {
+            "type": "number",
+            "writeable": true
+          }
+        }
+      ],
+      "features": 3,
+      "reports": [
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          0,
+          "closed",
+          null
+        ],
+        [
+          252,
+          "closing",
+          null
+        ],
+        [
+          253,
+          null,
+          null
+        ],
+        [
+          254,
+          "opening",
+          null
+        ],
+        [
+          255,
+          "open",
+          null
+        ]
+      ],
+      "commands": [
+        [
+          "open_cover",
+          {},
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 102,
+              "property": "targetState",
+              "endpoint": 1
+            },
+            "value": 255
+          },
+          1,
+          "open"
+        ],
+        [
+          "close_cover",
+          {},
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 102,
+              "property": "targetState",
+              "endpoint": 1
+            },
+            "value": 0
+          },
+          254,
+          "open"
+        ]
+      ]
+    },
+    {
+      "uid": "42.7-38-1-currentValue",
+      "device_class": "window",
+      "values": [
+        {
+          "commandClass": 38,
+          "endpoint": 1,
+          "ccVersion": 4,
+          "property": "currentValue",
+          "value": 50,
+          "metadata": {
+            "type": "number",
+            "writeable": false
+          }
+        },
+        {
+          "commandClass": 38,
+          "endpoint": 1,
+          "ccVersion": 4,
+          "property": "targetValue",
+          "value": 50,
+          "metadata": {
+            "type": "number",
+            "writeable": true
+          }
+        },
+        {
+          "commandClass": 38,
+          "endpoint": 1,
+          "ccVersion": 4,
+          "property": "Open",
+          "value": 50,
+          "metadata": {
+            "type": "boolean",
+            "writeable": true
+          }
+        }
+      ],
+      "features": 15,
+      "reports": [
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          0,
+          "closed",
+          0
+        ],
+        [
+          33,
+          "open",
+          33
+        ],
+        [
+          50,
+          "open",
+          51
+        ],
+        [
+          99,
+          "open",
+          100
+        ]
+      ],
+      "commands": [
+        [
+          "open_cover",
+          {},
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 38,
+              "property": "targetValue",
+              "endpoint": 1
+            },
+            "value": 99
+          },
+          1,
+          "opening"
+        ],
+        [
+          "close_cover",
+          {},
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 38,
+              "property": "targetValue",
+              "endpoint": 1
+            },
+            "value": 0
+          },
+          254,
+          "closing"
+        ],
+        [
+          "set_cover_position",
+          {
+            "position": 50
+          },
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 38,
+              "property": "targetValue",
+              "endpoint": 1
+            },
+            "value": 50
+          },
+          255,
+          "closing"
+        ],
+        [
+          "set_cover_position",
+          {
+            "position": 75
+          },
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 38,
+              "property": "targetValue",
+              "endpoint": 1
+            },
+            "value": 74
+          },
+          1,
+          "opening"
+        ],
+        [
+          "stop_cover",
+          {},
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 38,
+              "property": "Open",
+              "endpoint": 1
+            },
+            "value": false
+          },
+          255,
+          "open"
+        ]
+      ]
+    },
+    {
+      "uid": "42.7-38-1-currentValue",
+      "device_class": "window",
+      "values": [
+        {
+          "commandClass": 38,
+          "endpoint": 1,
+          "ccVersion": 3,
+          "property": "currentValue",
+          "value": 50,
+          "metadata": {
+            "type": "number",
+            "writeable": false,
+            "min": 10,
+            "max": 90
+          }
+        },
+        {
+          "commandClass": 38,
+          "endpoint": 1,
+          "ccVersion": 3,
+          "property": "targetValue",
+          "value": 50,
+          "metadata": {
+            "type": "number",
+            "writeable": true,
+            "min": 10,
+            "max": 90
+          }
+        }
+      ],
+      "features": 7,
+      "reports": [
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          10,
+          "closed",
+          0
+        ],
+        [
+          33,
+          "open",
+          29
+        ],
+        [
+          50,
+          "open",
+          50
+        ],
+        [
+          90,
+          "open",
+          100
+        ]
+      ],
+      "commands": [
+        [
+          "open_cover",
+          {},
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 38,
+              "property": "targetValue",
+              "endpoint": 1
+            },
+            "value": 90
+          },
+          1,
+          "open"
+        ],
+        [
+          "close_cover",
+          {},
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 38,
+              "property": "targetValue",
+              "endpoint": 1
+            },
+            "value": 10
+          },
+          254,
+          "open"
+        ],
+        [
+          "set_cover_position",
+          {
+            "position": 50
+          },
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 38,
+              "property": "targetValue",
+              "endpoint": 1
+            },
+            "value": 50
+          },
+          255,
+          "open"
+        ],
+        [
+          "set_cover_position",
+          {
+            "position": 75
+          },
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 38,
+              "property": "targetValue",
+              "endpoint": 1
+            },
+            "value": 70
+          },
+          1,
+          "open"
+        ]
+      ]
+    }
+  ],
   "levels": [
     {
       "domain": "light",

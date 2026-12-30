@@ -205,6 +205,57 @@ async def levels(driver):
     return cases
 
 
+async def covers(driver):
+    from homeassistant.components.zwave_js.cover import ZWaveMultilevelSwitchCover, ZwaveMotorizedBarrier
+
+    cases = []
+    for cc, version, stop, bounds in [(102, 1, None, {}), (38, 4, "Open", {}),
+                                      (38, 3, None, {"min": 10, "max": 90})]:
+        node = SimpleNamespace(node_id=7, values={}, endpoints={}, device_class=SimpleNamespace(
+            generic=SimpleNamespace(label="Multilevel Switch"), specific=SimpleNamespace(label="Motor Control Class A")),
+            manufacturer_id=None, product_id=None, product_type=None, firmware_version=None,
+            client=AsyncMock(), status=4, status_event=asyncio.Event())
+        node.async_send_command = Node.async_send_command.__get__(node)
+        node.async_set_value = Node.async_set_value.__get__(node)
+        barrier = cc == 102
+        props = ["currentState", "targetState"] if barrier else ["currentValue", "targetValue"]
+        if stop:
+            props.append(stop)
+        for prop in props:
+            meta = dict(type="boolean" if prop == stop else "number", writeable=prop != props[0], **bounds)
+            value = Value(node, dict(commandClass=cc, endpoint=1, ccVersion=version,
+                                    property=prop, value=50, metadata=meta))
+            node.values[value.value_id] = value
+        primary = next(iter(node.values.values()))
+        device = SimpleNamespace(id="fixture", name="Test cover", name_by_user=None)
+        info = next(discovery.async_discover_single_value(primary, device, {device.id: set()}))
+        assert info.platform == "cover"
+        entity = (ZwaveMotorizedBarrier if barrier else ZWaveMultilevelSwitchCover)(Mock(), driver, info)
+        entity.async_write_ha_state = Mock()
+        case = dict(uid=entity.unique_id, device_class=entity.device_class,
+                    values=[v.data.copy() for v in node.values.values()],
+                    features=entity.supported_features, reports=[], commands=[])
+        for raw in ([None, 0, 252, 253, 254, 255] if barrier else
+                    [None, bounds.get("min", 0), 33, 50, bounds.get("max", 99)]):
+            primary.update({"value": raw})
+            entity.on_value_update()
+            case["reports"].append([raw, entity.state, entity.current_cover_position])
+        primary.update({"value": 50})
+        actions = [("open_cover", {}, 1), ("close_cover", {}, 254)]
+        if not barrier:
+            actions += [("set_cover_position", {"position": 50}, 255),
+                        ("set_cover_position", {"position": 75}, 1)]
+        if stop:
+            actions.append(("stop_cover", {}, 255))
+        for service, data, status in actions:
+            node.client.async_send_command.return_value = {"result": {"status": status}}
+            await getattr(entity, "async_" + service)(**data)
+            case["commands"].append([service, data, node.client.async_send_command.call_args.args[0],
+                                     status, entity.state])
+        cases.append(case)
+    return cases
+
+
 async def main():
     assert version("homeassistant") == "2026.6.1"
     assert version("zwave-js-server-python") == "0.71.0"
@@ -236,6 +287,7 @@ async def main():
     )
     await switch.async_turn_on()
     print(json.dumps({
+        "covers": await covers(driver),
         "levels": await levels(driver),
         "locks": await locks(driver),
         "controls": await controls(driver),

@@ -4,6 +4,7 @@
 mod client;
 use client::connect;
 pub(crate) mod config_flow;
+mod cover;
 mod entities;
 use crate::json_socket::{LIMIT, OFFLINE, Result, Socket};
 use crate::{
@@ -22,7 +23,7 @@ use tokio::{
 use tokio_tungstenite::tungstenite::Message;
 pub const DOMAIN: &str = "zwave_js";
 pub const COMPONENTS: &[&str] = &[
-    DOMAIN, "switch", "number", "select", "button", "lock", "light", "fan",
+    DOMAIN, "switch", "number", "select", "button", "lock", "light", "fan", "cover",
 ];
 type Call = (EntityCallParams, oneshot::Sender<bool>);
 
@@ -148,7 +149,7 @@ async fn listen(
                         && let Some(i)=pending.iter().position(|p|p.0==id) {
                         let (id,node,reply)=pending.swap_remove(i);
                         // HA ignores the inner supervision status on a successful set_value.
-                        if msg["success"]==true && !reply.is_closed() { nodes.completed(node,id)?; }
+                        if msg["success"]==true && !reply.is_closed() { nodes.completed(node,id,msg["result"]["result"]["status"].as_u64())?; }
                         let _=reply.send(msg["success"]==true);
                     }
                     continue;
@@ -160,7 +161,7 @@ async fn listen(
                             nodes.status(node,true);
                             while let Some(i)=pending.iter().position(|p|p.1==node){
                                 let (id,node,reply)=pending.swap_remove(i);
-                                if !reply.is_closed() { nodes.completed(node,id)?; }
+                                if !reply.is_closed() { nodes.completed(node,id,None)?; }
                                 let _=reply.send(true);
                             }
                         }
@@ -181,7 +182,7 @@ async fn listen(
                 seq += 1;
                 request["messageId"]=json!(seq.to_string());
                 timeout(LIMIT,ws.send(Message::text(request.to_string()))).await.map_err(|_|OFFLINE)?.map_err(|_|OFFLINE)?;
-                if wait {pending.push((seq,node,reply));}else{nodes.completed(node,seq)?;let _=reply.send(true);}
+                if wait {pending.push((seq,node,reply));}else{nodes.completed(node,seq,None)?;let _=reply.send(true);}
             }
         }
     }
