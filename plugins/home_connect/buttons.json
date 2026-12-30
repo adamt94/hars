@@ -1,0 +1,22 @@
+{
+  "names": {
+    "BSH.Common.Command.OpenDoor": "Open door",
+    "BSH.Common.Command.PartlyOpenDoor": "Partly open door",
+    "BSH.Common.Command.PauseProgram": "Pause program",
+    "BSH.Common.Command.ResumeProgram": "Resume program",
+    "StopProgram": "Stop program"
+  },
+  "program_types": [
+    "AirConditioner",
+    "CleaningRobot",
+    "CoffeeMaker",
+    "Dishwasher",
+    "Dryer",
+    "Hood",
+    "Microwave",
+    "Oven",
+    "WarmingDrawer",
+    "Washer",
+    "WasherDryer"
+  ]
+}

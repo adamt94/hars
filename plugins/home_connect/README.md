@@ -1,4 +1,4 @@
-# Home Connect monitoring
+# Home Connect
 
 This optional plugin reads an imported Home Assistant 2026.6.1 Home Connect
 entry. It uses one cloud event stream per account. It reports connectivity
@@ -10,6 +10,17 @@ also report program progress and estimated finish time. These readings
 are available during delayed start, running, pause and finished states.
 Event sensors such as door alarms and program completion start disabled.
 Enable them in the entity registry and reload the entry to receive updates.
+
+## Buttons
+
+Use the device page or call `button.press` on the entity. Home Connect
+reports whether an appliance supports Open door, Partly open door, Pause
+program and Resume program. Resume can also appear when a program pauses.
+Appliances with program support have a Stop program button.
+
+Commands require the application's control permissions. Pressing a door
+button can physically open the appliance. If a command times out, check
+the appliance before pressing again. The plugin does not retry writes.
 
 ## Installation
 
@@ -45,8 +56,8 @@ Reimporting a new token supersedes the old cache.
 
 ## Current scope
 
-This version supports imported v1 entries, sensors and binary sensors. Browser
-authorization, appliance controls, and custom services
+This version supports imported v1 entries, sensors, binary sensors and
+command buttons. Browser authorization, other controls and custom services
 are still pending. A depaired appliance becomes unavailable. Its registry
 rows remain until removed by the user. Tests use simulated appliances.
 

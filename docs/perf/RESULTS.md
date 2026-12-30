@@ -1717,3 +1717,16 @@ transport. The host passed `PERF_GATE=1 scripts/perf.sh`.
 | build and config | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
 |---|---|---|---|---|---|---|---|---|
 | default, Home Connect sensors | 12.98 MiB | 9 ms | 10.6 MiB | 10.5 MiB | 0.000 % | 0.00 | 4 | 30s warm-up, 60s quiet |
+
+### Home Connect command buttons, 2026-12-30
+
+The aarch64 musl host at `e3e2a543` measured 13,732,000 bytes. This change
+runs entirely in the optional plugin. A network-isolated Linux container
+with two CPUs ran a simulated washer through aiohomeconnect 0.36.0 and a
+mock HTTP transport. REST calls to `button.press` delivered Pause and Stop
+once each. The idle run used the same fixture with the stream open and
+the Python process at 35,592 KiB RSS. The host passed `PERF_GATE=1 scripts/perf.sh`.
+
+| build and config | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
+|---|---|---|---|---|---|---|---|---|
+| default, Home Connect buttons | 13.10 MiB | 8 ms | 11.0 MiB | 10.9 MiB | 0.000 % | 0.00 | 4 | 30s warm-up, 60s quiet |

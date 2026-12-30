@@ -87,6 +87,8 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
                         ],
                     },
                 }
+            elif request.url.path == "/api/homeappliances/demo/commands":
+                data = {"commands": [{"key": "BSH.Common.Command.PauseProgram"}]}
             elif request.url.path == "/api/homeappliances/events":
                 payload = json.dumps(
                     {
@@ -117,6 +119,9 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
             worker = asyncio.create_task(account.run(http, self.directory, self.data))
             try:
                 await asyncio.wait_for(pushed.wait(), timeout=2)
+                self.assertEqual(
+                    account.states["demo-BSH.Common.Command.PauseProgram"], "unknown"
+                )
                 restarted = OAuth(http, self.directory, "entry", self.data)
                 self.assertEqual(await restarted.async_get_access_token(), "new")
                 self.assertEqual(restarted.token["refresh_token"], "next")
@@ -143,6 +148,120 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
         for req in requests[2:]:
             self.assertEqual(req.headers["authorization"], "Bearer new")
 
+    async def test_button_requests_match_ha(self):
+        from types import SimpleNamespace as NS
+
+        from aiohomeconnect.client import Client
+
+        vectors = json.loads(
+            (
+                Path(__file__).resolve().parents[2]
+                / "scripts/vectors/home_connect_buttons.json"
+            ).read_text()
+        )
+        messages = []
+        requests = []
+
+        def handle(req):
+            requests.append(req)
+            return httpx.Response(204)
+
+        account = Account("entry", lambda **msg: messages.append(msg))
+        account.devices["demo"] = NS(connected=True)
+        account.states = {row[0]: "unknown" for row in vectors}
+        account.buttons["demo"] = {row[0].removeprefix("demo-") for row in vectors}
+        self.data["token"]["expires_at"] = 4102444800
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
+            account.client = Client(OAuth(http, self.directory, "entry", self.data))
+            for i, (uid, method, args, kwargs) in enumerate(vectors):
+                account.dispatch(
+                    i, {"domain": "button", "service": "press", "unique_id": uid}
+                )
+                await asyncio.gather(*account.calls)
+                self.assertEqual(messages[-1], {"id": i, "result": {}})
+                req = requests[i]
+                base = f"/api/homeappliances/{args[0]}"
+                if method == "stop_program":
+                    self.assertEqual(
+                        (req.method, req.url.path),
+                        ("DELETE", base + "/programs/active"),
+                    )
+                else:
+                    key = kwargs["command_key"]
+                    self.assertEqual(
+                        (req.method, req.url.path), ("PUT", base + "/commands/" + key)
+                    )
+                    self.assertEqual(
+                        json.loads(req.content),
+                        {"data": {"key": key, "value": kwargs["value"]}},
+                    )
+            self.assertEqual(len(requests), len(vectors))
+
+    async def test_unauthorized_press_is_not_replayed(self):
+        from aiohomeconnect.client import Client
+        from aiohomeconnect.model.error import UnauthorizedError
+
+        calls = []
+        sent, release = asyncio.Event(), asyncio.Event()
+
+        async def handle(request):
+            if request.method == "DELETE":
+                calls.append(request.method)
+                sent.set()
+                await release.wait()
+                return httpx.Response(401, json={"error": {"key": "invalid"}})
+            return httpx.Response(
+                200,
+                json={
+                    "access_token": "new",
+                    "refresh_token": "next",
+                    "expires_in": 3600,
+                },
+            )
+
+        self.data["token"]["expires_at"] = 4102444800
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
+            auth = OAuth(http, self.directory, "entry", self.data)
+            pending = asyncio.create_task(Client(auth).stop_program("demo"))
+            await asyncio.wait_for(sent.wait(), timeout=2)
+            auth.token["expires_at"] = 0
+            self.assertEqual(await auth.async_get_access_token(), "new")
+            release.set()
+            with self.assertRaises(UnauthorizedError):
+                await pending
+            self.assertGreater(auth.token["expires_at"], 0)
+            self.assertEqual(auth.token, json.loads(auth.path.read_text()))
+            # The same response for the current token must expire it.
+            with self.assertRaises(UnauthorizedError):
+                await Client(auth).stop_program("demo")
+            self.assertEqual(auth.token["expires_at"], 0)
+        self.assertEqual(calls, ["DELETE", "DELETE"])
+
+    async def test_depair_after_interrupted_discovery(self):
+        from types import SimpleNamespace as NS
+        from unittest.mock import AsyncMock
+
+        from aiohomeconnect.model.error import UnauthorizedError
+
+        account = Account("entry", lambda **msg: None)
+        client = NS(
+            get_status=AsyncMock(
+                side_effect=UnauthorizedError.from_dict({"key": "invalid"})
+            )
+        )
+        appliance = NS(
+            ha_id="demo",
+            brand="Demo",
+            vib="Model",
+            name="Washer",
+            type="Washer",
+            connected=True,
+        )
+        with self.assertRaises(UnauthorizedError):
+            await account.discover(client, appliance)
+        await account.event(client, NS(type="DEPAIRED", ha_id="demo"))
+        self.assertNotIn("demo", account.devices)
+
     async def test_reconnect_after_program_ends_offline(self):
         from types import SimpleNamespace as NS
         from unittest.mock import AsyncMock
@@ -162,6 +281,7 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
             connected=True,
         )
         client = NS(
+            get_available_commands=AsyncMock(return_value=NS(commands=[])),
             get_status=AsyncMock(
                 return_value=NS(
                     status=[
@@ -222,6 +342,7 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
                     HomeConnectRequestError("offline"),
                 ]
             ),
+            get_available_commands=AsyncMock(return_value=NS(commands=[])),
             get_status=AsyncMock(
                 side_effect=[
                     NS(status=[NS(key=key, value=True)]),
@@ -279,8 +400,10 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_cancel_during_token_rotation(self):
         consumed, release = asyncio.Event(), asyncio.Event()
+        requests = []
 
         async def handle(req):
+            requests.append(req)
             consumed.set()
             await release.wait()
             return httpx.Response(
@@ -296,10 +419,13 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
             auth = OAuth(http, self.directory, "entry", self.data)
             task = asyncio.create_task(auth.async_get_access_token())
             await consumed.wait()
+            second = asyncio.create_task(auth.async_get_access_token())
             task.cancel()
             release.set()
             with self.assertRaises(asyncio.CancelledError):
                 await task
+            self.assertEqual(await second, "new")
+            self.assertEqual(len(requests), 1)
             self.assertEqual(
                 OAuth(http, self.directory, "entry", self.data).token["refresh_token"],
                 "next",

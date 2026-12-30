@@ -6,10 +6,16 @@ import json
 import os
 import tempfile
 import time
+from contextvars import ContextVar
 from pathlib import Path
 
 from aiohomeconnect.client import AbstractAuth
 from aiohomeconnect.const import API_ENDPOINT, OAUTH2_TOKEN
+from aiohomeconnect.model.error import UnauthorizedError
+
+# Track the credential actually used to build this task's SDK headers.
+# The marker avoids keeping credentials in the task context.
+_request_generation = ContextVar("home_connect_request_generation", default=None)
 
 
 def save_token(path, token):
@@ -26,6 +32,8 @@ def save_token(path, token):
 class OAuth(AbstractAuth):
     def __init__(self, http, directory, entry, data):
         super().__init__(http, API_ENDPOINT)
+        self.rotation_lock = asyncio.Lock()
+        self.generation = object()
         self.directory = directory
         self.implementation = data.get("auth_implementation", "home_connect")
         self.token = dict(data.get("token") or {})
@@ -44,7 +52,27 @@ class OAuth(AbstractAuth):
         if self.path.exists():
             self.token = json.loads(self.path.read_text())
 
+    async def request(self, method, url, **kwargs):
+        try:
+            return await super().request(method, url, **kwargs)
+        except UnauthorizedError:
+            # Expire the token for the next request. Only the monitor can
+            # retry a read. A button press must never be replayed.
+            self.expire_rejected_token()
+            raise
+
+    def expire_rejected_token(self):
+        if _request_generation.get() is self.generation:
+            self.token["expires_at"] = 0
+
     async def async_get_access_token(self):
+        # The event stream and button calls share a rotating refresh token.
+        async with self.rotation_lock:
+            token = await self._access_token()
+            _request_generation.set(self.generation)
+            return token
+
+    async def _access_token(self):
         if self.token.get("expires_at", 0) <= time.time() + 20:
             rotation = asyncio.create_task(self.refresh())
             # Neither setup timeout nor unload may interrupt persistence.
@@ -85,4 +113,5 @@ class OAuth(AbstractAuth):
         if not new.get("access_token"):
             raise PermissionError
         self.token.update(new, expires_at=time.time() + int(new["expires_in"]))
-        await asyncio.to_thread(save_token, self.path, self.token)
+        self.generation = object()
+        await asyncio.to_thread(save_token, self.path, self.token.copy())
