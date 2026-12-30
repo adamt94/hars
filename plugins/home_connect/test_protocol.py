@@ -202,18 +202,65 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
         from aiohomeconnect.model.error import UnauthorizedError
 
         calls = []
+        sent, release = asyncio.Event(), asyncio.Event()
 
-        def handle(request):
-            calls.append(request.method)
-            return httpx.Response(401, json={"error": {"key": "invalid"}})
+        async def handle(request):
+            if request.method == "DELETE":
+                calls.append(request.method)
+                sent.set()
+                await release.wait()
+                return httpx.Response(401, json={"error": {"key": "invalid"}})
+            return httpx.Response(
+                200,
+                json={
+                    "access_token": "new",
+                    "refresh_token": "next",
+                    "expires_in": 3600,
+                },
+            )
 
         self.data["token"]["expires_at"] = 4102444800
         async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
             auth = OAuth(http, self.directory, "entry", self.data)
+            pending = asyncio.create_task(Client(auth).stop_program("demo"))
+            await asyncio.wait_for(sent.wait(), timeout=2)
+            auth.token["expires_at"] = 0
+            self.assertEqual(await auth.async_get_access_token(), "new")
+            release.set()
+            with self.assertRaises(UnauthorizedError):
+                await pending
+            self.assertGreater(auth.token["expires_at"], 0)
+            self.assertEqual(auth.token, json.loads(auth.path.read_text()))
+            # The same response for the current token must expire it.
             with self.assertRaises(UnauthorizedError):
                 await Client(auth).stop_program("demo")
             self.assertEqual(auth.token["expires_at"], 0)
-        self.assertEqual(calls, ["DELETE"])
+        self.assertEqual(calls, ["DELETE", "DELETE"])
+
+    async def test_depair_after_interrupted_discovery(self):
+        from types import SimpleNamespace as NS
+        from unittest.mock import AsyncMock
+
+        from aiohomeconnect.model.error import UnauthorizedError
+
+        account = Account("entry", lambda **msg: None)
+        client = NS(
+            get_status=AsyncMock(
+                side_effect=UnauthorizedError.from_dict({"key": "invalid"})
+            )
+        )
+        appliance = NS(
+            ha_id="demo",
+            brand="Demo",
+            vib="Model",
+            name="Washer",
+            type="Washer",
+            connected=True,
+        )
+        with self.assertRaises(UnauthorizedError):
+            await account.discover(client, appliance)
+        await account.event(client, NS(type="DEPAIRED", ha_id="demo"))
+        self.assertNotIn("demo", account.devices)
 
     async def test_reconnect_after_program_ends_offline(self):
         from types import SimpleNamespace as NS

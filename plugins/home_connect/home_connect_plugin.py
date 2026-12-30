@@ -274,7 +274,7 @@ class Account:
         )
         old = self.devices.get(aid)
         previous = self.status.setdefault(aid, {})
-        previous_buttons = self.buttons.get(aid, set())
+        previous_buttons = self.buttons.setdefault(aid, set())
         buttons = {STOP} if appliance.type in BUTTONS["program_types"] else set()
         if old and old.name != appliance.name:
             for key in (CONNECTED, *previous, *previous_buttons):
@@ -399,7 +399,7 @@ class Account:
                 self.client = None
                 self.cancel_calls()
                 # Stream authorization bypasses OAuth.request.
-                auth.token["expires_at"] = 0
+                auth.expire_rejected_token()
                 await self.monitor(client)
         except (PermissionError, UnauthorizedError):
             state, reason = "setup_error", "Check Home Connect OAuth credentials"
