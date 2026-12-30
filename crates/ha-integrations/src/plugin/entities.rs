@@ -85,6 +85,7 @@ struct PluginEvent {
 pub(crate) struct DiscoveryDefaults {
     pub disabled: bool,
     pub force_update: bool,
+    pub climate_precision: Option<climate::Precision>,
     pub sensor_capabilities: Option<Map<String, Value>>,
 }
 
@@ -383,7 +384,9 @@ impl PluginEntityStore {
                 _ => None,
             });
         let resolved_climate = if params.domain == "climate" {
-            let precision = climate_precision(self.components.hass());
+            let precision = defaults
+                .climate_precision
+                .unwrap_or_else(|| climate_precision(self.components.hass()));
             let (def_min, def_max) = default_climate_temp_bounds(precision);
             let explicit_min_temp = params
                 .min_temp
@@ -453,6 +456,7 @@ impl PluginEntityStore {
                 available: prev_climate_caps.as_ref().is_none_or(|c| c.available),
                 hvac_mode: prev_climate_caps.as_ref().and_then(|c| c.hvac_mode.clone()),
                 precision,
+                fixed_precision: defaults.climate_precision,
                 explicit_min_temp,
                 explicit_max_temp,
                 min_temp,
@@ -1523,7 +1527,9 @@ impl PluginEntityStore {
                         }
                     }
                     let mut caps_changed = false;
-                    let cur_precision = climate_precision(self.components.hass());
+                    let cur_precision = inner
+                        .fixed_precision
+                        .unwrap_or_else(|| climate_precision(self.components.hass()));
                     if inner.precision != cur_precision {
                         inner.precision = cur_precision;
                         let (def_min, def_max) = default_climate_temp_bounds(cur_precision);
@@ -1847,7 +1853,9 @@ impl PluginEntityStore {
                     EntityHandle::Climate(clim) => {
                         let mut inner = clim.state.write();
                         inner.available = false;
-                        let cur_precision = climate_precision(hass);
+                        let cur_precision = inner
+                            .fixed_precision
+                            .unwrap_or_else(|| climate_precision(hass));
                         if inner.precision != cur_precision {
                             inner.precision = cur_precision;
                             let (def_min, def_max) = default_climate_temp_bounds(cur_precision);
@@ -3205,6 +3213,7 @@ struct ClimateInner {
     available: bool,
     hvac_mode: Option<String>,
     precision: climate::Precision,
+    fixed_precision: Option<climate::Precision>,
     explicit_min_temp: Option<Temp>,
     explicit_max_temp: Option<Temp>,
     min_temp: Temp,

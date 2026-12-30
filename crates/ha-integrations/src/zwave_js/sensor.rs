@@ -142,6 +142,7 @@ impl Sensor {
                 Self::List(_) => true,
                 Self::Text(_) => false,
             },
+            climate_precision: None,
             force_update: p.domain == "sensor",
             sensor_capabilities: (p.domain == "sensor").then(|| {
                 let mut caps = Map::new();

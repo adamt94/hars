@@ -1,4 +1,568 @@
 {
+  "thermostats": [
+    {
+      "uid": "42.7-67-1-setpoint-1",
+      "name": "",
+      "features": 1,
+      "hvac_modes": [
+        "heat"
+      ],
+      "presets": [],
+      "fans": null,
+      "values": [
+        {
+          "commandClass": 67,
+          "endpoint": 1,
+          "property": "setpoint",
+          "value": 20,
+          "metadata": {
+            "type": "number",
+            "readable": true,
+            "writeable": true,
+            "min": 5,
+            "max": 32,
+            "unit": "\u00b0C"
+          },
+          "propertyKey": 1
+        },
+        {
+          "commandClass": 49,
+          "endpoint": 1,
+          "property": "Air temperature",
+          "value": 19.5,
+          "metadata": {
+            "type": "number",
+            "readable": true,
+            "writeable": true,
+            "unit": "\u00b0C",
+            "ccSpecific": {
+              "sensorType": 1,
+              "scale": 0
+            }
+          }
+        }
+      ],
+      "reports": [
+        {
+          "raw": 20,
+          "state": "heat",
+          "min_temp": 5,
+          "max_temp": 32,
+          "temperature": 20,
+          "target_temp_low": null,
+          "target_temp_high": null,
+          "hvac_action": null,
+          "current_temperature": 19.5,
+          "current_humidity": null,
+          "fan_mode": null,
+          "preset_mode": null
+        }
+      ],
+      "commands": [
+        [
+          "set_temperature",
+          {
+            "temperature": 21.5
+          },
+          [
+            {
+              "command": "node.set_value",
+              "nodeId": 7,
+              "valueId": {
+                "commandClass": 67,
+                "property": "setpoint",
+                "endpoint": 1,
+                "propertyKey": 1
+              },
+              "value": 21.5
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "uid": "42.7-64-1-mode",
+      "name": "",
+      "features": 411,
+      "hvac_modes": [
+        "off",
+        "heat",
+        "cool",
+        "heat_cool",
+        "fan_only",
+        "dry"
+      ],
+      "presets": [
+        "none",
+        "Eco heat",
+        "Away"
+      ],
+      "fans": [
+        "Auto",
+        "Low"
+      ],
+      "values": [
+        {
+          "commandClass": 67,
+          "endpoint": 1,
+          "property": "setpoint",
+          "value": 20,
+          "metadata": {
+            "type": "number",
+            "readable": true,
+            "writeable": true,
+            "min": 5,
+            "max": 32,
+            "unit": "\u00b0C"
+          },
+          "propertyKey": 1
+        },
+        {
+          "commandClass": 49,
+          "endpoint": 1,
+          "property": "Air temperature",
+          "value": 19.5,
+          "metadata": {
+            "type": "number",
+            "readable": true,
+            "writeable": true,
+            "unit": "\u00b0C",
+            "ccSpecific": {
+              "sensorType": 1,
+              "scale": 0
+            }
+          }
+        },
+        {
+          "commandClass": 64,
+          "endpoint": 1,
+          "property": "mode",
+          "value": 1,
+          "metadata": {
+            "type": "number",
+            "readable": true,
+            "writeable": true,
+            "states": {
+              "0": "Off",
+              "1": "Heat",
+              "2": "Cool",
+              "3": "Auto",
+              "6": "Fan",
+              "8": "Dry",
+              "11": "Eco heat",
+              "13": "Away"
+            }
+          }
+        },
+        {
+          "commandClass": 67,
+          "endpoint": 1,
+          "property": "setpoint",
+          "value": 24,
+          "metadata": {
+            "type": "number",
+            "readable": true,
+            "writeable": true,
+            "min": 8,
+            "max": 35,
+            "unit": "\u00b0C"
+          },
+          "propertyKey": 2
+        },
+        {
+          "commandClass": 67,
+          "endpoint": 1,
+          "property": "setpoint",
+          "value": 24,
+          "metadata": {
+            "type": "number",
+            "readable": true,
+            "writeable": true,
+            "min": 8,
+            "max": 35,
+            "unit": "\u00b0C"
+          },
+          "propertyKey": 8
+        },
+        {
+          "commandClass": 67,
+          "endpoint": 1,
+          "property": "setpoint",
+          "value": 24,
+          "metadata": {
+            "type": "number",
+            "readable": true,
+            "writeable": true,
+            "min": 8,
+            "max": 35,
+            "unit": "\u00b0C"
+          },
+          "propertyKey": 11
+        },
+        {
+          "commandClass": 67,
+          "endpoint": 1,
+          "property": "setpoint",
+          "value": 24,
+          "metadata": {
+            "type": "number",
+            "readable": true,
+            "writeable": true,
+            "min": 8,
+            "max": 35,
+            "unit": "\u00b0C"
+          },
+          "propertyKey": 13
+        },
+        {
+          "commandClass": 67,
+          "endpoint": 1,
+          "property": "setpoint",
+          "value": 24,
+          "metadata": {
+            "type": "number",
+            "readable": true,
+            "writeable": true,
+            "min": 8,
+            "max": 35,
+            "unit": "\u00b0C"
+          },
+          "propertyKey": 14
+        },
+        {
+          "commandClass": 49,
+          "endpoint": 1,
+          "property": "Humidity",
+          "value": 54,
+          "metadata": {
+            "type": "number",
+            "readable": true,
+            "writeable": true,
+            "unit": "%",
+            "ccSpecific": {
+              "sensorType": 5,
+              "scale": 0
+            }
+          }
+        },
+        {
+          "commandClass": 66,
+          "endpoint": 1,
+          "property": "state",
+          "value": 1,
+          "metadata": {
+            "type": "number",
+            "readable": true,
+            "writeable": true
+          }
+        },
+        {
+          "commandClass": 68,
+          "endpoint": 1,
+          "property": "mode",
+          "value": 0,
+          "metadata": {
+            "type": "number",
+            "readable": true,
+            "writeable": true,
+            "states": {
+              "0": "Auto",
+              "1": "Low"
+            }
+          }
+        },
+        {
+          "commandClass": 69,
+          "endpoint": 1,
+          "property": "state",
+          "value": 1,
+          "metadata": {
+            "type": "number",
+            "readable": true,
+            "writeable": true,
+            "states": {
+              "1": "Running"
+            }
+          }
+        }
+      ],
+      "reports": [
+        {
+          "raw": 0,
+          "state": "off",
+          "min_temp": 0.0,
+          "max_temp": 50.0,
+          "temperature": null,
+          "target_temp_low": null,
+          "target_temp_high": null,
+          "hvac_action": "heating",
+          "current_temperature": 19.5,
+          "current_humidity": 54,
+          "fan_mode": "Auto",
+          "preset_mode": "none",
+          "fan_state": "Running"
+        },
+        {
+          "raw": 2,
+          "state": "cool",
+          "min_temp": 8,
+          "max_temp": 35,
+          "temperature": 24,
+          "target_temp_low": null,
+          "target_temp_high": null,
+          "hvac_action": "heating",
+          "current_temperature": 19.5,
+          "current_humidity": 54,
+          "fan_mode": "Auto",
+          "preset_mode": "none",
+          "fan_state": "Running"
+        },
+        {
+          "raw": 3,
+          "state": "heat_cool",
+          "min_temp": 5,
+          "max_temp": 32,
+          "temperature": null,
+          "target_temp_low": 20,
+          "target_temp_high": 24,
+          "hvac_action": "heating",
+          "current_temperature": 19.5,
+          "current_humidity": 54,
+          "fan_mode": "Auto",
+          "preset_mode": "none",
+          "fan_state": "Running"
+        },
+        {
+          "raw": 6,
+          "state": "fan_only",
+          "min_temp": 0.0,
+          "max_temp": 50.0,
+          "temperature": null,
+          "target_temp_low": null,
+          "target_temp_high": null,
+          "hvac_action": "heating",
+          "current_temperature": 19.5,
+          "current_humidity": 54,
+          "fan_mode": "Auto",
+          "preset_mode": "none",
+          "fan_state": "Running"
+        },
+        {
+          "raw": 8,
+          "state": "dry",
+          "min_temp": 8,
+          "max_temp": 35,
+          "temperature": 24,
+          "target_temp_low": null,
+          "target_temp_high": null,
+          "hvac_action": "heating",
+          "current_temperature": 19.5,
+          "current_humidity": 54,
+          "fan_mode": "Auto",
+          "preset_mode": "none",
+          "fan_state": "Running"
+        },
+        {
+          "raw": 11,
+          "state": "heat",
+          "min_temp": 8,
+          "max_temp": 35,
+          "temperature": 24,
+          "target_temp_low": null,
+          "target_temp_high": null,
+          "hvac_action": "heating",
+          "current_temperature": 19.5,
+          "current_humidity": 54,
+          "fan_mode": "Auto",
+          "preset_mode": "Eco heat",
+          "fan_state": "Running"
+        },
+        {
+          "raw": 13,
+          "state": "heat_cool",
+          "min_temp": 8,
+          "max_temp": 35,
+          "temperature": null,
+          "target_temp_low": 24,
+          "target_temp_high": 24,
+          "hvac_action": "heating",
+          "current_temperature": 19.5,
+          "current_humidity": 54,
+          "fan_mode": "Auto",
+          "preset_mode": "Away",
+          "fan_state": "Running"
+        },
+        {
+          "raw": null,
+          "state": "heat",
+          "min_temp": 5,
+          "max_temp": 32,
+          "temperature": null,
+          "target_temp_low": null,
+          "target_temp_high": null,
+          "hvac_action": "heating",
+          "current_temperature": 19.5,
+          "current_humidity": 54,
+          "fan_mode": "Auto",
+          "preset_mode": null,
+          "fan_state": "Running"
+        },
+        {
+          "raw": 1,
+          "state": "heat",
+          "min_temp": 5,
+          "max_temp": 32,
+          "temperature": 20,
+          "target_temp_low": null,
+          "target_temp_high": null,
+          "hvac_action": "heating",
+          "current_temperature": 19.5,
+          "current_humidity": 54,
+          "fan_mode": "Auto",
+          "preset_mode": "none",
+          "fan_state": "Running"
+        }
+      ],
+      "commands": [
+        [
+          "set_temperature",
+          {
+            "temperature": 21.5
+          },
+          [
+            {
+              "command": "node.set_value",
+              "nodeId": 7,
+              "valueId": {
+                "commandClass": 67,
+                "property": "setpoint",
+                "endpoint": 1,
+                "propertyKey": 1
+              },
+              "value": 21.5
+            }
+          ]
+        ],
+        [
+          "set_fan_mode",
+          {
+            "fan_mode": "Low"
+          },
+          [
+            {
+              "command": "node.set_value",
+              "nodeId": 7,
+              "valueId": {
+                "commandClass": 68,
+                "property": "mode",
+                "endpoint": 1
+              },
+              "value": 1
+            }
+          ]
+        ],
+        [
+          "set_preset_mode",
+          {
+            "preset_mode": "Away"
+          },
+          [
+            {
+              "command": "node.set_value",
+              "nodeId": 7,
+              "valueId": {
+                "commandClass": 64,
+                "property": "mode",
+                "endpoint": 1
+              },
+              "value": 13
+            }
+          ]
+        ],
+        [
+          "set_hvac_mode",
+          {
+            "hvac_mode": "cool"
+          },
+          [
+            {
+              "command": "node.set_value",
+              "nodeId": 7,
+              "valueId": {
+                "commandClass": 64,
+                "property": "mode",
+                "endpoint": 1
+              },
+              "value": 2
+            }
+          ]
+        ],
+        [
+          "turn_off",
+          {},
+          [
+            {
+              "command": "node.set_value",
+              "nodeId": 7,
+              "valueId": {
+                "commandClass": 64,
+                "property": "mode",
+                "endpoint": 1
+              },
+              "value": 0
+            }
+          ]
+        ],
+        [
+          "turn_on",
+          {},
+          [
+            {
+              "command": "node.set_value",
+              "nodeId": 7,
+              "valueId": {
+                "commandClass": 64,
+                "property": "mode",
+                "endpoint": 1
+              },
+              "value": 1
+            }
+          ]
+        ],
+        [
+          "set_temperature",
+          {
+            "target_temp_low": 19.0,
+            "target_temp_high": 26.0
+          },
+          [
+            {
+              "command": "node.set_value",
+              "nodeId": 7,
+              "valueId": {
+                "commandClass": 67,
+                "property": "setpoint",
+                "endpoint": 1,
+                "propertyKey": 1
+              },
+              "value": 19.0
+            },
+            {
+              "command": "node.set_value",
+              "nodeId": 7,
+              "valueId": {
+                "commandClass": 67,
+                "property": "setpoint",
+                "endpoint": 1,
+                "propertyKey": 2
+              },
+              "value": 26.0
+            }
+          ]
+        ]
+      ]
+    }
+  ],
   "sensors": [
     {
       "value": {

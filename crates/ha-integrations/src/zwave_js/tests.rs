@@ -49,7 +49,7 @@ async fn slow_node_does_not_block_other_nodes_or_disconnect() {
     let (tx, mut rx) = mpsc::channel::<Call>(16);
     let send = |id| {
         let (reply, done) = oneshot::channel();
-        tx.try_send((call(id), reply)).unwrap();
+        tx.try_send((call(id), reply, None)).unwrap();
         done
     };
     let server = async {
@@ -303,7 +303,7 @@ async fn services_reach_server_and_button_press_survives_reconnect() {
             None,
         );
         let server = async {
-            let (call, reply) = rx.recv().await.unwrap();
+            let (call, reply, _) = rx.recv().await.unwrap();
             let Some(entities::Command::Set { request, .. }) = nodes.command(call) else {
                 panic!()
             };
@@ -431,7 +431,7 @@ async fn lock_reports_and_service_targets_match_ha() {
                 };
                 let send = hass.call_service(domain, service, data, None, false, None);
                 let peer = async {
-                    let (call, reply) = rx.recv().await.unwrap();
+                    let (call, reply, _) = rx.recv().await.unwrap();
                     let Some(entities::Command::Set { request, .. }) = nodes.command(call) else {
                         panic!()
                     };
@@ -806,4 +806,154 @@ async fn sensor_discovery_defaults_and_reports_match_ha() {
             }
         }
     }
+}
+
+#[tokio::test(start_paused = true)]
+async fn thermostat_states_and_sequential_commands_match_ha() {
+    let fixtures: Value = serde_json::from_str(include_str!("vectors/setup.json")).unwrap();
+    for case in fixtures["thermostats"].as_array().unwrap() {
+        let entry = entry();
+        let mut nodes = entities::Nodes::new(42, &entry);
+        nodes
+            .add(json!({"nodeId":7,"ready":true,"name":"Test thermostat","values":case["values"]}))
+            .unwrap();
+        let components = entry.store.components();
+        let rows = components.registry().unwrap().snapshot();
+        let mut climates = rows
+            .entities
+            .iter()
+            .filter(|r| r.entity_id.starts_with("climate."));
+        let row = climates.next().unwrap();
+        assert!(climates.next().is_none());
+        assert_eq!(row.unique_id.as_ref(), Some(&case["uid"]));
+        let id = ha_core::EntityId::parse(&row.entity_id).unwrap();
+        let report = |raw: &Value| {
+            let mut args = case["values"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|v| v["commandClass"] == 64)
+                .unwrap_or(&case["values"][0])
+                .clone();
+            args["newValue"] = raw.clone();
+            json!({"type":"event","event":{"source":"node","nodeId":7,"event":"value updated","args":args}})
+        };
+        for expected in case["reports"].as_array().unwrap() {
+            nodes.event(report(&expected["raw"])).unwrap();
+            let actual = components.hass().states().get(&id).unwrap();
+            assert_eq!(actual.state.as_str(), expected["state"]);
+            assert_eq!(actual.attributes["supported_features"], case["features"]);
+            assert_eq!(actual.attributes["hvac_modes"], case["hvac_modes"]);
+            if case["fans"].is_array() {
+                assert_eq!(actual.attributes["fan_modes"], case["fans"]);
+                assert_eq!(actual.attributes["preset_modes"], case["presets"]);
+            }
+            for (key, val) in expected.as_object().unwrap() {
+                if matches!(key.as_str(), "raw" | "state") {
+                    continue;
+                }
+                let got = actual.attributes.get(key).unwrap_or(&Value::Null);
+                if val.is_number() {
+                    assert_eq!(got.as_f64(), val.as_f64(), "{key}");
+                } else {
+                    assert_eq!(got, val, "{key}");
+                }
+            }
+        }
+        for cmd in case["commands"].as_array().unwrap() {
+            if cmd[0] == "turn_on" {
+                nodes.event(report(&json!(0))).unwrap();
+            }
+            if cmd[1]["target_temp_low"].is_number() {
+                nodes.event(report(&json!(3))).unwrap();
+            }
+            let call = EntityCallParams {
+                unique_id: format!("climate:{}", case["uid"].as_str().unwrap()),
+                domain: "climate".into(),
+                service: cmd[0].as_str().unwrap().into(),
+                data: cmd[1].as_object().unwrap().clone(),
+                entry_id: "test".into(),
+            };
+            let (tx, mut rx) = mpsc::channel::<Call>(4);
+            let expected = cmd[2].as_array().unwrap();
+            let server = async {
+                for request in expected {
+                    let (call, reply, pair) = rx.recv().await.unwrap();
+                    let Some(entities::Command::Set {
+                        request: actual, ..
+                    }) = nodes.command(call)
+                    else {
+                        panic!("{cmd}")
+                    };
+                    assert_eq!(&actual, request);
+                    if let Some(pair) = pair {
+                        assert!(check_range(&pair, &actual));
+                        assert!(!check_range(&pair, &json!({"valueId":{"propertyKey":14}})));
+                    }
+                    assert!(rx.is_empty());
+                    reply.send(true).unwrap();
+                }
+            };
+            let (result, ()) = tokio::join!(dispatch(Some(tx), call.clone()), server);
+            result.unwrap();
+            if expected.len() > 1 {
+                let (tx, mut rx) = mpsc::channel::<Call>(4);
+                let fail = async {
+                    rx.recv().await.unwrap().1.send(false).unwrap();
+                    assert!(rx.recv().await.is_none());
+                };
+                let (result, ()) = tokio::join!(dispatch(Some(tx), call), fail);
+                assert!(result.is_err());
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn thermostat_converts_fahrenheit_and_never_writes_missing_or_read_only_targets() {
+    let entry = entry();
+    let mut nodes = entities::Nodes::new(42, &entry);
+    let mut snapshot = json!({"nodeId":7,"ready":true,"name":"Room","values":[
+        {"commandClass":67,"endpoint":1,"property":"setpoint","propertyKey":1,"metadata":{"type":"number","unit":"°F","writeable":true},"value":68},
+        {"commandClass":67,"endpoint":2,"property":"setpoint","propertyKey":1,"metadata":{"type":"number","unit":"°C","writeable":true},"value":18}
+    ]});
+    nodes.add(snapshot.clone()).unwrap();
+    let cmd = || EntityCallParams {
+        unique_id: "climate:42.7-67-1-setpoint-1".into(),
+        domain: "climate".into(),
+        service: "set_temperature".into(),
+        data: Map::from_iter([("temperature".into(), json!(25.0))]),
+        entry_id: "test".into(),
+    };
+    let components = entry.store.components();
+    let rows = components.registry().unwrap().snapshot();
+    let row = rows
+        .entities
+        .iter()
+        .find(|r| r.unique_id == Some(json!("42.7-67-1-setpoint-1")))
+        .unwrap();
+    let id = ha_core::EntityId::parse(&row.entity_id).unwrap();
+    assert_eq!(
+        components.hass().states().get(&id).unwrap().attributes["temperature"],
+        20.0
+    );
+    let Some(entities::Command::Set { request, .. }) = nodes.command(cmd()) else {
+        panic!()
+    };
+    assert_eq!(request["value"], 77.0);
+    let mut cfg = (*components.hass().config()).clone();
+    cfg.unit_system_v2 = "us_customary".into();
+    components.hass().set_config(cfg);
+    snapshot["values"][0]["metadata"]["min"] = json!(40.5);
+    snapshot["values"][0]["value"] = json!(68.5);
+    nodes.add(snapshot.clone()).unwrap();
+    let state = components.hass().states().get(&id).unwrap();
+    assert_eq!(state.attributes["temperature"], 68.5);
+    assert_eq!(state.attributes["min_temp"], 40.5);
+    assert_eq!(request["valueId"]["endpoint"], 1);
+    nodes.event(json!({"type":"event","event":{"source":"node","event":"value removed","nodeId":7,"args":snapshot["values"][0]}})).unwrap();
+    assert!(nodes.command(cmd()).is_none());
+    snapshot["values"][0]["metadata"]["writeable"] = json!(false);
+    nodes.add(snapshot).unwrap();
+    assert!(nodes.command(cmd()).is_none());
 }
