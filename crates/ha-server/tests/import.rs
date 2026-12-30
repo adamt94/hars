@@ -4404,3 +4404,52 @@ fn zwave_js_import_retains_the_manual_entry_and_network_id() {
     assert_eq!(entry["data"], vector["data"]);
     assert_eq!(entry["unique_id"], "42");
 }
+
+#[test]
+fn wled_import_preserves_controller_identity_and_main_light_option() {
+    let src = temp("wled");
+    let dest = temp("wled-dest");
+    release("2026.6.1", &src, &[]);
+    edit_store(&src, "core.config_entries", |s| {
+        s["data"]["entries"].as_array_mut().unwrap().push(json!({
+            "created_at":"2026-06-01T00:00:00.000000+00:00","data":{"host":"ribbon.local"},
+            "disabled_by":null,"discovery_keys":{},"domain":"wled",
+            "entry_id":"01J00000000000000000000043","minor_version":2,
+            "modified_at":"2026-06-01T00:00:00.000000+00:00","options":{"keep_master_light":true},
+            "pref_disable_new_entities":false,"pref_disable_polling":false,
+            "source":"user","subentries":[],"title":"Ribbon","unique_id":"020000000001","version":1
+        }));
+    });
+    let out = hars(&dest, &["import", src.to_str().unwrap()]);
+    assert!(out.status.success(), "{out:?}");
+    let report = read_json(&dest.join("import-report.json"));
+    assert!(
+        report["config_entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e["domain"] == "wled" && e["supported"] == true)
+    );
+    let store = read_json(&dest.join(".storage/core.config_entries"));
+    let entry = store["data"]["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["domain"] == "wled")
+        .unwrap();
+    assert_eq!(entry["unique_id"], "020000000001");
+    assert_eq!(entry["data"]["host"], "ribbon.local");
+    assert_eq!(entry["options"]["keep_master_light"], true);
+    edit_store(&src, "core.config_entries", |s| {
+        let entry = s["data"]["entries"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|e| e["domain"] == "wled")
+            .unwrap();
+        entry["minor_version"] = json!(3);
+    });
+    let out = hars(&temp("wled-newer"), &["import", src.to_str().unwrap()]);
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("1.3"));
+}

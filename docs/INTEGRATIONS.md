@@ -444,6 +444,24 @@ Not yet in hars:
   An entry that Home Assistant made from YAML is served as it was when you
   imported it, and can't be changed in hars.
 
+### WLED
+
+In **Settings > Devices & services > Add integration > WLED**, enter the
+controller hostname or IP address. Firmware 0.14.0 or newer is required.
+Imported entries use the saved host and MAC address. Reconfigure the entry
+if the address changes. Setup checks that the controller MAC still matches.
+
+Each segment has a light, effect and palette controls, speed and intensity,
+reverse and freeze. With multiple segments a Main light controls the whole
+strip. In the integration options you can keep Main with one segment too.
+The controller also provides preset, playlist and live override selectors,
+nightlight and sync switches, restart and diagnostics. Current readings
+require a configured power limit.
+
+Commands use local HTTP. Updates arrive over WebSocket when available.
+Without WebSocket the integration refreshes every ten seconds. Automatic
+discovery and firmware installation are pending.
+
 ### LIFX
 
 hars talks to each bulb on your network over UDP and asks for its state

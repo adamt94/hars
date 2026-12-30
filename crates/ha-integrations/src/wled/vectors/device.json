@@ -1,0 +1,1522 @@
+{
+  "modes": {
+    "0": [
+      "onoff"
+    ],
+    "1": [
+      "rgb"
+    ],
+    "2": [
+      "brightness"
+    ],
+    "3": [
+      "rgbw"
+    ],
+    "4": [
+      "color_temp"
+    ],
+    "5": [
+      "rgb"
+    ],
+    "6": [
+      "color_temp"
+    ],
+    "7": [
+      "color_temp",
+      "rgbw"
+    ],
+    "8": [
+      "brightness"
+    ],
+    "9": [
+      "rgbw"
+    ],
+    "10": [
+      "brightness"
+    ],
+    "11": [
+      "rgbw",
+      "white"
+    ],
+    "12": [
+      "color_temp",
+      "white"
+    ],
+    "13": [
+      "rgbw",
+      "color_temp"
+    ],
+    "14": [
+      "color_temp",
+      "white"
+    ],
+    "15": [
+      "rgbw",
+      "color_temp"
+    ]
+  },
+  "cases": [
+    {
+      "raw": {
+        "info": {
+          "name": "Ribbon",
+          "ver": "0.15.1",
+          "mac": "020000000001",
+          "fs": {
+            "pmt": 15
+          },
+          "uptime": 29,
+          "ws": 0,
+          "leds": {
+            "count": 60,
+            "maxpwr": 400,
+            "pwr": 162,
+            "seglc": [
+              1
+            ]
+          },
+          "ip": "192.0.2.12",
+          "udpport": 21324
+        },
+        "state": {
+          "on": true,
+          "bri": 157,
+          "nl": {
+            "on": false,
+            "dur": 20,
+            "tbri": 32
+          },
+          "udpn": {
+            "send": false,
+            "recv": true
+          },
+          "lor": 0,
+          "ps": 2,
+          "pl": -1,
+          "seg": [
+            {
+              "on": true,
+              "bri": 118,
+              "col": [
+                [
+                  34,
+                  62,
+                  146,
+                  87
+                ]
+              ],
+              "cct": 93,
+              "fx": 2,
+              "pal": 1,
+              "sx": 115,
+              "ix": 61,
+              "rev": true,
+              "frz": false
+            }
+          ]
+        },
+        "effects": [
+          "Solid",
+          "RSVD",
+          "Rainbow"
+        ],
+        "palettes": [
+          "Default",
+          "Cloud"
+        ],
+        "presets": {
+          "0": {},
+          "2": {
+            "n": "Morning"
+          },
+          "5": {
+            "n": "Evening"
+          },
+          "7": {
+            "n": "Loop",
+            "playlist": {
+              "ps": [
+                2,
+                5
+              ],
+              "dur": [
+                8,
+                8
+              ],
+              "transition": [
+                1,
+                1
+              ]
+            }
+          }
+        }
+      },
+      "keep": false,
+      "lights": [
+        [
+          "020000000001_0",
+          "on",
+          {
+            "effect": "Rainbow",
+            "color_mode": "rgb",
+            "brightness": 72,
+            "hs_color": [
+              225.0,
+              76.712
+            ],
+            "rgb_color": [
+              34,
+              62,
+              146
+            ],
+            "xy_color": [
+              0.161,
+              0.125
+            ]
+          },
+          36,
+          [
+            "Solid",
+            "Rainbow"
+          ]
+        ]
+      ],
+      "actions": [
+        [
+          "020000000001_0",
+          "turn_on",
+          {
+            "brightness": 164,
+            "transition": 1.25,
+            "rgb_color": [
+              12,
+              34,
+              56
+            ],
+            "effect": "Rainbow"
+          },
+          [
+            [
+              "/json/state",
+              {
+                "seg": [
+                  {
+                    "bri": 255,
+                    "fx": 2,
+                    "on": true,
+                    "col": [
+                      [
+                        12,
+                        34,
+                        56
+                      ]
+                    ],
+                    "id": 0
+                  }
+                ]
+              }
+            ],
+            [
+              "/json/state",
+              {
+                "bri": 164,
+                "on": true,
+                "tt": 12
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_0",
+          "turn_off",
+          {
+            "transition": 0.5
+          },
+          [
+            [
+              "/json/state",
+              {
+                "on": false,
+                "tt": 5
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_nightlight",
+          "turn_on",
+          {},
+          [
+            [
+              "/json/state",
+              {
+                "nl": {
+                  "on": true
+                }
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_sync_send",
+          "turn_on",
+          {},
+          [
+            [
+              "/json/state",
+              {
+                "udpn": {
+                  "send": true
+                }
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_sync_receive",
+          "turn_on",
+          {},
+          [
+            [
+              "/json/state",
+              {
+                "udpn": {
+                  "recv": true
+                }
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_reverse_0",
+          "turn_off",
+          {},
+          [
+            [
+              "/json/state",
+              {
+                "seg": [
+                  {
+                    "rev": false,
+                    "id": 0
+                  }
+                ]
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_freeze_0",
+          "turn_off",
+          {},
+          [
+            [
+              "/json/state",
+              {
+                "seg": [
+                  {
+                    "frz": false,
+                    "id": 0
+                  }
+                ]
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_speed_0",
+          "set_native_value",
+          {
+            "value": 113
+          },
+          [
+            [
+              "/json/state",
+              {
+                "seg": [
+                  {
+                    "sx": 113,
+                    "id": 0
+                  }
+                ]
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_intensity_0",
+          "set_native_value",
+          {
+            "value": 113
+          },
+          [
+            [
+              "/json/state",
+              {
+                "seg": [
+                  {
+                    "ix": 113,
+                    "id": 0
+                  }
+                ]
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_palette_0",
+          "select_option",
+          {
+            "option": "Cloud"
+          },
+          [
+            [
+              "/json/state",
+              {
+                "seg": [
+                  {
+                    "pal": 1,
+                    "id": 0
+                  }
+                ]
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_preset",
+          "select_option",
+          {
+            "option": "Evening"
+          },
+          [
+            [
+              "/json/state",
+              {
+                "ps": 5
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_playlist",
+          "select_option",
+          {
+            "option": "Loop"
+          },
+          [
+            [
+              "/json/state",
+              {
+                "ps": 7
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_live_override",
+          "select_option",
+          {
+            "option": "2"
+          },
+          [
+            [
+              "/json/state",
+              {
+                "lor": 2
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_restart",
+          "press",
+          {},
+          [
+            [
+              "/reset",
+              null
+            ]
+          ]
+        ]
+      ],
+      "sensors": {
+        "020000000001_estimated_current": 162,
+        "020000000001_info_leds_count": 60,
+        "020000000001_info_leds_max_power": 400,
+        "020000000001_ip": "192.0.2.12"
+      }
+    },
+    {
+      "raw": {
+        "info": {
+          "name": "Ribbon",
+          "ver": "0.15.1",
+          "mac": "020000000001",
+          "fs": {
+            "pmt": 15
+          },
+          "uptime": 29,
+          "ws": 0,
+          "leds": {
+            "count": 60,
+            "maxpwr": 400,
+            "pwr": 162,
+            "seglc": [
+              1
+            ]
+          },
+          "ip": "192.0.2.12",
+          "udpport": 21324
+        },
+        "state": {
+          "on": true,
+          "bri": 157,
+          "nl": {
+            "on": false,
+            "dur": 20,
+            "tbri": 32
+          },
+          "udpn": {
+            "send": false,
+            "recv": true
+          },
+          "lor": 0,
+          "ps": 2,
+          "pl": -1,
+          "seg": [
+            {
+              "on": true,
+              "bri": 118,
+              "col": [
+                [
+                  34,
+                  62,
+                  146,
+                  87
+                ]
+              ],
+              "cct": 93,
+              "fx": 2,
+              "pal": 1,
+              "sx": 115,
+              "ix": 61,
+              "rev": true,
+              "frz": false
+            }
+          ]
+        },
+        "effects": [
+          "Solid",
+          "RSVD",
+          "Rainbow"
+        ],
+        "palettes": [
+          "Default",
+          "Cloud"
+        ],
+        "presets": {
+          "0": {},
+          "2": {
+            "n": "Morning"
+          },
+          "5": {
+            "n": "Evening"
+          },
+          "7": {
+            "n": "Loop",
+            "playlist": {
+              "ps": [
+                2,
+                5
+              ],
+              "dur": [
+                8,
+                8
+              ],
+              "transition": [
+                1,
+                1
+              ]
+            }
+          }
+        }
+      },
+      "keep": true,
+      "lights": [
+        [
+          "020000000001",
+          "on",
+          {
+            "color_mode": "brightness",
+            "brightness": 157
+          },
+          32,
+          null
+        ],
+        [
+          "020000000001_0",
+          "on",
+          {
+            "effect": "Rainbow",
+            "color_mode": "rgb",
+            "brightness": 118,
+            "hs_color": [
+              225.0,
+              76.712
+            ],
+            "rgb_color": [
+              34,
+              62,
+              146
+            ],
+            "xy_color": [
+              0.161,
+              0.125
+            ]
+          },
+          36,
+          [
+            "Solid",
+            "Rainbow"
+          ]
+        ]
+      ],
+      "actions": [
+        [
+          "020000000001",
+          "turn_on",
+          {
+            "brightness": 164,
+            "transition": 1.25
+          },
+          [
+            [
+              "/json/state",
+              {
+                "bri": 164,
+                "on": true,
+                "tt": 12
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001",
+          "turn_off",
+          {
+            "transition": 0.5
+          },
+          [
+            [
+              "/json/state",
+              {
+                "on": false,
+                "tt": 5
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_0",
+          "turn_on",
+          {
+            "brightness": 164,
+            "transition": 1.25,
+            "rgb_color": [
+              12,
+              34,
+              56
+            ],
+            "effect": "Rainbow"
+          },
+          [
+            [
+              "/json/state",
+              {
+                "seg": [
+                  {
+                    "bri": 164,
+                    "fx": 2,
+                    "on": true,
+                    "col": [
+                      [
+                        12,
+                        34,
+                        56
+                      ]
+                    ],
+                    "id": 0
+                  }
+                ],
+                "tt": 12
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_0",
+          "turn_off",
+          {
+            "transition": 0.5
+          },
+          [
+            [
+              "/json/state",
+              {
+                "seg": [
+                  {
+                    "on": false,
+                    "id": 0
+                  }
+                ],
+                "tt": 5
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_nightlight",
+          "turn_on",
+          {},
+          [
+            [
+              "/json/state",
+              {
+                "nl": {
+                  "on": true
+                }
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_sync_send",
+          "turn_on",
+          {},
+          [
+            [
+              "/json/state",
+              {
+                "udpn": {
+                  "send": true
+                }
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_sync_receive",
+          "turn_on",
+          {},
+          [
+            [
+              "/json/state",
+              {
+                "udpn": {
+                  "recv": true
+                }
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_reverse_0",
+          "turn_off",
+          {},
+          [
+            [
+              "/json/state",
+              {
+                "seg": [
+                  {
+                    "rev": false,
+                    "id": 0
+                  }
+                ]
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_freeze_0",
+          "turn_off",
+          {},
+          [
+            [
+              "/json/state",
+              {
+                "seg": [
+                  {
+                    "frz": false,
+                    "id": 0
+                  }
+                ]
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_speed_0",
+          "set_native_value",
+          {
+            "value": 113
+          },
+          [
+            [
+              "/json/state",
+              {
+                "seg": [
+                  {
+                    "sx": 113,
+                    "id": 0
+                  }
+                ]
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_intensity_0",
+          "set_native_value",
+          {
+            "value": 113
+          },
+          [
+            [
+              "/json/state",
+              {
+                "seg": [
+                  {
+                    "ix": 113,
+                    "id": 0
+                  }
+                ]
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_palette_0",
+          "select_option",
+          {
+            "option": "Cloud"
+          },
+          [
+            [
+              "/json/state",
+              {
+                "seg": [
+                  {
+                    "pal": 1,
+                    "id": 0
+                  }
+                ]
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_preset",
+          "select_option",
+          {
+            "option": "Evening"
+          },
+          [
+            [
+              "/json/state",
+              {
+                "ps": 5
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_playlist",
+          "select_option",
+          {
+            "option": "Loop"
+          },
+          [
+            [
+              "/json/state",
+              {
+                "ps": 7
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_live_override",
+          "select_option",
+          {
+            "option": "2"
+          },
+          [
+            [
+              "/json/state",
+              {
+                "lor": 2
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_restart",
+          "press",
+          {},
+          [
+            [
+              "/reset",
+              null
+            ]
+          ]
+        ]
+      ],
+      "sensors": {
+        "020000000001_estimated_current": 162,
+        "020000000001_info_leds_count": 60,
+        "020000000001_info_leds_max_power": 400,
+        "020000000001_ip": "192.0.2.12"
+      }
+    },
+    {
+      "raw": {
+        "info": {
+          "name": "Ribbon",
+          "ver": "0.15.1",
+          "mac": "020000000001",
+          "fs": {
+            "pmt": 15
+          },
+          "uptime": 29,
+          "ws": 0,
+          "leds": {
+            "count": 60,
+            "maxpwr": 400,
+            "pwr": 162,
+            "seglc": [
+              1,
+              3,
+              6
+            ]
+          },
+          "ip": "192.0.2.12",
+          "udpport": 21324
+        },
+        "state": {
+          "on": true,
+          "bri": 157,
+          "nl": {
+            "on": false,
+            "dur": 20,
+            "tbri": 32
+          },
+          "udpn": {
+            "send": false,
+            "recv": true
+          },
+          "lor": 0,
+          "ps": 2,
+          "pl": -1,
+          "seg": [
+            {
+              "on": true,
+              "bri": 118,
+              "col": [
+                [
+                  34,
+                  62,
+                  146,
+                  87
+                ]
+              ],
+              "cct": 93,
+              "fx": 2,
+              "pal": 1,
+              "sx": 115,
+              "ix": 61,
+              "rev": true,
+              "frz": false
+            },
+            {
+              "on": true,
+              "bri": 118,
+              "col": [
+                [
+                  34,
+                  62,
+                  146,
+                  87
+                ]
+              ],
+              "cct": 93,
+              "fx": 2,
+              "pal": 1,
+              "sx": 115,
+              "ix": 61,
+              "rev": true,
+              "frz": false
+            },
+            {
+              "on": true,
+              "bri": 118,
+              "col": [
+                [
+                  34,
+                  62,
+                  146,
+                  87
+                ]
+              ],
+              "cct": 93,
+              "fx": 2,
+              "pal": 1,
+              "sx": 115,
+              "ix": 61,
+              "rev": true,
+              "frz": false
+            }
+          ]
+        },
+        "effects": [
+          "Solid",
+          "RSVD",
+          "Rainbow"
+        ],
+        "palettes": [
+          "Default",
+          "Cloud"
+        ],
+        "presets": {
+          "0": {},
+          "2": {
+            "n": "Morning"
+          },
+          "5": {
+            "n": "Evening"
+          },
+          "7": {
+            "n": "Loop",
+            "playlist": {
+              "ps": [
+                2,
+                5
+              ],
+              "dur": [
+                8,
+                8
+              ],
+              "transition": [
+                1,
+                1
+              ]
+            }
+          }
+        }
+      },
+      "keep": false,
+      "lights": [
+        [
+          "020000000001",
+          "on",
+          {
+            "color_mode": "brightness",
+            "brightness": 157
+          },
+          32,
+          null
+        ],
+        [
+          "020000000001_0",
+          "on",
+          {
+            "effect": "Rainbow",
+            "color_mode": "rgb",
+            "brightness": 118,
+            "hs_color": [
+              225.0,
+              76.712
+            ],
+            "rgb_color": [
+              34,
+              62,
+              146
+            ],
+            "xy_color": [
+              0.161,
+              0.125
+            ]
+          },
+          36,
+          [
+            "Solid",
+            "Rainbow"
+          ]
+        ],
+        [
+          "020000000001_1",
+          "on",
+          {
+            "effect": "Rainbow",
+            "color_mode": "rgbw",
+            "brightness": 118,
+            "hs_color": [
+              225.429,
+              47.945
+            ],
+            "rgb_color": [
+              76,
+              93,
+              146
+            ],
+            "xy_color": [
+              0.219,
+              0.21
+            ],
+            "rgbw_color": [
+              34,
+              62,
+              146,
+              87
+            ]
+          },
+          36,
+          [
+            "Solid",
+            "Rainbow"
+          ]
+        ],
+        [
+          "020000000001_2",
+          "on",
+          {
+            "effect": "Rainbow",
+            "color_mode": "color_temp",
+            "brightness": 118,
+            "color_temp_kelvin": 3653,
+            "hs_color": [
+              27.034,
+              41.547
+            ],
+            "rgb_color": [
+              255,
+              197,
+              149
+            ],
+            "xy_color": [
+              0.442,
+              0.371
+            ]
+          },
+          36,
+          [
+            "Solid",
+            "Rainbow"
+          ]
+        ]
+      ],
+      "actions": [
+        [
+          "020000000001",
+          "turn_on",
+          {
+            "brightness": 164,
+            "transition": 1.25
+          },
+          [
+            [
+              "/json/state",
+              {
+                "bri": 164,
+                "on": true,
+                "tt": 12
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001",
+          "turn_off",
+          {
+            "transition": 0.5
+          },
+          [
+            [
+              "/json/state",
+              {
+                "on": false,
+                "tt": 5
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_0",
+          "turn_on",
+          {
+            "brightness": 164,
+            "transition": 1.25,
+            "rgb_color": [
+              12,
+              34,
+              56
+            ],
+            "effect": "Rainbow"
+          },
+          [
+            [
+              "/json/state",
+              {
+                "seg": [
+                  {
+                    "bri": 164,
+                    "fx": 2,
+                    "on": true,
+                    "col": [
+                      [
+                        12,
+                        34,
+                        56
+                      ]
+                    ],
+                    "id": 0
+                  }
+                ],
+                "tt": 12
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_0",
+          "turn_off",
+          {
+            "transition": 0.5
+          },
+          [
+            [
+              "/json/state",
+              {
+                "seg": [
+                  {
+                    "on": false,
+                    "id": 0
+                  }
+                ],
+                "tt": 5
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_1",
+          "turn_on",
+          {
+            "brightness": 164,
+            "transition": 1.25,
+            "rgbw_color": [
+              5,
+              6,
+              7,
+              8
+            ]
+          },
+          [
+            [
+              "/json/state",
+              {
+                "seg": [
+                  {
+                    "bri": 164,
+                    "on": true,
+                    "col": [
+                      [
+                        5,
+                        6,
+                        7,
+                        8
+                      ]
+                    ],
+                    "id": 1
+                  }
+                ],
+                "tt": 12
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_1",
+          "turn_off",
+          {
+            "transition": 0.5
+          },
+          [
+            [
+              "/json/state",
+              {
+                "seg": [
+                  {
+                    "on": false,
+                    "id": 1
+                  }
+                ],
+                "tt": 5
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_2",
+          "turn_on",
+          {
+            "brightness": 164,
+            "transition": 1.25,
+            "color_temp_kelvin": 4160
+          },
+          [
+            [
+              "/json/state",
+              {
+                "seg": [
+                  {
+                    "bri": 164,
+                    "on": true,
+                    "cct": 121,
+                    "id": 2
+                  }
+                ],
+                "tt": 12
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_2",
+          "turn_off",
+          {
+            "transition": 0.5
+          },
+          [
+            [
+              "/json/state",
+              {
+                "seg": [
+                  {
+                    "on": false,
+                    "id": 2
+                  }
+                ],
+                "tt": 5
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_nightlight",
+          "turn_on",
+          {},
+          [
+            [
+              "/json/state",
+              {
+                "nl": {
+                  "on": true
+                }
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_sync_send",
+          "turn_on",
+          {},
+          [
+            [
+              "/json/state",
+              {
+                "udpn": {
+                  "send": true
+                }
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_sync_receive",
+          "turn_on",
+          {},
+          [
+            [
+              "/json/state",
+              {
+                "udpn": {
+                  "recv": true
+                }
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_reverse_2",
+          "turn_off",
+          {},
+          [
+            [
+              "/json/state",
+              {
+                "seg": [
+                  {
+                    "rev": false,
+                    "id": 2
+                  }
+                ]
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_freeze_2",
+          "turn_off",
+          {},
+          [
+            [
+              "/json/state",
+              {
+                "seg": [
+                  {
+                    "frz": false,
+                    "id": 2
+                  }
+                ]
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_speed_2",
+          "set_native_value",
+          {
+            "value": 113
+          },
+          [
+            [
+              "/json/state",
+              {
+                "seg": [
+                  {
+                    "sx": 113,
+                    "id": 2
+                  }
+                ]
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_intensity_2",
+          "set_native_value",
+          {
+            "value": 113
+          },
+          [
+            [
+              "/json/state",
+              {
+                "seg": [
+                  {
+                    "ix": 113,
+                    "id": 2
+                  }
+                ]
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_palette_2",
+          "select_option",
+          {
+            "option": "Cloud"
+          },
+          [
+            [
+              "/json/state",
+              {
+                "seg": [
+                  {
+                    "pal": 1,
+                    "id": 2
+                  }
+                ]
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_preset",
+          "select_option",
+          {
+            "option": "Evening"
+          },
+          [
+            [
+              "/json/state",
+              {
+                "ps": 5
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_playlist",
+          "select_option",
+          {
+            "option": "Loop"
+          },
+          [
+            [
+              "/json/state",
+              {
+                "ps": 7
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_live_override",
+          "select_option",
+          {
+            "option": "2"
+          },
+          [
+            [
+              "/json/state",
+              {
+                "lor": 2
+              }
+            ]
+          ]
+        ],
+        [
+          "020000000001_restart",
+          "press",
+          {},
+          [
+            [
+              "/reset",
+              null
+            ]
+          ]
+        ]
+      ],
+      "sensors": {
+        "020000000001_estimated_current": 162,
+        "020000000001_info_leds_count": 60,
+        "020000000001_info_leds_max_power": 400,
+        "020000000001_ip": "192.0.2.12"
+      }
+    }
+  ]
+}
