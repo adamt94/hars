@@ -960,7 +960,7 @@ async fn thermostat_converts_fahrenheit_and_never_writes_missing_or_read_only_ta
 
 #[tokio::test(start_paused = true)]
 async fn concurrent_ranges_do_not_mix_or_block_other_thermostats() {
-    let queues = ThermostatQueues::default();
+    let queues = EntityQueues::default();
     let (tx, mut rx) = mpsc::channel::<Call>(8);
     let range = |id: u16, low: u8, high: u8| {
         queues.submit(
@@ -1215,4 +1215,90 @@ async fn opening_state_replacement_is_endpoint_local() {
     assert_eq!(state().state, "on");
     nodes.event(json!({"type":"event","event":{"source":"node","nodeId":7,"event":"value removed","args":values[0]}})).unwrap();
     assert_eq!(state().state, "unavailable");
+}
+
+#[tokio::test]
+async fn color_switch_matches_ha() {
+    let cases: Value = serde_json::from_str(include_str!("vectors/colors.json")).unwrap();
+    for case in cases.as_array().unwrap() {
+        let entry = entry();
+        let mut nodes = entities::Nodes::new(42, &entry);
+        nodes
+            .add(json!({"nodeId":7,"name":"Test color","ready":true,"values":case["values"]}))
+            .unwrap();
+        let id = ha_core::EntityId::parse("light.test_color").unwrap();
+        let state = || entry.store.components().hass().states().get(&id).unwrap();
+        for report in case["reports"].as_array().unwrap() {
+            nodes.event(json!({"type":"event","event":{"source":"node","nodeId":7,"event":"value updated","args":{"commandClass":51,"endpoint":1,"property":"currentColor","newValue":report[0]}}})).unwrap();
+            let s = state();
+            assert_eq!(s.state.as_str(), report[1].as_str().unwrap());
+            let attrs = &s.attributes;
+            assert_eq!(attrs["supported_color_modes"], case["modes"]);
+            assert_eq!(attrs["supported_features"], case["features"]);
+            assert_eq!(attrs["brightness"], report[2]);
+            assert_eq!(attrs["color_mode"], report[3]);
+            let field = match report[3].as_str().unwrap() {
+                "hs" => "hs_color",
+                "rgbw" => "rgbw_color",
+                "color_temp" => "color_temp_kelvin",
+                _ => continue,
+            };
+            assert_eq!(attrs[field], report[4]);
+        }
+        for action in case["commands"].as_array().unwrap() {
+            let call = EntityCallParams {
+                unique_id: format!("light:{}", case["uid"].as_str().unwrap()),
+                domain: "light".into(),
+                service: action[0].as_str().unwrap().into(),
+                data: action[1].as_object().unwrap().clone(),
+                ..call(7)
+            };
+            let (tx, mut rx) = tokio::sync::mpsc::channel::<Call>(1);
+            let send = tokio::spawn(dispatch(Some(tx), call));
+            let mut writes = vec![];
+            while let Some((part, reply, _)) = rx.recv().await {
+                if let entities::Command::Set { request, .. } = nodes.command(part).unwrap() {
+                    writes.push(request);
+                }
+                reply.send(true).unwrap();
+            }
+            send.await.unwrap().unwrap();
+            assert_eq!(json!(writes), action[2]);
+        }
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn failed_color_write_stops_power_and_releases_light_queue() {
+    let queues = EntityQueues::default();
+    let (tx, mut rx) = mpsc::channel::<Call>(8);
+    let light = |service: &str| {
+        queues.submit(
+            Some(tx.clone()),
+            EntityCallParams {
+                domain: "light".into(),
+                unique_id: "light:42.7-38-1-currentValue".into(),
+                service: service.into(),
+                data: Map::new(),
+                ..call(7)
+            },
+        )
+    };
+    let mut first = Box::pin(light("turn_on"));
+    let mut second = Box::pin(light("turn_off"));
+    let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+    assert!(first.as_mut().poll(&mut cx).is_pending());
+    assert!(second.as_mut().poll(&mut cx).is_pending());
+    let (part, reply, _) = rx.try_recv().unwrap();
+    assert_eq!(part.service, "colors_on");
+    assert!(rx.try_recv().is_err());
+    reply.send(false).unwrap();
+    assert!(first.await.is_err());
+    for service in ["colors_off", "turn_off"] {
+        assert!(second.as_mut().poll(&mut cx).is_pending());
+        let (part, reply, _) = rx.try_recv().unwrap();
+        assert_eq!(part.service, service);
+        reply.send(true).unwrap();
+    }
+    second.await.unwrap();
 }

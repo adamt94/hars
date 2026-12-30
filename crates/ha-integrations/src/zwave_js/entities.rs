@@ -1,4 +1,5 @@
 //! HA components/zwave_js/{discovery,entity,helpers,switch,button,number,select,lock,fan,light}.py.
+use super::color::{self, Color};
 use super::cover::{self, Motor};
 use super::{EntityCallParams, Entry, OFFLINE, Result};
 use crate::plugin::protocol::{DeviceUpsertParams, EntityUpsertParams};
@@ -24,6 +25,7 @@ enum Kind {
 }
 
 struct Level {
+    color: Option<Box<Color>>,
     fan: bool,
     transition: bool,
     reported: Option<u8>,
@@ -334,6 +336,14 @@ impl<'a> Nodes<'a> {
                             motor.publish(self.entry, &c.uid)?;
                         }
                     }
+                    if let Kind::Level(level) = &mut c.kind
+                        && let Some(color) = &mut level.color
+                        && color.report(args, value)
+                        && !primary
+                        && c.present
+                    {
+                        publish_level(self.entry, c, false)?;
+                    }
                     if primary {
                         c.present = present;
                         if let Kind::Motor(motor) = &mut c.kind {
@@ -394,6 +404,17 @@ impl<'a> Nodes<'a> {
                 })
                 .map(|c| (node, c))
         })?;
+        if let Kind::Level(level) = &mut s.kind {
+            if matches!(call.service.as_str(), "colors_on" | "colors_off") {
+                return match &mut level.color {
+                    Some(color) => color.prepare(&call, node, !s.sleeping),
+                    None => Some(Command::Noop),
+                };
+            }
+            if s.primary["commandClass"] == 51 {
+                return Some(Command::Noop);
+            }
+        }
         if let Kind::Thermostat(t) = &mut s.kind {
             let us = self.entry.store.components().hass().config().unit_system_v2 == "us_customary";
             return t.prepare(&call, node, !s.sleeping, us);
@@ -410,6 +431,9 @@ impl<'a> Nodes<'a> {
         let value = match (&s.kind, call.service.as_str()) {
             (Kind::Barrier, "open_cover") => json!(255),
             (Kind::Barrier, "close_cover") => json!(0),
+            (Kind::Level(level), _) if s.primary["commandClass"] == 37 => {
+                json!(level.set(&call)? > 0)
+            }
             (Kind::Level(level), _) => json!(level.set(&call)?),
             (Kind::DoorLock, "lock") => json!(255),
             (Kind::DoorLock, "unlock") => json!(0),
@@ -446,12 +470,7 @@ impl<'a> Nodes<'a> {
         if let Kind::Level(level) = &mut s.kind {
             level.restore = (value == 255).then_some(seq);
             if level.transition {
-                let duration = call
-                    .data
-                    .get("transition")
-                    .and_then(Value::as_f64)
-                    .map_or_else(|| "default".into(), |t| format!("{}s", t as u64));
-                request["options"] = json!({"transitionDuration":duration});
+                request["options"] = color::duration(&call);
             }
         }
         Some(Command::Set {
@@ -538,12 +557,7 @@ fn multilevel(
         params.unit_of_measurement = meta["unit"].as_str().map(str::to_owned);
         return Some(("number", Kind::Valve));
     }
-    let transition = !fan
-        && target.is_some_and(|x| {
-            x["metadata"]["valueChangeOptions"]
-                .as_array()
-                .is_some_and(|options| options.iter().any(|s| s == "transitionDuration"))
-        });
+    let transition = !fan && target.is_some_and(color::transition);
     let domain = if fan {
         params.supported_features = feature::SET_SPEED | feature::TURN_ON | feature::TURN_OFF;
         "fan"
@@ -557,6 +571,11 @@ fn multilevel(
     Some((
         domain,
         Kind::Level(Level {
+            color: if fan {
+                None
+            } else {
+                Color::discover(values, v, params)
+            },
             fan,
             transition,
             reported: reported(&v["value"]),
@@ -634,6 +653,37 @@ fn discover(node: &Value, values: &[Value], v: &Value) -> Option<(Kind, EntityUp
             }
         }
         (37, Some("currentValue"), _) if binary_switch(values, ep) => ("switch", Kind::Switch),
+        (37, Some("currentValue"), _) | (51, Some("currentColor"), _)
+            if v["propertyKey"].is_null()
+                && (v["commandClass"] == 37
+                    || !values.iter().any(|x| {
+                        endpoint(x) == Some(ep)
+                            && x["property"] == "currentValue"
+                            && (x["commandClass"] == 37 || x["commandClass"] == 38)
+                    })) =>
+        {
+            let color = Color::discover(values, v, &mut params)?;
+            let transition = v["commandClass"] == 37
+                && values.iter().any(|x| {
+                    endpoint(x) == Some(ep)
+                        && x["commandClass"] == 37
+                        && x["property"] == "targetValue"
+                        && color::transition(x)
+                });
+            if transition {
+                params.supported_features |= crate::light::FEATURE_TRANSITION;
+            }
+            (
+                "light",
+                Kind::Level(Level {
+                    fan: false,
+                    transition,
+                    color: Some(color),
+                    reported: None,
+                    restore: None,
+                }),
+            )
+        }
         (38, Some("currentValue"), Some("number")) => multilevel(node, values, v, ep, &mut params)?,
         (106, Some("currentValue"), _) => (
             "cover",
@@ -719,23 +769,24 @@ fn publish_level(entry: &Entry, c: &Control, optimistic: bool) -> Result<()> {
     let Kind::Level(level) = &c.kind else {
         unreachable!()
     };
-    let state = match (optimistic, level.reported) {
+    let mut attrs = serde_json::Map::new();
+    let brightness = match &level.color {
+        Some(color) => color.publish(&mut attrs, level.reported),
+        None => level.reported.map(|n| (u16::from(n) * 255 + 49) / 99),
+    };
+    let state = match (optimistic, brightness) {
         (true, _) => "on",
         (_, None) => "unknown",
         (_, Some(0)) => "off",
         _ => "on",
     };
-    let mut attrs = serde_json::Map::new();
     if level.fan {
         attrs.insert(
             "percentage".into(),
             json!(level.reported.map(|n| u16::from(n) * 100 / 99)),
         );
     } else {
-        attrs.insert(
-            "brightness".into(),
-            json!(level.reported.map(|n| (u16::from(n) * 255 + 49) / 99)),
-        );
+        attrs.insert("brightness".into(), json!(brightness));
     }
     entry
         .store
