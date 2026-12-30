@@ -222,7 +222,10 @@ async fn expired_fingerprints_free_capacity_and_keep_registry_identity() {
         "unavailable"
     );
     drop(e);
-    assert!(c.hass().states().get(&entity_id).is_none());
+    assert_eq!(
+        c.hass().states().get(&entity_id).unwrap().state.as_str(),
+        "unavailable"
+    );
     let store = PluginEntityStore::builtin(DOMAIN, COMPONENTS, c.clone(), Arc::new(|_| panic!()));
     store.activate_entry("test");
     let e = Entry {
@@ -266,4 +269,24 @@ async fn confirmation_tolerates_an_occupied_address_but_setup_retries() {
     assert!(Lan::bind(ips.clone(), port, false).await.is_err());
     let lan = Lan::bind(ips, port, true).await.unwrap();
     assert_eq!(lan.sockets.len(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn reload_keeps_offline_registry_placeholder_without_rediscovery() {
+    let e = entry();
+    let c = e.store.components();
+    let flags = e.add(ID, "H6004").unwrap();
+    e.publish(ID, flags, State::default());
+    let id = EntityId::parse(&c.registry().unwrap().snapshot().entities[0].entity_id).unwrap();
+    drop(e);
+    let offline = c.hass().states().get(&id).unwrap();
+    assert_eq!(offline.state.as_str(), "unavailable");
+    assert_eq!(offline.attributes["restored"], true);
+    let store = PluginEntityStore::builtin(DOMAIN, COMPONENTS, c.clone(), Arc::new(|_| panic!()));
+    store.activate_entry("test");
+    drop(Entry {
+        id: "test".into(),
+        store,
+    });
+    assert!(Arc::ptr_eq(&offline, &c.hass().states().get(&id).unwrap()));
 }

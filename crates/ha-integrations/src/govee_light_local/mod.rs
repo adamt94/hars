@@ -276,21 +276,20 @@ struct Entry {
 impl Drop for Entry {
     fn drop(&mut self) {
         self.store.deactivate_entry(&self.id);
-        // Evicted lights kept their unavailable state but no live adapter.
-        // Use registry ownership for cleanup instead of a second ID cache.
+        // Reload retains enabled registry rows. Preserve any existing
+        // offline placeholder, including lights this task never discovered.
+        // Permanent removal is handled by the config-entry manager.
         let components = self.store.components();
         if let Some(registry) = components.registry() {
             let hass = components.hass();
             for row in &registry.snapshot().entities {
                 if row.platform == DOMAIN
                     && row.config_entry_id.as_deref() == Some(self.id.as_str())
+                    && row.disabled_by.is_none()
                     && let Ok(id) = ha_core::EntityId::parse(&row.entity_id)
-                    && hass
-                        .states()
-                        .get(&id)
-                        .is_some_and(|state| state.state.as_str() == "unavailable")
+                    && hass.states().get(&id).is_none()
                 {
-                    hass.remove_state(&id);
+                    hass.set_state_if_absent(id, "unavailable", row.unavailable_attributes());
                 }
             }
         }
