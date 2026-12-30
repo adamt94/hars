@@ -269,19 +269,28 @@ impl<'a> Nodes<'a> {
                     .as_u64()
                     .and_then(|n| u16::try_from(n).ok())
                     .ok_or(OFFLINE)?;
+                let present = e["event"] != "value removed";
+                let value = if present {
+                    args.get("newValue").unwrap_or(&args["value"])
+                } else {
+                    &Value::Null
+                };
                 for c in self.controls.get_mut(&id).into_iter().flatten() {
-                    if let Kind::Motor(motor) = &mut c.kind
-                        && c.present
-                        && c.target.as_ref().is_some_and(|t| {
-                            same_property(t, args) && endpoint(t) == endpoint(args)
-                        })
-                    {
-                        motor.report(true, args.get("newValue").unwrap_or(&args["value"]));
-                        motor.publish(self.entry, &c.uid)?;
+                    if endpoint(&c.primary) != endpoint(args) {
+                        continue;
                     }
-                    if same_property(&c.primary, args) && endpoint(&c.primary) == endpoint(args) {
-                        c.present = e["event"] != "value removed";
-                        let value = args.get("newValue").unwrap_or(&args["value"]);
+                    let primary = same_property(&c.primary, args);
+                    if let Kind::Motor(motor) = &mut c.kind {
+                        if motor.tilt_report(args, value) && !primary && c.present {
+                            motor.publish(self.entry, &c.uid)?;
+                        }
+                        if c.present && c.target.as_ref().is_some_and(|t| same_property(t, args)) {
+                            motor.report(true, value);
+                            motor.publish(self.entry, &c.uid)?;
+                        }
+                    }
+                    if primary {
+                        c.present = present;
                         if let Kind::Motor(motor) = &mut c.kind {
                             if c.present {
                                 motor.report(false, value);
@@ -336,13 +345,13 @@ impl<'a> Nodes<'a> {
                 .find(|c| {
                     c.uid == call.unique_id
                         && c.present
-                        && (c.writable
-                            || (matches!(c.kind, Kind::Motor(_)) && call.service == "stop_cover"))
+                        && (c.writable || matches!(c.kind, Kind::Motor(_)))
                 })
                 .map(|c| (node, c))
         })?;
         if let Kind::Motor(motor) = &mut s.kind {
-            let (key, value) = motor.prepare(&call, seq, s.target.as_ref())?;
+            let (key, value) =
+                motor.prepare(&call, seq, s.target.as_ref().filter(|_| s.writable))?;
             return Some(Command::Set {
                 node,
                 wait: !s.sleeping,
@@ -509,6 +518,10 @@ fn discover(node: &Value, values: &[Value], v: &Value) -> Option<(Kind, EntityUp
     ) {
         (37, Some("currentValue"), _) if binary_switch(values, ep) => ("switch", Kind::Switch),
         (38, Some("currentValue"), Some("number")) => multilevel(node, values, v, ep, &mut params)?,
+        (106, Some("currentValue"), _) => (
+            "cover",
+            Kind::Motor(Box::new(Motor::window(values, v, &mut params)?)),
+        ),
         (102, Some("currentState"), Some("number"))
             if values.iter().any(|x| {
                 x["commandClass"] == 102
@@ -559,7 +572,7 @@ fn discover(node: &Value, values: &[Value], v: &Value) -> Option<(Kind, EntityUp
                 .unwrap_or("")
         }
     };
-    params.name = endpoint_name(values, v, label);
+    params.name = endpoint_name(values, v, params.name.as_deref().unwrap_or(label));
     Some((kind, params))
 }
 
