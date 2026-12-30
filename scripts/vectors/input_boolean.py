@@ -80,6 +80,7 @@ async def run(directory):
 
     packaged = {"input_boolean": {"flag": {"name": "Flag"}}}
     await merge_packages_config(hass, packaged, {
+        "invalid_domain": {None: {}, "input_boolean": {"invalid_helper": {"initial": True}}},
         "Night Shift": {"input_boolean": {"rejected": {"initial": True}}},
         "flags": {"input_boolean": {"gate": {"initial": True}}},
     })

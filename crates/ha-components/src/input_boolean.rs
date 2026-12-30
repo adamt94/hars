@@ -105,7 +105,19 @@ pub fn yaml(config: Option<&Yaml>) -> Result<Vec<Item>, String> {
         None | Some(Yaml::Null) => std::borrow::Cow::Owned(Vec::new()),
         _ => return Err("expected a dictionary".into()),
     };
-    if let Some(Yaml::Map(packages)) = config.get("homeassistant").and_then(|c| c.get("packages")) {
+    if let Some(packages) = config.get("homeassistant").and_then(|c| c.get("packages")) {
+        // _PACKAGES_CONFIG_SCHEMA validates every entry before merging.
+        // Refuse an invalid reload before it can remove live registry rows.
+        let valid_key = |key: &Yaml| !matches!(key, Yaml::Null | Yaml::Map(_) | Yaml::Seq(_));
+        let Yaml::Map(packages) = packages else {
+            return Err("expected a package dictionary".into());
+        };
+        if packages
+            .iter()
+            .any(|(key, value)| !valid_key(key) || !matches!(value, Yaml::Map(_) | Yaml::Seq(_)))
+        {
+            return Err("invalid package configuration".into());
+        }
         for (name, package) in packages {
             // HA validates the entire package before merging its domains.
             let Yaml::Map(domains) = package else {
@@ -113,9 +125,9 @@ pub fn yaml(config: Option<&Yaml>) -> Result<Vec<Item>, String> {
             };
             let name = ha_core::py::str_json(&name.to_json()).into_owned();
             if ha_core::slugify(&name) != name
-                || domains
-                    .iter()
-                    .any(|(_, v)| !matches!(v, Yaml::Map(_) | Yaml::Seq(_) | Yaml::Null))
+                || domains.iter().any(|(key, v)| {
+                    !valid_key(key) || !matches!(v, Yaml::Map(_) | Yaml::Seq(_) | Yaml::Null)
+                })
             {
                 continue;
             }
@@ -520,6 +532,19 @@ impl Inputs {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn invalid_outer_package_map_prevents_partial_reload() {
+        for packages in [
+            "{flags: {input_boolean: {gate: null}}, broken: 1}",
+            "{null: {}}",
+            "[]",
+        ] {
+            let config =
+                ha_core::yaml::parse(&format!("homeassistant:\n  packages: {packages}")).unwrap();
+            assert!(yaml(Some(&config)).is_err(), "{packages}");
+        }
+    }
+
     #[tokio::test]
     async fn stored_name_without_a_registry_row_drives_restore() {
         let dir = std::env::temp_dir().join(format!("hars-boolean-restore-{}", std::process::id()));

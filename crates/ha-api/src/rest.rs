@@ -389,6 +389,11 @@ mod tests {
             r#"
 homeassistant:
   packages:
+    invalid_domain:
+      null: {}
+      input_boolean:
+        invalid_helper:
+          initial: true
     Night Shift:
       input_boolean:
         rejected:
@@ -440,6 +445,11 @@ input_boolean:
                     r#"
 homeassistant:
   packages:
+    invalid_domain:
+      null: {}
+      input_boolean:
+        invalid_helper:
+          initial: true
     Night Shift:
       input_boolean:
         rejected:
