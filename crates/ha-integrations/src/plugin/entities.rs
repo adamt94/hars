@@ -177,6 +177,13 @@ impl PluginEntityStore {
         Ok(selected)
     }
 
+    /// Allow different domains to expose the same HA unique ID. Internal
+    /// updates and service callbacks then use domain:unique_id.
+    pub(crate) fn with_domain_scoped_ids(mut self) -> Self {
+        self.domain_scoped_ids = true;
+        self
+    }
+
     pub(crate) fn remove_entity(&self, entry_id: &str, unique_id: &str) {
         let mut entries = self.entries.lock();
         if let Some(reg) = entries

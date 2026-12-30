@@ -9,7 +9,8 @@ fn entry() -> Entry {
     let hass = Hass::new();
     let registry = Registry::in_memory(&hass, Default::default());
     let components = Components::new(&hass, registry, Profiles::default());
-    let store = PluginEntityStore::builtin(DOMAIN, COMPONENTS, components, Arc::new(|_| panic!()));
+    let store = PluginEntityStore::builtin(DOMAIN, COMPONENTS, components, Arc::new(|_| panic!()))
+        .with_domain_scoped_ids();
     store.activate_entry("test");
     Entry {
         id: "test".into(),
@@ -20,7 +21,7 @@ fn entry() -> Entry {
 fn call(id: u16) -> EntityCallParams {
     EntityCallParams {
         entry_id: "test".into(),
-        unique_id: format!("42.{id}-37-0-currentValue"),
+        unique_id: format!("switch:42.{id}-37-0-currentValue"),
         domain: "switch".into(),
         service: "turn_on".into(),
         data: Map::new(),
@@ -212,7 +213,11 @@ async fn thermostat_protection_and_buttons_match_ha() {
             assert_eq!(case["unit"], state().attributes["unit_of_measurement"]);
         }
         let call = || EntityCallParams {
-            unique_id: case["uid"].as_str().unwrap().into(),
+            unique_id: format!(
+                "{}:{}",
+                case["domain"].as_str().unwrap(),
+                case["uid"].as_str().unwrap()
+            ),
             domain: case["domain"].as_str().unwrap().into(),
             service: case["service"].as_str().unwrap().into(),
             data: case["data"].as_object().unwrap().clone(),
@@ -268,7 +273,8 @@ async fn services_reach_server_and_button_press_survives_reconnect() {
         COMPONENTS,
         components,
         Arc::new(move |call| Box::pin(dispatch(Some(tx.clone()), call))),
-    );
+    )
+    .with_domain_scoped_ids();
     store.activate_entry("test");
     let entry = Entry {
         id: "test".into(),
@@ -349,7 +355,7 @@ async fn null_endpoint_is_root_and_valve_writes_require_a_target() {
     node["deviceClass"] = json!({"generic":{"label":"Thermostat"}});
     nodes.add(node.clone()).unwrap();
     let call = || EntityCallParams {
-        unique_id: "42.7-38-0-currentValue".into(),
+        unique_id: "number:42.7-38-0-currentValue".into(),
         domain: "number".into(),
         service: "set_value".into(),
         data: Map::from_iter([("value".into(), json!(42))]),
@@ -367,4 +373,118 @@ async fn null_endpoint_is_root_and_valve_writes_require_a_target() {
     );
     nodes.event(json!({"type":"event","event":{"source":"node","event":"value removed","nodeId":7,"args":{"commandClass":38,"property":"currentValue","endpoint":null}}})).unwrap();
     assert!(nodes.command(call()).is_none());
+}
+
+#[tokio::test(start_paused = true)]
+async fn lock_reports_and_service_targets_match_ha() {
+    let fixtures: Value = serde_json::from_str(include_str!("vectors/setup.json")).unwrap();
+    for case in fixtures["locks"].as_array().unwrap() {
+        let hass = Hass::new();
+        let registry = Registry::in_memory(&hass, Default::default());
+        let components = Components::new(&hass, registry.clone(), Profiles::default());
+        let (tx, mut rx) = mpsc::channel(1);
+        let store = PluginEntityStore::builtin(
+            DOMAIN,
+            COMPONENTS,
+            components,
+            Arc::new(move |call| Box::pin(dispatch(Some(tx.clone()), call))),
+        )
+        .with_domain_scoped_ids();
+        store.activate_entry("test");
+        let entry = Entry {
+            id: "test".into(),
+            store,
+        };
+        let mut nodes = entities::Nodes::new(42, &entry);
+        nodes
+            .add(json!({"nodeId":7,"name":"Test lock","ready":true,"values":case["values"]}))
+            .unwrap();
+        let rows = registry.snapshot();
+        let expected = case["entities"].as_array().unwrap();
+        assert_eq!(rows.entities.len(), expected.len());
+        for entity in expected {
+            let domain = entity["domain"].as_str().unwrap();
+            let row = rows
+                .entities
+                .iter()
+                .find(|r| r.entity_id.starts_with(&format!("{domain}.")))
+                .unwrap();
+            assert_eq!(row.unique_id.as_ref(), Some(&entity["uid"]));
+            assert_eq!(
+                row.original_name.as_deref().unwrap_or_default(),
+                entity["name"]
+            );
+            assert_eq!(json!(row.entity_category), entity["category"]);
+            let id = ha_core::EntityId::parse(&row.entity_id).unwrap();
+            let state = || hass.states().get(&id).unwrap();
+            if domain == "select" {
+                assert_eq!(state().attributes["options"], entity["options"]);
+            }
+            for (i, command) in entity["commands"].as_array().unwrap().iter().enumerate() {
+                let mut data = Map::from_iter([("entity_id".into(), json!(row.entity_id))]);
+                let service = if domain == "select" {
+                    data.insert("option".into(), json!("Timed"));
+                    "select_option"
+                } else {
+                    ["lock", "unlock"][i]
+                };
+                let send = hass.call_service(domain, service, data, None, false, None);
+                let peer = async {
+                    let (call, reply) = rx.recv().await.unwrap();
+                    let Some(entities::Command::Set { request, .. }) = nodes.command(call) else {
+                        panic!()
+                    };
+                    assert_eq!(&request, command);
+                    reply.send(true).unwrap();
+                };
+                timeout(LIMIT, async { tokio::join!(send, peer).0.unwrap() })
+                    .await
+                    .unwrap();
+            }
+            let primary = case["values"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|v| v["commandClass"] == entity["commands"][0]["valueId"]["commandClass"])
+                .unwrap();
+            for report in entity["reports"].as_array().unwrap() {
+                nodes.event(json!({"type":"event","event":{"source":"node","nodeId":7,"event":"value updated","args":{"commandClass":primary["commandClass"],"property":primary["property"],"endpoint":0,"newValue":report[0]}}})).unwrap();
+                assert_eq!(
+                    state().state.as_str(),
+                    report[1].as_str().unwrap_or("unknown")
+                );
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn door_lock_never_writes_a_different_endpoint_or_read_only_target() {
+    let entry = entry();
+    let mut nodes = entities::Nodes::new(42, &entry);
+    let fixtures: Value = serde_json::from_str(include_str!("vectors/setup.json")).unwrap();
+    let mut values = fixtures["locks"][1]["values"].clone();
+    let request = |domain: &str, service: &str| EntityCallParams {
+        unique_id: format!("{domain}:42.7-98-0-currentMode"),
+        domain: domain.into(),
+        service: service.into(),
+        data: Map::from_iter([("option".into(), json!("Timed"))]),
+        ..call(7)
+    };
+    values[1]["endpoint"] = json!(1);
+    nodes
+        .add(json!({"nodeId":7,"name":"Test lock","ready":true,"values":values}))
+        .unwrap();
+    assert!(matches!(
+        nodes.command(request("lock", "unlock")),
+        Some(entities::Command::Noop)
+    ));
+    assert!(nodes.command(request("select", "select_option")).is_none());
+    values[1]["endpoint"] = json!(0);
+    values[1]["metadata"]["writeable"] = json!(false);
+    nodes
+        .add(json!({"nodeId":7,"name":"Test lock","ready":true,"values":values}))
+        .unwrap();
+    assert!(nodes.command(request("lock", "unlock")).is_none());
+    assert!(nodes.command(request("select", "select_option")).is_none());
 }

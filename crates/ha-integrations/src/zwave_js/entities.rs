@@ -1,4 +1,4 @@
-//! HA components/zwave_js/{discovery,entity,helpers,switch,button,number,select}.py.
+//! HA components/zwave_js/{discovery,entity,helpers,switch,button,number,select,lock}.py.
 use super::{EntityCallParams, Entry, OFFLINE, Result};
 use crate::plugin::protocol::{DeviceUpsertParams, EntityUpsertParams};
 use serde_json::{Value, json};
@@ -7,7 +7,9 @@ use std::collections::HashMap;
 enum Kind {
     Switch,
     Valve,
-    Protection(Vec<(i64, String)>),
+    Lock,
+    DoorLock,
+    Select(Vec<(i64, String)>),
     Button,
 }
 
@@ -88,47 +90,68 @@ impl<'a> Nodes<'a> {
             .map_err(|_| OFFLINE)?;
         let mut controls = Vec::new();
         for v in values {
-            let Some((kind, mut params)) = discover(&node, values, v) else {
-                continue;
-            };
-            let ep = endpoint(v).ok_or(OFFLINE)?;
-            let cc = &v["commandClass"];
-            let prop = |x: &Value| x.as_str().map_or_else(|| x.to_string(), str::to_owned);
-            let mut uid = format!("{}.{id}-{cc}-{ep}-{}", self.home, prop(&v["property"]));
-            if !v["propertyKey"].is_null() {
-                uid.push('-');
-                uid.push_str(&prop(&v["propertyKey"]));
+            // Door Lock exposes both a lock and a mode selector.
+            let lock = door_mode(v).then(|| {
+                (
+                    Kind::DoorLock,
+                    EntityUpsertParams {
+                        domain: "lock".into(),
+                        name: endpoint_name(values, v, ""),
+                        ..Default::default()
+                    },
+                )
+            });
+            for (kind, mut params) in lock.into_iter().chain(discover(&node, values, v)) {
+                let ep = endpoint(v).ok_or(OFFLINE)?;
+                let cc = &v["commandClass"];
+                let prop = |x: &Value| x.as_str().map_or_else(|| x.to_string(), str::to_owned);
+                let mut uid = format!(
+                    "{}:{}.{id}-{cc}-{ep}-{}",
+                    params.domain,
+                    self.home,
+                    prop(&v["property"])
+                );
+                if !v["propertyKey"].is_null() {
+                    uid.push('-');
+                    uid.push_str(&prop(&v["propertyKey"]));
+                }
+                let target = if door_mode(v)
+                    || matches!(kind, Kind::Switch)
+                    || (matches!(kind, Kind::Valve) && v["metadata"]["writeable"] != true)
+                {
+                    let property = if door_mode(v) {
+                        "targetMode"
+                    } else {
+                        "targetValue"
+                    };
+                    values.iter().find(|x| {
+                        x["commandClass"] == *cc
+                            && x["property"] == property
+                            && endpoint(x) == Some(ep)
+                            && x["propertyKey"] == v["propertyKey"]
+                    })
+                } else {
+                    Some(v)
+                };
+                params.unique_id = uid.clone();
+                params.entry_id = self.entry.id.clone();
+                params.device_identifier = Some(identifier.clone());
+                self.entry
+                    .store
+                    .upsert_entity(params)
+                    .map_err(|_| OFFLINE)?;
+                let control = Control {
+                    uid,
+                    kind,
+                    primary: value_id(v),
+                    target: target.map(value_id),
+                    writable: target.is_none_or(|x| x["metadata"]["writeable"] != false),
+                    present: true,
+                    sleeping: node["status"] == 1,
+                };
+                publish(self.entry, &control, &v["value"])?;
+                controls.push(control);
             }
-            let target = if matches!(kind, Kind::Switch)
-                || (matches!(kind, Kind::Valve) && v["metadata"]["writeable"] != true)
-            {
-                values.iter().find(|x| {
-                    x["commandClass"] == *cc
-                        && x["property"] == "targetValue"
-                        && endpoint(x) == Some(ep)
-                        && x["propertyKey"] == v["propertyKey"]
-                })
-            } else {
-                Some(v)
-            };
-            params.unique_id = uid.clone();
-            params.entry_id = self.entry.id.clone();
-            params.device_identifier = Some(identifier.clone());
-            self.entry
-                .store
-                .upsert_entity(params)
-                .map_err(|_| OFFLINE)?;
-            let control = Control {
-                uid,
-                kind,
-                primary: value_id(v),
-                target: target.map(value_id),
-                writable: target.is_none_or(|x| x["metadata"]["writeable"] != false),
-                present: true,
-                sleeping: node["status"] == 1,
-            };
-            publish(self.entry, &control, &v["value"])?;
-            controls.push(control);
         }
         // A repeated ready event can omit values during an interview.
         // Keep their registry identity until the controller removes the node.
@@ -230,17 +253,21 @@ impl<'a> Nodes<'a> {
                 .map(|c| (node, c))
         })?;
         let value = match (&s.kind, call.service.as_str()) {
+            (Kind::DoorLock, "lock") => json!(255),
+            (Kind::DoorLock, "unlock") => json!(0),
+            (Kind::Lock, "lock") => Value::Bool(true),
+            (Kind::Lock, "unlock") => Value::Bool(false),
             (Kind::Switch, "turn_on") | (Kind::Button, "press") => Value::Bool(true),
             (Kind::Switch, "turn_off") => Value::Bool(false),
             (Kind::Valve, "set_value") => json!(call.data.get("value")?.as_f64()?),
-            (Kind::Protection(options), "select_option") => {
+            (Kind::Select(options), "select_option") => {
                 let option = call.data.get("option")?.as_str()?;
                 json!(options.iter().find(|(_, name)| name == option)?.0)
             }
             _ => return None,
         };
         let Some(key) = s.target.as_ref() else {
-            return matches!(s.kind, Kind::Switch).then_some(Command::Noop);
+            return matches!(s.kind, Kind::Switch | Kind::DoorLock).then_some(Command::Noop);
         };
         Some(Command::Set {
             node,
@@ -283,6 +310,10 @@ fn thermostat(node: &Value, ep: u8) -> bool {
             .is_some_and(|eps| eps.iter().any(|e| e["index"] == ep && matches(e)))
 }
 
+fn door_mode(v: &Value) -> bool {
+    v["commandClass"] == 98 && v["property"] == "currentMode" && v["metadata"]["type"] == "number"
+}
+
 fn discover(node: &Value, values: &[Value], v: &Value) -> Option<(Kind, EntityUpsertParams)> {
     let ep = endpoint(v)?;
     let meta = &v["metadata"];
@@ -299,15 +330,23 @@ fn discover(node: &Value, values: &[Value], v: &Value) -> Option<(Kind, EntityUp
             params.unit_of_measurement = meta["unit"].as_str().map(str::to_owned);
             ("number", Kind::Valve)
         }
-        (117, Some("local" | "rf"), Some("number")) => {
-            let mut options: Vec<(i64, String)> = meta["states"]
-                .as_object()?
+        (118, Some("locked"), Some("boolean"))
+            if !values
                 .iter()
+                .any(|x| door_mode(x) && endpoint(x) == Some(ep)) =>
+        {
+            ("lock", Kind::Lock)
+        }
+        (117, Some("local" | "rf"), Some("number")) | (98, Some("currentMode"), Some("number")) => {
+            let mut options: Vec<(i64, String)> = meta["states"]
+                .as_object()
+                .into_iter()
+                .flatten()
                 .filter_map(|(k, v)| Some((k.parse().ok()?, v.as_str()?.into())))
                 .collect();
             options.sort_by_key(|o| o.0);
             params.options = Some(options.iter().map(|o| o.1.clone()).collect());
-            ("select", Kind::Protection(options))
+            ("select", Kind::Select(options))
         }
         (50, Some("reset"), Some("boolean")) => ("button", Kind::Button),
         (135, _, Some("boolean")) if meta["readable"] == false && meta["writeable"] == true => {
@@ -317,7 +356,7 @@ fn discover(node: &Value, values: &[Value], v: &Value) -> Option<(Kind, EntityUp
     };
     params.domain = domain.into();
     let label = match kind {
-        Kind::Switch => "",
+        Kind::Switch | Kind::Lock => "",
         Kind::Valve => "Valve control",
         _ => {
             params.entity_category = Some("config".into());
@@ -328,15 +367,20 @@ fn discover(node: &Value, values: &[Value], v: &Value) -> Option<(Kind, EntityUp
                 .unwrap_or("")
         }
     };
+    params.name = endpoint_name(values, v, label);
+    Some((kind, params))
+}
+
+fn endpoint_name(values: &[Value], v: &Value, label: &str) -> Option<String> {
+    let ep = endpoint(v)?;
     if values
         .iter()
         .any(|x| same_property(v, x) && endpoint(x).is_some_and(|n| n < ep))
     {
-        params.name = Some(format!("{label} ({ep})").trim().into());
-    } else if !label.is_empty() {
-        params.name = Some(label.into());
+        Some(format!("{label} ({ep})").trim().into())
+    } else {
+        (!label.is_empty()).then(|| label.into())
     }
-    Some((kind, params))
 }
 
 fn publish(entry: &Entry, c: &Control, value: &Value) -> Result<()> {
@@ -344,16 +388,25 @@ fn publish(entry: &Entry, c: &Control, value: &Value) -> Result<()> {
         "unavailable".into()
     } else {
         match &c.kind {
+            Kind::DoorLock => match value.as_u64() {
+                None | Some(254) => None,
+                Some(255) => Some("locked".into()),
+                Some(_) => Some("unlocked".into()),
+            },
+            Kind::Lock => value.as_bool().map(|locked| {
+                if locked {
+                    "locked".into()
+                } else {
+                    "unlocked".into()
+                }
+            }),
             Kind::Switch => value
                 .as_bool()
                 .map(|on| if on { "on".into() } else { "off".into() }),
             Kind::Valve => value.as_f64().map(|n| json!(n).to_string()),
-            Kind::Protection(options) => value.as_i64().map(|n| {
-                options
-                    .iter()
-                    .find(|o| o.0 == n)
-                    .map_or_else(|| n.to_string(), |o| o.1.clone())
-            }),
+            Kind::Select(options) => value
+                .as_i64()
+                .and_then(|n| options.iter().find(|o| o.0 == n).map(|o| o.1.clone())),
             Kind::Button => None,
         }
         .unwrap_or_else(|| "unknown".into())
