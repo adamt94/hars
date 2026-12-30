@@ -2692,3 +2692,28 @@ async fn wled_manual_setup_options_and_push() {
     close.send(()).unwrap();
     server.await.unwrap();
 }
+
+#[tokio::test]
+async fn govee_confirm_precedes_network_discovery() {
+    let home = home().await;
+    let FlowResult::Form {
+        flow_id,
+        step_id,
+        schema,
+        ..
+    } = home
+        .flows
+        .init("govee_light_local", SOURCE_USER)
+        .await
+        .unwrap()
+    else {
+        panic!()
+    };
+    assert_eq!(step_id, "confirm");
+    assert!(schema.is_none());
+    let FlowResult::Form { step_id, .. } = home.flows.configure(&flow_id, None).await.unwrap()
+    else {
+        panic!()
+    };
+    assert_eq!(step_id, "confirm");
+}

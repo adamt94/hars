@@ -490,6 +490,23 @@ Not yet in hars:
   An entry that Home Assistant made from YAML is served as it was when you
   imported it, and can't be changed in hars.
 
+### Govee lights local
+
+Enable LAN control in the Govee app. In **Settings > Devices & services >
+Add integration > Govee lights local**, confirm the scan. A single entry
+discovers lights on the IPv4 adapters selected in `.storage/core.network`.
+With automatic selection it uses the interface routing mDNS, falling back
+to adapters with non-loopback, non-link-local addresses. Allow outbound UDP to
+`239.255.255.250:4001` and device port 4003, and inbound replies on UDP
+4002. Another controller using port 4002 may prevent setup.
+
+Each device keeps its fingerprint when its address changes. The model
+determines whether the light offers brightness, RGB, 2000–9000 K white
+temperature, and scenes. Selecting **none** restores the previous color
+and brightness. Unknown models expose power control only. Discovery runs
+every minute, with status queries every 30 seconds and a 90-second
+availability timeout.
+
 ### WiZ
 
 In **Settings > Devices & services > Add integration > WiZ**, enter the

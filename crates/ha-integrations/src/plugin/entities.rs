@@ -196,6 +196,17 @@ impl PluginEntityStore {
         self
     }
 
+    /// Release runtime bindings for a device whose only entity shares its
+    /// identifier. Keep its unavailable state and durable registry records.
+    pub(crate) fn detach_single_entity_device(&self, entry_id: &str, id: &str) {
+        if let Some(entry) = self.entries.lock().get_mut(entry_id) {
+            entry.devices.remove(id);
+            if let Some(reg) = entry.entities.remove(id) {
+                self.unregister_adapter(&reg);
+            }
+        }
+    }
+
     pub(crate) fn remove_entity(&self, entry_id: &str, unique_id: &str) {
         let mut entries = self.entries.lock();
         if let Some(reg) = entries
@@ -559,6 +570,9 @@ impl PluginEntityStore {
                     ..Default::default()
                 };
                 if params.domain == "light" {
+                    if self.domain == crate::govee_light_local::DOMAIN {
+                        patch.translation_key = Some(Some("govee_light".into()));
+                    }
                     let caps = parse_light_caps(&params);
                     patch.capabilities = Some(Some(json!({
                         "supported_color_modes": caps
@@ -666,6 +680,7 @@ impl PluginEntityStore {
             })
         });
         let friendly_name = if self.domain == crate::matter::DOMAIN
+            || self.domain == crate::govee_light_local::DOMAIN
             || self.domain == crate::wiz::DOMAIN
             || self.domain == crate::wled::DOMAIN
             || self.domain == crate::zwave_js::DOMAIN

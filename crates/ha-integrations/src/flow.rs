@@ -90,6 +90,7 @@ pub const HANDLERS: &[&Handler] = &[
     &crate::bthome::config_flow::HANDLER,
     &crate::cast::config_flow::HANDLER,
     &crate::esphome::config_flow::HANDLER,
+    &crate::govee_light_local::HANDLER,
     #[cfg(feature = "homekit")]
     &crate::homekit::config_flow::HANDLER,
     #[cfg(feature = "homekit")]
@@ -2183,6 +2184,16 @@ impl Manager {
                     crate::matter::spawn(&self.components, entry.clone(), status)
                 }),
                 crate::matter::COMPONENTS
+                    .iter()
+                    .copied()
+                    .map(Cow::Borrowed)
+                    .collect(),
+            ),
+            Some(crate::govee_light_local::DOMAIN) => (
+                Running::start_told(entry_id, status, attempted, |status| {
+                    crate::govee_light_local::spawn(&self.components, entry.clone(), status)
+                }),
+                crate::govee_light_local::COMPONENTS
                     .iter()
                     .copied()
                     .map(Cow::Borrowed)

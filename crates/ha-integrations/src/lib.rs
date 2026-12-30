@@ -14,6 +14,7 @@ pub mod esphome;
 mod event;
 pub mod fan;
 pub mod flow;
+mod govee_light_local;
 #[cfg(feature = "homekit")]
 mod hap;
 #[cfg(feature = "homekit")]
@@ -95,6 +96,7 @@ pub const SUPPORTED: &[&str] = &[
     tuya::DOMAIN,
     cast::DOMAIN,
     esphome::DOMAIN,
+    govee_light_local::DOMAIN,
     octopus::DOMAIN,
     shelly::DOMAIN,
 ];
@@ -569,6 +571,20 @@ pub fn start(
             matter::spawn(&components, entry, status)
         }));
         running.extend(matter::COMPONENTS);
+    }
+    for entry in enabled(govee_light_local::DOMAIN)
+        .cloned()
+        .collect::<Vec<_>>()
+    {
+        let entry_id = field(&entry, "entry_id").unwrap_or_default();
+        let status = match store {
+            Some(store) => config_entries::Status::new(store.clone(), &entry_id),
+            None => config_entries::Status::none(),
+        };
+        tasks.push(Running::start(&entry_id, status, |status| {
+            govee_light_local::spawn(&components, entry, status)
+        }));
+        running.extend(govee_light_local::COMPONENTS);
     }
     for entry in enabled(wiz::DOMAIN).cloned().collect::<Vec<_>>() {
         let entry_id = field(&entry, "entry_id").unwrap_or_default();

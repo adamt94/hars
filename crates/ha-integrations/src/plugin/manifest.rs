@@ -59,6 +59,7 @@ const BUILTIN_DOMAINS: &[&str] = &[
     "image",
     "fan",
     "frontend",
+    "govee_light_local",
     "hars_plugins",
     "history",
     "homeassistant",

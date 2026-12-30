@@ -24,7 +24,7 @@ import zipfile
 
 DOMAINS = set(
     """api auth automation binary_sensor bluetooth brands bthome button cast climate config cover
-    default_config device_tracker esphome event fan frontend group history
+    default_config device_tracker esphome event fan frontend govee_light_local group history
     homeassistant homekit homekit_controller http hue humidifier image input_boolean labs lifx light lock logbook lovelace
     matter media_player met mobile_app mqtt notify number onboarding person
     persistent_notification recorder remote repairs scene script select sensor siren
@@ -34,7 +34,7 @@ DOMAINS = set(
 )
 
 # What hars has a config flow for, or will next (docs/ROADMAP.md).
-FLOW_DOMAINS = {"bthome", "cast", "esphome", "homekit", "homekit_controller", "hue", "lifx", "matter", "mqtt", "shelly", "switchbot_cloud", "tplink", "tuya", "wiz", "wled", "zwave_js"}
+FLOW_DOMAINS = {"bthome", "cast", "esphome", "govee_light_local", "homekit", "homekit_controller", "hue", "lifx", "matter", "mqtt", "shelly", "switchbot_cloud", "tplink", "tuya", "wiz", "wled", "zwave_js"}
 
 # Only in builds with the feature that runs them.
 GATED = {"homekit": "homekit", "homekit_controller": "homekit"}

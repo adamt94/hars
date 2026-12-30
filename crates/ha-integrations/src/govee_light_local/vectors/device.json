@@ -1,0 +1,1013 @@
+[
+  {
+    "sku": "H6004",
+    "modes": [
+      "color_temp",
+      "rgb"
+    ],
+    "reports": [
+      [
+        {
+          "onOff": 0,
+          "brightness": 51,
+          "color": {
+            "r": 80,
+            "g": 121,
+            "b": 202
+          },
+          "colorTemInKelvin": 0
+        },
+        "off",
+        {
+          "effect": null,
+          "color_mode": null,
+          "brightness": null,
+          "color_temp_kelvin": null,
+          "hs_color": null,
+          "rgb_color": null,
+          "xy_color": null
+        }
+      ],
+      [
+        {
+          "onOff": 1,
+          "brightness": 51,
+          "color": {
+            "r": 80,
+            "g": 121,
+            "b": 202
+          },
+          "colorTemInKelvin": 0
+        },
+        "on",
+        {
+          "effect": null,
+          "color_mode": "rgb",
+          "brightness": 130,
+          "color_temp_kelvin": null,
+          "hs_color": [
+            219.836,
+            60.396
+          ],
+          "rgb_color": [
+            80,
+            121,
+            202
+          ],
+          "xy_color": [
+            0.187,
+            0.187
+          ]
+        }
+      ],
+      [
+        {
+          "onOff": 1,
+          "brightness": 51,
+          "color": {
+            "r": 80,
+            "g": 121,
+            "b": 202
+          },
+          "colorTemInKelvin": 3500
+        },
+        "on",
+        {
+          "effect": null,
+          "color_mode": "color_temp",
+          "brightness": 130,
+          "color_temp_kelvin": 3500,
+          "hs_color": [
+            27.173,
+            44.774
+          ],
+          "rgb_color": [
+            255,
+            193,
+            141
+          ],
+          "xy_color": [
+            0.453,
+            0.374
+          ]
+        }
+      ]
+    ],
+    "actions": [
+      [
+        {},
+        [
+          {
+            "msg": {
+              "cmd": "turn",
+              "data": {
+                "value": 1
+              }
+            }
+          }
+        ]
+      ],
+      [
+        {
+          "brightness": 1
+        },
+        [
+          {
+            "msg": {
+              "cmd": "brightness",
+              "data": {
+                "value": 0
+              }
+            }
+          }
+        ]
+      ],
+      [
+        {
+          "brightness": 128
+        },
+        [
+          {
+            "msg": {
+              "cmd": "brightness",
+              "data": {
+                "value": 50
+              }
+            }
+          }
+        ]
+      ],
+      [
+        {
+          "rgb_color": [
+            45,
+            99,
+            1
+          ],
+          "brightness": 188
+        },
+        [
+          {
+            "msg": {
+              "cmd": "brightness",
+              "data": {
+                "value": 73
+              }
+            }
+          },
+          {
+            "msg": {
+              "cmd": "colorwc",
+              "data": {
+                "color": {
+                  "r": 45,
+                  "g": 99,
+                  "b": 1
+                },
+                "colorTemInKelvin": 0
+              }
+            }
+          }
+        ]
+      ],
+      [
+        {
+          "color_temp_kelvin": 4400
+        },
+        [
+          {
+            "msg": {
+              "cmd": "colorwc",
+              "data": {
+                "color": {
+                  "r": 0,
+                  "g": 0,
+                  "b": 0
+                },
+                "colorTemInKelvin": 4400
+              }
+            }
+          }
+        ]
+      ],
+      [
+        {
+          "effect": "movie"
+        },
+        [
+          {
+            "msg": {
+              "cmd": "ptReal",
+              "data": {
+                "command": [
+                  "MwUEBAAAAAAAAAAAAAAAAAAAADY="
+                ]
+              }
+            }
+          }
+        ]
+      ],
+      [
+        {
+          "effect": "none"
+        },
+        [
+          {
+            "msg": {
+              "cmd": "colorwc",
+              "data": {
+                "color": {
+                  "r": 0,
+                  "g": 0,
+                  "b": 0
+                },
+                "colorTemInKelvin": 4400
+              }
+            }
+          },
+          {
+            "msg": {
+              "cmd": "brightness",
+              "data": {
+                "value": 72
+              }
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "sku": "H6043",
+    "modes": [
+      "rgb"
+    ],
+    "reports": [
+      [
+        {
+          "onOff": 0,
+          "brightness": 51,
+          "color": {
+            "r": 80,
+            "g": 121,
+            "b": 202
+          },
+          "colorTemInKelvin": 0
+        },
+        "off",
+        {
+          "effect": null,
+          "color_mode": null,
+          "brightness": null,
+          "hs_color": null,
+          "rgb_color": null,
+          "xy_color": null
+        }
+      ],
+      [
+        {
+          "onOff": 1,
+          "brightness": 51,
+          "color": {
+            "r": 80,
+            "g": 121,
+            "b": 202
+          },
+          "colorTemInKelvin": 0
+        },
+        "on",
+        {
+          "effect": null,
+          "color_mode": "rgb",
+          "brightness": 130,
+          "hs_color": [
+            219.836,
+            60.396
+          ],
+          "rgb_color": [
+            80,
+            121,
+            202
+          ],
+          "xy_color": [
+            0.187,
+            0.187
+          ]
+        }
+      ],
+      [
+        {
+          "onOff": 1,
+          "brightness": 51,
+          "color": {
+            "r": 80,
+            "g": 121,
+            "b": 202
+          },
+          "colorTemInKelvin": 0
+        },
+        "on",
+        {
+          "effect": null,
+          "color_mode": "rgb",
+          "brightness": 130,
+          "hs_color": [
+            219.836,
+            60.396
+          ],
+          "rgb_color": [
+            80,
+            121,
+            202
+          ],
+          "xy_color": [
+            0.187,
+            0.187
+          ]
+        }
+      ]
+    ],
+    "actions": [
+      [
+        {},
+        [
+          {
+            "msg": {
+              "cmd": "turn",
+              "data": {
+                "value": 1
+              }
+            }
+          }
+        ]
+      ],
+      [
+        {
+          "brightness": 1
+        },
+        [
+          {
+            "msg": {
+              "cmd": "brightness",
+              "data": {
+                "value": 0
+              }
+            }
+          }
+        ]
+      ],
+      [
+        {
+          "brightness": 128
+        },
+        [
+          {
+            "msg": {
+              "cmd": "brightness",
+              "data": {
+                "value": 50
+              }
+            }
+          }
+        ]
+      ],
+      [
+        {
+          "rgb_color": [
+            45,
+            99,
+            1
+          ],
+          "brightness": 188
+        },
+        [
+          {
+            "msg": {
+              "cmd": "brightness",
+              "data": {
+                "value": 73
+              }
+            }
+          },
+          {
+            "msg": {
+              "cmd": "colorwc",
+              "data": {
+                "color": {
+                  "r": 45,
+                  "g": 99,
+                  "b": 1
+                },
+                "colorTemInKelvin": 0
+              }
+            }
+          }
+        ]
+      ],
+      [
+        {
+          "effect": "movie"
+        },
+        [
+          {
+            "msg": {
+              "cmd": "ptReal",
+              "data": {
+                "command": [
+                  "MwUEBAAAAAAAAAAAAAAAAAAAADY="
+                ]
+              }
+            }
+          }
+        ]
+      ],
+      [
+        {
+          "effect": "none"
+        },
+        [
+          {
+            "msg": {
+              "cmd": "colorwc",
+              "data": {
+                "color": {
+                  "r": 45,
+                  "g": 99,
+                  "b": 1
+                },
+                "colorTemInKelvin": 0
+              }
+            }
+          },
+          {
+            "msg": {
+              "cmd": "brightness",
+              "data": {
+                "value": 72
+              }
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "sku": "H6063",
+    "modes": [
+      "color_temp",
+      "rgb"
+    ],
+    "reports": [
+      [
+        {
+          "onOff": 0,
+          "brightness": 51,
+          "color": {
+            "r": 80,
+            "g": 121,
+            "b": 202
+          },
+          "colorTemInKelvin": 0
+        },
+        "off",
+        {
+          "color_mode": null,
+          "brightness": null,
+          "color_temp_kelvin": null,
+          "hs_color": null,
+          "rgb_color": null,
+          "xy_color": null
+        }
+      ],
+      [
+        {
+          "onOff": 1,
+          "brightness": 51,
+          "color": {
+            "r": 80,
+            "g": 121,
+            "b": 202
+          },
+          "colorTemInKelvin": 0
+        },
+        "on",
+        {
+          "color_mode": "rgb",
+          "brightness": 130,
+          "color_temp_kelvin": null,
+          "hs_color": [
+            219.836,
+            60.396
+          ],
+          "rgb_color": [
+            80,
+            121,
+            202
+          ],
+          "xy_color": [
+            0.187,
+            0.187
+          ]
+        }
+      ],
+      [
+        {
+          "onOff": 1,
+          "brightness": 51,
+          "color": {
+            "r": 80,
+            "g": 121,
+            "b": 202
+          },
+          "colorTemInKelvin": 3500
+        },
+        "on",
+        {
+          "color_mode": "color_temp",
+          "brightness": 130,
+          "color_temp_kelvin": 3500,
+          "hs_color": [
+            27.173,
+            44.774
+          ],
+          "rgb_color": [
+            255,
+            193,
+            141
+          ],
+          "xy_color": [
+            0.453,
+            0.374
+          ]
+        }
+      ]
+    ],
+    "actions": [
+      [
+        {},
+        [
+          {
+            "msg": {
+              "cmd": "turn",
+              "data": {
+                "value": 1
+              }
+            }
+          }
+        ]
+      ],
+      [
+        {
+          "brightness": 1
+        },
+        [
+          {
+            "msg": {
+              "cmd": "brightness",
+              "data": {
+                "value": 0
+              }
+            }
+          }
+        ]
+      ],
+      [
+        {
+          "brightness": 128
+        },
+        [
+          {
+            "msg": {
+              "cmd": "brightness",
+              "data": {
+                "value": 50
+              }
+            }
+          }
+        ]
+      ],
+      [
+        {
+          "rgb_color": [
+            45,
+            99,
+            1
+          ],
+          "brightness": 188
+        },
+        [
+          {
+            "msg": {
+              "cmd": "brightness",
+              "data": {
+                "value": 73
+              }
+            }
+          },
+          {
+            "msg": {
+              "cmd": "colorwc",
+              "data": {
+                "color": {
+                  "r": 45,
+                  "g": 99,
+                  "b": 1
+                },
+                "colorTemInKelvin": 0
+              }
+            }
+          }
+        ]
+      ],
+      [
+        {
+          "color_temp_kelvin": 4400
+        },
+        [
+          {
+            "msg": {
+              "cmd": "colorwc",
+              "data": {
+                "color": {
+                  "r": 0,
+                  "g": 0,
+                  "b": 0
+                },
+                "colorTemInKelvin": 4400
+              }
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "sku": "H6093",
+    "modes": [
+      "color_temp"
+    ],
+    "reports": [
+      [
+        {
+          "onOff": 0,
+          "brightness": 51,
+          "color": {
+            "r": 80,
+            "g": 121,
+            "b": 202
+          },
+          "colorTemInKelvin": 0
+        },
+        "off",
+        {
+          "effect": null,
+          "color_mode": null,
+          "brightness": null,
+          "color_temp_kelvin": null,
+          "hs_color": null,
+          "rgb_color": null,
+          "xy_color": null
+        }
+      ],
+      [
+        {
+          "onOff": 1,
+          "brightness": 51,
+          "color": {
+            "r": 80,
+            "g": 121,
+            "b": 202
+          },
+          "colorTemInKelvin": 0
+        },
+        "on",
+        {
+          "effect": null,
+          "color_mode": "color_temp",
+          "brightness": 130,
+          "color_temp_kelvin": 0,
+          "hs_color": null,
+          "rgb_color": null,
+          "xy_color": null
+        }
+      ],
+      [
+        {
+          "onOff": 1,
+          "brightness": 51,
+          "color": {
+            "r": 80,
+            "g": 121,
+            "b": 202
+          },
+          "colorTemInKelvin": 3500
+        },
+        "on",
+        {
+          "effect": null,
+          "color_mode": "color_temp",
+          "brightness": 130,
+          "color_temp_kelvin": 3500,
+          "hs_color": [
+            27.173,
+            44.774
+          ],
+          "rgb_color": [
+            255,
+            193,
+            141
+          ],
+          "xy_color": [
+            0.453,
+            0.374
+          ]
+        }
+      ]
+    ],
+    "actions": [
+      [
+        {},
+        [
+          {
+            "msg": {
+              "cmd": "turn",
+              "data": {
+                "value": 1
+              }
+            }
+          }
+        ]
+      ],
+      [
+        {
+          "brightness": 1
+        },
+        [
+          {
+            "msg": {
+              "cmd": "brightness",
+              "data": {
+                "value": 0
+              }
+            }
+          }
+        ]
+      ],
+      [
+        {
+          "brightness": 128
+        },
+        [
+          {
+            "msg": {
+              "cmd": "brightness",
+              "data": {
+                "value": 50
+              }
+            }
+          }
+        ]
+      ],
+      [
+        {
+          "color_temp_kelvin": 4400
+        },
+        [
+          {
+            "msg": {
+              "cmd": "colorwc",
+              "data": {
+                "color": {
+                  "r": 0,
+                  "g": 0,
+                  "b": 0
+                },
+                "colorTemInKelvin": 4400
+              }
+            }
+          }
+        ]
+      ],
+      [
+        {
+          "effect": "movie"
+        },
+        [
+          {
+            "msg": {
+              "cmd": "ptReal",
+              "data": {
+                "command": [
+                  "MwUEBAAAAAAAAAAAAAAAAAAAADY="
+                ]
+              }
+            }
+          }
+        ]
+      ],
+      [
+        {
+          "effect": "none"
+        },
+        [
+          {
+            "msg": {
+              "cmd": "colorwc",
+              "data": {
+                "color": {
+                  "r": 0,
+                  "g": 0,
+                  "b": 0
+                },
+                "colorTemInKelvin": 4400
+              }
+            }
+          },
+          {
+            "msg": {
+              "cmd": "brightness",
+              "data": {
+                "value": 49
+              }
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "sku": "H7012",
+    "modes": [
+      "brightness"
+    ],
+    "reports": [
+      [
+        {
+          "onOff": 0,
+          "brightness": 51,
+          "color": {
+            "r": 80,
+            "g": 121,
+            "b": 202
+          },
+          "colorTemInKelvin": 0
+        },
+        "off",
+        {
+          "color_mode": null,
+          "brightness": null
+        }
+      ],
+      [
+        {
+          "onOff": 1,
+          "brightness": 51,
+          "color": {
+            "r": 80,
+            "g": 121,
+            "b": 202
+          },
+          "colorTemInKelvin": 0
+        },
+        "on",
+        {
+          "color_mode": "brightness",
+          "brightness": 130
+        }
+      ],
+      [
+        {
+          "onOff": 1,
+          "brightness": 51,
+          "color": {
+            "r": 80,
+            "g": 121,
+            "b": 202
+          },
+          "colorTemInKelvin": 0
+        },
+        "on",
+        {
+          "color_mode": "brightness",
+          "brightness": 130
+        }
+      ]
+    ],
+    "actions": [
+      [
+        {},
+        [
+          {
+            "msg": {
+              "cmd": "turn",
+              "data": {
+                "value": 1
+              }
+            }
+          }
+        ]
+      ],
+      [
+        {
+          "brightness": 1
+        },
+        [
+          {
+            "msg": {
+              "cmd": "brightness",
+              "data": {
+                "value": 0
+              }
+            }
+          }
+        ]
+      ],
+      [
+        {
+          "brightness": 128
+        },
+        [
+          {
+            "msg": {
+              "cmd": "brightness",
+              "data": {
+                "value": 50
+              }
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "sku": "UNKNOWN",
+    "modes": [
+      "onoff"
+    ],
+    "reports": [
+      [
+        {
+          "onOff": 0,
+          "brightness": 51,
+          "color": {
+            "r": 80,
+            "g": 121,
+            "b": 202
+          },
+          "colorTemInKelvin": 0
+        },
+        "off",
+        {
+          "color_mode": null
+        }
+      ],
+      [
+        {
+          "onOff": 1,
+          "brightness": 51,
+          "color": {
+            "r": 80,
+            "g": 121,
+            "b": 202
+          },
+          "colorTemInKelvin": 0
+        },
+        "on",
+        {
+          "color_mode": "onoff"
+        }
+      ],
+      [
+        {
+          "onOff": 1,
+          "brightness": 51,
+          "color": {
+            "r": 80,
+            "g": 121,
+            "b": 202
+          },
+          "colorTemInKelvin": 0
+        },
+        "on",
+        {
+          "color_mode": "onoff"
+        }
+      ]
+    ],
+    "actions": [
+      [
+        {},
+        [
+          {
+            "msg": {
+              "cmd": "turn",
+              "data": {
+                "value": 1
+              }
+            }
+          }
+        ]
+      ]
+    ]
+  }
+]
