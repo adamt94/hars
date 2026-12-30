@@ -6,7 +6,7 @@
   "iot_class": "cloud_push",
   "config_flow": false,
   "documentation": "https://www.home-assistant.io/integrations/home_connect",
-  "description": "Monitor Home Connect appliance connectivity and binary sensors",
+  "description": "Monitor Home Connect appliance connectivity, status, programs and alerts",
   "transport": {"type": "stdio", "command": "bin/hars-home-connect", "args": []},
-  "capabilities": {"entity_domains": ["binary_sensor"], "config_entry_version": 1}
+  "capabilities": {"entity_domains": ["binary_sensor", "sensor"], "config_entry_version": 1}
 }

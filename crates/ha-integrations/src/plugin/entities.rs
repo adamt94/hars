@@ -80,7 +80,7 @@ struct PluginEvent {
     last: crate::event::LastEvent,
 }
 
-/// Native discovery hints. These are never accepted from plugin wire messages.
+/// Discovery hints populated by native integrations or validated sensor metadata.
 #[derive(Default)]
 pub(crate) struct DiscoveryDefaults {
     pub disabled: bool,
@@ -281,7 +281,33 @@ impl PluginEntityStore {
     /// holds `self.entries` across registry + adapter registration so
     /// deactivation strictly serializes with in-flight notifications.
     pub fn upsert_entity(&self, params: EntityUpsertParams) -> Result<String, String> {
-        self.upsert_with_defaults(params, Default::default())
+        let mut defaults = DiscoveryDefaults::default();
+        if params.domain == "sensor" {
+            defaults.disabled = params.disabled_by_default;
+            let mut caps = Map::new();
+            if let Some(class) = &params.state_class {
+                if !matches!(
+                    class.as_str(),
+                    "measurement" | "measurement_angle" | "total" | "total_increasing"
+                ) || params.device_class.as_deref() == Some("enum")
+                    || params.options.is_some()
+                {
+                    return Err(format!(
+                        "invalid sensor state_class {class:?} for this registration"
+                    ));
+                }
+                caps.insert("state_class".into(), json!(class));
+            }
+            if params.device_class.as_deref() == Some("enum")
+                && let Some(options) = &params.options
+            {
+                caps.insert("options".into(), json!(options));
+            }
+            if !caps.is_empty() {
+                defaults.sensor_capabilities = Some(caps);
+            }
+        }
+        self.upsert_with_defaults(params, defaults)
     }
 
     pub(crate) fn upsert_with_defaults(

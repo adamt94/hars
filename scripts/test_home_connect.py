@@ -3,13 +3,14 @@
 import json
 import sys
 import unittest
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace as NS
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "plugins/home_connect"))
-from home_connect_plugin import CONNECTED, Account
+from home_connect_plugin import CONNECTED, OPERATION, PROGRESS, SENSORS, Account
 
 sys.path.pop(0)
 
@@ -38,7 +39,12 @@ class HomeConnectTests(unittest.IsolatedAsyncioTestCase):
         key = "BSH.Common.Status.RemoteControlActive"
         aid = "demo"
         appliance = NS(
-            ha_id=aid, brand="Brand", name="Washer", vib="Model", connected=True
+            ha_id=aid,
+            brand="Brand",
+            name="Washer",
+            type="FridgeFreezer",
+            vib="Model",
+            connected=True,
         )
         client = NS(
             get_specific_appliance=AsyncMock(
@@ -61,9 +67,8 @@ class HomeConnectTests(unittest.IsolatedAsyncioTestCase):
 
         await event("PAIRED")
         self.assertEqual(self.messages[0]["params"]["model"], "Model")
-        self.assertEqual(
-            self.account.states, {f"demo-{CONNECTED}": "on", f"demo-{key}": "off"}
-        )
+        self.assertEqual(self.account.states[f"demo-{CONNECTED}"], "on")
+        self.assertEqual(self.account.states[f"demo-{key}"], "off")
         self.assertNotIn("friendly_name", self.messages[-1]["params"]["attributes"])
         await event("STATUS")
         self.assertEqual(self.account.states[f"demo-{key}"], "on")
@@ -89,3 +94,80 @@ class HomeConnectTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(set(self.account.states.values()), {"unavailable"})
         await event("PAIRED")
         self.assertEqual(self.account.states[f"demo-{CONNECTED}"], "on")
+
+    def test_ha_sensor_states_and_ids(self):
+        vectors = json.loads(
+            (ROOT / "scripts/vectors/home_connect_sensors.json").read_text()
+        )
+        self.account.devices["demo"] = NS(connected=True)
+        self.account.status["demo"] = {key: None for key in SENSORS}
+        with patch("home_connect_plugin.datetime") as clock:
+            clock.now.return_value = datetime(2026, 1, 1, tzinfo=UTC)
+            for key, value, uid, expected in vectors:
+                with self.subTest(key=key, value=value):
+                    self.account.status["demo"][OPERATION] = "run"
+                    self.account.update(
+                        "demo",
+                        [NS(key=key, value=value, unit=None)],
+                        status=SENSORS[key]["group"] == "status",
+                    )
+                    self.assertEqual(self.account.states[uid], expected)
+
+    async def test_washer_events_and_program_lifecycle(self):
+        appliance = NS(
+            ha_id="demo",
+            type="Washer",
+            name="Washer",
+            brand="Brand",
+            vib="Model",
+            connected=True,
+        )
+        client = NS(
+            get_status=AsyncMock(return_value=NS(status=[])),
+            get_all_programs=AsyncMock(return_value=NS(active=None, selected=None)),
+        )
+        await self.account.discover(client, appliance)
+        alert = "BSH.Common.Event.ProgramFinished"
+        self.assertEqual(self.account.states["demo-" + alert], "off")
+        self.assertNotIn(
+            "demo-ConsumerProducts.CoffeeMaker.Event.BeanContainerEmpty",
+            self.account.states,
+        )
+
+        async def push(kind, key, value):
+            await self.account.event(
+                client,
+                NS(ha_id="demo", type=kind, data=NS(items=[NS(key=key, value=value)])),
+            )
+
+        await push("EVENT", alert, "BSH.Common.EnumType.EventPresentState.Present")
+        self.assertEqual(self.account.states["demo-" + alert], "present")
+        self.assertEqual(self.account.states["demo-" + PROGRESS], "unavailable")
+        await push("STATUS", OPERATION, "BSH.Common.EnumType.OperationState.Run")
+        await push("NOTIFY", PROGRESS, 42)
+        await push("STATUS", OPERATION, "BSH.Common.EnumType.OperationState.Pause")
+        self.assertEqual(self.account.states["demo-" + PROGRESS], "42")
+        await push("STATUS", OPERATION, "BSH.Common.EnumType.OperationState.Ready")
+        self.assertEqual(self.account.states["demo-" + PROGRESS], "unavailable")
+        await push("STATUS", OPERATION, "BSH.Common.EnumType.OperationState.Run")
+        self.assertEqual(self.account.states["demo-" + PROGRESS], "unknown")
+
+    async def test_temperature_unit_fallback(self):
+        key = "Cooking.Oven.Status.CurrentCavityTemperature"
+        client = NS(
+            get_status=AsyncMock(
+                return_value=NS(status=[NS(key=key, value=90, unit=None)])
+            ),
+            get_status_value=AsyncMock(return_value=NS(unit="°C")),
+        )
+        self.account.devices["demo"] = NS(connected=True)
+        self.account.status["demo"] = {}
+        await self.account.snapshot(client, "demo")
+        self.account.connection("demo", True)
+        self.assertEqual(self.messages[-2]["params"]["unit_of_measurement"], "°C")
+        await self.account.snapshot(client, "demo")
+        client.get_status_value.assert_awaited_once()
+
+        self.account.update("demo", [NS(key=key, value=194, unit="°F")])
+        self.assertEqual(self.messages[-2]["params"]["unit_of_measurement"], "°F")
+        self.assertEqual(self.messages[-1]["params"]["state"], "194")

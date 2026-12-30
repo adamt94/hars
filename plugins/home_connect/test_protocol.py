@@ -68,7 +68,25 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
                     ]
                 }
             elif request.url.path == "/api/homeappliances/demo/status":
-                data = {"status": [{"key": key, "value": False}]}
+                data = {
+                    "status": [
+                        {"key": key, "value": False},
+                        {
+                            "key": "BSH.Common.Status.OperationState",
+                            "value": "BSH.Common.EnumType.OperationState.Run",
+                        },
+                    ]
+                }
+            elif request.url.path == "/api/homeappliances/demo/programs":
+                data = {
+                    "programs": [],
+                    "active": {
+                        "key": "LaundryCare.Washer.Program.Cotton",
+                        "options": [
+                            {"key": "BSH.Common.Option.ProgramProgress", "value": 37}
+                        ],
+                    },
+                }
             elif request.url.path == "/api/homeappliances/events":
                 payload = json.dumps(
                     {
@@ -106,6 +124,15 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
             finally:
                 worker.cancel()
                 await asyncio.gather(worker, return_exceptions=True)
+        self.assertEqual(
+            [
+                m["params"]["state"]
+                for m in messages
+                if m.get("method") == "state.set"
+                and m["params"]["unique_id"] == "demo-BSH.Common.Option.ProgramProgress"
+            ],
+            ["37"],
+        )
         ack = messages.index({"id": 42, "result": {}})
         self.assertEqual(messages[ack - 1]["params"]["state"], "loaded")
         self.assertTrue(any(m["method"] == "state.set" for m in messages[:ack]))
@@ -115,6 +142,44 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
         )
         for req in requests[2:]:
             self.assertEqual(req.headers["authorization"], "Bearer new")
+
+    async def test_reconnect_after_program_ends_offline(self):
+        from types import SimpleNamespace as NS
+        from unittest.mock import AsyncMock
+
+        from aiohomeconnect.model.error import HomeConnectRequestError
+        from home_connect_plugin import OPERATION, PROGRESS
+
+        messages = []
+        account = Account("entry", lambda **m: messages.append(m))
+        account.status["demo"] = {OPERATION: "run", PROGRESS: "37"}
+        appliance = NS(
+            ha_id="demo",
+            brand="Demo",
+            vib="Model",
+            name="Washer",
+            type="Washer",
+            connected=True,
+        )
+        client = NS(
+            get_status=AsyncMock(
+                return_value=NS(
+                    status=[
+                        NS(
+                            key=OPERATION,
+                            value="BSH.Common.EnumType.OperationState.Ready",
+                        )
+                    ]
+                )
+            ),
+            get_all_programs=AsyncMock(side_effect=HomeConnectRequestError("standby")),
+        )
+        await account.discover(client, appliance)
+        self.assertEqual(account.states["demo-" + OPERATION], "ready")
+        self.assertEqual(account.states["demo-" + PROGRESS], "unavailable")
+        states = [m["params"]["state"] for m in messages if m["method"] == "state.set"]
+        self.assertNotIn("run", states)
+        self.assertNotIn("37", states)
 
     async def test_offline_status_does_not_block_other_appliances(self):
         from types import SimpleNamespace as NS
@@ -132,7 +197,14 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
             raise asyncio.CancelledError
 
         appliances = [
-            NS(ha_id=aid, name=aid, brand="Brand", vib="Model", connected=True)
+            NS(
+                ha_id=aid,
+                name=aid,
+                type="FridgeFreezer",
+                brand="Brand",
+                vib="Model",
+                connected=True,
+            )
             for aid in ("first", "second")
         ]
         client = NS(
@@ -142,6 +214,7 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
                     NS(
                         ha_id="first",
                         name="first",
+                        type="FridgeFreezer",
                         brand="Brand",
                         vib="Model",
                         connected=True,

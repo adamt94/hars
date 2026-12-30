@@ -3,10 +3,50 @@
 import asyncio
 import json
 import sys
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 CATALOG = json.loads(Path(__file__).with_name("binary_sensors.json").read_text())
+SENSORS = json.loads(Path(__file__).with_name("sensors.json").read_text())
+OPERATION = "BSH.Common.Status.OperationState"
+PROGRESS = "BSH.Common.Option.ProgramProgress"
+PROGRAM_KEYS = tuple(k for k, spec in SENSORS.items() if spec["group"] == "program")
+RUNNING = {"delayedstart", "run", "pause", "finished"}
 CONNECTED = "BSH.Common.Appliance.Connected"
+
+
+def sensor_state(key, value):
+    if value is None:
+        return "unknown"
+    device_class = SENSORS[key]["registration"].get("device_class")
+    if device_class == "enum":
+        return str(value).rsplit(".", 1)[-1].lower()
+    if device_class == "timestamp":
+        try:
+            return (datetime.now(UTC) + timedelta(seconds=value)).isoformat(
+                timespec="seconds"
+            )
+        except (OverflowError, ValueError, TypeError):
+            return "unknown"
+    return str(value)
+
+
+async def optional_read(request):
+    """An offline endpoint need not prevent reads from the other endpoints."""
+    try:
+        return await request
+    except Exception as exc:
+        from aiohomeconnect.model.error import (
+            HomeConnectError,
+            TooManyRequestsError,
+            UnauthorizedError,
+        )
+
+        if not isinstance(exc, HomeConnectError) or isinstance(
+            exc, (TooManyRequestsError, UnauthorizedError)
+        ):
+            raise
+        return None
 
 
 def send(**message):
@@ -24,6 +64,7 @@ class Account:
         self.setup_id = None
         self.deadline = None
         self.status = {}
+        self.units = {}
 
     def notify(self, method, **params):
         self.emit(method=method, params={"entry_id": self.entry, **params})
@@ -44,6 +85,9 @@ class Account:
             )
 
     def publish(self, ha_id, key, value):
+        if key in SENSORS:
+            self.publish_sensor(ha_id, key, value)
+            return
         spec = CATALOG[key]
         uid = f"{ha_id}-{key}"
         if uid not in self.states:
@@ -61,20 +105,84 @@ class Account:
         state = "unknown" if value is None else ("on" if value else "off")
         self.set_state(uid, state)
 
+    def publish_sensor(self, aid, key, state):
+        spec = SENSORS[key]
+        uid = f"{aid}-{key}"
+        if uid not in self.states:
+            registration = spec["registration"]
+            if spec["fetch_unit"] and aid in self.units:
+                registration = dict(registration, unit_of_measurement=self.units[aid])
+            self.notify(
+                "entity.upsert",
+                domain="sensor",
+                unique_id=uid,
+                device_identifier=aid,
+                **registration,
+            )
+        if not self.devices[aid].connected or (
+            spec["group"] == "program"
+            and self.status[aid].get(OPERATION) not in RUNNING
+        ):
+            state = "unavailable"
+        self.set_state(uid, state)
+
     def connection(self, ha_id, connected):
         self.devices[ha_id].connected = connected
         self.publish(ha_id, CONNECTED, connected)
         for key, value in self.status[ha_id].items():
-            if connected:
+            if connected or key in SENSORS:
                 self.publish(ha_id, key, value)
             else:
                 self.set_state(f"{ha_id}-{key}", "unavailable")
 
-    def update(self, ha_id, items):
+    def update(self, aid, items, *, status=True, publish=True):
+        readings = self.status[aid]
         for item in items:
-            if item.key in CATALOG and item.key != CONNECTED:
-                self.status[ha_id][item.key] = item.value
-                self.publish(ha_id, item.key, item.value)
+            key = item.key
+            if status and key in CATALOG and key != CONNECTED:
+                readings[key] = item.value
+                if publish:
+                    self.publish(aid, key, item.value)
+            elif key in SENSORS and (SENSORS[key]["group"] == "status") == status:
+                if not status and key not in readings:
+                    continue
+                if SENSORS[key]["fetch_unit"]:
+                    unit = item.unit
+                    if unit and self.units.get(aid) != unit:
+                        self.units[aid] = unit
+                        self.states.pop(f"{aid}-{key}", None)
+                readings[key] = sensor_state(key, item.value)
+                if publish:
+                    self.publish_sensor(aid, key, readings[key])
+                if key == OPERATION:
+                    for option in PROGRAM_KEYS:
+                        if option in readings:
+                            if readings[key] not in RUNNING:
+                                readings[option] = "unknown"
+                            if publish:
+                                self.publish_sensor(aid, option, readings[option])
+
+    async def snapshot(self, client, aid):
+        status = await optional_read(client.get_status(aid))
+        items = status.status if status else []
+        for item in items:
+            if (
+                item.key in SENSORS
+                and SENSORS[item.key]["fetch_unit"]
+                and not item.unit
+                and aid not in self.units
+            ):
+                detail = await optional_read(
+                    client.get_status_value(aid, status_key=item.key)
+                )
+                if detail:
+                    item.unit = detail.unit
+        self.update(aid, items, publish=False)
+        if PROGRESS in self.status[aid]:
+            programs = await optional_read(client.get_all_programs(aid))
+            program = programs and (programs.active or programs.selected)
+            if program and program.options:
+                self.update(aid, program.options, status=False, publish=False)
 
     async def discover(self, client, appliance):
         aid = appliance.ha_id
@@ -91,11 +199,14 @@ class Account:
             for key in (CONNECTED, *previous):
                 self.states.pop(f"{aid}-{key}", None)
         self.devices[aid] = appliance
-        # HA restores cached readings on reconnect, then merges the
-        # snapshot. A failed or partial read leaves omitted keys intact.
-        self.connection(aid, appliance.connected)
+        for key, spec in SENSORS.items():
+            if spec["types"] and appliance.type in spec["types"]:
+                previous.setdefault(key, spec["default"] or "unknown")
+        # Merge partial snapshots into cached readings before notifying
+        # automations, so there is no intermediate stale program state.
         if appliance.connected:
-            self.update(aid, (await client.get_status(aid)).status)
+            await self.snapshot(client, aid)
+        self.connection(aid, appliance.connected)
 
     async def event(self, client, event):
         aid = event.ha_id
@@ -109,6 +220,7 @@ class Account:
             self.set_state(f"{aid}-{CONNECTED}", "unavailable")
             for key in self.status.pop(aid):
                 self.set_state(f"{aid}-{key}", "unavailable")
+            self.units.pop(aid, None)
             del self.devices[aid]
         elif event.type == "DISCONNECTED":
             self.connection(aid, False)
@@ -117,6 +229,8 @@ class Account:
                 self.connection(aid, True)
             if event.type == "STATUS":
                 self.update(aid, event.data.items)
+            elif event.type in ("NOTIFY", "EVENT"):
+                self.update(aid, event.data.items, status=False)
 
     async def monitor(self, client):
         from aiohomeconnect.model.error import (

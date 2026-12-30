@@ -268,6 +268,11 @@ pub struct EntityUpsertParams {
     /// For `select` entities: selectable options (`options`).
     #[serde(default)]
     pub options: Option<Vec<String>>,
+    /// Sensor metadata. The enabled default only applies on first discovery.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state_class: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub disabled_by_default: bool,
     /// For `event` entities: the types this source can report.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub event_types: Option<Vec<String>>,
