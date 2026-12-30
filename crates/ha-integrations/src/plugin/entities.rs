@@ -559,6 +559,9 @@ impl PluginEntityStore {
                     ..Default::default()
                 };
                 if params.domain == "light" {
+                    if self.domain == crate::govee_light_local::DOMAIN {
+                        patch.translation_key = Some(Some("govee_light".into()));
+                    }
                     let caps = parse_light_caps(&params);
                     patch.capabilities = Some(Some(json!({
                         "supported_color_modes": caps

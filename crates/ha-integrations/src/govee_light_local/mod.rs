@@ -13,7 +13,9 @@ use std::{
     collections::HashMap,
     io,
     net::{IpAddr, Ipv4Addr, SocketAddr},
+    path::PathBuf,
     sync::Arc,
+    task::Poll,
     time::Duration,
 };
 use tokio::{
@@ -60,7 +62,7 @@ impl Flow for Setup {
             if !cx.current_entries("host").is_empty() {
                 return Step::abort("single_instance_allowed");
             }
-            if discover(true).await.is_err() {
+            if discover(true, cx.entries.config_dir()).await.is_err() {
                 return Step::abort("no_devices_found");
             }
             Step::CreateEntry {
@@ -72,56 +74,109 @@ impl Flow for Setup {
     }
 }
 
+// HA network/util.py selects the configured adapters or the one routing
+// mDNS. Connecting the probe chooses a local address without sending data.
+fn sources(dir: Option<PathBuf>) -> io::Result<Vec<Ipv4Addr>> {
+    let configured = if let Some(dir) = dir {
+        let data = ha_core::storage::Store::new(&dir, "core.network", 1, 1, false)
+            .load::<Value>()
+            .map_err(|e| io::Error::other(e.to_string()))?
+            .unwrap_or_default();
+        serde_json::from_value::<Vec<String>>(
+            data.get("configured_adapters")
+                .cloned()
+                .unwrap_or_else(|| json!([])),
+        )?
+    } else {
+        vec![]
+    };
+    let adapters = if_addrs::get_if_addrs()?;
+    let route = std::net::UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0))
+        .ok()
+        .and_then(|s| {
+            s.connect((Ipv4Addr::new(224, 0, 0, 251), 1)).ok()?;
+            Some(s.local_addr().ok()?.ip())
+        });
+    let external = |ip: Ipv4Addr| {
+        !ip.is_loopback() && !ip.is_link_local() && !ip.is_unspecified() && !ip.is_multicast()
+    };
+    let explicit = adapters.iter().any(|a| configured.contains(&a.name));
+    let default = adapters
+        .iter()
+        .find(|a| Some(a.ip()) == route && matches!(a.ip(), IpAddr::V4(ip) if external(ip)));
+    let mut ips = Vec::new();
+    for a in &adapters {
+        let IpAddr::V4(ip) = a.ip() else { continue };
+        let enabled = if explicit {
+            configured.contains(&a.name)
+        } else if let Some(d) = default {
+            a.name == d.name
+        } else {
+            external(ip)
+        };
+        if enabled && !ip.is_unspecified() && !ips.contains(&ip) {
+            ips.push(ip);
+        }
+    }
+    Ok(ips)
+}
 struct Lan {
-    socket: UdpSocket,
-    interfaces: Vec<Ipv4Addr>,
+    sockets: Vec<UdpSocket>,
     command_port: u16,
 }
 impl Lan {
-    async fn bind() -> io::Result<Self> {
-        let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 4002)).await?;
-        socket.set_multicast_ttl_v4(2)?;
-        let adapters = tokio::task::spawn_blocking(if_addrs::get_if_addrs).await??;
-        let mut interfaces = Vec::new();
-        for adapter in adapters {
-            if let IpAddr::V4(ip) = adapter.ip()
-                && !ip.is_loopback()
-                && !interfaces.contains(&ip)
-                && socket.join_multicast_v4(GROUP, ip).is_ok()
-            {
-                interfaces.push(ip);
-            }
+    async fn bind(ips: Vec<Ipv4Addr>, port: u16) -> io::Result<Self> {
+        let mut sockets = Vec::new();
+        for ip in ips {
+            let socket = UdpSocket::bind((ip, port)).await?;
+            socket.set_multicast_ttl_v4(2)?;
+            socket2::SockRef::from(&socket).set_multicast_if_v4(&ip)?;
+            socket.join_multicast_v4(GROUP, ip)?;
+            sockets.push(socket);
         }
-        if interfaces.is_empty() {
-            interfaces.push(Ipv4Addr::UNSPECIFIED);
+        if sockets.is_empty() {
+            return Err(io::ErrorKind::AddrNotAvailable.into());
         }
         Ok(Self {
-            socket,
-            interfaces,
+            sockets,
             command_port: 4003,
         })
     }
+
     async fn scan(&self) {
-        for ip in &self.interfaces {
-            if socket2::SockRef::from(&self.socket)
-                .set_multicast_if_v4(ip)
-                .is_ok()
-            {
-                let _ = self.socket.send_to(SCAN, (GROUP, 4001)).await;
-            }
+        for socket in &self.sockets {
+            let _ = socket.send_to(SCAN, (GROUP, 4001)).await;
         }
     }
-    async fn send(&self, ip: Ipv4Addr, bytes: &[u8]) -> io::Result<usize> {
-        self.socket.send_to(bytes, (ip, self.command_port)).await
+    // Preserve the receiving interface for status and service commands.
+    async fn recv(&self, buf: &mut [u8]) -> io::Result<(usize, usize, Ipv4Addr)> {
+        std::future::poll_fn(|cx| {
+            for (index, socket) in self.sockets.iter().enumerate() {
+                let mut read = tokio::io::ReadBuf::new(buf);
+                if let Poll::Ready(result) = socket.poll_recv_from(cx, &mut read)
+                    && let SocketAddr::V4(addr) = result?
+                {
+                    return Poll::Ready(Ok((read.filled().len(), index, *addr.ip())));
+                }
+            }
+            Poll::Pending
+        })
+        .await
+    }
+    async fn send(&self, route: (usize, Ipv4Addr), bytes: &[u8]) -> io::Result<usize> {
+        self.sockets[route.0]
+            .send_to(bytes, (route.1, self.command_port))
+            .await
     }
 }
 
 struct Advertisement {
     id: String,
     sku: String,
-    ip: Ipv4Addr,
+    route: (usize, Ipv4Addr),
 }
-fn advertisement(msg: &Value, ip: Ipv4Addr) -> Option<Advertisement> {
+fn advertisement(msg: &Value, route: (usize, Ipv4Addr)) -> Option<Advertisement> {
+    let ip = route.1;
     if msg["cmd"] != "scan" || ip.is_multicast() || ip.is_unspecified() || ip.is_broadcast() {
         return None;
     }
@@ -148,11 +203,19 @@ fn advertisement(msg: &Value, ip: Ipv4Addr) -> Option<Advertisement> {
     Some(Advertisement {
         id: id.into(),
         sku: sku.into(),
-        ip,
+        route,
     })
 }
-async fn discover(confirm: bool) -> Result<(Lan, Advertisement), &'static str> {
-    let lan = Lan::bind().await.map_err(|e| {
+async fn discover(
+    confirm: bool,
+    dir: Option<PathBuf>,
+) -> Result<(Lan, Advertisement), &'static str> {
+    let ips = tokio::task::spawn_blocking(move || sources(dir))
+        .await
+        .ok()
+        .and_then(Result::ok)
+        .ok_or("cannot_connect")?;
+    let lan = Lan::bind(ips, 4002).await.map_err(|e| {
         if e.kind() == io::ErrorKind::AddrInUse {
             "port_in_use"
         } else {
@@ -165,13 +228,11 @@ async fn discover(confirm: bool) -> Result<(Lan, Advertisement), &'static str> {
         lan.scan().await;
         let until = start + Duration::from_secs(if confirm { tick } else { 5 });
         while Instant::now() < until {
-            let Ok(Ok((n, SocketAddr::V4(addr)))) =
-                timeout_at(until, lan.socket.recv_from(&mut buf)).await
-            else {
+            let Ok(Ok((n, index, ip))) = timeout_at(until, lan.recv(&mut buf)).await else {
                 break;
             };
             if let Ok(packet) = serde_json::from_slice::<Value>(&buf[..n])
-                && let Some(ad) = advertisement(&packet["msg"], *addr.ip())
+                && let Some(ad) = advertisement(&packet["msg"], (index, ip))
             {
                 return Ok((lan, ad));
             }
@@ -189,7 +250,7 @@ impl Drop for Entry {
     }
 }
 struct Device {
-    ip: Option<Ipv4Addr>,
+    route: Option<(usize, Ipv4Addr)>,
     seen: Instant,
     flags: u8,
     state: State,
@@ -206,14 +267,27 @@ impl Entry {
         }
     }
     async fn found(&self, lan: &Lan, devices: &mut Devices, ad: Advertisement) {
-        let Advertisement { id, ip, sku } = ad;
-        if !devices.contains_key(&id) && devices.len() >= 512 {
-            return;
-        }
+        let Advertisement { id, route, sku } = ad;
+
         for (other, d) in devices.iter_mut() {
-            if other != &id && d.ip == Some(ip) {
-                d.ip = None;
+            if other != &id && d.route == Some(route) {
+                d.route = None;
                 self.unavailable(other, d);
+            }
+        }
+        // Bound live state, not the number of lights seen since startup.
+        // Registry records survive eviction and recover their original IDs.
+        if devices.len() >= 512 && !devices.contains_key(&id) {
+            devices.retain(|key, d| {
+                if d.route.is_none() || d.seen.elapsed() >= TIMEOUT {
+                    self.unavailable(key, d);
+                    false
+                } else {
+                    true
+                }
+            });
+            if devices.len() >= 512 {
+                return;
             }
         }
         let d = if let Some(d) = devices.get_mut(&id) {
@@ -223,29 +297,35 @@ impl Entry {
                 return;
             };
             devices.entry(id.clone()).or_insert(Device {
-                ip: None,
+                route: None,
                 seen: Instant::now(),
                 flags,
                 state: State::default(),
                 available: false,
             })
         };
-        let query = d.ip != Some(ip) || !d.available;
-        d.ip = Some(ip);
+        let query = d.route != Some(route) || !d.available;
+        d.route = Some(route);
         d.seen = Instant::now();
         if !d.available {
             d.available = true;
             self.publish(&id, d.flags, d.state);
         }
         if query {
-            let _ = lan.send(ip, STATUS).await;
+            let _ = lan.send(route, STATUS).await;
         }
     }
-    async fn handle(&self, lan: &Lan, devices: &mut Devices, ip: Ipv4Addr, msg: &Value) {
-        if let Some(ad) = advertisement(msg, ip) {
+    async fn handle(
+        &self,
+        lan: &Lan,
+        devices: &mut Devices,
+        route: (usize, Ipv4Addr),
+        msg: &Value,
+    ) {
+        if let Some(ad) = advertisement(msg, route) {
             self.found(lan, devices, ad).await;
         } else if msg["cmd"] == "devStatus"
-            && let Some((id, d)) = devices.iter_mut().find(|(_, d)| d.ip == Some(ip))
+            && let Some((id, d)) = devices.iter_mut().find(|(_, d)| d.route == Some(route))
             && d.state.report(&msg["data"]).is_some()
         {
             d.seen = Instant::now();
@@ -260,7 +340,9 @@ impl Entry {
         }
         let mut next = d.state;
         for packet in next.command(d.flags, &c.service, &c.data)? {
-            lan.send(d.ip?, packet.to_string().as_bytes()).await.ok()?;
+            lan.send(d.route?, packet.to_string().as_bytes())
+                .await
+                .ok()?;
         }
         d.state = next;
         self.publish(&c.unique_id, d.flags, next);
@@ -278,28 +360,32 @@ impl Entry {
         let mut update = Instant::now() + Duration::from_secs(30);
         loop {
             tokio::select! {
-                result = lan.socket.recv_from(&mut buf) => {
-                    let Ok((n,SocketAddr::V4(addr)))=result else {return};
-                    if let Ok(packet)=serde_json::from_slice::<Value>(&buf[..n]){
-                        self.handle(&lan,&mut devices,*addr.ip(),&packet["msg"]).await;
+                result = lan.recv(&mut buf) => {
+                    let Ok((n, index, ip)) = result else { return };
+                    if let Ok(packet) = serde_json::from_slice::<Value>(&buf[..n]) {
+                        self.handle(&lan, &mut devices, (index, ip), &packet["msg"]).await;
                     }
                 }
-                Some((call,done)) = rx.recv() => {
-                    if !done.is_closed(){
-                        let ok=self.control(&lan,&mut devices,call).await.is_some();
-                        let _=done.send(ok);
+                Some((call, done)) = rx.recv() => {
+                    if !done.is_closed() {
+                        let ok = self.control(&lan, &mut devices, call).await.is_some();
+                        let _ = done.send(ok);
                     }
                 }
                 _ = sleep_until(scan) => {
                     lan.scan().await;
-                    scan=Instant::now()+Duration::from_secs(60);
+                    scan = Instant::now() + Duration::from_secs(60);
                 }
                 _ = sleep_until(update) => {
-                    for (id,d) in &mut devices {
-                        if d.seen.elapsed()>=TIMEOUT {self.unavailable(id,d);}
-                        if poll && let Some(ip)=d.ip {let _=lan.send(ip,STATUS).await;}
+                    for (id, d) in &mut devices {
+                        if d.seen.elapsed() >= TIMEOUT {
+                            self.unavailable(id, d);
+                        }
+                        if poll && let Some(route) = d.route {
+                            let _ = lan.send(route, STATUS).await;
+                        }
                     }
-                    update=Instant::now()+Duration::from_secs(30);
+                    update = Instant::now() + Duration::from_secs(30);
                 }
             }
         }
@@ -310,6 +396,7 @@ pub fn spawn(
     entry: Map<String, Value>,
     status: Status,
 ) -> tokio::task::JoinHandle<()> {
+    let dir = status.entry().and_then(|(entries, _)| entries.config_dir());
     let mut ready = Some(c.hass().setup_guard());
     let hass = c.hass().clone();
     let active = Arc::new(parking_lot::Mutex::new(None::<mpsc::Sender<Call>>));
@@ -348,7 +435,7 @@ pub fn spawn(
         let poll = entry.get("pref_disable_polling") != Some(&Value::Bool(true));
         let mut delay = 5;
         loop {
-            let error = match discover(false).await {
+            let error = match discover(false, dir.clone()).await {
                 Ok((lan, ad)) => {
                     let mut devices = Devices::new();
                     e.found(&lan, &mut devices, ad).await;

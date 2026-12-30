@@ -494,7 +494,9 @@ Not yet in hars:
 
 Enable LAN control in the Govee app. In **Settings > Devices & services >
 Add integration > Govee lights local**, confirm the scan. A single entry
-discovers lights on IPv4 multicast interfaces. Allow outbound UDP to
+discovers lights on the IPv4 adapters selected in `.storage/core.network`.
+With automatic selection it uses the interface routing mDNS, falling back
+to adapters with non-loopback, non-link-local addresses. Allow outbound UDP to
 `239.255.255.250:4001` and device port 4003, and inbound replies on UDP
 4002. Another controller using port 4002 may prevent setup.
 

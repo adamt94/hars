@@ -24,6 +24,10 @@ async fn reports_modes_and_service_packets_match_ha() {
         let c = e.store.components();
         let rows = c.registry().unwrap().snapshot();
         assert_eq!(rows.entities[0].unique_id, Some(json!(ID)));
+        assert_eq!(
+            rows.entities[0].translation_key.as_deref(),
+            Some("govee_light")
+        );
         let id = EntityId::parse(&rows.entities[0].entity_id).unwrap();
         let mut s = State::default();
         for report in case["reports"].as_array().unwrap() {
@@ -54,16 +58,15 @@ async fn discovery_tracks_address_changes_and_ignores_untrusted_status() {
     let ip = Ipv4Addr::LOCALHOST;
     let peer = UdpSocket::bind((ip, 0)).await.unwrap();
     let lan = Lan {
-        socket: UdpSocket::bind((ip, 0)).await.unwrap(),
-        interfaces: vec![],
+        sockets: vec![UdpSocket::bind((ip, 0)).await.unwrap()],
         command_port: peer.local_addr().unwrap().port(),
     };
     let mut devices = Devices::new();
     let mut scan = json!({"cmd":"scan","data":{"device":ID,"sku":"H6004","ip":"192.0.2.4"}});
-    e.handle(&lan, &mut devices, ip, &scan).await;
+    e.handle(&lan, &mut devices, (0, ip), &scan).await;
     assert!(devices.is_empty());
     scan["data"]["ip"] = Value::Null;
-    e.handle(&lan, &mut devices, ip, &scan).await;
+    e.handle(&lan, &mut devices, (0, ip), &scan).await;
     let mut buf = [0; 256];
     let n = peer.recv(&mut buf).await.unwrap();
     assert_eq!(&buf[..n], STATUS);
@@ -72,14 +75,19 @@ async fn discovery_tracks_address_changes_and_ignores_untrusted_status() {
     let id = EntityId::parse(&rows.entities[0].entity_id).unwrap();
     let state = || c.hass().states().get(&id).unwrap().state.to_string();
     let mut report = json!({"cmd":"devStatus","data":{"onOff":1,"brightness":51,"color":{"r":80,"g":121,"b":202},"colorTemInKelvin":0}});
-    e.handle(&lan, &mut devices, Ipv4Addr::new(127, 0, 0, 2), &report)
-        .await;
+    e.handle(
+        &lan,
+        &mut devices,
+        (0, Ipv4Addr::new(127, 0, 0, 2)),
+        &report,
+    )
+    .await;
     assert_eq!(state(), "off");
-    e.handle(&lan, &mut devices, ip, &report).await;
+    e.handle(&lan, &mut devices, (0, ip), &report).await;
     assert_eq!(state(), "on");
     report["data"]["onOff"] = json!(0);
     report["data"]["brightness"] = json!(101);
-    e.handle(&lan, &mut devices, ip, &report).await;
+    e.handle(&lan, &mut devices, (0, ip), &report).await;
     assert_eq!(state(), "on");
     let call = || EntityCallParams {
         domain: "light".into(),
@@ -98,11 +106,103 @@ async fn discovery_tracks_address_changes_and_ignores_untrusted_status() {
     tokio::time::advance(TIMEOUT).await;
     assert!(e.control(&lan, &mut devices, call()).await.is_none());
     scan["data"]["device"] = json!("02:00:00:00:00:00:00:02");
-    e.handle(&lan, &mut devices, ip, &scan).await;
+    e.handle(&lan, &mut devices, (0, ip), &scan).await;
     assert_eq!(state(), "unavailable");
     assert!(e.control(&lan, &mut devices, call()).await.is_none());
     scan["data"]["device"] = json!(ID);
-    e.handle(&lan, &mut devices, ip, &scan).await;
+    e.handle(&lan, &mut devices, (0, ip), &scan).await;
     assert_eq!(state(), "off");
     assert_eq!(c.registry().unwrap().snapshot().entities.len(), 2);
+}
+
+// Linux provides the entire 127/8 range without provisioning aliases.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn excluded_interface_cannot_create_or_move_a_light() {
+    let enabled = Ipv4Addr::LOCALHOST;
+    let excluded = Ipv4Addr::new(127, 0, 0, 2);
+    let src = Ipv4Addr::new(127, 0, 0, 3);
+    let moved = Ipv4Addr::new(127, 0, 0, 4);
+    let peer = UdpSocket::bind((src, 0)).await.unwrap();
+    let other = UdpSocket::bind((moved, 0)).await.unwrap();
+    let mut lan = Lan::bind(vec![enabled], 0).await.unwrap();
+    lan.command_port = peer.local_addr().unwrap().port();
+    let port = lan.sockets[0].local_addr().unwrap().port();
+    let packet = json!({"msg":{"cmd":"scan","data":{"device":ID,"sku":"H6004"}}}).to_string();
+    let e = entry();
+    let mut devices = Devices::new();
+    let mut buf = [0; 512];
+    for (from, expected) in [(&peer, src), (&other, moved)] {
+        // Packets to the excluded address must not reach the receive queue.
+        other
+            .send_to(packet.as_bytes(), (excluded, port))
+            .await
+            .unwrap();
+        peer.send_to(packet.as_bytes(), (excluded, port))
+            .await
+            .unwrap();
+        from.send_to(packet.as_bytes(), (enabled, port))
+            .await
+            .unwrap();
+        let (n, i, ip) = tokio::time::timeout(Duration::from_secs(2), lan.recv(&mut buf))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(ip, expected);
+        let msg: Value = serde_json::from_slice(&buf[..n]).unwrap();
+        e.handle(&lan, &mut devices, (i, ip), &msg["msg"]).await;
+        assert_eq!(devices[ID].route, Some((0, expected)));
+        assert_eq!(devices.len(), 1);
+        assert_eq!(
+            lan.sockets[0].try_recv(&mut buf).unwrap_err().kind(),
+            io::ErrorKind::WouldBlock
+        );
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn expired_fingerprints_free_capacity_and_keep_registry_identity() {
+    let ip = Ipv4Addr::LOCALHOST;
+    let peer = UdpSocket::bind((ip, 0)).await.unwrap();
+    let lan = Lan {
+        sockets: vec![UdpSocket::bind((ip, 0)).await.unwrap()],
+        command_port: peer.local_addr().unwrap().port(),
+    };
+    let e = entry();
+    let c = e.store.components();
+    let mut devices = Devices::new();
+    let scan = |id: &str| json!({"cmd":"scan","data":{"device":id,"sku":"H6004"}});
+    e.handle(&lan, &mut devices, (0, ip), &scan(ID)).await;
+    let original = c.registry().unwrap().snapshot().entities[0].id.clone();
+    for i in 1..512 {
+        devices.insert(
+            format!("{i:016x}"),
+            Device {
+                route: Some((0, ip)),
+                seen: Instant::now(),
+                flags: 0,
+                state: State::default(),
+                available: false,
+            },
+        );
+    }
+    tokio::time::advance(TIMEOUT).await;
+    let new_id = "02:00:00:00:00:00:00:02";
+    e.handle(
+        &lan,
+        &mut devices,
+        (0, Ipv4Addr::new(127, 0, 0, 2)),
+        &scan(new_id),
+    )
+    .await;
+    assert_eq!(devices.len(), 1);
+    assert!(devices.contains_key(new_id));
+    e.handle(&lan, &mut devices, (0, ip), &scan(ID)).await;
+    let rows = c.registry().unwrap().snapshot();
+    assert_eq!(rows.entities.len(), 2);
+    assert!(
+        rows.entities
+            .iter()
+            .any(|r| r.id == original && r.unique_id == Some(json!(ID)))
+    );
 }
