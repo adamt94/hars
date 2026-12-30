@@ -104,6 +104,7 @@ pub const HANDLERS: &[&Handler] = &[
     #[cfg(feature = "tplink")]
     &crate::tplink::HANDLER,
     &crate::tuya::config_flow::HANDLER,
+    &crate::wled::config_flow::HANDLER,
     &crate::zwave_js::config_flow::HANDLER,
 ];
 
@@ -133,6 +134,11 @@ const OF_ENTRY: &[(&str, &[&str], OfEntry)] = &[
         crate::homekit::DOMAIN,
         &[SOURCE_OPTIONS],
         crate::homekit::config_flow::options,
+    ),
+    (
+        crate::wled::DOMAIN,
+        &[SOURCE_OPTIONS, SOURCE_RECONFIGURE],
+        crate::wled::config_flow::of_entry,
     ),
     (crate::tuya::DOMAIN, &[SOURCE_REAUTH], |_, entry| {
         crate::tuya::config_flow::reauth(entry)
@@ -2138,6 +2144,16 @@ impl Manager {
                     crate::matter::spawn(&self.components, entry.clone(), status)
                 }),
                 crate::matter::COMPONENTS
+                    .iter()
+                    .copied()
+                    .map(Cow::Borrowed)
+                    .collect(),
+            ),
+            Some(crate::wled::DOMAIN) => (
+                Running::start_told(entry_id, status, attempted, |status| {
+                    crate::wled::spawn(&self.components, entry.clone(), status)
+                }),
+                crate::wled::COMPONENTS
                     .iter()
                     .copied()
                     .map(Cow::Borrowed)

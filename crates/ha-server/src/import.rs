@@ -1018,6 +1018,7 @@ fn check_entry_versions(entries: &[Map<String, Value>], ha_version: &str) -> any
         // config flow (`entry_too_new` refuses what comes after).
         let seen = match domain {
             d if d == ha_integrations::hue::DOMAIN => 2,
+            d if d == ha_integrations::wled::DOMAIN => 2,
             #[cfg(feature = "mqtt")]
             d if d == ha_integrations::mqtt::DOMAIN => 2,
             d if d == ha_integrations::shelly::DOMAIN => 3,

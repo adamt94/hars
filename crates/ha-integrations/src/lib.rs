@@ -54,6 +54,7 @@ pub mod tplink;
 pub mod tuya;
 pub mod vacuum;
 pub mod weather;
+pub mod wled;
 mod zwave_js;
 
 use ha_core::Hass;
@@ -69,6 +70,7 @@ pub const SUPPORTED: &[&str] = &[
     switchbot_cloud::DOMAIN,
     lifx::DOMAIN,
     matter::DOMAIN,
+    wled::DOMAIN,
     zwave_js::DOMAIN,
     #[cfg(feature = "mqtt")]
     mqtt::DOMAIN,
@@ -545,6 +547,17 @@ pub fn start(
             matter::spawn(&components, entry, status)
         }));
         running.extend(matter::COMPONENTS);
+    }
+    for entry in enabled(wled::DOMAIN).cloned().collect::<Vec<_>>() {
+        let entry_id = field(&entry, "entry_id").unwrap_or_default();
+        let status = match store {
+            Some(store) => config_entries::Status::new(store.clone(), &entry_id),
+            None => config_entries::Status::none(),
+        };
+        tasks.push(Running::start(&entry_id, status, |status| {
+            wled::spawn(&components, entry, status)
+        }));
+        running.extend(wled::COMPONENTS);
     }
     for entry in enabled(zwave_js::DOMAIN).cloned().collect::<Vec<_>>() {
         let entry_id = field(&entry, "entry_id").unwrap_or_default();

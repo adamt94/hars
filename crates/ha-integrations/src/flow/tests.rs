@@ -2587,3 +2587,84 @@ async fn zwave_js_manual_setup_and_push() {
         "unavailable"
     );
 }
+
+#[tokio::test]
+async fn wled_manual_setup_options_and_push() {
+    use futures_util::SinkExt;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio_tungstenite::{accept_async, tungstenite::Message};
+    let home = home().await;
+    let FlowResult::Form {
+        flow_id, schema, ..
+    } = home.flows.init("wled", SOURCE_USER).await.unwrap()
+    else {
+        panic!()
+    };
+    assert_eq!(schema_json(schema.as_deref())[0]["name"], "host");
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let host = listener.local_addr().unwrap().to_string();
+    let fixture: Value = serde_json::from_str(include_str!("../wled/vectors/device.json")).unwrap();
+    let raw = fixture["cases"][0]["raw"].clone();
+    let (close, closed) = tokio::sync::oneshot::channel();
+    let server = tokio::spawn(async move {
+        for path in ["/json", "/presets.json", "/json", "/presets.json"] {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let mut buf = Vec::new();
+            while !buf.ends_with(b"\r\n\r\n") {
+                buf.push(stream.read_u8().await.unwrap());
+            }
+            assert!(buf.starts_with(format!("GET {path} ").as_bytes()));
+            let data = if path == "/json" {
+                &raw
+            } else {
+                &raw["presets"]
+            }
+            .to_string();
+            stream.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{data}",data.len()).as_bytes()).await.unwrap();
+        }
+        let mut ws = accept_async(listener.accept().await.unwrap().0)
+            .await
+            .unwrap();
+        let mut update = raw;
+        update["state"]["on"] = json!(false);
+        ws.send(Message::text(update.to_string())).await.unwrap();
+        closed.await.unwrap();
+    });
+    let result = home
+        .flows
+        .configure(&flow_id, Some(vec![("host".into(), json!(host))]))
+        .await
+        .unwrap();
+    let id = entry_id(&result);
+    let entry = home.entries.get(&id).unwrap();
+    assert_eq!(entry["unique_id"], "020000000001");
+    assert_eq!(entry["minor_version"], 2);
+    assert_eq!(entry["data"]["host"], host);
+    tokio::time::timeout(std::time::Duration::from_secs(3), async {
+        while state(&home.hass, "light.ribbon")["state"] != "off" {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .unwrap();
+    let FlowResult::Form {
+        flow_id, schema, ..
+    } = home.flows.init_options(&id).await.unwrap()
+    else {
+        panic!()
+    };
+    let field = &schema_json(schema.as_deref())[0];
+    assert_eq!(field["name"], "keep_master_light");
+    assert_eq!(field["default"], false);
+    home.flows.abort(&flow_id).unwrap();
+    let FlowResult::Form {
+        step_id, schema, ..
+    } = home.flows.init_reconfigure("wled", id).await.unwrap()
+    else {
+        panic!()
+    };
+    assert_eq!(step_id, "user");
+    assert_eq!(schema.unwrap()[0].suggested, Some(json!(host)));
+    close.send(()).unwrap();
+    server.await.unwrap();
+}
