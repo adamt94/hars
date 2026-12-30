@@ -764,6 +764,10 @@ Production readings update from the server in native units. Legacy Binary
 Sensor entities on other device classes, signal strength, additional battery
 diagnostics and read-only indicators start disabled. Changes to sensor
 metadata take effect on a new node snapshot.
+Thermostat Mode and setpoint-only devices expose climate entities. Where
+supported, these include temperature ranges, fan modes, presets, operating
+state and humidity. Model-specific selection of floor or external temperature
+probes is pending.
 Door Lock provides a lock and a mode selector. The older Lock command class
 provides a lock on endpoints without Door Lock. User code and credential
 management, other command classes and Supervisor add-on management are pending.

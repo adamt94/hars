@@ -8,6 +8,7 @@ mod cover;
 mod entities;
 mod scales;
 mod sensor;
+mod thermostat;
 use crate::json_socket::{LIMIT, OFFLINE, Result, Socket};
 use crate::{
     components::Components,
@@ -36,8 +37,20 @@ pub const COMPONENTS: &[&str] = &[
     "cover",
     "sensor",
     "binary_sensor",
+    "climate",
 ];
-type Call = (EntityCallParams, oneshot::Sender<bool>);
+// A paired temperature write must never switch between Away and Auto
+// setpoints while awaiting the low setpoint acknowledgement.
+type RangeKey = Arc<std::sync::OnceLock<u64>>;
+type Call = (EntityCallParams, oneshot::Sender<bool>, Option<RangeKey>);
+
+fn check_range(pair: &RangeKey, request: &Value) -> bool {
+    match request["valueId"]["propertyKey"].as_u64() {
+        Some(low @ (1 | 13)) => pair.set(low + 1).is_ok(),
+        Some(high @ (2 | 14)) => pair.get() == Some(&high),
+        _ => false,
+    }
+}
 
 struct Entry {
     id: String,
@@ -57,6 +70,7 @@ pub fn spawn(
     let hass = c.hass().clone();
     let active = Arc::new(parking_lot::Mutex::new(None::<mpsc::Sender<Call>>));
     let sender = active.clone();
+    let thermostats = ThermostatQueues::default();
     let store = PluginEntityStore::builtin(
         DOMAIN,
         COMPONENTS,
@@ -64,7 +78,7 @@ pub fn spawn(
         Arc::new(move |call| {
             // Capture this connection before waiting for queue space. A
             // reconnect drops its receiver and cannot replay a queued call.
-            Box::pin(dispatch(sender.lock().clone(), call))
+            Box::pin(thermostats.submit(sender.lock().clone(), call))
         }),
     )
     .with_domain_scoped_ids();
@@ -127,13 +141,14 @@ pub fn spawn(
     })
 }
 
-async fn dispatch(
+async fn dispatch_one(
     tx: Option<mpsc::Sender<Call>>,
     call: EntityCallParams,
+    pair: Option<RangeKey>,
 ) -> std::result::Result<(), ServiceError> {
     let attempt = async {
         let (reply, done) = oneshot::channel();
-        tx?.send((call, reply)).await.ok()?;
+        tx?.send((call, reply, pair)).await.ok()?;
         done.await.ok()
     };
     match timeout(LIMIT, attempt).await {
@@ -183,13 +198,14 @@ async fn listen(
                 }
                 nodes.event(msg)?;
             },
-            Some((call, reply)) = rx.recv() => {
+            Some((call, reply,pair)) = rx.recv() => {
                 if reply.is_closed() { continue }
                 let (node,wait,mut request)=match nodes.prepare(call,seq+1){
                     None=>continue,
-                    Some(Command::Noop)=>{let _=reply.send(true);continue},
+                    Some(Command::Noop)=>{let _=reply.send(pair.is_none_or(|p|p.get().is_none()));continue},
                     Some(Command::Set{node,wait,request})=>(node,wait,request),
                 };
+                if let Some(pair)=pair && !check_range(&pair,&request){continue;}
                 pending.retain(|(_,_,reply)|!reply.is_closed());
                 seq += 1;
                 request["messageId"]=json!(seq.to_string());
@@ -198,6 +214,75 @@ async fn listen(
             }
         }
     }
+}
+
+// A climate service can span multiple controller acknowledgements. Serialize
+// only calls to that entity. The weak map retains no idle task or mutex.
+#[derive(Default)]
+struct ThermostatQueues(
+    parking_lot::Mutex<std::collections::HashMap<String, std::sync::Weak<tokio::sync::Mutex<()>>>>,
+);
+
+impl ThermostatQueues {
+    fn submit(
+        &self,
+        tx: Option<mpsc::Sender<Call>>,
+        call: EntityCallParams,
+    ) -> impl Future<Output = std::result::Result<(), ServiceError>> + Send + 'static + use<> {
+        let queue = (call.domain == "climate").then(|| {
+            let mut queues = self.0.lock();
+            queues.retain(|_, q| q.strong_count() > 0);
+            if let Some(q) = queues
+                .get(&call.unique_id)
+                .and_then(std::sync::Weak::upgrade)
+            {
+                return q;
+            }
+            let q = Arc::new(tokio::sync::Mutex::new(()));
+            queues.insert(call.unique_id.clone(), Arc::downgrade(&q));
+            q
+        });
+        async move {
+            let _guard = match queue {
+                Some(q) => Some(
+                    timeout(LIMIT, q.lock_owned())
+                        .await
+                        .map_err(|_| ServiceError::Failed("Z-Wave thermostat busy".into()))?,
+                ),
+                None => None,
+            };
+            dispatch(tx, call).await
+        }
+    }
+}
+
+// HA awaits the mode before selecting the setpoint, then writes low before high.
+// Keep every step on this connection and stop immediately on command failure.
+async fn dispatch(
+    tx: Option<mpsc::Sender<Call>>,
+    mut call: EntityCallParams,
+) -> std::result::Result<(), ServiceError> {
+    if call.domain == "climate" && call.service == "set_temperature" {
+        if let Some(mode) = call.data.remove("hvac_mode") {
+            let mut change = call.clone();
+            change.service = "set_hvac_mode".into();
+            change.data = Map::from_iter([("hvac_mode".into(), mode)]);
+            dispatch_one(tx.clone(), change, None).await?;
+        }
+        if call.data.contains_key("target_temp_high")
+            && let Some(low) = call.data.remove("target_temp_low")
+        {
+            let mut first = call.clone();
+            first.data = Map::from_iter([("target_temp_low".into(), low)]);
+            let pair = RangeKey::default();
+            dispatch_one(tx.clone(), first, Some(pair.clone())).await?;
+            if pair.get().is_none() {
+                return Ok(());
+            }
+            return dispatch_one(tx, call, Some(pair)).await;
+        }
+    }
+    dispatch_one(tx, call, None).await
 }
 
 #[cfg(test)]

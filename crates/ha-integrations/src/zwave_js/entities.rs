@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 use std::collections::HashMap;
 
 enum Kind {
+    Thermostat(Box<super::thermostat::Thermostat>),
     Sensor(super::sensor::Sensor),
     Switch,
     Motor(Box<Motor>),
@@ -147,7 +148,7 @@ impl<'a> Nodes<'a> {
                     uid.push('-');
                     uid.push_str(&prop(&v["propertyKey"]));
                 }
-                let target = if matches!(kind, Kind::Sensor(_)) {
+                let target = if matches!(kind, Kind::Sensor(_) | Kind::Thermostat(_)) {
                     None
                 } else if door_mode(v)
                     || matches!(
@@ -177,6 +178,10 @@ impl<'a> Nodes<'a> {
                 params.device_identifier = Some(identifier.clone());
                 let defaults = match &kind {
                     Kind::Sensor(sensor) => sensor.defaults(&params),
+                    Kind::Thermostat(_) => crate::plugin::entities::DiscoveryDefaults {
+                        climate_precision: Some(crate::climate::Precision::Tenths),
+                        ..Default::default()
+                    },
                     _ => Default::default(),
                 };
                 self.entry
@@ -283,6 +288,17 @@ impl<'a> Nodes<'a> {
                     &Value::Null
                 };
                 for c in self.controls.get_mut(&id).into_iter().flatten() {
+                    if let Kind::Thermostat(t) = &mut c.kind {
+                        if t.report(args, value, present) {
+                            if endpoint(&c.primary) == endpoint(args)
+                                && same_property(&c.primary, args)
+                            {
+                                c.present = present;
+                            }
+                            publish(self.entry, c, value)?;
+                        }
+                        continue;
+                    }
                     if endpoint(&c.primary) != endpoint(args) {
                         continue;
                     }
@@ -356,6 +372,10 @@ impl<'a> Nodes<'a> {
                 })
                 .map(|c| (node, c))
         })?;
+        if let Kind::Thermostat(t) = &mut s.kind {
+            let us = self.entry.store.components().hass().config().unit_system_v2 == "us_customary";
+            return t.prepare(&call, node, !s.sleeping, us);
+        }
         if let Kind::Motor(motor) = &mut s.kind {
             let (key, value) =
                 motor.prepare(&call, seq, s.target.as_ref().filter(|_| s.writable))?;
@@ -426,7 +446,7 @@ pub(super) fn value_id(v: &Value) -> Value {
     )
 }
 
-fn same_property(a: &Value, b: &Value) -> bool {
+pub(super) fn same_property(a: &Value, b: &Value) -> bool {
     ["commandClass", "property", "propertyKey"]
         .iter()
         .all(|k| a[*k] == b[*k])
@@ -523,6 +543,14 @@ fn discover(node: &Value, values: &[Value], v: &Value) -> Option<(Kind, EntityUp
         v["property"].as_str(),
         meta["type"].as_str(),
     ) {
+        (64, Some("mode"), Some("number")) | (67, Some("setpoint"), Some("number")) => (
+            "climate",
+            Kind::Thermostat(Box::new(super::thermostat::Thermostat::discover(
+                values,
+                v,
+                &mut params,
+            )?)),
+        ),
         (37, Some("currentValue"), _) if binary_switch(values, ep) => ("switch", Kind::Switch),
         (38, Some("currentValue"), Some("number")) => multilevel(node, values, v, ep, &mut params)?,
         (106, Some("currentValue"), _) => (
@@ -571,7 +599,12 @@ fn discover(node: &Value, values: &[Value], v: &Value) -> Option<(Kind, EntityUp
     };
     params.domain = domain.into();
     let label = match kind {
-        Kind::Switch | Kind::Lock | Kind::Level(_) | Kind::Barrier | Kind::Motor(_) => "",
+        Kind::Switch
+        | Kind::Lock
+        | Kind::Level(_)
+        | Kind::Barrier
+        | Kind::Motor(_)
+        | Kind::Thermostat(_) => "",
         Kind::Valve => "Valve control",
         _ => {
             if !matches!(kind, Kind::Sensor(_)) {
@@ -634,6 +667,7 @@ fn publish(entry: &Entry, c: &Control, value: &Value) -> Result<()> {
         "unavailable".into()
     } else {
         match &c.kind {
+            Kind::Thermostat(t) => return t.publish(entry, &c.uid),
             Kind::Motor(motor) => return motor.publish(entry, &c.uid),
             Kind::Barrier => cover::barrier_state(value),
             Kind::Level(_) => return publish_level(entry, c, false),

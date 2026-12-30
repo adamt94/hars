@@ -309,6 +309,68 @@ async def windows(driver):
     return cases
 
 
+async def thermostats(driver):
+    from homeassistant.components.zwave_js.climate import ZWaveClimate
+    cases = []
+    for modes in [None, {"0": "Off", "1": "Heat", "2": "Cool", "3": "Auto",
+                         "6": "Fan", "8": "Dry", "11": "Eco heat", "13": "Away"}]:
+        node = SimpleNamespace(node_id=7, values={}, endpoints={}, device_class=None,
+            manufacturer_id=None, product_id=None, product_type=None, firmware_version=None,
+            client=AsyncMock(), status=4, status_event=asyncio.Event())
+        node.client.async_send_command.return_value = {"result": {"status": 255}}
+        node.async_send_command = Node.async_send_command.__get__(node)
+        node.async_set_value = Node.async_set_value.__get__(node)
+
+        def add(cc, prop, raw, key=None, **meta):
+            data = dict(commandClass=cc, endpoint=1, property=prop, value=raw,
+                        metadata=dict(type="number", readable=True, writeable=True, **meta))
+            if key is not None:
+                data["propertyKey"] = key
+            value = Value(node, data)
+            node.values[value.value_id] = value
+            return value
+
+        primary = add(67, "setpoint", 20, 1, min=5, max=32, unit="°C")
+        add(49, "Air temperature", 19.5, unit="°C", ccSpecific={"sensorType": 1, "scale": 0})
+        if modes:
+            primary = add(64, "mode", 1, states=modes)
+            for key in [2, 8, 11, 13, 14]:
+                add(67, "setpoint", 24, key, min=8, max=35, unit="°C")
+            add(49, "Humidity", 54, unit="%", ccSpecific={"sensorType": 5, "scale": 0})
+            add(66, "state", 1)
+            add(68, "mode", 0, states={"0": "Auto", "1": "Low"})
+            add(69, "state", 1, states={"1": "Running"})
+        device = SimpleNamespace(id="fixture", name="Test thermostat", name_by_user=None)
+        info = next(discovery.async_discover_single_value(primary, device, {device.id: set()}))
+        entity = ZWaveClimate(Mock(), driver, info)
+        case = dict(uid=entity.unique_id, name=entity.name, features=entity.supported_features,
+                    hvac_modes=entity.hvac_modes, presets=entity.preset_modes, fans=entity.fan_modes,
+                    values=[v.data.copy() for v in node.values.values()], reports=[], commands=[])
+        for raw in ([0, 2, 3, 6, 8, 11, 13, None, 1] if modes else [20]):
+            primary.update({"value": raw})
+            case["reports"].append(dict(raw=raw, state=entity.hvac_mode, min_temp=entity.min_temp,
+                max_temp=entity.max_temp, temperature=entity.target_temperature,
+                target_temp_low=entity.target_temperature_low, target_temp_high=entity.target_temperature_high,
+                hvac_action=entity.hvac_action, current_temperature=entity.current_temperature,
+                current_humidity=entity.current_humidity, fan_mode=entity.fan_mode,
+                preset_mode=entity.preset_mode, **(entity.extra_state_attributes or {})))
+        calls = [("set_temperature", {"temperature": 21.5})]
+        if modes:
+            calls.extend([("set_fan_mode", {"fan_mode": "Low"}), ("set_preset_mode", {"preset_mode": "Away"}),
+                          ("set_hvac_mode", {"hvac_mode": "cool"}), ("turn_off", {}), ("turn_on", {}),
+                          ("set_temperature", {"target_temp_low": 19.0, "target_temp_high": 26.0})])
+        for service, data in calls:
+            if service == "turn_on":
+                primary.update({"value": 0})
+            if "target_temp_low" in data:
+                primary.update({"value": 3})
+            node.client.async_send_command.reset_mock()
+            await getattr(entity, "async_" + service)(**data)
+            case["commands"].append([service, data, [c.args[0] for c in node.client.async_send_command.call_args_list]])
+        cases.append(case)
+    return cases
+
+
 def scales(driver):
     from homeassistant.components.zwave_js import sensor
     from zwave_js_server.const.command_class.multilevel_sensor import MULTILEVEL_SENSOR_TYPE_TO_SCALE_MAP
@@ -435,6 +497,7 @@ async def main():
         print("[\n" + ",\n".join(json.dumps(row, ensure_ascii=False) for row in scales(driver)) + "\n]")
         return
     print(json.dumps({
+        "thermostats": await thermostats(driver),
         "sensors": sensors(driver),
         "windows": await windows(driver),
         "covers": await covers(driver),
