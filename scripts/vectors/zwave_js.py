@@ -58,6 +58,57 @@ def names(endpoints):
     return {"endpoints": endpoints, "names": result}
 
 
+async def controls(driver):
+    from homeassistant.components.zwave_js.button import ZwaveBooleanNodeButton
+    from homeassistant.components.zwave_js.number import ZwaveNumberEntity
+    from homeassistant.components.zwave_js.select import ZwaveSelectEntity
+
+    cases = []
+    for cc, prop, label, raw, metadata, cls in [
+        (38, "currentValue", "Dimmer", 42, dict(min=0, max=99, unit="%", writeable=False), ZwaveNumberEntity),
+        (117, "local", "Local protection", 2, dict(states={"0": "Off", "2": "Locked"}), ZwaveSelectEntity),
+        (50, "reset", "Reset meter", False, {}, ZwaveBooleanNodeButton),
+        (135, 80, "Identify", False, dict(readable=False), ZwaveBooleanNodeButton),
+    ]:
+        node = SimpleNamespace(node_id=7, values={}, endpoints={}, device_class=SimpleNamespace(
+            generic=SimpleNamespace(label="Thermostat"), specific=SimpleNamespace(label="Test")),
+            manufacturer_id=None, product_id=None, product_type=None, firmware_version=None,
+            client=AsyncMock(), status=4, status_event=asyncio.Event())
+        node.client.async_send_command.return_value = {"result": {"status": 255}}
+        node.async_send_command = Node.async_send_command.__get__(node)
+        node.async_set_value = Node.async_set_value.__get__(node)
+        data = dict(commandClass=cc, endpoint=1, property=prop, value=raw,
+                    metadata={"type": "boolean" if isinstance(raw, bool) else "number",
+                              "label": label, "writeable": True, "readable": True, **metadata})
+        if cc == 135:
+            data["propertyKey"] = 1
+        value = Value(node, data)
+        node.values[value.value_id] = value
+        device = SimpleNamespace(id="fixture", name="Test device", name_by_user=None)
+        info = next(discovery.async_discover_single_value(value, device, {device.id: set()}))
+        entity = object.__new__(cls)
+        entity.info = info
+        case = dict(domain=info.platform, uid=helpers.get_unique_id(driver, value.value_id),
+                    name=entity.generate_name(include_value_name=True, alternate_value_name=info.platform_hint if cc == 38 else None),
+                    values=[data])
+        if cc == 38:
+            target = dict(commandClass=cc, endpoint=1, property="targetValue", metadata={"writeable": True})
+            case["values"].append(target)
+            entity._target_value = Value(node, target)
+            case.update(state=str(entity.native_value), service="set_value", data={"value": 65.0},
+                        min=entity.native_min_value, max=entity.native_max_value, unit=entity.native_unit_of_measurement)
+            await entity.async_set_native_value(65.0)
+        elif cc == 117:
+            case.update(state=entity.current_option, service="select_option", data={"option": "Off"})
+            await entity.async_select_option("Off")
+        else:
+            case.update(state="unknown", service="press", data={})
+            await entity.async_press()
+        case["command"] = node.client.async_send_command.call_args.args[0]
+        cases.append(case)
+    return cases
+
+
 async def main():
     flow = config_flow.ZWaveJSConfigFlow()
     form = await flow.async_step_manual()
@@ -87,6 +138,7 @@ async def main():
     )
     await switch.async_turn_on()
     print(json.dumps({
+        "controls": await controls(driver),
         "strips": [names([1, 2]), names([0, 1, 2])],
         "discovery": [discover(ccs) for ccs in ([37], [37, 38], [37, 51], [37, 38, 51])],
         "command": client.async_send_command.call_args.args[0],

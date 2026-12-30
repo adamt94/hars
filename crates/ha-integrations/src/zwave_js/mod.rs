@@ -21,7 +21,7 @@ use tokio::{
 };
 use tokio_tungstenite::tungstenite::Message;
 pub const DOMAIN: &str = "zwave_js";
-pub const COMPONENTS: &[&str] = &[DOMAIN, "switch"];
+pub const COMPONENTS: &[&str] = &[DOMAIN, "switch", "number", "select", "button"];
 type Call = (EntityCallParams, oneshot::Sender<bool>);
 
 struct Entry {

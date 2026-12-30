@@ -1,4 +1,158 @@
 {
+  "controls": [
+    {
+      "domain": "number",
+      "uid": "42.7-38-1-currentValue",
+      "name": "Valve control",
+      "values": [
+        {
+          "commandClass": 38,
+          "endpoint": 1,
+          "property": "currentValue",
+          "value": 42,
+          "metadata": {
+            "type": "number",
+            "label": "Dimmer",
+            "writeable": false,
+            "readable": true,
+            "min": 0,
+            "max": 99,
+            "unit": "%"
+          }
+        },
+        {
+          "commandClass": 38,
+          "endpoint": 1,
+          "property": "targetValue",
+          "metadata": {
+            "writeable": true
+          }
+        }
+      ],
+      "state": "42.0",
+      "service": "set_value",
+      "data": {
+        "value": 65.0
+      },
+      "min": 0.0,
+      "max": 99.0,
+      "unit": "%",
+      "command": {
+        "command": "node.set_value",
+        "nodeId": 7,
+        "valueId": {
+          "commandClass": 38,
+          "property": "targetValue",
+          "endpoint": 1
+        },
+        "value": 65.0
+      }
+    },
+    {
+      "domain": "select",
+      "uid": "42.7-117-1-local",
+      "name": "Local protection",
+      "values": [
+        {
+          "commandClass": 117,
+          "endpoint": 1,
+          "property": "local",
+          "value": 2,
+          "metadata": {
+            "type": "number",
+            "label": "Local protection",
+            "writeable": true,
+            "readable": true,
+            "states": {
+              "0": "Off",
+              "2": "Locked"
+            }
+          }
+        }
+      ],
+      "state": "Locked",
+      "service": "select_option",
+      "data": {
+        "option": "Off"
+      },
+      "command": {
+        "command": "node.set_value",
+        "nodeId": 7,
+        "valueId": {
+          "commandClass": 117,
+          "property": "local",
+          "endpoint": 1
+        },
+        "value": 0
+      }
+    },
+    {
+      "domain": "button",
+      "uid": "42.7-50-1-reset",
+      "name": "Reset meter",
+      "values": [
+        {
+          "commandClass": 50,
+          "endpoint": 1,
+          "property": "reset",
+          "value": false,
+          "metadata": {
+            "type": "boolean",
+            "label": "Reset meter",
+            "writeable": true,
+            "readable": true
+          }
+        }
+      ],
+      "state": "unknown",
+      "service": "press",
+      "data": {},
+      "command": {
+        "command": "node.set_value",
+        "nodeId": 7,
+        "valueId": {
+          "commandClass": 50,
+          "property": "reset",
+          "endpoint": 1
+        },
+        "value": true
+      }
+    },
+    {
+      "domain": "button",
+      "uid": "42.7-135-1-80-1",
+      "name": "Identify",
+      "values": [
+        {
+          "commandClass": 135,
+          "endpoint": 1,
+          "property": 80,
+          "value": false,
+          "metadata": {
+            "type": "boolean",
+            "label": "Identify",
+            "writeable": true,
+            "readable": false
+          },
+          "propertyKey": 1
+        }
+      ],
+      "state": "unknown",
+      "service": "press",
+      "data": {},
+      "command": {
+        "command": "node.set_value",
+        "nodeId": 7,
+        "valueId": {
+          "commandClass": 135,
+          "property": 80,
+          "endpoint": 1,
+          "propertyKey": 1
+        },
+        "value": true
+      }
+    }
+  ],
   "strips": [
     {
       "endpoints": [

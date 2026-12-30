@@ -171,3 +171,76 @@ async fn group_larger_than_queue_reaches_server_before_any_reply() {
         }
     }
 }
+
+#[tokio::test]
+async fn thermostat_protection_and_buttons_match_ha() {
+    let fixtures: Value = serde_json::from_str(include_str!("vectors/setup.json")).unwrap();
+    let entry = entry();
+    let mut nodes = entities::Nodes::new(42, &entry);
+    let cases = fixtures["controls"].as_array().unwrap();
+    let values: Vec<_> = cases
+        .iter()
+        .flat_map(|c| c["values"].as_array().unwrap())
+        .collect();
+    nodes.add(json!({"nodeId":7,"ready":true,"endpoints":[{"index":1,"deviceClass":{"generic":{"label":"Thermostat"}}}],"values":values})).unwrap();
+    let components = entry.store.components();
+    let rows = components.registry().unwrap().snapshot();
+    for case in cases {
+        let row = rows
+            .entities
+            .iter()
+            .find(|r| Some(&case["uid"]) == r.unique_id.as_ref())
+            .unwrap();
+        assert_eq!(case["name"], row.original_name.as_deref().unwrap());
+        let state = || {
+            components
+                .hass()
+                .states()
+                .get(&ha_core::EntityId::parse(&row.entity_id).unwrap())
+                .unwrap()
+        };
+        assert_eq!(case["state"], state().state.as_str());
+        if case["domain"] == "number" {
+            for k in ["min", "max"] {
+                assert_eq!(case[k], state().attributes[k]);
+            }
+            assert_eq!(case["unit"], state().attributes["unit_of_measurement"]);
+        }
+        let call = || EntityCallParams {
+            unique_id: case["uid"].as_str().unwrap().into(),
+            domain: case["domain"].as_str().unwrap().into(),
+            service: case["service"].as_str().unwrap().into(),
+            data: case["data"].as_object().unwrap().clone(),
+            ..call(7)
+        };
+        let Some(entities::Command::Set { request, .. }) = nodes.command(call()) else {
+            panic!()
+        };
+        assert_eq!(case["command"], request);
+        let event = |name| json!({"type":"event","event":{"source":"node","event":name,"nodeId":7,"args":case["values"][0]}});
+        nodes.event(event("value removed")).unwrap();
+        assert_eq!("unavailable", state().state.as_str());
+        assert!(nodes.command(call()).is_none());
+        nodes.event(event("value added")).unwrap();
+        assert_eq!(case["state"], state().state.as_str());
+    }
+}
+
+#[tokio::test]
+async fn incomplete_interview_keeps_registry_identity_but_blocks_commands() {
+    let entry = entry();
+    let mut nodes = entities::Nodes::new(42, &entry);
+    let switch = json!({"commandClass":37,"property":"currentValue","value":true});
+    nodes
+        .add(json!({"nodeId":7,"ready":true,"values":[switch]}))
+        .unwrap();
+    let registry = entry.store.components().registry().unwrap().clone();
+    let before = registry.snapshot().entities[0].id.clone();
+    nodes
+        .add(json!({"nodeId":7,"ready":true,"values":[]}))
+        .unwrap();
+    assert!(nodes.command(call(7)).is_none());
+    assert_eq!(before, registry.snapshot().entities[0].id);
+    nodes.event(json!({"type":"event","event":{"source":"node","event":"value added","nodeId":7,"args":switch}})).unwrap();
+    assert!(nodes.command(call(7)).is_some());
+}
