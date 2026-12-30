@@ -17,6 +17,7 @@ use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Arc;
 
+pub mod input_boolean;
 pub mod persistent_notification;
 pub mod zone;
 
@@ -32,6 +33,7 @@ struct Collection {
 /// The stored zones and people.
 #[derive(Debug, Default)]
 pub struct Components {
+    pub input_boolean: Arc<input_boolean::Inputs>,
     pub zones: Vec<Map<String, Value>>,
     /// The person store's items (changed at runtime when an app registers).
     persons: parking_lot::RwLock<Vec<Map<String, Value>>>,
@@ -42,7 +44,7 @@ pub struct Components {
 }
 
 /// `StorageCollection`'s save delay.
-const PERSON_SAVE_DELAY: std::time::Duration = std::time::Duration::from_secs(10);
+const COLLECTION_SAVE_DELAY: std::time::Duration = std::time::Duration::from_secs(10);
 
 #[derive(Debug, Default)]
 struct Tracked {
@@ -214,6 +216,10 @@ impl Components {
             Vec::new()
         });
         Self {
+            input_boolean: input_boolean::Inputs::load(config_dir).unwrap_or_else(|e| {
+                tracing::error!("{e}");
+                input_boolean::Inputs::unavailable()
+            }),
             zones: zones.unwrap_or_default().items,
             persons: parking_lot::RwLock::new(persons),
             ..Default::default()
@@ -223,6 +229,7 @@ impl Components {
     /// Any problem is an error: for the importer.
     pub fn load_strict(config_dir: &Path) -> Result<Self, StoreError> {
         Ok(Self {
+            input_boolean: input_boolean::Inputs::load(config_dir)?,
             zones: zone_store(config_dir)
                 .load::<Collection>()?
                 .unwrap_or_default()
@@ -234,7 +241,7 @@ impl Components {
 
     /// Whether a `.storage` key is one of these stores.
     pub fn is_store(key: &str) -> bool {
-        key == ZONE_KEY || key == PERSON_KEY
+        matches!(key, ZONE_KEY | PERSON_KEY | input_boolean::DOMAIN)
     }
 
     /// Create the zone and person entities, as HA does at start-up. People
@@ -389,6 +396,7 @@ impl Components {
 
     /// Write the person store if a change is pending (at stop).
     pub async fn flush(&self) {
+        self.input_boolean.flush().await;
         if let Some(save) = self.person_save.get() {
             save.flush().await;
         }
@@ -417,7 +425,7 @@ impl Components {
             p.get("id").and_then(Value::as_str).map(str::to_owned)
         };
         if let Some(save) = self.person_save.get() {
-            save.schedule(PERSON_SAVE_DELAY);
+            save.schedule(COLLECTION_SAVE_DELAY);
         }
         let Some(person_id) = person_id else {
             return;
@@ -477,7 +485,7 @@ impl Components {
             id
         };
         if let Some(save) = self.person_save.get() {
-            save.schedule(PERSON_SAVE_DELAY);
+            save.schedule(COLLECTION_SAVE_DELAY);
         }
         let entity = match registry {
             Some(r) => {

@@ -1,0 +1,445 @@
+//! HA's input_boolean. YAML and storage share an ID namespace, but only
+//! the latter belongs to the WebSocket collection and its delayed save.
+use ha_core::storage::{DelayedSave, Store, StoreError};
+use ha_core::yaml::Yaml;
+use ha_core::{
+    Attributes, EntityId, EntityTarget, Hass, Schema, ServiceCall, ServiceError, SupportsResponse,
+};
+use ha_registry::{EntityPatch, Registry};
+use parking_lot::Mutex;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::path::Path;
+use std::sync::{Arc, OnceLock};
+use tokio::sync::broadcast;
+
+pub const DOMAIN: &str = "input_boolean";
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct Item {
+    pub id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub initial: Option<bool>,
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+struct Stored {
+    items: Vec<Item>,
+    #[serde(flatten)]
+    extra: serde_json::Map<String, Value>,
+}
+
+#[derive(Debug, Default)]
+struct Collection {
+    stored: Stored,
+    yaml: Vec<Item>,
+    live: std::collections::HashMap<String, EntityId>,
+    changes: Option<broadcast::Sender<Arc<Value>>>,
+}
+
+#[derive(Debug, Default)]
+pub struct Inputs {
+    data: Mutex<Collection>,
+    read_only: bool,
+    save: OnceLock<Arc<DelayedSave>>,
+}
+
+fn store(dir: &Path) -> Store {
+    Store::new(dir, DOMAIN, 1, 1, false)
+}
+
+pub fn boolean(v: &Value) -> Result<bool, String> {
+    match v {
+        Value::Bool(b) => return Ok(*b),
+        Value::Number(n) => return Ok(n.as_f64() != Some(0.)),
+        Value::String(s) => match s.trim().to_ascii_lowercase().as_str() {
+            "1" | "true" | "yes" | "on" | "enable" => return Ok(true),
+            "0" | "false" | "no" | "off" | "disable" => return Ok(false),
+            _ => {}
+        },
+        _ => {}
+    }
+    Err(format!(
+        "invalid boolean value {}",
+        ha_core::py::str_json(v)
+    ))
+}
+
+pub fn yaml(config: Option<&Yaml>) -> Result<Vec<Item>, String> {
+    let Some(config) = config.and_then(|c| c.get(DOMAIN)) else {
+        return Ok(vec![]);
+    };
+    let Yaml::Map(rows) = config else {
+        if matches!(config, Yaml::Null) {
+            return Ok(vec![]);
+        }
+        return Err("expected a dictionary".into());
+    };
+    let mut items = Vec::new();
+    for (key, value) in rows {
+        let id = key
+            .as_str()
+            .filter(|s| !s.is_empty() && ha_core::slugify(s) == *s)
+            .ok_or("invalid input_boolean id")?;
+        let mut fields = match value.to_json() {
+            Value::Null => Default::default(),
+            Value::Object(fields) => fields,
+            _ => return Err(format!("invalid configuration for {id}")),
+        };
+        let initial = fields.remove("initial").as_ref().map(boolean).transpose()?;
+        let name = fields
+            .remove("name")
+            .map(|v| match v {
+                Value::Null | Value::Array(_) | Value::Object(_) => Err("invalid name"),
+                _ => Ok(ha_core::py::str_json(&v).into_owned()),
+            })
+            .transpose()?;
+        let icon = fields
+            .remove("icon")
+            .map(|v| ha_core::py::str_json(&v).into_owned());
+        if icon.as_ref().is_some_and(|s| !s.contains(':')) || !fields.is_empty() {
+            return Err(format!("invalid input_boolean configuration for {id}"));
+        }
+        items.push(Item {
+            id: id.into(),
+            name,
+            icon,
+            initial,
+            extra: fields,
+        });
+    }
+    Ok(items)
+}
+
+impl Collection {
+    fn install(&mut self, hass: &Hass, registry: &Registry, item: &Item, editable: bool) {
+        let row = registry.get_or_create_entity(
+            DOMAIN,
+            DOMAIN,
+            &item.id,
+            None,
+            EntityPatch {
+                original_name: Some(item.name.clone()),
+                original_icon: Some(item.icon.clone()),
+                suggested_object_id: Some(Some(item.id.clone())),
+                ..Default::default()
+            },
+        );
+        if row.disabled_by.is_some() {
+            return;
+        }
+        let Ok(entity) = EntityId::parse(&row.entity_id) else {
+            return;
+        };
+        let restore = hass.restore();
+        let on = self
+            .live
+            .get(&item.id)
+            .and_then(|id| hass.states().get(id))
+            .map(|s| s.state == "on")
+            .or(item.initial)
+            .unwrap_or_else(|| {
+                restore
+                    .last_state(entity.as_str())
+                    .is_some_and(|s| s["state"] == "on")
+            });
+        restore.register(entity.as_str(), None);
+        let mut attrs = Attributes::new();
+        attrs.insert("editable".into(), json!(editable));
+        if let Some(name) = row.name.as_ref().or(item.name.as_ref()) {
+            attrs.insert("friendly_name".into(), json!(name));
+        }
+        if let Some(icon) = row.icon.as_ref().or(item.icon.as_ref()) {
+            attrs.insert("icon".into(), json!(icon));
+        }
+        hass.set_state(entity.clone(), if on { "on" } else { "off" }, attrs);
+        self.live.insert(item.id.clone(), entity);
+    }
+
+    fn remove(&mut self, hass: &Hass, registry: &Registry, id: &str) {
+        if let Some(entity) = self.live.remove(id) {
+            hass.restore().unregister(hass, entity.as_str());
+            hass.remove_state(&entity);
+        }
+        if let Some(row) = registry.entity_by_unique_id(DOMAIN, DOMAIN, id) {
+            registry.remove_entity(&row.entity_id);
+        }
+    }
+
+    fn reload(&mut self, hass: &Hass, registry: &Registry, mut items: Vec<Item>) {
+        items.retain(|x| {
+            self.yaml.iter().any(|s| s.id == x.id)
+                || !self.stored.items.iter().any(|s| s.id == x.id)
+        });
+        for old in std::mem::take(&mut self.yaml) {
+            if !items.iter().any(|i| i.id == old.id) {
+                if let Some(stored) = self.stored.items.iter().find(|s| s.id == old.id).cloned() {
+                    self.install(hass, registry, &stored, true);
+                } else {
+                    self.remove(hass, registry, &old.id)
+                }
+            }
+        }
+        for item in &items {
+            self.install(hass, registry, item, false)
+        }
+        self.yaml = items;
+    }
+
+    fn change(&self, kind: &str, item: &Item) {
+        if let Some(tx) = &self.changes
+            && tx.receiver_count() > 0
+        {
+            let _ = tx.send(Arc::new(change(kind, item)));
+        }
+    }
+}
+
+fn change(kind: &str, item: &Item) -> Value {
+    json!({"change_type":kind,"input_boolean_id":item.id,"item":item})
+}
+
+impl Inputs {
+    pub(crate) fn load(dir: &Path) -> Result<Arc<Self>, StoreError> {
+        let stored = store(dir).load()?.unwrap_or_default();
+        Ok(Arc::new(Self {
+            data: Mutex::new(Collection {
+                stored,
+                ..Default::default()
+            }),
+            ..Default::default()
+        }))
+    }
+
+    pub(crate) fn unavailable() -> Arc<Self> {
+        Arc::new(Self {
+            read_only: true,
+            ..Default::default()
+        })
+    }
+
+    pub fn setup(
+        self: &Arc<Self>,
+        hass: &Hass,
+        registry: &Arc<Registry>,
+        config: Option<&Yaml>,
+        dir: &Path,
+    ) {
+        let mut data = self.data.lock();
+        let items = yaml(config).unwrap_or_else(|e| {
+            tracing::error!("input_boolean: {e}");
+            vec![]
+        });
+        for item in &items {
+            data.install(hass, registry, item, false)
+        }
+        data.yaml = items;
+        let stored = std::mem::take(&mut data.stored.items);
+        for item in &stored {
+            if !data.yaml.iter().any(|i| i.id == item.id) {
+                data.install(hass, registry, item, true)
+            }
+        }
+        data.stored.items = stored;
+        drop(data);
+        let weak = Arc::downgrade(self);
+        let store = store(dir);
+        let _ = self.save.set(DelayedSave::spawn(DOMAIN, move || {
+            let Some(inputs) = weak.upgrade() else {
+                return Ok(());
+            };
+            let snapshot = inputs.data.lock().stored.clone();
+            store.save(&snapshot)
+        }));
+        for name in ["turn_on", "turn_off", "toggle"] {
+            let (weak, reg, h) = (Arc::downgrade(self), Arc::downgrade(registry), hass.clone());
+            hass.services().register_described(
+                DOMAIN,
+                name,
+                Schema::entity_service(),
+                SupportsResponse::None,
+                || json!({"fields":{},"target":{"entity":[{"domain":[DOMAIN]}]}}),
+                move |call| {
+                    let res = match (weak.upgrade(), reg.upgrade()) {
+                        (Some(inputs), Some(reg)) => inputs.turn(&h, &reg, name, &call),
+                        _ => Ok(()),
+                    };
+                    async { res.map(|()| None) }
+                },
+            );
+        }
+    }
+
+    fn turn(
+        &self,
+        hass: &Hass,
+        registry: &Registry,
+        name: &str,
+        call: &ServiceCall,
+    ) -> Result<(), ServiceError> {
+        let target = call.entity_ids()?;
+        let data = self.data.lock();
+        let indirect = registry.snapshot().target_entities(&call.data);
+        for entity in data.live.values() {
+            if let EntityTarget::Ids(ids) = &target
+                && !ids.contains(entity)
+                && !indirect.iter().any(|s| s == entity.as_str())
+            {
+                continue;
+            }
+            let Some(state) = hass.states().get(entity) else {
+                continue;
+            };
+            let on = name == "turn_on" || (name == "toggle" && state.state != "on");
+            hass.set_state_with_context(
+                entity.clone(),
+                if on { "on" } else { "off" },
+                state.attributes.clone(),
+                Some(call.context.clone()),
+            );
+        }
+        Ok(())
+    }
+
+    pub fn register_reload(
+        self: &Arc<Self>,
+        hass: &Hass,
+        registry: &Arc<Registry>,
+        admin: impl Fn(&str) -> Option<bool> + Send + Sync + 'static,
+        load: impl Fn() -> Result<Vec<Item>, String> + Send + Sync + 'static,
+    ) {
+        let (weak, reg, h, load) = (
+            Arc::downgrade(self),
+            Arc::downgrade(registry),
+            hass.clone(),
+            Arc::new(load),
+        );
+        let serial = Arc::new(tokio::sync::Mutex::new(()));
+        hass.services().register_with_schema(
+            DOMAIN,
+            "reload",
+            Some(Schema::new()),
+            SupportsResponse::None,
+            move |call| {
+                let authorized = call.context.user_id.as_deref().map_or(Some(true), &admin);
+                let (weak, reg, h, load, serial) = (
+                    weak.clone(),
+                    reg.clone(),
+                    h.clone(),
+                    load.clone(),
+                    serial.clone(),
+                );
+                async move {
+                    match authorized {
+                        Some(true) => {}
+                        Some(false) => return Err(ServiceError::Failed("Unauthorized".into())),
+                        None => return Err(ServiceError::Failed("UnknownUser".into())),
+                    }
+                    let _guard = serial.lock().await;
+                    let items = tokio::task::spawn_blocking(move || load())
+                        .await
+                        .map_err(|e| ServiceError::Failed(e.to_string()))?
+                        .map_err(ServiceError::Failed)?;
+                    if let (Some(inputs), Some(reg)) = (weak.upgrade(), reg.upgrade()) {
+                        inputs.data.lock().reload(&h, &reg, items)
+                    }
+                    Ok(None)
+                }
+            },
+        );
+    }
+
+    pub fn list(&self) -> Value {
+        json!(self.data.lock().stored.items)
+    }
+
+    pub fn subscribe(&self) -> (Value, broadcast::Receiver<Arc<Value>>) {
+        let mut data = self.data.lock();
+        let rx = data
+            .changes
+            .get_or_insert_with(|| broadcast::channel(64).0)
+            .subscribe();
+        (
+            Value::Array(
+                data.stored
+                    .items
+                    .iter()
+                    .map(|s| change("added", s))
+                    .collect(),
+            ),
+            rx,
+        )
+    }
+
+    pub fn writable(&self) -> bool {
+        !self.read_only && self.save.get().is_some()
+    }
+
+    /// None for a missing storage id. A YAML item never becomes editable.
+    pub fn edit(
+        &self,
+        hass: &Hass,
+        registry: &Registry,
+        id: Option<&str>,
+        item: Option<Item>,
+    ) -> Option<Value> {
+        if !self.writable() {
+            return None;
+        }
+        let mut data = self.data.lock();
+        let result = if let Some(id) = id {
+            let index = data.stored.items.iter().position(|s| s.id == id)?;
+            let shadowed = data.yaml.iter().any(|s| s.id == id);
+            if let Some(mut item) = item {
+                item.id = id.into();
+                if !shadowed {
+                    data.install(hass, registry, &item, true)
+                }
+                data.change("updated", &item);
+                data.stored.items[index] = item;
+                json!(data.stored.items[index])
+            } else {
+                let old = data.stored.items.remove(index);
+                if !shadowed {
+                    data.remove(hass, registry, id)
+                }
+                data.change("removed", &old);
+                Value::Null
+            }
+        } else {
+            let mut item = item?;
+            let base = ha_core::slugify(item.name.as_deref()?);
+            item.id = base.clone();
+            let mut n = 1;
+            while data
+                .stored
+                .items
+                .iter()
+                .chain(&data.yaml)
+                .any(|s| s.id == item.id)
+            {
+                n += 1;
+                item.id = format!("{base}_{n}");
+            }
+            data.install(hass, registry, &item, true);
+            data.change("added", &item);
+            let result = json!(item);
+            data.stored.items.push(item);
+            result
+        };
+        self.save.get()?.schedule(super::COLLECTION_SAVE_DELAY);
+        Some(result)
+    }
+
+    pub(crate) async fn flush(&self) {
+        if let Some(save) = self.save.get() {
+            save.flush().await
+        }
+    }
+}

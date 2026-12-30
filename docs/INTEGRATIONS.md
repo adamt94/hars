@@ -47,6 +47,7 @@ using it.
 | [Weather](#weather) | `met` | Cloud, fetched about once an hour | Onboarding |
 | [Sun](#sun) | `sun` | None, calculated | On by default |
 | [Companion app](#companion-app) | `mobile_app` | The app calls hars | Log in from the app |
+| [Toggle helpers](#toggle-helpers) | `input_boolean` | None | Always on |
 | [People and zones](#people-and-zones) | `person`, `zone` | None | Always on |
 
 The domains that hars starts from config entries are the `SUPPORTED` list in
@@ -443,8 +444,8 @@ scenes and automations. The log names each camera that is left out. If you need
 one of them, remove the entry in hars, or wait before you move.
 
 The same happens to what hars itself doesn't have yet, and the log says nothing
-of that: alarm panels, water heaters, valves, lawn mowers, scripts, and helpers
-such as `input_boolean`. Look at the entities of your bridge in hars, not only
+of that: alarm panels, water heaters, valves, lawn mowers and scripts.
+Look at the entities of your bridge in hars, not only
 at the list below.
 
 `hars import` brings Home Assistant's `homekit` entries over with their keys
@@ -1156,6 +1157,18 @@ message can use Markdown. A second message with the same `notification_id`
 replaces the first. As in Home Assistant, a restart clears them.
 
 Not yet: the `persistent_notification` trigger.
+
+### Toggle helpers
+
+Create a toggle in the UI or define it under `input_boolean:` in
+`configuration.yaml`. For example, `quiet_hours:` creates
+`input_boolean.quiet_hours`. Use `input_boolean.turn_on`, `turn_off` or
+`toggle` from an automation. At startup, a configured `initial` value wins.
+Otherwise the helper restores its last state and defaults to off.
+
+UI helpers live in `.storage/input_boolean`, which `hars import` copies
+verbatim. Only administrators can edit these helpers or run
+`input_boolean.reload` to pick up YAML changes.
 
 ### People and zones
 

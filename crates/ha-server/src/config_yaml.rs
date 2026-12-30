@@ -20,7 +20,7 @@ pub fn load(dir: &Path) -> Result<Option<Yaml>, ha_core::yaml::YamlError> {
 /// The file as it is now, for a reload, or why HA's `load_yaml_config_file`
 /// would refuse it (it is gone, doesn't parse, or isn't a mapping; an empty
 /// one is a mapping of nothing). Blocking.
-fn reloaded(dir: &Path) -> Result<Yaml, String> {
+pub fn reloaded(dir: &Path) -> Result<Yaml, String> {
     match load(dir) {
         Ok(Some(config @ (Yaml::Map(_) | Yaml::Null))) => Ok(config),
         Ok(Some(_)) => {
@@ -49,7 +49,7 @@ pub fn has_homekit(dir: &Path) -> Result<bool, String> {
 /// Whether hars reads a key's contents: `recorder:` exactly, and every
 /// `automation` key (HA collects `automation <label>:` too).
 fn is_read(key: &str, domain: &str) -> bool {
-    key == "recorder" || domain == "automation"
+    matches!(key, "recorder" | "input_boolean") || domain == "automation"
 }
 
 /// Domains where a bare key (`default_config:`, `frontend:`) changes nothing
@@ -216,7 +216,7 @@ mod tests {
     #[test]
     fn read_keys_are_never_ignored() {
         let config = load(
-            "recorder:\n  purge_keep_days: 3\nautomation:\n  - alias: a\nautomation old:\n  - alias: b\n",
+            "input_boolean:\n  quiet:\nrecorder:\n  purge_keep_days: 3\nautomation:\n  - alias: a\nautomation old:\n  - alias: b\n",
         );
         assert_eq!(ignored(&config), vec![]);
     }
