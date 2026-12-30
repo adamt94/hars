@@ -27,6 +27,7 @@ using it.
 | [Samsung TV](#samsung-tv) | `samsungtv` | Local WebSocket and Wake-on-LAN | Install the plugin after import or before pairing |
 | [LG webOS TV](#lg-webos-tv) | `webostv` | Local WebSocket, optional Wake-on-LAN | Install the plugin after import or before pairing |
 | [Sonos](#sonos) | `sonos` | Local UPnP events and SOAP | Install the plugin after import or before UI setup |
+| [Home Connect](#home-connect) | `home_connect` | Cloud SSE push | Install the plugin after importing an account |
 | [SmartThings](#smartthings) | `smartthings` | Cloud SSE push or PAT polling | Install the plugin after import or before token setup |
 | [Google Cast](#google-cast) | `cast` | Local, found by mDNS, pushed over TLS | The UI, or import |
 | [Philips Hue](#philips-hue) | `hue` | Local, pushed by the bridge | The UI, or import |
@@ -614,6 +615,13 @@ player controls for playback, grouping, favorites and URLs. The Sonos actions
 read, play and remove queue items. Queue positions start at zero. Target one
 room per group when removing tracks. Soundbar settings and battery level
 depend on the model.
+
+### Home Connect
+
+The [Home Connect plugin](../plugins/home_connect/README.md) monitors imported
+accounts. Configure OAuth application credentials for refresh. It publishes
+connectivity and binary sensors over a single event stream per account.
+Appliance controls and new-account setup are pending.
 
 ### SmartThings
 

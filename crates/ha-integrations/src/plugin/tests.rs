@@ -4399,3 +4399,63 @@ async fn dlna_dmr_duplicate_flow_repairs_url_in_place() {
     plugins.shutdown_all().await;
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[tokio::test]
+async fn home_connect_keeps_device_name_on_disconnect() {
+    let dir = temp_dir("home-connect");
+    let plugin = InstalledPlugin::load(
+        &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../plugins/home_connect"),
+    )
+    .unwrap();
+    let icons: Value = serde_json::from_str(plugin.icons_for("entity").unwrap()).unwrap();
+    assert!(icons["binary_sensor"]["remote_control"]["state"]["off"].is_string());
+    let hass = Hass::new();
+    let registry = Registry::new(&hass, &dir, Registries::default());
+    let store = entities::PluginEntityStore::new(
+        Arc::new(plugin),
+        Components::new(&hass, registry.clone(), Profiles::default()),
+        Arc::new(|_| Box::pin(async { Ok(()) })),
+    );
+    store.activate_entry("one");
+    let device = store
+        .upsert_device(
+            serde_json::from_value(json!({"entry_id":"one","identifier":"washer","name":"Washer"}))
+                .unwrap(),
+        )
+        .unwrap();
+    registry
+        .update_device(
+            &device,
+            &ha_registry::DevicePatch {
+                name_by_user: Some(Some("Laundry".into())),
+                ..Default::default()
+            },
+            &|_| false,
+        )
+        .unwrap();
+    let id = store
+        .upsert_entity(protocol::EntityUpsertParams {
+            entry_id: "one".into(),
+            domain: "binary_sensor".into(),
+            unique_id: "washer-connected".into(),
+            device_identifier: Some("washer".into()),
+            name: Some("Connectivity".into()),
+            ..Default::default()
+        })
+        .unwrap();
+    store
+        .set_state(
+            serde_json::from_value(
+                json!({"entry_id":"one","unique_id":"washer-connected","state":"on"}),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    store.mark_all_unavailable();
+    let state = hass
+        .states()
+        .get(&ha_core::EntityId::parse(&id).unwrap())
+        .unwrap();
+    assert_eq!(state.attributes["friendly_name"], "Laundry Connectivity");
+    let _ = std::fs::remove_dir_all(dir);
+}

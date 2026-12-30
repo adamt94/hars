@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+python=${HARS_HOME_CONNECT_PYTHON:-"$dir/../.data/home_connect/.venv/bin/python3"}
+if [ ! -x "$python" ] && [ -x "$dir/.venv/bin/python3" ]; then
+  python="$dir/.venv/bin/python3"
+elif [ ! -x "$python" ]; then
+  python=python3
+fi
+exec "$python" -B -u "$dir/home_connect_plugin.py"

@@ -1673,3 +1673,19 @@ a v3 entry using the offline test backend's mock SSE session,
 
 The separate Python child used 34,416 KiB RSS including the test harness
 and excluding live TLS and cloud traffic.
+
+### Home Connect monitoring, 2026-12-30
+
+The aarch64 musl host measured 13,477,408 bytes, up 192 bytes from
+`124b3b46`. The plugin shares the longer SmartThings shutdown deadline for
+OAuth refresh. In a network-isolated Linux container, an imported washer
+received a status event through aiohomeconnect 0.36.0 with an in-memory
+HTTP transport. The REST API confirmed the new state before measurement.
+`PERF_GATE=1 scripts/perf.sh` passed.
+
+| build and config | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
+|---|---|---|---|---|---|---|---|---|
+| default, Home Connect | 12.85 MiB | 67 ms | 9.6 MiB | 9.6 MiB | 0.000 % | 0.00 | 12 | 30s warm-up, 60s quiet |
+
+The separate Python child used 34,824 KiB RSS including the mock transport
+and excluding live TLS traffic.

@@ -1061,6 +1061,9 @@ integration items below for users.
   household, v1 imports, local push, groups, favorites and queue controls.
   Queue reads are paged and bounded to the host response budget. Media
   browsing, announcements and multiple households remain outside this scope.
+- Home Connect ([#113](https://github.com/adamt94/hars/issues/113)) supports
+  imported accounts and binary sensors via the [plugin](../plugins/home_connect/README.md).
+  Other platforms, services and interactive setup remain open.
 - SmartThings ([#113](https://github.com/adamt94/hars/issues/113)) supports
   v3 imports, OAuth2 token rotation, SSE push (or PAT polling), appliances,
   hub devices and scenes via the [SmartThings plugin](../plugins/smartthings/README.md).
