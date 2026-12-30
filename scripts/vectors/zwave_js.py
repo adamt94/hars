@@ -160,6 +160,67 @@ async def locks(driver):
     return cases
 
 
+async def colors(driver):
+    from homeassistant.components.zwave_js.light import MULTI_COLOR_MAP, ZwaveLight, ZwaveColorOnOffLight
+
+    cases = []
+    for cc, keys in [(38, [2, 3, 4]), (38, [0, 2, 3, 4]), (38, [1, 2, 3, 4]),
+                     (38, [0, 1, 2, 3, 4]), (38, [0, 1]), (37, [2, 3, 4]), (51, [2, 3, 4])]:
+        node = SimpleNamespace(node_id=7, values={}, endpoints={}, device_class=None,
+                               manufacturer_id=None, product_id=None, product_type=None,
+                               firmware_version=None, client=AsyncMock(), status=4, status_event=asyncio.Event())
+        node.client.async_send_command.return_value = {"result": {"status": 255}}
+        node.async_send_command = Node.async_send_command.__get__(node)
+        node.async_set_value = Node.async_set_value.__get__(node)
+
+        def add(command, prop, kind, raw, **kwargs):
+            meta = dict(type=kind, writeable=prop.startswith("target"))
+            if prop == "targetColor":
+                meta["valueChangeOptions"] = ["transitionDuration"]
+            value = Value(node, dict(commandClass=command, endpoint=1, property=prop,
+                                     value=raw, metadata=meta, **kwargs))
+            node.values[value.value_id] = value
+            return value
+
+        if cc != 51:
+            for prop in ("currentValue", "targetValue"):
+                add(cc, prop, "boolean" if cc == 37 else "number", True if cc == 37 else 49)
+        channels = {MULTI_COLOR_MAP[k]: [128, 127, 40, 100, 20][k] for k in keys}
+        combined = add(51, "currentColor", "any", channels)
+        add(51, "targetColor", "any", channels)
+        for k in keys:
+            for prop in ("currentColor", "targetColor"):
+                add(51, prop, "number", channels[MULTI_COLOR_MAP[k]], propertyKey=k)
+        device = SimpleNamespace(id="fixture", name="Test color", name_by_user=None)
+        info = next(discovery.async_discover_single_value(next(iter(node.values.values())), device, {device.id: set()}))
+        assert info.platform == "light"
+        entity = (ZwaveColorOnOffLight if info.platform_hint == "color_onoff" else ZwaveLight)(Mock(), driver, info)
+        entity.async_write_ha_state = Mock()
+        case = dict(uid=entity.unique_id, values=[v.data.copy() for v in node.values.values()],
+                    modes=sorted(entity.supported_color_modes), features=entity.supported_features,
+                    reports=[], commands=[])
+        for raw in [channels, dict.fromkeys(channels, 0), channels]:
+            combined.update({"value": raw})
+            entity.on_value_update()
+            mode = entity.color_mode
+            case["reports"].append([raw, entity.state, entity.state_attributes["brightness"], mode,
+                                    {"hs": entity.hs_color, "color_temp": entity.color_temp_kelvin,
+                                     "rgbw": entity.rgbw_color}.get(mode)])
+        actions = [("turn_on", {"brightness": 123}), ("turn_off", {}), ("turn_on", {})]
+        if "hs" in case["modes"]:
+            actions += [("turn_on", {"hs_color": [210, 75], "transition": 2.7, "brightness": 80})]
+        if "color_temp" in case["modes"]:
+            actions += [("turn_on", {"color_temp_kelvin": k}) for k in (2000, 4170, 6500)]
+        if "rgbw" in case["modes"]:
+            actions += [("turn_on", {"rgbw_color": [10, 30, 60, 90]})]
+        for service, data in actions:
+            node.client.async_send_command.reset_mock()
+            await getattr(entity, "async_" + service)(**data)
+            case["commands"].append([service, data, [c.args[0] for c in node.client.async_send_command.call_args_list]])
+        cases.append(case)
+    return cases
+
+
 async def levels(driver):
     from homeassistant.components.zwave_js.light import ZwaveLight
     from homeassistant.components.zwave_js.fan import ZwaveFan
@@ -640,6 +701,9 @@ async def main():
         data={"commandClass": 37, "endpoint": 0, "property": "targetValue"},
     )
     await switch.async_turn_on()
+    if sys.argv[1:] == ["--colors"]:
+        print("[\n" + ",\n".join(json.dumps(row) for row in await colors(driver)) + "\n]")
+        return
     if sys.argv[1:] == ["--notifications"]:
         print("[\n" + ",\n".join(json.dumps(row) for row in await notifications(driver)) + "\n]")
         return

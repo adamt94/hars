@@ -3,6 +3,7 @@
 //! disconnected cannot reach a replacement controller.
 mod client;
 use client::connect;
+mod color;
 pub(crate) mod config_flow;
 mod cover;
 mod entities;
@@ -72,7 +73,7 @@ pub fn spawn(
     let hass = c.hass().clone();
     let active = Arc::new(parking_lot::Mutex::new(None::<mpsc::Sender<Call>>));
     let sender = active.clone();
-    let thermostats = ThermostatQueues::default();
+    let queues = EntityQueues::default();
     let store = PluginEntityStore::builtin(
         DOMAIN,
         COMPONENTS,
@@ -80,7 +81,7 @@ pub fn spawn(
         Arc::new(move |call| {
             // Capture this connection before waiting for queue space. A
             // reconnect drops its receiver and cannot replay a queued call.
-            Box::pin(thermostats.submit(sender.lock().clone(), call))
+            Box::pin(queues.submit(sender.lock().clone(), call))
         }),
     )
     .with_domain_scoped_ids();
@@ -218,20 +219,20 @@ async fn listen(
     }
 }
 
-// A climate service can span multiple controller acknowledgements. Serialize
+// A light or climate service can span multiple controller acknowledgements. Serialize
 // only calls to that entity. The weak map retains no idle task or mutex.
 #[derive(Default)]
-struct ThermostatQueues(
+struct EntityQueues(
     parking_lot::Mutex<std::collections::HashMap<String, std::sync::Weak<tokio::sync::Mutex<()>>>>,
 );
 
-impl ThermostatQueues {
+impl EntityQueues {
     fn submit(
         &self,
         tx: Option<mpsc::Sender<Call>>,
         call: EntityCallParams,
     ) -> impl Future<Output = std::result::Result<(), ServiceError>> + Send + 'static + use<> {
-        let queue = (call.domain == "climate").then(|| {
+        let queue = matches!(call.domain.as_str(), "climate" | "light").then(|| {
             let mut queues = self.0.lock();
             queues.retain(|_, q| q.strong_count() > 0);
             if let Some(q) = queues
@@ -249,7 +250,7 @@ impl ThermostatQueues {
                 Some(q) => Some(
                     timeout(LIMIT, q.lock_owned())
                         .await
-                        .map_err(|_| ServiceError::Failed("Z-Wave thermostat busy".into()))?,
+                        .map_err(|_| ServiceError::Failed("Z-Wave entity busy".into()))?,
                 ),
                 None => None,
             };
@@ -264,6 +265,17 @@ async fn dispatch(
     tx: Option<mpsc::Sender<Call>>,
     mut call: EntityCallParams,
 ) -> std::result::Result<(), ServiceError> {
+    // Color Switch is acknowledged before the power/brightness write.
+    if call.domain == "light" && matches!(call.service.as_str(), "turn_on" | "turn_off") {
+        let mut colors = call.clone();
+        colors.service = if call.service == "turn_on" {
+            "colors_on"
+        } else {
+            "colors_off"
+        }
+        .into();
+        dispatch_one(tx.clone(), colors, None).await?;
+    }
     if call.domain == "climate" && call.service == "set_temperature" {
         if let Some(mode) = call.data.remove("hvac_mode") {
             let mut change = call.clone();

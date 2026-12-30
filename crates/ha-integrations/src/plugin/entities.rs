@@ -2074,7 +2074,11 @@ fn is_valid_light_color_mode(cm: ColorMode, caps: &LightCaps, effect: Option<&st
 
 fn update_light_state(state: &mut LightState, caps: &LightCaps, attrs: &Map<String, Value>) {
     if let Some(m) = attrs.get("color_mode").and_then(Value::as_str) {
-        state.color_mode = parse_color_mode(m);
+        state.color_mode = if m == "unknown" {
+            Some(ColorMode::Unknown)
+        } else {
+            parse_color_mode(m)
+        };
     } else if state.on && state.color_mode.is_none() {
         state.color_mode = caps.modes.single().or_else(|| caps.modes.iter().next());
     }
@@ -2095,6 +2099,11 @@ fn update_light_state(state: &mut LightState, caps: &LightCaps, attrs: &Map<Stri
         && let (Some(r), Some(g), Some(b)) = (arr[0].as_f64(), arr[1].as_f64(), arr[2].as_f64())
     {
         state.rgb_color = Some([r, g, b]);
+    }
+    if let Some(c) = attrs.get("rgbw_color")
+        && let Ok(channels) = <[f64; 4] as serde::Deserialize>::deserialize(c)
+    {
+        state.rgbw_color = Some(channels);
     }
     if let Some(arr) = attrs.get("xy_color").and_then(Value::as_array)
         && arr.len() == 2

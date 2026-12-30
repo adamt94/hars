@@ -762,8 +762,9 @@ HA loads the entry and raises a repair. The server snapshot is limited to
 Supported controls include Binary Switch, thermostat valve position (number),
 local and RF protection (select), meter reset and write-only indicator buttons.
 Multilevel Switch supports dimmers with optional transitions and generic fan
-switches with percentage control. Color channels and model-specific speed
-tables are pending. Multilevel Switch motors support percentage positioning
+switches with percentage control. Color Switch supports HS, RGBW and color
+temperature, including RGB lights with binary or no separate power switch.
+Model-specific fan speed tables are pending. Multilevel Switch motors support percentage positioning
 and stop when provided by the device. Barrier Operator provides garage door
 state and open/close controls. Window Covering combines lift and slat tilt on
 the same endpoint, with percentage controls where the device supports them.
