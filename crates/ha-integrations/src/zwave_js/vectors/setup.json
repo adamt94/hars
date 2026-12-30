@@ -1,4 +1,588 @@
 {
+  "levels": [
+    {
+      "domain": "light",
+      "uid": "42.7-38-1-currentValue",
+      "specific": "Power Switch Multilevel",
+      "values": [
+        {
+          "commandClass": 38,
+          "endpoint": 1,
+          "property": "currentValue",
+          "value": 0,
+          "metadata": {
+            "type": "number",
+            "writeable": false
+          }
+        },
+        {
+          "commandClass": 38,
+          "endpoint": 1,
+          "property": "targetValue",
+          "value": 0,
+          "metadata": {
+            "type": "number",
+            "writeable": true,
+            "valueChangeOptions": [
+              "transitionDuration"
+            ]
+          }
+        }
+      ],
+      "features": 32,
+      "reports": [
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          0,
+          "off",
+          0
+        ],
+        [
+          1,
+          "on",
+          3
+        ],
+        [
+          33,
+          "on",
+          85
+        ],
+        [
+          49,
+          "on",
+          126
+        ],
+        [
+          50,
+          "on",
+          129
+        ],
+        [
+          98,
+          "on",
+          252
+        ],
+        [
+          99,
+          "on",
+          255
+        ]
+      ],
+      "commands": [
+        [
+          "turn_on",
+          {},
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 38,
+              "property": "targetValue",
+              "endpoint": 1
+            },
+            "value": 255,
+            "options": {
+              "transitionDuration": "default"
+            }
+          }
+        ],
+        [
+          "turn_off",
+          {},
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 38,
+              "property": "targetValue",
+              "endpoint": 1
+            },
+            "value": 0,
+            "options": {
+              "transitionDuration": "default"
+            }
+          }
+        ],
+        [
+          "turn_on",
+          {
+            "brightness": 1
+          },
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 38,
+              "property": "targetValue",
+              "endpoint": 1
+            },
+            "value": 1,
+            "options": {
+              "transitionDuration": "default"
+            }
+          }
+        ],
+        [
+          "turn_on",
+          {
+            "brightness": 128
+          },
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 38,
+              "property": "targetValue",
+              "endpoint": 1
+            },
+            "value": 50,
+            "options": {
+              "transitionDuration": "default"
+            }
+          }
+        ],
+        [
+          "turn_on",
+          {
+            "brightness": 255
+          },
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 38,
+              "property": "targetValue",
+              "endpoint": 1
+            },
+            "value": 99,
+            "options": {
+              "transitionDuration": "default"
+            }
+          }
+        ],
+        [
+          "turn_on",
+          {
+            "brightness": 50,
+            "transition": 3.7
+          },
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 38,
+              "property": "targetValue",
+              "endpoint": 1
+            },
+            "value": 19,
+            "options": {
+              "transitionDuration": "3s"
+            }
+          }
+        ],
+        [
+          "turn_off",
+          {
+            "transition": 0
+          },
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 38,
+              "property": "targetValue",
+              "endpoint": 1
+            },
+            "value": 0,
+            "options": {
+              "transitionDuration": "0s"
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "domain": "light",
+      "uid": "42.7-38-1-currentValue",
+      "specific": "Power Switch Multilevel",
+      "values": [
+        {
+          "commandClass": 38,
+          "endpoint": 1,
+          "property": "currentValue",
+          "value": 0,
+          "metadata": {
+            "type": "number",
+            "writeable": false
+          }
+        },
+        {
+          "commandClass": 38,
+          "endpoint": 1,
+          "property": "targetValue",
+          "value": 0,
+          "metadata": {
+            "type": "number",
+            "writeable": true
+          }
+        }
+      ],
+      "features": 0,
+      "reports": [
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          0,
+          "off",
+          0
+        ],
+        [
+          1,
+          "on",
+          3
+        ],
+        [
+          33,
+          "on",
+          85
+        ],
+        [
+          49,
+          "on",
+          126
+        ],
+        [
+          50,
+          "on",
+          129
+        ],
+        [
+          98,
+          "on",
+          252
+        ],
+        [
+          99,
+          "on",
+          255
+        ]
+      ],
+      "commands": [
+        [
+          "turn_on",
+          {},
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 38,
+              "property": "targetValue",
+              "endpoint": 1
+            },
+            "value": 255
+          }
+        ],
+        [
+          "turn_off",
+          {},
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 38,
+              "property": "targetValue",
+              "endpoint": 1
+            },
+            "value": 0
+          }
+        ],
+        [
+          "turn_on",
+          {
+            "brightness": 1
+          },
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 38,
+              "property": "targetValue",
+              "endpoint": 1
+            },
+            "value": 1
+          }
+        ],
+        [
+          "turn_on",
+          {
+            "brightness": 128
+          },
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 38,
+              "property": "targetValue",
+              "endpoint": 1
+            },
+            "value": 50
+          }
+        ],
+        [
+          "turn_on",
+          {
+            "brightness": 255
+          },
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 38,
+              "property": "targetValue",
+              "endpoint": 1
+            },
+            "value": 99
+          }
+        ],
+        [
+          "turn_on",
+          {
+            "brightness": 50,
+            "transition": 3.7
+          },
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 38,
+              "property": "targetValue",
+              "endpoint": 1
+            },
+            "value": 19
+          }
+        ],
+        [
+          "turn_off",
+          {
+            "transition": 0
+          },
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 38,
+              "property": "targetValue",
+              "endpoint": 1
+            },
+            "value": 0
+          }
+        ]
+      ]
+    },
+    {
+      "domain": "fan",
+      "uid": "42.7-38-1-currentValue",
+      "specific": "Fan Switch",
+      "values": [
+        {
+          "commandClass": 38,
+          "endpoint": 1,
+          "property": "currentValue",
+          "value": 0,
+          "metadata": {
+            "type": "number",
+            "writeable": false
+          }
+        },
+        {
+          "commandClass": 38,
+          "endpoint": 1,
+          "property": "targetValue",
+          "value": 0,
+          "metadata": {
+            "type": "number",
+            "writeable": true
+          }
+        }
+      ],
+      "features": 49,
+      "reports": [
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          0,
+          "off",
+          0
+        ],
+        [
+          1,
+          "on",
+          1
+        ],
+        [
+          33,
+          "on",
+          33
+        ],
+        [
+          49,
+          "on",
+          49
+        ],
+        [
+          50,
+          "on",
+          50
+        ],
+        [
+          98,
+          "on",
+          98
+        ],
+        [
+          99,
+          "on",
+          100
+        ]
+      ],
+      "commands": [
+        [
+          "turn_on",
+          {},
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 38,
+              "property": "targetValue",
+              "endpoint": 1
+            },
+            "value": 255
+          }
+        ],
+        [
+          "turn_off",
+          {},
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 38,
+              "property": "targetValue",
+              "endpoint": 1
+            },
+            "value": 0
+          }
+        ],
+        [
+          "set_percentage",
+          {
+            "percentage": 0
+          },
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 38,
+              "property": "targetValue",
+              "endpoint": 1
+            },
+            "value": 0
+          }
+        ],
+        [
+          "set_percentage",
+          {
+            "percentage": 1
+          },
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 38,
+              "property": "targetValue",
+              "endpoint": 1
+            },
+            "value": 1
+          }
+        ],
+        [
+          "set_percentage",
+          {
+            "percentage": 50
+          },
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 38,
+              "property": "targetValue",
+              "endpoint": 1
+            },
+            "value": 50
+          }
+        ],
+        [
+          "set_percentage",
+          {
+            "percentage": 99
+          },
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 38,
+              "property": "targetValue",
+              "endpoint": 1
+            },
+            "value": 99
+          }
+        ],
+        [
+          "set_percentage",
+          {
+            "percentage": 100
+          },
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 38,
+              "property": "targetValue",
+              "endpoint": 1
+            },
+            "value": 99
+          }
+        ],
+        [
+          "turn_on",
+          {
+            "percentage": 67
+          },
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 38,
+              "property": "targetValue",
+              "endpoint": 1
+            },
+            "value": 67
+          }
+        ]
+      ]
+    }
+  ],
   "locks": [
     {
       "values": [

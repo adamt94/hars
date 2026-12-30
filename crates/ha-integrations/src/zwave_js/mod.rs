@@ -21,7 +21,9 @@ use tokio::{
 };
 use tokio_tungstenite::tungstenite::Message;
 pub const DOMAIN: &str = "zwave_js";
-pub const COMPONENTS: &[&str] = &[DOMAIN, "switch", "number", "select", "button", "lock"];
+pub const COMPONENTS: &[&str] = &[
+    DOMAIN, "switch", "number", "select", "button", "lock", "light", "fan",
+];
 type Call = (EntityCallParams, oneshot::Sender<bool>);
 
 struct Entry {
@@ -144,8 +146,9 @@ async fn listen(
                 if msg["type"]=="result" {
                     if let Some(id)=msg["messageId"].as_str().and_then(|s|s.parse::<u64>().ok())
                         && let Some(i)=pending.iter().position(|p|p.0==id) {
-                        let (_,_,reply)=pending.swap_remove(i);
+                        let (id,node,reply)=pending.swap_remove(i);
                         // HA ignores the inner supervision status on a successful set_value.
+                        if msg["success"]==true && !reply.is_closed() { nodes.completed(node,id)?; }
                         let _=reply.send(msg["success"]==true);
                     }
                     continue;
@@ -156,7 +159,8 @@ async fn listen(
                         Some("sleep"|"dead")=>{
                             nodes.status(node,true);
                             while let Some(i)=pending.iter().position(|p|p.1==node){
-                                let (_,_,reply)=pending.swap_remove(i);
+                                let (id,node,reply)=pending.swap_remove(i);
+                                if !reply.is_closed() { nodes.completed(node,id)?; }
                                 let _=reply.send(true);
                             }
                         }
@@ -168,7 +172,7 @@ async fn listen(
             },
             Some((call, reply)) = rx.recv() => {
                 if reply.is_closed() { continue }
-                let (node,wait,mut request)=match nodes.command(call){
+                let (node,wait,mut request)=match nodes.prepare(call,seq+1){
                     None=>continue,
                     Some(Command::Noop)=>{let _=reply.send(true);continue},
                     Some(Command::Set{node,wait,request})=>(node,wait,request),
@@ -177,7 +181,7 @@ async fn listen(
                 seq += 1;
                 request["messageId"]=json!(seq.to_string());
                 timeout(LIMIT,ws.send(Message::text(request.to_string()))).await.map_err(|_|OFFLINE)?.map_err(|_|OFFLINE)?;
-                if wait {pending.push((seq,node,reply));}else{let _=reply.send(true);}
+                if wait {pending.push((seq,node,reply));}else{nodes.completed(node,seq)?;let _=reply.send(true);}
             }
         }
     }

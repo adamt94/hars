@@ -159,6 +159,52 @@ async def locks(driver):
     return cases
 
 
+async def levels(driver):
+    from homeassistant.components.zwave_js.light import ZwaveLight
+    from homeassistant.components.zwave_js.fan import ZwaveFan
+
+    cases = []
+    for specific, transition in [("Power Switch Multilevel", True),
+                                 ("Power Switch Multilevel", False), ("Fan Switch", False)]:
+        node = SimpleNamespace(node_id=7, values={}, endpoints={}, device_class=SimpleNamespace(
+            generic=SimpleNamespace(label="Multilevel Switch"), specific=SimpleNamespace(label=specific)),
+            manufacturer_id=None, product_id=None, product_type=None, firmware_version=None,
+            client=AsyncMock(), status=4, status_event=asyncio.Event())
+        node.client.async_send_command.return_value = {"result": {"status": 255}}
+        node.async_send_command = Node.async_send_command.__get__(node)
+        node.async_set_value = Node.async_set_value.__get__(node)
+        for prop in ("currentValue", "targetValue"):
+            meta = dict(type="number", writeable=prop == "targetValue")
+            if transition and meta["writeable"]:
+                meta["valueChangeOptions"] = ["transitionDuration"]
+            value = Value(node, dict(commandClass=38, endpoint=1, property=prop, value=0, metadata=meta))
+            node.values[value.value_id] = value
+        primary = next(iter(node.values.values()))
+        device = SimpleNamespace(id="fixture", name="Test level", name_by_user=None)
+        info = next(discovery.async_discover_single_value(primary, device, {device.id: set()}))
+        light = info.platform == "light"
+        entity = (ZwaveLight if light else ZwaveFan)(Mock(), driver, info)
+        entity.async_write_ha_state = Mock()
+        case = dict(domain=info.platform, uid=entity.unique_id, specific=specific,
+                    values=[v.data.copy() for v in node.values.values()],
+                    features=entity.supported_features, reports=[], commands=[])
+        for raw in [None, 0, 1, 33, 49, 50, 98, 99]:
+            primary.update({"value": raw})
+            case["reports"].append([raw, entity.state, entity.brightness if light else entity.percentage])
+        actions = [("turn_on", {}), ("turn_off", {})]
+        if light:
+            actions += [("turn_on", {"brightness": b}) for b in (1, 128, 255)]
+            actions += [("turn_on", {"brightness": 50, "transition": 3.7}), ("turn_off", {"transition": 0})]
+        else:
+            actions += [("set_percentage", {"percentage": p}) for p in (0, 1, 50, 99, 100)]
+            actions += [("turn_on", {"percentage": 67})]
+        for service, data in actions:
+            await getattr(entity, "async_" + service)(**data)
+            case["commands"].append([service, data, node.client.async_send_command.call_args.args[0]])
+        cases.append(case)
+    return cases
+
+
 async def main():
     assert version("homeassistant") == "2026.6.1"
     assert version("zwave-js-server-python") == "0.71.0"
@@ -190,6 +236,7 @@ async def main():
     )
     await switch.async_turn_on()
     print(json.dumps({
+        "levels": await levels(driver),
         "locks": await locks(driver),
         "controls": await controls(driver),
         "strips": [names([1, 2]), names([0, 1, 2])],
