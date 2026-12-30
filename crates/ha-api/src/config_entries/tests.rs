@@ -49,6 +49,7 @@ fn expected_handlers() -> &'static [&'static str] {
             "switchbot_cloud",
             "tplink",
             "tuya",
+            "wiz",
             "wled",
             "zwave_js",
         ]
@@ -70,6 +71,7 @@ fn expected_handlers() -> &'static [&'static str] {
             "shelly",
             "switchbot_cloud",
             "tuya",
+            "wiz",
             "wled",
             "zwave_js",
         ]
@@ -1638,6 +1640,7 @@ async fn the_dialog_lists_what_can_be_added() {
     let reply = admin.call(&titles).await;
     let mut names = json!({"component.bthome.title":"BTHome","component.cast.title":"Google Cast","component.esphome.title":"ESPHome","component.hue.title":"Philips Hue","component.lifx.title":"LIFX","component.matter.title":"Matter","component.mqtt.title":"MQTT","component.shelly.title":"Shelly","component.switchbot_cloud.title":"SwitchBot Cloud"});
     names["component.octopus_energy_uk.title"] = json!("Octopus Energy UK");
+    names["component.wiz.title"] = ha["known"]["wiz"]["description"]["name"].clone();
     names["component.wled.title"] = ha["known"]["wled"]["description"]["name"].clone();
     names["component.zwave_js.title"] = ha["known"]["zwave_js"]["description"]["name"].clone();
     names["component.tuya.title"] = ha["known"]["tuya"]["description"]["name"].clone();

@@ -56,6 +56,7 @@ pub mod tplink;
 pub mod tuya;
 pub mod vacuum;
 pub mod weather;
+mod wiz;
 pub mod wled;
 mod zwave_js;
 
@@ -80,6 +81,7 @@ pub const SUPPORTED: &[&str] = &[
     switchbot_cloud::DOMAIN,
     lifx::DOMAIN,
     matter::DOMAIN,
+    wiz::DOMAIN,
     wled::DOMAIN,
     zwave_js::DOMAIN,
     #[cfg(feature = "mqtt")]
@@ -567,6 +569,17 @@ pub fn start(
             matter::spawn(&components, entry, status)
         }));
         running.extend(matter::COMPONENTS);
+    }
+    for entry in enabled(wiz::DOMAIN).cloned().collect::<Vec<_>>() {
+        let entry_id = field(&entry, "entry_id").unwrap_or_default();
+        let status = match store {
+            Some(store) => config_entries::Status::new(store.clone(), &entry_id),
+            None => config_entries::Status::none(),
+        };
+        tasks.push(Running::start(&entry_id, status, |status| {
+            wiz::spawn(&components, entry, status)
+        }));
+        running.extend(wiz::COMPONENTS);
     }
     for entry in enabled(wled::DOMAIN).cloned().collect::<Vec<_>>() {
         let entry_id = field(&entry, "entry_id").unwrap_or_default();

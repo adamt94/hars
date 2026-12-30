@@ -226,6 +226,20 @@ impl PluginEntityStore {
         self.entries.lock().entry(entry_id.to_owned()).or_default();
     }
 
+    /// Native integrations may supply HA device info directly. Never expose
+    /// connection-based registry matching to external plugin notifications.
+    pub(crate) fn builtin_device(&self, key: &str, info: DeviceInfo) -> Result<(), String> {
+        let mut entries = self.entries.lock();
+        let entry = entries
+            .get_mut(&info.config_entry_id)
+            .ok_or("inactive entry")?;
+        if let Some(registry) = self.components.registry() {
+            let device = registry.get_or_create_device(info);
+            entry.devices.insert(key.to_owned(), device.id.clone());
+        }
+        Ok(())
+    }
+
     /// Create or update a device row strictly scoped to this plugin's domain
     /// and `entry_id`. Never use plugin-supplied connections to match,
     /// restore, or overwrite a live or deleted device owned by another
@@ -652,6 +666,7 @@ impl PluginEntityStore {
             })
         });
         let friendly_name = if self.domain == crate::matter::DOMAIN
+            || self.domain == crate::wiz::DOMAIN
             || self.domain == crate::wled::DOMAIN
             || self.domain == crate::zwave_js::DOMAIN
             || self.domain == "home_connect"
@@ -2132,14 +2147,19 @@ fn update_light_state(state: &mut LightState, caps: &LightCaps, attrs: &Map<Stri
     {
         state.rgbw_color = Some(channels);
     }
+    if let Some(c) = attrs.get("rgbww_color")
+        && let Ok(channels) = <[f64; 5] as serde::Deserialize>::deserialize(c)
+    {
+        state.rgbww_color = Some(channels);
+    }
     if let Some(arr) = attrs.get("xy_color").and_then(Value::as_array)
         && arr.len() == 2
         && let (Some(x), Some(y)) = (arr[0].as_f64(), arr[1].as_f64())
     {
         state.xy_color = Some((x, y));
     }
-    if let Some(e) = attrs.get("effect").and_then(Value::as_str) {
-        state.effect = Some(e.to_owned());
+    if let Some(e) = attrs.get("effect").filter(|e| e.is_string() || e.is_null()) {
+        state.effect = e.as_str().map(str::to_owned);
     }
 }
 

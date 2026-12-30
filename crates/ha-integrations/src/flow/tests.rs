@@ -2589,6 +2589,30 @@ async fn zwave_js_manual_setup_and_push() {
 }
 
 #[tokio::test]
+async fn wiz_optional_ip_and_invalid_host() {
+    let home = home().await;
+    let FlowResult::Form {
+        flow_id, schema, ..
+    } = home.flows.init("wiz", SOURCE_USER).await.unwrap()
+    else {
+        panic!()
+    };
+    let fields = schema_json(schema.as_deref());
+    assert_eq!(fields[0]["name"], "host");
+    assert_eq!(fields[0]["required"], false);
+    assert_eq!(fields[0]["default"], "");
+    let FlowResult::Form { errors, .. } = home
+        .flows
+        .configure(&flow_id, Some(vec![("host".into(), json!("bulb.local"))]))
+        .await
+        .unwrap()
+    else {
+        panic!()
+    };
+    assert_eq!(errors.unwrap()[0].1, "no_ip");
+}
+
+#[tokio::test]
 async fn wled_manual_setup_options_and_push() {
     use futures_util::SinkExt;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};

@@ -490,6 +490,20 @@ Not yet in hars:
   An entry that Home Assistant made from YAML is served as it was when you
   imported it, and can't be changed in hars.
 
+### WiZ
+
+In **Settings > Devices & services > Add integration > WiZ**, enter the
+device IP or leave the field empty to scan the local network. Enable local
+communication in the WiZ app. Allow UDP 38899 for device commands and 38900
+for state updates. If the push port is busy, state refreshes use UDP queries.
+Setup checks the MAC against the config entry on reconnect.
+
+Bulbs expose brightness, white temperature, RGBW or RGBWW and scenes as
+supported by the model. Effect speed and dual-head ratio use number entities.
+Sockets expose a switch. Power appears on metered devices and diagnostic
+RSSI is disabled by default. Background discovery, motion events and fan
+motor control are outside this implementation.
+
 ### WLED
 
 In **Settings > Devices & services > Add integration > WLED**, enter the
