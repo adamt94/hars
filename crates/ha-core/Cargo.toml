@@ -26,6 +26,7 @@ libyaml-safer = "0.3.0"
 # (error source dumps), `json`, `urlencode` or `multi_template`
 # (`include`/`import` need HA's `custom_templates`, not served).
 minijinja = { version = "3.1.0", default-features = false, features = ["builtins", "macros", "loop_controls", "adjacent_loop_items", "fuel", "preserve_order", "serde"] }
+deunicode = { version = "1.6.2", default-features = false }
 
 [dev-dependencies]
 criterion = { version = "0.7.0", default-features = false }

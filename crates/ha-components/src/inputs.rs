@@ -293,7 +293,64 @@ fn change(domain: &str, kind: &str, item: &Item) -> Value {
     json!({"change_type":kind,(id_key(domain)):item.id,"item":item})
 }
 
+/// HA helpers.group.expand_entity_ids for group.* states. Walk iteratively
+/// so cyclic or deeply nested groups cannot recurse on the service stack.
+fn expand_groups(hass: &Hass, domain: &str, ids: &mut Vec<EntityId>) {
+    let mut seen = std::collections::HashSet::new();
+    let mut cursor = 0;
+    while cursor < ids.len() {
+        let id = &ids[cursor];
+        cursor += 1;
+        if id.domain() != "group" || !seen.insert(id.clone()) {
+            continue;
+        }
+        let Some(state) = hass.states().get(id) else {
+            continue;
+        };
+        let Some(members) = state.attributes.get("entity_id").and_then(Value::as_array) else {
+            continue;
+        };
+        for member in members.iter().filter_map(Value::as_str) {
+            let member = member.to_lowercase();
+            if member
+                .split_once('.')
+                .is_some_and(|(d, _)| d == domain || d == "group")
+                && let Ok(id) = EntityId::parse(&member)
+            {
+                ids.push(id)
+            }
+        }
+    }
+    ids.retain(|id| id.domain() == domain);
+}
+
 impl Inputs {
+    /// Hold the same lock as CRUD, reload and actions across a registry
+    /// rename, so a concurrent press cannot write to the old id.
+    pub fn rename(
+        &self,
+        hass: &Hass,
+        registry: &Registry,
+        old: &str,
+        new: &str,
+        patch: &EntityPatch,
+    ) -> Result<Arc<ha_registry::Entity>, ha_registry::RenameRefusal> {
+        let mut data = self.data.lock();
+        let row = registry.rename_entity(old, new, patch, &|platform| platform == data.domain)?;
+        if old != new
+            && let (Ok(old), Ok(new)) = (EntityId::parse(old), EntityId::parse(new))
+            && let Some(helper) = data.live.remove(&old)
+        {
+            let restore = hass.restore();
+            restore.unregister(hass, old.as_str());
+            hass.remove_state(&old);
+            restore.register(new.as_str(), None);
+            hass.set_state(new.clone(), helper.value.as_ref(), helper.attrs.clone());
+            data.live.insert(new, helper);
+        }
+        Ok(row)
+    }
+
     pub(crate) fn load(dir: &Path, domain: &'static str) -> Result<Arc<Self>, StoreError> {
         let stored = store(dir, domain).load()?.unwrap_or_default();
         Ok(Arc::new(Self {
@@ -373,7 +430,7 @@ impl Inputs {
                 move || json!({"fields":{},"target":{"entity":[{"domain":[domain]}]}}),
                 move |call| {
                     let res = match (weak.upgrade(), reg.upgrade()) {
-                        (Some(inputs), Some(reg)) => inputs.turn(&h, &reg, name, &call),
+                        (Some(inputs), Some(reg)) => inputs.turn(&h, &reg, domain, name, &call),
                         _ => Ok(()),
                     };
                     async { res.map(|()| None) }
@@ -386,6 +443,7 @@ impl Inputs {
         &self,
         hass: &Hass,
         registry: &Registry,
+        domain: &str,
         name: &str,
         call: &ServiceCall,
     ) -> Result<(), ServiceError> {
@@ -420,8 +478,15 @@ impl Inputs {
                             .snapshot()
                             .target_entities(&call.data)
                             .into_iter()
+                            .filter(|s| {
+                                s.split_once('.')
+                                    .is_some_and(|(d, _)| d == domain || d == "group")
+                            })
                             .filter_map(|s| EntityId::parse(&s).ok()),
                     );
+                }
+                if ids.iter().any(|id| id.domain() == "group") {
+                    expand_groups(hass, domain, &mut ids);
                 }
                 // A helper addressed both directly and by an area toggles once.
                 ids.sort_unstable_by(|a, b| a.as_str().cmp(b.as_str()));

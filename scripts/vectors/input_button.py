@@ -47,14 +47,21 @@ async def run(directory):
     from unittest.mock import patch
 
     when = "2026-06-01T12:00:00.123456+00:00"
+    groups = {"group.buttons": ["group.nested", "input_button.ping"],
+              "group.nested": ["input_button.ping", "input_button.ping_2"]}
+    for group, members in groups.items():
+        hass.states.async_set(group, "on", {"entity_id": members})
     for index, (action, data) in enumerate([
         ("create", {"name": "Ping", "icon": "mdi:bell"}),
-        ("press", {"entity_id": "all"}),
+        ("press", {"entity_id": "group.buttons"}),
         ("update", {"input_button_id": "ping_2", "name": "Ring"}),
         ("list", {}),
         ("create", {"name": "Invalid", "initial": True}),
         ("create", {"name": "Delete"}),
         ("delete", {"input_button_id": "delete"}),
+        ("create", {"name": "你好"}),
+        ("create", {"name": "Журнал"}),
+        ("create", {"name": "你好"}),
     ], 1):
         if action == "press":
             with patch("homeassistant.components.button.dt_util.utcnow",
@@ -65,14 +72,14 @@ async def run(directory):
             msg = {"id": index, "type": f"input_button/{action}", **data}
             conn.async_handle(msg.copy())
             step = {"msg": msg, "reply": await asyncio.wait_for(replies.get(), 5)}
-        if index in (1, 3, 6, 7):
+        if index in (1, 3, 6, 7, 8, 9, 10):
             step["event"] = await asyncio.wait_for(events.get(), 5)
         step["states"] = {s.entity_id: [s.state, dict(s.attributes)]
                           for s in hass.states.async_all("input_button")}
         steps.append(step)
     await hass.async_stop(force=True)
     store = json.loads((Path(directory) / ".storage/input_button").read_text())
-    result = {"config": config, "steps": steps, "initial": initial, "when": when,
+    result = {"groups": groups, "config": config, "steps": steps, "initial": initial, "when": when,
               "descriptions": descriptions, "store": store}
     OUT.write_text(json.dumps(result, indent=2, sort_keys=True, default=json.loads) + "\n")
 

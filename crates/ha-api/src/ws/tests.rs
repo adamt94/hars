@@ -4040,15 +4040,34 @@ async fn input_button_collection_press_and_restore_match_ha() {
             .collect();
         assert_eq!(Value::Object(states), *expected);
     };
+    for (group, members) in v["groups"].as_object().unwrap() {
+        hass.set_state(
+            EntityId::parse(group).unwrap(),
+            "on",
+            attrs(json!({"entity_id":members})),
+        );
+    }
+    let automation = ha_automation::Automations::setup(
+        &hass,
+        &reg.snapshot(),
+        &[json!({
+            "alias":"Press buttons","triggers":[],
+            "actions":[{"action":"input_button.press","target":v["steps"][1]["data"]}]
+        })],
+    )
+    .await;
+    automation.started();
     for step in v["steps"].as_array().unwrap() {
-        if let Some(service) = step["service"].as_str() {
-            // Freeze only the synchronous press, leaving socket timeouts live.
+        if step["service"] == "press" {
             tokio::time::pause();
             sim.jump_to(v["when"].as_str().unwrap().parse().unwrap());
             hass.call_service(
-                "input_button",
-                service,
-                step["data"].as_object().unwrap().clone(),
+                "automation",
+                "trigger",
+                json!({"entity_id":"automation.press_buttons"})
+                    .as_object()
+                    .unwrap()
+                    .clone(),
                 None,
                 false,
                 None,
@@ -4077,6 +4096,37 @@ async fn input_button_collection_press_and_restore_match_ha() {
     .unwrap();
     check(&hass, expected);
     assert_eq!(config.components.input_boolean.list(), json!([]));
+    // A registry rename moves the live service target, not its storage id.
+    let old = EntityId::parse("input_button.ping_2").unwrap();
+    let new = EntityId::parse("input_button.ring").unwrap();
+    let renamed=client.call(json!({"id":11,"type":"config/entity_registry/update","entity_id":old,"new_entity_id":new})).await;
+    assert_eq!(renamed["success"], true, "{renamed}");
+    assert!(hass.states().get(&old).is_none());
+    assert_eq!(
+        hass.states().get(&new).unwrap().state.as_str(),
+        v["when"].as_str().unwrap()
+    );
+    hass.call_service(
+        "input_button",
+        "press",
+        json!({"entity_id":new}).as_object().unwrap().clone(),
+        None,
+        false,
+        None,
+    )
+    .await
+    .unwrap();
+    let pressed = hass.states().get(&new).unwrap();
+    assert_ne!(pressed.state.as_str(), v["when"].as_str().unwrap());
+    let mut expected = expected.clone();
+    let mut moved = expected
+        .as_object_mut()
+        .unwrap()
+        .remove(old.as_str())
+        .unwrap();
+    moved[0] = json!(pressed.state);
+    expected[new.as_str()] = moved;
+    check(&hass, &expected);
     config.components.flush().await;
     reg.flush().await;
     hass.restore().dump(&hass).await;
@@ -4089,7 +4139,7 @@ async fn input_button_collection_press_and_restore_match_ha() {
         ha_registry::Registry::new(&fresh, &dir, ha_registry::Registries::load(&dir).unwrap());
     let loaded = ha_components::Components::load_strict(&dir).unwrap();
     loaded.input_button.setup(&fresh, &reg, Some(&yaml), &dir);
-    check(&fresh, expected);
+    check(&fresh, &expected);
     reg.flush().await;
     std::fs::remove_dir_all(dir).unwrap();
 }

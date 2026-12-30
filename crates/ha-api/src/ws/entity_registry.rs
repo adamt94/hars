@@ -249,10 +249,24 @@ fn update(conn: &Conn, id: u64, msg: &Map<String, Value>) -> Result<(), Invalid>
         return Ok(());
     };
     use ha_registry::RenameRefusal;
-    let follows = &ha_integrations::components::follows;
-    let renamed = super::device_registry::edit(conn, || {
-        registry.rename_entity(entity_id, new, &patch, follows)
-    });
+    let components = &conn.shared.config.components;
+    let helper = match entity_id.split_once('.').map(|(d, _)| d) {
+        Some("input_button") => Some(&components.input_button),
+        Some("input_boolean") => Some(&components.input_boolean),
+        _ => None,
+    };
+    let renamed = if let Some(inputs) = helper {
+        inputs.rename(&conn.shared.hass, &registry, entity_id, new, &patch)
+    } else {
+        super::device_registry::edit(conn, || {
+            registry.rename_entity(
+                entity_id,
+                new,
+                &patch,
+                &ha_integrations::components::follows,
+            )
+        })
+    };
     match renamed {
         // The row as this change left it, whatever came after.
         Ok(row) => {

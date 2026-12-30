@@ -1,7 +1,7 @@
 //! HA's `util.slugify`.
 
 /// HA's `slugify`: lowercase ASCII, other runs become `_`, trimmed;
-/// common Latin accents are transliterated, and nothing left is `unknown`
+/// letters are transliterated, and nothing left is `unknown`
 /// (but `""` stays `""`).
 pub fn slugify(text: &str) -> String {
     if text.is_empty() {
@@ -48,6 +48,26 @@ pub fn slugify(text: &str) -> String {
                 }
                 out.push(if c == '®' { 'r' } else { 'c' });
                 sep = true;
+                continue;
+            }
+            // Keep punctuation and emoji as separators. Transliteration can
+            // include word boundaries (notably after each Han character).
+            c if c.is_alphabetic() => {
+                let Some(word) = deunicode::deunicode_char(c) else {
+                    sep = true;
+                    continue;
+                };
+                for part in word.chars() {
+                    if !part.is_ascii_alphanumeric() {
+                        sep = true;
+                        continue;
+                    }
+                    if sep && !out.is_empty() {
+                        out.push('_');
+                    }
+                    out.push(part.to_ascii_lowercase());
+                    sep = false;
+                }
                 continue;
             }
             _ => {
