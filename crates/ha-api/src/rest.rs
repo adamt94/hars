@@ -378,6 +378,99 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn input_boolean_packages_and_rest_overrides_in_automation() {
+        let dir = std::env::temp_dir().join(format!("hars-boolean-pkg-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let hass = Hass::new();
+        let registry = ha_registry::Registry::new(&hass, &dir, Default::default());
+        let inputs = ha_components::input_boolean::Inputs::default();
+        let inputs = std::sync::Arc::new(inputs);
+        let yaml = ha_core::yaml::parse(
+            r#"
+homeassistant:
+  packages:
+    flags:
+      input_boolean:
+        gate:
+          initial: true
+input_boolean:
+  flag:
+    name: Flag
+"#,
+        )
+        .unwrap();
+        inputs.setup(&hass, &registry, Some(&yaml), &dir);
+        inputs.register_reload(
+            &hass,
+            &registry,
+            |_| Some(true),
+            || {
+                let config = ha_core::yaml::parse(
+                    r#"
+homeassistant:
+  packages:
+    flags:
+      input_boolean:
+        gate:
+          initial: false
+        flag:
+          name: Flag
+"#,
+                )
+                .unwrap();
+                ha_components::input_boolean::yaml(Some(&config))
+            },
+        );
+        let automation=ha_automation::Automations::setup(&hass,&registry.snapshot(),&[json!({
+            "alias":"Test toggle","triggers":[],
+            "conditions":[{"condition":"state","entity_id":"input_boolean.gate","state":"on"}],
+            "actions":[{"action":"input_boolean.toggle","target":{"entity_id":"input_boolean.flag"}}]
+        })]).await;
+        hass.start();
+        automation.started();
+        let flag = ha_core::EntityId::parse("input_boolean.flag").unwrap();
+        let trigger = || {
+            hass.call_service(
+                "automation",
+                "trigger",
+                json!({"entity_id":"automation.test_toggle","skip_condition":false})
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+                None,
+                false,
+                None,
+            )
+        };
+        let (status, body) = send(
+            &hass,
+            "POST",
+            "/api/states/input_boolean.flag",
+            r#"{"state":"on"}"#,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        trigger().await.unwrap();
+        let state = hass.states().get(&flag).unwrap();
+        assert_eq!(state.state, "on");
+        assert_eq!(state.attributes["friendly_name"], "Flag");
+        hass.call_service(
+            "input_boolean",
+            "reload",
+            Default::default(),
+            None,
+            false,
+            None,
+        )
+        .await
+        .unwrap();
+        trigger().await.unwrap();
+        assert_eq!(hass.states().get(&flag).unwrap().state, "off");
+        registry.flush().await;
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[tokio::test]
     async fn lists_services_in_ha_shape() {
         let (status, body) = send(&hass_with_services(), "GET", "/api/services", "").await;
         assert_eq!(status, StatusCode::OK);

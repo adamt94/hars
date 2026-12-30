@@ -280,7 +280,11 @@ fn call_service(conn: &mut Conn, id: u64, msg: &Map<String, Value>) -> Result<()
             return Err("expected bool for dictionary value @ data['return_response']".into());
         }
     };
-    if conn.principal.permission < Permission::Control {
+    if conn.principal.permission < Permission::Control
+        || (domain == "input_boolean"
+            && service == "reload"
+            && conn.principal.permission != Permission::Admin)
+    {
         conn.out.error(json!(id), "unauthorized", "Unauthorized");
         return Ok(());
     }

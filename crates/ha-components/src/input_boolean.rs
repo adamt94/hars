@@ -39,7 +39,7 @@ struct Stored {
 struct Collection {
     stored: Stored,
     yaml: Vec<Item>,
-    live: std::collections::HashMap<String, EntityId>,
+    live: std::collections::HashMap<EntityId, Toggle>,
     changes: Option<broadcast::Sender<Arc<Value>>>,
 }
 
@@ -71,18 +71,49 @@ pub fn boolean(v: &Value) -> Result<bool, String> {
     ))
 }
 
+// HA config._recursive_merge for a dictionary of helpers with scalar fields.
+// A duplicate stops that dictionary, leaving earlier values in place.
+fn merge(rows: &mut Vec<(Yaml, Yaml)>, package: &[(Yaml, Yaml)]) {
+    for (key, value) in package {
+        let existing = rows.iter_mut().find(|(k, _)| k == key);
+        if let Yaml::Map(fields) = value {
+            if fields.is_empty() {
+                continue;
+            }
+            if let Some((_, Yaml::Map(current))) = existing {
+                merge(current, fields);
+            } else if existing.is_none() {
+                rows.push((key.clone(), value.clone()));
+            }
+        } else if let Some((_, current)) = existing {
+            if !matches!(current, Yaml::Null) {
+                break;
+            }
+            *current = value.clone();
+        } else {
+            rows.push((key.clone(), value.clone()));
+        }
+    }
+}
+
 pub fn yaml(config: Option<&Yaml>) -> Result<Vec<Item>, String> {
-    let Some(config) = config.and_then(|c| c.get(DOMAIN)) else {
+    let Some(config) = config else {
         return Ok(vec![]);
     };
-    let Yaml::Map(rows) = config else {
-        if matches!(config, Yaml::Null) {
-            return Ok(vec![]);
-        }
-        return Err("expected a dictionary".into());
+    let mut rows = match config.get(DOMAIN) {
+        Some(Yaml::Map(rows)) => std::borrow::Cow::Borrowed(rows),
+        None | Some(Yaml::Null) => std::borrow::Cow::Owned(Vec::new()),
+        _ => return Err("expected a dictionary".into()),
     };
+    if let Some(Yaml::Map(packages)) = config.get("homeassistant").and_then(|c| c.get("packages")) {
+        for (_, package) in packages {
+            if let Some(Yaml::Map(entries)) = package.get(DOMAIN) {
+                merge(rows.to_mut(), entries);
+            }
+        }
+    }
     let mut items = Vec::new();
-    for (key, value) in rows {
+    for (key, value) in rows.iter() {
         let id = key
             .as_str()
             .filter(|s| !s.is_empty() && ha_core::slugify(s) == *s)
@@ -117,6 +148,14 @@ pub fn yaml(config: Option<&Yaml>) -> Result<Vec<Item>, String> {
     Ok(items)
 }
 
+/// A REST state write changes the published state only. The entity retains
+/// its own value and metadata for the next service call.
+#[derive(Debug)]
+struct Toggle {
+    on: bool,
+    attrs: Attributes,
+}
+
 impl Collection {
     fn install(&mut self, hass: &Hass, registry: &Registry, item: &Item, editable: bool) {
         let row = registry.get_or_create_entity(
@@ -127,7 +166,8 @@ impl Collection {
             EntityPatch {
                 original_name: Some(item.name.clone()),
                 original_icon: Some(item.icon.clone()),
-                suggested_object_id: Some(Some(item.id.clone())),
+                suggested_object_id: Some((!editable).then(|| item.id.clone())),
+                object_id_base: Some(item.name.clone()),
                 ..Default::default()
             },
         );
@@ -140,9 +180,8 @@ impl Collection {
         let restore = hass.restore();
         let on = self
             .live
-            .get(&item.id)
-            .and_then(|id| hass.states().get(id))
-            .map(|s| s.state == "on")
+            .get(&entity)
+            .map(|s| s.on)
             .or(item.initial)
             .unwrap_or_else(|| {
                 restore
@@ -158,16 +197,18 @@ impl Collection {
         if let Some(icon) = row.icon.as_ref().or(item.icon.as_ref()) {
             attrs.insert("icon".into(), json!(icon));
         }
-        hass.set_state(entity.clone(), if on { "on" } else { "off" }, attrs);
-        self.live.insert(item.id.clone(), entity);
+        hass.set_state(entity.clone(), if on { "on" } else { "off" }, attrs.clone());
+        self.live.insert(entity, Toggle { on, attrs });
     }
 
     fn remove(&mut self, hass: &Hass, registry: &Registry, id: &str) {
-        if let Some(entity) = self.live.remove(id) {
-            hass.restore().unregister(hass, entity.as_str());
-            hass.remove_state(&entity);
-        }
         if let Some(row) = registry.entity_by_unique_id(DOMAIN, DOMAIN, id) {
+            if let Ok(entity) = EntityId::parse(&row.entity_id)
+                && self.live.remove(&entity).is_some()
+            {
+                hass.restore().unregister(hass, entity.as_str());
+                hass.remove_state(&entity);
+            }
             registry.remove_entity(&row.entity_id);
         }
     }
@@ -284,25 +325,45 @@ impl Inputs {
         call: &ServiceCall,
     ) -> Result<(), ServiceError> {
         let target = call.entity_ids()?;
-        let data = self.data.lock();
-        let indirect = registry.snapshot().target_entities(&call.data);
-        for entity in data.live.values() {
-            if let EntityTarget::Ids(ids) = &target
-                && !ids.contains(entity)
-                && !indirect.iter().any(|s| s == entity.as_str())
-            {
-                continue;
-            }
-            let Some(state) = hass.states().get(entity) else {
-                continue;
-            };
-            let on = name == "turn_on" || (name == "toggle" && state.state != "on");
+        let apply = |entity: &EntityId, toggle: &mut Toggle| {
+            toggle.on = name == "turn_on" || (name == "toggle" && !toggle.on);
             hass.set_state_with_context(
                 entity.clone(),
-                if on { "on" } else { "off" },
-                state.attributes.clone(),
+                if toggle.on { "on" } else { "off" },
+                toggle.attrs.clone(),
                 Some(call.context.clone()),
             );
+        };
+        match target {
+            EntityTarget::All => {
+                for (id, toggle) in &mut self.data.lock().live {
+                    apply(id, toggle)
+                }
+            }
+            EntityTarget::Ids(mut ids) => {
+                if ["area_id", "device_id", "floor_id", "label_id"]
+                    .iter()
+                    .any(|key| call.data.contains_key(*key))
+                {
+                    ids.extend(
+                        registry
+                            .snapshot()
+                            .target_entities(&call.data)
+                            .into_iter()
+                            .filter(|s| s.starts_with("input_boolean."))
+                            .filter_map(|s| EntityId::parse(&s).ok()),
+                    );
+                }
+                // A helper addressed both directly and by an area toggles once.
+                ids.sort_unstable_by(|a, b| a.as_str().cmp(b.as_str()));
+                ids.dedup();
+                let mut data = self.data.lock();
+                for id in ids {
+                    if let Some(toggle) = data.live.get_mut(&id) {
+                        apply(&id, toggle)
+                    }
+                }
+            }
         }
         Ok(())
     }
@@ -441,5 +502,51 @@ impl Inputs {
         if let Some(save) = self.save.get() {
             save.flush().await
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[tokio::test]
+    async fn stored_name_without_a_registry_row_drives_restore() {
+        let dir = std::env::temp_dir().join(format!("hars-boolean-restore-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let hass = Hass::new();
+        hass.set_restore(ha_core::restore::RestoreState::load(&dir));
+        let entity = EntityId::parse("input_boolean.new_name").unwrap();
+        hass.restore().register(entity.as_str(), None);
+        hass.set_state(entity.clone(), "on", Attributes::new());
+        hass.restore().dump(&hass).await;
+        store(&dir)
+            .save(&json!({"items":[{"id":"old_name","name":"New Name"}]}))
+            .unwrap();
+        let fresh = Hass::new();
+        fresh.set_restore(ha_core::restore::RestoreState::load(&dir));
+        let reg = Registry::new(&fresh, &dir, Default::default());
+        let inputs = Inputs::load(&dir).unwrap();
+        inputs.setup(&fresh, &reg, None, &dir);
+        assert_eq!(fresh.states().get(&entity).unwrap().state, "on");
+        assert_eq!(
+            reg.entity_by_unique_id(DOMAIN, DOMAIN, "old_name")
+                .unwrap()
+                .entity_id,
+            entity.as_str()
+        );
+        let call = json!({"entity_id":[entity.as_str(),entity.as_str()]});
+        fresh
+            .call_service(
+                DOMAIN,
+                "toggle",
+                call.as_object().unwrap().clone(),
+                None,
+                false,
+                None,
+            )
+            .await
+            .unwrap();
+        assert_eq!(fresh.states().get(&entity).unwrap().state, "off");
+        reg.flush().await;
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

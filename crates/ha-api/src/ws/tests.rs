@@ -3940,6 +3940,10 @@ async fn input_boolean_collection_and_services_match_ha() {
         assert_eq!(fresh.states().get(&entity).unwrap().state, "on");
         assert!(fresh.unrecorded(&entity).excludes("editable"));
     }
+    let denied = sub
+        .call(json!({"id":4,"type":"call_service","domain":"input_boolean","service":"reload"}))
+        .await;
+    assert_eq!(denied["error"]["code"], "unauthorized");
     let ctx = ha_core::Context::new().with_user("guest");
     assert!(
         hass.call_service(
