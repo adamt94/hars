@@ -1088,6 +1088,7 @@ integration items below for users.
   `cast.show_lovelace_view`, the `media_player` image proxy, signed URLs for
   hars's own files, and removing one device
 - [x] `input_boolean` (YAML, storage, restore, services and WebSocket collection)
+- [x] `input_button` (YAML, storage, press, restore and WebSocket collection)
 - Other `input_*` / `template` helpers, `todo`, TTS
 - Synthetic-scale HA vs `hars` benchmark harness
 

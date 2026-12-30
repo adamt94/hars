@@ -1,6 +1,6 @@
-//! DictStorageCollectionWebsocket for input_boolean.
+//! DictStorageCollectionWebsocket for toggle and button helpers.
 use super::{Conn, Invalid, Subscription, TaskSub, commands::required_str, only_keys};
-use ha_components::input_boolean::{Item, boolean};
+use ha_components::inputs::{BOOLEAN, BUTTON, Item, boolean, id_key};
 use serde_json::{Map, Value, json};
 use std::sync::Arc;
 
@@ -37,18 +37,32 @@ pub(super) fn dispatch(
     ty: &str,
     msg: &Map<String, Value>,
 ) -> Option<Result<(), Invalid>> {
-    let action = ty.strip_prefix("input_boolean/")?;
+    let (domain, action) = ty.split_once('/')?;
+    if !matches!(domain, BOOLEAN | BUTTON) {
+        return None;
+    }
     if !matches!(
         action,
         "list" | "subscribe" | "create" | "update" | "delete"
     ) {
         return None;
     }
-    Some(handle(conn, id, action, msg))
+    Some(handle(conn, id, domain, action, msg))
 }
 
-fn handle(conn: &mut Conn, id: u64, action: &str, msg: &Map<String, Value>) -> Result<(), Invalid> {
-    let inputs = &conn.shared.config.components.input_boolean;
+fn handle(
+    conn: &mut Conn,
+    id: u64,
+    domain: &str,
+    action: &str,
+    msg: &Map<String, Value>,
+) -> Result<(), Invalid> {
+    let components = &conn.shared.config.components;
+    let inputs = if domain == BUTTON {
+        &components.input_button
+    } else {
+        &components.input_boolean
+    };
     if matches!(action, "list" | "subscribe") {
         only_keys(msg, &[])?;
         if action == "list" {
@@ -87,17 +101,16 @@ fn handle(conn: &mut Conn, id: u64, action: &str, msg: &Map<String, Value>) -> R
         );
         return Ok(());
     }
-    const KEY: &str = "input_boolean_id";
-    only_keys(
-        msg,
-        match action {
-            "create" => &["name", "initial", "icon"],
-            "update" => &[KEY, "name", "initial", "icon"],
-            _ => &[KEY],
-        },
-    )?;
+    let id_field = id_key(domain);
+    match action {
+        "create" if domain == BUTTON => only_keys(msg, &["name", "icon"]),
+        "update" if domain == BUTTON => only_keys(msg, &[id_field, "name", "icon"]),
+        "create" => only_keys(msg, &["name", "initial", "icon"]),
+        "update" => only_keys(msg, &[id_field, "name", "initial", "icon"]),
+        _ => only_keys(msg, &[id_field]),
+    }?;
     let key = (action != "create")
-        .then(|| required_str(msg, KEY))
+        .then(|| required_str(msg, id_field))
         .transpose()?;
     let item = (action != "delete").then(|| fields(msg)).transpose()?;
     if conn.principal.permission != ha_auth::Permission::Admin {
@@ -111,7 +124,7 @@ fn handle(conn: &mut Conn, id: u64, action: &str, msg: &Map<String, Value>) -> R
         .as_ref()
         .filter(|_| inputs.writable())
     else {
-        super::device_registry::unwritable(conn, id, "input_boolean");
+        super::device_registry::unwritable(conn, id, domain);
         return Ok(());
     };
     if registry.unwritable(ha_registry::ENTITY_KEY) {
@@ -124,7 +137,7 @@ fn handle(conn: &mut Conn, id: u64, action: &str, msg: &Map<String, Value>) -> R
         conn.out.error(
             json!(id),
             "not_found",
-            &format!("Unable to find {KEY} {}", key.unwrap_or_default()),
+            &format!("Unable to find {id_field} {}", key.unwrap_or_default()),
         );
         // HA 2026.6.1 ws_delete_item falls through after ItemNotFound.
         if action == "delete" {

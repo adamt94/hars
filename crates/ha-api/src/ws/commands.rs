@@ -70,7 +70,7 @@ pub(super) fn dispatch(conn: &mut Conn, id: u64, ty: &str, msg: &Map<String, Val
         "subscribe_entities" => subscribe_entities(conn, id, msg),
         _ => match super::profile::dispatch(conn, id, ty, msg)
             .or_else(|| super::frontend::dispatch(conn, id, ty, msg))
-            .or_else(|| super::input_boolean::dispatch(conn, id, ty, msg))
+            .or_else(|| super::inputs::dispatch(conn, id, ty, msg))
             .or_else(|| super::weather::dispatch(conn, id, ty, msg))
             .or_else(|| super::sensor::dispatch(conn, id, ty, msg))
             .or_else(|| super::manifest::dispatch(conn, id, ty, msg))
@@ -281,7 +281,7 @@ fn call_service(conn: &mut Conn, id: u64, msg: &Map<String, Value>) -> Result<()
         }
     };
     if conn.principal.permission < Permission::Control
-        || (domain == "input_boolean"
+        || (matches!(domain.as_str(), "input_boolean" | "input_button")
             && service == "reload"
             && conn.principal.permission != Permission::Admin)
     {

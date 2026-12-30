@@ -25,7 +25,7 @@ import zipfile
 DOMAINS = set(
     """api auth automation binary_sensor bluetooth brands bthome button cast climate config cover
     default_config device_tracker esphome event fan frontend govee_light_local group history
-    homeassistant homekit homekit_controller http hue humidifier image input_boolean labs lifx light lock logbook lovelace
+    homeassistant homekit homekit_controller http hue humidifier image input_boolean input_button labs lifx light lock logbook lovelace
     matter media_player met mobile_app mqtt notify number onboarding person
     persistent_notification recorder remote repairs scene script select sensor siren
     shelly sun switch switchbot_cloud system_log tplink tuya vacuum weather websocket_api wiz wled zone zwave_js
