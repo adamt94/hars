@@ -27,7 +27,7 @@ DOMAINS = set(
     default_config device_tracker esphome event fan frontend group history
     homeassistant homekit homekit_controller http hue humidifier image input_boolean labs lifx light lock logbook lovelace
     matter media_player met mobile_app mqtt notify number onboarding person
-    persistent_notification recorder remote repairs scene script select sensor
+    persistent_notification recorder remote repairs scene script select sensor siren
     shelly sun switch switchbot_cloud system_log tplink tuya vacuum weather websocket_api zone zwave_js
     analytics backup shopping_list google_translate radio_browser tts
     """.split()

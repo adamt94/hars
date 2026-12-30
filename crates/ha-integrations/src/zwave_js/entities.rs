@@ -9,6 +9,9 @@ enum Kind {
     Thermostat(Box<super::thermostat::Thermostat>),
     Sensor(super::sensor::Sensor),
     Switch,
+    Siren { volume: bool },
+    Volume(f64),
+    Tone(Vec<(i64, String)>),
     Motor(Box<Motor>),
     Barrier,
     Level(Level),
@@ -395,8 +398,13 @@ impl<'a> Nodes<'a> {
             (Kind::Lock, "unlock") => Value::Bool(false),
             (Kind::Switch, "turn_on") | (Kind::Button, "press") => Value::Bool(true),
             (Kind::Switch, "turn_off") => Value::Bool(false),
+            (Kind::Siren { .. }, "turn_off") => json!(0),
+            (Kind::Siren { .. }, "turn_on") => call.data.get("tone").cloned().unwrap_or(json!(255)),
+            (Kind::Volume(scale), "set_value") => json!(crate::num::round_int(
+                call.data.get("value")?.as_f64()? * scale
+            )),
             (Kind::Valve, "set_value") => json!(call.data.get("value")?.as_f64()?),
-            (Kind::Select(options), "select_option") => {
+            (Kind::Select(options) | Kind::Tone(options), "select_option") => {
                 let option = call.data.get("option")?.as_str()?;
                 json!(options.iter().find(|(_, name)| name == option)?.0)
             }
@@ -408,6 +416,14 @@ impl<'a> Nodes<'a> {
         };
         let mut request =
             json!({"command":"node.set_value","nodeId":node,"valueId":key,"value":value});
+        if let Kind::Siren { volume } = &s.kind
+            && let Some(v) = call.data.get("volume_level")
+        {
+            if !volume {
+                return None;
+            }
+            request["options"] = json!({"volume":crate::num::round_int(v.as_f64()?*100.)});
+        }
         if let Kind::Level(level) = &mut s.kind {
             level.restore = (value == 255).then_some(seq);
             if level.transition {
@@ -551,6 +567,53 @@ fn discover(node: &Value, values: &[Value], v: &Value) -> Option<(Kind, EntityUp
                 &mut params,
             )?)),
         ),
+        (121, Some("toneId"), Some("number")) => {
+            use crate::siren::feature;
+            params.supported_features = feature::TURN_ON | feature::TURN_OFF | feature::VOLUME_SET;
+            if let Some(tones) = meta["states"].as_object().filter(|t| !t.is_empty()) {
+                if !crate::siren::valid_tones(&meta["states"]) {
+                    return None;
+                }
+                params.supported_features |= feature::TONES;
+                params.available_tones = Some(Value::Object(tones.clone()));
+            }
+            let volume = meta["valueChangeOptions"]
+                .as_array()
+                .is_some_and(|a| a.iter().any(|v| v == "volume"));
+            ("siren", Kind::Siren { volume })
+        }
+        (121, Some(prop @ ("defaultToneId" | "defaultVolume")), Some("number")) => {
+            let tone = values.iter().find(|x| {
+                x["commandClass"] == 121
+                    && x["property"] == "toneId"
+                    && x["metadata"]["type"] == "number"
+                    && endpoint(x) == Some(ep)
+            })?;
+            if prop == "defaultVolume" {
+                let scale = meta["max"].as_f64()? - meta["min"].as_f64()?;
+                params.min_value = Some(0.);
+                params.max_value = Some(1.);
+                params.step = Some(0.01);
+                ("number", Kind::Volume(if scale == 0. { 1. } else { scale }))
+            } else {
+                let mut options: Vec<(i64, String)> = tone["metadata"]["states"]
+                    .as_object()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|(k, v)| Some((k.parse().ok()?, v.as_str()?.into())))
+                    .collect();
+                options.sort_by_key(|o| o.0);
+                params.name = Some("Default tone".into());
+                params.options = Some(
+                    options
+                        .iter()
+                        .filter(|o| !matches!(o.0, 0 | 255))
+                        .map(|o| o.1.clone())
+                        .collect(),
+                );
+                ("select", Kind::Tone(options))
+            }
+        }
         (37, Some("currentValue"), _) if binary_switch(values, ep) => ("switch", Kind::Switch),
         (38, Some("currentValue"), Some("number")) => multilevel(node, values, v, ep, &mut params)?,
         (106, Some("currentValue"), _) => (
@@ -607,7 +670,7 @@ fn discover(node: &Value, values: &[Value], v: &Value) -> Option<(Kind, EntityUp
         | Kind::Thermostat(_) => "",
         Kind::Valve => "Valve control",
         _ => {
-            if !matches!(kind, Kind::Sensor(_)) {
+            if !matches!(kind, Kind::Sensor(_) | Kind::Siren { .. } | Kind::Volume(_)) {
                 params.entity_category = Some("config".into());
             }
             [&meta["label"], &v["propertyKeyName"], &v["propertyName"]]
@@ -686,6 +749,19 @@ fn publish(entry: &Entry, c: &Control, value: &Value) -> Result<()> {
             Kind::Switch => value
                 .as_bool()
                 .map(|on| if on { "on".into() } else { "off".into() }),
+            Kind::Siren { .. } => value
+                .as_u64()
+                .map(|n| if n == 0 { "off" } else { "on" }.into()),
+            Kind::Volume(scale) => value.as_f64().map(|n| json!(n / scale).to_string()),
+            Kind::Tone(options) => Some(value.as_i64().map_or_else(
+                || "None".into(),
+                |n| {
+                    options
+                        .iter()
+                        .find(|o| o.0 == n)
+                        .map_or_else(|| n.to_string(), |o| o.1.clone())
+                },
+            )),
             Kind::Valve => value.as_f64().map(|n| json!(n).to_string()),
             Kind::Select(options) => value
                 .as_i64()

@@ -102,6 +102,7 @@ enum EntityHandle {
     Number(Arc<PluginNumber>),
     Cover(Arc<PluginCover>),
     Lock(Arc<PluginLock>),
+    Siren(Arc<PluginSiren>),
     Fan(Arc<PluginFan>),
     MediaPlayer(Arc<PluginMediaPlayer>),
     Remote(Arc<PluginRemote>),
@@ -288,6 +289,20 @@ impl PluginEntityStore {
         params: EntityUpsertParams,
         defaults: DiscoveryDefaults,
     ) -> Result<String, String> {
+        let tones = if params.domain == "siren"
+            && params.supported_features & crate::siren::feature::TONES != 0
+        {
+            if params
+                .available_tones
+                .as_ref()
+                .is_some_and(|v| !crate::siren::valid_tones(v))
+            {
+                return Err("invalid available_tones".into());
+            }
+            params.available_tones.clone()
+        } else {
+            None
+        };
         if params.domain == "event" {
             if params.event_types.as_ref().is_none_or(|types| {
                 types.is_empty()
@@ -554,6 +569,9 @@ impl PluginEntityStore {
                 } else if let Some(clim) = &resolved_climate {
                     patch.capabilities = Some(Some(Value::Object(clim.cached_caps.clone())));
                 }
+                if params.domain == "siren" {
+                    patch.capabilities = Some(tones.as_ref().map(|t| json!({"available_tones":t})));
+                }
                 if let Some(sensor_caps) = &defaults.sensor_capabilities {
                     patch.capabilities =
                         Some((!sensor_caps.is_empty()).then(|| Value::Object(sensor_caps.clone())));
@@ -666,6 +684,14 @@ impl PluginEntityStore {
                 "supported_features".into(),
                 json!(params.supported_features),
             );
+        } else if params.domain == "siren" {
+            base_attrs.insert(
+                "supported_features".into(),
+                json!(params.supported_features),
+            );
+            if let Some(t) = &tones {
+                base_attrs.insert("available_tones".into(), t.clone());
+            }
         } else if params.domain == "lock" {
             base_attrs.insert(
                 "supported_features".into(),
@@ -722,7 +748,10 @@ impl PluginEntityStore {
         let prev_handle = entry.entities.remove(&params.unique_id).map(|old| {
             if matches!(
                 old.handle,
-                EntityHandle::Event(_) | EntityHandle::Image | EntityHandle::Button(_)
+                EntityHandle::Event(_)
+                    | EntityHandle::Image
+                    | EntityHandle::Button(_)
+                    | EntityHandle::Siren(_)
             ) && (disabled || old.entity_id != entity_id)
             {
                 self.deactivate_entity(&old, self.components.hass());
@@ -758,6 +787,32 @@ impl PluginEntityStore {
                         types: params.event_types.unwrap_or_default(),
                         last,
                     }))
+                }
+                "siren" => {
+                    let state = match &prev_handle {
+                        Some(EntityHandle::Siren(old)) => {
+                            let s = old.state.read();
+                            SwitchInner {
+                                available: s.available,
+                                is_on: s.is_on,
+                            }
+                        }
+                        _ => SwitchInner {
+                            available: true,
+                            is_on: false,
+                        },
+                    };
+                    let siren = Arc::new(PluginSiren {
+                        entity_id: entity_id.clone(),
+                        entry_id: params.entry_id.clone(),
+                        unique_id: params.unique_id.clone(),
+                        features: params.supported_features,
+                        tones,
+                        state: RwLock::new(state),
+                        call_plugin: self.call_plugin.clone(),
+                    });
+                    self.components.sirens().add(siren.clone());
+                    EntityHandle::Siren(siren)
                 }
                 "switch" => {
                     let prev = match &prev_handle {
@@ -1241,6 +1296,16 @@ impl PluginEntityStore {
         }
         let mut state_str = params.state;
         match &reg.handle {
+            EntityHandle::Siren(s) => {
+                let mut state = s.state.write();
+                state.available = available;
+                state.is_on = state_str == "on";
+                merged.insert("supported_features".into(), json!(s.features));
+                merged.remove("available_tones");
+                if let Some(t) = &s.tones {
+                    merged.insert("available_tones".into(), t.clone());
+                }
+            }
             EntityHandle::Switch(sw) => {
                 let mut inner = sw.state.write();
                 inner.available = available;
@@ -1773,6 +1838,7 @@ impl PluginEntityStore {
                     attrs.entry("friendly_name").or_insert_with(|| json!(name));
                 }
                 match &reg.handle {
+                    EntityHandle::Siren(s) => s.state.write().available = false,
                     EntityHandle::Switch(sw) => sw.state.write().available = false,
                     EntityHandle::Light(light) => {
                         let mut inner = light.state.write();
@@ -1934,6 +2000,7 @@ impl PluginEntityStore {
             "select" => self.components.selects().remove(&reg.entity_id),
             "number" => self.components.numbers().remove(&reg.entity_id),
             "cover" => self.components.covers().remove(&reg.entity_id),
+            "siren" => self.components.sirens().remove(&reg.entity_id),
             "lock" => self.components.locks().remove(&reg.entity_id),
             "fan" => self.components.fans().remove(&reg.entity_id),
             "media_player" => self.components.media_players().remove(&reg.entity_id),
@@ -2036,6 +2103,43 @@ fn update_light_state(state: &mut LightState, caps: &LightCaps, attrs: &Map<Stri
 struct SwitchInner {
     available: bool,
     is_on: bool,
+}
+
+struct PluginSiren {
+    entity_id: EntityId,
+    entry_id: String,
+    unique_id: String,
+    state: RwLock<SwitchInner>,
+    features: u32,
+    tones: Option<Value>,
+    call_plugin: CallPluginFn,
+}
+
+impl crate::siren::Siren for PluginSiren {
+    fn entity_id(&self) -> &EntityId {
+        &self.entity_id
+    }
+    fn available(&self) -> bool {
+        self.state.read().available
+    }
+    fn is_on(&self) -> bool {
+        self.state.read().is_on
+    }
+    fn supported_features(&self) -> u32 {
+        self.features
+    }
+    fn available_tones(&self) -> Option<&Value> {
+        self.tones.as_ref()
+    }
+    fn turn(&self, on: bool, data: Map<String, Value>) -> BoxFuture<'_> {
+        Box::pin((self.call_plugin)(EntityCallParams {
+            entry_id: self.entry_id.clone(),
+            unique_id: self.unique_id.clone(),
+            domain: "siren".into(),
+            service: if on { "turn_on" } else { "turn_off" }.into(),
+            data,
+        }))
+    }
 }
 
 struct PluginSwitch {

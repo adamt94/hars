@@ -1011,3 +1011,112 @@ async fn concurrent_ranges_do_not_mix_or_block_other_thermostats() {
     ack("target_temp_high", 26);
     second.await.unwrap();
 }
+
+#[tokio::test(start_paused = true)]
+async fn siren_reports_services_and_defaults_match_ha() {
+    let fixtures: Value = serde_json::from_str(include_str!("vectors/setup.json")).unwrap();
+    let cases = fixtures["sirens"].as_array().unwrap();
+    for group in [&cases[..3], &cases[3..]] {
+        let hass = Hass::new();
+        let registry = Registry::in_memory(&hass, Default::default());
+        let components = Components::new(&hass, registry.clone(), Profiles::default());
+        let (tx, mut rx) = mpsc::channel(1);
+        let store = PluginEntityStore::builtin(
+            DOMAIN,
+            COMPONENTS,
+            components,
+            Arc::new(move |call| Box::pin(dispatch(Some(tx.clone()), call))),
+        )
+        .with_domain_scoped_ids();
+        store.activate_entry("test");
+        let entry = Entry {
+            id: "test".into(),
+            store,
+        };
+        let mut nodes = entities::Nodes::new(42, &entry);
+        let values: Vec<_> = group.iter().map(|c| &c["value"]).collect();
+        let mut snapshot = json!({"nodeId":7,"name":"Test","ready":true,"values":values});
+        nodes.add(snapshot.clone()).unwrap();
+        let rows = registry.snapshot();
+        assert_eq!(rows.entities.len(), group.len());
+        for case in group {
+            let row = rows
+                .entities
+                .iter()
+                .find(|r| r.unique_id.as_ref() == Some(&case["uid"]))
+                .unwrap();
+            assert_eq!(row.original_name.as_deref(), case["name"].as_str());
+            assert_eq!(row.entity_category.as_deref(), case["category"].as_str());
+            let id = ha_core::EntityId::parse(&row.entity_id).unwrap();
+            let state = || hass.states().get(&id).unwrap();
+            let domain = case["domain"].as_str().unwrap();
+            if domain == "siren" {
+                assert_eq!(json!(row.capabilities), case["caps"]);
+                assert_eq!(state().attributes["supported_features"], case["features"]);
+                for report in case["reports"].as_array().unwrap() {
+                    let mut args = case["value"].clone();
+                    args["newValue"] = report[0].clone();
+                    nodes.event(json!({"type":"event","event":{"source":"node","nodeId":7,"event":"value updated","args":args}})).unwrap();
+                    assert_eq!(
+                        state().state.as_str(),
+                        report[1].as_str().unwrap_or("unknown")
+                    );
+                }
+            } else {
+                assert_eq!(state().state.as_str(), case["state"]);
+                if domain == "select" {
+                    assert_eq!(state().attributes["options"], case["options"]);
+                } else {
+                    for k in ["min", "max", "step"] {
+                        assert_eq!(state().attributes[k].as_f64(), case[k].as_f64());
+                    }
+                }
+            }
+            for cmd in case["calls"].as_array().unwrap() {
+                let mut data = cmd[1].as_object().unwrap().clone();
+                data.insert("entity_id".into(), json!(row.entity_id));
+                let service =
+                    hass.call_service(domain, cmd[0].as_str().unwrap(), data, None, false, None);
+                if cmd[2].is_null() {
+                    assert!(service.await.is_err());
+                    assert!(rx.is_empty());
+                    continue;
+                }
+                let server = async {
+                    let (call, reply, _) = rx.recv().await.unwrap();
+                    let Some(entities::Command::Set { request, .. }) = nodes.command(call) else {
+                        panic!("{cmd}")
+                    };
+                    assert_eq!(request, cmd[2]);
+                    reply.send(true).unwrap();
+                };
+                timeout(LIMIT, async { tokio::join!(service, server).0.unwrap() })
+                    .await
+                    .unwrap();
+            }
+        }
+        snapshot["values"][0]["metadata"]["valueChangeOptions"] = json!([]);
+        nodes.add(snapshot.clone()).unwrap();
+        assert!(
+            nodes
+                .command(EntityCallParams {
+                    domain: "siren".into(),
+                    unique_id: "siren:42.7-121-1-toneId".into(),
+                    data: Map::from_iter([("volume_level".into(), json!(0.2))]),
+                    ..call(7)
+                })
+                .is_none()
+        );
+        snapshot["values"][0]["metadata"]["writeable"] = json!(false);
+        nodes.add(snapshot).unwrap();
+        assert!(
+            nodes
+                .command(EntityCallParams {
+                    domain: "siren".into(),
+                    unique_id: "siren:42.7-121-1-toneId".into(),
+                    ..call(7)
+                })
+                .is_none()
+        );
+    }
+}

@@ -309,6 +309,72 @@ async def windows(driver):
     return cases
 
 
+async def sirens(driver):
+    from homeassistant.components.siren import TURN_ON_SCHEMA, process_turn_on_params
+    from homeassistant.components.zwave_js.siren import ZwaveSirenEntity
+    from homeassistant.components.zwave_js.number import ZwaveVolumeNumberEntity
+    from homeassistant.components.zwave_js.select import ZwaveDefaultToneSelectEntity
+    import voluptuous as vol
+
+    cases = []
+    for tones in [{"0": "Off", "1": "Chime", "10": "Bell", "255": "Default"}, {}]:
+        node = SimpleNamespace(node_id=7, values={}, endpoints={}, device_class=None,
+            manufacturer_id=None, product_id=None, product_type=None, firmware_version=None,
+            client=AsyncMock(), status=4, status_event=asyncio.Event())
+        node.client.async_send_command.return_value = {"result": {"status": 255}}
+        node.async_send_command = Node.async_send_command.__get__(node)
+        node.async_set_value = Node.async_set_value.__get__(node)
+        device = SimpleNamespace(id="fixture", name="Test", name_by_user=None)
+        for prop, label, raw, meta, cls in [
+            ("toneId", "Sound", 0, dict(states=tones, valueChangeOptions=["volume"]), ZwaveSirenEntity),
+            ("defaultToneId", "Tone", 1, {}, ZwaveDefaultToneSelectEntity),
+            ("defaultVolume", "Volume", 33, dict(min=1, max=100), ZwaveVolumeNumberEntity),
+        ]:
+            if not tones and prop != "toneId":
+                continue
+            v = Value(node, dict(commandClass=121, endpoint=1, property=prop, value=raw,
+                      metadata=dict(type="number", label=label, readable=True, writeable=True, **meta)))
+            node.values[v.value_id] = v
+            info = next(discovery.async_discover_single_value(v, device, {device.id: set()}))
+            entity = cls(Mock(), driver, info)
+            case = dict(value=v.data.copy(), domain=info.platform, uid=entity.unique_id,
+                        name=entity.name, category=entity.entity_category, calls=[])
+            if prop == "toneId":
+                case.update(features=entity.supported_features, caps=entity.capability_attributes)
+                case["reports"] = []
+                for value in [1, 255, None, 0]:
+                    v.update({"value": value})
+                    case["reports"].append([value, entity.state])
+                calls = [("turn_on", args) for args in [
+                    {}, {"tone": "Bell", "volume_level": 0.125, "duration": 5},
+                    {"tone": "1", "volume_level": 0}, {"tone": "Invalid"},
+                    {"volume_level": 1.1}, {"duration": -1}]] + [("turn_off", {})]
+            elif prop == "defaultToneId":
+                case.update(options=entity.options, state=entity.current_option)
+                calls = [("select_option", {"option": "Bell"})]
+            else:
+                case.update(state=str(entity.native_value), step=entity.native_step,
+                            min=entity.native_min_value, max=entity.native_max_value)
+                calls = [("set_value", {"value": 0.5})]
+            for service, data in calls:
+                node.client.async_send_command.reset_mock()
+                try:
+                    if service == "turn_on":
+                        await entity.async_turn_on(**process_turn_on_params(entity, vol.Schema(TURN_ON_SCHEMA)(data)))
+                    elif service == "turn_off":
+                        await entity.async_turn_off()
+                    elif service == "select_option":
+                        await entity.async_select_option(data["option"])
+                    else:
+                        await entity.async_set_native_value(data["value"])
+                    command = node.client.async_send_command.call_args.args[0]
+                except (ValueError, vol.Invalid):
+                    command = None
+                case["calls"].append([service, data, command])
+            cases.append(case)
+    return cases
+
+
 async def thermostats(driver):
     from homeassistant.components.zwave_js.climate import ZWaveClimate
     cases = []
@@ -497,6 +563,7 @@ async def main():
         print("[\n" + ",\n".join(json.dumps(row, ensure_ascii=False) for row in scales(driver)) + "\n]")
         return
     print(json.dumps({
+        "sirens": await sirens(driver),
         "thermostats": await thermostats(driver),
         "sensors": sensors(driver),
         "windows": await windows(driver),

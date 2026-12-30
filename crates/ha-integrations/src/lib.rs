@@ -44,6 +44,7 @@ pub mod scene;
 pub mod select;
 pub(crate) mod sensor;
 pub mod shelly;
+pub mod siren;
 pub mod sun;
 pub mod switch;
 pub mod switchbot_cloud;
