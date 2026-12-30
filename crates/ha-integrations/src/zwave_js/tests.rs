@@ -641,3 +641,92 @@ async fn cover_commands_respect_endpoint_and_write_permissions() {
         }
     }
 }
+
+#[tokio::test(start_paused = true)]
+async fn window_covering_position_and_slats_match_ha() {
+    let fixtures: Value = serde_json::from_str(include_str!("vectors/setup.json")).unwrap();
+    for case in fixtures["windows"].as_array().unwrap() {
+        let entry = entry();
+        let mut nodes = entities::Nodes::new(42, &entry);
+        let snapshot =
+            json!({"nodeId":7,"name":"Test window","ready":true,"values":case["values"]});
+        nodes.add(snapshot.clone()).unwrap();
+        let components = entry.store.components();
+        let rows = components.registry().unwrap().snapshot();
+        assert_eq!(rows.entities.len(), 1);
+        let row = &rows.entities[0];
+        assert_eq!(row.original_name.as_deref().unwrap(), case["name"]);
+        assert_eq!(row.unique_id.as_ref(), Some(&case["uid"]));
+        let id = ha_core::EntityId::parse(&row.entity_id).unwrap();
+        let state = || components.hass().states().get(&id).unwrap();
+        assert_eq!(state().attributes["supported_features"], case["features"]);
+        for report in case["reports"].as_array().unwrap() {
+            for v in case["values"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|v| v["property"] == "currentValue")
+            {
+                let mut args = v.clone();
+                args["newValue"] = report[0].clone();
+                nodes.event(json!({"type":"event","event":{"source":"node","nodeId":7,"event":"value updated","args":args}})).unwrap();
+            }
+            assert_eq!(
+                state().state.as_str(),
+                report[1].as_str().unwrap_or("unknown")
+            );
+            for (field, i) in [("current_position", 2), ("current_tilt_position", 3)] {
+                assert_eq!(
+                    state().attributes.get(field).unwrap_or(&Value::Null),
+                    &report[i]
+                );
+            }
+        }
+        let call = |action: &Value| EntityCallParams {
+            unique_id: format!("cover:{}", case["uid"].as_str().unwrap()),
+            domain: "cover".into(),
+            service: action[0].as_str().unwrap().into(),
+            data: action[1].as_object().unwrap().clone(),
+            ..call(7)
+        };
+        for (seq, action) in (1..).zip(case["commands"].as_array().unwrap()) {
+            let Some(entities::Command::Set { request, .. }) = nodes.prepare(call(action), seq)
+            else {
+                panic!()
+            };
+            assert_eq!(request, action[2]);
+            nodes.completed(7, seq, Some(255)).unwrap();
+            assert_eq!(
+                state().state.as_str(),
+                action[3].as_str().unwrap_or("unknown")
+            );
+        }
+        let mut args = case["values"][0].clone();
+        args["value"] = json!(50);
+        for event in ["value removed", "value added"] {
+            nodes.event(json!({"type":"event","event":{"source":"node","nodeId":7,"event":event,"args":args}})).unwrap();
+            if event == "value removed" {
+                assert_eq!(state().state.as_str(), "unavailable");
+            }
+        }
+        let field = if case["features"].as_u64().unwrap() & crate::cover::feature::OPEN as u64 != 0
+        {
+            "current_position"
+        } else {
+            "current_tilt_position"
+        };
+        let report = &case["reports"][1];
+        assert_eq!(
+            state().attributes[field],
+            report[if field == "current_position" { 2 } else { 3 }]
+        );
+        let mut readonly = snapshot;
+        for v in readonly["values"].as_array_mut().unwrap() {
+            v["metadata"]["writeable"] = json!(false);
+        }
+        nodes.add(readonly).unwrap();
+        for action in case["commands"].as_array().unwrap() {
+            assert!(nodes.command(call(action)).is_none());
+        }
+    }
+}

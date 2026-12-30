@@ -256,6 +256,58 @@ async def covers(driver):
     return cases
 
 
+async def windows(driver):
+    from homeassistant.components.zwave_js.cover import ZWaveWindowCovering
+    from homeassistant.components.cover import CoverEntityFeature as F
+
+    cases = []
+    for keys in ([13, 23], [12], [10], [11]):
+        node = SimpleNamespace(node_id=7, values={}, endpoints={}, device_class=None,
+            manufacturer_id=None, product_id=None, product_type=None, firmware_version=None,
+            client=AsyncMock(), status=4, status_event=asyncio.Event())
+        node.async_send_command = Node.async_send_command.__get__(node)
+        node.async_set_value = Node.async_set_value.__get__(node)
+        for key in keys:
+            label = "Bottom" if key in (12, 13) else "Slats"
+            if key % 2 == 0:
+                label += " (no position)"
+            for prop in ("currentValue", "targetValue", "levelChangeUp", "levelChangeDown"):
+                data = dict(commandClass=106, endpoint=1, property=prop, propertyKey=key,
+                            propertyKeyName=label, value=25,
+                            metadata=dict(type="boolean" if prop.startswith("level") else "number",
+                                          writeable=prop != "currentValue"))
+                value = Value(node, data)
+                node.values[value.value_id] = value
+        primary = next(iter(node.values.values()))
+        device = SimpleNamespace(id="fixture", name="Test window", name_by_user=None)
+        info = next(discovery.async_discover_single_value(primary, device, {device.id: set()}))
+        assert info.platform_hint == "window_covering"
+        entity = ZWaveWindowCovering(Mock(), driver, info)
+        entity.async_write_ha_state = Mock()
+        case = dict(uid=entity.unique_id, name=entity.name, features=entity.supported_features,
+                    values=[v.data.copy() for v in node.values.values()], commands=[], reports=[])
+        for raw in [0, 50, 99, None, 25]:
+            for v in node.values.values():
+                if v.property_ == "currentValue":
+                    v.update({"value": raw})
+            entity.on_value_update()
+            case["reports"].append([raw, entity.state, entity.current_cover_position,
+                                    entity.current_cover_tilt_position])
+        for flag, service, data in [
+            (F.OPEN, "open_cover", {}), (F.CLOSE, "close_cover", {}),
+            (F.STOP, "stop_cover", {}), (F.SET_POSITION, "set_cover_position", {"position": 75}),
+            (F.OPEN_TILT, "open_cover_tilt", {}), (F.CLOSE_TILT, "close_cover_tilt", {}),
+            (F.STOP_TILT, "stop_cover_tilt", {}),
+            (F.SET_TILT_POSITION, "set_cover_tilt_position", {"tilt_position": 75}),
+        ]:
+            if entity.supported_features & flag:
+                node.client.async_send_command.return_value = {"result": {"status": 255}}
+                await getattr(entity, "async_" + service)(**data)
+                case["commands"].append([service, data, node.client.async_send_command.call_args.args[0], entity.state])
+        cases.append(case)
+    return cases
+
+
 async def main():
     assert version("homeassistant") == "2026.6.1"
     assert version("zwave-js-server-python") == "0.71.0"
@@ -287,6 +339,7 @@ async def main():
     )
     await switch.async_turn_on()
     print(json.dumps({
+        "windows": await windows(driver),
         "covers": await covers(driver),
         "levels": await levels(driver),
         "locks": await locks(driver),

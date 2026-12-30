@@ -757,7 +757,8 @@ Multilevel Switch supports dimmers with optional transitions and generic fan
 switches with percentage control. Color channels and model-specific speed
 tables are pending. Multilevel Switch motors support percentage positioning
 and stop when provided by the device. Barrier Operator provides garage door
-state and open/close controls. Dedicated Window Covering and tilt are pending.
+state and open/close controls. Window Covering combines lift and slat tilt on
+the same endpoint, with percentage controls where the device supports them.
 Door Lock provides a lock and a mode selector. The older Lock command class
 provides a lock on endpoints without Door Lock. User code and credential
 management, other command classes and Supervisor add-on management are pending.

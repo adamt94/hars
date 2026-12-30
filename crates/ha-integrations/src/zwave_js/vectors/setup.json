@@ -1,4 +1,704 @@
 {
+  "windows": [
+    {
+      "uid": "42.7-106-1-currentValue-13",
+      "name": "Bottom Slats",
+      "features": 255,
+      "values": [
+        {
+          "commandClass": 106,
+          "endpoint": 1,
+          "property": "currentValue",
+          "propertyKey": 13,
+          "propertyKeyName": "Bottom",
+          "value": 25,
+          "metadata": {
+            "type": "number",
+            "writeable": false
+          }
+        },
+        {
+          "commandClass": 106,
+          "endpoint": 1,
+          "property": "targetValue",
+          "propertyKey": 13,
+          "propertyKeyName": "Bottom",
+          "value": 25,
+          "metadata": {
+            "type": "number",
+            "writeable": true
+          }
+        },
+        {
+          "commandClass": 106,
+          "endpoint": 1,
+          "property": "levelChangeUp",
+          "propertyKey": 13,
+          "propertyKeyName": "Bottom",
+          "value": 25,
+          "metadata": {
+            "type": "boolean",
+            "writeable": true
+          }
+        },
+        {
+          "commandClass": 106,
+          "endpoint": 1,
+          "property": "levelChangeDown",
+          "propertyKey": 13,
+          "propertyKeyName": "Bottom",
+          "value": 25,
+          "metadata": {
+            "type": "boolean",
+            "writeable": true
+          }
+        },
+        {
+          "commandClass": 106,
+          "endpoint": 1,
+          "property": "currentValue",
+          "propertyKey": 23,
+          "propertyKeyName": "Slats",
+          "value": 25,
+          "metadata": {
+            "type": "number",
+            "writeable": false
+          }
+        },
+        {
+          "commandClass": 106,
+          "endpoint": 1,
+          "property": "targetValue",
+          "propertyKey": 23,
+          "propertyKeyName": "Slats",
+          "value": 25,
+          "metadata": {
+            "type": "number",
+            "writeable": true
+          }
+        },
+        {
+          "commandClass": 106,
+          "endpoint": 1,
+          "property": "levelChangeUp",
+          "propertyKey": 23,
+          "propertyKeyName": "Slats",
+          "value": 25,
+          "metadata": {
+            "type": "boolean",
+            "writeable": true
+          }
+        },
+        {
+          "commandClass": 106,
+          "endpoint": 1,
+          "property": "levelChangeDown",
+          "propertyKey": 23,
+          "propertyKeyName": "Slats",
+          "value": 25,
+          "metadata": {
+            "type": "boolean",
+            "writeable": true
+          }
+        }
+      ],
+      "commands": [
+        [
+          "open_cover",
+          {},
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 106,
+              "property": "levelChangeUp",
+              "endpoint": 1,
+              "propertyKey": 13
+            },
+            "value": true
+          },
+          "opening"
+        ],
+        [
+          "close_cover",
+          {},
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 106,
+              "property": "levelChangeDown",
+              "endpoint": 1,
+              "propertyKey": 13
+            },
+            "value": true
+          },
+          "closing"
+        ],
+        [
+          "stop_cover",
+          {},
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 106,
+              "property": "levelChangeUp",
+              "endpoint": 1,
+              "propertyKey": 13
+            },
+            "value": false
+          },
+          "open"
+        ],
+        [
+          "set_cover_position",
+          {
+            "position": 75
+          },
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 106,
+              "property": "targetValue",
+              "endpoint": 1,
+              "propertyKey": 13
+            },
+            "value": 74
+          },
+          "open"
+        ],
+        [
+          "open_cover_tilt",
+          {},
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 106,
+              "property": "targetValue",
+              "endpoint": 1,
+              "propertyKey": 23
+            },
+            "value": 50
+          },
+          "open"
+        ],
+        [
+          "close_cover_tilt",
+          {},
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 106,
+              "property": "targetValue",
+              "endpoint": 1,
+              "propertyKey": 23
+            },
+            "value": 0
+          },
+          "open"
+        ],
+        [
+          "stop_cover_tilt",
+          {},
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 106,
+              "property": "levelChangeUp",
+              "endpoint": 1,
+              "propertyKey": 23
+            },
+            "value": false
+          },
+          "open"
+        ],
+        [
+          "set_cover_tilt_position",
+          {
+            "tilt_position": 75
+          },
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 106,
+              "property": "targetValue",
+              "endpoint": 1,
+              "propertyKey": 23
+            },
+            "value": 74
+          },
+          "open"
+        ]
+      ],
+      "reports": [
+        [
+          0,
+          "closed",
+          0,
+          0
+        ],
+        [
+          50,
+          "open",
+          51,
+          51
+        ],
+        [
+          99,
+          "open",
+          100,
+          100
+        ],
+        [
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          25,
+          "open",
+          25,
+          25
+        ]
+      ]
+    },
+    {
+      "uid": "42.7-106-1-currentValue-12",
+      "name": "Bottom",
+      "features": 11,
+      "values": [
+        {
+          "commandClass": 106,
+          "endpoint": 1,
+          "property": "currentValue",
+          "propertyKey": 12,
+          "propertyKeyName": "Bottom (no position)",
+          "value": 25,
+          "metadata": {
+            "type": "number",
+            "writeable": false
+          }
+        },
+        {
+          "commandClass": 106,
+          "endpoint": 1,
+          "property": "targetValue",
+          "propertyKey": 12,
+          "propertyKeyName": "Bottom (no position)",
+          "value": 25,
+          "metadata": {
+            "type": "number",
+            "writeable": true
+          }
+        },
+        {
+          "commandClass": 106,
+          "endpoint": 1,
+          "property": "levelChangeUp",
+          "propertyKey": 12,
+          "propertyKeyName": "Bottom (no position)",
+          "value": 25,
+          "metadata": {
+            "type": "boolean",
+            "writeable": true
+          }
+        },
+        {
+          "commandClass": 106,
+          "endpoint": 1,
+          "property": "levelChangeDown",
+          "propertyKey": 12,
+          "propertyKeyName": "Bottom (no position)",
+          "value": 25,
+          "metadata": {
+            "type": "boolean",
+            "writeable": true
+          }
+        }
+      ],
+      "commands": [
+        [
+          "open_cover",
+          {},
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 106,
+              "property": "levelChangeUp",
+              "endpoint": 1,
+              "propertyKey": 12
+            },
+            "value": true
+          },
+          "open"
+        ],
+        [
+          "close_cover",
+          {},
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 106,
+              "property": "levelChangeDown",
+              "endpoint": 1,
+              "propertyKey": 12
+            },
+            "value": true
+          },
+          "open"
+        ],
+        [
+          "stop_cover",
+          {},
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 106,
+              "property": "levelChangeUp",
+              "endpoint": 1,
+              "propertyKey": 12
+            },
+            "value": false
+          },
+          "open"
+        ]
+      ],
+      "reports": [
+        [
+          0,
+          "closed",
+          0,
+          null
+        ],
+        [
+          50,
+          "open",
+          51,
+          null
+        ],
+        [
+          99,
+          "open",
+          100,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          25,
+          "open",
+          25,
+          null
+        ]
+      ]
+    },
+    {
+      "uid": "42.7-106-1-currentValue-10",
+      "name": "Slats",
+      "features": 112,
+      "values": [
+        {
+          "commandClass": 106,
+          "endpoint": 1,
+          "property": "currentValue",
+          "propertyKey": 10,
+          "propertyKeyName": "Slats (no position)",
+          "value": 25,
+          "metadata": {
+            "type": "number",
+            "writeable": false
+          }
+        },
+        {
+          "commandClass": 106,
+          "endpoint": 1,
+          "property": "targetValue",
+          "propertyKey": 10,
+          "propertyKeyName": "Slats (no position)",
+          "value": 25,
+          "metadata": {
+            "type": "number",
+            "writeable": true
+          }
+        },
+        {
+          "commandClass": 106,
+          "endpoint": 1,
+          "property": "levelChangeUp",
+          "propertyKey": 10,
+          "propertyKeyName": "Slats (no position)",
+          "value": 25,
+          "metadata": {
+            "type": "boolean",
+            "writeable": true
+          }
+        },
+        {
+          "commandClass": 106,
+          "endpoint": 1,
+          "property": "levelChangeDown",
+          "propertyKey": 10,
+          "propertyKeyName": "Slats (no position)",
+          "value": 25,
+          "metadata": {
+            "type": "boolean",
+            "writeable": true
+          }
+        }
+      ],
+      "commands": [
+        [
+          "open_cover_tilt",
+          {},
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 106,
+              "property": "targetValue",
+              "endpoint": 1,
+              "propertyKey": 10
+            },
+            "value": 50
+          },
+          null
+        ],
+        [
+          "close_cover_tilt",
+          {},
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 106,
+              "property": "targetValue",
+              "endpoint": 1,
+              "propertyKey": 10
+            },
+            "value": 0
+          },
+          null
+        ],
+        [
+          "stop_cover_tilt",
+          {},
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 106,
+              "property": "levelChangeUp",
+              "endpoint": 1,
+              "propertyKey": 10
+            },
+            "value": false
+          },
+          null
+        ]
+      ],
+      "reports": [
+        [
+          0,
+          null,
+          null,
+          0
+        ],
+        [
+          50,
+          null,
+          null,
+          51
+        ],
+        [
+          99,
+          null,
+          null,
+          100
+        ],
+        [
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          25,
+          null,
+          null,
+          25
+        ]
+      ]
+    },
+    {
+      "uid": "42.7-106-1-currentValue-11",
+      "name": "Slats",
+      "features": 240,
+      "values": [
+        {
+          "commandClass": 106,
+          "endpoint": 1,
+          "property": "currentValue",
+          "propertyKey": 11,
+          "propertyKeyName": "Slats",
+          "value": 25,
+          "metadata": {
+            "type": "number",
+            "writeable": false
+          }
+        },
+        {
+          "commandClass": 106,
+          "endpoint": 1,
+          "property": "targetValue",
+          "propertyKey": 11,
+          "propertyKeyName": "Slats",
+          "value": 25,
+          "metadata": {
+            "type": "number",
+            "writeable": true
+          }
+        },
+        {
+          "commandClass": 106,
+          "endpoint": 1,
+          "property": "levelChangeUp",
+          "propertyKey": 11,
+          "propertyKeyName": "Slats",
+          "value": 25,
+          "metadata": {
+            "type": "boolean",
+            "writeable": true
+          }
+        },
+        {
+          "commandClass": 106,
+          "endpoint": 1,
+          "property": "levelChangeDown",
+          "propertyKey": 11,
+          "propertyKeyName": "Slats",
+          "value": 25,
+          "metadata": {
+            "type": "boolean",
+            "writeable": true
+          }
+        }
+      ],
+      "commands": [
+        [
+          "open_cover_tilt",
+          {},
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 106,
+              "property": "targetValue",
+              "endpoint": 1,
+              "propertyKey": 11
+            },
+            "value": 50
+          },
+          null
+        ],
+        [
+          "close_cover_tilt",
+          {},
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 106,
+              "property": "targetValue",
+              "endpoint": 1,
+              "propertyKey": 11
+            },
+            "value": 0
+          },
+          null
+        ],
+        [
+          "stop_cover_tilt",
+          {},
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 106,
+              "property": "levelChangeUp",
+              "endpoint": 1,
+              "propertyKey": 11
+            },
+            "value": false
+          },
+          null
+        ],
+        [
+          "set_cover_tilt_position",
+          {
+            "tilt_position": 75
+          },
+          {
+            "command": "node.set_value",
+            "nodeId": 7,
+            "valueId": {
+              "commandClass": 106,
+              "property": "targetValue",
+              "endpoint": 1,
+              "propertyKey": 11
+            },
+            "value": 74
+          },
+          null
+        ]
+      ],
+      "reports": [
+        [
+          0,
+          null,
+          null,
+          0
+        ],
+        [
+          50,
+          null,
+          null,
+          51
+        ],
+        [
+          99,
+          null,
+          null,
+          100
+        ],
+        [
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          25,
+          null,
+          null,
+          25
+        ]
+      ]
+    }
+  ],
   "covers": [
     {
       "uid": "42.7-102-1-currentState",
