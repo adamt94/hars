@@ -192,7 +192,21 @@ async fn expired_fingerprints_free_capacity_and_keep_registry_identity() {
     // Another fingerprint on the same route cannot force early eviction.
     e.handle(&lan, &mut devices, (0, ip), &scan(new_id)).await;
     assert!(!devices.contains_key(new_id));
-    assert!(c.hass().states().get(&entity_id).is_some());
+    assert_eq!(devices[ID].route, None);
+    let call = EntityCallParams {
+        domain: "light".into(),
+        entry_id: e.id.clone(),
+        unique_id: ID.into(),
+        service: "turn_on".into(),
+        data: Map::new(),
+    };
+    assert!(e.control(&lan, &mut devices, call).await.is_none());
+    let report = json!({"cmd":"devStatus","data":{"onOff":1,"brightness":51,"color":{"r":80,"g":121,"b":202},"colorTemInKelvin":0}});
+    e.handle(&lan, &mut devices, (0, ip), &report).await;
+    assert_eq!(
+        c.hass().states().get(&entity_id).unwrap().state.as_str(),
+        "unavailable"
+    );
     tokio::time::advance(TIMEOUT).await;
     e.handle(
         &lan,
@@ -203,7 +217,19 @@ async fn expired_fingerprints_free_capacity_and_keep_registry_identity() {
     .await;
     assert_eq!(devices.len(), 1);
     assert!(devices.contains_key(new_id));
+    assert_eq!(
+        c.hass().states().get(&entity_id).unwrap().state.as_str(),
+        "unavailable"
+    );
+    drop(e);
     assert!(c.hass().states().get(&entity_id).is_none());
+    let store = PluginEntityStore::builtin(DOMAIN, COMPONENTS, c.clone(), Arc::new(|_| panic!()));
+    store.activate_entry("test");
+    let e = Entry {
+        id: "test".into(),
+        store,
+    };
+    let mut devices = Devices::new();
     e.handle(&lan, &mut devices, (0, ip), &scan(ID)).await;
     let rows = c.registry().unwrap().snapshot();
     assert_eq!(rows.entities.len(), 2);

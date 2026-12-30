@@ -276,6 +276,24 @@ struct Entry {
 impl Drop for Entry {
     fn drop(&mut self) {
         self.store.deactivate_entry(&self.id);
+        // Evicted lights kept their unavailable state but no live adapter.
+        // Use registry ownership for cleanup instead of a second ID cache.
+        let components = self.store.components();
+        if let Some(registry) = components.registry() {
+            let hass = components.hass();
+            for row in &registry.snapshot().entities {
+                if row.platform == DOMAIN
+                    && row.config_entry_id.as_deref() == Some(self.id.as_str())
+                    && let Ok(id) = ha_core::EntityId::parse(&row.entity_id)
+                    && hass
+                        .states()
+                        .get(&id)
+                        .is_some_and(|state| state.state.as_str() == "unavailable")
+                {
+                    hass.remove_state(&id);
+                }
+            }
+        }
     }
 }
 struct Device {
@@ -298,11 +316,20 @@ impl Entry {
     async fn found(&self, lan: &Lan, devices: &mut Devices, ad: Advertisement) {
         let Advertisement { id, route, sku } = ad;
 
+        // A changed identity invalidates the old destination even if
+        // the replacement cannot yet be admitted to the active table.
+        for (other, d) in devices.iter_mut() {
+            if other != &id && d.route == Some(route) {
+                d.route = None;
+                self.unavailable(other, d);
+            }
+        }
         // Bound live state, not the number of lights seen since startup.
         // Registry records survive eviction and recover their original IDs.
         if devices.len() >= 512 && !devices.contains_key(&id) {
             devices.retain(|key, d| {
                 if d.seen.elapsed() >= TIMEOUT {
+                    self.unavailable(key, d);
                     self.store.detach_single_entity_device(&self.id, key);
                     false
                 } else {
@@ -311,12 +338,6 @@ impl Entry {
             });
             if devices.len() >= 512 {
                 return;
-            }
-        }
-        for (other, d) in devices.iter_mut() {
-            if other != &id && d.route == Some(route) {
-                d.route = None;
-                self.unavailable(other, d);
             }
         }
         let d = if let Some(d) = devices.get_mut(&id) {

@@ -197,12 +197,12 @@ impl PluginEntityStore {
     }
 
     /// Release runtime bindings for a device whose only entity shares its
-    /// identifier. Keep both registry rows and user customizations on disk.
+    /// identifier. Keep its unavailable state and durable registry records.
     pub(crate) fn detach_single_entity_device(&self, entry_id: &str, id: &str) {
         if let Some(entry) = self.entries.lock().get_mut(entry_id) {
             entry.devices.remove(id);
             if let Some(reg) = entry.entities.remove(id) {
-                self.deactivate_entity(&reg, self.components.hass());
+                self.unregister_adapter(&reg);
             }
         }
     }
