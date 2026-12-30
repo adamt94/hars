@@ -143,6 +143,9 @@ async fn run(thp_disabled: std::io::Result<bool>) -> anyhow::Result<()> {
     // Zone and person entities, before anything can read the states.
     components.setup(&hass, &registries);
     let components = std::sync::Arc::new(components);
+    components
+        .input_boolean
+        .setup(&hass, &registry, config_yaml.as_ref(), &config_dir);
     components.track(&hass);
     components.save_to(&config_dir);
     api_config.components = components;
@@ -324,6 +327,16 @@ async fn run(thp_disabled: std::io::Result<bool>) -> anyhow::Result<()> {
         tokio::task::spawn_blocking(move || ha_auth::Auth::load(&dir, clock)).await??
     };
     tracing::info!("config directory {}", config_dir.display());
+    {
+        let auth = auth.clone();
+        let dir = config_dir.clone();
+        api_config.components.input_boolean.register_reload(
+            &hass,
+            &registry,
+            move |user| auth.user(user).map(|u| u.is_admin()),
+            move || ha_components::input_boolean::yaml(Some(&config_yaml::reloaded(&dir)?)),
+        );
+    }
     if let Some(a) = &automations {
         let auth = auth.clone();
         a.set_admin_check(std::sync::Arc::new(move |user_id| {

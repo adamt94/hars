@@ -157,6 +157,9 @@ pub(crate) fn components(config: &ApiConfig) -> Vec<std::borrow::Cow<'static, st
     .into_iter()
     .map(Cow::Borrowed)
     .collect();
+    if config.components.input_boolean.writable() {
+        c.push(Cow::Borrowed("input_boolean"));
+    }
     if config.frontend.is_some() {
         c.push(Cow::Borrowed("frontend"));
     }

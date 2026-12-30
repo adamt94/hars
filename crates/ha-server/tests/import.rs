@@ -4490,3 +4490,22 @@ fn bthome_import_copies_and_validates_passive_restore_store() {
     // Destination keeps the last valid store untouched.
     assert_eq!(read_json(&dest.join(".storage").join(key)), file);
 }
+
+#[test]
+fn input_boolean_storage_is_imported_verbatim() {
+    let src = temp("boolean-src");
+    let dest = temp("boolean-dest");
+    ha_config(&src);
+    let vector: Value = serde_json::from_str(include_str!(
+        "../../ha-api/src/ws/vectors/input_boolean.json"
+    ))
+    .unwrap();
+    let bytes = serde_json::to_vec_pretty(&vector["store"]).unwrap();
+    let file = ".storage/input_boolean";
+    std::fs::write(src.join(file), &bytes).unwrap();
+    let out = hars(&dest, &["import", src.to_str().unwrap()]);
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(std::fs::read(dest.join(file)).unwrap(), bytes);
+    std::fs::remove_dir_all(src).unwrap();
+    std::fs::remove_dir_all(dest).unwrap();
+}

@@ -70,6 +70,7 @@ pub(super) fn dispatch(conn: &mut Conn, id: u64, ty: &str, msg: &Map<String, Val
         "subscribe_entities" => subscribe_entities(conn, id, msg),
         _ => match super::profile::dispatch(conn, id, ty, msg)
             .or_else(|| super::frontend::dispatch(conn, id, ty, msg))
+            .or_else(|| super::input_boolean::dispatch(conn, id, ty, msg))
             .or_else(|| super::weather::dispatch(conn, id, ty, msg))
             .or_else(|| super::sensor::dispatch(conn, id, ty, msg))
             .or_else(|| super::manifest::dispatch(conn, id, ty, msg))
@@ -279,7 +280,11 @@ fn call_service(conn: &mut Conn, id: u64, msg: &Map<String, Value>) -> Result<()
             return Err("expected bool for dictionary value @ data['return_response']".into());
         }
     };
-    if conn.principal.permission < Permission::Control {
+    if conn.principal.permission < Permission::Control
+        || (domain == "input_boolean"
+            && service == "reload"
+            && conn.principal.permission != Permission::Admin)
+    {
         conn.out.error(json!(id), "unauthorized", "Unauthorized");
         return Ok(());
     }

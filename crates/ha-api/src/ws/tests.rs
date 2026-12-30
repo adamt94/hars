@@ -3836,3 +3836,156 @@ async fn profile_tokens_match_home_assistant() {
         assert_eq!(reply, step["reply"]);
     }
 }
+
+#[tokio::test]
+async fn input_boolean_collection_and_services_match_ha() {
+    let v: Value = serde_json::from_str(include_str!("vectors/input_boolean.json")).unwrap();
+    let dir = std::env::temp_dir().join(format!("hars-boolean-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let hass = Hass::new();
+    hass.set_restore(ha_core::restore::RestoreState::load(&dir));
+    let registry = ha_registry::Registry::new(&hass, &dir, Default::default());
+    let config = crate::ApiConfig {
+        registry: Some(registry.clone()),
+        ..Default::default()
+    };
+    let yaml = ha_core::yaml::parse(&v["config"].to_string()).unwrap();
+    config
+        .components
+        .input_boolean
+        .setup(&hass, &registry, Some(&yaml), &dir);
+    config.components.input_boolean.register_reload(
+        &hass,
+        &registry,
+        |_| Some(false),
+        || {
+            let yaml =
+                ha_core::yaml::parse("input_boolean:\n  quiet:\n    initial: false\n  new_one:")
+                    .unwrap();
+            ha_components::input_boolean::yaml(Some(&yaml))
+        },
+    );
+    let server = server_on(hass.clone(), config.clone()).await;
+    let mut c = Client::authed(&server, &token(&server.auth).0).await;
+    server.auth.add_user("guest", "pw").unwrap();
+    let guest = token_of(&server.auth, "guest", "pw").0;
+    let user = server.auth.validate_access_token(&guest, None).unwrap();
+    server
+        .auth
+        .set_user_groups(&user.user_id, &[ha_auth::GROUP_ID_USER]);
+    let mut sub = Client::authed(&server, &guest).await;
+    sub.send(json!({"id":1,"type":"input_boolean/subscribe"}))
+        .await;
+    for reply in v["initial"].as_array().unwrap() {
+        assert_eq!(&sub.recv().await, reply);
+    }
+    assert_eq!(
+        sub.call(json!({"id":2,"type":"input_boolean/create","name":"No"}))
+            .await["error"]["code"],
+        "unauthorized"
+    );
+    assert_eq!(
+        sub.call(json!({"id":3,"type":"get_services"})).await["result"]["input_boolean"],
+        v["descriptions"]
+    );
+    for step in v["steps"].as_array().unwrap() {
+        if let Some(service) = step["service"].as_str() {
+            hass.call_service(
+                "input_boolean",
+                service,
+                step["data"].as_object().unwrap().clone(),
+                None,
+                false,
+                None,
+            )
+            .await
+            .unwrap();
+        } else {
+            c.send(step["msg"].clone()).await;
+            for reply in step["replies"].as_array().unwrap() {
+                assert_eq!(&c.recv().await, reply, "{step}");
+            }
+        }
+        if let Some(event) = step.get("event") {
+            assert_eq!(&sub.recv().await, event);
+        }
+        let states: serde_json::Map<_, _> = hass
+            .states()
+            .all()
+            .into_iter()
+            .filter(|s| s.entity_id.domain() == "input_boolean")
+            .map(|s| (s.entity_id.to_string(), json!([s.state, s.attributes])))
+            .collect();
+        assert_eq!(Value::Object(states), step["states"], "{step}");
+    }
+    config.components.flush().await;
+    let stored: Value =
+        serde_json::from_slice(&std::fs::read(dir.join(".storage/input_boolean")).unwrap())
+            .unwrap();
+    assert_eq!(stored, v["store"]);
+    registry.flush().await;
+    hass.restore().dump(&hass).await;
+    let loaded = ha_components::Components::load_strict(&dir).unwrap();
+    assert_eq!(
+        loaded.input_boolean.list(),
+        v["steps"][14]["replies"][0]["result"]
+    );
+    let fresh = Hass::new();
+    fresh.set_restore(ha_core::restore::RestoreState::load(&dir));
+    let reg =
+        ha_registry::Registry::new(&fresh, &dir, ha_registry::Registries::load(&dir).unwrap());
+    loaded.input_boolean.setup(&fresh, &reg, Some(&yaml), &dir);
+    for id in ["quiet", "blank"] {
+        let entity = EntityId::parse(&format!("input_boolean.{id}")).unwrap();
+        assert_eq!(fresh.states().get(&entity).unwrap().state, "on");
+        assert!(fresh.unrecorded(&entity).excludes("editable"));
+    }
+    let denied = sub
+        .call(json!({"id":4,"type":"call_service","domain":"input_boolean","service":"reload"}))
+        .await;
+    assert_eq!(denied["error"]["code"], "unauthorized");
+    let ctx = ha_core::Context::new().with_user("guest");
+    assert!(
+        hass.call_service(
+            "input_boolean",
+            "reload",
+            Default::default(),
+            None,
+            false,
+            Some(ctx)
+        )
+        .await
+        .is_err()
+    );
+    let blank = EntityId::parse("input_boolean.blank").unwrap();
+    assert!(hass.states().get(&blank).is_some());
+    hass.call_service(
+        "input_boolean",
+        "reload",
+        Default::default(),
+        None,
+        false,
+        None,
+    )
+    .await
+    .unwrap();
+    assert!(hass.states().get(&blank).is_none());
+    assert!(
+        registry
+            .entity_by_unique_id("input_boolean", "input_boolean", "blank")
+            .is_none()
+    );
+    assert!(
+        hass.states()
+            .get(&EntityId::parse("input_boolean.new_one").unwrap())
+            .is_some()
+    );
+    assert!(
+        hass.states()
+            .get(&EntityId::parse("input_boolean.quiet_3").unwrap())
+            .is_some()
+    );
+    registry.flush().await;
+    reg.flush().await;
+    std::fs::remove_dir_all(dir).unwrap();
+}

@@ -1,0 +1,757 @@
+{
+  "config": {
+    "input_boolean": {
+      "blank": null,
+      "quiet": {
+        "initial": true
+      }
+    }
+  },
+  "descriptions": {
+    "reload": {
+      "fields": {}
+    },
+    "toggle": {
+      "fields": {},
+      "target": {
+        "entity": [
+          {
+            "domain": [
+              "input_boolean"
+            ]
+          }
+        ]
+      }
+    },
+    "turn_off": {
+      "fields": {},
+      "target": {
+        "entity": [
+          {
+            "domain": [
+              "input_boolean"
+            ]
+          }
+        ]
+      }
+    },
+    "turn_on": {
+      "fields": {},
+      "target": {
+        "entity": [
+          {
+            "domain": [
+              "input_boolean"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "flag_ids": [
+    "flag",
+    null
+  ],
+  "initial": [
+    {
+      "id": 1,
+      "result": null,
+      "success": true,
+      "type": "result"
+    },
+    {
+      "event": [],
+      "id": 1,
+      "type": "event"
+    }
+  ],
+  "merged": {
+    "flag": {
+      "name": "Flag"
+    },
+    "gate": {
+      "initial": true
+    }
+  },
+  "steps": [
+    {
+      "msg": {
+        "id": 1,
+        "type": "input_boolean/list"
+      },
+      "replies": [
+        {
+          "id": 1,
+          "result": [],
+          "success": true,
+          "type": "result"
+        }
+      ],
+      "states": {
+        "input_boolean.blank": [
+          "off",
+          {
+            "editable": false
+          }
+        ],
+        "input_boolean.quiet": [
+          "on",
+          {
+            "editable": false
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "input_boolean_id": "quiet_2",
+            "item": {
+              "icon": "mdi:bell",
+              "id": "quiet_2",
+              "initial": true,
+              "name": "Quiet"
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "icon": "mdi:bell",
+        "id": 2,
+        "initial": "yes",
+        "name": "Quiet",
+        "type": "input_boolean/create"
+      },
+      "replies": [
+        {
+          "id": 2,
+          "result": {
+            "icon": "mdi:bell",
+            "id": "quiet_2",
+            "initial": true,
+            "name": "Quiet"
+          },
+          "success": true,
+          "type": "result"
+        }
+      ],
+      "states": {
+        "input_boolean.blank": [
+          "off",
+          {
+            "editable": false
+          }
+        ],
+        "input_boolean.quiet": [
+          "on",
+          {
+            "editable": false
+          }
+        ],
+        "input_boolean.quiet_2": [
+          "on",
+          {
+            "editable": true,
+            "friendly_name": "Quiet",
+            "icon": "mdi:bell"
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "input_boolean_id": "quiet_3",
+            "item": {
+              "id": "quiet_3",
+              "name": "Quiet"
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 3,
+        "name": "Quiet",
+        "type": "input_boolean/create"
+      },
+      "replies": [
+        {
+          "id": 3,
+          "result": {
+            "id": "quiet_3",
+            "name": "Quiet"
+          },
+          "success": true,
+          "type": "result"
+        }
+      ],
+      "states": {
+        "input_boolean.blank": [
+          "off",
+          {
+            "editable": false
+          }
+        ],
+        "input_boolean.quiet": [
+          "on",
+          {
+            "editable": false
+          }
+        ],
+        "input_boolean.quiet_2": [
+          "on",
+          {
+            "editable": true,
+            "friendly_name": "Quiet",
+            "icon": "mdi:bell"
+          }
+        ],
+        "input_boolean.quiet_3": [
+          "off",
+          {
+            "editable": true,
+            "friendly_name": "Quiet"
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "input_boolean.quiet_2"
+      },
+      "service": "toggle",
+      "states": {
+        "input_boolean.blank": [
+          "off",
+          {
+            "editable": false
+          }
+        ],
+        "input_boolean.quiet": [
+          "on",
+          {
+            "editable": false
+          }
+        ],
+        "input_boolean.quiet_2": [
+          "off",
+          {
+            "editable": true,
+            "friendly_name": "Quiet",
+            "icon": "mdi:bell"
+          }
+        ],
+        "input_boolean.quiet_3": [
+          "off",
+          {
+            "editable": true,
+            "friendly_name": "Quiet"
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "updated",
+            "input_boolean_id": "quiet_2",
+            "item": {
+              "id": "quiet_2",
+              "initial": true,
+              "name": "New"
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 5,
+        "initial": true,
+        "input_boolean_id": "quiet_2",
+        "name": "New",
+        "type": "input_boolean/update"
+      },
+      "replies": [
+        {
+          "id": 5,
+          "result": {
+            "id": "quiet_2",
+            "initial": true,
+            "name": "New"
+          },
+          "success": true,
+          "type": "result"
+        }
+      ],
+      "states": {
+        "input_boolean.blank": [
+          "off",
+          {
+            "editable": false
+          }
+        ],
+        "input_boolean.quiet": [
+          "on",
+          {
+            "editable": false
+          }
+        ],
+        "input_boolean.quiet_2": [
+          "off",
+          {
+            "editable": true,
+            "friendly_name": "New"
+          }
+        ],
+        "input_boolean.quiet_3": [
+          "off",
+          {
+            "editable": true,
+            "friendly_name": "Quiet"
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "all"
+      },
+      "service": "turn_on",
+      "states": {
+        "input_boolean.blank": [
+          "on",
+          {
+            "editable": false
+          }
+        ],
+        "input_boolean.quiet": [
+          "on",
+          {
+            "editable": false
+          }
+        ],
+        "input_boolean.quiet_2": [
+          "on",
+          {
+            "editable": true,
+            "friendly_name": "New"
+          }
+        ],
+        "input_boolean.quiet_3": [
+          "on",
+          {
+            "editable": true,
+            "friendly_name": "Quiet"
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": [
+          "input_boolean.quiet",
+          "input_boolean.quiet_3"
+        ]
+      },
+      "service": "turn_off",
+      "states": {
+        "input_boolean.blank": [
+          "on",
+          {
+            "editable": false
+          }
+        ],
+        "input_boolean.quiet": [
+          "off",
+          {
+            "editable": false
+          }
+        ],
+        "input_boolean.quiet_2": [
+          "on",
+          {
+            "editable": true,
+            "friendly_name": "New"
+          }
+        ],
+        "input_boolean.quiet_3": [
+          "off",
+          {
+            "editable": true,
+            "friendly_name": "Quiet"
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 8,
+        "type": "input_boolean/list"
+      },
+      "replies": [
+        {
+          "id": 8,
+          "result": [
+            {
+              "id": "quiet_2",
+              "initial": true,
+              "name": "New"
+            },
+            {
+              "id": "quiet_3",
+              "name": "Quiet"
+            }
+          ],
+          "success": true,
+          "type": "result"
+        }
+      ],
+      "states": {
+        "input_boolean.blank": [
+          "on",
+          {
+            "editable": false
+          }
+        ],
+        "input_boolean.quiet": [
+          "off",
+          {
+            "editable": false
+          }
+        ],
+        "input_boolean.quiet_2": [
+          "on",
+          {
+            "editable": true,
+            "friendly_name": "New"
+          }
+        ],
+        "input_boolean.quiet_3": [
+          "off",
+          {
+            "editable": true,
+            "friendly_name": "Quiet"
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "removed",
+            "input_boolean_id": "quiet_2",
+            "item": {
+              "id": "quiet_2",
+              "initial": true,
+              "name": "New"
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 9,
+        "input_boolean_id": "quiet_2",
+        "type": "input_boolean/delete"
+      },
+      "replies": [
+        {
+          "id": 9,
+          "result": null,
+          "success": true,
+          "type": "result"
+        }
+      ],
+      "states": {
+        "input_boolean.blank": [
+          "on",
+          {
+            "editable": false
+          }
+        ],
+        "input_boolean.quiet": [
+          "off",
+          {
+            "editable": false
+          }
+        ],
+        "input_boolean.quiet_3": [
+          "off",
+          {
+            "editable": true,
+            "friendly_name": "Quiet"
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 10,
+        "input_boolean_id": "quiet",
+        "type": "input_boolean/delete"
+      },
+      "replies": [
+        {
+          "error": {
+            "code": "not_found",
+            "message": "Unable to find input_boolean_id quiet"
+          },
+          "id": 10,
+          "success": false,
+          "type": "result"
+        },
+        {
+          "id": 10,
+          "result": null,
+          "success": true,
+          "type": "result"
+        }
+      ],
+      "states": {
+        "input_boolean.blank": [
+          "on",
+          {
+            "editable": false
+          }
+        ],
+        "input_boolean.quiet": [
+          "off",
+          {
+            "editable": false
+          }
+        ],
+        "input_boolean.quiet_3": [
+          "off",
+          {
+            "editable": true,
+            "friendly_name": "Quiet"
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 11,
+        "input_boolean_id": "missing",
+        "name": "Missing",
+        "type": "input_boolean/update"
+      },
+      "replies": [
+        {
+          "error": {
+            "code": "not_found",
+            "message": "Unable to find input_boolean_id missing"
+          },
+          "id": 11,
+          "success": false,
+          "type": "result"
+        }
+      ],
+      "states": {
+        "input_boolean.blank": [
+          "on",
+          {
+            "editable": false
+          }
+        ],
+        "input_boolean.quiet": [
+          "off",
+          {
+            "editable": false
+          }
+        ],
+        "input_boolean.quiet_3": [
+          "off",
+          {
+            "editable": true,
+            "friendly_name": "Quiet"
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 12,
+        "name": "",
+        "type": "input_boolean/create"
+      },
+      "replies": [
+        {
+          "error": {
+            "code": "invalid_format",
+            "message": "length of value must be at least 1 for dictionary value @ data['name']. Got ''"
+          },
+          "id": 12,
+          "success": false,
+          "type": "result"
+        }
+      ],
+      "states": {
+        "input_boolean.blank": [
+          "on",
+          {
+            "editable": false
+          }
+        ],
+        "input_boolean.quiet": [
+          "off",
+          {
+            "editable": false
+          }
+        ],
+        "input_boolean.quiet_3": [
+          "off",
+          {
+            "editable": true,
+            "friendly_name": "Quiet"
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "icon": "invalid",
+        "id": 13,
+        "name": "Test",
+        "type": "input_boolean/create"
+      },
+      "replies": [
+        {
+          "error": {
+            "code": "invalid_format",
+            "message": "Icons should be specified in the form \"prefix:name\" for dictionary value @ data['icon']. Got 'invalid'"
+          },
+          "id": 13,
+          "success": false,
+          "type": "result"
+        }
+      ],
+      "states": {
+        "input_boolean.blank": [
+          "on",
+          {
+            "editable": false
+          }
+        ],
+        "input_boolean.quiet": [
+          "off",
+          {
+            "editable": false
+          }
+        ],
+        "input_boolean.quiet_3": [
+          "off",
+          {
+            "editable": true,
+            "friendly_name": "Quiet"
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 14,
+        "initial": "bad",
+        "name": "Test",
+        "type": "input_boolean/create"
+      },
+      "replies": [
+        {
+          "error": {
+            "code": "invalid_format",
+            "message": "invalid boolean value bad for dictionary value @ data['initial']. Got 'bad'"
+          },
+          "id": 14,
+          "success": false,
+          "type": "result"
+        }
+      ],
+      "states": {
+        "input_boolean.blank": [
+          "on",
+          {
+            "editable": false
+          }
+        ],
+        "input_boolean.quiet": [
+          "off",
+          {
+            "editable": false
+          }
+        ],
+        "input_boolean.quiet_3": [
+          "off",
+          {
+            "editable": true,
+            "friendly_name": "Quiet"
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 15,
+        "type": "input_boolean/list"
+      },
+      "replies": [
+        {
+          "id": 15,
+          "result": [
+            {
+              "id": "quiet_3",
+              "name": "Quiet"
+            }
+          ],
+          "success": true,
+          "type": "result"
+        }
+      ],
+      "states": {
+        "input_boolean.blank": [
+          "on",
+          {
+            "editable": false
+          }
+        ],
+        "input_boolean.quiet": [
+          "off",
+          {
+            "editable": false
+          }
+        ],
+        "input_boolean.quiet_3": [
+          "off",
+          {
+            "editable": true,
+            "friendly_name": "Quiet"
+          }
+        ]
+      }
+    }
+  ],
+  "store": {
+    "data": {
+      "items": [
+        {
+          "id": "quiet_3",
+          "name": "Quiet"
+        }
+      ]
+    },
+    "key": "input_boolean",
+    "minor_version": 1,
+    "version": 1
+  }
+}
