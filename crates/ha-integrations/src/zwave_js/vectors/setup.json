@@ -1,4 +1,328 @@
 {
+  "locks": [
+    {
+      "values": [
+        {
+          "commandClass": 118,
+          "endpoint": 0,
+          "property": "locked",
+          "value": true,
+          "metadata": {
+            "type": "boolean",
+            "writeable": true
+          }
+        }
+      ],
+      "entities": [
+        {
+          "domain": "lock",
+          "uid": "42.7-118-0-locked",
+          "name": "",
+          "category": null,
+          "commands": [
+            {
+              "command": "node.set_value",
+              "nodeId": 7,
+              "valueId": {
+                "commandClass": 118,
+                "property": "locked",
+                "endpoint": 0
+              },
+              "value": true
+            },
+            {
+              "command": "node.set_value",
+              "nodeId": 7,
+              "valueId": {
+                "commandClass": 118,
+                "property": "locked",
+                "endpoint": 0
+              },
+              "value": false
+            }
+          ],
+          "reports": [
+            [
+              true,
+              "locked"
+            ],
+            [
+              false,
+              "unlocked"
+            ],
+            [
+              null,
+              null
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "values": [
+        {
+          "commandClass": 98,
+          "endpoint": 0,
+          "property": "currentMode",
+          "value": 255,
+          "metadata": {
+            "type": "number",
+            "label": "Lock mode",
+            "writeable": false,
+            "states": {
+              "0": "Unsecured",
+              "1": "Timed",
+              "255": "Secured"
+            }
+          }
+        },
+        {
+          "commandClass": 98,
+          "endpoint": 0,
+          "property": "targetMode",
+          "value": 255,
+          "metadata": {
+            "type": "number",
+            "writeable": true
+          }
+        }
+      ],
+      "entities": [
+        {
+          "domain": "lock",
+          "uid": "42.7-98-0-currentMode",
+          "name": "",
+          "category": null,
+          "commands": [
+            {
+              "command": "node.set_value",
+              "nodeId": 7,
+              "valueId": {
+                "commandClass": 98,
+                "property": "targetMode",
+                "endpoint": 0
+              },
+              "value": 255
+            },
+            {
+              "command": "node.set_value",
+              "nodeId": 7,
+              "valueId": {
+                "commandClass": 98,
+                "property": "targetMode",
+                "endpoint": 0
+              },
+              "value": 0
+            }
+          ],
+          "reports": [
+            [
+              255,
+              "locked"
+            ],
+            [
+              0,
+              "unlocked"
+            ],
+            [
+              1,
+              "unlocked"
+            ],
+            [
+              254,
+              null
+            ],
+            [
+              null,
+              null
+            ]
+          ]
+        },
+        {
+          "domain": "select",
+          "uid": "42.7-98-0-currentMode",
+          "name": "Lock mode",
+          "category": "config",
+          "commands": [
+            {
+              "command": "node.set_value",
+              "nodeId": 7,
+              "valueId": {
+                "commandClass": 98,
+                "property": "targetMode",
+                "endpoint": 0
+              },
+              "value": 1
+            }
+          ],
+          "reports": [
+            [
+              255,
+              "Secured"
+            ],
+            [
+              0,
+              "Unsecured"
+            ],
+            [
+              1,
+              "Timed"
+            ],
+            [
+              254,
+              null
+            ],
+            [
+              null,
+              null
+            ]
+          ],
+          "options": [
+            "Unsecured",
+            "Timed",
+            "Secured"
+          ]
+        }
+      ]
+    },
+    {
+      "values": [
+        {
+          "commandClass": 118,
+          "endpoint": 0,
+          "property": "locked",
+          "value": true,
+          "metadata": {
+            "type": "boolean",
+            "writeable": true
+          }
+        },
+        {
+          "commandClass": 98,
+          "endpoint": 0,
+          "property": "currentMode",
+          "value": 255,
+          "metadata": {
+            "type": "number",
+            "label": "Lock mode",
+            "writeable": false,
+            "states": {
+              "0": "Unsecured",
+              "1": "Timed",
+              "255": "Secured"
+            }
+          }
+        },
+        {
+          "commandClass": 98,
+          "endpoint": 0,
+          "property": "targetMode",
+          "value": 255,
+          "metadata": {
+            "type": "number",
+            "writeable": true
+          }
+        }
+      ],
+      "entities": [
+        {
+          "domain": "lock",
+          "uid": "42.7-98-0-currentMode",
+          "name": "",
+          "category": null,
+          "commands": [
+            {
+              "command": "node.set_value",
+              "nodeId": 7,
+              "valueId": {
+                "commandClass": 98,
+                "property": "targetMode",
+                "endpoint": 0
+              },
+              "value": 255
+            },
+            {
+              "command": "node.set_value",
+              "nodeId": 7,
+              "valueId": {
+                "commandClass": 98,
+                "property": "targetMode",
+                "endpoint": 0
+              },
+              "value": 0
+            }
+          ],
+          "reports": [
+            [
+              255,
+              "locked"
+            ],
+            [
+              0,
+              "unlocked"
+            ],
+            [
+              1,
+              "unlocked"
+            ],
+            [
+              254,
+              null
+            ],
+            [
+              null,
+              null
+            ]
+          ]
+        },
+        {
+          "domain": "select",
+          "uid": "42.7-98-0-currentMode",
+          "name": "Lock mode",
+          "category": "config",
+          "commands": [
+            {
+              "command": "node.set_value",
+              "nodeId": 7,
+              "valueId": {
+                "commandClass": 98,
+                "property": "targetMode",
+                "endpoint": 0
+              },
+              "value": 1
+            }
+          ],
+          "reports": [
+            [
+              255,
+              "Secured"
+            ],
+            [
+              0,
+              "Unsecured"
+            ],
+            [
+              1,
+              "Timed"
+            ],
+            [
+              254,
+              null
+            ],
+            [
+              null,
+              null
+            ]
+          ],
+          "options": [
+            "Unsecured",
+            "Timed",
+            "Secured"
+          ]
+        }
+      ]
+    }
+  ],
   "controls": [
     {
       "domain": "number",

@@ -752,8 +752,10 @@ To avoid controlling a different network, hars refuses a changed home ID.
 HA loads the entry and raises a repair. The server snapshot is limited to
 64 MiB in hars.
 Supported controls include Binary Switch, thermostat valve position (number),
-local and RF protection (select), meter reset and write-only indicator buttons. Other command
-classes and Supervisor add-on management are still pending.
+local and RF protection (select), meter reset and write-only indicator buttons.
+Door Lock provides a lock and a mode selector. The older Lock command class
+provides a lock on endpoints without Door Lock. User code and credential
+management, other command classes and Supervisor add-on management are pending.
 
 ### Matter
 

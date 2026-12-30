@@ -113,6 +113,52 @@ async def controls(driver):
     return cases
 
 
+async def locks(driver):
+    from homeassistant.components.zwave_js.lock import ZWaveLock
+    from homeassistant.components.zwave_js.select import ZWaveDoorLockSelectEntity
+
+    cases = []
+    for classes in ([118], [98], [118, 98]):
+        node = SimpleNamespace(node_id=7, values={}, endpoints={}, device_class=None,
+            manufacturer_id=None, product_id=None, product_type=None, firmware_version=None,
+            client=AsyncMock(), status=4, status_event=asyncio.Event())
+        node.client.async_send_command.return_value = {"result": {"status": 255}}
+        node.async_send_command = Node.async_send_command.__get__(node)
+        node.async_set_value = Node.async_set_value.__get__(node)
+        for cc in classes:
+            for prop, raw, metadata in ([
+                ("currentMode", 255, dict(type="number", label="Lock mode", writeable=False,
+                    states={"0": "Unsecured", "1": "Timed", "255": "Secured"})),
+                ("targetMode", 255, dict(type="number", writeable=True)),
+            ] if cc == 98 else [("locked", True, dict(type="boolean", writeable=True))]):
+                value = Value(node, dict(commandClass=cc, endpoint=0, property=prop,
+                                         value=raw, metadata=metadata))
+                node.values[value.value_id] = value
+        device = SimpleNamespace(id="fixture", name="Test lock", name_by_user=None)
+        discovered = {device.id: set()}
+        case = dict(values=[v.data.copy() for v in node.values.values()], entities=[])
+        for value in node.values.values():
+            for info in discovery.async_discover_single_value(value, device, discovered):
+                cls = ZWaveLock if info.platform == "lock" else ZWaveDoorLockSelectEntity
+                entity = cls(Mock(), driver, info)
+                row = dict(domain=info.platform, uid=entity.unique_id, name=entity.name,
+                           category=entity.entity_category, commands=[], reports=[])
+                case["entities"].append(row)
+                if info.platform == "lock":
+                    for action in (entity.async_lock, entity.async_unlock):
+                        await action()
+                        row["commands"].append(node.client.async_send_command.call_args.args[0])
+                else:
+                    row["options"] = entity.options
+                    await entity.async_select_option("Timed")
+                    row["commands"].append(node.client.async_send_command.call_args.args[0])
+                for raw in ([255, 0, 1, 254, None] if value.command_class == 98 else [True, False, None]):
+                    value.update({"value": raw})
+                    row["reports"].append([raw, entity.state])
+        cases.append(case)
+    return cases
+
+
 async def main():
     assert version("homeassistant") == "2026.6.1"
     assert version("zwave-js-server-python") == "0.71.0"
@@ -144,6 +190,7 @@ async def main():
     )
     await switch.async_turn_on()
     print(json.dumps({
+        "locks": await locks(driver),
         "controls": await controls(driver),
         "strips": [names([1, 2]), names([0, 1, 2])],
         "discovery": [discover(ccs) for ccs in ([37], [37, 38], [37, 51], [37, 38, 51])],

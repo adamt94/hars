@@ -21,7 +21,7 @@ use tokio::{
 };
 use tokio_tungstenite::tungstenite::Message;
 pub const DOMAIN: &str = "zwave_js";
-pub const COMPONENTS: &[&str] = &[DOMAIN, "switch", "number", "select", "button"];
+pub const COMPONENTS: &[&str] = &[DOMAIN, "switch", "number", "select", "button", "lock"];
 type Call = (EntityCallParams, oneshot::Sender<bool>);
 
 struct Entry {
@@ -51,7 +51,8 @@ pub fn spawn(
             // reconnect drops its receiver and cannot replay a queued call.
             Box::pin(dispatch(sender.lock().clone(), call))
         }),
-    );
+    )
+    .with_domain_scoped_ids();
     let id = entry
         .get("entry_id")
         .and_then(Value::as_str)
