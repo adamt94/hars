@@ -309,10 +309,15 @@ async fn loaded_socket_rechecks_identity_and_recovers_by_push() {
         peer.try_recv(&mut [0; 512]).unwrap_err().kind(),
         std::io::ErrorKind::WouldBlock
     );
+    let (reply, done) = oneshot::channel();
+    tx.send((command.clone(), reply)).await.unwrap();
+    exchange("getSystemConfig", json!({"success":false})).await;
+    assert!(!done.await.unwrap());
+    assert_eq!(state(), "unavailable");
     // Lose the first acknowledgement, then reassign the address before
     // the retry. The replacement must receive only an identity query.
     let (reply, done) = oneshot::channel();
-    tx.send((command, reply)).await.unwrap();
+    tx.send((command.clone(), reply)).await.unwrap();
     exchange("getSystemConfig", case["config"].clone()).await;
     let mut buf = [0; 512];
     let (n, _) = peer.recv_from(&mut buf).await.unwrap();
@@ -340,4 +345,47 @@ async fn loaded_socket_rechecks_identity_and_recovers_by_push() {
     clock.abort();
     task.abort();
     let _ = task.await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn slow_identity_reply_reaches_the_original_probe_port() {
+    let peer = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let addr = peer.local_addr().unwrap();
+    let (reply, _done) = oneshot::channel();
+    let clock = tokio::spawn(async {
+        for _ in 0..10000 {
+            tokio::task::yield_now().await;
+        }
+    });
+    let task = tokio::spawn(async move {
+        set_pilot(addr, json!({"state":true}), "0200000abcde", &reply).await
+    });
+    let mut buf = [0; 512];
+    let (_, first) = peer.recv_from(&mut buf).await.unwrap();
+    for delay in [751, 1501] {
+        tokio::time::advance(Duration::from_millis(delay)).await;
+        let (n, src) = peer.recv_from(&mut buf).await.unwrap();
+        assert_eq!(src, first);
+        assert_eq!(
+            serde_json::from_slice::<Value>(&buf[..n]).unwrap()["method"],
+            "getSystemConfig"
+        );
+    }
+    tokio::time::advance(Duration::from_millis(850)).await;
+    peer.send_to(
+        br#"{"method":"getSystemConfig","result":{"mac":"0200000abcde"}}"#,
+        first,
+    )
+    .await
+    .unwrap();
+    let (n, src) = peer.recv_from(&mut buf).await.unwrap();
+    assert_eq!(
+        serde_json::from_slice::<Value>(&buf[..n]).unwrap()["method"],
+        "setPilot"
+    );
+    peer.send_to(br#"{"method":"setPilot","result":{"success":true}}"#, src)
+        .await
+        .unwrap();
+    assert_eq!(task.await.unwrap().unwrap()["success"], true);
+    clock.abort();
 }

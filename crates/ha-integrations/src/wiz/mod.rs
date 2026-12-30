@@ -50,16 +50,8 @@ async fn socket(addr: SocketAddr) -> Result<UdpSocket> {
 }
 // The protocol has no transaction ID. Use a fresh source port per exchange
 // so a delayed reply cannot acknowledge a subsequent setPilot.
+const RETRY_MS: [u64; 6] = [750, 1500, 3000, 3000, 3000, 3000];
 async fn request(addr: SocketAddr, method: &str, params: Value) -> Result<Value> {
-    exchange(addr, method, params, None).await
-}
-
-async fn exchange(
-    addr: SocketAddr,
-    method: &str,
-    params: Value,
-    guard: Option<(&str, &oneshot::Sender<bool>)>,
-) -> Result<Value> {
     let sock = socket(addr).await?;
     let mut msg = json!({"method":method});
     if !params.is_null() {
@@ -67,32 +59,43 @@ async fn exchange(
     }
     let bytes = msg.to_string();
     let deadline = Instant::now() + Duration::from_secs(13);
-    for delay in [750, 1500, 3000, 3000, 3000, 3000] {
+    for delay in RETRY_MS {
         let until = deadline.min(Instant::now() + Duration::from_millis(delay));
-        if let Some((mac, reply)) = guard {
-            // A lease may change even between retries. Give the identity
-            // check its own port so it cannot consume a command response.
-            let probe = socket(addr).await?;
-            let Some(config) = attempt(
-                &probe,
-                "getSystemConfig",
-                br#"{"method":"getSystemConfig","params":{}}"#,
-                until,
-            )
-            .await?
-            else {
-                continue;
-            };
-            if reply.is_closed()
-                || valid_mac(&config["mac"]).is_none_or(|m| !m.eq_ignore_ascii_case(mac))
-            {
-                return Err(OFFLINE);
-            }
-        }
         if Instant::now() >= deadline {
             break;
         }
         if let Some(result) = attempt(&sock, method, bytes.as_bytes(), until).await? {
+            return Ok(result);
+        }
+    }
+    Err("bulb_time_out")
+}
+
+// A lease may change between writes. Each write attempt gets a new
+// identity query, which keeps its own socket for all read retries.
+async fn set_pilot(
+    addr: SocketAddr,
+    params: Value,
+    mac: &str,
+    reply: &oneshot::Sender<bool>,
+) -> Result<Value> {
+    let sock = socket(addr).await?;
+    let bytes = json!({"method":"setPilot","params":params}).to_string();
+    // Bound the whole operation to one identity and one command timeout.
+    let deadline = Instant::now() + Duration::from_secs(26);
+    for delay in RETRY_MS {
+        let config = timeout_at(deadline, request(addr, "getSystemConfig", json!({})))
+            .await
+            .map_err(|_| OFFLINE)?
+            .map_err(|_| OFFLINE)?;
+        if reply.is_closed()
+            || Instant::now() >= deadline
+            || valid_mac(&config["mac"]).is_none_or(|m| !m.eq_ignore_ascii_case(mac))
+        {
+            return Err(OFFLINE);
+        }
+        let until = deadline.min(Instant::now() + Duration::from_millis(delay));
+        if let Some(result) = attempt(&sock, "setPilot", bytes.as_bytes(), until).await? {
             return Ok(result);
         }
     }
@@ -322,7 +325,7 @@ impl Device {
                         let _ = reply.send(false);
                         continue;
                     };
-                    match exchange(addr, "setPilot", params, Some((&self.mac, &reply))).await {
+                    match set_pilot(addr, params, &self.mac, &reply).await {
                         Ok(result) if result["success"] == true => {
                             let _ = reply.send(true);
                             refresh = Instant::now() + Duration::from_millis(350);
