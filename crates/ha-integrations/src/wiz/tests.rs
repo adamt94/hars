@@ -297,7 +297,7 @@ async fn loaded_socket_rechecks_identity_and_recovers_by_push() {
     }
     assert_eq!(state(), "on");
     let (reply, done) = oneshot::channel();
-    tx.send((command, reply)).await.unwrap();
+    tx.send((command.clone(), reply)).await.unwrap();
     exchange("getSystemConfig", case["config"].clone()).await;
     exchange("setPilot", json!({"success":true})).await;
     assert!(done.await.unwrap());
@@ -309,6 +309,34 @@ async fn loaded_socket_rechecks_identity_and_recovers_by_push() {
         peer.try_recv(&mut [0; 512]).unwrap_err().kind(),
         std::io::ErrorKind::WouldBlock
     );
+    // Lose the first acknowledgement, then reassign the address before
+    // the retry. The replacement must receive only an identity query.
+    let (reply, done) = oneshot::channel();
+    tx.send((command, reply)).await.unwrap();
+    exchange("getSystemConfig", case["config"].clone()).await;
+    let mut buf = [0; 512];
+    let (n, _) = peer.recv_from(&mut buf).await.unwrap();
+    assert_eq!(
+        serde_json::from_slice::<Value>(&buf[..n]).unwrap()["method"],
+        "setPilot"
+    );
+    tokio::time::advance(Duration::from_millis(751)).await;
+    exchange("getSystemConfig", json!({"mac":"0200000abcdf"})).await;
+    assert!(!done.await.unwrap());
+    // Registration to a closed port must leave the independent route live.
+    drop(peer);
+    tokio::time::advance(Duration::from_secs(4)).await;
+    for _ in 0..20 {
+        tokio::task::yield_now().await;
+    }
+    push(json!({"method":"syncPilot","params":{"mac":"0200000abcde","state":false}}));
+    for _ in 0..20 {
+        if state() == "off" {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(state(), "off");
     clock.abort();
     task.abort();
     let _ = task.await;

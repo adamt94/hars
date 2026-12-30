@@ -51,41 +51,81 @@ async fn socket(addr: SocketAddr) -> Result<UdpSocket> {
 // The protocol has no transaction ID. Use a fresh source port per exchange
 // so a delayed reply cannot acknowledge a subsequent setPilot.
 async fn request(addr: SocketAddr, method: &str, params: Value) -> Result<Value> {
+    exchange(addr, method, params, None).await
+}
+
+async fn exchange(
+    addr: SocketAddr,
+    method: &str,
+    params: Value,
+    guard: Option<(&str, &oneshot::Sender<bool>)>,
+) -> Result<Value> {
     let sock = socket(addr).await?;
     let mut msg = json!({"method":method});
     if !params.is_null() {
         msg["params"] = params;
     }
     let bytes = msg.to_string();
-    let mut buf = [0; 8192];
     let deadline = Instant::now() + Duration::from_secs(13);
     for delay in [750, 1500, 3000, 3000, 3000, 3000] {
-        sock.send(bytes.as_bytes()).await.map_err(|_| OFFLINE)?;
         let until = deadline.min(Instant::now() + Duration::from_millis(delay));
-        while Instant::now() < until {
-            let Ok(n) = timeout_at(until, sock.recv(&mut buf)).await else {
-                break;
-            };
-            let Ok(mut reply) = serde_json::from_slice::<Value>(&buf[..n.map_err(|_| OFFLINE)?])
+        if let Some((mac, reply)) = guard {
+            // A lease may change even between retries. Give the identity
+            // check its own port so it cannot consume a command response.
+            let probe = socket(addr).await?;
+            let Some(config) = attempt(
+                &probe,
+                "getSystemConfig",
+                br#"{"method":"getSystemConfig","params":{}}"#,
+                until,
+            )
+            .await?
             else {
                 continue;
             };
-            if reply["method"] != method {
-                continue;
+            if reply.is_closed()
+                || valid_mac(&config["mac"]).is_none_or(|m| !m.eq_ignore_ascii_case(mac))
+            {
+                return Err(OFFLINE);
             }
-            if reply["error"]["code"] == -32601 {
-                return Ok(Value::Null);
-            }
-            if !reply["result"].is_object() || reply["result"]["success"] == false {
-                return Err(INVALID);
-            }
-            return Ok(reply["result"].take());
         }
         if Instant::now() >= deadline {
             break;
         }
+        if let Some(result) = attempt(&sock, method, bytes.as_bytes(), until).await? {
+            return Ok(result);
+        }
     }
     Err("bulb_time_out")
+}
+
+async fn attempt(
+    sock: &UdpSocket,
+    method: &str,
+    bytes: &[u8],
+    until: Instant,
+) -> Result<Option<Value>> {
+    let mut buf = [0; 8192];
+    sock.send(bytes).await.map_err(|_| OFFLINE)?;
+    while Instant::now() < until {
+        let Ok(n) = timeout_at(until, sock.recv(&mut buf)).await else {
+            break;
+        };
+        let Ok(mut reply) = serde_json::from_slice::<Value>(&buf[..n.map_err(|_| OFFLINE)?]) else {
+            continue;
+        };
+        if reply["method"] != method {
+            continue;
+        }
+        if reply["error"]["code"] == -32601 {
+            return Ok(Some(Value::Null));
+        }
+        if !reply["result"].is_object() || reply["result"]["success"] == false {
+            return Err(INVALID);
+        }
+        return Ok(Some(reply["result"].take()));
+    }
+    Ok(None)
 }
 async fn probe(addr: SocketAddr, expected: Option<&str>) -> Result<Device> {
     let config = request(addr, "getSystemConfig", json!({})).await?;
@@ -242,6 +282,7 @@ impl Device {
             .subscribe(addr.ip(), &self.mac)
             .ok();
         let mut ack = [0; 512];
+        let mut awaiting_ack = false;
         let registration = json!({
             "method": "registration",
             "params": {
@@ -259,15 +300,13 @@ impl Device {
         loop {
             tokio::select! {
                 _ = sleep_until(register), if push.is_some() => {
-                    if sock.send(registration.as_bytes()).await.is_err() {
-                        push = None;
-                    }
+                    // A transient registration failure must not remove
+                    // the independent push route, even with polling off.
+                    awaiting_ack = sock.send(registration.as_bytes()).await.is_ok();
                     register = Instant::now() + Duration::from_secs(20);
                 }
-                result = sock.recv(&mut ack), if push.is_some() => {
-                    if result.is_err() {
-                        push = None;
-                    }
+                _ = sock.recv(&mut ack), if awaiting_ack => {
+                    awaiting_ack = false;
                 }
                 pilot = async { push.as_mut().unwrap().next().await }, if push.is_some() => {
                     e.publish(self, &pilot, power)?;
@@ -283,19 +322,7 @@ impl Device {
                         let _ = reply.send(false);
                         continue;
                     };
-                    // The address may have been leased to another socket
-                    // since the last poll. Never rely on a cached address alone.
-                    let config = request(addr, "getSystemConfig", json!({})).await;
-                    if !config.is_ok_and(|v| valid_mac(&v["mac"]).is_some_and(|m| m.eq_ignore_ascii_case(&self.mac))) {
-                        e.store.mark_all_unavailable();
-                        last_push = None;
-                        let _ = reply.send(false);
-                        continue;
-                    }
-                    if reply.is_closed() {
-                        continue;
-                    }
-                    match request(addr, "setPilot", params).await {
+                    match exchange(addr, "setPilot", params, Some((&self.mac, &reply))).await {
                         Ok(result) if result["success"] == true => {
                             let _ = reply.send(true);
                             refresh = Instant::now() + Duration::from_millis(350);
