@@ -7,10 +7,47 @@ pub fn slugify(text: &str) -> String {
     if text.is_empty() {
         return String::new();
     }
-    let mut out = String::new();
+    // python-slugify replaces literal quotes before NFKD. Apostrophes
+    // introduced later by transliteration or references disappear instead.
+    let mut source = std::borrow::Cow::Borrowed(text);
+    if !text.is_ascii() || text.contains('\'') {
+        let mut ascii = String::with_capacity(text.len());
+        let mut append = |byte: u8| ascii.push(byte as char);
+        for c in text.chars() {
+            if c.is_ascii() {
+                append(if c == '\'' { b'-' } else { c as u8 });
+                continue;
+            }
+            let cp = c as usize;
+            if (0xac00..=0xd7a3).contains(&cp) {
+                // Unicode Hangul syllable decomposition (NFKD). Store only the
+                // Jamo fragments instead of all 11,172 possible syllables.
+                let syllable = cp - 0xac00;
+                fragment(0x1100 + syllable / 588, &mut append);
+                fragment(0x1161 + syllable % 588 / 28, &mut append);
+                if syllable % 28 != 0 {
+                    fragment(0x11a7 + syllable % 28, &mut append)
+                }
+            } else {
+                fragment(cp, &mut append)
+            }
+        }
+        source = std::borrow::Cow::Owned(ascii);
+    }
+    if source.contains('&') {
+        for pass in [Pass::Named, Pass::Decimal, Pass::Hex] {
+            if let Some(decoded) = decode(&source, pass) {
+                source = std::borrow::Cow::Owned(decoded)
+            }
+        }
+    }
+    let mut out = String::with_capacity(text.len());
     let mut sep = false;
     let mut comma = false;
     let mut append = |byte: u8| {
+        if byte == b'\'' {
+            return;
+        }
         // A comma only disappears between two digits.
         if comma {
             sep = !byte.is_ascii_digit();
@@ -28,30 +65,15 @@ pub fn slugify(text: &str) -> String {
             sep = true
         }
     };
-    let mut chars = text.chars();
-    while let Some(c) = chars.next() {
-        if c == '&'
-            && let Some(len) = reference(chars.as_str(), &mut append)
-        {
-            chars = chars.as_str()[len..].chars();
-            continue;
-        }
+    for c in source.chars() {
         if c.is_ascii() {
-            append(c as u8);
-            continue;
-        }
-        let cp = c as usize;
-        if (0xac00..=0xd7a3).contains(&cp) {
-            // Unicode Hangul syllable decomposition (NFKD). Store only the
-            // Jamo fragments instead of all 11,172 possible syllables.
-            let syllable = cp - 0xac00;
-            fragment(0x1100 + syllable / 588, &mut append);
-            fragment(0x1161 + syllable % 588 / 28, &mut append);
-            if syllable % 28 != 0 {
-                fragment(0x11a7 + syllable % 28, &mut append)
-            }
+            append(c as u8)
         } else {
-            fragment(cp, &mut append)
+            lookup(format!("#{}", c as u32).as_bytes())
+                .unwrap_or(b"_")
+                .iter()
+                .copied()
+                .for_each(&mut append)
         }
     }
     if out.is_empty() {
@@ -98,34 +120,68 @@ fn lookup(key: &[u8]) -> Option<&'static [u8]> {
     None
 }
 
-fn reference(text: &str, append: &mut impl FnMut(u8)) -> Option<usize> {
-    let len = text
-        .bytes()
-        .take_while(|c| c.is_ascii_alphanumeric() || *c == b'#')
-        .count();
-    if text.as_bytes().get(len) != Some(&b';') {
+#[derive(Clone, Copy)]
+enum Pass {
+    Named,
+    Decimal,
+    Hex,
+}
+
+/// HA substitutes names, decimal numbers, then hex numbers. If a number
+/// is out of range the whole corresponding substitution is discarded.
+fn decode(text: &str, pass: Pass) -> Option<String> {
+    let mut out = String::new();
+    let mut start = 0;
+    for (i, _) in text.match_indices('&') {
+        let tail = &text[i + 1..];
+        let n = tail
+            .bytes()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == b'#')
+            .count();
+        if tail.as_bytes().get(n) != Some(&b';') {
+            continue;
+        }
+        let key = &tail[..n];
+        let ch = match pass {
+            Pass::Named => {
+                if key.starts_with('#') {
+                    continue;
+                }
+                let Some(bytes) = lookup(key.as_bytes()) else {
+                    continue;
+                };
+                std::str::from_utf8(bytes).ok()?.chars().next()?
+            }
+            Pass::Decimal | Pass::Hex => {
+                let (prefix, radix) = match pass {
+                    Pass::Decimal => ("#", 10),
+                    _ => ("#x", 16),
+                };
+                let Some(digits) = key.strip_prefix(prefix) else {
+                    continue;
+                };
+                if digits.is_empty() || !digits.chars().all(|c| c.is_digit(radix)) {
+                    continue;
+                }
+                if radix == 10 && digits.len() > 4300 {
+                    return None;
+                }
+                let code = u32::from_str_radix(digits, radix).ok()?;
+                if code > 0x10ffff {
+                    return None;
+                }
+                char::from_u32(code).unwrap_or('_')
+            }
+        };
+        out.push_str(&text[start..i]);
+        out.push(ch);
+        start = i + n + 2;
+    }
+    if start == 0 {
         return None;
     }
-    let key = &text[..len];
-    if let Some(number) = key.strip_prefix('#') {
-        let (digits, base) = number
-            .strip_prefix('x')
-            .map_or((number, 10), |hex| (hex, 16));
-        let code = u32::from_str_radix(digits, base).ok()?;
-        match code {
-            39 => {} // generated apostrophes are removed
-            0..=127 => append(code as u8),
-            128..=0x10ffff => lookup(format!("#{code}").as_bytes())
-                .unwrap_or(b"_")
-                .iter()
-                .copied()
-                .for_each(append),
-            _ => return None,
-        }
-    } else {
-        lookup(key.as_bytes())?.iter().copied().for_each(append);
-    }
-    Some(len + 1)
+    out.push_str(&text[start..]);
+    Some(out)
 }
 
 #[cfg(test)]
