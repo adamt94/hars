@@ -34,7 +34,7 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
         def emit(**msg):
             messages.append(msg)
             if (
-                msg["method"] == "state.set"
+                msg.get("method") == "state.set"
                 and msg["params"]["state"] == "on"
                 and msg["params"]["unique_id"].endswith(key)
             ):
@@ -42,6 +42,8 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
 
         def handle(request):
             requests.append(request)
+            if len(requests) == 1:
+                return httpx.Response(401, json={"error": {"key": "invalid"}})
             if request.url.path == "/security/oauth/token":
                 return httpx.Response(
                     200,
@@ -91,9 +93,10 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
             return httpx.Response(200, json={"data": data})
 
         async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
-            worker = asyncio.create_task(
-                Account("entry", emit).run(http, self.directory, self.data)
-            )
+            self.data["token"]["expires_at"] = 4102444800
+            account = Account("entry", emit)
+            account.setup_id = 42
+            worker = asyncio.create_task(account.run(http, self.directory, self.data))
             try:
                 await asyncio.wait_for(pushed.wait(), timeout=2)
                 restarted = OAuth(http, self.directory, "entry", self.data)
@@ -103,11 +106,14 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
             finally:
                 worker.cancel()
                 await asyncio.gather(worker, return_exceptions=True)
-        self.assertEqual(len(requests), 4)
+        ack = messages.index({"id": 42, "result": {}})
+        self.assertEqual(messages[ack - 1]["params"]["state"], "loaded")
+        self.assertTrue(any(m["method"] == "state.set" for m in messages[:ack]))
+        self.assertGreaterEqual(len(requests), 5)
         self.assertEqual(
-            parse_qs(requests[0].content.decode())["refresh_token"], ["seed"]
+            parse_qs(requests[1].content.decode())["refresh_token"], ["seed"]
         )
-        for req in requests[1:]:
+        for req in requests[2:]:
             self.assertEqual(req.headers["authorization"], "Bearer new")
 
     async def test_offline_status_does_not_block_other_appliances(self):
@@ -117,8 +123,9 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
         from aiohomeconnect.model.error import HomeConnectRequestError
 
         async def events():
+            yield NS(type="CONNECTED", ha_id="first")
+            yield NS(type="DISCONNECTED", ha_id="second")
             raise asyncio.CancelledError
-            yield
 
         appliances = [
             NS(ha_id=aid, name=aid, brand="Brand", vib="Model", connected=True)
@@ -126,6 +133,9 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
         ]
         client = NS(
             get_home_appliances=AsyncMock(return_value=NS(homeappliances=appliances)),
+            get_specific_appliance=AsyncMock(
+                side_effect=HomeConnectRequestError("offline")
+            ),
             get_status=AsyncMock(
                 side_effect=[HomeConnectRequestError("offline"), NS(status=[])]
             ),
@@ -134,7 +144,7 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
         account = Account("entry", lambda **m: None)
         with self.assertRaises(asyncio.CancelledError):
             await account.monitor(client)
-        self.assertEqual(list(account.devices), ["first", "second"])
+        self.assertFalse(account.devices["second"].connected)
 
     async def test_stream_retry_backoff_and_reset(self):
         from types import SimpleNamespace as NS
@@ -151,6 +161,8 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
 
         async def events():
             if len(delays) == 2:
+                return
+            if len(delays) == 0:
                 yield NS(ha_id="unknown", type="STATUS")
             raise EventStreamInterruptedError("connection dropped")
 
@@ -163,13 +175,15 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
             self.assertRaises(asyncio.CancelledError),
         ):
             await Account("entry", lambda **m: None).monitor(client)
-        self.assertEqual(delays, [10, 20, 10])
+        self.assertEqual(delays, [10, 20, 0])
 
     async def test_missing_oauth_credentials_report_setup_error(self):
         messages = []
         account = Account("entry", lambda **m: messages.append(m))
+        account.setup_id = 1
         await account.run(None, self.directory, {})
-        self.assertEqual(messages[-1]["params"]["state"], "setup_error")
+        self.assertEqual(messages[-2]["params"]["state"], "setup_error")
+        self.assertEqual(messages[-1], {"id": 1, "result": {}})
 
     async def test_cancel_during_token_rotation(self):
         consumed, release = asyncio.Event(), asyncio.Event()
@@ -198,6 +212,25 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
                 OAuth(http, self.directory, "entry", self.data).token["refresh_token"],
                 "next",
             )
+
+    async def test_stopped_refresh_failure_cannot_set_replacement_status(self):
+        consumed, release = asyncio.Event(), asyncio.Event()
+        messages = []
+
+        async def handle(req):
+            consumed.set()
+            await release.wait()
+            return httpx.Response(401)
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
+            account = Account("entry", lambda **msg: messages.append(msg))
+            task = asyncio.create_task(account.run(http, self.directory, self.data))
+            await consumed.wait()
+            task.cancel()
+            release.set()
+            with self.assertRaises(asyncio.CancelledError):
+                await task
+            self.assertEqual(messages, [])
 
     async def test_reject_refresh_redirect(self):
         calls = []

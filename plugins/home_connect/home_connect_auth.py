@@ -47,11 +47,18 @@ class OAuth(AbstractAuth):
     async def async_get_access_token(self):
         if self.token.get("expires_at", 0) <= time.time() + 20:
             rotation = asyncio.create_task(self.refresh())
-            try:
-                await asyncio.shield(rotation)
-            except asyncio.CancelledError:
-                await rotation
-                raise
+            # Neither setup timeout nor unload may interrupt persistence.
+            # asyncio.wait leaves the exchange alive on caller cancellation.
+            cancelled = False
+            while not rotation.done():
+                try:
+                    await asyncio.wait({rotation})
+                except asyncio.CancelledError:
+                    cancelled = True
+            if cancelled:
+                rotation.exception()
+                raise asyncio.CancelledError
+            rotation.result()
         return self.token["access_token"]
 
     async def refresh(self):
@@ -71,11 +78,11 @@ class OAuth(AbstractAuth):
             response = await self.client.post(
                 OAUTH2_TOKEN, data=form, follow_redirects=False
             )
-            if response.status_code in (400, 401, 403):
-                raise PermissionError
-            response.raise_for_status()
-            new = response.json()
-            if not new.get("access_token"):
-                raise PermissionError
-            self.token.update(new, expires_at=time.time() + int(new["expires_in"]))
-            await asyncio.to_thread(save_token, self.path, self.token)
+        if response.status_code in (400, 401, 403):
+            raise PermissionError
+        response.raise_for_status()
+        new = response.json()
+        if not new.get("access_token"):
+            raise PermissionError
+        self.token.update(new, expires_at=time.time() + int(new["expires_in"]))
+        await asyncio.to_thread(save_token, self.path, self.token)

@@ -56,3 +56,11 @@ root = Path(__file__).resolve().parents[2]
 (root / "scripts/vectors/home_connect.json").write_text(
     json.dumps(vectors, indent=2) + "\n"
 )
+
+icons = json.loads((source / "home_connect/icons.json").read_text())
+(root / "plugins/home_connect/icons.json").write_text(
+    json.dumps(
+        {"entity": {"binary_sensor": icons["entity"]["binary_sensor"]}}, indent=2
+    )
+    + "\n"
+)

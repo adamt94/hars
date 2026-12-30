@@ -21,11 +21,17 @@ class Account:
         self.emit = emit
         self.devices = {}
         self.states = {}
-        self.names = {}
+        self.setup_id = None
+        self.deadline = None
         self.status = {}
 
     def notify(self, method, **params):
         self.emit(method=method, params={"entry_id": self.entry, **params})
+        # The host uses the status received before the reply to determine
+        # startup readiness and whether to advance its retry backoff.
+        if method == "entry.status" and self.setup_id is not None:
+            self.emit(id=self.setup_id, result={})
+            self.setup_id = None
 
     def set_state(self, uid, state):
         if self.states.get(uid) != state:
@@ -34,14 +40,13 @@ class Account:
                 "state.set",
                 unique_id=uid,
                 state=state,
-                attributes={"friendly_name": self.names[uid]},
+                attributes={},
             )
 
     def publish(self, ha_id, key, value):
         spec = CATALOG[key]
         uid = f"{ha_id}-{key}"
         if uid not in self.states:
-            self.names[uid] = f"{self.devices[ha_id].name} {spec['name']}"
             self.notify(
                 "entity.upsert",
                 domain="binary_sensor",
@@ -80,14 +85,22 @@ class Account:
             model=appliance.vib,
             name=appliance.name,
         )
+        old = self.devices.get(aid)
+        previous = self.status.setdefault(aid, {})
+        if old and old.name != appliance.name:
+            for key in (CONNECTED, *previous):
+                self.states.pop(f"{aid}-{key}", None)
         self.devices[aid] = appliance
-        self.status.setdefault(aid, {})
-        # Don't replay pre-disconnect readings before the fresh snapshot.
-        for key in self.status[aid]:
-            self.status[aid][key] = None
-        self.connection(aid, appliance.connected)
-        if appliance.connected:
-            self.update(aid, (await client.get_status(aid)).status)
+        self.publish(aid, CONNECTED, appliance.connected)
+        if not appliance.connected:
+            self.connection(aid, False)
+            return
+        snapshot = (await client.get_status(aid)).status
+        self.status[aid] = dict.fromkeys(previous)
+        for item in snapshot:
+            if item.key in CATALOG and item.key != CONNECTED:
+                self.status[aid][item.key] = item.value
+        self.connection(aid, True)
 
     async def event(self, client, event):
         aid = event.ha_id
@@ -119,25 +132,37 @@ class Account:
             UnauthorizedError,
         )
 
-        for appliance in (await client.get_home_appliances()).homeappliances:
-            try:
-                await self.discover(client, appliance)
-            except (TooManyRequestsError, UnauthorizedError):
-                raise
-            except HomeConnectError:
-                # HA keeps the other appliances when one status read fails.
-                continue
+        # Leave room within the 30 s host RPC for an in-flight 10 s
+        # token exchange to finish after cancellation.
+        async with asyncio.timeout_at(self.deadline):
+            for appliance in (await client.get_home_appliances()).homeappliances:
+                try:
+                    await self.discover(client, appliance)
+                except (TooManyRequestsError, UnauthorizedError):
+                    raise
+                except HomeConnectError:
+                    continue
+        self.deadline = None
         self.notify("entry.status", state="loaded")
         delay = 10
         while True:
             try:
                 async for event in client.stream_all_events():
                     delay = 10
-                    await self.event(client, event)
+                    try:
+                        await self.event(client, event)
+                    except (TooManyRequestsError, UnauthorizedError):
+                        raise
+                    except HomeConnectError:
+                        # One appliance can still be offline during pairing.
+                        continue
             except (EventStreamInterruptedError, HomeConnectRequestError):
-                pass
-            await asyncio.sleep(delay)
-            delay = min(delay * 2, 3600)
+                await asyncio.sleep(delay)
+                delay = min(delay * 2, 3600)
+            else:
+                # A clean EOF is a normal stream rotation.
+                delay = 10
+                await asyncio.sleep(0)
 
     async def run(self, http, directory, data):
         try:
@@ -154,7 +179,14 @@ class Account:
 
         try:
             auth = OAuth(http, directory, self.entry, data)
-            await self.monitor(Client(auth))
+            client = Client(auth)
+            self.deadline = asyncio.get_running_loop().time() + 17
+            try:
+                await self.monitor(client)
+            except UnauthorizedError:
+                # A revoked access token can predate its advertised expiry.
+                auth.token["expires_at"] = 0
+                await self.monitor(client)
         except (PermissionError, UnauthorizedError):
             state, reason = "setup_error", "Check Home Connect OAuth credentials"
         except Exception:  # noqa: BLE001 - keep cloud errors and credentials out of RPC responses
@@ -197,9 +229,11 @@ async def serve(http):
                     await stop(previous)
                 if method == "entry.setup":
                     account = Account(key, send)
+                    account.setup_id = msg.get("id")
                     entries[key] = asyncio.create_task(
                         account.run(http, directory, params["data"])
                     )
+                    continue
             elif method == "shutdown":
                 await close()
             elif method is None:

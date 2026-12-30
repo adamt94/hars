@@ -64,10 +64,7 @@ class HomeConnectTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             self.account.states, {f"demo-{CONNECTED}": "on", f"demo-{key}": "off"}
         )
-        self.assertEqual(
-            self.messages[-1]["params"]["attributes"]["friendly_name"],
-            "Washer Remote control",
-        )
+        self.assertNotIn("friendly_name", self.messages[-1]["params"]["attributes"])
         await event("STATUS")
         self.assertEqual(self.account.states[f"demo-{key}"], "on")
         count = len(self.messages)
@@ -76,7 +73,11 @@ class HomeConnectTests(unittest.IsolatedAsyncioTestCase):
         await event("DISCONNECTED")
         self.assertEqual(self.account.states[f"demo-{CONNECTED}"], "off")
         self.assertEqual(self.account.states[f"demo-{key}"], "unavailable")
+        before = len(self.messages)
         await event("CONNECTED")
+        self.assertNotIn(
+            "unknown", [m["params"].get("state") for m in self.messages[before:]]
+        )
         self.assertEqual(self.account.states[f"demo-{key}"], "off")
         await event("DEPAIRED")
         await event("STATUS")
