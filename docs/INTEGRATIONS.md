@@ -768,6 +768,9 @@ Thermostat Mode and setpoint-only devices expose climate entities. Where
 supported, these include temperature ranges, fan modes, presets, operating
 state and humidity. Model-specific selection of floor or external temperature
 probes is pending.
+Sound Switch exposes a siren with tone selection and volume, plus default
+tone and volume controls when provided. Z-Wave JS does not support a duration
+on these sirens.
 Door Lock provides a lock and a mode selector. The older Lock command class
 provides a lock on endpoints without Door Lock. User code and credential
 management, other command classes and Supervisor add-on management are pending.

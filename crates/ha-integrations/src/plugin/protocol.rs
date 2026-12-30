@@ -231,7 +231,7 @@ pub struct EntityUpsertParams {
     pub entry_id: String,
     pub unique_id: String,
     /// Entity domain (`light`, `switch`, `button`, `scene`, `climate`,
-    /// `vacuum`, `select`, `number`, `cover`, `lock`, `fan`, `media_player`,
+    /// `vacuum`, `select`, `number`, `cover`, `lock`, `siren`, `fan`, `media_player`,
     /// `remote`, `notify`, `sensor`, `binary_sensor`, `event`). Must be listed in
     /// `plugin.json` capabilities.
     pub domain: String,
@@ -280,6 +280,9 @@ pub struct EntityUpsertParams {
     pub step: Option<f64>,
     #[serde(default)]
     pub mode: Option<String>,
+    /// Siren tone list or numeric ID to label mapping.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub available_tones: Option<Value>,
     /// For `lock` entities: optional regex pattern validating `code`.
     #[serde(default)]
     pub code_format: Option<String>,

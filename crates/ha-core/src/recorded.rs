@@ -59,6 +59,7 @@ pub fn domain_unrecorded(domain: &str) -> &'static [&'static str] {
         "sensor" => &["options"],
         // `select/__init__.py` SelectEntity.
         "select" => &["options"],
+        "siren" => &["available_tones"],
         // `number/__init__.py` NumberEntity.
         "number" => &["min", "max", "step", "mode"],
         // `fan/__init__.py` FanEntity.
@@ -172,6 +173,10 @@ mod tests {
         assert!(!vacuum.excludes("fan_speed"));
         let select = hass.unrecorded(&EntityId::parse("select.mode").unwrap());
         assert!(select.excludes("options"));
+        assert!(
+            hass.unrecorded(&EntityId::parse("siren.hall").unwrap())
+                .excludes("available_tones")
+        );
         let number = hass.unrecorded(&EntityId::parse("number.volume").unwrap());
         for attr in ["min", "max", "step", "mode"] {
             assert!(number.excludes(attr));

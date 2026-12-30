@@ -38,6 +38,7 @@ pub const COMPONENTS: &[&str] = &[
     "sensor",
     "binary_sensor",
     "climate",
+    "siren",
 ];
 // A paired temperature write must never switch between Away and Auto
 // setpoints while awaiting the low setpoint acknowledgement.

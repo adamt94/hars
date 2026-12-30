@@ -16,6 +16,7 @@ use crate::number::Numbers;
 use crate::remote::Remotes;
 use crate::scene::Scenes;
 use crate::select::Selects;
+use crate::siren::Sirens;
 use crate::switch::Switches;
 use crate::vacuum::Vacuums;
 use ha_core::Hass;
@@ -74,6 +75,7 @@ pub struct Components {
     numbers: OnceLock<Arc<Numbers>>,
     covers: OnceLock<Arc<Covers>>,
     locks: OnceLock<Arc<Locks>>,
+    sirens: OnceLock<Arc<Sirens>>,
     fans: OnceLock<Arc<Fans>>,
     media_players: OnceLock<Arc<MediaPlayers>>,
     /// Where hars serves its files, for a player to fetch them.
@@ -155,6 +157,7 @@ impl Components {
             covers: OnceLock::new(),
             served_at: OnceLock::new(),
             locks: OnceLock::new(),
+            sirens: OnceLock::new(),
             fans: OnceLock::new(),
             media_players: OnceLock::new(),
             remotes: OnceLock::new(),
@@ -340,6 +343,16 @@ impl Components {
         self.locks
             .get_or_init(|| {
                 let c = Arc::new(Locks::default());
+                c.register_services(&self.hass, self.registries.clone());
+                c
+            })
+            .clone()
+    }
+
+    pub fn sirens(&self) -> Arc<Sirens> {
+        self.sirens
+            .get_or_init(|| {
+                let c = Arc::new(Sirens::default());
                 c.register_services(&self.hass, self.registries.clone());
                 c
             })

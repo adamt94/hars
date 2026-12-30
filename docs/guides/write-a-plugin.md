@@ -31,7 +31,7 @@ Place a plugin under `<config>/plugins/<domain>/`:
     "args": []
   },
   "capabilities": {
-    "entity_domains": ["switch", "light", "button", "scene", "climate", "vacuum", "select", "number", "cover", "lock", "fan", "media_player", "remote", "notify", "sensor", "binary_sensor", "event", "image"],
+    "entity_domains": ["switch", "light", "button", "scene", "climate", "vacuum", "select", "number", "cover", "lock", "siren", "fan", "media_player", "remote", "notify", "sensor", "binary_sensor", "event", "image"],
     "config_entry_version": 1
   }
 }
@@ -83,6 +83,17 @@ Send without `"id"` for fire-and-forget, or include `"id"` to receive `{"result"
 - **`state.set`**: `{"entry_id", "unique_id", "state", "attributes": {...}}`
 - **`entry.status`**: `{"entry_id", "state": "loaded" | "setup_retry" | "setup_error", "reason": "..."}`
 - **`log`**: `{"level": "info" | "warn" | "error" | "debug", "message": "..."}`
+
+### Sirens and chimes
+
+Declare `siren` in `entity_domains`. In `entity.upsert`, combine the feature
+bits for turn on (1), turn off (2), tones (4), volume (8) and duration (16).
+For tones, send `available_tones` as a list of names or integers, or a map
+such as `{"1":"Chime","2":"Bell"}`. The host resolves a mapped name to its
+integer ID. A `turn_on` call includes only supported parameters from `tone`,
+`volume_level` (0 to 1) and `duration` (seconds). Toggle sends `turn_on` or
+`turn_off` based on the last reported state. Report `on` or `off` with
+`state.set`.
 
 ### Publishing still images
 
