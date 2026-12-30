@@ -80,6 +80,14 @@ struct PluginEvent {
     last: crate::event::LastEvent,
 }
 
+/// Native discovery hints. These are never accepted from plugin wire messages.
+#[derive(Default)]
+pub(crate) struct DiscoveryDefaults {
+    pub disabled: bool,
+    pub force_update: bool,
+    pub sensor_capabilities: Option<Map<String, Value>>,
+}
+
 enum EntityHandle {
     Image,
     Event(Box<PluginEvent>),
@@ -97,7 +105,9 @@ enum EntityHandle {
     MediaPlayer(Arc<PluginMediaPlayer>),
     Remote(Arc<PluginRemote>),
     Notify(Arc<PluginNotify>),
-    Passive,
+    Passive {
+        force_update: bool,
+    },
     /// Registry row has `disabled_by` set: no service adapter or state writes.
     Disabled,
 }
@@ -269,6 +279,14 @@ impl PluginEntityStore {
     /// holds `self.entries` across registry + adapter registration so
     /// deactivation strictly serializes with in-flight notifications.
     pub fn upsert_entity(&self, params: EntityUpsertParams) -> Result<String, String> {
+        self.upsert_with_defaults(params, Default::default())
+    }
+
+    pub(crate) fn upsert_with_defaults(
+        &self,
+        params: EntityUpsertParams,
+        defaults: DiscoveryDefaults,
+    ) -> Result<String, String> {
         if params.domain == "event" {
             if params.event_types.as_ref().is_none_or(|types| {
                 types.is_empty()
@@ -532,11 +550,15 @@ impl PluginEntityStore {
                 } else if let Some(clim) = &resolved_climate {
                     patch.capabilities = Some(Some(Value::Object(clim.cached_caps.clone())));
                 }
+                if let Some(sensor_caps) = &defaults.sensor_capabilities {
+                    patch.capabilities =
+                        Some((!sensor_caps.is_empty()).then(|| Value::Object(sensor_caps.clone())));
+                }
                 let row = registry.get_or_create_entity(
                     &params.domain,
                     &self.domain,
                     registry_uid,
-                    None,
+                    defaults.disabled.then(|| "integration".into()),
                     patch,
                 );
                 let id = EntityId::parse(&row.entity_id)
@@ -607,6 +629,9 @@ impl PluginEntityStore {
         }
         if let Some(dc) = &params.device_class {
             base_attrs.insert("device_class".into(), json!(dc));
+        }
+        if let Some(caps) = defaults.sensor_capabilities {
+            base_attrs.extend(caps);
         }
         if let Some(unit) = &params.unit_of_measurement {
             base_attrs.insert("unit_of_measurement".into(), json!(unit));
@@ -1083,7 +1108,9 @@ impl PluginEntityStore {
                     self.components.notifiers().add(n.clone());
                     EntityHandle::Notify(n)
                 }
-                _ => EntityHandle::Passive,
+                _ => EntityHandle::Passive {
+                    force_update: params.domain == "sensor" && defaults.force_update,
+                },
             }
         };
 
@@ -1685,7 +1712,16 @@ impl PluginEntityStore {
                 return Ok(());
             }
             EntityHandle::Image | EntityHandle::Event(_) => unreachable!("handled above"),
-            EntityHandle::Passive => {}
+            EntityHandle::Passive { force_update: true } if available => {
+                self.components.hass().set_state_forced(
+                    reg.entity_id.clone(),
+                    state_str,
+                    merged,
+                    None,
+                );
+                return Ok(());
+            }
+            EntityHandle::Passive { .. } => {}
             EntityHandle::Disabled => return Ok(()),
         }
         self.components
@@ -1837,7 +1873,7 @@ impl PluginEntityStore {
                     EntityHandle::Event(event) => {
                         attrs.insert("event_types".into(), json!(event.types));
                     }
-                    EntityHandle::Passive | EntityHandle::Disabled => {}
+                    EntityHandle::Passive { .. } | EntityHandle::Disabled => {}
                 }
                 hass.set_state(reg.entity_id.clone(), "unavailable", attrs);
             }

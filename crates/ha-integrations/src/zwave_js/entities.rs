@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 use std::collections::HashMap;
 
 enum Kind {
+    Sensor(super::sensor::Sensor),
     Switch,
     Motor(Box<Motor>),
     Barrier,
@@ -146,7 +147,9 @@ impl<'a> Nodes<'a> {
                     uid.push('-');
                     uid.push_str(&prop(&v["propertyKey"]));
                 }
-                let target = if door_mode(v)
+                let target = if matches!(kind, Kind::Sensor(_)) {
+                    None
+                } else if door_mode(v)
                     || matches!(
                         kind,
                         Kind::Switch | Kind::Level(_) | Kind::Motor(_) | Kind::Barrier
@@ -172,9 +175,13 @@ impl<'a> Nodes<'a> {
                 params.unique_id = uid.clone();
                 params.entry_id = self.entry.id.clone();
                 params.device_identifier = Some(identifier.clone());
+                let defaults = match &kind {
+                    Kind::Sensor(sensor) => sensor.defaults(&params),
+                    _ => Default::default(),
+                };
                 self.entry
                     .store
-                    .upsert_entity(params)
+                    .upsert_with_defaults(params, defaults)
                     .map_err(|_| OFFLINE)?;
                 let control = Control {
                     uid,
@@ -557,14 +564,19 @@ fn discover(node: &Value, values: &[Value], v: &Value) -> Option<(Kind, EntityUp
         (135, _, Some("boolean")) if meta["readable"] == false && meta["writeable"] == true => {
             ("button", Kind::Button)
         }
-        _ => return None,
+        _ => {
+            let sensor = super::sensor::Sensor::discover(node, v, ep, &mut params)?;
+            (sensor.domain(), Kind::Sensor(sensor))
+        }
     };
     params.domain = domain.into();
     let label = match kind {
         Kind::Switch | Kind::Lock | Kind::Level(_) | Kind::Barrier | Kind::Motor(_) => "",
         Kind::Valve => "Valve control",
         _ => {
-            params.entity_category = Some("config".into());
+            if !matches!(kind, Kind::Sensor(_)) {
+                params.entity_category = Some("config".into());
+            }
             [&meta["label"], &v["propertyKeyName"], &v["propertyName"]]
                 .iter()
                 .filter_map(|x| x.as_str())
@@ -617,6 +629,7 @@ fn publish_level(entry: &Entry, c: &Control, optimistic: bool) -> Result<()> {
 }
 
 fn publish(entry: &Entry, c: &Control, value: &Value) -> Result<()> {
+    let mut attrs = serde_json::Map::new();
     let state = if !c.present {
         "unavailable".into()
     } else {
@@ -643,13 +656,14 @@ fn publish(entry: &Entry, c: &Control, value: &Value) -> Result<()> {
             Kind::Select(options) => value
                 .as_i64()
                 .and_then(|n| options.iter().find(|o| o.0 == n).map(|o| o.1.clone())),
+            Kind::Sensor(sensor) => sensor.state(value, &mut attrs),
             Kind::Button => None,
         }
         .unwrap_or_else(|| "unknown".into())
     };
     entry
         .store
-        .publish(&entry.id, &c.uid, state, Default::default())
+        .publish(&entry.id, &c.uid, state, attrs)
         .map_err(|_| OFFLINE)
 }
 

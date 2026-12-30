@@ -730,3 +730,80 @@ async fn window_covering_position_and_slats_match_ha() {
         }
     }
 }
+
+#[tokio::test]
+async fn sensor_discovery_defaults_and_reports_match_ha() {
+    let fixtures: Value = serde_json::from_str(include_str!("vectors/setup.json")).unwrap();
+    for case in fixtures["sensors"].as_array().unwrap() {
+        let entry = entry();
+        let mut nodes = entities::Nodes::new(42, &entry);
+        let snapshot = json!({"nodeId":7,"ready":true,"name":"Test sensor","deviceClass":{"generic":{"label":case["generic"]}},"values":[case["value"]]});
+        nodes.add(snapshot.clone()).unwrap();
+        let components = entry.store.components();
+        let registry = components.registry().unwrap();
+        let rows = registry.snapshot();
+        assert_eq!(rows.entities.len(), 1, "{case}");
+        let row = &rows.entities[0];
+        assert!(
+            row.entity_id
+                .starts_with(&format!("{}.", case["domain"].as_str().unwrap()))
+        );
+        assert_eq!(row.unique_id.as_ref(), Some(&case["uid"]));
+        assert_eq!(row.original_name.as_deref(), case["name"].as_str());
+        assert_eq!(row.entity_category.as_deref(), case["category"].as_str());
+        assert_eq!(row.disabled_by.is_none(), case["enabled"]);
+        assert_eq!(json!(row.capabilities), case["capabilities"]);
+        let id = ha_core::EntityId::parse(&row.entity_id).unwrap();
+        let state = || components.hass().states().get(&id);
+        if case["enabled"] == false {
+            assert_eq!(row.disabled_by.as_deref(), Some("integration"));
+            entry.store.mark_all_unavailable();
+            assert!(state().is_none());
+            registry
+                .update_entity(
+                    &row.entity_id,
+                    ha_registry::EntityPatch {
+                        disabled_by: Some(None),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            nodes.add(snapshot).unwrap();
+        }
+        for report in case["reports"].as_array().unwrap() {
+            let mut args = case["value"].clone();
+            args["newValue"] = report[0].clone();
+            nodes.event(json!({"type":"event","event":{"source":"node","nodeId":7,"event":"value updated","args":args}})).unwrap();
+            let mut feed = components.hass().subscribe_state_changes();
+            nodes.event(json!({"type":"event","event":{"source":"node","nodeId":7,"event":"value updated","args":args}})).unwrap();
+            assert_eq!(feed.try_recv().is_some(), case["force_update"], "{case}");
+            let actual = state().unwrap();
+            assert_eq!(
+                actual.state.as_str(),
+                report[1].as_str().unwrap_or("unknown"),
+                "{case}"
+            );
+            for (key, expected) in [
+                ("device_class", "device_class"),
+                ("unit_of_measurement", "unit"),
+                ("state_class", "state_class"),
+            ] {
+                assert_eq!(
+                    actual.attributes.get(key).unwrap_or(&Value::Null),
+                    &case[expected],
+                    "{case}"
+                );
+            }
+            if case["device_class"] == "enum" {
+                assert_eq!(
+                    actual.attributes.get("options").unwrap_or(&Value::Null),
+                    &case["capabilities"]["options"]
+                );
+                assert_eq!(
+                    actual.attributes.get("value").unwrap_or(&Value::Null),
+                    &report[0]
+                );
+            }
+        }
+    }
+}
