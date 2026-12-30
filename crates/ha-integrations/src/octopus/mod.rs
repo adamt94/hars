@@ -200,11 +200,10 @@ pub(crate) fn spawn(
                 d.unavailable(&c)
             }
             devices = next;
-            status.set(EntryState::Loaded, None);
-            drop(ready.take());
             for (d, m) in &devices {
                 d.publish(&c, &api.readings(m, clock.now()).await)
             }
+            let mut first = true;
             loop {
                 for (d, m) in &devices {
                     if let Some(device) = m.device.as_deref().filter(|_| d.live) {
@@ -214,6 +213,11 @@ pub(crate) fn spawn(
                             .map(|(_, w)| w);
                         d.write(&c, 6, watts, None);
                     }
+                }
+                if first {
+                    status.set(EntryState::Loaded, None);
+                    drop(ready.take());
+                    first = false;
                 }
                 if !polling {
                     return;

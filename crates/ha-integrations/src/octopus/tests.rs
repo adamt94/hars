@@ -53,7 +53,10 @@ fn complete_local_days_only_and_interval_pricing() {
 fn response(request: &str) -> Value {
     if request.contains("obtainKrakenToken") {
         if request.contains("bad-key") {
-            return json!({"errors":[{}]});
+            return json!({"errors":[{"extensions":{"errorCode":"KT-CT-1139"}}]});
+        }
+        if request.contains("busy") {
+            return json!({"errors":[{"message":"Service unavailable"}]});
         }
         return json!({"data":{"obtainKrakenToken":{"token":"mock-session"}}});
     }
@@ -106,6 +109,10 @@ async fn server() -> String {
                 if body.len() < size {
                     continue;
                 }
+                if request.contains("/consumption/") {
+                    // Setup must wait for data even when discovery finishes first.
+                    tokio::time::advance(Duration::from_secs(1)).await;
+                }
                 let reply = response(request).to_string();
                 stream.write_all(format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}",reply.len()).as_bytes()).await.unwrap();
                 break;
@@ -117,6 +124,10 @@ async fn server() -> String {
 
 #[tokio::test(start_paused = true)]
 async fn flow_auth_discovery_readings_and_removal() {
+    drive_io(exercise_flow()).await;
+}
+
+async fn exercise_flow() {
     let clock = SimulatedClock::new("2026-01-02T12:00:00Z".parse().unwrap());
     let hass = Hass::with_clock(clock.clock());
     let registry = Registry::in_memory(&hass, Default::default());
@@ -143,6 +154,10 @@ async fn flow_auth_discovery_readings_and_removal() {
             ("home_mini".into(), json!(true)),
         ])
     };
+    let result = flows.configure(&flow_id, input("busy")).await.unwrap();
+    assert!(
+        matches!(result, FlowResult::Form { errors: Some(ref e), .. } if e[0].1 == "cannot_connect")
+    );
     let result = flows.configure(&flow_id, input("bad-key")).await.unwrap();
     assert!(matches!(result,FlowResult::Form{errors:Some(ref e),..} if e[0].1=="invalid_auth"));
     let FlowResult::CreateEntry { entry, .. } =
@@ -151,12 +166,6 @@ async fn flow_auth_discovery_readings_and_removal() {
         panic!()
     };
     assert_eq!(entry["unique_id"], "A-TEST");
-    for _ in 0..1000 {
-        if hass.states().all().len() == 7 {
-            break;
-        }
-        tokio::task::yield_now().await;
-    }
     assert_eq!(registry.snapshot().devices.len(), 1);
     let states = hass.states().all();
     assert_eq!(states.len(), 7);
@@ -181,4 +190,51 @@ async fn flow_auth_discovery_readings_and_removal() {
         .await
         .unwrap();
     assert!(hass.states().all().is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn login_body_never_follows_a_redirect() {
+    drive_io(check_redirects()).await;
+}
+
+async fn check_redirects() {
+    for status in [307, 308] {
+        let origin = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let other = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", origin.local_addr().unwrap());
+        let target = other.local_addr().unwrap();
+        let redirect = tokio::spawn(async move {
+            let (mut socket, _) = origin.accept().await.unwrap();
+            let mut request = Vec::new();
+            while !String::from_utf8_lossy(&request).contains("mock-key") {
+                assert_ne!(socket.read_buf(&mut request).await.unwrap(), 0);
+            }
+            let reply = format!(
+                "HTTP/1.1 {status} Redirect\r\nLocation: http://{target}/\r\nContent-Length: 0\r\n\r\n"
+            );
+            socket.write_all(reply.as_bytes()).await.unwrap();
+        });
+        let api = Api::new(&url, "mock-key").unwrap();
+        tokio::select! {
+            biased;
+            _ = other.accept() => panic!("followed {status} to a different origin"),
+            result = api.discover("A-TEST", Timestamp::UNIX_EPOCH) => {
+                assert!(matches!(result, Err("cannot_connect")));
+            }
+        }
+        redirect.await.unwrap();
+    }
+}
+
+// Keep Tokio from skipping to the HTTP timeout while loopback packets
+// are in flight. Only the mock advances the simulated clock.
+async fn drive_io(future: impl Future<Output = ()>) {
+    tokio::select! {
+        () = future => {}
+        () = async {
+            for _ in 0..100_000 {
+                tokio::task::yield_now().await;
+            }
+        } => panic!("loopback request stalled"),
+    }
 }

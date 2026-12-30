@@ -93,6 +93,7 @@ impl Api {
     pub fn new(base: &str, key: &str) -> Result<Self, &'static str> {
         let client = Client::new(crate::USER_AGENT)
             .map_err(|_| "cannot_connect")?
+            .without_redirects()
             .with_timeouts(Duration::from_secs(10), Duration::from_secs(15))
             .with_max_body(512 * 1024);
         Ok(Self {
@@ -124,8 +125,27 @@ impl Api {
             return Err("cannot_connect");
         }
         let mut reply: Value = serde_json::from_slice(&r.body).map_err(|_| "cannot_connect")?;
-        if reply["errors"].as_array().is_some_and(|a| !a.is_empty()) {
-            return Err("invalid_auth");
+        if let Some(errors) = reply["errors"].as_array().filter(|e| !e.is_empty()) {
+            // Same Kraken auth codes as octopus_energy's process_graphql_response.
+            // Rate limits and service errors do not invalidate the user's key.
+            let auth = errors.iter().any(|e| {
+                matches!(
+                    e["extensions"]["errorCode"].as_str(),
+                    Some(
+                        "KT-CT-1139"
+                            | "KT-CT-1111"
+                            | "KT-CT-1143"
+                            | "KT-CT-1134"
+                            | "KT-CT-1135"
+                            | "OE-0103"
+                    )
+                )
+            });
+            return Err(if auth {
+                "invalid_auth"
+            } else {
+                "cannot_connect"
+            });
         }
         reply
             .get_mut("data")
