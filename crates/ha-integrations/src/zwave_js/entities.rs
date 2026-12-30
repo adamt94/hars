@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 use std::collections::HashMap;
 
 enum Kind {
+    Notification(super::notification::Notification),
     Thermostat(Box<super::thermostat::Thermostat>),
     Sensor(super::sensor::Sensor),
     Switch,
@@ -137,7 +138,15 @@ impl<'a> Nodes<'a> {
                     },
                 )
             });
-            for (kind, mut params) in lock.into_iter().chain(discover(&node, values, v)) {
+            let notifications = super::notification::discover(values, v)
+                .into_iter()
+                .map(|(n, p, source)| (Kind::Notification(n), p, source));
+            for (kind, mut params, source) in lock
+                .into_iter()
+                .chain(discover(&node, values, v))
+                .map(|(k, p)| (k, p, v))
+                .chain(notifications)
+            {
                 let ep = endpoint(v).ok_or(OFFLINE)?;
                 let cc = &v["commandClass"];
                 let prop = |x: &Value| x.as_str().map_or_else(|| x.to_string(), str::to_owned);
@@ -151,7 +160,16 @@ impl<'a> Nodes<'a> {
                     uid.push('-');
                     uid.push_str(&prop(&v["propertyKey"]));
                 }
-                let target = if matches!(kind, Kind::Sensor(_) | Kind::Thermostat(_)) {
+                if let Kind::Notification(n) = &kind
+                    && let Some(code) = n.suffix()
+                {
+                    use std::fmt::Write;
+                    write!(uid, ".{code}").unwrap();
+                }
+                let target = if matches!(
+                    kind,
+                    Kind::Sensor(_) | Kind::Thermostat(_) | Kind::Notification(_)
+                ) {
                     None
                 } else if door_mode(v)
                     || matches!(
@@ -180,6 +198,7 @@ impl<'a> Nodes<'a> {
                 params.entry_id = self.entry.id.clone();
                 params.device_identifier = Some(identifier.clone());
                 let defaults = match &kind {
+                    Kind::Notification(n) => n.defaults(&params),
                     Kind::Sensor(sensor) => sensor.defaults(&params),
                     Kind::Thermostat(_) => crate::plugin::entities::DiscoveryDefaults {
                         climate_precision: Some(crate::climate::Precision::Tenths),
@@ -194,13 +213,13 @@ impl<'a> Nodes<'a> {
                 let control = Control {
                     uid,
                     kind,
-                    primary: value_id(v),
+                    primary: value_id(source),
                     target: target.map(value_id),
                     writable: target.is_none_or(|x| x["metadata"]["writeable"] != false),
                     present: true,
                     sleeping: node["status"] == 1,
                 };
-                publish(self.entry, &control, &v["value"])?;
+                publish(self.entry, &control, &source["value"])?;
                 controls.push(control);
             }
         }
@@ -684,7 +703,7 @@ fn discover(node: &Value, values: &[Value], v: &Value) -> Option<(Kind, EntityUp
     Some((kind, params))
 }
 
-fn endpoint_name(values: &[Value], v: &Value, label: &str) -> Option<String> {
+pub(super) fn endpoint_name(values: &[Value], v: &Value, label: &str) -> Option<String> {
     let ep = endpoint(v)?;
     if values
         .iter()
@@ -766,6 +785,7 @@ fn publish(entry: &Entry, c: &Control, value: &Value) -> Result<()> {
             Kind::Select(options) => value
                 .as_i64()
                 .and_then(|n| options.iter().find(|o| o.0 == n).map(|o| o.1.clone())),
+            Kind::Notification(n) => n.state(value, &mut attrs),
             Kind::Sensor(sensor) => sensor.state(value, &mut attrs),
             Kind::Button => None,
         }

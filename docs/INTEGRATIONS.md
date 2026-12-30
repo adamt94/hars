@@ -764,6 +764,10 @@ Production readings update from the server in native units. Legacy Binary
 Sensor entities on other device classes, signal strength, additional battery
 diagnostics and read-only indicators start disabled. Changes to sensor
 metadata take effect on a new node snapshot.
+Notification reports expose separate binary sensors for events such as
+motion, tampering and smoke. Opening state reports drive door and tilt
+sensors. Older door sensors on the same endpoint start disabled when
+Opening state is present. Lock and Door Lock also expose door status.
 Thermostat Mode and setpoint-only devices expose climate entities. Where
 supported, these include temperature ranges, fan modes, presets, operating
 state and humidity. Model-specific selection of floor or external temperature
