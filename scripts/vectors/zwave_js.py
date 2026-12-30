@@ -1,6 +1,7 @@
 """Run with HA 2026.6.1, its USB, ESPHome and Z-Wave JS requirements."""
 import asyncio
 import json
+from importlib.metadata import version
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -58,7 +59,63 @@ def names(endpoints):
     return {"endpoints": endpoints, "names": result}
 
 
+async def controls(driver):
+    from homeassistant.components.zwave_js.button import ZwaveBooleanNodeButton
+    from homeassistant.components.zwave_js.number import ZwaveNumberEntity
+    from homeassistant.components.zwave_js.select import ZwaveSelectEntity
+
+    cases = []
+    for cc, prop, label, raw, metadata, cls in [
+        (38, "currentValue", "Dimmer", 42, dict(min=0, max=99, unit="%", writeable=False), ZwaveNumberEntity),
+        (117, "local", "Local protection", 2, dict(states={"0": "Off", "2": "Locked"}), ZwaveSelectEntity),
+        (117, "rf", "RF protection", 0, dict(states={"0": "Off", "1": "Protected"}), ZwaveSelectEntity),
+        (50, "reset", "Reset meter", False, {}, ZwaveBooleanNodeButton),
+        (135, 80, "Identify", False, dict(readable=False), ZwaveBooleanNodeButton),
+    ]:
+        node = SimpleNamespace(node_id=7, values={}, endpoints={}, device_class=SimpleNamespace(
+            generic=SimpleNamespace(label="Thermostat"), specific=SimpleNamespace(label="Test")),
+            manufacturer_id=None, product_id=None, product_type=None, firmware_version=None,
+            client=AsyncMock(), status=4, status_event=asyncio.Event())
+        node.client.async_send_command.return_value = {"result": {"status": 255}}
+        node.async_send_command = Node.async_send_command.__get__(node)
+        node.async_set_value = Node.async_set_value.__get__(node)
+        data = dict(commandClass=cc, endpoint=1, property=prop, value=raw,
+                    metadata={"type": "boolean" if isinstance(raw, bool) else "number",
+                              "label": label, "writeable": True, "readable": True, **metadata})
+        if cc == 135:
+            data["propertyKey"] = 1
+        value = Value(node, data)
+        node.values[value.value_id] = value
+        device = SimpleNamespace(id="fixture", name="Test device", name_by_user=None)
+        info = next(discovery.async_discover_single_value(value, device, {device.id: set()}))
+        values = [data]
+        if cc == 38:
+            target = Value(node, dict(commandClass=cc, endpoint=1, property="targetValue",
+                                      metadata={"writeable": True}))
+            node.values[target.value_id] = target
+            values.append(target.data)
+        entity = cls(Mock(), driver, info)
+        case = dict(domain=info.platform, uid=entity.unique_id, name=entity.name,
+                    category=entity.entity_category, values=values)
+        if cc == 38:
+            case.update(mode=entity.mode, step=entity.step)
+            case.update(state=str(entity.native_value), service="set_value", data={"value": 65.0},
+                        min=entity.native_min_value, max=entity.native_max_value, unit=entity.native_unit_of_measurement)
+            await entity.async_set_native_value(65.0)
+        elif cc == 117:
+            case.update(options=entity.options, state=entity.current_option, service="select_option", data={"option": "Off"})
+            await entity.async_select_option("Off")
+        else:
+            case.update(state="unknown", service="press", data={})
+            await entity.async_press()
+        case["command"] = node.client.async_send_command.call_args.args[0]
+        cases.append(case)
+    return cases
+
+
 async def main():
+    assert version("homeassistant") == "2026.6.1"
+    assert version("zwave-js-server-python") == "0.71.0"
     flow = config_flow.ZWaveJSConfigFlow()
     form = await flow.async_step_manual()
     url = form["data_schema"]({})["url"]
@@ -87,6 +144,7 @@ async def main():
     )
     await switch.async_turn_on()
     print(json.dumps({
+        "controls": await controls(driver),
         "strips": [names([1, 2]), names([0, 1, 2])],
         "discovery": [discover(ccs) for ccs in ([37], [37, 38], [37, 51], [37, 38, 51])],
         "command": client.async_send_command.call_args.args[0],

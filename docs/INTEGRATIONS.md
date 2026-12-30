@@ -751,7 +751,8 @@ entries use the saved URL. The server handles the radio and network keys.
 To avoid controlling a different network, hars refuses a changed home ID.
 HA loads the entry and raises a repair. The server snapshot is limited to
 64 MiB in hars.
-This first stage supports Binary Switch reports and commands. Other command
+Supported controls include Binary Switch, thermostat valve position (number),
+local and RF protection (select), meter reset and write-only indicator buttons. Other command
 classes and Supervisor add-on management are still pending.
 
 ### Matter
