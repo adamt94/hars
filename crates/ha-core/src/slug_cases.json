@@ -1,0 +1,19 @@
+{
+  "1,000": "1000",
+  "A &amp; B": "a_b",
+  "A&B": "a_b",
+  "Caf&eacute; Shop": "cafe_shop",
+  "a&#x41;b": "aab",
+  "a&#233;b": "ae_b",
+  "&#x4f60;": "unknown",
+  "a&#39;b": "ab",
+  "1,2,3": "123",
+  "1,,2": "1_2",
+  "a&bogus;b": "a_bogus_b",
+  "a&#x110000;b": "a_x110000_b",
+  "a&#44;b": "a_b",
+  "a&copy;b": "a_b",
+  "1&#44;2": "12",
+  "\ud55c\uae00": "hangeul",
+  "\u0429\u0451\u0442\u043a\u0430": "shchetka"
+}

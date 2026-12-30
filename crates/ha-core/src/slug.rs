@@ -9,8 +9,16 @@ pub fn slugify(text: &str) -> String {
     }
     let mut out = String::new();
     let mut sep = false;
+    let mut comma = false;
     let mut append = |byte: u8| {
-        if byte.is_ascii_alphanumeric() {
+        // A comma only disappears between two digits.
+        if comma {
+            sep = !byte.is_ascii_digit();
+            comma = false;
+        }
+        if byte == b',' && !sep && out.as_bytes().last().is_some_and(u8::is_ascii_digit) {
+            comma = true;
+        } else if byte.is_ascii_alphanumeric() {
             if sep && !out.is_empty() {
                 out.push('_')
             }
@@ -20,7 +28,14 @@ pub fn slugify(text: &str) -> String {
             sep = true
         }
     };
-    for c in text.chars() {
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c == '&'
+            && let Some(len) = reference(chars.as_str(), &mut append)
+        {
+            chars = chars.as_str()[len..].chars();
+            continue;
+        }
         if c.is_ascii() {
             append(c as u8);
             continue;
@@ -61,9 +76,70 @@ fn fragment(cp: usize, append: &mut impl FnMut(u8)) {
     }
 }
 
+/// HTML4 names and numeric references are decoded after transliteration.
+/// The generated records use an 8-byte zero-padded key and 6-byte result.
+fn lookup(key: &[u8]) -> Option<&'static [u8]> {
+    const REFS: &[u8] = include_bytes!("slug_refs.bin");
+    let mut padded = [0; 8];
+    padded.get_mut(..key.len())?.copy_from_slice(key);
+    let (mut lo, mut hi) = (0, REFS.len() / 14);
+    while lo < hi {
+        let mid = (lo + hi) / 2;
+        let row = &REFS[mid * 14..][..14];
+        match row[..8].cmp(&padded) {
+            std::cmp::Ordering::Less => lo = mid + 1,
+            std::cmp::Ordering::Greater => hi = mid,
+            std::cmp::Ordering::Equal => {
+                let bytes = &row[8..];
+                return Some(&bytes[..bytes.iter().position(|b| *b == 0).unwrap_or(bytes.len())]);
+            }
+        }
+    }
+    None
+}
+
+fn reference(text: &str, append: &mut impl FnMut(u8)) -> Option<usize> {
+    let len = text
+        .bytes()
+        .take_while(|c| c.is_ascii_alphanumeric() || *c == b'#')
+        .count();
+    if text.as_bytes().get(len) != Some(&b';') {
+        return None;
+    }
+    let key = &text[..len];
+    if let Some(number) = key.strip_prefix('#') {
+        let (digits, base) = number
+            .strip_prefix('x')
+            .map_or((number, 10), |hex| (hex, 16));
+        let code = u32::from_str_radix(digits, base).ok()?;
+        match code {
+            39 => {} // generated apostrophes are removed
+            0..=127 => append(code as u8),
+            128..=0x10ffff => lookup(format!("#{code}").as_bytes())
+                .unwrap_or(b"_")
+                .iter()
+                .copied()
+                .for_each(append),
+            _ => return None,
+        }
+    } else {
+        lookup(key.as_bytes())?.iter().copied().for_each(append);
+    }
+    Some(len + 1)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn references_and_numeric_separators_match_ha() {
+        let cases: std::collections::BTreeMap<String, String> =
+            serde_json::from_str(include_str!("slug_cases.json")).unwrap();
+        for (name, expected) in cases {
+            assert_eq!(slugify(&name), expected, "{name}");
+        }
+    }
 
     /// As Home Assistant 2026.6.1's `slugify` answers.
     #[test]

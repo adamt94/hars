@@ -37,3 +37,25 @@ for base in range(0, 0x110000, 256):
 out = Path(__file__).resolve().parents[2] / "crates/ha-core/src/slug.bin"
 out.write_bytes(bytes([len(pages)]) + index + b"".join(pages) + pool)
 print(len(pages), len(pool), out.stat().st_size)
+
+# python-slugify resolves HTML references *after* transliteration. Retain
+# named references and non-ASCII numeric ones which produce ASCII letters
+# or numbers. All other valid non-ASCII numeric references separate words.
+from html.entities import name2codepoint
+
+refs = {name: slugify(f"x&{name};x")[1:-1] for name in name2codepoint}
+for i in range(128, 0x110000):
+    norm = unicodedata.normalize("NFKD", chr(i))
+    if any(ch.isascii() and ch.isalnum() for ch in norm):
+        refs[f"#{i}"] = slugify(f"x&#{i};x")[1:-1]
+with out.with_name("slug_refs.bin").open("wb") as file:
+    for key, value in sorted(refs.items()):
+        assert len(key) <= 8 and len(value) <= 6
+        file.write(pack("8s6s", key.encode("ascii"), value.encode("ascii")))
+
+import json
+names = ["1,000", "A &amp; B", "A&B", "Caf&eacute; Shop", "a&#x41;b",
+         "a&#233;b", "&#x4f60;", "a&#39;b", "1,2,3", "1,,2", "a&bogus;b",
+         "a&#x110000;b", "a&#44;b", "a&copy;b", "1&#44;2", "한글", "Щётка"]
+out.with_name("slug_cases.json").write_text(
+    json.dumps({name: slugify(name) for name in names}, indent=2) + "\n")
