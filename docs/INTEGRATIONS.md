@@ -39,6 +39,7 @@ using it.
 | [Z-Wave](#z-wave) | `zwave_js` | Local push from Z-Wave JS Server | The UI, or import |
 | [Matter](#matter) | `matter` | Local push from Matter Server | The UI, or import |
 | [MQTT](#mqtt) | `mqtt` | Local, pushed by your broker | The UI, or import |
+| [Octopus Energy UK](#octopus-energy-uk) | `octopus_energy_uk` | Kraken REST and GraphQL | The UI |
 | [Shelly](#shelly) | `shelly` | Local CoIoT (selected Gen1 models) and WebSocket JSON-RPC (Gen2/3/4) | The UI, or import |
 | [Tuya](#tuya) | `tuya` | Cloud, pushed over MQTT | UI or import |
 | [Weather](#weather) | `met` | Cloud, fetched about once an hour | Onboarding |
@@ -56,7 +57,7 @@ An integration reaches hars in one of four ways:
 
 - **The UI.** Open **Settings > Devices & services**, choose **Add
   integration**, and pick the integration. Today the list holds ESPHome,
-  Google Cast, Philips Hue, LIFX, Matter, MQTT, Shelly, SwitchBot Cloud, Tuya and Z-Wave. Builds with the `tplink` feature also offer TP-Link Smart Home. hars checks what you type before it saves
+  Google Cast, Philips Hue, LIFX, Matter, MQTT, Octopus Energy UK, Shelly, SwitchBot Cloud, Tuya and Z-Wave. Builds with the `tplink` feature also offer TP-Link Smart Home. hars checks what you type before it saves
   anything, starts the integration at once, and shows the devices that it
   found. In that last step you can give each device an area, or make a new
   area there, and give it a name. A device that you
@@ -515,6 +516,32 @@ Not yet:
 - SwitchBot webhooks. They need a public URL, and hars has no remote access
   yet. Home Assistant stops its polls of a Bot once a webhook is set. hars
   keeps the polls.
+
+### Octopus Energy UK
+
+In **Settings → Devices & services → Add integration**, choose **Octopus
+Energy UK**. Enter your account number (starts with A-) and a key from
+[Developer settings in your Octopus dashboard](https://octopus.energy/help-and-faqs/articles/how-do-i-access-the-octopus-api/).
+Enable live demand only if you have a Home Mini. Protect the config directory
+and backups. The key is stored in `.storage/core.config_entries`. Remove and
+add the entry again to replace it. This native integration is separate from
+[the HACS component](https://github.com/BottlecapDave/HomeAssistant-OctopusEnergy).
+
+Each active electricity import meter gets sensors for the latest reported
+half hour and the most recent complete UK calendar day in the previous two
+days. Check `period_start` and `period_end` for delayed data. The daily cost
+includes one standing charge. Half-hour cost covers energy only. Missing
+intervals, unavailable prices or a change of agreement can leave totals or
+costs unavailable. Live demand in watts needs a smart import device with
+recent telemetry. It refreshes every minute. Other data refreshes on the
+half hour.
+
+Prices use the [published standard unit rates and standing charges](https://docs.oegb-kraken.energy/rest/guides/endpoints/)
+including VAT, in pounds, assuming direct debit where prices differ. Costs
+are estimates. They use each interval's price, including negative Agile
+prices. Intelligent dispatch discounts, separate day/night registers, export,
+gas and billing adjustments are outside this scope. Use History for charts.
+hars does not yet store long-term statistics for the Energy dashboard.
 
 ### Shelly
 

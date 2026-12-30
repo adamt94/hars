@@ -137,6 +137,7 @@ pub struct Client {
     headers_timeout: Duration,
     total_timeout: Duration,
     max_body: usize,
+    follow_redirects: bool,
     /// At most this many requests (streams included) at once.
     slots: Option<Arc<Semaphore>>,
     /// Headers of the caller's that are credentials too
@@ -277,6 +278,7 @@ impl Builder {
                 .map_err(|e| Error::Request(e.to_string()))?,
             headers_timeout: Duration::from_secs(30),
             total_timeout: Duration::from_secs(300),
+            follow_redirects: true,
             max_body: 4 * 1024 * 1024,
             slots: self.max_connections.map(|n| Arc::new(Semaphore::new(n))),
             credentials: self.credentials,
@@ -318,6 +320,13 @@ impl Client {
     /// Override the maximum response body size in bytes (default: 4 MiB).
     pub fn with_max_body(mut self, max_body: usize) -> Self {
         self.max_body = max_body;
+        self
+    }
+
+    /// Return the first response unchanged. Use for fixed endpoints where
+    /// replaying a request body could disclose credentials.
+    pub fn without_redirects(mut self) -> Self {
+        self.follow_redirects = false;
         self
     }
 
@@ -427,7 +436,7 @@ impl Client {
                 .get(header::LOCATION)
                 .and_then(|l| l.to_str().ok());
             let status = res.status().as_u16();
-            let redirect = matches!(status, 301 | 302 | 303 | 307 | 308);
+            let redirect = self.follow_redirects && matches!(status, 301 | 302 | 303 | 307 | 308);
             let Some(location) = location.filter(|_| redirect) else {
                 return Ok(res);
             };

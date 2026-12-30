@@ -36,6 +36,7 @@ pub mod naming;
 pub mod notify;
 pub mod num;
 pub mod number;
+pub mod octopus;
 pub mod onboarding;
 mod own_url;
 pub mod plugin;
@@ -80,6 +81,7 @@ pub const SUPPORTED: &[&str] = &[
     tuya::DOMAIN,
     cast::DOMAIN,
     esphome::DOMAIN,
+    octopus::DOMAIN,
     shelly::DOMAIN,
 ];
 
@@ -118,6 +120,7 @@ pub const USER_AGENT: &str = concat!(
 pub struct Endpoints {
     /// The SwitchBot API's base URL ([`switchbot_cloud::api::HOST`]).
     pub switchbot: String,
+    pub octopus: String,
     /// Where Hue bridges announce themselves
     /// ([`hue::config_flow::DISCOVERY`]).
     pub hue_discovery: String,
@@ -166,6 +169,7 @@ impl std::fmt::Debug for Endpoints {
 impl Default for Endpoints {
     fn default() -> Self {
         Self {
+            octopus: "https://api.oegb-kraken.energy/v1".into(),
             switchbot: switchbot_cloud::api::HOST.to_owned(),
             hue_discovery: hue::config_flow::DISCOVERY.to_owned(),
             hue_discovery_timeout: std::time::Duration::from_secs(5),
@@ -638,6 +642,17 @@ pub fn start(
             spawn_esphome(&components, entry, store.cloned(), endpoints, status)
         }));
         running.extend(esphome::COMPONENTS);
+    }
+    for entry in enabled(octopus::DOMAIN).cloned().collect::<Vec<_>>() {
+        let entry_id = field(&entry, "entry_id").unwrap_or_default();
+        let status = match store {
+            Some(store) => config_entries::Status::new(store.clone(), &entry_id),
+            None => config_entries::Status::none(),
+        };
+        tasks.push(Running::start(&entry_id, status, |status| {
+            octopus::spawn(&components, entry, endpoints, status)
+        }));
+        running.extend(octopus::COMPONENTS);
     }
     for entry in enabled(shelly::DOMAIN).cloned().collect::<Vec<_>>() {
         let entry_id = field(&entry, "entry_id").unwrap_or_default();

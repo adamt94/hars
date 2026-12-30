@@ -1689,3 +1689,18 @@ HTTP transport. The REST API confirmed the new state before measurement.
 
 The separate Python child used 34,824 KiB RSS including the mock transport
 and excluding live TLS traffic.
+
+### Octopus Energy UK, 2026-12-30
+
+The default aarch64 Linux musl release grew from 13,593,920 bytes on
+`c7f03b46` to 13,641,216 bytes (+47,296). Both builds used Zig 0.14.1
+for C and rust-lld. For the run only, the fixed API URL in a copy of
+the binary was replaced with an equal-length loopback URL. A synthetic
+account with one import meter served 144 readings, rates and Home Mini
+telemetry in a network-isolated container. The mock received a second
+telemetry request during the quiet window. The figures exclude the
+mock server and external TLS. `PERF_GATE=1 scripts/perf.sh` passed.
+
+| binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
+|---|---|---|---|---|---|---|---|
+| 13.01 MiB | 11 ms | 8.2 MiB | 8.2 MiB | 0.000 % | 0.07 | 12 | 15s warm-up, 60s quiet |

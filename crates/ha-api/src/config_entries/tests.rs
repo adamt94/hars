@@ -43,6 +43,7 @@ fn expected_handlers() -> &'static [&'static str] {
             "matter",
             #[cfg(feature = "mqtt")]
             "mqtt",
+            "octopus_energy_uk",
             "shelly",
             "switchbot_cloud",
             "tplink",
@@ -62,6 +63,7 @@ fn expected_handlers() -> &'static [&'static str] {
             "matter",
             #[cfg(feature = "mqtt")]
             "mqtt",
+            "octopus_energy_uk",
             "shelly",
             "switchbot_cloud",
             "tuya",
@@ -793,7 +795,7 @@ async fn replay_slowly(scenario: &Value, pause: std::time::Duration) {
             let (status, _, _, body) = request("GET", &path, Some("admin"), None).await;
             assert_eq!(status, step["status"], "{at}");
             if status == 200 {
-                // `hars` lists its own flows, which HA has too.
+                // Octopus UK is native to hars and absent from the HA Core vector.
                 let listed: Vec<String> = serde_json::from_str(&body).unwrap();
                 let want: &[&str] = match query {
                     "?type=helper" => &[],
@@ -801,7 +803,7 @@ async fn replay_slowly(scenario: &Value, pause: std::time::Duration) {
                 };
                 assert_eq!(listed, want, "{at}");
                 let known = step["known"].as_array().unwrap();
-                assert!(listed.iter().all(|d| known.contains(&json!(d))), "{at}");
+                assert!(listed.iter().all(|d| d == ha_integrations::octopus::DOMAIN || known.contains(&json!(d))), "{at}");
             }
             continue;
         }
@@ -1600,15 +1602,20 @@ async fn the_dialog_lists_what_can_be_added() {
         .map(|&domain| {
             (
                 domain.to_owned(),
-                ha["known"][domain]["description"].clone(),
+                if domain == "octopus_energy_uk" {
+                    json!({"name":"Octopus Energy UK", "integration_type":"hub",
+                           "config_flow":true, "iot_class":"cloud_polling"})
+                } else {
+                    ha["known"][domain]["description"].clone()
+                },
             )
         })
         .collect();
     assert_eq!(result["core"]["integration"], Value::Object(expected));
     assert_eq!(result["core"]["helper"], json!({}));
     let translated: &[&str] = match cfg!(feature = "homekit") {
-        true => &["homekit_controller"],
-        false => &[],
+        true => &["homekit_controller", "octopus_energy_uk"],
+        false => &["octopus_energy_uk"],
     };
     assert_eq!(result["core"]["translated_name"], json!(translated));
     // The generated table is HA's, for every integration it describes.
@@ -1626,6 +1633,7 @@ async fn the_dialog_lists_what_can_be_added() {
                         "category": "title", "config_flow": true});
     let reply = admin.call(&titles).await;
     let mut names = json!({"component.cast.title":"Google Cast","component.esphome.title":"ESPHome","component.hue.title":"Philips Hue","component.lifx.title":"LIFX","component.matter.title":"Matter","component.mqtt.title":"MQTT","component.shelly.title":"Shelly","component.switchbot_cloud.title":"SwitchBot Cloud"});
+    names["component.octopus_energy_uk.title"] = json!("Octopus Energy UK");
     names["component.zwave_js.title"] = ha["known"]["zwave_js"]["description"]["name"].clone();
     names["component.tuya.title"] = ha["known"]["tuya"]["description"]["name"].clone();
     if !expected_handlers().contains(&"mqtt") {

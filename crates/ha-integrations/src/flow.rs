@@ -98,6 +98,7 @@ pub const HANDLERS: &[&Handler] = &[
     &crate::matter::config_flow::HANDLER,
     #[cfg(feature = "mqtt")]
     &crate::mqtt::config_flow::HANDLER,
+    &crate::octopus::config_flow::HANDLER,
     &crate::shelly::config_flow::HANDLER,
     &switchbot_cloud::config_flow::HANDLER,
     #[cfg(feature = "tplink")]
@@ -2180,6 +2181,16 @@ impl Manager {
                     )
                 }),
                 crate::esphome::COMPONENTS
+                    .iter()
+                    .copied()
+                    .map(Cow::Borrowed)
+                    .collect(),
+            ),
+            Some(crate::octopus::DOMAIN) => (
+                Running::start_told(entry_id, status, attempted, |status| {
+                    crate::octopus::spawn(&self.components, entry.clone(), &self.endpoints, status)
+                }),
+                crate::octopus::COMPONENTS
                     .iter()
                     .copied()
                     .map(Cow::Borrowed)
