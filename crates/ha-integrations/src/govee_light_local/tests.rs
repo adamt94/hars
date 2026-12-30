@@ -125,7 +125,7 @@ async fn excluded_interface_cannot_create_or_move_a_light() {
     let moved = Ipv4Addr::new(127, 0, 0, 4);
     let peer = UdpSocket::bind((src, 0)).await.unwrap();
     let other = UdpSocket::bind((moved, 0)).await.unwrap();
-    let mut lan = Lan::bind(vec![enabled], 0).await.unwrap();
+    let mut lan = Lan::bind(vec![enabled], 0, false).await.unwrap();
     lan.command_port = peer.local_addr().unwrap().port();
     let port = lan.sockets[0].local_addr().unwrap().port();
     let packet = json!({"msg":{"cmd":"scan","data":{"device":ID,"sku":"H6004"}}}).to_string();
@@ -186,8 +186,14 @@ async fn expired_fingerprints_free_capacity_and_keep_registry_identity() {
             },
         );
     }
-    tokio::time::advance(TIMEOUT).await;
+    let entity_id =
+        EntityId::parse(&c.registry().unwrap().snapshot().entities[0].entity_id).unwrap();
     let new_id = "02:00:00:00:00:00:00:02";
+    // Another fingerprint on the same route cannot force early eviction.
+    e.handle(&lan, &mut devices, (0, ip), &scan(new_id)).await;
+    assert!(!devices.contains_key(new_id));
+    assert!(c.hass().states().get(&entity_id).is_some());
+    tokio::time::advance(TIMEOUT).await;
     e.handle(
         &lan,
         &mut devices,
@@ -197,6 +203,7 @@ async fn expired_fingerprints_free_capacity_and_keep_registry_identity() {
     .await;
     assert_eq!(devices.len(), 1);
     assert!(devices.contains_key(new_id));
+    assert!(c.hass().states().get(&entity_id).is_none());
     e.handle(&lan, &mut devices, (0, ip), &scan(ID)).await;
     let rows = c.registry().unwrap().snapshot();
     assert_eq!(rows.entities.len(), 2);
@@ -205,4 +212,32 @@ async fn expired_fingerprints_free_capacity_and_keep_registry_identity() {
             .iter()
             .any(|r| r.id == original && r.unique_id == Some(json!(ID)))
     );
+}
+
+#[test]
+fn fallback_enables_whole_adapters_including_ipv6_qualified_ones() {
+    let link = Ipv4Addr::new(169, 254, 1, 2);
+    let normal = Ipv4Addr::new(192, 0, 2, 1);
+    let addresses = [
+        ("a", IpAddr::V4(link)),
+        ("a", "2001:db8::1".parse().unwrap()),
+        ("b", IpAddr::V4(normal)),
+    ];
+    assert_eq!(enabled_ips(&addresses, &[], None), [link, normal]);
+    assert_eq!(enabled_ips(&addresses, &[], Some(normal.into())), [normal]);
+    assert_eq!(
+        enabled_ips(&addresses, &["a".into()], Some(normal.into())),
+        [link]
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn confirmation_tolerates_an_occupied_address_but_setup_retries() {
+    let occupied = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+    let port = occupied.local_addr().unwrap().port();
+    let ips = vec![Ipv4Addr::new(127, 0, 0, 2), Ipv4Addr::LOCALHOST];
+    assert!(Lan::bind(ips.clone(), port, false).await.is_err());
+    let lan = Lan::bind(ips, port, true).await.unwrap();
+    assert_eq!(lan.sockets.len(), 1);
 }

@@ -97,41 +97,70 @@ fn sources(dir: Option<PathBuf>) -> io::Result<Vec<Ipv4Addr>> {
             s.connect((Ipv4Addr::new(224, 0, 0, 251), 1)).ok()?;
             Some(s.local_addr().ok()?.ip())
         });
-    let external = |ip: Ipv4Addr| {
-        !ip.is_loopback() && !ip.is_link_local() && !ip.is_unspecified() && !ip.is_multicast()
+    let addresses: Vec<_> = adapters.iter().map(|a| (a.name.as_str(), a.ip())).collect();
+    Ok(enabled_ips(&addresses, &configured, route))
+}
+
+fn enabled_ips(
+    addresses: &[(&str, IpAddr)],
+    configured: &[String],
+    route: Option<IpAddr>,
+) -> Vec<Ipv4Addr> {
+    let external = |ip: IpAddr| {
+        !ip.is_loopback()
+            && !ip.is_unspecified()
+            && !ip.is_multicast()
+            && match ip {
+                IpAddr::V4(v) => !v.is_link_local(),
+                IpAddr::V6(v) => !v.is_unicast_link_local(),
+            }
     };
-    let explicit = adapters.iter().any(|a| configured.contains(&a.name));
-    let default = adapters
+    let selected = |name: &str| configured.iter().any(|s| s == name);
+    let explicit = addresses.iter().any(|&(name, _)| selected(name));
+    let default = addresses
         .iter()
-        .find(|a| Some(a.ip()) == route && matches!(a.ip(), IpAddr::V4(ip) if external(ip)));
+        .find(|&&(_, ip)| Some(ip) == route && external(ip));
     let mut ips = Vec::new();
-    for a in &adapters {
-        let IpAddr::V4(ip) = a.ip() else { continue };
+    for &(name, addr) in addresses {
+        let IpAddr::V4(ip) = addr else { continue };
+        // HA enables an adapter as a unit, even when only IPv6 qualified it.
         let enabled = if explicit {
-            configured.contains(&a.name)
-        } else if let Some(d) = default {
-            a.name == d.name
+            selected(name)
+        } else if let Some((default_name, _)) = default {
+            name == *default_name
         } else {
-            external(ip)
+            addresses
+                .iter()
+                .any(|&(other, ip)| name == other && external(ip))
         };
         if enabled && !ip.is_unspecified() && !ips.contains(&ip) {
             ips.push(ip);
         }
     }
-    Ok(ips)
+    ips
 }
 struct Lan {
     sockets: Vec<UdpSocket>,
     command_port: u16,
 }
 impl Lan {
-    async fn bind(ips: Vec<Ipv4Addr>, port: u16) -> io::Result<Self> {
+    async fn bind_one(ip: Ipv4Addr, port: u16) -> io::Result<UdpSocket> {
+        let socket = UdpSocket::bind((ip, port)).await?;
+        socket.set_multicast_ttl_v4(2)?;
+        socket2::SockRef::from(&socket).set_multicast_if_v4(&ip)?;
+        socket.join_multicast_v4(GROUP, ip)?;
+        Ok(socket)
+    }
+    async fn bind(ips: Vec<Ipv4Addr>, port: u16, confirm: bool) -> io::Result<Self> {
         let mut sockets = Vec::new();
         for ip in ips {
-            let socket = UdpSocket::bind((ip, port)).await?;
-            socket.set_multicast_ttl_v4(2)?;
-            socket2::SockRef::from(&socket).set_multicast_if_v4(&ip)?;
-            socket.join_multicast_v4(GROUP, ip)?;
+            // HA's confirmation probes run independently. Entry setup
+            // instead retries if a configured listener cannot start.
+            let socket = match Self::bind_one(ip, port).await {
+                Ok(socket) => socket,
+                Err(_) if confirm => continue,
+                Err(err) => return Err(err),
+            };
             sockets.push(socket);
         }
         if sockets.is_empty() {
@@ -215,7 +244,7 @@ async fn discover(
         .ok()
         .and_then(Result::ok)
         .ok_or("cannot_connect")?;
-    let lan = Lan::bind(ips, 4002).await.map_err(|e| {
+    let lan = Lan::bind(ips, 4002, confirm).await.map_err(|e| {
         if e.kind() == io::ErrorKind::AddrInUse {
             "port_in_use"
         } else {
@@ -269,18 +298,12 @@ impl Entry {
     async fn found(&self, lan: &Lan, devices: &mut Devices, ad: Advertisement) {
         let Advertisement { id, route, sku } = ad;
 
-        for (other, d) in devices.iter_mut() {
-            if other != &id && d.route == Some(route) {
-                d.route = None;
-                self.unavailable(other, d);
-            }
-        }
         // Bound live state, not the number of lights seen since startup.
         // Registry records survive eviction and recover their original IDs.
         if devices.len() >= 512 && !devices.contains_key(&id) {
             devices.retain(|key, d| {
-                if d.route.is_none() || d.seen.elapsed() >= TIMEOUT {
-                    self.unavailable(key, d);
+                if d.seen.elapsed() >= TIMEOUT {
+                    self.store.detach_single_entity_device(&self.id, key);
                     false
                 } else {
                     true
@@ -288,6 +311,12 @@ impl Entry {
             });
             if devices.len() >= 512 {
                 return;
+            }
+        }
+        for (other, d) in devices.iter_mut() {
+            if other != &id && d.route == Some(route) {
+                d.route = None;
+                self.unavailable(other, d);
             }
         }
         let d = if let Some(d) = devices.get_mut(&id) {
@@ -351,7 +380,7 @@ impl Entry {
     async fn listen(
         &self,
         lan: Lan,
-        mut devices: Devices,
+        devices: &mut Devices,
         mut rx: mpsc::Receiver<Call>,
         poll: bool,
     ) {
@@ -363,12 +392,12 @@ impl Entry {
                 result = lan.recv(&mut buf) => {
                     let Ok((n, index, ip)) = result else { return };
                     if let Ok(packet) = serde_json::from_slice::<Value>(&buf[..n]) {
-                        self.handle(&lan, &mut devices, (index, ip), &packet["msg"]).await;
+                        self.handle(&lan, devices, (index, ip), &packet["msg"]).await;
                     }
                 }
                 Some((call, done)) = rx.recv() => {
                     if !done.is_closed() {
-                        let ok = self.control(&lan, &mut devices, call).await.is_some();
+                        let ok = self.control(&lan, devices, call).await.is_some();
                         let _ = done.send(ok);
                     }
                 }
@@ -377,7 +406,7 @@ impl Entry {
                     scan = Instant::now() + Duration::from_secs(60);
                 }
                 _ = sleep_until(update) => {
-                    for (id, d) in &mut devices {
+                    for (id, d) in devices.iter_mut() {
                         if d.seen.elapsed() >= TIMEOUT {
                             self.unavailable(id, d);
                         }
@@ -434,19 +463,22 @@ pub fn spawn(
     tokio::spawn(async move {
         let poll = entry.get("pref_disable_polling") != Some(&Value::Bool(true));
         let mut delay = 5;
+        let mut devices = Devices::new();
         loop {
             let error = match discover(false, dir.clone()).await {
                 Ok((lan, ad)) => {
-                    let mut devices = Devices::new();
                     e.found(&lan, &mut devices, ad).await;
                     let (tx, rx) = mpsc::channel(16);
                     *active.lock() = Some(tx);
                     status.set(EntryState::Loaded, None);
                     drop(ready.take());
                     delay = 5;
-                    e.listen(lan, devices, rx, poll).await;
+                    e.listen(lan, &mut devices, rx, poll).await;
                     active.lock().take();
-                    e.store.mark_all_unavailable();
+                    for (id, d) in &mut devices {
+                        d.route = None;
+                        e.unavailable(id, d);
+                    }
                     "cannot_connect"
                 }
                 Err(code) => code,
