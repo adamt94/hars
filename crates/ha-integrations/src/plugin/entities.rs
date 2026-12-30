@@ -80,7 +80,7 @@ struct PluginEvent {
     last: crate::event::LastEvent,
 }
 
-/// Native discovery hints. These are never accepted from plugin wire messages.
+/// Discovery hints populated by native integrations or validated sensor metadata.
 #[derive(Default)]
 pub(crate) struct DiscoveryDefaults {
     pub disabled: bool,
@@ -286,6 +286,16 @@ impl PluginEntityStore {
             defaults.disabled = params.disabled_by_default;
             let mut caps = Map::new();
             if let Some(class) = &params.state_class {
+                if !matches!(
+                    class.as_str(),
+                    "measurement" | "measurement_angle" | "total" | "total_increasing"
+                ) || params.device_class.as_deref() == Some("enum")
+                    || params.options.is_some()
+                {
+                    return Err(format!(
+                        "invalid sensor state_class {class:?} for this registration"
+                    ));
+                }
                 caps.insert("state_class".into(), json!(class));
             }
             if params.device_class.as_deref() == Some("enum")

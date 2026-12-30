@@ -163,6 +163,11 @@ class HomeConnectTests(unittest.IsolatedAsyncioTestCase):
         self.account.devices["demo"] = NS(connected=True)
         self.account.status["demo"] = {}
         await self.account.snapshot(client, "demo")
+        self.account.connection("demo", True)
         self.assertEqual(self.messages[-2]["params"]["unit_of_measurement"], "°C")
         await self.account.snapshot(client, "demo")
         client.get_status_value.assert_awaited_once()
+
+        self.account.update("demo", [NS(key=key, value=194, unit="°F")])
+        self.assertEqual(self.messages[-2]["params"]["unit_of_measurement"], "°F")
+        self.assertEqual(self.messages[-1]["params"]["state"], "194")

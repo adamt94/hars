@@ -124,7 +124,15 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
             finally:
                 worker.cancel()
                 await asyncio.gather(worker, return_exceptions=True)
-        self.assertEqual(account.states["demo-BSH.Common.Option.ProgramProgress"], "37")
+        self.assertEqual(
+            [
+                m["params"]["state"]
+                for m in messages
+                if m.get("method") == "state.set"
+                and m["params"]["unique_id"] == "demo-BSH.Common.Option.ProgramProgress"
+            ],
+            ["37"],
+        )
         ack = messages.index({"id": 42, "result": {}})
         self.assertEqual(messages[ack - 1]["params"]["state"], "loaded")
         self.assertTrue(any(m["method"] == "state.set" for m in messages[:ack]))
@@ -134,6 +142,44 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
         )
         for req in requests[2:]:
             self.assertEqual(req.headers["authorization"], "Bearer new")
+
+    async def test_reconnect_after_program_ends_offline(self):
+        from types import SimpleNamespace as NS
+        from unittest.mock import AsyncMock
+
+        from aiohomeconnect.model.error import HomeConnectRequestError
+        from home_connect_plugin import OPERATION, PROGRESS
+
+        messages = []
+        account = Account("entry", lambda **m: messages.append(m))
+        account.status["demo"] = {OPERATION: "run", PROGRESS: "37"}
+        appliance = NS(
+            ha_id="demo",
+            brand="Demo",
+            vib="Model",
+            name="Washer",
+            type="Washer",
+            connected=True,
+        )
+        client = NS(
+            get_status=AsyncMock(
+                return_value=NS(
+                    status=[
+                        NS(
+                            key=OPERATION,
+                            value="BSH.Common.EnumType.OperationState.Ready",
+                        )
+                    ]
+                )
+            ),
+            get_all_programs=AsyncMock(side_effect=HomeConnectRequestError("standby")),
+        )
+        await account.discover(client, appliance)
+        self.assertEqual(account.states["demo-" + OPERATION], "ready")
+        self.assertEqual(account.states["demo-" + PROGRESS], "unavailable")
+        states = [m["params"]["state"] for m in messages if m["method"] == "state.set"]
+        self.assertNotIn("run", states)
+        self.assertNotIn("37", states)
 
     async def test_offline_status_does_not_block_other_appliances(self):
         from types import SimpleNamespace as NS

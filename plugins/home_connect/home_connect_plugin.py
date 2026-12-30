@@ -135,45 +135,54 @@ class Account:
             else:
                 self.set_state(f"{ha_id}-{key}", "unavailable")
 
-    def update(self, aid, items, *, status=True):
+    def update(self, aid, items, *, status=True, publish=True):
         readings = self.status[aid]
         for item in items:
             key = item.key
             if status and key in CATALOG and key != CONNECTED:
                 readings[key] = item.value
-                self.publish(aid, key, item.value)
+                if publish:
+                    self.publish(aid, key, item.value)
             elif key in SENSORS and (SENSORS[key]["group"] == "status") == status:
                 if not status and key not in readings:
                     continue
+                if SENSORS[key]["fetch_unit"]:
+                    unit = item.unit
+                    if unit and self.units.get(aid) != unit:
+                        self.units[aid] = unit
+                        self.states.pop(f"{aid}-{key}", None)
                 readings[key] = sensor_state(key, item.value)
-                self.publish_sensor(aid, key, readings[key])
+                if publish:
+                    self.publish_sensor(aid, key, readings[key])
                 if key == OPERATION:
                     for option in PROGRAM_KEYS:
                         if option in readings:
                             if readings[key] not in RUNNING:
                                 readings[option] = "unknown"
-                            self.publish_sensor(aid, option, readings[option])
+                            if publish:
+                                self.publish_sensor(aid, option, readings[option])
 
     async def snapshot(self, client, aid):
         status = await optional_read(client.get_status(aid))
         items = status.status if status else []
         for item in items:
-            if item.key in SENSORS and SENSORS[item.key]["fetch_unit"]:
-                unit = item.unit
-                if not unit and aid not in self.units:
-                    detail = await optional_read(
-                        client.get_status_value(aid, status_key=item.key)
-                    )
-                    unit = detail.unit if detail else None
-                if unit and self.units.get(aid) != unit:
-                    self.units[aid] = unit
-                    self.states.pop(f"{aid}-{item.key}", None)
-        self.update(aid, items)
+            if (
+                item.key in SENSORS
+                and SENSORS[item.key]["fetch_unit"]
+                and not item.unit
+                and aid not in self.units
+            ):
+                detail = await optional_read(
+                    client.get_status_value(aid, status_key=item.key)
+                )
+                if detail:
+                    item.unit = detail.unit
+        self.update(aid, items, publish=False)
         if PROGRESS in self.status[aid]:
-            programs = await client.get_all_programs(aid)
-            program = programs.active or programs.selected
+            programs = await optional_read(client.get_all_programs(aid))
+            program = programs and (programs.active or programs.selected)
             if program and program.options:
-                self.update(aid, program.options, status=False)
+                self.update(aid, program.options, status=False, publish=False)
 
     async def discover(self, client, appliance):
         aid = appliance.ha_id
@@ -193,11 +202,11 @@ class Account:
         for key, spec in SENSORS.items():
             if spec["types"] and appliance.type in spec["types"]:
                 previous.setdefault(key, spec["default"] or "unknown")
-        # HA restores cached readings on reconnect, then merges the
-        # snapshot. A failed or partial read leaves omitted keys intact.
-        self.connection(aid, appliance.connected)
+        # Merge partial snapshots into cached readings before notifying
+        # automations, so there is no intermediate stale program state.
         if appliance.connected:
             await self.snapshot(client, aid)
+        self.connection(aid, appliance.connected)
 
     async def event(self, client, event):
         aid = event.ha_id

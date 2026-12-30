@@ -4434,6 +4434,23 @@ async fn home_connect_keeps_device_name_on_disconnect() {
             &|_| false,
         )
         .unwrap();
+    for (class, device_class) in [("bogus", "temperature"), ("measurement", "enum")] {
+        let invalid = protocol::EntityUpsertParams {
+            entry_id: "one".into(),
+            domain: "sensor".into(),
+            unique_id: "invalid".into(),
+            state_class: Some(class.into()),
+            device_class: Some(device_class.into()),
+            ..Default::default()
+        };
+        assert!(
+            store
+                .upsert_entity(invalid)
+                .unwrap_err()
+                .contains("state_class")
+        );
+    }
+    assert!(registry.snapshot().entities.is_empty());
     let alert = store
         .upsert_entity(
             serde_json::from_value(json!({
