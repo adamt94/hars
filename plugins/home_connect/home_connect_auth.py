@@ -10,6 +10,7 @@ from pathlib import Path
 
 from aiohomeconnect.client import AbstractAuth
 from aiohomeconnect.const import API_ENDPOINT, OAUTH2_TOKEN
+from aiohomeconnect.model.error import UnauthorizedError
 
 
 def save_token(path, token):
@@ -26,6 +27,7 @@ def save_token(path, token):
 class OAuth(AbstractAuth):
     def __init__(self, http, directory, entry, data):
         super().__init__(http, API_ENDPOINT)
+        self.rotation_lock = asyncio.Lock()
         self.directory = directory
         self.implementation = data.get("auth_implementation", "home_connect")
         self.token = dict(data.get("token") or {})
@@ -44,7 +46,21 @@ class OAuth(AbstractAuth):
         if self.path.exists():
             self.token = json.loads(self.path.read_text())
 
+    async def request(self, method, url, **kwargs):
+        try:
+            return await super().request(method, url, **kwargs)
+        except UnauthorizedError:
+            # Expire the token for the next request. Only the monitor can
+            # retry a read. A button press must never be replayed.
+            self.token["expires_at"] = 0
+            raise
+
     async def async_get_access_token(self):
+        # The event stream and button calls share a rotating refresh token.
+        async with self.rotation_lock:
+            return await self._access_token()
+
+    async def _access_token(self):
         if self.token.get("expires_at", 0) <= time.time() + 20:
             rotation = asyncio.create_task(self.refresh())
             # Neither setup timeout nor unload may interrupt persistence.

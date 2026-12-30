@@ -1,5 +1,6 @@
 """Offline Home Connect HA parity and push event tests."""
 
+import asyncio
 import json
 import sys
 import unittest
@@ -50,6 +51,7 @@ class HomeConnectTests(unittest.IsolatedAsyncioTestCase):
             get_specific_appliance=AsyncMock(
                 side_effect=lambda _: NS(**vars(appliance))
             ),
+            get_available_commands=AsyncMock(return_value=NS(commands=[])),
             get_status=AsyncMock(return_value=NS(status=[NS(key=key, value=False)])),
         )
 
@@ -123,6 +125,7 @@ class HomeConnectTests(unittest.IsolatedAsyncioTestCase):
             connected=True,
         )
         client = NS(
+            get_available_commands=AsyncMock(return_value=NS(commands=[])),
             get_status=AsyncMock(return_value=NS(status=[])),
             get_all_programs=AsyncMock(return_value=NS(active=None, selected=None)),
         )
@@ -155,6 +158,7 @@ class HomeConnectTests(unittest.IsolatedAsyncioTestCase):
     async def test_temperature_unit_fallback(self):
         key = "Cooking.Oven.Status.CurrentCavityTemperature"
         client = NS(
+            get_available_commands=AsyncMock(return_value=NS(commands=[])),
             get_status=AsyncMock(
                 return_value=NS(status=[NS(key=key, value=90, unit=None)])
             ),
@@ -171,3 +175,97 @@ class HomeConnectTests(unittest.IsolatedAsyncioTestCase):
         self.account.update("demo", [NS(key=key, value=194, unit="°F")])
         self.assertEqual(self.messages[-2]["params"]["unit_of_measurement"], "°F")
         self.assertEqual(self.messages[-1]["params"]["state"], "194")
+
+    async def test_home_assistant_button_discovery(self):
+        vectors = json.loads(
+            (ROOT / "scripts/vectors/home_connect_buttons.json").read_text()
+        )
+        client = AsyncMock()
+        client.get_status.return_value = NS(status=[])
+        client.get_all_programs.return_value = NS(active=None, selected=None)
+        client.get_available_commands.return_value = NS(
+            commands=[
+                NS(key=kwargs["command_key"])
+                for _, _, _, kwargs in vectors
+                if kwargs and not kwargs["command_key"].endswith("ResumeProgram")
+            ]
+            + [NS(key="BSH.Common.Command.AcknowledgeEvent")]
+        )
+        self.account.client = client
+        appliance = NS(
+            ha_id="demo",
+            brand="Demo",
+            vib="Model",
+            type="Washer",
+            name="Washer",
+            connected=True,
+        )
+        await self.account.discover(client, appliance)
+        resume = "demo-BSH.Common.Command.ResumeProgram"
+        self.assertNotIn(resume, self.account.states)
+        await self.account.event(
+            client,
+            NS(
+                ha_id="demo",
+                type="STATUS",
+                data=NS(
+                    items=[
+                        NS(
+                            key=OPERATION,
+                            value="BSH.Common.EnumType.OperationState.Pause",
+                        )
+                    ]
+                ),
+            ),
+        )
+        self.assertEqual(
+            {
+                m["params"]["unique_id"]
+                for m in self.messages
+                if m["params"].get("domain") == "button"
+            },
+            {row[0] for row in vectors},
+        )
+        params = {"domain": "button", "service": "press"}
+        client.get_available_commands.return_value = NS(commands=[])
+        await self.account.discover(client, appliance)
+        self.assertEqual(
+            self.account.states["demo-BSH.Common.Command.OpenDoor"], "unavailable"
+        )
+        self.assertEqual(self.account.buttons["demo"], {"StopProgram"})
+        client.reset_mock()
+        await self.account.event(client, NS(ha_id="demo", type="DISCONNECTED"))
+        self.assertEqual(self.account.states[resume], "unavailable")
+        self.account.dispatch(6, dict(params, unique_id=resume))
+        await asyncio.gather(*self.account.calls, return_exceptions=True)
+        self.assertIn("error", self.messages[-1])
+        client.put_command.assert_not_awaited()
+        await self.account.event(client, NS(ha_id="demo", type="DEPAIRED"))
+        self.assertNotIn("demo", self.account.buttons)
+
+    async def test_disconnect_cancels_inflight_and_queued_presses(self):
+        started = asyncio.Event()
+
+        async def wait_for_response(_aid):
+            started.set()
+            await asyncio.Event().wait()
+
+        account = self.account
+        account.client = NS(stop_program=AsyncMock(side_effect=wait_for_response))
+        account.devices["washer-1"] = NS(connected=True)
+        account.status["washer-1"] = {}
+        account.buttons["washer-1"] = {"StopProgram"}
+        account.connection("washer-1", True)
+        params = {
+            "domain": "button",
+            "service": "press",
+            "unique_id": "washer-1-StopProgram",
+        }
+        account.dispatch(1, params)
+        await asyncio.wait_for(started.wait(), timeout=2)
+        account.dispatch(2, params)
+        account.connection("washer-1", False)
+        await asyncio.gather(*account.calls, return_exceptions=True)
+        account.client.stop_program.assert_awaited_once_with("washer-1")
+        self.assertEqual({m["id"] for m in self.messages if "error" in m}, {1, 2})
+        self.assertFalse(account.calls)

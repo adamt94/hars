@@ -1,4 +1,4 @@
-"""Home Connect push monitoring, based on HA 2026.6.1 home_connect (Apache-2.0)."""
+"""Home Connect monitoring and controls, based on HA 2026.6.1 home_connect (Apache-2.0)."""
 
 import asyncio
 import json
@@ -8,6 +8,9 @@ from pathlib import Path
 
 CATALOG = json.loads(Path(__file__).with_name("binary_sensors.json").read_text())
 SENSORS = json.loads(Path(__file__).with_name("sensors.json").read_text())
+BUTTONS = json.loads(Path(__file__).with_name("buttons.json").read_text())
+STOP = "StopProgram"
+RESUME = "BSH.Common.Command.ResumeProgram"
 OPERATION = "BSH.Common.Status.OperationState"
 PROGRESS = "BSH.Common.Option.ProgramProgress"
 PROGRAM_KEYS = tuple(k for k, spec in SENSORS.items() if spec["group"] == "program")
@@ -54,7 +57,7 @@ def send(**message):
 
 
 class Account:
-    """One stream per entry. Only the stream task makes API requests."""
+    """One stream and one serialized command channel per entry."""
 
     def __init__(self, entry, emit):
         self.entry = entry
@@ -65,6 +68,10 @@ class Account:
         self.deadline = None
         self.status = {}
         self.units = {}
+        self.buttons = {}
+        self.client = None
+        self.command_lock = asyncio.Lock()
+        self.calls = {}
 
     def notify(self, method, **params):
         self.emit(method=method, params={"entry_id": self.entry, **params})
@@ -126,9 +133,81 @@ class Account:
             state = "unavailable"
         self.set_state(uid, state)
 
+    def publish_buttons(self, aid, connected):
+        for key in self.buttons.get(aid, ()):
+            uid = f"{aid}-{key}"
+            if uid not in self.states:
+                self.notify(
+                    "entity.upsert",
+                    domain="button",
+                    unique_id=uid,
+                    device_identifier=aid,
+                    name=BUTTONS["names"][key],
+                )
+            self.set_state(uid, "unknown" if connected else "unavailable")
+
+    def cancel_calls(self, aid=None):
+        for task, target in self.calls.items():
+            if aid is None or target == aid:
+                task.cancel()
+
+    async def press(self, aid, key):
+        async with self.command_lock:
+            if (
+                self.client is None
+                or key not in self.buttons.get(aid, ())
+                or not self.devices[aid].connected
+                or self.states.get(f"{aid}-{key}") != "unknown"
+            ):
+                raise ValueError("Unavailable button")
+            if key == STOP:
+                await self.client.stop_program(aid)
+            else:
+                from aiohomeconnect.model import CommandKey
+
+                await self.client.put_command(
+                    aid, command_key=CommandKey(key), value=True
+                )
+
+    def dispatch(self, request_id, params):
+        uid = params.get("unique_id")
+        if (
+            params.get("domain") != "button"
+            or params.get("service") != "press"
+            or not isinstance(uid, str)
+        ):
+            self.emit(
+                id=request_id, error={"code": -32602, "message": "Unsupported action"}
+            )
+            return
+        aid, _, key = uid.rpartition("-")
+
+        async def execute():
+            # Leave time for a cancelled token rotation to finish before
+            # the host's 30 second RPC deadline. Never replay a write.
+            async with asyncio.timeout(17):
+                await self.press(aid, key)
+
+        def reply(task):
+            self.calls.pop(task)
+            if task.cancelled() or task.exception() is not None:
+                self.emit(
+                    id=request_id,
+                    error={"code": -32001, "message": "Home Connect command failed"},
+                )
+            else:
+                self.emit(id=request_id, result={})
+
+        task = asyncio.create_task(execute())
+        self.calls[task] = aid
+        task.add_done_callback(reply)
+
     def connection(self, ha_id, connected):
         self.devices[ha_id].connected = connected
         self.publish(ha_id, CONNECTED, connected)
+        if not connected:
+            self.cancel_calls(ha_id)
+        self.publish_buttons(ha_id, connected)
         for key, value in self.status[ha_id].items():
             if connected or key in SENSORS:
                 self.publish(ha_id, key, value)
@@ -195,8 +274,10 @@ class Account:
         )
         old = self.devices.get(aid)
         previous = self.status.setdefault(aid, {})
+        previous_buttons = self.buttons.get(aid, set())
+        buttons = {STOP} if appliance.type in BUTTONS["program_types"] else set()
         if old and old.name != appliance.name:
-            for key in (CONNECTED, *previous):
+            for key in (CONNECTED, *previous, *previous_buttons):
                 self.states.pop(f"{aid}-{key}", None)
         self.devices[aid] = appliance
         for key, spec in SENSORS.items():
@@ -206,6 +287,17 @@ class Account:
         # automations, so there is no intermediate stale program state.
         if appliance.connected:
             await self.snapshot(client, aid)
+            commands = await optional_read(client.get_available_commands(aid))
+            if commands:
+                buttons.update(
+                    c.key
+                    for c in commands.commands
+                    if c.key in BUTTONS["names"] and c.key != STOP
+                )
+        # Do not keep a withdrawn door or program action callable.
+        for key in previous_buttons - buttons:
+            self.set_state(f"{aid}-{key}", "unavailable")
+        self.buttons[aid] = buttons
         self.connection(aid, appliance.connected)
 
     async def event(self, client, event):
@@ -217,6 +309,9 @@ class Account:
         elif aid not in self.devices:
             return
         elif event.type == "DEPAIRED":
+            self.cancel_calls(aid)
+            for key in self.buttons.pop(aid):
+                self.set_state(f"{aid}-{key}", "unavailable")
             self.set_state(f"{aid}-{CONNECTED}", "unavailable")
             for key in self.status.pop(aid):
                 self.set_state(f"{aid}-{key}", "unavailable")
@@ -229,6 +324,13 @@ class Account:
                 self.connection(aid, True)
             if event.type == "STATUS":
                 self.update(aid, event.data.items)
+                if any(
+                    item.key == OPERATION
+                    and item.value == "BSH.Common.EnumType.OperationState.Pause"
+                    for item in event.data.items
+                ):
+                    self.buttons[aid].add(RESUME)
+                    self.publish_buttons(aid, True)
             elif event.type in ("NOTIFY", "EVENT"):
                 self.update(aid, event.data.items, status=False)
 
@@ -252,6 +354,7 @@ class Account:
                 except HomeConnectError:
                     continue
         self.deadline = None
+        self.client = client
         self.notify("entry.status", state="loaded")
         delay = 10
         while True:
@@ -293,7 +396,9 @@ class Account:
             try:
                 await self.monitor(client)
             except UnauthorizedError:
-                # A revoked access token can predate its advertised expiry.
+                self.client = None
+                self.cancel_calls()
+                # Stream authorization bypasses OAuth.request.
                 auth.token["expires_at"] = 0
                 await self.monitor(client)
         except (PermissionError, UnauthorizedError):
@@ -302,6 +407,8 @@ class Account:
             state, reason = "setup_retry", "Home Connect unavailable"
         else:
             return
+        self.client = None
+        self.cancel_calls()
         for uid in self.states:
             self.set_state(uid, "unavailable")
         self.notify("entry.status", state=state, reason=reason)
@@ -314,12 +421,15 @@ async def serve(http):
     )
     entries = {}
 
-    async def stop(task):
-        task.cancel()
-        await asyncio.gather(task, return_exceptions=True)
+    async def stop(entry):
+        account, worker = entry
+        account.client = None
+        account.cancel_calls()
+        worker.cancel()
+        await asyncio.gather(worker, *account.calls, return_exceptions=True)
 
     async def close():
-        await asyncio.gather(*(stop(task) for task in entries.values()))
+        await asyncio.gather(*(stop(entry) for entry in entries.values()))
         entries.clear()
 
     try:
@@ -331,7 +441,7 @@ async def serve(http):
             if method == "initialize":
                 directory = Path(params["data_dir"])
                 directory.mkdir(mode=0o700, exist_ok=True)
-                result = {"protocol_version": 1, "plugin_version": "0.1.0"}
+                result = {"protocol_version": 1, "plugin_version": "0.2.0"}
             elif method in ("entry.setup", "entry.unload"):
                 key = params["entry_id"]
                 if previous := entries.pop(key, None):
@@ -339,10 +449,22 @@ async def serve(http):
                 if method == "entry.setup":
                     account = Account(key, send)
                     account.setup_id = msg.get("id")
-                    entries[key] = asyncio.create_task(
-                        account.run(http, directory, params["data"])
+                    entries[key] = (
+                        account,
+                        asyncio.create_task(
+                            account.run(http, directory, params["data"])
+                        ),
                     )
                     continue
+            elif method == "entity.call" and "id" in msg:
+                entry = entries.get(params.get("entry_id"))
+                if entry:
+                    entry[0].dispatch(msg["id"], params)
+                else:
+                    send(
+                        id=msg["id"], error={"code": -32001, "message": "Unknown entry"}
+                    )
+                continue
             elif method == "shutdown":
                 await close()
             elif method is None:

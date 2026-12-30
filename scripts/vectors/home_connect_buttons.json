@@ -1,0 +1,54 @@
+[
+  [
+    "demo-BSH.Common.Command.OpenDoor",
+    "put_command",
+    [
+      "demo"
+    ],
+    {
+      "command_key": "BSH.Common.Command.OpenDoor",
+      "value": true
+    }
+  ],
+  [
+    "demo-BSH.Common.Command.PartlyOpenDoor",
+    "put_command",
+    [
+      "demo"
+    ],
+    {
+      "command_key": "BSH.Common.Command.PartlyOpenDoor",
+      "value": true
+    }
+  ],
+  [
+    "demo-BSH.Common.Command.PauseProgram",
+    "put_command",
+    [
+      "demo"
+    ],
+    {
+      "command_key": "BSH.Common.Command.PauseProgram",
+      "value": true
+    }
+  ],
+  [
+    "demo-BSH.Common.Command.ResumeProgram",
+    "put_command",
+    [
+      "demo"
+    ],
+    {
+      "command_key": "BSH.Common.Command.ResumeProgram",
+      "value": true
+    }
+  ],
+  [
+    "demo-StopProgram",
+    "stop_program",
+    [
+      "demo"
+    ],
+    {}
+  ]
+]
