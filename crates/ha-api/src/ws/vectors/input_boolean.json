@@ -48,6 +48,10 @@
       }
     }
   },
+  "flag_ids": [
+    "flag",
+    null
+  ],
   "initial": [
     {
       "id": 1,
@@ -61,6 +65,14 @@
       "type": "event"
     }
   ],
+  "merged": {
+    "flag": {
+      "name": "Flag"
+    },
+    "gate": {
+      "initial": true
+    }
+  },
   "steps": [
     {
       "msg": {

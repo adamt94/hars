@@ -106,7 +106,19 @@ pub fn yaml(config: Option<&Yaml>) -> Result<Vec<Item>, String> {
         _ => return Err("expected a dictionary".into()),
     };
     if let Some(Yaml::Map(packages)) = config.get("homeassistant").and_then(|c| c.get("packages")) {
-        for (_, package) in packages {
+        for (name, package) in packages {
+            // HA validates the entire package before merging its domains.
+            let Yaml::Map(domains) = package else {
+                continue;
+            };
+            let name = ha_core::py::str_json(&name.to_json()).into_owned();
+            if ha_core::slugify(&name) != name
+                || domains
+                    .iter()
+                    .any(|(_, v)| !matches!(v, Yaml::Map(_) | Yaml::Seq(_) | Yaml::Null))
+            {
+                continue;
+            }
             if let Some(Yaml::Map(entries)) = package.get(DOMAIN) {
                 merge(rows.to_mut(), entries);
             }
@@ -167,7 +179,7 @@ impl Collection {
                 original_name: Some(item.name.clone()),
                 original_icon: Some(item.icon.clone()),
                 suggested_object_id: Some((!editable).then(|| item.id.clone())),
-                object_id_base: Some(item.name.clone()),
+                object_id_base: Some(if editable { item.name.clone() } else { None }),
                 ..Default::default()
             },
         );

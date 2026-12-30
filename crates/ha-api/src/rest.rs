@@ -389,6 +389,10 @@ mod tests {
             r#"
 homeassistant:
   packages:
+    Night Shift:
+      input_boolean:
+        rejected:
+          initial: true
     flags:
       input_boolean:
         gate:
@@ -400,6 +404,33 @@ input_boolean:
         )
         .unwrap();
         inputs.setup(&hass, &registry, Some(&yaml), &dir);
+        let reference: Value =
+            serde_json::from_str(include_str!("ws/vectors/input_boolean.json")).unwrap();
+        let merged: serde_json::Map<_, _> = ha_components::input_boolean::yaml(Some(&yaml))
+            .unwrap()
+            .into_iter()
+            .map(|item| {
+                let mut fields = json!(item);
+                fields.as_object_mut().unwrap().remove("id");
+                (item.id, fields)
+            })
+            .collect();
+        assert_eq!(Value::Object(merged), reference["merged"]);
+        let check_registry = || {
+            let row = registry
+                .entity_by_unique_id("input_boolean", "input_boolean", "flag")
+                .unwrap();
+            assert_eq!(
+                json!([row.suggested_object_id, row.object_id_base]),
+                reference["flag_ids"]
+            );
+            assert!(
+                registry
+                    .entity_by_unique_id("input_boolean", "input_boolean", "rejected")
+                    .is_none()
+            );
+        };
+        check_registry();
         inputs.register_reload(
             &hass,
             &registry,
@@ -409,6 +440,10 @@ input_boolean:
                     r#"
 homeassistant:
   packages:
+    Night Shift:
+      input_boolean:
+        rejected:
+          initial: true
     flags:
       input_boolean:
         gate:
@@ -464,6 +499,7 @@ homeassistant:
         )
         .await
         .unwrap();
+        check_registry();
         trigger().await.unwrap();
         assert_eq!(hass.states().get(&flag).unwrap().state, "off");
         registry.flush().await;

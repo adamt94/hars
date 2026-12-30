@@ -76,9 +76,23 @@ async def run(directory):
         step["states"] = {s.entity_id: [s.state, dict(s.attributes)]
                           for s in hass.states.async_all("input_boolean")}
         steps.append(step)
+    from homeassistant.config import merge_packages_config
+
+    packaged = {"input_boolean": {"flag": {"name": "Flag"}}}
+    await merge_packages_config(hass, packaged, {
+        "Night Shift": {"input_boolean": {"rejected": {"initial": True}}},
+        "flags": {"input_boolean": {"gate": {"initial": True}}},
+    })
+
+    from homeassistant.helpers import entity_registry
+
+    (Path(directory) / "configuration.yaml").write_text(json.dumps(packaged))
+    await hass.services.async_call("input_boolean", "reload", blocking=True)
+    row = entity_registry.async_get(hass).async_get("input_boolean.flag")
+    ids = [row.suggested_object_id, row.object_id_base]
     await hass.async_stop(force=True)
     store = json.loads((Path(directory) / ".storage/input_boolean").read_text())
-    result = {"config": config, "steps": steps, "initial": initial,
+    result = {"flag_ids": ids, "merged": packaged["input_boolean"], "config": config, "steps": steps, "initial": initial,
               "descriptions": descriptions, "store": store}
     OUT.write_text(json.dumps(result, indent=2, sort_keys=True, default=json.loads) + "\n")
 
