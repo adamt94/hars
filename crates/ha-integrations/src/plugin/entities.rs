@@ -788,21 +788,17 @@ impl PluginEntityStore {
                     EntityHandle::Light(light)
                 }
                 "button" => {
-                    let prev = match &prev_handle {
-                        Some(EntityHandle::Button(old)) => {
-                            let s = old.state.lock();
-                            ButtonInner {
-                                available: s.available,
-                                last_pressed: s.last_pressed.clone(),
-                            }
-                        }
-                        _ => ButtonInner {
+                    // A service may still hold the pre-refresh adapter. Both
+                    // handles must serialize presses with availability reports.
+                    let state = match &prev_handle {
+                        Some(EntityHandle::Button(old)) => old.state.clone(),
+                        _ => Arc::new(Mutex::new(ButtonInner {
                             available: true,
                             last_pressed: crate::button::restore(
                                 self.components.hass(),
                                 &entity_id,
                             ),
-                        },
+                        })),
                     };
                     let btn = Arc::new(PluginButton {
                         entity_id: entity_id.clone(),
@@ -810,7 +806,7 @@ impl PluginEntityStore {
                         unique_id: params.unique_id.clone(),
                         hass: self.components.hass().clone(),
                         friendly_name: friendly_name.clone(),
-                        state: Mutex::new(prev),
+                        state,
                         call_plugin: self.call_plugin.clone(),
                     });
                     self.components.buttons().add(btn.clone());
@@ -2148,7 +2144,7 @@ struct PluginButton {
     unique_id: String,
     hass: Hass,
     friendly_name: Option<String>,
-    state: Mutex<ButtonInner>,
+    state: Arc<Mutex<ButtonInner>>,
     call_plugin: CallPluginFn,
 }
 
@@ -3417,4 +3413,47 @@ impl Notify for PluginNotify {
             Ok(())
         })
     }
+}
+
+#[tokio::test(start_paused = true)]
+async fn button_press_across_refresh() {
+    let hass = Hass::new();
+    let registry = ha_registry::Registry::in_memory(&hass, Default::default());
+    let components = Components::new(&hass, registry, crate::light::Profiles::default());
+    let store = PluginEntityStore::builtin(
+        "zwave_js",
+        &["zwave_js", "button"],
+        components,
+        Arc::new(|_| Box::pin(async { Ok(()) })),
+    );
+    store.activate_entry("entry");
+    let params = EntityUpsertParams {
+        entry_id: "entry".into(),
+        unique_id: "identify".into(),
+        name: Some("Identify".into()),
+        domain: "button".into(),
+        ..Default::default()
+    };
+    store.upsert_entity(params.clone()).unwrap();
+    // Service dispatch has selected this handle before the node reports ready again.
+    let old = match &store.entries.lock()["entry"].entities["identify"].handle {
+        EntityHandle::Button(b) => b.clone(),
+        _ => panic!(),
+    };
+    store.upsert_entity(params).unwrap();
+    let at = ha_core::isoformat(hass.clock().now());
+    old.press(at.clone(), &Context::new()).await.unwrap();
+    store
+        .publish("entry", "identify", "unknown".into(), Map::new())
+        .unwrap();
+    assert_eq!(
+        hass.states().get(old.entity_id()).unwrap().state.as_str(),
+        at
+    );
+    store.mark_all_unavailable();
+    assert!(old.press(at, &Context::new()).await.is_err());
+    assert_eq!(
+        hass.states().get(old.entity_id()).unwrap().state.as_str(),
+        "unavailable"
+    );
 }
