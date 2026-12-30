@@ -1,4 +1,754 @@
 {
+  "sensors": [
+    {
+      "value": {
+        "commandClass": 128,
+        "endpoint": 0,
+        "property": "level",
+        "propertyName": "Battery level",
+        "metadata": {
+          "type": "number",
+          "label": "Battery level",
+          "readable": true,
+          "writeable": false
+        }
+      },
+      "generic": "",
+      "domain": "sensor",
+      "name": "Battery level",
+      "uid": "42.7-128-0-level",
+      "category": "diagnostic",
+      "enabled": true,
+      "device_class": "battery",
+      "unit": "%",
+      "state_class": "measurement",
+      "reports": [
+        [
+          0,
+          "0.0"
+        ],
+        [
+          1,
+          "1.0"
+        ],
+        [
+          42,
+          "42.0"
+        ],
+        [
+          null,
+          null
+        ]
+      ],
+      "force_update": true,
+      "capabilities": {
+        "state_class": "measurement"
+      }
+    },
+    {
+      "value": {
+        "commandClass": 128,
+        "endpoint": 0,
+        "property": "maximumCapacity",
+        "propertyName": "Capacity",
+        "metadata": {
+          "type": "number",
+          "label": "Capacity",
+          "readable": true,
+          "writeable": false
+        }
+      },
+      "generic": "",
+      "domain": "sensor",
+      "name": "Capacity",
+      "uid": "42.7-128-0-maximumCapacity",
+      "category": "diagnostic",
+      "enabled": false,
+      "device_class": null,
+      "unit": "%",
+      "state_class": "measurement",
+      "reports": [
+        [
+          0,
+          "0.0"
+        ],
+        [
+          1,
+          "1.0"
+        ],
+        [
+          42,
+          "42.0"
+        ],
+        [
+          null,
+          null
+        ]
+      ],
+      "force_update": true,
+      "capabilities": {
+        "state_class": "measurement"
+      }
+    },
+    {
+      "value": {
+        "commandClass": 128,
+        "endpoint": 0,
+        "property": "temperature",
+        "propertyName": "Battery temperature",
+        "metadata": {
+          "type": "number",
+          "label": "Battery temperature",
+          "readable": true,
+          "writeable": false
+        }
+      },
+      "generic": "",
+      "domain": "sensor",
+      "name": "Battery temperature",
+      "uid": "42.7-128-0-temperature",
+      "category": "diagnostic",
+      "enabled": false,
+      "device_class": "temperature",
+      "unit": "\u00b0C",
+      "state_class": "measurement",
+      "reports": [
+        [
+          0,
+          "0.0"
+        ],
+        [
+          1,
+          "1.0"
+        ],
+        [
+          42,
+          "42.0"
+        ],
+        [
+          null,
+          null
+        ]
+      ],
+      "force_update": true,
+      "capabilities": {
+        "state_class": "measurement"
+      }
+    },
+    {
+      "value": {
+        "commandClass": 128,
+        "endpoint": 0,
+        "property": "chargingStatus",
+        "propertyName": "Charging status",
+        "metadata": {
+          "type": "number",
+          "label": "Charging status",
+          "readable": true,
+          "writeable": false,
+          "states": {
+            "0": "Idle",
+            "1": "Active"
+          }
+        }
+      },
+      "generic": "",
+      "domain": "sensor",
+      "name": "Charging status",
+      "uid": "42.7-128-0-chargingStatus",
+      "category": "diagnostic",
+      "enabled": false,
+      "device_class": "enum",
+      "unit": null,
+      "state_class": null,
+      "reports": [
+        [
+          0,
+          "Idle"
+        ],
+        [
+          1,
+          "Active"
+        ],
+        [
+          42,
+          "42"
+        ],
+        [
+          null,
+          null
+        ]
+      ],
+      "force_update": true,
+      "capabilities": {
+        "options": [
+          "Idle",
+          "Active"
+        ]
+      }
+    },
+    {
+      "value": {
+        "commandClass": 128,
+        "endpoint": 0,
+        "property": "rechargeOrReplace",
+        "propertyName": "Recharge",
+        "metadata": {
+          "type": "number",
+          "label": "Recharge",
+          "readable": true,
+          "writeable": false
+        }
+      },
+      "generic": "",
+      "domain": "sensor",
+      "name": "Recharge",
+      "uid": "42.7-128-0-rechargeOrReplace",
+      "category": "diagnostic",
+      "enabled": false,
+      "device_class": "enum",
+      "unit": null,
+      "state_class": null,
+      "reports": [
+        [
+          0,
+          "0"
+        ],
+        [
+          1,
+          "1"
+        ],
+        [
+          42,
+          "42"
+        ],
+        [
+          null,
+          null
+        ]
+      ],
+      "force_update": true,
+      "capabilities": null
+    },
+    {
+      "value": {
+        "commandClass": 128,
+        "endpoint": 0,
+        "property": "isLow",
+        "propertyName": "Low battery",
+        "metadata": {
+          "type": "boolean",
+          "label": "Low battery",
+          "readable": true,
+          "writeable": false
+        }
+      },
+      "generic": "",
+      "domain": "binary_sensor",
+      "name": "Low battery",
+      "uid": "42.7-128-0-isLow",
+      "category": "diagnostic",
+      "enabled": true,
+      "device_class": "battery",
+      "unit": null,
+      "state_class": null,
+      "reports": [
+        [
+          true,
+          "on"
+        ],
+        [
+          false,
+          "off"
+        ],
+        [
+          null,
+          null
+        ]
+      ],
+      "force_update": false,
+      "capabilities": null
+    },
+    {
+      "value": {
+        "commandClass": 128,
+        "endpoint": 0,
+        "property": "disconnected",
+        "propertyName": "Disconnected",
+        "metadata": {
+          "type": "boolean",
+          "label": "Disconnected",
+          "readable": true,
+          "writeable": false
+        }
+      },
+      "generic": "",
+      "domain": "binary_sensor",
+      "name": "Disconnected",
+      "uid": "42.7-128-0-disconnected",
+      "category": "diagnostic",
+      "enabled": false,
+      "device_class": null,
+      "unit": null,
+      "state_class": null,
+      "reports": [
+        [
+          true,
+          "on"
+        ],
+        [
+          false,
+          "off"
+        ],
+        [
+          null,
+          null
+        ]
+      ],
+      "force_update": false,
+      "capabilities": null
+    },
+    {
+      "value": {
+        "commandClass": 128,
+        "endpoint": 0,
+        "property": "lowFluid",
+        "propertyName": "Low fluid",
+        "metadata": {
+          "type": "boolean",
+          "label": "Low fluid",
+          "readable": true,
+          "writeable": false
+        }
+      },
+      "generic": "",
+      "domain": "binary_sensor",
+      "name": "Low fluid",
+      "uid": "42.7-128-0-lowFluid",
+      "category": "diagnostic",
+      "enabled": false,
+      "device_class": null,
+      "unit": null,
+      "state_class": null,
+      "reports": [
+        [
+          true,
+          "on"
+        ],
+        [
+          false,
+          "off"
+        ],
+        [
+          null,
+          null
+        ]
+      ],
+      "force_update": false,
+      "capabilities": null
+    },
+    {
+      "value": {
+        "commandClass": 128,
+        "endpoint": 0,
+        "property": "rechargeable",
+        "propertyName": "Rechargeable",
+        "metadata": {
+          "type": "boolean",
+          "label": "Rechargeable",
+          "readable": true,
+          "writeable": false
+        }
+      },
+      "generic": "",
+      "domain": "binary_sensor",
+      "name": "Rechargeable",
+      "uid": "42.7-128-0-rechargeable",
+      "category": "diagnostic",
+      "enabled": false,
+      "device_class": null,
+      "unit": null,
+      "state_class": null,
+      "reports": [
+        [
+          true,
+          "on"
+        ],
+        [
+          false,
+          "off"
+        ],
+        [
+          null,
+          null
+        ]
+      ],
+      "force_update": false,
+      "capabilities": null
+    },
+    {
+      "value": {
+        "commandClass": 128,
+        "endpoint": 0,
+        "property": "backup",
+        "propertyName": "Backup battery",
+        "metadata": {
+          "type": "boolean",
+          "label": "Backup battery",
+          "readable": true,
+          "writeable": false
+        }
+      },
+      "generic": "",
+      "domain": "binary_sensor",
+      "name": "Backup battery",
+      "uid": "42.7-128-0-backup",
+      "category": "diagnostic",
+      "enabled": false,
+      "device_class": null,
+      "unit": null,
+      "state_class": null,
+      "reports": [
+        [
+          true,
+          "on"
+        ],
+        [
+          false,
+          "off"
+        ],
+        [
+          null,
+          null
+        ]
+      ],
+      "force_update": false,
+      "capabilities": null
+    },
+    {
+      "value": {
+        "commandClass": 128,
+        "endpoint": 0,
+        "property": "overheating",
+        "propertyName": "Overheating",
+        "metadata": {
+          "type": "boolean",
+          "label": "Overheating",
+          "readable": true,
+          "writeable": false
+        }
+      },
+      "generic": "",
+      "domain": "binary_sensor",
+      "name": "Overheating",
+      "uid": "42.7-128-0-overheating",
+      "category": "diagnostic",
+      "enabled": false,
+      "device_class": null,
+      "unit": null,
+      "state_class": null,
+      "reports": [
+        [
+          true,
+          "on"
+        ],
+        [
+          false,
+          "off"
+        ],
+        [
+          null,
+          null
+        ]
+      ],
+      "force_update": false,
+      "capabilities": null
+    },
+    {
+      "value": {
+        "commandClass": 48,
+        "endpoint": 0,
+        "property": "Motion",
+        "propertyName": "Motion detected",
+        "metadata": {
+          "type": "boolean",
+          "label": "Motion detected",
+          "readable": true,
+          "writeable": false
+        }
+      },
+      "generic": "Binary Sensor",
+      "domain": "binary_sensor",
+      "name": "Motion detected",
+      "uid": "42.7-48-0-Motion",
+      "category": null,
+      "enabled": true,
+      "device_class": null,
+      "unit": null,
+      "state_class": null,
+      "reports": [
+        [
+          true,
+          "on"
+        ],
+        [
+          false,
+          "off"
+        ],
+        [
+          null,
+          null
+        ]
+      ],
+      "force_update": false,
+      "capabilities": null
+    },
+    {
+      "value": {
+        "commandClass": 48,
+        "endpoint": 0,
+        "property": "Motion",
+        "propertyName": "Motion detected",
+        "metadata": {
+          "type": "boolean",
+          "label": "Motion detected",
+          "readable": true,
+          "writeable": false
+        }
+      },
+      "generic": "Notification Sensor",
+      "domain": "binary_sensor",
+      "name": "Motion detected",
+      "uid": "42.7-48-0-Motion",
+      "category": null,
+      "enabled": false,
+      "device_class": null,
+      "unit": null,
+      "state_class": null,
+      "reports": [
+        [
+          true,
+          "on"
+        ],
+        [
+          false,
+          "off"
+        ],
+        [
+          null,
+          null
+        ]
+      ],
+      "force_update": false,
+      "capabilities": null
+    },
+    {
+      "value": {
+        "commandClass": 156,
+        "endpoint": 0,
+        "property": "state",
+        "propertyName": "Alarm",
+        "metadata": {
+          "type": "boolean",
+          "label": "Alarm",
+          "readable": true,
+          "writeable": false
+        }
+      },
+      "generic": "",
+      "domain": "binary_sensor",
+      "name": "Alarm",
+      "uid": "42.7-156-0-state",
+      "category": null,
+      "enabled": true,
+      "device_class": null,
+      "unit": null,
+      "state_class": null,
+      "reports": [
+        [
+          true,
+          "on"
+        ],
+        [
+          false,
+          "off"
+        ],
+        [
+          null,
+          null
+        ]
+      ],
+      "force_update": false,
+      "capabilities": null
+    },
+    {
+      "value": {
+        "commandClass": 156,
+        "endpoint": 0,
+        "property": "severity",
+        "propertyName": "Severity",
+        "metadata": {
+          "type": "number",
+          "label": "Severity",
+          "readable": true,
+          "writeable": false
+        }
+      },
+      "generic": "",
+      "domain": "sensor",
+      "name": "Severity",
+      "uid": "42.7-156-0-severity",
+      "category": null,
+      "enabled": true,
+      "device_class": null,
+      "unit": null,
+      "state_class": null,
+      "reports": [
+        [
+          0,
+          "0.0"
+        ],
+        [
+          1,
+          "1.0"
+        ],
+        [
+          42,
+          "42.0"
+        ],
+        [
+          null,
+          null
+        ]
+      ],
+      "force_update": true,
+      "capabilities": null
+    },
+    {
+      "value": {
+        "commandClass": 156,
+        "endpoint": 0,
+        "property": "type",
+        "propertyName": "Alarm type",
+        "metadata": {
+          "type": "string",
+          "label": "Alarm type",
+          "readable": true,
+          "writeable": false,
+          "states": {
+            "alarm": "Triggered"
+          }
+        }
+      },
+      "generic": "",
+      "domain": "sensor",
+      "name": "Alarm type",
+      "uid": "42.7-156-0-type",
+      "category": null,
+      "enabled": true,
+      "device_class": null,
+      "unit": null,
+      "state_class": null,
+      "reports": [
+        [
+          "alarm",
+          "Triggered"
+        ],
+        [
+          "clear",
+          "clear"
+        ],
+        [
+          null,
+          null
+        ]
+      ],
+      "force_update": true,
+      "capabilities": null
+    },
+    {
+      "value": {
+        "commandClass": 135,
+        "endpoint": 0,
+        "property": 80,
+        "propertyName": "Indicator",
+        "metadata": {
+          "type": "boolean",
+          "label": "Indicator",
+          "readable": true,
+          "writeable": false
+        }
+      },
+      "generic": "",
+      "domain": "binary_sensor",
+      "name": "Indicator",
+      "uid": "42.7-135-0-80",
+      "category": "diagnostic",
+      "enabled": false,
+      "device_class": null,
+      "unit": null,
+      "state_class": null,
+      "reports": [
+        [
+          true,
+          "on"
+        ],
+        [
+          false,
+          "off"
+        ],
+        [
+          null,
+          null
+        ]
+      ],
+      "force_update": false,
+      "capabilities": null
+    },
+    {
+      "value": {
+        "commandClass": 135,
+        "endpoint": 0,
+        "property": 81,
+        "propertyName": "Indicator level",
+        "metadata": {
+          "type": "number",
+          "label": "Indicator level",
+          "readable": true,
+          "writeable": false
+        }
+      },
+      "generic": "",
+      "domain": "sensor",
+      "name": "Indicator level",
+      "uid": "42.7-135-0-81",
+      "category": "diagnostic",
+      "enabled": false,
+      "device_class": null,
+      "unit": null,
+      "state_class": null,
+      "reports": [
+        [
+          0,
+          "0.0"
+        ],
+        [
+          1,
+          "1.0"
+        ],
+        [
+          42,
+          "42.0"
+        ],
+        [
+          null,
+          null
+        ]
+      ],
+      "force_update": true,
+      "capabilities": null
+    }
+  ],
   "windows": [
     {
       "uid": "42.7-106-1-currentValue-13",

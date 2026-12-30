@@ -1,6 +1,7 @@
 """Run with HA 2026.6.1, its USB, ESPHome and Z-Wave JS requirements."""
 import asyncio
 import json
+import sys
 from importlib.metadata import version
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
@@ -308,6 +309,98 @@ async def windows(driver):
     return cases
 
 
+def scales(driver):
+    from homeassistant.components.zwave_js import sensor
+    from zwave_js_server.const.command_class.multilevel_sensor import MULTILEVEL_SENSOR_TYPE_TO_SCALE_MAP
+    from zwave_js_server.const.command_class.meter import METER_TYPE_TO_SCALE_ENUM_MAP
+    from zwave_js_server.const.command_class.energy_production import ENERGY_PRODUCTION_PARAMETER_TO_SCALE_ENUM_MAP
+    rows = []
+    for cc, mapping, key in [(49, MULTILEVEL_SENSOR_TYPE_TO_SCALE_MAP, "sensorType"),
+                             (50, METER_TYPE_TO_SCALE_ENUM_MAP, "meterType"),
+                             (144, ENERGY_PRODUCTION_PARAMETER_TO_SCALE_ENUM_MAP, "parameter")]:
+        for kind, units in sorted(mapping.items()):
+            for unit in units:
+                node = SimpleNamespace(node_id=7, values={}, endpoints={}, device_class=None,
+                    manufacturer_id=None, product_id=None, product_type=None, firmware_version=None)
+                meta = dict(type="number", label="Reading", unit="raw", readable=True, writeable=False,
+                            ccSpecific={key: int(kind), "scale": int(unit)})
+                value = Value(node, dict(commandClass=cc, endpoint=0, property="value", metadata=meta))
+                node.values[value.value_id] = value
+                device = SimpleNamespace(id="fixture", name="Test sensor", name_by_user=None)
+                info = next(discovery.async_discover_single_value(value, device, {device.id: set()}))
+                if hasattr(info, "entity_class"):
+                    entity = info.entity_class(Mock(), driver, info)
+                else:
+                    data = info.platform_data or sensor.NumericSensorDataTemplateData()
+                    cls = sensor.ZWaveMeterSensor if cc == 50 else sensor.ZWaveNumericSensor
+                    entity = cls(Mock(), driver, info, sensor.get_entity_description(data),
+                                 data.unit_of_measurement if cc != 50 else None)
+                rows.append([cc, int(kind), int(unit), entity.device_class, entity.native_unit_of_measurement,
+                            entity.state_class, entity.name, entity.entity_category, entity.entity_registry_enabled_default,
+                            entity.extra_state_attributes])
+    return rows
+
+
+def sensors(driver):
+    from homeassistant.components.zwave_js import binary_sensor, sensor
+
+    cases = []
+    for cc, prop, label, kind, generic in [
+        (128, "level", "Battery level", "number", ""),
+        (128, "maximumCapacity", "Capacity", "number", ""),
+        (128, "temperature", "Battery temperature", "number", ""),
+        (128, "chargingStatus", "Charging status", "number", ""),
+        (128, "rechargeOrReplace", "Recharge", "number", ""),
+        (128, "isLow", "Low battery", "boolean", ""),
+        (128, "disconnected", "Disconnected", "boolean", ""),
+        (128, "lowFluid", "Low fluid", "boolean", ""),
+        (128, "rechargeable", "Rechargeable", "boolean", ""),
+        (128, "backup", "Backup battery", "boolean", ""),
+        (128, "overheating", "Overheating", "boolean", ""),
+        (48, "Motion", "Motion detected", "boolean", "Binary Sensor"),
+        (48, "Motion", "Motion detected", "boolean", "Notification Sensor"),
+        (156, "state", "Alarm", "boolean", ""),
+        (156, "severity", "Severity", "number", ""),
+        (156, "type", "Alarm type", "string", ""),
+        (135, 80, "Indicator", "boolean", ""),
+        (135, 81, "Indicator level", "number", ""),
+    ]:
+        node = SimpleNamespace(node_id=7, values={}, endpoints={}, device_class=SimpleNamespace(
+            generic=SimpleNamespace(label=generic), specific=SimpleNamespace(label="Test")),
+            manufacturer_id=None, product_id=None, product_type=None, firmware_version=None)
+        meta = dict(type=kind, label=label, readable=True, writeable=False)
+        if prop == "chargingStatus":
+            meta["states"] = {"0": "Idle", "1": "Active"}
+        if prop == "type":
+            meta["states"] = {"alarm": "Triggered"}
+        value = Value(node, dict(commandClass=cc, endpoint=0, property=prop, propertyName=label, metadata=meta))
+        node.values[value.value_id] = value
+        device = SimpleNamespace(id="fixture", name="Test sensor", name_by_user=None)
+        info = next(discovery.async_discover_single_value(value, device, {device.id: set()}))
+        if info.platform == "binary_sensor":
+            entity = binary_sensor.ZWaveBooleanBinarySensor(Mock(), driver, info)
+        elif hasattr(info, "entity_class"):
+            entity = info.entity_class(Mock(), driver, info)
+        else:
+            data = info.platform_data or sensor.NumericSensorDataTemplateData()
+            cls = {"numeric_sensor": sensor.ZWaveNumericSensor, "list": sensor.ZWaveListSensor,
+                   "string_sensor": sensor.ZwaveSensor}[info.platform_hint]
+            entity = cls(Mock(), driver, info, sensor.get_entity_description(data), data.unit_of_measurement)
+        case = dict(value=value.data.copy(), generic=generic, domain=info.platform,
+                    name=entity.name, uid=entity.unique_id, category=entity.entity_category,
+                    enabled=entity.entity_registry_enabled_default, device_class=entity.device_class,
+                    unit=getattr(entity, "native_unit_of_measurement", None),
+                    state_class=getattr(entity, "state_class", None), reports=[],
+                    force_update=entity.force_update, capabilities=entity.capability_attributes)
+        for raw in {"boolean": [True, False, None], "number": [0, 1, 42, None],
+                    "string": ["alarm", "clear", None]}[kind]:
+            value.update({"value": raw})
+            state = entity.state if kind == "boolean" else entity.native_value
+            case["reports"].append([raw, None if state is None else str(state)])
+        cases.append(case)
+    return cases
+
+
 async def main():
     assert version("homeassistant") == "2026.6.1"
     assert version("zwave-js-server-python") == "0.71.0"
@@ -338,7 +431,11 @@ async def main():
         data={"commandClass": 37, "endpoint": 0, "property": "targetValue"},
     )
     await switch.async_turn_on()
+    if sys.argv[1:] == ["--scales"]:
+        print("[\n" + ",\n".join(json.dumps(row, ensure_ascii=False) for row in scales(driver)) + "\n]")
+        return
     print(json.dumps({
+        "sensors": sensors(driver),
         "windows": await windows(driver),
         "covers": await covers(driver),
         "levels": await levels(driver),
