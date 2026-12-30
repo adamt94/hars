@@ -666,6 +666,7 @@ impl PluginEntityStore {
             })
         });
         let friendly_name = if self.domain == crate::matter::DOMAIN
+            || self.domain == crate::govee_light_local::DOMAIN
             || self.domain == crate::wiz::DOMAIN
             || self.domain == crate::wled::DOMAIN
             || self.domain == crate::zwave_js::DOMAIN
