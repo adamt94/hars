@@ -339,11 +339,19 @@ impl Inputs {
         let row = registry.rename_entity(old, new, patch, &|platform| platform == data.domain)?;
         if old != new
             && let (Ok(old), Ok(new)) = (EntityId::parse(old), EntityId::parse(new))
-            && let Some(helper) = data.live.remove(&old)
+            && let Some(mut helper) = data.live.remove(&old)
         {
             let restore = hass.restore();
             restore.unregister(hass, old.as_str());
             hass.remove_state(&old);
+            // ButtonEntity is re-added on rename. A past press at the
+            // destination takes precedence over the current press.
+            if data.domain == BUTTON
+                && let Some(state) = restore.last_state(new.as_str())
+                && let Some(value) = state["state"].as_str().filter(|s| *s != "unavailable")
+            {
+                helper.value = value.to_owned().into();
+            }
             restore.register(new.as_str(), None);
             hass.set_state(new.clone(), helper.value.as_ref(), helper.attrs.clone());
             data.live.insert(new, helper);

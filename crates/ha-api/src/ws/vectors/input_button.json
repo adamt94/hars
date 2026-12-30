@@ -46,6 +46,8 @@
       "type": "event"
     }
   ],
+  "returned": "2026-06-01T12:00:00.123456+00:00",
+  "second": "2026-06-02T12:00:00.123456+00:00",
   "steps": [
     {
       "event": {
@@ -508,6 +510,249 @@
           }
         ]
       }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "input_button_id": "hotan",
+            "item": {
+              "id": "hotan",
+              "name": "\u30dc\u30bf\u30f3"
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 11,
+        "name": "\u30dc\u30bf\u30f3",
+        "type": "input_button/create"
+      },
+      "reply": {
+        "id": 11,
+        "result": {
+          "id": "hotan",
+          "name": "\u30dc\u30bf\u30f3"
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_button.hotan": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u30dc\u30bf\u30f3"
+          }
+        ],
+        "input_button.ni_hao": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u4f60\u597d"
+          }
+        ],
+        "input_button.ni_hao_2": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u4f60\u597d"
+          }
+        ],
+        "input_button.ping": [
+          "2026-06-01T12:00:00.123456+00:00",
+          {
+            "editable": false,
+            "friendly_name": "Ping"
+          }
+        ],
+        "input_button.ping_2": [
+          "2026-06-01T12:00:00.123456+00:00",
+          {
+            "editable": true,
+            "friendly_name": "Ring"
+          }
+        ],
+        "input_button.zhurnal": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u0416\u0443\u0440\u043d\u0430\u043b"
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "input_button_id": "shchetka",
+            "item": {
+              "id": "shchetka",
+              "name": "\u0429\u0451\u0442\u043a\u0430"
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 12,
+        "name": "\u0429\u0451\u0442\u043a\u0430",
+        "type": "input_button/create"
+      },
+      "reply": {
+        "id": 12,
+        "result": {
+          "id": "shchetka",
+          "name": "\u0429\u0451\u0442\u043a\u0430"
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_button.hotan": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u30dc\u30bf\u30f3"
+          }
+        ],
+        "input_button.ni_hao": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u4f60\u597d"
+          }
+        ],
+        "input_button.ni_hao_2": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u4f60\u597d"
+          }
+        ],
+        "input_button.ping": [
+          "2026-06-01T12:00:00.123456+00:00",
+          {
+            "editable": false,
+            "friendly_name": "Ping"
+          }
+        ],
+        "input_button.ping_2": [
+          "2026-06-01T12:00:00.123456+00:00",
+          {
+            "editable": true,
+            "friendly_name": "Ring"
+          }
+        ],
+        "input_button.shchetka": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u0429\u0451\u0442\u043a\u0430"
+          }
+        ],
+        "input_button.zhurnal": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u0416\u0443\u0440\u043d\u0430\u043b"
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "input_button_id": "hangeul",
+            "item": {
+              "id": "hangeul",
+              "name": "\ud55c\uae00"
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 13,
+        "name": "\ud55c\uae00",
+        "type": "input_button/create"
+      },
+      "reply": {
+        "id": 13,
+        "result": {
+          "id": "hangeul",
+          "name": "\ud55c\uae00"
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_button.hangeul": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\ud55c\uae00"
+          }
+        ],
+        "input_button.hotan": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u30dc\u30bf\u30f3"
+          }
+        ],
+        "input_button.ni_hao": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u4f60\u597d"
+          }
+        ],
+        "input_button.ni_hao_2": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u4f60\u597d"
+          }
+        ],
+        "input_button.ping": [
+          "2026-06-01T12:00:00.123456+00:00",
+          {
+            "editable": false,
+            "friendly_name": "Ping"
+          }
+        ],
+        "input_button.ping_2": [
+          "2026-06-01T12:00:00.123456+00:00",
+          {
+            "editable": true,
+            "friendly_name": "Ring"
+          }
+        ],
+        "input_button.shchetka": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u0429\u0451\u0442\u043a\u0430"
+          }
+        ],
+        "input_button.zhurnal": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u0416\u0443\u0440\u043d\u0430\u043b"
+          }
+        ]
+      }
     }
   ],
   "store": {
@@ -528,6 +773,18 @@
         {
           "id": "ni_hao_2",
           "name": "\u4f60\u597d"
+        },
+        {
+          "id": "hotan",
+          "name": "\u30dc\u30bf\u30f3"
+        },
+        {
+          "id": "shchetka",
+          "name": "\u0429\u0451\u0442\u043a\u0430"
+        },
+        {
+          "id": "hangeul",
+          "name": "\ud55c\uae00"
         }
       ]
     },

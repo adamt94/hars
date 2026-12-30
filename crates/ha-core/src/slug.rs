@@ -9,82 +9,55 @@ pub fn slugify(text: &str) -> String {
     }
     let mut out = String::new();
     let mut sep = false;
-    for c in text.chars().flat_map(char::to_lowercase) {
-        let ascii: &str = match c {
-            'a'..='z' | '0'..='9' => {
-                if sep && !out.is_empty() {
-                    out.push('_');
-                }
-                sep = false;
-                out.push(c);
-                continue;
+    let mut append = |byte: u8| {
+        if byte.is_ascii_alphanumeric() {
+            if sep && !out.is_empty() {
+                out.push('_')
             }
-            'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ā' => "a",
-            'æ' => "ae",
-            'ç' | 'ć' | 'č' => "c",
-            'è' | 'é' | 'ê' | 'ë' | 'ē' | 'ę' | 'ě' => "e",
-            'ì' | 'í' | 'î' | 'ï' => "i",
-            'ñ' | 'ń' | 'ň' => "n",
-            'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ø' | 'ō' => "o",
-            'œ' => "oe",
-            'ß' => "ss",
-            'ù' | 'ú' | 'û' | 'ü' | 'ū' | 'ů' => "u",
-            'ý' | 'ÿ' => "y",
-            'ž' | 'ź' | 'ż' => "z",
-            'š' | 'ś' => "s",
-            'ł' => "l",
-            'đ' | 'ð' => "d",
-            'þ' => "th",
-            'ř' => "r",
-            '°' => "deg",
-            '™' => "tm",
-            '¹' => "1",
-            '²' => "2",
-            '³' => "3",
-            // In brackets, which are no part of it but keep it apart.
-            '®' | '©' => {
-                if !out.is_empty() {
-                    out.push('_');
-                }
-                out.push(if c == '®' { 'r' } else { 'c' });
-                sep = true;
-                continue;
-            }
-            // Keep punctuation and emoji as separators. Transliteration can
-            // include word boundaries (notably after each Han character).
-            c if c.is_alphabetic() => {
-                let Some(word) = deunicode::deunicode_char(c) else {
-                    sep = true;
-                    continue;
-                };
-                for part in word.chars() {
-                    if !part.is_ascii_alphanumeric() {
-                        sep = true;
-                        continue;
-                    }
-                    if sep && !out.is_empty() {
-                        out.push('_');
-                    }
-                    out.push(part.to_ascii_lowercase());
-                    sep = false;
-                }
-                continue;
-            }
-            _ => {
-                sep = true;
-                continue;
-            }
-        };
-        if sep && !out.is_empty() {
-            out.push('_');
+            sep = false;
+            out.push(byte.to_ascii_lowercase() as char);
+        } else {
+            sep = true
         }
-        sep = false;
-        out.push_str(ascii);
+    };
+    for c in text.chars() {
+        if c.is_ascii() {
+            append(c as u8);
+            continue;
+        }
+        let cp = c as usize;
+        if (0xac00..=0xd7a3).contains(&cp) {
+            // Unicode Hangul syllable decomposition (NFKD). Store only the
+            // Jamo fragments instead of all 11,172 possible syllables.
+            let syllable = cp - 0xac00;
+            fragment(0x1100 + syllable / 588, &mut append);
+            fragment(0x1161 + syllable % 588 / 28, &mut append);
+            if syllable % 28 != 0 {
+                fragment(0x11a7 + syllable % 28, &mut append)
+            }
+        } else {
+            fragment(cp, &mut append)
+        }
     }
     if out.is_empty() {
         "unknown".into()
     } else {
         out
+    }
+}
+
+/// scripts/vectors/slug.py stores a page count, an index by high bytes
+/// of each code point, 256 little-endian offsets per distinct page and a
+/// pool of length-prefixed ASCII strings.
+fn fragment(cp: usize, append: &mut impl FnMut(u8)) {
+    const DATA: &[u8] = include_bytes!("slug.bin");
+    const PAGES: usize = 1 + 0x1100;
+    let page = DATA[1 + (cp >> 8)] as usize;
+    let pos = PAGES + page * 512 + 2 * (cp & 255);
+    let offset = u16::from_le_bytes([DATA[pos], DATA[pos + 1]]) as usize;
+    let start = PAGES + DATA[0] as usize * 512 + offset;
+    for &byte in &DATA[start + 1..][..DATA[start] as usize] {
+        append(byte)
     }
 }
 
