@@ -1,0 +1,116 @@
+{
+  "BSH.Common.Appliance.Connected": {
+    "name": "Connectivity",
+    "device_class": "connectivity"
+  },
+  "BSH.Common.Status.RemoteControlActive": {
+    "name": "Remote control"
+  },
+  "BSH.Common.Status.RemoteControlStartAllowed": {
+    "name": "Remote start"
+  },
+  "BSH.Common.Status.LocalControlActive": {
+    "name": "Local control"
+  },
+  "BSH.Common.Status.BatteryChargingState": {
+    "name": "Battery charging state",
+    "device_class": "battery_charging",
+    "values": {
+      "BSH.Common.EnumType.BatteryChargingState.Charging": true,
+      "BSH.Common.EnumType.BatteryChargingState.Discharging": false
+    }
+  },
+  "BSH.Common.Status.ChargingConnection": {
+    "name": "Charging connection",
+    "device_class": "plug",
+    "values": {
+      "BSH.Common.EnumType.ChargingConnection.Connected": true,
+      "BSH.Common.EnumType.ChargingConnection.Disconnected": false
+    }
+  },
+  "BSH.Common.Status.InteriorIlluminationActive": {
+    "name": "Interior illumination active",
+    "device_class": "light"
+  },
+  "ConsumerProducts.CleaningRobot.Status.DustBoxInserted": {
+    "name": "Dust box"
+  },
+  "ConsumerProducts.CleaningRobot.Status.Lifted": {
+    "name": "Lifted"
+  },
+  "ConsumerProducts.CleaningRobot.Status.Lost": {
+    "name": "Lost"
+  },
+  "Refrigeration.Common.Status.Door.BottleCooler": {
+    "name": "Bottle cooler door",
+    "device_class": "door",
+    "values": {
+      "Refrigeration.Common.EnumType.Door.States.Closed": false,
+      "Refrigeration.Common.EnumType.Door.States.Open": true
+    }
+  },
+  "Refrigeration.Common.Status.Door.ChillerCommon": {
+    "name": "Common chiller door",
+    "device_class": "door",
+    "values": {
+      "Refrigeration.Common.EnumType.Door.States.Closed": false,
+      "Refrigeration.Common.EnumType.Door.States.Open": true
+    }
+  },
+  "Refrigeration.Common.Status.Door.Chiller": {
+    "name": "Chiller door",
+    "device_class": "door",
+    "values": {
+      "Refrigeration.Common.EnumType.Door.States.Closed": false,
+      "Refrigeration.Common.EnumType.Door.States.Open": true
+    }
+  },
+  "Refrigeration.Common.Status.Door.ChillerLeft": {
+    "name": "Left chiller door",
+    "device_class": "door",
+    "values": {
+      "Refrigeration.Common.EnumType.Door.States.Closed": false,
+      "Refrigeration.Common.EnumType.Door.States.Open": true
+    }
+  },
+  "Refrigeration.Common.Status.Door.ChillerRight": {
+    "name": "Right chiller door",
+    "device_class": "door",
+    "values": {
+      "Refrigeration.Common.EnumType.Door.States.Closed": false,
+      "Refrigeration.Common.EnumType.Door.States.Open": true
+    }
+  },
+  "Refrigeration.Common.Status.Door.FlexCompartment": {
+    "name": "Flex compartment door",
+    "device_class": "door",
+    "values": {
+      "Refrigeration.Common.EnumType.Door.States.Closed": false,
+      "Refrigeration.Common.EnumType.Door.States.Open": true
+    }
+  },
+  "Refrigeration.Common.Status.Door.Freezer": {
+    "name": "Freezer door",
+    "device_class": "door",
+    "values": {
+      "Refrigeration.Common.EnumType.Door.States.Closed": false,
+      "Refrigeration.Common.EnumType.Door.States.Open": true
+    }
+  },
+  "Refrigeration.Common.Status.Door.Refrigerator": {
+    "name": "Refrigerator door",
+    "device_class": "door",
+    "values": {
+      "Refrigeration.Common.EnumType.Door.States.Closed": false,
+      "Refrigeration.Common.EnumType.Door.States.Open": true
+    }
+  },
+  "Refrigeration.Common.Status.Door.WineCompartment": {
+    "name": "Wine compartment door",
+    "device_class": "door",
+    "values": {
+      "Refrigeration.Common.EnumType.Door.States.Closed": false,
+      "Refrigeration.Common.EnumType.Door.States.Open": true
+    }
+  }
+}

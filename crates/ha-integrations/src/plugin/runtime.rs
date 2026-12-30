@@ -42,10 +42,10 @@ const INIT_TIMEOUT: Duration = Duration::from_secs(10);
 const CALL_TIMEOUT: Duration = Duration::from_secs(30);
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(2);
 
-// A SmartThings refresh may consume a single-use token before returning
+// A SmartThings or Home Connect refresh may consume a single-use token before returning
 // its replacement. Allow its 10 s exchange plus persistence and cleanup.
 fn drain_timeout(domain: &str, default: Duration) -> Duration {
-    if domain == "smartthings" {
+    if matches!(domain, "smartthings" | "home_connect") {
         Duration::from_secs(13)
     } else {
         default
@@ -1075,11 +1075,18 @@ mod tests {
     use super::*;
 
     #[tokio::test(start_paused = true)]
-    async fn smartthings_waits_for_token_persistence_before_reload_or_exit() {
+    async fn oauth_plugins_wait_for_token_persistence_before_reload_or_exit() {
+        for domain in ["smartthings", "home_connect"] {
+            check_token_drain(domain).await;
+        }
+        assert_eq!(drain_timeout("other", SHUTDOWN_TIMEOUT), SHUTDOWN_TIMEOUT);
+    }
+
+    async fn check_token_drain(domain: &str) {
         let (outbox, mut requests) = mpsc::channel(1);
         let (_tx, closed) = watch::channel(false);
         let session = Session {
-            domain: "smartthings".into(),
+            domain: domain.into(),
             next_id: AtomicU64::new(1),
             outbox,
             pending: Default::default(),
@@ -1105,6 +1112,5 @@ mod tests {
             session.shutdown().await;
         };
         tokio::join!(host, plugin);
-        assert_eq!(drain_timeout("other", SHUTDOWN_TIMEOUT), SHUTDOWN_TIMEOUT);
     }
 }
