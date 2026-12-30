@@ -118,3 +118,16 @@ fn push_requires_configured_ip_mac_and_method() {
     route(&routes, ip, data.clone());
     assert_eq!(*rx.borrow_and_update(), data["params"]);
 }
+
+#[cfg(test)]
+impl Shared {
+    /// Route test reports through the real subscription without binding the LAN port.
+    pub(super) fn fixture(&self) -> impl Fn(Value) + use<> {
+        let hub = Arc::new(Hub {
+            routes: Routes::default(),
+            task: tokio::spawn(std::future::pending()),
+        });
+        *self.0.lock() = Arc::downgrade(&hub);
+        move |msg| route(&hub.routes, [127, 0, 0, 1].into(), msg)
+    }
+}

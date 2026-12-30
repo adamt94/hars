@@ -104,6 +104,7 @@ struct Device {
     kind: &'static str,
     model: Option<String>,
     firmware: Option<String>,
+    hardware: Option<String>,
     kelvin: Option<(i64, i64)>,
     effects: bool,
     dual: bool,
@@ -282,6 +283,18 @@ impl Device {
                         let _ = reply.send(false);
                         continue;
                     };
+                    // The address may have been leased to another socket
+                    // since the last poll. Never rely on a cached address alone.
+                    let config = request(addr, "getSystemConfig", json!({})).await;
+                    if !config.is_ok_and(|v| valid_mac(&v["mac"]).is_some_and(|m| m.eq_ignore_ascii_case(&self.mac))) {
+                        e.store.mark_all_unavailable();
+                        last_push = None;
+                        let _ = reply.send(false);
+                        continue;
+                    }
+                    if reply.is_closed() {
+                        continue;
+                    }
                     match request(addr, "setPilot", params).await {
                         Ok(result) if result["success"] == true => {
                             let _ = reply.send(true);
@@ -291,13 +304,21 @@ impl Device {
                         Ok(_) | Err(INVALID) => {
                             let _ = reply.send(false);
                         }
-                        Err(error) => return Err(error),
+                        Err(_) => {
+                            e.store.mark_all_unavailable();
+                            last_push = None;
+                            let _ = reply.send(false);
+                        }
                     }
                 }
                 _ = sleep_until(refresh), if poll || requested => {
-                    if requested || last_push.is_none_or(|t: Instant| t.elapsed() > Duration::from_secs(33)) {
-                        let pilot = self.refresh(addr, &mut power, false).await?;
-                        e.publish(self, &pilot, power)?;
+                    if last_push.is_none_or(|t: Instant| t.elapsed() > Duration::from_secs(33)) {
+                        match self.refresh(addr, &mut power, false).await {
+                            Ok(pilot) => e.publish(self, &pilot, power)?,
+                            // Keep listening so a valid push can recover the
+                            // loaded entry even if queries are still failing.
+                            Err(_) => e.store.mark_all_unavailable(),
+                        }
                     }
                     requested = false;
                     refresh = Instant::now() + interval;

@@ -1,7 +1,7 @@
 //! HA wiz/{light,number,sensor,switch,utils}.py and pywizlight.bulblibrary.
 use super::*;
 use crate::num::round_int;
-use crate::plugin::protocol::{DeviceUpsertParams, EntityUpsertParams as Params};
+use crate::plugin::protocol::EntityUpsertParams as Params;
 
 impl Device {
     pub(super) fn new(config: &Value, model: &Value) -> Result<Self> {
@@ -50,6 +50,13 @@ impl Device {
             mac,
             kind,
             model: name.map(str::to_owned),
+            hardware: module.map(|s| {
+                let mut fields = s.split('_');
+                let board = fields.next().unwrap_or_default();
+                fields
+                    .nth(1)
+                    .map_or_else(|| board.to_owned(), |hw| format!("{board} {hw}"))
+            }),
             firmware: config["fwVersion"].as_str().map(str::to_owned),
             kelvin,
             effects: kelvin.is_some()
@@ -140,23 +147,20 @@ fn int(v: &Value) -> Option<i64> {
 impl Entry {
     pub(super) fn setup(&self, d: &Device, title: Option<&str>, power: bool) -> Result<()> {
         let mac = &d.mac;
-        let connection = (0..6)
-            .map(|i| &mac[i * 2..i * 2 + 2])
-            .collect::<Vec<_>>()
-            .join(":")
-            .to_ascii_lowercase();
         self.store
-            .upsert_device(DeviceUpsertParams {
-                entry_id: self.id.clone(),
-                identifier: mac.clone(),
-                connections: vec![("mac".into(), connection)],
-                name: Some(title.map_or_else(|| d.title(), str::to_owned)),
-                manufacturer: Some("WiZ".into()),
-                model: d.model.clone(),
-                sw_version: d.firmware.clone(),
-                model_id: None,
-                suggested_area: None,
-            })
+            .builtin_device(
+                mac,
+                ha_registry::DeviceInfo {
+                    config_entry_id: self.id.clone(),
+                    connections: vec![json!(["mac", mac])],
+                    name: Some(title.map_or_else(|| d.title(), str::to_owned)),
+                    manufacturer: Some("WiZ".into()),
+                    model: d.model.clone(),
+                    sw_version: d.firmware.clone(),
+                    hw_version: d.hardware.clone(),
+                    ..Default::default()
+                },
+            )
             .map_err(|_| OFFLINE)?;
         let params = |domain: &str, suffix: &str, name: &str| Params {
             entry_id: self.id.clone(),

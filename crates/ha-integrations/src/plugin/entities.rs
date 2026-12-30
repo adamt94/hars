@@ -226,6 +226,20 @@ impl PluginEntityStore {
         self.entries.lock().entry(entry_id.to_owned()).or_default();
     }
 
+    /// Native integrations may supply HA device info directly. Never expose
+    /// connection-based registry matching to external plugin notifications.
+    pub(crate) fn builtin_device(&self, key: &str, info: DeviceInfo) -> Result<(), String> {
+        let mut entries = self.entries.lock();
+        let entry = entries
+            .get_mut(&info.config_entry_id)
+            .ok_or("inactive entry")?;
+        if let Some(registry) = self.components.registry() {
+            let device = registry.get_or_create_device(info);
+            entry.devices.insert(key.to_owned(), device.id.clone());
+        }
+        Ok(())
+    }
+
     /// Create or update a device row strictly scoped to this plugin's domain
     /// and `entry_id`. Never use plugin-supplied connections to match,
     /// restore, or overwrite a live or deleted device owned by another

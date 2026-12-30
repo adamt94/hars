@@ -191,3 +191,125 @@ async fn udp_ignores_unrelated_replies_and_distinguishes_unsupported_from_reject
     };
     tokio::join!(server, client);
 }
+
+#[tokio::test(start_paused = true)]
+async fn imported_mac_only_device_keeps_area_and_entity_links() {
+    let case = &fixtures()[0];
+    let d = Device::new(&case["config"], &case["model"]).unwrap();
+    let e = entry();
+    let registry = e.store.components().registry().unwrap().clone();
+    let original = registry.get_or_create_device(ha_registry::DeviceInfo {
+        config_entry_id: e.id.clone(),
+        connections: vec![json!(["mac", "02:00:00:0a:bc:de"])],
+        suggested_area: Some("Studio".into()),
+        name: Some("Lamp".into()),
+        ..Default::default()
+    });
+    assert!(original.area_id.is_some());
+    e.setup(&d, None, true).unwrap();
+    let rows = registry.snapshot();
+    assert_eq!(rows.devices.len(), 1);
+    assert_eq!(rows.devices[0].area_id, original.area_id);
+    assert!(rows.devices[0].identifiers.is_empty());
+    assert_eq!(rows.devices[0].hw_version.as_deref(), Some("ESP01 01"));
+    assert!(!rows.entities.is_empty());
+    assert!(
+        rows.entities
+            .iter()
+            .all(|row| row.device_id.as_ref() == Some(&original.id))
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn loaded_socket_rechecks_identity_and_recovers_by_push() {
+    let peer = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let addr = peer.local_addr().unwrap();
+    let case = &fixtures()[4];
+    let d = Device::new(&case["config"], &case["model"]).unwrap();
+    let e = entry();
+    e.setup(&d, None, false).unwrap();
+    e.publish(&d, &json!({"state":false}), None).unwrap();
+    let c = e.store.components();
+    let push = c.wiz_push.fixture();
+    let rows = c.registry().unwrap().snapshot();
+    let id = EntityId::parse(
+        &rows
+            .entities
+            .iter()
+            .find(|r| r.unique_id == Some(json!(d.mac)))
+            .unwrap()
+            .entity_id,
+    )
+    .unwrap();
+    let state = || c.hass().states().get(&id).unwrap().state.to_string();
+    let (tx, mut rx) = mpsc::channel(1);
+    let command = EntityCallParams {
+        domain: "switch".into(),
+        service: "turn_on".into(),
+        unique_id: d.mac.clone(),
+        entry_id: e.id.clone(),
+        data: Map::new(),
+    };
+    // Keep Tokio from auto-advancing past the refresh deadline while the
+    // kernel is delivering loopback datagrams. Advance time explicitly below.
+    let clock = tokio::spawn(async {
+        for _ in 0..10000 {
+            tokio::task::yield_now().await;
+        }
+    });
+    let task = tokio::spawn(async move { d.listen(addr, &e, &mut rx, None, true).await });
+    let exchange = |method: &'static str, result: Value| {
+        let peer = &peer;
+        async move {
+            let mut buf = [0; 512];
+            let (n, src) = peer.recv_from(&mut buf).await.unwrap();
+            let msg: Value = serde_json::from_slice(&buf[..n]).unwrap();
+            assert_eq!(msg["method"], method);
+            peer.send_to(
+                json!({"method":method,"result":result})
+                    .to_string()
+                    .as_bytes(),
+                src,
+            )
+            .await
+            .unwrap();
+        }
+    };
+    exchange("registration", json!({})).await;
+    let (reply, done) = oneshot::channel();
+    tx.send((command.clone(), reply)).await.unwrap();
+    exchange("getSystemConfig", json!({"mac":"0200000abcdf"})).await;
+    assert!(!done.await.unwrap());
+    assert_eq!(state(), "unavailable");
+    // No setPilot was sent. The next packet is the scheduled query.
+    tokio::time::advance(Duration::from_secs(15)).await;
+    exchange("getPilot", json!({"success":false})).await;
+    for _ in 0..10 {
+        tokio::task::yield_now().await;
+    }
+    assert!(!task.is_finished());
+    push(json!({"method":"syncPilot","params":{"mac":"0200000abcde","state":true}}));
+    for _ in 0..20 {
+        if state() == "on" {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(state(), "on");
+    let (reply, done) = oneshot::channel();
+    tx.send((command, reply)).await.unwrap();
+    exchange("getSystemConfig", case["config"].clone()).await;
+    exchange("setPilot", json!({"success":true})).await;
+    assert!(done.await.unwrap());
+    tokio::time::advance(Duration::from_secs(1)).await;
+    for _ in 0..10 {
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(
+        peer.try_recv(&mut [0; 512]).unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+    clock.abort();
+    task.abort();
+    let _ = task.await;
+}
