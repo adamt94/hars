@@ -70,6 +70,7 @@ pub fn spawn(
     let hass = c.hass().clone();
     let active = Arc::new(parking_lot::Mutex::new(None::<mpsc::Sender<Call>>));
     let sender = active.clone();
+    let thermostats = ThermostatQueues::default();
     let store = PluginEntityStore::builtin(
         DOMAIN,
         COMPONENTS,
@@ -77,7 +78,7 @@ pub fn spawn(
         Arc::new(move |call| {
             // Capture this connection before waiting for queue space. A
             // reconnect drops its receiver and cannot replay a queued call.
-            Box::pin(dispatch(sender.lock().clone(), call))
+            Box::pin(thermostats.submit(sender.lock().clone(), call))
         }),
     )
     .with_domain_scoped_ids();
@@ -211,6 +212,46 @@ async fn listen(
                 timeout(LIMIT,ws.send(Message::text(request.to_string()))).await.map_err(|_|OFFLINE)?.map_err(|_|OFFLINE)?;
                 if wait {pending.push((seq,node,reply));}else{nodes.completed(node,seq,None)?;let _=reply.send(true);}
             }
+        }
+    }
+}
+
+// A climate service can span multiple controller acknowledgements. Serialize
+// only calls to that entity. The weak map retains no idle task or mutex.
+#[derive(Default)]
+struct ThermostatQueues(
+    parking_lot::Mutex<std::collections::HashMap<String, std::sync::Weak<tokio::sync::Mutex<()>>>>,
+);
+
+impl ThermostatQueues {
+    fn submit(
+        &self,
+        tx: Option<mpsc::Sender<Call>>,
+        call: EntityCallParams,
+    ) -> impl Future<Output = std::result::Result<(), ServiceError>> + Send + 'static + use<> {
+        let queue = (call.domain == "climate").then(|| {
+            let mut queues = self.0.lock();
+            queues.retain(|_, q| q.strong_count() > 0);
+            if let Some(q) = queues
+                .get(&call.unique_id)
+                .and_then(std::sync::Weak::upgrade)
+            {
+                return q;
+            }
+            let q = Arc::new(tokio::sync::Mutex::new(()));
+            queues.insert(call.unique_id.clone(), Arc::downgrade(&q));
+            q
+        });
+        async move {
+            let _guard = match queue {
+                Some(q) => Some(
+                    timeout(LIMIT, q.lock_owned())
+                        .await
+                        .map_err(|_| ServiceError::Failed("Z-Wave thermostat busy".into()))?,
+                ),
+                None => None,
+            };
+            dispatch(tx, call).await
         }
     }
 }

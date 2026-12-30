@@ -957,3 +957,57 @@ async fn thermostat_converts_fahrenheit_and_never_writes_missing_or_read_only_ta
     nodes.add(snapshot).unwrap();
     assert!(nodes.command(cmd()).is_none());
 }
+
+#[tokio::test(start_paused = true)]
+async fn concurrent_ranges_do_not_mix_or_block_other_thermostats() {
+    let queues = ThermostatQueues::default();
+    let (tx, mut rx) = mpsc::channel::<Call>(8);
+    let range = |id: u16, low: u8, high: u8| {
+        queues.submit(
+            Some(tx.clone()),
+            EntityCallParams {
+                unique_id: format!("climate:42.{id}-64-1-mode"),
+                domain: "climate".into(),
+                service: "set_temperature".into(),
+                data: Map::from_iter([
+                    ("target_temp_low".into(), json!(low)),
+                    ("target_temp_high".into(), json!(high)),
+                ]),
+                entry_id: "test".into(),
+            },
+        )
+    };
+    let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+    let mut first = Box::pin(range(7, 19, 24));
+    let mut second = Box::pin(range(7, 21, 26));
+    let mut other = Box::pin(range(8, 17, 22));
+    let mut ack = |key: &str, n: u8| {
+        let (call, reply, pair) = rx.try_recv().unwrap();
+        assert_eq!(call.data[key], n);
+        let pair = pair.unwrap();
+        if key == "target_temp_low" {
+            pair.set(2).unwrap();
+        } else {
+            assert_eq!(pair.get(), Some(&2));
+        }
+        reply.send(true).unwrap();
+    };
+    assert!(first.as_mut().poll(&mut cx).is_pending());
+    assert!(second.as_mut().poll(&mut cx).is_pending());
+    assert!(other.as_mut().poll(&mut cx).is_pending());
+    // Delay processing the first acknowledgement while the other node completes.
+    ack("target_temp_low", 19);
+    ack("target_temp_low", 17);
+    assert!(other.as_mut().poll(&mut cx).is_pending());
+    ack("target_temp_high", 22);
+    other.await.unwrap();
+    assert!(first.as_mut().poll(&mut cx).is_pending());
+    assert!(second.as_mut().poll(&mut cx).is_pending());
+    ack("target_temp_high", 24);
+    first.await.unwrap();
+    assert!(second.as_mut().poll(&mut cx).is_pending());
+    ack("target_temp_low", 21);
+    assert!(second.as_mut().poll(&mut cx).is_pending());
+    ack("target_temp_high", 26);
+    second.await.unwrap();
+}
