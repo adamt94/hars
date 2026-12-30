@@ -281,7 +281,23 @@ impl PluginEntityStore {
     /// holds `self.entries` across registry + adapter registration so
     /// deactivation strictly serializes with in-flight notifications.
     pub fn upsert_entity(&self, params: EntityUpsertParams) -> Result<String, String> {
-        self.upsert_with_defaults(params, Default::default())
+        let mut defaults = DiscoveryDefaults::default();
+        if params.domain == "sensor" {
+            defaults.disabled = params.disabled_by_default;
+            let mut caps = Map::new();
+            if let Some(class) = &params.state_class {
+                caps.insert("state_class".into(), json!(class));
+            }
+            if params.device_class.as_deref() == Some("enum")
+                && let Some(options) = &params.options
+            {
+                caps.insert("options".into(), json!(options));
+            }
+            if !caps.is_empty() {
+                defaults.sensor_capabilities = Some(caps);
+            }
+        }
+        self.upsert_with_defaults(params, defaults)
     }
 
     pub(crate) fn upsert_with_defaults(

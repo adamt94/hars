@@ -68,7 +68,25 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
                     ]
                 }
             elif request.url.path == "/api/homeappliances/demo/status":
-                data = {"status": [{"key": key, "value": False}]}
+                data = {
+                    "status": [
+                        {"key": key, "value": False},
+                        {
+                            "key": "BSH.Common.Status.OperationState",
+                            "value": "BSH.Common.EnumType.OperationState.Run",
+                        },
+                    ]
+                }
+            elif request.url.path == "/api/homeappliances/demo/programs":
+                data = {
+                    "programs": [],
+                    "active": {
+                        "key": "LaundryCare.Washer.Program.Cotton",
+                        "options": [
+                            {"key": "BSH.Common.Option.ProgramProgress", "value": 37}
+                        ],
+                    },
+                }
             elif request.url.path == "/api/homeappliances/events":
                 payload = json.dumps(
                     {
@@ -106,6 +124,7 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
             finally:
                 worker.cancel()
                 await asyncio.gather(worker, return_exceptions=True)
+        self.assertEqual(account.states["demo-BSH.Common.Option.ProgramProgress"], "37")
         ack = messages.index({"id": 42, "result": {}})
         self.assertEqual(messages[ack - 1]["params"]["state"], "loaded")
         self.assertTrue(any(m["method"] == "state.set" for m in messages[:ack]))
@@ -132,7 +151,14 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
             raise asyncio.CancelledError
 
         appliances = [
-            NS(ha_id=aid, name=aid, brand="Brand", vib="Model", connected=True)
+            NS(
+                ha_id=aid,
+                name=aid,
+                type="FridgeFreezer",
+                brand="Brand",
+                vib="Model",
+                connected=True,
+            )
             for aid in ("first", "second")
         ]
         client = NS(
@@ -142,6 +168,7 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
                     NS(
                         ha_id="first",
                         name="first",
+                        type="FridgeFreezer",
                         brand="Brand",
                         vib="Model",
                         connected=True,

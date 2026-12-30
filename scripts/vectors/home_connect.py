@@ -5,13 +5,25 @@ python -P scripts/vectors/home_connect.py /path/to/core-2026.6.1
 
 import json
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace as NS
+from unittest.mock import patch
 
+from aiohomeconnect.model import StatusKey
 from homeassistant.components.home_connect.binary_sensor import (
     BINARY_SENSORS,
     CONNECTED_BINARY_ENTITY_DESCRIPTION,
     _get_entities_for_appliance,
+)
+from homeassistant.components.home_connect.const import BSH_OPERATION_STATE_RUN
+from homeassistant.components.home_connect.sensor import (
+    BSH_PROGRAM_SENSORS,
+    EVENT_SENSORS,
+    SENSORS,
+    HomeConnectEventSensor,
+    HomeConnectProgramSensor,
+    HomeConnectSensor,
 )
 from homeassistant.const import __version__
 
@@ -60,7 +72,86 @@ root = Path(__file__).resolve().parents[2]
 icons = json.loads((source / "home_connect/icons.json").read_text())
 (root / "plugins/home_connect/icons.json").write_text(
     json.dumps(
-        {"entity": {"binary_sensor": icons["entity"]["binary_sensor"]}}, indent=2
+        {"entity": {k: icons["entity"][k] for k in ("binary_sensor", "sensor")}},
+        indent=2,
     )
     + "\n"
+)
+
+sensor_names = json.loads((source / "home_connect/strings.json").read_text())["entity"][
+    "sensor"
+]
+sensors = {}
+samples = []
+data.events = {}
+for group, descriptions, cls in (
+    ("status", SENSORS, HomeConnectSensor),
+    ("event", EVENT_SENSORS, HomeConnectEventSensor),
+    ("program", BSH_PROGRAM_SENSORS, HomeConnectProgramSensor),
+):
+    for desc in descriptions:
+        spec = {
+            "name": sensor_names[desc.translation_key]["name"]
+            if desc.translation_key
+            else "Battery",
+            "device_class": desc.device_class,
+            "entity_category": desc.entity_category,
+            "state_class": desc.state_class,
+            "unit_of_measurement": desc.native_unit_of_measurement,
+            "options": desc.options,
+        }
+        data.status = {
+            StatusKey.BSH_COMMON_OPERATION_STATE: NS(value=BSH_OPERATION_STATE_RUN)
+        }
+        data.events = {}
+        target = data.status if group == "status" else data.events
+        if group == "status":
+            target[desc.key] = NS(value=None)
+        entity = cls(coordinator, desc)
+        entity.platform_data = NS(
+            platform_name="home_connect",
+            domain="sensor",
+            default_language_platform_translations={},
+        )
+        if not entity.entity_registry_enabled_default:
+            spec["disabled_by_default"] = True
+        sensors[desc.key] = {
+            "group": group,
+            "types": desc.appliance_types,
+            "default": desc.default_value,
+            "fetch_unit": desc.fetch_unit,
+            "registration": {k: v for k, v in spec.items() if v is not None},
+        }
+        values = [
+            None,
+            *(
+                ["Demo.Enum." + v.capitalize() for v in desc.options]
+                if desc.options
+                else [0, 42]
+            ),
+        ]
+        for value in values:
+            target[desc.key] = NS(value=value)
+            with patch(
+                "homeassistant.components.home_connect.sensor.dt_util.utcnow",
+                return_value=datetime(2026, 1, 1, tzinfo=UTC),
+            ):
+                entity.update_native_value()
+                samples.append(
+                    [
+                        desc.key,
+                        value,
+                        entity.unique_id,
+                        entity._stringify_state(entity.available),
+                    ]
+                )
+(root / "plugins/home_connect/sensors.json").write_text(
+    "{\n  "
+    + ",\n  ".join(
+        json.dumps(key) + ": " + json.dumps(spec) for key, spec in sensors.items()
+    )
+    + "\n}\n"
+)
+(root / "scripts/vectors/home_connect_sensors.json").write_text(
+    "[\n  " + ",\n  ".join(json.dumps(row) for row in samples) + "\n]\n"
 )

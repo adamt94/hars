@@ -4409,6 +4409,7 @@ async fn home_connect_keeps_device_name_on_disconnect() {
     .unwrap();
     let icons: Value = serde_json::from_str(plugin.icons_for("entity").unwrap()).unwrap();
     assert!(icons["binary_sensor"]["remote_control"]["state"]["off"].is_string());
+    assert!(icons["sensor"]["operation_state"].is_object());
     let hass = Hass::new();
     let registry = Registry::new(&hass, &dir, Registries::default());
     let store = entities::PluginEntityStore::new(
@@ -4433,6 +4434,45 @@ async fn home_connect_keeps_device_name_on_disconnect() {
             &|_| false,
         )
         .unwrap();
+    let alert = store
+        .upsert_entity(
+            serde_json::from_value(json!({
+                "entry_id":"one","domain":"sensor","unique_id":"washer-finished",
+                "device_identifier":"washer","name":"Program finished","device_class":"enum",
+                "options":["confirmed","off","present"],"disabled_by_default":true
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+    let rows = registry.snapshot();
+    let row = rows.entities.iter().find(|r| r.entity_id == alert).unwrap();
+    assert_eq!(row.disabled_by.as_deref(), Some("integration"));
+    assert_eq!(
+        row.capabilities.as_ref().unwrap().value()["options"],
+        json!(["confirmed", "off", "present"])
+    );
+    let counter = store
+        .upsert_entity(
+            serde_json::from_value(json!({
+                "entry_id":"one","domain":"sensor","unique_id":"coffee-counter",
+                "name":"Coffee counter","state_class":"total_increasing"
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+    store
+        .set_state(
+            serde_json::from_value(json!({
+                "entry_id":"one","unique_id":"coffee-counter","state":"3"
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+    let reading = hass
+        .states()
+        .get(&ha_core::EntityId::parse(&counter).unwrap())
+        .unwrap();
+    assert_eq!(reading.attributes["state_class"], "total_increasing");
     let id = store
         .upsert_entity(protocol::EntityUpsertParams {
             entry_id: "one".into(),

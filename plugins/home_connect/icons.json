@@ -28,6 +28,119 @@
           "off": "mdi:remote-off"
         }
       }
+    },
+    "sensor": {
+      "bean_container_empty": {
+        "default": "mdi:coffee-maker",
+        "state": {
+          "confirmed": "mdi:coffee-maker-check",
+          "present": "mdi:coffee-maker-outline"
+        }
+      },
+      "camera_state": {
+        "default": "mdi:camera",
+        "state": {
+          "disabled": "mdi:camera-off",
+          "error": "mdi:alert-circle-outline",
+          "sleeping": "mdi:sleep"
+        }
+      },
+      "coffee_and_milk_counter": {
+        "default": "mdi:coffee"
+      },
+      "coffee_counter": {
+        "default": "mdi:coffee"
+      },
+      "door": {
+        "default": "mdi:door",
+        "state": {
+          "closed": "mdi:door-closed",
+          "locked": "mdi:door-closed-lock",
+          "open": "mdi:door-open"
+        }
+      },
+      "drip_tray_full": {
+        "default": "mdi:tray",
+        "state": {
+          "confirmed": "mdi:tray-full",
+          "present": "mdi:tray-alert"
+        }
+      },
+      "freezer_door_alarm": {
+        "default": "mdi:snowflake",
+        "state": {
+          "confirmed": "mdi:snowflake-check",
+          "present": "mdi:snowflake-alert"
+        }
+      },
+      "freezer_temperature_alarm": {
+        "default": "mdi:thermometer",
+        "state": {
+          "confirmed": "mdi:thermometer-check",
+          "present": "mdi:thermometer-alert"
+        }
+      },
+      "frothy_milk_counter": {
+        "default": "mdi:cup"
+      },
+      "hot_milk_counter": {
+        "default": "mdi:cup"
+      },
+      "hot_water_counter": {
+        "default": "mdi:cup-water"
+      },
+      "hot_water_cups_counter": {
+        "default": "mdi:cup"
+      },
+      "last_selected_map": {
+        "default": "mdi:map",
+        "state": {
+          "map1": "mdi:numeric-1",
+          "map2": "mdi:numeric-2",
+          "map3": "mdi:numeric-3",
+          "tempmap": "mdi:map-clock-outline"
+        }
+      },
+      "milk_counter": {
+        "default": "mdi:cup"
+      },
+      "operation_state": {
+        "default": "mdi:state-machine",
+        "state": {
+          "aborting": "mdi:close-circle",
+          "actionrequired": "mdi:gesture-tap",
+          "delayedstart": "mdi:progress-clock",
+          "error": "mdi:alert-circle",
+          "finished": "mdi:flag-checkered",
+          "inactive": "mdi:stop",
+          "pause": "mdi:pause",
+          "ready": "mdi:check-circle",
+          "run": "mdi:play"
+        }
+      },
+      "powder_coffee_counter": {
+        "default": "mdi:coffee"
+      },
+      "program_progress": {
+        "default": "mdi:progress-clock"
+      },
+      "refrigerator_door_alarm": {
+        "default": "mdi:fridge",
+        "state": {
+          "confirmed": "mdi:fridge-alert-outline",
+          "present": "mdi:fridge-alert"
+        }
+      },
+      "ristretto_espresso_counter": {
+        "default": "mdi:coffee"
+      },
+      "water_tank_empty": {
+        "default": "mdi:water",
+        "state": {
+          "confirmed": "mdi:water-check",
+          "present": "mdi:water-alert"
+        }
+      }
     }
   }
 }

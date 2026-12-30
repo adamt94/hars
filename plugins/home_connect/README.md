@@ -4,6 +4,12 @@ This optional plugin reads an imported Home Assistant 2026.6.1 Home Connect
 entry. It uses one cloud event stream per account. It reports connectivity
 for every appliance and exposes the binary sensors the appliance supports,
 including remote start permission, charging state and refrigerator doors.
+Status sensors include operation and door states, camera and map selection,
+battery level, coffee counters and oven temperature. Supported appliances
+also report program progress and estimated finish time. These readings
+are available during delayed start, running, pause and finished states.
+Event sensors such as door alarms and program completion start disabled.
+Enable them in the entity registry and reload the entry to receive updates.
 
 ## Installation
 
@@ -39,8 +45,8 @@ Reimporting a new token supersedes the old cache.
 
 ## Current scope
 
-This version supports imported v1 entries and binary sensors. Browser
-authorization, appliance controls, other sensor types and custom services
+This version supports imported v1 entries, sensors and binary sensors. Browser
+authorization, appliance controls, and custom services
 are still pending. A depaired appliance becomes unavailable. Its registry
 rows remain until removed by the user. Tests use simulated appliances.
 

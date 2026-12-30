@@ -71,6 +71,9 @@ Every message is one JSON object followed by `\n` (max 256 KiB per line).
 Send without `"id"` for fire-and-forget, or include `"id"` to receive `{"result": ...}` / `{"error": ...}`:
 
 - **`device.upsert`**: `{"entry_id", "identifier", "name", "manufacturer", "model", "sw_version", "suggested_area"}` (devices are matched by `(domain, identifier)`. For HA imports, `dlna_dmr` can reuse a live UPnP row with the same UDN already linked to this entry. Plugins cannot claim another entry’s device by supplying connections)
+- Sensor registrations can include `state_class`, `options` for enum sensors,
+  and `disabled_by_default: true` for opt-in sensors. Existing registry
+  choices take precedence over the default.
 - **`entity.upsert`**: `{"entry_id", "unique_id", "domain", "device_identifier", "name", "original_icon", "device_class", "unit_of_measurement", "supported_features", "supported_color_modes": [...], "source_list": [...], "sound_mode_list": [...], "volume_step": 0.1}` (domain-specific fields like `options`, `min_value`/`max_value`/`step`/`mode`, `code_format`, `preset_modes`/`speed_count`, `fan_speed_list`, `source_list`/`sound_mode_list`/`volume_step`, `hvac_modes`/`fan_modes`/`swing_modes`/`swing_horizontal_modes`/`min_temp`/`max_temp`/`target_temp_step`/`min_humidity`/`max_humidity`/`target_humidity_step` are optional)
   A media player with a native play/pause key can set `direct_play_pause`
   to `true` on upsert to receive `media_play_pause` directly. Otherwise the

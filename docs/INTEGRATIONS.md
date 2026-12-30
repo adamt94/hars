@@ -647,7 +647,8 @@ depend on the model.
 
 The [Home Connect plugin](../plugins/home_connect/README.md) monitors imported
 accounts. Configure OAuth application credentials for refresh. It publishes
-connectivity and binary sensors over a single event stream per account.
+connectivity, binary sensors, appliance status, program progress and finish
+times over a single event stream per account. Event sensors start disabled.
 Appliance controls and new-account setup are pending.
 
 ### SmartThings

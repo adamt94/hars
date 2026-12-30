@@ -1704,3 +1704,16 @@ mock server and external TLS. `PERF_GATE=1 scripts/perf.sh` passed.
 | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
 |---|---|---|---|---|---|---|---|
 | 13.01 MiB | 11 ms | 8.2 MiB | 8.2 MiB | 0.000 % | 0.07 | 12 | 15s warm-up, 60s quiet |
+
+### Home Connect sensors, 2026-12-30
+
+The aarch64 musl release on base `837f7c20` measured 13,609,376 bytes.
+In a network-isolated Linux container limited to two CPUs, aiohomeconnect
+0.36.0 read a simulated washer through an in-memory HTTP transport.
+The host REST API reported a running program at 37% and omitted disabled
+alerts. The separate Python process used 35,376 KiB RSS including the
+transport. The host passed `PERF_GATE=1 scripts/perf.sh`.
+
+| build and config | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
+|---|---|---|---|---|---|---|---|---|
+| default, Home Connect sensors | 12.98 MiB | 9 ms | 10.6 MiB | 10.5 MiB | 0.000 % | 0.00 | 4 | 30s warm-up, 60s quiet |

@@ -34,7 +34,7 @@ to choose a message based on a sensor reading. Use `if`, `then` and optional
 - Pair [Samsung TVs](plugins/samsungtv/README.md) for local media controls, remote keys and Wake-on-LAN.
 - Pair [LG webOS TVs](plugins/webostv/README.md) for local media controls, live state updates and optional Wake-on-LAN.
 - Control [Sonos speakers](plugins/sonos/README.md), groups, favorites and queues with the optional local Python plugin.
-- Monitor [Home Connect appliances](plugins/home_connect/README.md) with push updates for connectivity and binary sensors after import.
+- Monitor [Home Connect appliances](plugins/home_connect/README.md) with push updates for connectivity, appliance status, programs and alerts after import.
 - Control [SmartThings appliances, hub devices and scenes](plugins/smartthings/README.md) with SSE push or Personal Access Tokens via the optional Python plugin.
 - Show a message in the sidebar's notification panel from an automation.
 - Display still images from plugins on dashboards, including maps and snapshots.
