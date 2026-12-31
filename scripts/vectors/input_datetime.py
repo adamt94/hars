@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -39,9 +40,12 @@ async def run(directory):
     hass.auth = await auth_manager_from_config(hass, [{"type": "homeassistant"}], [])
     config = {"input_datetime": {
         "ping": {"name": "Ping", "has_date": True, "has_time": True, "initial": "2024-02-29T12:34:56+03:00"},
+        "fresh": {"has_date": True, "has_time": True},
         "birthday": {"has_date": True, "initial": "2000-01-01"},
     }}
     dt_util.set_default_time_zone(ZoneInfo("America/New_York"))
+    dt_util.now = lambda time_zone=None: datetime.fromtimestamp(
+        1780315200, time_zone or dt_util.get_default_time_zone())
     assert await async_setup_component(hass, "input_datetime", config)
     user = await hass.auth.async_create_user("Admin", group_ids=["system-admin"])
     replies = asyncio.Queue()
@@ -81,7 +85,9 @@ async def run(directory):
         ("set_datetime", {"entity_id": "input_datetime.ping"}),
         ("set_datetime", {"entity_id": "input_datetime.ping", "date": "2024-04-03", "timestamp": 0}),
         ("set_datetime", {"entity_id": "input_datetime.ping", "datetime": "2025-07-01T10:12:13+03:00"}),
+        ("set_datetime", {"entity_id": "input_datetime.ping", "datetime": "2026-6-1 1:02:03"}),
         ("set_datetime", {"entity_id": "input_datetime.ping", "timestamp": 1730615400}),
+        ("set_datetime", {"entity_id": "input_datetime.ping", "date": "2024-11-03"}),
         ("set_datetime", {"entity_id": "input_datetime.ping", "datetime": "2024-11-03 01:30:00"}),
         ("set_datetime", {"entity_id": "input_datetime.ping", "datetime": "2024-03-10 02:30:00"}),
     ], 1):

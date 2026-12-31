@@ -1,6 +1,7 @@
 //! Keep the entire wall clock even when a helper exposes only one part.
 //! Editing its capabilities can reveal the previously hidden part again.
 use super::{Helper, Item};
+use ha_core::template::parse_datetime;
 use ha_core::{Attributes, Hass, Kind, Range, Schema, ServiceCall, ServiceError};
 use jiff::{
     Timestamp,
@@ -54,12 +55,11 @@ fn time(s: &str) -> Option<Time> {
 }
 fn parse(s: &str, flags: &Attributes, today: Date, tz: &TimeZone) -> Option<DateTime> {
     match (flags["has_date"] == true, flags["has_time"] == true) {
-        (true, true) => s
-            .parse::<Timestamp>()
-            .map(|t| t.to_zoned(tz.clone()).datetime())
-            .ok()
-            .or_else(|| wall_time(s))
-            .filter(|d| d.year() > 0),
+        (true, true) => {
+            let (dt, absolute) = parse_datetime(s)?;
+            let local = absolute.map_or(dt, |t| t.to_zoned(tz.clone()).datetime());
+            (local.year() > 0).then_some(local)
+        }
         (true, false) => Some(date(s)?.at(0, 0, 0, 0)),
         _ => Some(today.to_datetime(time(s)?)),
     }
@@ -90,9 +90,23 @@ pub(super) fn start(hass: &Hass, item: &Item, restore: Option<&str>) -> String {
             .initial
             .as_ref()
             .and_then(Value::as_str)
-            .and_then(|v| v.parse::<Timestamp>().ok())
+            .and_then(|v| parse_datetime(v)?.1)
     {
         return instant(t, tz);
+    }
+    // HA leaves the very first midnight naive. Its timestamp is host
+    // local, even if the configured HA zone differs.
+    if restore.is_none()
+        && item
+            .initial
+            .as_ref()
+            .and_then(Value::as_str)
+            .is_none_or(str::is_empty)
+    {
+        let system = TimeZone::system();
+        if let Ok(t) = system.to_timestamp(today.at(0, 0, 0, 0)) {
+            return instant(t, system);
+        }
     }
     let dt = item
         .initial
@@ -160,11 +174,7 @@ pub(super) fn attributes(hass: &Hass, s: &str, a: &mut Attributes) {
 // datetime.date() and datetime.time() discard an explicit offset for
 // service calls. An offset on an initial value is converted instead.
 fn wall_time(s: &str) -> Option<DateTime> {
-    s.strip_suffix('Z')
-        .unwrap_or(s)
-        .parse::<DateTime>()
-        .ok()
-        .filter(|d| d.year() > 0)
+    Some(parse_datetime(s)?.0)
 }
 
 pub(super) fn schema() -> Schema {
@@ -277,7 +287,18 @@ pub(super) fn apply(
     let next = day
         .unwrap_or(current.date())
         .to_datetime(clock.unwrap_or(current.time()));
-    let next = format!("{} {}", next.date(), next.time());
+    // Python's time() carries fold through a date-only write.
+    let tz = zone(hass);
+    let previous = tz.to_ambiguous_timestamp(current);
+    let next = if clock.is_none()
+        && matches!(previous.offset(), jiff::tz::AmbiguousOffset::Fold { .. })
+        && previous.later().ok() == helper.value.parse::<Timestamp>().ok()
+        && let Ok(t) = tz.to_ambiguous_timestamp(next).later()
+    {
+        instant(t, tz)
+    } else {
+        format!("{} {}", next.date(), next.time())
+    };
     attributes(hass, &next, &mut helper.attrs);
     Ok(next)
 }

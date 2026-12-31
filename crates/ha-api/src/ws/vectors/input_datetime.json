@@ -5,6 +5,10 @@
         "has_date": true,
         "initial": "2000-01-01"
       },
+      "fresh": {
+        "has_date": true,
+        "has_time": true
+      },
       "ping": {
         "has_date": true,
         "has_time": true,
@@ -108,6 +112,21 @@
         "year": 2000
       }
     ],
+    "input_datetime.fresh": [
+      "2023-11-14 17:13:20",
+      {
+        "day": 14,
+        "editable": false,
+        "has_date": true,
+        "has_time": true,
+        "hour": 17,
+        "minute": 13,
+        "month": 11,
+        "second": 20,
+        "timestamp": 1700000000.0,
+        "year": 2023
+      }
+    ],
     "input_datetime.ping": [
       "2024-02-29 04:34:56",
       {
@@ -157,6 +176,10 @@
         "input_datetime.birthday": {
           "has_date": true,
           "has_time": false
+        },
+        "input_datetime.fresh": {
+          "has_date": true,
+          "has_time": true
         },
         "input_datetime.ping": {
           "has_date": true,
@@ -216,6 +239,21 @@
             "year": 2000
           }
         ],
+        "input_datetime.fresh": [
+          "2026-06-01 00:00:00",
+          {
+            "day": 1,
+            "editable": false,
+            "has_date": true,
+            "has_time": true,
+            "hour": 0,
+            "minute": 0,
+            "month": 6,
+            "second": 0,
+            "timestamp": 1780272000.0,
+            "year": 2026
+          }
+        ],
         "input_datetime.ping": [
           "2024-02-29 04:34:56",
           {
@@ -265,6 +303,21 @@
             "month": 1,
             "timestamp": 946684800.0,
             "year": 2000
+          }
+        ],
+        "input_datetime.fresh": [
+          "2026-06-01 00:00:00",
+          {
+            "day": 1,
+            "editable": false,
+            "has_date": true,
+            "has_time": true,
+            "hour": 0,
+            "minute": 0,
+            "month": 6,
+            "second": 0,
+            "timestamp": 1780272000.0,
+            "year": 2026
           }
         ],
         "input_datetime.ping": [
@@ -318,6 +371,21 @@
             "year": 2000
           }
         ],
+        "input_datetime.fresh": [
+          "2026-06-01 00:00:00",
+          {
+            "day": 1,
+            "editable": false,
+            "has_date": true,
+            "has_time": true,
+            "hour": 0,
+            "minute": 0,
+            "month": 6,
+            "second": 0,
+            "timestamp": 1780272000.0,
+            "year": 2026
+          }
+        ],
         "input_datetime.ping": [
           "2025-12-01 03:45:00",
           {
@@ -369,6 +437,21 @@
             "year": 2023
           }
         ],
+        "input_datetime.fresh": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
+            "year": 2023
+          }
+        ],
         "input_datetime.ping": [
           "2023-11-14 17:13:20",
           {
@@ -406,6 +489,10 @@
         "input_datetime.birthday": {
           "has_date": true,
           "has_time": false
+        },
+        "input_datetime.fresh": {
+          "has_date": true,
+          "has_time": true
         },
         "input_datetime.ping": {
           "has_date": true,
@@ -460,6 +547,21 @@
             "has_time": false,
             "month": 11,
             "timestamp": 1699920000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.fresh": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
             "year": 2023
           }
         ],
@@ -525,6 +627,21 @@
             "year": 2023
           }
         ],
+        "input_datetime.fresh": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
+            "year": 2023
+          }
+        ],
         "input_datetime.ping": [
           "2023-11-14 17:13:20",
           {
@@ -583,6 +700,21 @@
             "has_time": false,
             "month": 11,
             "timestamp": 1699920000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.fresh": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
             "year": 2023
           }
         ],
@@ -677,6 +809,21 @@
             "timestamp": 0
           }
         ],
+        "input_datetime.fresh": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
+            "year": 2023
+          }
+        ],
         "input_datetime.ping": [
           "2023-11-14 17:13:20",
           {
@@ -746,6 +893,21 @@
             "has_time": false,
             "month": 11,
             "timestamp": 1699920000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.fresh": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
             "year": 2023
           }
         ],
@@ -827,6 +989,21 @@
             "year": 2023
           }
         ],
+        "input_datetime.fresh": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
+            "year": 2023
+          }
+        ],
         "input_datetime.ping": [
           "2023-11-14 17:13:20",
           {
@@ -887,6 +1064,21 @@
             "has_time": false,
             "month": 11,
             "timestamp": 1699920000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.fresh": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
             "year": 2023
           }
         ],
@@ -954,6 +1146,21 @@
             "year": 2023
           }
         ],
+        "input_datetime.fresh": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
+            "year": 2023
+          }
+        ],
         "input_datetime.ping": [
           "2023-11-14 17:13:20",
           {
@@ -1015,6 +1222,21 @@
             "has_time": false,
             "month": 11,
             "timestamp": 1699920000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.fresh": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
             "year": 2023
           }
         ],
@@ -1082,6 +1304,21 @@
             "year": 2023
           }
         ],
+        "input_datetime.fresh": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
+            "year": 2023
+          }
+        ],
         "input_datetime.ping": [
           "2023-11-14 17:13:20",
           {
@@ -1142,6 +1379,21 @@
             "has_time": false,
             "month": 11,
             "timestamp": 1699920000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.fresh": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
             "year": 2023
           }
         ],
@@ -1210,6 +1462,21 @@
             "year": 2023
           }
         ],
+        "input_datetime.fresh": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
+            "year": 2023
+          }
+        ],
         "input_datetime.ping": [
           "2023-11-14 17:13:20",
           {
@@ -1273,6 +1540,21 @@
             "year": 2023
           }
         ],
+        "input_datetime.fresh": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
+            "year": 2023
+          }
+        ],
         "input_datetime.ping": [
           "2025-07-01 10:12:13",
           {
@@ -1319,6 +1601,84 @@
     },
     {
       "data": {
+        "datetime": "2026-6-1 1:02:03",
+        "entity_id": "input_datetime.ping"
+      },
+      "service": "set_datetime",
+      "states": {
+        "input_datetime.birthday": [
+          "2023-11-14",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": false,
+            "month": 11,
+            "timestamp": 1699920000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.fresh": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.ping": [
+          "2026-06-01 01:02:03",
+          {
+            "day": 1,
+            "editable": false,
+            "friendly_name": "Ping",
+            "has_date": true,
+            "has_time": true,
+            "hour": 1,
+            "minute": 2,
+            "month": 6,
+            "second": 3,
+            "timestamp": 1780290123.0,
+            "year": 2026
+          }
+        ],
+        "input_datetime.ping_2": [
+          "17:13:20",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "has_date": false,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "second": 20,
+            "timestamp": 62000
+          }
+        ],
+        "input_datetime.restore": [
+          "07:08:09",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "has_date": false,
+            "has_time": true,
+            "hour": 7,
+            "minute": 8,
+            "second": 9,
+            "timestamp": 25689
+          }
+        ]
+      }
+    },
+    {
+      "data": {
         "entity_id": "input_datetime.ping",
         "timestamp": 1730615400
       },
@@ -1333,6 +1693,99 @@
             "has_time": false,
             "month": 11,
             "timestamp": 1699920000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.fresh": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.ping": [
+          "2024-11-03 01:30:00",
+          {
+            "day": 3,
+            "editable": false,
+            "friendly_name": "Ping",
+            "has_date": true,
+            "has_time": true,
+            "hour": 1,
+            "minute": 30,
+            "month": 11,
+            "second": 0,
+            "timestamp": 1730615400.0,
+            "year": 2024
+          }
+        ],
+        "input_datetime.ping_2": [
+          "17:13:20",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "has_date": false,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "second": 20,
+            "timestamp": 62000
+          }
+        ],
+        "input_datetime.restore": [
+          "07:08:09",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "has_date": false,
+            "has_time": true,
+            "hour": 7,
+            "minute": 8,
+            "second": 9,
+            "timestamp": 25689
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "date": "2024-11-03",
+        "entity_id": "input_datetime.ping"
+      },
+      "service": "set_datetime",
+      "states": {
+        "input_datetime.birthday": [
+          "2023-11-14",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": false,
+            "month": 11,
+            "timestamp": 1699920000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.fresh": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
             "year": 2023
           }
         ],
@@ -1399,6 +1852,21 @@
             "year": 2023
           }
         ],
+        "input_datetime.fresh": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
+            "year": 2023
+          }
+        ],
         "input_datetime.ping": [
           "2024-11-03 01:30:00",
           {
@@ -1459,6 +1927,21 @@
             "has_time": false,
             "month": 11,
             "timestamp": 1699920000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.fresh": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
             "year": 2023
           }
         ],

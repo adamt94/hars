@@ -1185,6 +1185,11 @@ the restored state. Without either, the helper starts at local midnight.
 Use `input_datetime.set_datetime` with `date`, `time` or both to change
 individual parts. Alternatively, pass a complete `datetime` or a Unix
 `timestamp`. A timestamp converts to the configured time zone.
+A time trigger can use `at: input_datetime.alarm` or an `entity_id` and
+a signed `offset`. A time alone repeats daily. A date schedules one
+occurrence, at midnight if it has no time. Editing the helper reschedules
+the trigger.
+
 Administrators can reload YAML with `input_datetime.reload`. Import
 preserves `.storage/input_datetime`.
 

@@ -77,3 +77,49 @@ pub async fn sleep_until_wall(hass: &Hass, at: Timestamp) {
         tokio::time::sleep_until(clock.instant() + wait).await;
     }
 }
+
+/// Input datetime helpers schedule a single local date or a recurring time.
+/// HA applies the offset in wall time before resolving the local zone.
+pub fn next_helper(
+    hass: &Hass,
+    id: &ha_core::EntityId,
+    offset: jiff::SignedDuration,
+    from: Timestamp,
+    micro: i32,
+) -> Option<Timestamp> {
+    let state = hass.states().get(id)?;
+    let attrs = &state.attributes;
+    let component = |name: &str| attrs.get(name)?.as_i64()?.try_into().ok();
+    let at = if attrs.get("has_time")?.as_bool()? {
+        Time::new(
+            component("hour")?,
+            component("minute")?,
+            component("second")?,
+            0,
+        )
+        .ok()?
+    } else {
+        Time::midnight()
+    };
+    if attrs.get("has_date")?.as_bool()? {
+        let date = jiff::civil::Date::new(
+            attrs.get("year")?.as_i64()?.try_into().ok()?,
+            component("month")?,
+            component("day")?,
+        )
+        .ok()?;
+        let dt = date.to_datetime(at).checked_add(offset).ok()?;
+        let next = tz(hass).to_timestamp(dt).ok()?;
+        (next >= from).then_some(next)
+    } else if attrs.get("has_time")?.as_bool()? {
+        let at = at.wrapping_add(offset);
+        next_local(
+            hass,
+            from,
+            at.with().subsec_nanosecond(0).build().ok()?,
+            micro,
+        )
+    } else {
+        None
+    }
+}

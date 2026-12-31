@@ -83,6 +83,12 @@ impl Complex {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub enum AtTime {
+    Daily(jiff::civil::Time),
+    Helper(ha_core::EntityId, jiff::SignedDuration),
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub enum TriggerKind {
     #[cfg(feature = "mqtt")]
     Mqtt {
@@ -106,7 +112,7 @@ pub enum TriggerKind {
         value_template: Option<Tpl>,
     },
     /// One `at` each (HA attaches one tracker per time).
-    Time { at: Vec<jiff::civil::Time> },
+    Time { at: Vec<AtTime> },
     /// The `template` integration's trigger.
     Template {
         value_template: Tpl,
@@ -411,6 +417,14 @@ fn no_template_here(v: &Value, what: &str, at: &str) -> R<()> {
 /// `cv.positive_time_period`: `{hours, minutes, seconds, milliseconds,
 /// days}`, `"HH:MM[:SS]"`, or seconds.
 fn duration(v: &Value, what: &str, at: &str) -> R<Duration> {
+    let micros = period(v, what, at)?;
+    if micros < 0 {
+        return Err(format!("Time period must be positive @ data{at}"));
+    }
+    Ok(Duration::from_micros(micros as u64))
+}
+
+fn period(v: &Value, what: &str, at: &str) -> R<i64> {
     no_template_here(v, what, at)?;
     let bad = || format!("expected a time period @ data{at}");
     let number = |v: &Value| match v {
@@ -475,10 +489,31 @@ fn duration(v: &Value, what: &str, at: &str) -> R<Duration> {
         fraction.round()
     };
     let micros = whole + rounded;
-    if !(0.0..1e16).contains(&micros) {
+    if !(0.0..1e16).contains(&micros.abs()) {
         return Err(format!("Time period must be positive @ data{at}"));
     }
-    Ok(Duration::from_micros(micros as u64))
+    Ok(micros as i64)
+}
+
+fn helper_time(v: &Value, here: &str) -> R<Option<AtTime>> {
+    if let Some(id) = v.get("entity_id").unwrap_or(v).as_str()
+        && let Ok(id) = ha_core::EntityId::parse(id)
+        && id.domain() == "input_datetime"
+    {
+        if let Some(map) = v.as_object() {
+            only_keys(map, &["entity_id", "offset"], here)?;
+        }
+        let offset = v
+            .get("offset")
+            .map(|v| period(v, "offset", &path(here, "offset")))
+            .transpose()?
+            .unwrap_or_default();
+        return Ok(Some(AtTime::Helper(
+            id,
+            jiff::SignedDuration::from_micros(offset),
+        )));
+    }
+    Ok(None)
 }
 
 fn only_keys(o: &Map<String, Value>, allowed: &[&str], at: &str) -> R<()> {
@@ -778,7 +813,10 @@ impl Ctx {
                     .map(|(i, v)| {
                         let here = format!("{at}['at'][{i}]");
                         no_template_here(v, "at", &here)?;
-                        time(v).ok_or_else(|| {
+                        if let Some(at) = helper_time(v, &here)? {
+                            return Ok(at);
+                        }
+                        time(v).map(AtTime::Daily).ok_or_else(|| {
                             format!("Expected HH:MM, HH:MM:SS, an Entity ID with domain 'input_datetime' or 'sensor', a combination of a timestamp sensor entity and an offset, or Limited Template @ data{here}")
                         })
                     })

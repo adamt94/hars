@@ -97,6 +97,18 @@ mod literal;
 mod names;
 mod num;
 mod pytime;
+
+/// HA's dt_util.parse_datetime, preserving the written wall time and,
+/// for explicit offsets only, the corresponding absolute instant.
+pub fn parse_datetime(s: &str) -> Option<(jiff::civil::DateTime, Option<jiff::Timestamp>)> {
+    let dt = pytime::parse_datetime(s).ok()?;
+    let instant = if dt.tz.is_some() {
+        Some(jiff::Timestamp::from_microsecond(dt.instant()).ok()?)
+    } else {
+        None
+    };
+    Some((dt.wall.jiff(), instant))
+}
 pub mod run;
 mod syntax;
 #[cfg(test)]

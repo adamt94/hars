@@ -4191,6 +4191,20 @@ async fn input_select_collection_and_restore_match_ha() {
 
 #[tokio::test]
 async fn input_datetime_collection_and_restore_match_ha() {
+    // Python's naive timestamp() uses the process zone. Match the generator
+    // without changing the environment of concurrent tests.
+    if std::env::var("TZ").as_deref() != Ok("UTC") {
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .env("TZ", "UTC")
+            .args([
+                "--exact",
+                "ws::tests::input_datetime_collection_and_restore_match_ha",
+            ])
+            .status()
+            .unwrap();
+        assert!(status.success());
+        return;
+    }
     let v: Value = serde_json::from_str(include_str!("vectors/input_datetime.json")).unwrap();
     replay_input("input_datetime", v, |c| &c.input_datetime).await;
 }
