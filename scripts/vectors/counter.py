@@ -142,7 +142,7 @@ async def run(directory):
         path.mkdir()
         (path / "counter").write_text(raw)
         big = json.loads(subprocess.check_output(
-            [sys.executable, "-I", __file__, old, json.dumps({"counter":{"wide":{"initial":2**64+1}}})]))
+            [sys.executable, "-I", __file__, old, json.dumps({"counter":{"wide":{"initial":2**64+1}, "ceiling":{"maximum":2**127}, "giant":{"initial":2**127}}})]))
     result = {"large_store": raw, "large_states": big, "rejected": rejected,
               "restored": restored, "config": config, "steps": steps, "initial": initial,
               "descriptions": descriptions, "store": store}
@@ -175,12 +175,24 @@ async def restart(directory, config):
         retry = {"id": 30, "type": "counter/create", "name": "Overflow"}
         conn.async_handle(retry.copy())
         restored["retry"] = {"msg": retry, "reply": await asyncio.wait_for(replies.get(), 5)}
+        from homeassistant.components.websocket_api.messages import message_to_json_bytes
+
+        async def wire(queue):
+            reply = await asyncio.wait_for(queue.get(), 5)
+            return json.loads(reply if isinstance(reply, bytes) else message_to_json_bytes(reply))
+
+        conn.async_handle({"id": 31, "type": "counter/list"})
+        restored["list"] = await wire(replies)
+        events = asyncio.Queue()
+        sub = ActiveConnection(logging.getLogger(__name__), fresh, events.put_nowait, user, None, None)
+        sub.async_handle({"id": 1, "type": "counter/subscribe"})
+        restored["subscribe"] = [await wire(events), await wire(events)]
         for key, msg in [
-            ("remove", {"id": 31, "type": "counter/delete", "counter_id": "overflow"}),
-            ("again", {"id": 32, "type": "counter/create", "name": "Overflow"}),
+            ("remove", {"id": 32, "type": "counter/delete", "counter_id": "overflow"}),
+            ("again", {"id": 33, "type": "counter/create", "name": "Overflow"}),
         ]:
             conn.async_handle(msg.copy())
-            restored[key] = {"msg": msg, "reply": await asyncio.wait_for(replies.get(), 5)}
+            restored[key] = {"msg": msg, "reply": await wire(replies), "event": await wire(events)}
     await fresh.async_block_till_done()
     await fresh.async_stop(force=True)
     print(json.dumps(restored, default=json.loads))

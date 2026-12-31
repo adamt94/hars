@@ -410,7 +410,7 @@ impl Collection {
                 || {
                     restore
                         .last_state(entity.as_str())
-                        .and_then(|s| s["state"].as_str()?.parse().ok())
+                        .and_then(|s| counter::restored(s["state"].as_str()?, &item.extra))
                 },
             ))
         } else if self.domain == DATETIME {
@@ -677,9 +677,9 @@ impl Inputs {
                 if item.extra["restore"] == true
                     && let Some(value) = restore
                         .last_state(new.as_str())
-                        .and_then(|s| s["state"].as_str()?.parse().ok())
+                        .and_then(|s| counter::restored(s["state"].as_str()?, &item.extra))
                 {
-                    helper.value = counter::bounded(value, &item.extra).into();
+                    helper.value = value.into();
                 }
             }
             restore.register(new.as_str(), None);

@@ -89,18 +89,39 @@
   "large_states": {
     "after": {
       "counter.big": "1.84467440737096e+19",
+      "counter.ceiling": "1",
       "counter.floor": "1.84467440737096e+19",
+      "counter.giant": "170141183460469231731687303715884105729",
       "counter.near": "18446744073709551617",
       "counter.wide": "18446744073709551618"
     },
     "again": {
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "counter_id": "overflow",
+            "item": {
+              "id": "overflow",
+              "initial": 0,
+              "maximum": null,
+              "minimum": null,
+              "name": "Overflow",
+              "restore": true,
+              "step": 1
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
       "msg": {
-        "id": 32,
+        "id": 33,
         "name": "Overflow",
         "type": "counter/create"
       },
       "reply": {
-        "id": 32,
+        "id": 33,
         "result": {
           "id": "overflow",
           "initial": 0,
@@ -116,9 +137,20 @@
     },
     "before": {
       "counter.big": "1.84467440737096e+19",
+      "counter.ceiling": "0",
       "counter.floor": "0",
+      "counter.giant": "170141183460469231731687303715884105728",
       "counter.near": "18446744073709551615",
       "counter.wide": "18446744073709551617"
+    },
+    "list": {
+      "error": {
+        "code": "unknown_error",
+        "message": "Invalid JSON in response"
+      },
+      "id": 31,
+      "success": false,
+      "type": "result"
     },
     "overflow": {
       "msg": {
@@ -138,13 +170,22 @@
       }
     },
     "remove": {
+      "event": {
+        "error": {
+          "code": "unknown_error",
+          "message": "Invalid JSON in response"
+        },
+        "id": 1,
+        "success": false,
+        "type": "result"
+      },
       "msg": {
         "counter_id": "overflow",
-        "id": 31,
+        "id": 32,
         "type": "counter/delete"
       },
       "reply": {
-        "id": 31,
+        "id": 32,
         "result": null,
         "success": true,
         "type": "result"
@@ -170,7 +211,24 @@
         "success": true,
         "type": "result"
       }
-    }
+    },
+    "subscribe": [
+      {
+        "id": 1,
+        "result": null,
+        "success": true,
+        "type": "result"
+      },
+      {
+        "error": {
+          "code": "unknown_error",
+          "message": "Invalid JSON in response"
+        },
+        "id": 1,
+        "success": false,
+        "type": "result"
+      }
+    ]
   },
   "large_store": "{\"key\": \"counter\", \"version\": 1, \"minor_version\": 1, \"data\": {\"items\": [{\"id\": \"big\", \"name\": \"Big\", \"initial\": 18446744073709551616, \"step\": 1, \"minimum\": null, \"maximum\": null, \"restore\": true}, {\"id\": \"floor\", \"name\": \"Floor\", \"initial\": 0, \"step\": 1, \"minimum\": 18446744073709551616, \"maximum\": null, \"restore\": true}, {\"id\": \"near\", \"name\": \"Near\", \"initial\": 18446744073709551615, \"step\": 2, \"minimum\": 18446744073709551616, \"maximum\": null, \"restore\": true}]}}",
   "rejected": {

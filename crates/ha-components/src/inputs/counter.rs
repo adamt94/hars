@@ -2,6 +2,7 @@
 //! take the state below zero. Only set_value enforces multiples of step.
 use super::{Helper, Item};
 use ha_core::{Attributes, EntityId, Kind, Range, Schema, ServiceCall, ServiceError};
+use num_bigint::BigInt;
 use serde_json::{Value, json};
 
 pub(super) const NONNEGATIVE: Kind = Kind::Int(Range {
@@ -100,6 +101,32 @@ fn compare_float(n: i128, f: f64) -> std::cmp::Ordering {
     })
 }
 
+// The YAML loader preserves Python integers outside the JSON range as
+// decimal text. Keep common counters on the allocation-free i128 path.
+fn big(v: &Value) -> Option<BigInt> {
+    if let Some(n) = integer(v) {
+        return Some(n.into());
+    }
+    v.as_str()?.parse().ok()
+}
+
+fn big_bounds(mut n: BigInt, attrs: &Attributes) -> String {
+    if let Some(min) = attrs.get("minimum").and_then(big) {
+        n = n.max(min)
+    }
+    if let Some(max) = attrs.get("maximum").and_then(big) {
+        n = n.min(max)
+    }
+    n.to_string()
+}
+
+pub(super) fn restored(s: &str, attrs: &Attributes) -> Option<String> {
+    if let Ok(n) = s.parse() {
+        return Some(bounded(n, attrs));
+    }
+    Some(big_bounds(s.parse().ok()?, attrs))
+}
+
 pub(super) fn bounded(n: i128, config: &Attributes) -> String {
     // max(minimum, state), then min(maximum, state). On a tie Python
     // retains the first argument, including the type of the bound.
@@ -110,6 +137,9 @@ pub(super) fn bounded(n: i128, config: &Attributes) -> String {
             continue;
         };
         let exact = integer(limit);
+        if exact.is_none() && limit.is_string() {
+            return big_bounds(n.into(), config);
+        }
         let other = limit.as_f64().unwrap_or_default();
         let order = match (current, exact) {
             (Some(a), Some(b)) => a.cmp(&b),
@@ -128,11 +158,11 @@ pub(super) fn bounded(n: i128, config: &Attributes) -> String {
 pub(super) fn state(
     item: &Item,
     previous: Option<&str>,
-    restore: impl FnOnce() -> Option<i128>,
+    restore: impl FnOnce() -> Option<String>,
 ) -> String {
     if let Some(previous) = previous {
-        if let Ok(n) = previous.parse() {
-            return bounded(n, &item.extra);
+        if let Some(n) = restored(previous, &item.extra) {
+            return n;
         }
         if let Ok(n) = previous.parse() {
             return float_state(n, &item.extra);
@@ -141,7 +171,7 @@ pub(super) fn state(
     if item.extra["restore"] == true
         && let Some(n) = restore()
     {
-        return bounded(n, &item.extra);
+        return n;
     }
     // Initial values are not clamped.
     item.initial
@@ -168,6 +198,34 @@ pub(super) fn apply(
     let attrs = &helper.attrs;
     let step = integer(&attrs["step"]);
     let current = helper.value.parse::<i128>().ok();
+    if action != "set_value" && !attrs["step"].is_f64() && !helper.value.contains(['.', 'e']) {
+        let overflow = match action {
+            "increment" => current
+                .zip(step)
+                .and_then(|(v, d)| v.checked_add(d))
+                .is_none(),
+            "decrement" => current
+                .zip(step)
+                .and_then(|(v, d)| v.checked_sub(d))
+                .is_none(),
+            _ => attrs["initial"].is_string() && integer(&attrs["initial"]).is_none(),
+        };
+        if overflow {
+            let invalid = || ServiceError::Failed("invalid counter integer".into());
+            let next = if action == "reset" {
+                big(&attrs["initial"]).ok_or_else(invalid)?
+            } else {
+                let value = helper.value.parse::<BigInt>().map_err(|_| invalid())?;
+                let step = big(&attrs["step"]).ok_or_else(invalid)?;
+                if action == "increment" {
+                    value + step
+                } else {
+                    value - step
+                }
+            };
+            return Ok(big_bounds(next, attrs));
+        }
+    }
     let wide = match action {
         "increment" | "decrement" => step.is_none() || current.is_none(),
         "reset" => attrs["initial"].is_f64(),
@@ -204,6 +262,9 @@ pub(super) fn apply(
                         } else {
                             value < n
                         }
+                    } else if let Some(n) = limit.as_str() {
+                        // A bound beyond i128 dominates every service value.
+                        (key == "maximum") == n.starts_with('-')
                     } else if let Some(n) = limit.as_f64() {
                         if key == "maximum" {
                             compare_float(value, n).is_gt()
@@ -223,6 +284,8 @@ pub(super) fn apply(
             }
             let multiple = if let Some(step) = step {
                 value.checked_rem(step).map(|n| n == 0)
+            } else if attrs["step"].is_string() {
+                Some(value == 0)
             } else {
                 attrs["step"]
                     .as_f64()

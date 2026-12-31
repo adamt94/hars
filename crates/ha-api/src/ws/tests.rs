@@ -4223,7 +4223,7 @@ async fn counter_collection_and_restore_match_ha() {
     let reg = ha_registry::Registry::new(&h, &dir, Default::default());
     let components = ha_components::Components::load_strict(&dir).unwrap();
     let yaml =
-        ha_core::yaml::parse("counter:\n  wide:\n    initial: 18446744073709551617").unwrap();
+        ha_core::yaml::parse("counter:\n  wide:\n    initial: 18446744073709551617\n  ceiling:\n    maximum: 170141183460469231731687303715884105728\n  giant:\n    initial: 170141183460469231731687303715884105728").unwrap();
     components.counter.setup(&h, &reg, Some(&yaml), &dir);
     let snapshot = || {
         Value::Object(
@@ -4254,9 +4254,23 @@ async fn counter_collection_and_restore_match_ha() {
     };
     let server = server_on(h, config.clone()).await;
     let mut client = Client::authed(&server, &token(&server.auth).0).await;
-    for key in ["overflow", "retry", "remove", "again"] {
+    for key in ["overflow", "retry"] {
         let request = &v["large_states"][key];
         assert_eq!(client.call(request["msg"].clone()).await, request["reply"]);
+    }
+    assert_eq!(
+        client.call(json!({"id":31,"type":"counter/list"})).await,
+        v["large_states"]["list"]
+    );
+    let mut sub = Client::authed(&server, &token(&server.auth).0).await;
+    sub.send(json!({"id":1,"type":"counter/subscribe"})).await;
+    for reply in v["large_states"]["subscribe"].as_array().unwrap() {
+        assert_eq!(&sub.recv().await, reply);
+    }
+    for key in ["remove", "again"] {
+        let request = &v["large_states"][key];
+        assert_eq!(client.call(request["msg"].clone()).await, request["reply"]);
+        assert_eq!(sub.recv().await, request["event"]);
     }
     config.components.flush().await;
     reg.flush().await;

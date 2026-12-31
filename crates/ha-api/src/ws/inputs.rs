@@ -121,6 +121,13 @@ pub(super) fn dispatch(
     Some(handle(conn, id, domain, action, msg, order))
 }
 
+// Out-of-range Python integers are carried as decimal text internally.
+// HA's WebSocket JSON encoder rejects the whole result or event.
+fn overflows(item: &Value) -> bool {
+    ["initial", "step", "minimum", "maximum"]
+        .iter()
+        .any(|k| item.get(*k).is_some_and(Value::is_string))
+}
 fn handle(
     conn: &mut Conn,
     id: u64,
@@ -148,12 +155,32 @@ fn handle(
     if matches!(action, "list" | "subscribe") {
         only_keys(msg, &[])?;
         if action == "list" {
-            conn.out.result(id, inputs.list());
+            let items = inputs.list();
+            if domain == COUNTER
+                && items
+                    .as_array()
+                    .is_some_and(|rows| rows.iter().any(overflows))
+            {
+                conn.out
+                    .error(json!(id), "unknown_error", "Invalid JSON in response");
+            } else {
+                conn.out.result(id, items);
+            }
             return Ok(());
         }
         let (initial, mut rx) = inputs.subscribe();
         conn.out.result(id, Value::Null);
-        conn.out.event(id, &initial);
+        let counter = domain == COUNTER;
+        if counter
+            && initial
+                .as_array()
+                .is_some_and(|rows| rows.iter().any(|v| overflows(&v["item"])))
+        {
+            conn.out
+                .error(json!(id), "unknown_error", "Invalid JSON in response");
+        } else {
+            conn.out.event(id, &initial);
+        }
         let out = conn.out.clone();
         let live = Arc::new(parking_lot::Mutex::new(true));
         let task_live = live.clone();
@@ -162,7 +189,15 @@ fn handle(
                 match rx.recv().await {
                     Ok(change) => {
                         let active = task_live.lock();
-                        if !*active || !out.event(id, &json!([*change])) {
+                        if !*active {
+                            return;
+                        }
+                        let sent = if counter && overflows(&change["item"]) {
+                            out.error(json!(id), "unknown_error", "Invalid JSON in response")
+                        } else {
+                            out.event(id, &json!([*change]))
+                        };
+                        if !sent {
                             return;
                         }
                     }
