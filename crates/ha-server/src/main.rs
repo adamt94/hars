@@ -152,6 +152,9 @@ async fn run(thp_disabled: std::io::Result<bool>) -> anyhow::Result<()> {
     components
         .input_text
         .setup(&hass, &registry, config_yaml.as_ref(), &config_dir);
+    components
+        .input_number
+        .setup(&hass, &registry, config_yaml.as_ref(), &config_dir);
     components.track(&hass);
     components.save_to(&config_dir);
     api_config.components = components;
@@ -337,6 +340,7 @@ async fn run(thp_disabled: std::io::Result<bool>) -> anyhow::Result<()> {
         ("input_boolean", &api_config.components.input_boolean),
         ("input_button", &api_config.components.input_button),
         ("input_text", &api_config.components.input_text),
+        ("input_number", &api_config.components.input_number),
     ] {
         let auth = auth.clone();
         let dir = config_dir.clone();

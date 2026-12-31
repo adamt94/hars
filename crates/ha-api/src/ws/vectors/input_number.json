@@ -1,0 +1,1073 @@
+{
+  "config": {
+    "input_number": {
+      "ping": {
+        "initial": 1.25,
+        "max": 3,
+        "min": -2,
+        "name": "Ping",
+        "step": 0.25,
+        "unit_of_measurement": "m"
+      }
+    }
+  },
+  "descriptions": {
+    "decrement": {
+      "fields": {},
+      "target": {
+        "entity": [
+          {
+            "domain": [
+              "input_number"
+            ]
+          }
+        ]
+      }
+    },
+    "increment": {
+      "fields": {},
+      "target": {
+        "entity": [
+          {
+            "domain": [
+              "input_number"
+            ]
+          }
+        ]
+      }
+    },
+    "reload": {
+      "fields": {}
+    },
+    "set_value": {
+      "fields": {
+        "value": {
+          "required": true,
+          "selector": {
+            "number": {
+              "max": 9.223372036854776e+18,
+              "min": 0.0,
+              "mode": "box",
+              "step": 0.001
+            }
+          }
+        }
+      },
+      "target": {
+        "entity": [
+          {
+            "domain": [
+              "input_number"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "initial": [
+    {
+      "id": 1,
+      "result": null,
+      "success": true,
+      "type": "result"
+    },
+    {
+      "event": [],
+      "id": 1,
+      "type": "event"
+    }
+  ],
+  "rejected": {
+    "msg": {
+      "id": 1,
+      "max": 2,
+      "min": 4,
+      "name": "Note",
+      "type": "input_number/create"
+    },
+    "reply": {
+      "error": {
+        "code": "unauthorized",
+        "message": "Unauthorized"
+      },
+      "id": 1,
+      "success": false,
+      "type": "result"
+    }
+  },
+  "restored": {
+    "input_number.ping": [
+      "1.25",
+      {
+        "editable": false,
+        "friendly_name": "Ping",
+        "initial": 1.25,
+        "max": 3.0,
+        "min": -2.0,
+        "mode": "slider",
+        "step": 0.25,
+        "unit_of_measurement": "m"
+      }
+    ],
+    "input_number.ping_2": [
+      "1.0",
+      {
+        "editable": true,
+        "friendly_name": "Ring",
+        "initial": null,
+        "max": 1.0,
+        "min": -1.0,
+        "mode": "slider",
+        "step": 1.0
+      }
+    ],
+    "input_number.restore": [
+      "0.0",
+      {
+        "editable": true,
+        "friendly_name": "Restore",
+        "initial": null,
+        "max": 5.0,
+        "min": -2.0,
+        "mode": "slider",
+        "step": 1.0
+      }
+    ]
+  },
+  "steps": [
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "input_number_id": "ping_2",
+            "item": {
+              "icon": "mdi:bell",
+              "id": "ping_2",
+              "max": 2.0,
+              "min": -1.0,
+              "mode": "box",
+              "name": "Ping",
+              "step": 1.0
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "icon": "mdi:bell",
+        "id": 1,
+        "max": 2,
+        "min": "-1",
+        "mode": "box",
+        "name": "Ping",
+        "type": "input_number/create"
+      },
+      "reply": {
+        "id": 1,
+        "result": {
+          "icon": "mdi:bell",
+          "id": "ping_2",
+          "max": 2.0,
+          "min": -1.0,
+          "mode": "box",
+          "name": "Ping",
+          "step": 1.0
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_number.ping": [
+          "1.25",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 1.25,
+            "max": 3.0,
+            "min": -2.0,
+            "mode": "slider",
+            "step": 0.25,
+            "unit_of_measurement": "m"
+          }
+        ],
+        "input_number.ping_2": [
+          "-1.0",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "icon": "mdi:bell",
+            "initial": null,
+            "max": 2.0,
+            "min": -1.0,
+            "mode": "box",
+            "step": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "all"
+      },
+      "service": "increment",
+      "states": {
+        "input_number.ping": [
+          "1.5",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 1.25,
+            "max": 3.0,
+            "min": -2.0,
+            "mode": "slider",
+            "step": 0.25,
+            "unit_of_measurement": "m"
+          }
+        ],
+        "input_number.ping_2": [
+          "0.0",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "icon": "mdi:bell",
+            "initial": null,
+            "max": 2.0,
+            "min": -1.0,
+            "mode": "box",
+            "step": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "all"
+      },
+      "service": "decrement",
+      "states": {
+        "input_number.ping": [
+          "1.25",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 1.25,
+            "max": 3.0,
+            "min": -2.0,
+            "mode": "slider",
+            "step": 0.25,
+            "unit_of_measurement": "m"
+          }
+        ],
+        "input_number.ping_2": [
+          "-1.0",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "icon": "mdi:bell",
+            "initial": null,
+            "max": 2.0,
+            "min": -1.0,
+            "mode": "box",
+            "step": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "input_number.ping_2"
+      },
+      "service": "decrement",
+      "states": {
+        "input_number.ping": [
+          "1.25",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 1.25,
+            "max": 3.0,
+            "min": -2.0,
+            "mode": "slider",
+            "step": 0.25,
+            "unit_of_measurement": "m"
+          }
+        ],
+        "input_number.ping_2": [
+          "-1.0",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "icon": "mdi:bell",
+            "initial": null,
+            "max": 2.0,
+            "min": -1.0,
+            "mode": "box",
+            "step": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "all",
+        "value": "1.9"
+      },
+      "service": "set_value",
+      "states": {
+        "input_number.ping": [
+          "1.9",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 1.25,
+            "max": 3.0,
+            "min": -2.0,
+            "mode": "slider",
+            "step": 0.25,
+            "unit_of_measurement": "m"
+          }
+        ],
+        "input_number.ping_2": [
+          "1.9",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "icon": "mdi:bell",
+            "initial": null,
+            "max": 2.0,
+            "min": -1.0,
+            "mode": "box",
+            "step": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "input_number.ping_2"
+      },
+      "service": "increment",
+      "states": {
+        "input_number.ping": [
+          "1.9",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 1.25,
+            "max": 3.0,
+            "min": -2.0,
+            "mode": "slider",
+            "step": 0.25,
+            "unit_of_measurement": "m"
+          }
+        ],
+        "input_number.ping_2": [
+          "2.0",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "icon": "mdi:bell",
+            "initial": null,
+            "max": 2.0,
+            "min": -1.0,
+            "mode": "box",
+            "step": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "input_number.ping",
+        "value": 4
+      },
+      "error": "Invalid value for input_number.ping: 4.0 (range -2.0 - 3.0)",
+      "service": "set_value",
+      "states": {
+        "input_number.ping": [
+          "1.9",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 1.25,
+            "max": 3.0,
+            "min": -2.0,
+            "mode": "slider",
+            "step": 0.25,
+            "unit_of_measurement": "m"
+          }
+        ],
+        "input_number.ping_2": [
+          "2.0",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "icon": "mdi:bell",
+            "initial": null,
+            "max": 2.0,
+            "min": -1.0,
+            "mode": "box",
+            "step": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "updated",
+            "input_number_id": "ping_2",
+            "item": {
+              "id": "ping_2",
+              "initial": 0.0,
+              "max": 1.0,
+              "min": -1.0,
+              "mode": "slider",
+              "name": "Ring",
+              "step": 1.0
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 8,
+        "initial": 0,
+        "input_number_id": "ping_2",
+        "max": 1,
+        "min": -1,
+        "name": "Ring",
+        "type": "input_number/update"
+      },
+      "reply": {
+        "id": 8,
+        "result": {
+          "id": "ping_2",
+          "initial": 0.0,
+          "max": 1.0,
+          "min": -1.0,
+          "mode": "slider",
+          "name": "Ring",
+          "step": 1.0
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_number.ping": [
+          "1.9",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 1.25,
+            "max": 3.0,
+            "min": -2.0,
+            "mode": "slider",
+            "step": 0.25,
+            "unit_of_measurement": "m"
+          }
+        ],
+        "input_number.ping_2": [
+          "1.0",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0.0,
+            "max": 1.0,
+            "min": -1.0,
+            "mode": "slider",
+            "step": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 9,
+        "type": "input_number/list"
+      },
+      "reply": {
+        "id": 9,
+        "result": [
+          {
+            "id": "ping_2",
+            "initial": 0.0,
+            "max": 1.0,
+            "min": -1.0,
+            "mode": "slider",
+            "name": "Ring",
+            "step": 1.0
+          }
+        ],
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_number.ping": [
+          "1.9",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 1.25,
+            "max": 3.0,
+            "min": -2.0,
+            "mode": "slider",
+            "step": 0.25,
+            "unit_of_measurement": "m"
+          }
+        ],
+        "input_number.ping_2": [
+          "1.0",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0.0,
+            "max": 1.0,
+            "min": -1.0,
+            "mode": "slider",
+            "step": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 10,
+        "max": 2,
+        "min": 2,
+        "mode": "slider",
+        "name": "Invalid",
+        "step": 1,
+        "type": "input_number/create"
+      },
+      "reply": {
+        "error": {
+          "code": "invalid_format",
+          "message": "Maximum (2.0) is not greater than minimum (2.0). Got {'max': 2.0, 'min': 2.0, 'mode': 'slider', 'name': 'Invalid', 'step': 1.0}"
+        },
+        "id": 10,
+        "success": false,
+        "type": "result"
+      },
+      "states": {
+        "input_number.ping": [
+          "1.9",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 1.25,
+            "max": 3.0,
+            "min": -2.0,
+            "mode": "slider",
+            "step": 0.25,
+            "unit_of_measurement": "m"
+          }
+        ],
+        "input_number.ping_2": [
+          "1.0",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0.0,
+            "max": 1.0,
+            "min": -1.0,
+            "mode": "slider",
+            "step": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 11,
+        "initial": 102,
+        "max": 100,
+        "min": 2,
+        "mode": "box",
+        "name": "Invalid",
+        "step": 1,
+        "type": "input_number/create"
+      },
+      "reply": {
+        "error": {
+          "code": "invalid_format",
+          "message": "Initial value 102.0 not in range 2.0-100.0. Got {'initial': 102.0, 'max': 100.0, 'min': 2.0, 'mode': 'box', 'name': 'Invalid', 'step': 1.0}"
+        },
+        "id": 11,
+        "success": false,
+        "type": "result"
+      },
+      "states": {
+        "input_number.ping": [
+          "1.9",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 1.25,
+            "max": 3.0,
+            "min": -2.0,
+            "mode": "slider",
+            "step": 0.25,
+            "unit_of_measurement": "m"
+          }
+        ],
+        "input_number.ping_2": [
+          "1.0",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0.0,
+            "max": 1.0,
+            "min": -1.0,
+            "mode": "slider",
+            "step": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 12,
+        "max": 256,
+        "min": 0,
+        "name": "Invalid",
+        "step": 0,
+        "type": "input_number/create"
+      },
+      "reply": {
+        "error": {
+          "code": "invalid_format",
+          "message": "value must be at least 1e-09 for dictionary value @ data['step']. Got 0"
+        },
+        "id": 12,
+        "success": false,
+        "type": "result"
+      },
+      "states": {
+        "input_number.ping": [
+          "1.9",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 1.25,
+            "max": 3.0,
+            "min": -2.0,
+            "mode": "slider",
+            "step": 0.25,
+            "unit_of_measurement": "m"
+          }
+        ],
+        "input_number.ping_2": [
+          "1.0",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0.0,
+            "max": 1.0,
+            "min": -1.0,
+            "mode": "slider",
+            "step": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 13,
+        "min": 1,
+        "name": "Invalid",
+        "type": "input_number/create"
+      },
+      "reply": {
+        "error": {
+          "code": "invalid_format",
+          "message": "required key not provided @ data['max']. Got None"
+        },
+        "id": 13,
+        "success": false,
+        "type": "result"
+      },
+      "states": {
+        "input_number.ping": [
+          "1.9",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 1.25,
+            "max": 3.0,
+            "min": -2.0,
+            "mode": "slider",
+            "step": 0.25,
+            "unit_of_measurement": "m"
+          }
+        ],
+        "input_number.ping_2": [
+          "1.0",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0.0,
+            "max": 1.0,
+            "min": -1.0,
+            "mode": "slider",
+            "step": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "input_number_id": "delete",
+            "item": {
+              "id": "delete",
+              "max": 5.0,
+              "min": 0.0,
+              "mode": "slider",
+              "name": "Delete",
+              "step": 1.0
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 14,
+        "max": 5,
+        "min": 0,
+        "name": "Delete",
+        "type": "input_number/create"
+      },
+      "reply": {
+        "id": 14,
+        "result": {
+          "id": "delete",
+          "max": 5.0,
+          "min": 0.0,
+          "mode": "slider",
+          "name": "Delete",
+          "step": 1.0
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_number.delete": [
+          "0.0",
+          {
+            "editable": true,
+            "friendly_name": "Delete",
+            "initial": null,
+            "max": 5.0,
+            "min": 0.0,
+            "mode": "slider",
+            "step": 1.0
+          }
+        ],
+        "input_number.ping": [
+          "1.9",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 1.25,
+            "max": 3.0,
+            "min": -2.0,
+            "mode": "slider",
+            "step": 0.25,
+            "unit_of_measurement": "m"
+          }
+        ],
+        "input_number.ping_2": [
+          "1.0",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0.0,
+            "max": 1.0,
+            "min": -1.0,
+            "mode": "slider",
+            "step": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "removed",
+            "input_number_id": "delete",
+            "item": {
+              "id": "delete",
+              "max": 5.0,
+              "min": 0.0,
+              "mode": "slider",
+              "name": "Delete",
+              "step": 1.0
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 15,
+        "input_number_id": "delete",
+        "type": "input_number/delete"
+      },
+      "reply": {
+        "id": 15,
+        "result": null,
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_number.ping": [
+          "1.9",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 1.25,
+            "max": 3.0,
+            "min": -2.0,
+            "mode": "slider",
+            "step": 0.25,
+            "unit_of_measurement": "m"
+          }
+        ],
+        "input_number.ping_2": [
+          "1.0",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0.0,
+            "max": 1.0,
+            "min": -1.0,
+            "mode": "slider",
+            "step": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "input_number_id": "restore",
+            "item": {
+              "id": "restore",
+              "initial": 3.0,
+              "max": 5.0,
+              "min": -2.0,
+              "mode": "slider",
+              "name": "Restore",
+              "step": 1.0
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 16,
+        "initial": 3,
+        "max": 5,
+        "min": -2,
+        "name": "Restore",
+        "type": "input_number/create"
+      },
+      "reply": {
+        "id": 16,
+        "result": {
+          "id": "restore",
+          "initial": 3.0,
+          "max": 5.0,
+          "min": -2.0,
+          "mode": "slider",
+          "name": "Restore",
+          "step": 1.0
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_number.ping": [
+          "1.9",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 1.25,
+            "max": 3.0,
+            "min": -2.0,
+            "mode": "slider",
+            "step": 0.25,
+            "unit_of_measurement": "m"
+          }
+        ],
+        "input_number.ping_2": [
+          "1.0",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0.0,
+            "max": 1.0,
+            "min": -1.0,
+            "mode": "slider",
+            "step": 1.0
+          }
+        ],
+        "input_number.restore": [
+          "3.0",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "initial": 3.0,
+            "max": 5.0,
+            "min": -2.0,
+            "mode": "slider",
+            "step": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "input_number.restore",
+        "value": 0
+      },
+      "service": "set_value",
+      "states": {
+        "input_number.ping": [
+          "1.9",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 1.25,
+            "max": 3.0,
+            "min": -2.0,
+            "mode": "slider",
+            "step": 0.25,
+            "unit_of_measurement": "m"
+          }
+        ],
+        "input_number.ping_2": [
+          "1.0",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0.0,
+            "max": 1.0,
+            "min": -1.0,
+            "mode": "slider",
+            "step": 1.0
+          }
+        ],
+        "input_number.restore": [
+          "0.0",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "initial": 3.0,
+            "max": 5.0,
+            "min": -2.0,
+            "mode": "slider",
+            "step": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 18,
+        "input_number_id": "missing",
+        "max": 2,
+        "min": 4,
+        "name": "Note",
+        "type": "input_number/update"
+      },
+      "reply": {
+        "error": {
+          "code": "not_found",
+          "message": "Unable to find input_number_id missing"
+        },
+        "id": 18,
+        "success": false,
+        "type": "result"
+      },
+      "states": {
+        "input_number.ping": [
+          "1.9",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 1.25,
+            "max": 3.0,
+            "min": -2.0,
+            "mode": "slider",
+            "step": 0.25,
+            "unit_of_measurement": "m"
+          }
+        ],
+        "input_number.ping_2": [
+          "1.0",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0.0,
+            "max": 1.0,
+            "min": -1.0,
+            "mode": "slider",
+            "step": 1.0
+          }
+        ],
+        "input_number.restore": [
+          "0.0",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "initial": 3.0,
+            "max": 5.0,
+            "min": -2.0,
+            "mode": "slider",
+            "step": 1.0
+          }
+        ]
+      }
+    }
+  ],
+  "store": {
+    "data": {
+      "items": [
+        {
+          "id": "ping_2",
+          "initial": 0.0,
+          "max": 1.0,
+          "min": -1.0,
+          "mode": "slider",
+          "name": "Ring",
+          "step": 1.0
+        },
+        {
+          "id": "restore",
+          "initial": 3.0,
+          "max": 5.0,
+          "min": -2.0,
+          "mode": "slider",
+          "name": "Restore",
+          "step": 1.0
+        }
+      ]
+    },
+    "key": "input_number",
+    "minor_version": 1,
+    "version": 1
+  }
+}
