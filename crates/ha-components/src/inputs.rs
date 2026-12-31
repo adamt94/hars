@@ -41,6 +41,30 @@ pub struct Item {
     pub extra: serde_json::Map<String, Value>,
 }
 
+impl Item {
+    /// HA hashes the compact JSON of the validated update, ID first,
+    /// followed by the submitted fields and then any schema defaults.
+    fn collection_hash(&self, order: &[String]) -> String {
+        use md5::{Digest, Md5};
+        use serde::ser::{SerializeMap, Serializer};
+        let mut fields = json!(self);
+        let fields = fields.as_object_mut().expect("serialized item");
+        let mut bytes = Vec::new();
+        let mut writer = serde_json::Serializer::new(&mut bytes);
+        let mut map = writer.serialize_map(Some(fields.len())).unwrap();
+        for key in std::iter::once("id").chain(order.iter().map(String::as_str)) {
+            if let Some(value) = fields.remove(key) {
+                map.serialize_entry(key, &value).unwrap();
+            }
+        }
+        for (key, value) in fields {
+            map.serialize_entry(key, value).unwrap();
+        }
+        map.end().unwrap();
+        format!("{:x}", Md5::digest(bytes))
+    }
+}
+
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 struct Stored {
     items: Vec<Item>,
@@ -400,11 +424,9 @@ impl Collection {
         });
         for old in std::mem::take(&mut self.yaml) {
             if !items.iter().any(|i| i.id == old.id) {
-                if let Some(stored) = self.stored.items.iter().find(|s| s.id == old.id).cloned() {
-                    self.install(hass, registry, &stored, true);
-                } else {
-                    self.remove(hass, registry, &old.id)
-                }
+                // Storage entities rejected as duplicates during startup
+                // are not added by a later YAML-only reload.
+                self.remove(hass, registry, &old.id)
             }
         }
         for item in &items {
@@ -796,6 +818,7 @@ impl Inputs {
         registry: &Registry,
         id: Option<&str>,
         item: Option<Item>,
+        order: &[String],
     ) -> Result<Value, EditError> {
         if !self.writable() {
             return Err(EditError::NotFound);
@@ -828,7 +851,21 @@ impl Inputs {
             let shadowed = data.yaml.iter().any(|s| s.id == id);
             if let Some(mut item) = item {
                 item.id = id.into();
-                if !shadowed {
+                if !shadowed
+                    && let Some(row) = registry.entity_by_unique_id(data.domain, data.domain, id)
+                {
+                    let mut options = row.options.object();
+                    options.insert(
+                        "collection".into(),
+                        json!({"hash":item.collection_hash(order)}),
+                    );
+                    registry.update_entity(
+                        &row.entity_id,
+                        EntityPatch {
+                            options: Some(Value::Object(options)),
+                            ..Default::default()
+                        },
+                    );
                     data.install(hass, registry, &item, true)
                 }
                 data.change("updated", &item);

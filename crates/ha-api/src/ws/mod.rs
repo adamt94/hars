@@ -198,6 +198,12 @@ async fn finished(busy: &mut Option<Busy>) -> Option<u64> {
     task.await.ok().flatten()
 }
 
+struct QueuedMessage {
+    msg: Value,
+    bytes: usize,
+    update_order: Option<Box<[String]>>,
+}
+
 pub(crate) struct Conn {
     shared: Shared,
     principal: Principal,
@@ -215,7 +221,7 @@ pub(crate) struct Conn {
     /// message. Messages already read wait in `queue`.
     busy: Option<Busy>,
     /// Each with its share of the frame's bytes.
-    queue: std::collections::VecDeque<(Value, usize)>,
+    queue: std::collections::VecDeque<QueuedMessage>,
     /// The frame bytes of the messages in `queue`.
     queued_bytes: usize,
 }
@@ -503,7 +509,23 @@ impl Conn {
         // as each message is handled.
         let share = text.len().div_ceil(msgs.len().max(1));
         self.queued_bytes += share * msgs.len();
-        self.queue.extend(msgs.into_iter().map(|m| (m, share)));
+        // Revisit the raw frame only for input helper updates. A batch
+        // can mix updates and unrelated messages.
+        let batch = if text.trim_start().starts_with('[') && msgs.iter().any(inputs::is_update) {
+            serde_json::from_str::<Vec<&serde_json::value::RawValue>>(text).ok()
+        } else {
+            None
+        };
+        self.queue
+            .extend(msgs.into_iter().enumerate().map(|(i, msg)| {
+                let update_order = inputs::is_update(&msg)
+                    .then(|| inputs::update_order(batch.as_ref().map_or(text, |raw| raw[i].get())));
+                QueuedMessage {
+                    msg,
+                    bytes: share,
+                    update_order,
+                }
+            }));
         if self.queue.len() > MAX_QUEUED || self.queued_bytes > MAX_QUEUED_BYTES {
             tracing::error!(
                 "websocket client sent {} messages while one was busy; disconnecting",
@@ -517,11 +539,16 @@ impl Conn {
     /// Handle queued messages until one leaves the connection busy.
     fn drain(&mut self) {
         while self.busy.is_none() {
-            let Some((msg, bytes)) = self.queue.pop_front() else {
+            let Some(QueuedMessage {
+                msg,
+                bytes,
+                update_order,
+            }) = self.queue.pop_front()
+            else {
                 return;
             };
             self.queued_bytes -= bytes;
-            self.handle(msg);
+            self.handle(msg, update_order.as_deref().unwrap_or_default());
         }
     }
 
@@ -534,7 +561,7 @@ impl Conn {
     }
 
     /// `ActiveConnection.async_handle`.
-    fn handle(&mut self, msg: Value) {
+    fn handle(&mut self, msg: Value, order: &[String]) {
         let parsed = match &msg {
             Value::Object(m) => {
                 let id = m.get("id").and_then(Value::as_u64).filter(|&id| id > 0);
@@ -557,7 +584,7 @@ impl Conn {
                 .error(json!(id), "id_reuse", "Identifier values have to increase.");
             return;
         }
-        if commands::dispatch(self, id, ty, m) {
+        if commands::dispatch(self, id, ty, m, order) {
             self.last_id = id;
         } else {
             self.out

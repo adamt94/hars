@@ -792,7 +792,7 @@ fn bare_conn(hass: &Hass) -> (super::Conn, tokio::sync::mpsc::Receiver<super::Fr
 }
 
 fn handle(conn: &mut super::Conn, msg: Value) {
-    conn.handle(msg);
+    conn.handle(msg, &[]);
 }
 
 /// Wait for the command the connection is busy with, as its read loop does.
@@ -4280,6 +4280,14 @@ async fn replay_input(
             } else {
                 outcome.unwrap();
             }
+        } else if let Some(batch) = step["batch"].as_str() {
+            client
+                .ws
+                .send(Message::Text(batch.to_owned().into()))
+                .await
+                .unwrap();
+            assert_eq!(client.recv().await, step["reply"]);
+            assert_eq!(client.recv().await["result"]["options"], v["options"]);
         } else {
             assert_eq!(client.call(step["msg"].clone()).await, step["reply"]);
         }
@@ -4302,6 +4310,27 @@ async fn replay_input(
     let loaded = ha_components::Components::load_strict(&dir).unwrap();
     select(&loaded).setup(&fresh, &reg, Some(&yaml), &dir);
     check(&fresh, &v["restored"]);
+    if let Some(collision) = v.get("collision") {
+        let h = Hass::with_clock(sim.clock());
+        let reg =
+            ha_registry::Registry::new(&h, &dir, ha_registry::Registries::load(&dir).unwrap());
+        let c = ha_components::Components::load_strict(&dir).unwrap();
+        let yaml = ha_core::yaml::parse(&collision.to_string()).unwrap();
+        let helpers = select(&c);
+        helpers.setup(&h, &reg, Some(&yaml), &dir);
+        helpers.register_reload(&h, &reg, |_| Some(true), || Ok(Vec::new()));
+        let id = EntityId::parse("input_number.restore").unwrap();
+        let snapshot = || {
+            json!({"state":h.states().get(&id).map(|s|s.state.to_string()),
+            "registered":reg.entity_by_unique_id(domain,domain,"restore").is_some()})
+        };
+        assert_eq!(snapshot(), v["lifecycle"]["before"]);
+        h.call_service(domain, "reload", Default::default(), None, false, None)
+            .await
+            .unwrap();
+        assert_eq!(snapshot(), v["lifecycle"]["after"]);
+        reg.flush().await;
+    }
     reg.flush().await;
     std::fs::remove_dir_all(dir).unwrap();
 }

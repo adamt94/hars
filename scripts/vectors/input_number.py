@@ -71,6 +71,8 @@ async def run(directory):
         ("create", {"name": "Restore", "min": -2, "max": 5, "initial": 3}),
         ("set_value", {"entity_id": "input_number.restore", "value": 0}),
         ("update", {"input_number_id": "missing", "name": "Note", "min": 4, "max": 2}),
+        ("update", {"input_number_id": "ping_2", "name": "Ring", "initial": 0,
+                    "min": -1, "max": 2, "mode": "slider", "step": 1}),
     ], 1):
         if action in ("set_value", "increment", "decrement"):
             import voluptuous as vol
@@ -83,18 +85,32 @@ async def run(directory):
             msg = {"id": index, "type": f"input_number/{action}", **data}
             conn.async_handle(msg.copy())
             step = {"msg": msg, "reply": await asyncio.wait_for(replies.get(), 5)}
-        if index in (1, 8, 14, 15, 16):
+        if index in (1, 8, 14, 15, 16, 19):
             step["event"] = await asyncio.wait_for(events.get(), 5)
         step["states"] = {s.entity_id: [s.state, dict(s.attributes)]
                           for s in hass.states.async_all("input_number")}
         steps.append(step)
+    from homeassistant.components.config import entity_registry
+    entity_registry.async_setup(hass)
+    query = {"id": 20, "type": "config/entity_registry/get", "entity_id": "input_number.ping_2"}
+    # Keep the wire order of the bounds-only update for the collection hash.
+    steps[-1]["batch"] = json.dumps([steps[-1]["msg"], query])
+    conn.async_handle(query)
+    registry = await asyncio.wait_for(replies.get(), 5)
+    if isinstance(registry, bytes):
+        registry = json.loads(registry)
+    assert registry["success"], registry
+    options = registry["result"]["options"]
     from homeassistant.helpers import restore_state
     await restore_state.async_get(hass).async_dump_states()
     await hass.async_stop(force=True)
     store = json.loads((Path(directory) / ".storage/input_number").read_text())
     restored = json.loads(subprocess.check_output(
         [sys.executable, "-I", __file__, directory, json.dumps(config)]))
-    result = {"rejected": rejected,
+    collision = {"input_number": {"restore": {"min": 20, "max": 30}}}
+    lifecycle = json.loads(subprocess.check_output(
+        [sys.executable, "-I", __file__, directory, json.dumps(collision)]))
+    result = {"options": options, "collision": collision, "lifecycle": lifecycle, "rejected": rejected,
               "restored": restored, "config": config, "steps": steps, "initial": initial,
               "descriptions": descriptions, "store": store}
     OUT.write_text(json.dumps(result, indent=2, sort_keys=True, default=json.loads) + "\n")
@@ -112,6 +128,22 @@ async def restart(directory, config):
     assert await async_setup_component(fresh, "input_number", config)
     restored = {s.entity_id: [s.state, dict(s.attributes)]
                 for s in fresh.states.async_all("input_number")}
+    if "restore" in config["input_number"]:
+        from unittest.mock import patch
+        from homeassistant.helpers import entity_registry
+        registry = entity_registry.async_get(fresh)
+
+        def snapshot():
+            state = fresh.states.get("input_number.restore")
+            return {"state": state.state if state else None,
+                    "registered": registry.async_get("input_number.restore") is not None}
+
+        restored = {"before": snapshot()}
+        with patch("homeassistant.helpers.entity_component.conf_util.async_hass_config_yaml",
+                   return_value={"input_number": {}}):
+            await fresh.services.async_call("input_number", "reload", {}, blocking=True)
+        await fresh.async_block_till_done()
+        restored["after"] = snapshot()
     await fresh.async_stop(force=True)
     print(json.dumps(restored))
 

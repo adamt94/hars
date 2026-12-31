@@ -34,7 +34,13 @@ const SUBSCRIBE_ALLOWLIST: &[&str] = &[
 ];
 
 /// Run one command. `false` if the command doesn't exist.
-pub(super) fn dispatch(conn: &mut Conn, id: u64, ty: &str, msg: &Map<String, Value>) -> bool {
+pub(super) fn dispatch(
+    conn: &mut Conn,
+    id: u64,
+    ty: &str,
+    msg: &Map<String, Value>,
+    order: &[String],
+) -> bool {
     let res = match ty {
         "ping" => only_keys(msg, &[]).map(|()| {
             conn.out.send(json!({"id": id, "type": "pong"}).to_string());
@@ -70,7 +76,7 @@ pub(super) fn dispatch(conn: &mut Conn, id: u64, ty: &str, msg: &Map<String, Val
         "subscribe_entities" => subscribe_entities(conn, id, msg),
         _ => match super::profile::dispatch(conn, id, ty, msg)
             .or_else(|| super::frontend::dispatch(conn, id, ty, msg))
-            .or_else(|| super::inputs::dispatch(conn, id, ty, msg))
+            .or_else(|| super::inputs::dispatch(conn, id, ty, msg, order))
             .or_else(|| super::weather::dispatch(conn, id, ty, msg))
             .or_else(|| super::sensor::dispatch(conn, id, ty, msg))
             .or_else(|| super::manifest::dispatch(conn, id, ty, msg))
