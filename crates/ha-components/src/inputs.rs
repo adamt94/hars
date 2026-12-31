@@ -318,11 +318,12 @@ impl Helper {
     // A config update may leave current_option outside the new options.
     fn published(&self, domain: &str) -> &str {
         if domain == SELECT
-            && !self.attrs["options"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .any(|v| v == self.value.as_ref())
+            && (self.value.chars().nth(255).is_some()
+                || !self.attrs["options"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|v| v == self.value.as_ref()))
         {
             "unknown"
         } else {
@@ -533,6 +534,7 @@ fn expand_groups(hass: &Hass, domain: &str, ids: &mut Vec<EntityId>) {
 }
 
 pub enum EditError {
+    DuplicateOptions,
     NotFound,
     Invalid { reason: String, fields: Value },
 }
@@ -785,7 +787,7 @@ impl Inputs {
             }
             hass.set_state_with_context(
                 entity.clone(),
-                toggle.value.as_ref(),
+                toggle.published(domain),
                 toggle.attrs.clone(),
                 Some(call.context.clone()),
             );
@@ -932,6 +934,17 @@ impl Inputs {
         } else {
             None
         };
+        // The storage schema repeats uniqueness after coercion, once
+        // the caller is authorized and the update target has been found.
+        if data.domain == SELECT
+            && let Some(item) = &item
+            && let Some(options) = item.extra.get("options").and_then(Value::as_array)
+        {
+            let mut seen = std::collections::HashSet::new();
+            if options.iter().any(|v| !seen.insert(v)) {
+                return Err(EditError::DuplicateOptions);
+            }
+        }
         if matches!(data.domain, TEXT | NUMBER | SELECT)
             && let Some(item) = &item
             && let Err(reason) = bounds(data.domain, &item.extra, item.initial.as_ref())

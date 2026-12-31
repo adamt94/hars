@@ -47,12 +47,14 @@ async def run(directory):
     guest = await hass.auth.async_create_user("Guest", group_ids=["system-users"])
     other = ActiveConnection(logging.getLogger(__name__), hass, replies.put_nowait,
                              guest, None, None)
-    denied = {"id": 1, "type": "input_select/create", "name": "Note", "options": ["A", "B"]}
+    denied = {"id": 1, "type": "input_select/create", "name": "Note", "options": [1, "1"]}
     other.async_handle(denied.copy())
     rejected = {"msg": denied, "reply": await asyncio.wait_for(replies.get(), 5)}
     from homeassistant.helpers import entity_registry
     registry = entity_registry.async_get(hass)
     steps = []
+    boundary = "界" * 255
+    long_option = boundary + "!"
     for index, (action, data) in enumerate([
         ("create", {"name": "Ping", "icon": "mdi:bell", "options": ["A", "B", "C"]}),
         ("select_previous", {"entity_id": "all", "cycle": False}),
@@ -76,6 +78,13 @@ async def run(directory):
         ("delete", {"input_select_id": "delete"}),
         ("create", {"name": "Restore", "options": ["First", "Last"]}),
         ("select_option", {"entity_id": "input_select.restore", "option": "Last"}),
+        ("create", {"name": "Invalid", "options": [True, 1]}),
+        ("create", {"name": "Invalid", "options": [1, "1"]}),
+        ("update", {"input_select_id": "missing", "name": "Missing", "options": [1, "1"]}),
+        ("create", {"name": "Long", "options": [long_option, boundary, "Short"]}),
+        ("select_next", {"entity_id": "input_select.long"}),
+        ("select_first", {"entity_id": "input_select.long"}),
+        ("select_previous", {"entity_id": "input_select.long"}),
     ], 1):
         if action.startswith("select_") or action == "set_options":
             from homeassistant.exceptions import HomeAssistantError
@@ -88,7 +97,7 @@ async def run(directory):
             msg = {"id": index, "type": f"input_select/{action}", **data}
             conn.async_handle(msg.copy())
             step = {"msg": msg, "reply": await asyncio.wait_for(replies.get(), 5)}
-        if index in (1, 13, 19, 20, 21):
+        if index in (1, 13, 19, 20, 21, 26):
             step["event"] = await asyncio.wait_for(events.get(), 5)
         step["states"] = {s.entity_id: [s.state, dict(s.attributes)]
                           for s in hass.states.async_all("input_select")}
@@ -114,7 +123,7 @@ async def run(directory):
     result = {"legacy": legacy, "migrated": migrated, "rejected": rejected,
               "restored": restored, "config": config, "steps": steps, "initial": initial,
               "descriptions": descriptions, "store": store}
-    OUT.write_text(json.dumps(result, indent=2, sort_keys=True, default=json.loads) + "\n")
+    OUT.write_text(json.dumps(result, indent=2, sort_keys=True, ensure_ascii=False, default=json.loads) + "\n")
 
 
 async def restart(directory, config):

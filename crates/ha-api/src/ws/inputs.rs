@@ -43,6 +43,23 @@ pub(super) fn is_update(msg: &Value) -> bool {
     )
 }
 
+// Python sets equate booleans, integers and equal whole-valued floats.
+// Keep strings distinct and avoid rounding large integers through f64.
+fn duplicate_options(options: &[Value]) -> bool {
+    let mut seen = std::collections::HashSet::new();
+    options.iter().any(|value| {
+        let integer = match value {
+            Value::Bool(b) => Some(i128::from(*b)),
+            Value::Number(n) => n.as_i128().or_else(|| {
+                let f = n.as_f64()?;
+                (f.fract() == 0. && f.abs() < 1e38).then_some(f as i128)
+            }),
+            _ => None,
+        };
+        !seen.insert(integer.ok_or(value))
+    })
+}
+
 fn fields_without_initial(msg: &Map<String, Value>) -> Result<Item, Invalid> {
     let name = required_str(msg, "name")?;
     if name.is_empty() {
@@ -192,23 +209,19 @@ fn handle(
             .map(|(k, v)| (k.clone(), v.clone()))
             .collect();
         let mut item = fields_without_initial(&data)?;
-        helper_fields(domain, &mut data)?;
-        if domain == SELECT {
-            let mut seen = std::collections::HashSet::new();
-            if data["options"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .any(|o| !seen.insert(o))
-            {
-                conn.out.error(
-                    json!(id),
-                    "home_assistant_error",
-                    "Duplicate options are not allowed",
-                );
-                return Ok(());
-            }
+        // HA's outer WS schema checks raw Python values before cv.string.
+        if domain == SELECT
+            && let Some(options) = data.get("options").and_then(Value::as_array)
+            && duplicate_options(options)
+        {
+            conn.out.error(
+                json!(id),
+                "home_assistant_error",
+                "Duplicate options are not allowed",
+            );
+            return Ok(());
         }
+        helper_fields(domain, &mut data)?;
         data.remove("name");
         data.remove("icon");
         item.initial = data.remove("initial");
@@ -238,6 +251,13 @@ fn handle(
     match inputs.edit(&conn.shared.hass, registry, key, item, order) {
         Ok(result) => {
             conn.out.result(id, result);
+        }
+        Err(EditError::DuplicateOptions) => {
+            conn.out.error(
+                json!(id),
+                "home_assistant_error",
+                "Duplicate options are not allowed",
+            );
         }
         Err(EditError::Invalid { reason, fields }) => {
             conn.out.error(
