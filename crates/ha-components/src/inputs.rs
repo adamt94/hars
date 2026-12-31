@@ -85,8 +85,6 @@ struct Stored {
 struct Collection {
     domain: &'static str,
     stored: Stored,
-    // HA reserves an ID before hashing a new counter. Failed hashes are not persisted.
-    reserved: Vec<String>,
     migrate_on_setup: bool,
     yaml: Vec<Item>,
     live: std::collections::HashMap<EntityId, Helper>,
@@ -815,6 +813,12 @@ impl Inputs {
                 return Ok(());
             };
             let snapshot = inputs.data.lock().stored.clone();
+            if domain == COUNTER && snapshot.items.iter().any(counter::exceeds_wire_range) {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    "Integer exceeds 64-bit range",
+                ));
+            }
             store.save(&snapshot)
         }));
         // Strict import only loads the store. Persist migrations once
@@ -1072,16 +1076,9 @@ impl Inputs {
         };
         // HA validates Python integers first, then orjson rejects values
         // outside its wire range when the collection hashes the item.
-        let overflow = data.domain == COUNTER
-            && item.as_ref().is_some_and(|item| {
-                item.initial.as_ref().is_some_and(Value::is_string)
-                    || ["step", "minimum", "maximum"]
-                        .iter()
-                        .any(|key| item.extra[*key].is_string())
-            });
-        if overflow && target.is_some() {
-            return Err(EditError::IntegerOverflow);
-        }
+        let overflow =
+            data.domain == COUNTER && item.as_ref().is_some_and(counter::exceeds_wire_range);
+        let save = self.save.get().ok_or(EditError::NotFound)?;
         // The storage schema repeats uniqueness after coercion, once
         // the caller is authorized and the update target has been found.
         if data.domain == SELECT
@@ -1107,6 +1104,11 @@ impl Inputs {
             let shadowed = data.yaml.iter().any(|s| s.id == id);
             if let Some(mut item) = item {
                 item.id = id.into();
+                if overflow {
+                    data.stored.items[index] = item;
+                    save.schedule(super::COLLECTION_SAVE_DELAY);
+                    return Err(EditError::IntegerOverflow);
+                }
                 if !shadowed
                     && let Some(row) = registry.entity_by_unique_id(data.domain, data.domain, id)
                     && row.disabled_by.is_none()
@@ -1162,13 +1164,15 @@ impl Inputs {
                 .iter()
                 .chain(&data.yaml)
                 .any(|s| s.id == item.id)
-                || data.reserved.contains(&item.id)
             {
                 n += 1;
                 item.id = format!("{base}_{n}");
             }
             if overflow {
-                data.reserved.push(item.id);
+                // HA mutates the collection before hashing for notification.
+                // The failed item can still be deleted, freeing its ID.
+                data.stored.items.push(item);
+                save.schedule(super::COLLECTION_SAVE_DELAY);
                 return Err(EditError::IntegerOverflow);
             }
             data.install(hass, registry, &item, true);
@@ -1177,10 +1181,7 @@ impl Inputs {
             data.stored.items.push(item);
             result
         };
-        self.save
-            .get()
-            .ok_or(EditError::NotFound)?
-            .schedule(super::COLLECTION_SAVE_DELAY);
+        save.schedule(super::COLLECTION_SAVE_DELAY);
         Ok(result)
     }
 

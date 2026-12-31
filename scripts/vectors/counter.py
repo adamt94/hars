@@ -133,6 +133,8 @@ async def run(directory):
         {"id": "big", "name": "Big", "initial": 2**64, "step": 1, "minimum": None,
          "maximum": None, "restore": True},
         {"id": "floor", "name": "Floor", "initial": 0, "step": 1, "minimum": 2**64,
+         "maximum": None, "restore": True},
+        {"id": "near", "name": "Near", "initial": 2**64 - 1, "step": 2, "minimum": 2**64,
          "maximum": None, "restore": True}]}}
     raw = json.dumps(large)
     with tempfile.TemporaryDirectory() as old:
@@ -173,6 +175,12 @@ async def restart(directory, config):
         retry = {"id": 30, "type": "counter/create", "name": "Overflow"}
         conn.async_handle(retry.copy())
         restored["retry"] = {"msg": retry, "reply": await asyncio.wait_for(replies.get(), 5)}
+        for key, msg in [
+            ("remove", {"id": 31, "type": "counter/delete", "counter_id": "overflow"}),
+            ("again", {"id": 32, "type": "counter/create", "name": "Overflow"}),
+        ]:
+            conn.async_handle(msg.copy())
+            restored[key] = {"msg": msg, "reply": await asyncio.wait_for(replies.get(), 5)}
     await fresh.async_block_till_done()
     await fresh.async_stop(force=True)
     print(json.dumps(restored, default=json.loads))

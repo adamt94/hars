@@ -77,37 +77,48 @@ fn integer(value: &Value) -> Option<i128> {
         .or_else(|| value.as_str()?.parse().ok())
 }
 
+pub(super) fn exceeds_wire_range(item: &Item) -> bool {
+    item.initial.as_ref().is_some_and(Value::is_string)
+        || ["step", "minimum", "maximum"]
+            .iter()
+            .any(|key| item.extra.get(*key).is_some_and(Value::is_string))
+}
+
+// As in Python, compare an integer to the integral part first. Casting
+// the integer to f64 loses the low bits near a large imported bound.
+fn compare_float(n: i128, f: f64) -> std::cmp::Ordering {
+    if f >= -(i128::MIN as f64) {
+        return std::cmp::Ordering::Less;
+    }
+    if f < i128::MIN as f64 {
+        return std::cmp::Ordering::Greater;
+    }
+    n.cmp(&(f as i128)).then_with(|| {
+        0.0_f64
+            .partial_cmp(&f.fract())
+            .unwrap_or(std::cmp::Ordering::Equal)
+    })
+}
+
 pub(super) fn bounded(n: i128, config: &Attributes) -> String {
-    // Compare integers exactly. An imported JSON bound outside orjson's
-    // integer range is a float, and only a winning bound changes the type.
+    // max(minimum, state), then min(maximum, state). On a tie Python
+    // retains the first argument, including the type of the bound.
     let mut current = Some(n);
-    let mut float = n as f64;
+    let mut float = 0.0;
     for key in ["minimum", "maximum"] {
         let Some(limit) = config.get(key).filter(|v| !v.is_null()) else {
             continue;
         };
-        let integer = integer(limit);
-        let Some(other) = integer.map(|i| i as f64).or_else(|| limit.as_f64()) else {
-            continue;
+        let exact = integer(limit);
+        let other = limit.as_f64().unwrap_or_default();
+        let order = match (current, exact) {
+            (Some(a), Some(b)) => a.cmp(&b),
+            (Some(a), None) => compare_float(a, other),
+            (None, Some(b)) => compare_float(b, float).reverse(),
+            (None, None) => float.total_cmp(&other),
         };
-        let outside = match (current, integer) {
-            (Some(a), Some(b)) => {
-                if key == "minimum" {
-                    a < b
-                } else {
-                    a > b
-                }
-            }
-            _ => {
-                if key == "minimum" {
-                    float <= other
-                } else {
-                    float >= other
-                }
-            }
-        };
-        if outside {
-            current = integer;
+        if (key == "minimum" && !order.is_gt()) || (key == "maximum" && !order.is_lt()) {
+            current = exact;
             float = other;
         }
     }
@@ -195,9 +206,9 @@ pub(super) fn apply(
                         }
                     } else if let Some(n) = limit.as_f64() {
                         if key == "maximum" {
-                            value as f64 > n
+                            compare_float(value, n).is_gt()
                         } else {
-                            (value as f64) < n
+                            compare_float(value, n).is_lt()
                         }
                     } else {
                         false

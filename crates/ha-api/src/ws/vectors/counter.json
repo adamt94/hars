@@ -90,11 +90,34 @@
     "after": {
       "counter.big": "1.84467440737096e+19",
       "counter.floor": "1.84467440737096e+19",
+      "counter.near": "18446744073709551617",
       "counter.wide": "18446744073709551618"
+    },
+    "again": {
+      "msg": {
+        "id": 32,
+        "name": "Overflow",
+        "type": "counter/create"
+      },
+      "reply": {
+        "id": 32,
+        "result": {
+          "id": "overflow",
+          "initial": 0,
+          "maximum": null,
+          "minimum": null,
+          "name": "Overflow",
+          "restore": true,
+          "step": 1
+        },
+        "success": true,
+        "type": "result"
+      }
     },
     "before": {
       "counter.big": "1.84467440737096e+19",
       "counter.floor": "0",
+      "counter.near": "18446744073709551615",
       "counter.wide": "18446744073709551617"
     },
     "overflow": {
@@ -111,6 +134,19 @@
         },
         "id": 29,
         "success": false,
+        "type": "result"
+      }
+    },
+    "remove": {
+      "msg": {
+        "counter_id": "overflow",
+        "id": 31,
+        "type": "counter/delete"
+      },
+      "reply": {
+        "id": 31,
+        "result": null,
+        "success": true,
         "type": "result"
       }
     },
@@ -136,7 +172,7 @@
       }
     }
   },
-  "large_store": "{\"key\": \"counter\", \"version\": 1, \"minor_version\": 1, \"data\": {\"items\": [{\"id\": \"big\", \"name\": \"Big\", \"initial\": 18446744073709551616, \"step\": 1, \"minimum\": null, \"maximum\": null, \"restore\": true}, {\"id\": \"floor\", \"name\": \"Floor\", \"initial\": 0, \"step\": 1, \"minimum\": 18446744073709551616, \"maximum\": null, \"restore\": true}]}}",
+  "large_store": "{\"key\": \"counter\", \"version\": 1, \"minor_version\": 1, \"data\": {\"items\": [{\"id\": \"big\", \"name\": \"Big\", \"initial\": 18446744073709551616, \"step\": 1, \"minimum\": null, \"maximum\": null, \"restore\": true}, {\"id\": \"floor\", \"name\": \"Floor\", \"initial\": 0, \"step\": 1, \"minimum\": 18446744073709551616, \"maximum\": null, \"restore\": true}, {\"id\": \"near\", \"name\": \"Near\", \"initial\": 18446744073709551615, \"step\": 2, \"minimum\": 18446744073709551616, \"maximum\": null, \"restore\": true}]}}",
   "rejected": {
     "msg": {
       "id": 1,

@@ -4254,7 +4254,7 @@ async fn counter_collection_and_restore_match_ha() {
     };
     let server = server_on(h, config.clone()).await;
     let mut client = Client::authed(&server, &token(&server.auth).0).await;
-    for key in ["overflow", "retry"] {
+    for key in ["overflow", "retry", "remove", "again"] {
         let request = &v["large_states"][key];
         assert_eq!(client.call(request["msg"].clone()).await, request["reply"]);
     }
