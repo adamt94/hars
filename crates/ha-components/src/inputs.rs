@@ -1,4 +1,4 @@
-//! HA's input_boolean. YAML and storage share an ID namespace, but only
+//! HA's input_boolean and input_button. YAML and storage share an ID namespace, but only
 //! the latter belongs to the WebSocket collection and its delayed save.
 use ha_core::storage::{DelayedSave, Store, StoreError};
 use ha_core::yaml::Yaml;
@@ -13,7 +13,15 @@ use std::path::Path;
 use std::sync::{Arc, OnceLock};
 use tokio::sync::broadcast;
 
-pub const DOMAIN: &str = "input_boolean";
+pub const BOOLEAN: &str = "input_boolean";
+pub const BUTTON: &str = "input_button";
+
+pub fn id_key(domain: &str) -> &'static str {
+    match domain {
+        BUTTON => "input_button_id",
+        _ => "input_boolean_id",
+    }
+}
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Item {
@@ -37,21 +45,22 @@ struct Stored {
 
 #[derive(Debug, Default)]
 struct Collection {
+    domain: &'static str,
     stored: Stored,
     yaml: Vec<Item>,
-    live: std::collections::HashMap<EntityId, Toggle>,
+    live: std::collections::HashMap<EntityId, Helper>,
     changes: Option<broadcast::Sender<Arc<Value>>>,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Inputs {
     data: Mutex<Collection>,
     read_only: bool,
     save: OnceLock<Arc<DelayedSave>>,
 }
 
-fn store(dir: &Path) -> Store {
-    Store::new(dir, DOMAIN, 1, 1, false)
+fn store(dir: &Path, domain: &'static str) -> Store {
+    Store::new(dir, domain, 1, 1, false)
 }
 
 pub fn boolean(v: &Value) -> Result<bool, String> {
@@ -96,11 +105,11 @@ fn merge(rows: &mut Vec<(Yaml, Yaml)>, package: &[(Yaml, Yaml)]) {
     }
 }
 
-pub fn yaml(config: Option<&Yaml>) -> Result<Vec<Item>, String> {
+pub fn yaml(domain: &str, config: Option<&Yaml>) -> Result<Vec<Item>, String> {
     let Some(config) = config else {
         return Ok(vec![]);
     };
-    let mut rows = match config.get(DOMAIN) {
+    let mut rows = match config.get(domain) {
         Some(Yaml::Map(rows)) => std::borrow::Cow::Borrowed(rows),
         None | Some(Yaml::Null) => std::borrow::Cow::Owned(Vec::new()),
         _ => return Err("expected a dictionary".into()),
@@ -131,7 +140,7 @@ pub fn yaml(config: Option<&Yaml>) -> Result<Vec<Item>, String> {
             {
                 continue;
             }
-            if let Some(Yaml::Map(entries)) = package.get(DOMAIN) {
+            if let Some(Yaml::Map(entries)) = package.get(domain) {
                 merge(rows.to_mut(), entries);
             }
         }
@@ -141,12 +150,15 @@ pub fn yaml(config: Option<&Yaml>) -> Result<Vec<Item>, String> {
         let id = key
             .as_str()
             .filter(|s| !s.is_empty() && ha_core::slugify(s) == *s)
-            .ok_or("invalid input_boolean id")?;
+            .ok_or("invalid helper id")?;
         let mut fields = match value.to_json() {
             Value::Null => Default::default(),
             Value::Object(fields) => fields,
             _ => return Err(format!("invalid configuration for {id}")),
         };
+        if domain == BUTTON && fields.contains_key("initial") {
+            return Err("input_button does not accept initial".into());
+        }
         let initial = fields.remove("initial").as_ref().map(boolean).transpose()?;
         let name = fields
             .remove("name")
@@ -159,7 +171,7 @@ pub fn yaml(config: Option<&Yaml>) -> Result<Vec<Item>, String> {
             .remove("icon")
             .map(|v| ha_core::py::str_json(&v).into_owned());
         if icon.as_ref().is_some_and(|s| !s.contains(':')) || !fields.is_empty() {
-            return Err(format!("invalid input_boolean configuration for {id}"));
+            return Err(format!("invalid {domain} configuration for {id}"));
         }
         items.push(Item {
             id: id.into(),
@@ -175,16 +187,16 @@ pub fn yaml(config: Option<&Yaml>) -> Result<Vec<Item>, String> {
 /// A REST state write changes the published state only. The entity retains
 /// its own value and metadata for the next service call.
 #[derive(Debug)]
-struct Toggle {
-    on: bool,
+struct Helper {
+    value: std::borrow::Cow<'static, str>,
     attrs: Attributes,
 }
 
 impl Collection {
     fn install(&mut self, hass: &Hass, registry: &Registry, item: &Item, editable: bool) {
         let row = registry.get_or_create_entity(
-            DOMAIN,
-            DOMAIN,
+            self.domain,
+            self.domain,
             &item.id,
             None,
             EntityPatch {
@@ -202,16 +214,27 @@ impl Collection {
             return;
         };
         let restore = hass.restore();
-        let on = self
-            .live
-            .get(&entity)
-            .map(|s| s.on)
-            .or(item.initial)
-            .unwrap_or_else(|| {
+        use std::borrow::Cow;
+        let value = if let Some(previous) = self.live.remove(&entity) {
+            previous.value
+        } else if self.domain == BUTTON {
+            restore
+                .last_state(entity.as_str())
+                .and_then(|s| {
+                    s["state"]
+                        .as_str()
+                        .filter(|s| !matches!(*s, "unavailable" | "unknown"))
+                        .map(|s| Cow::Owned(s.to_owned()))
+                })
+                .unwrap_or(Cow::Borrowed("unknown"))
+        } else {
+            let on = item.initial.unwrap_or_else(|| {
                 restore
                     .last_state(entity.as_str())
                     .is_some_and(|s| s["state"] == "on")
             });
+            Cow::Borrowed(if on { "on" } else { "off" })
+        };
         restore.register(entity.as_str(), None);
         let mut attrs = Attributes::new();
         attrs.insert("editable".into(), json!(editable));
@@ -221,12 +244,12 @@ impl Collection {
         if let Some(icon) = row.icon.as_ref().or(item.icon.as_ref()) {
             attrs.insert("icon".into(), json!(icon));
         }
-        hass.set_state(entity.clone(), if on { "on" } else { "off" }, attrs.clone());
-        self.live.insert(entity, Toggle { on, attrs });
+        hass.set_state(entity.clone(), value.as_ref(), attrs.clone());
+        self.live.insert(entity, Helper { value, attrs });
     }
 
     fn remove(&mut self, hass: &Hass, registry: &Registry, id: &str) {
-        if let Some(row) = registry.entity_by_unique_id(DOMAIN, DOMAIN, id) {
+        if let Some(row) = registry.entity_by_unique_id(self.domain, self.domain, id) {
             if let Ok(entity) = EntityId::parse(&row.entity_id)
                 && self.live.remove(&entity).is_some()
             {
@@ -261,31 +284,108 @@ impl Collection {
         if let Some(tx) = &self.changes
             && tx.receiver_count() > 0
         {
-            let _ = tx.send(Arc::new(change(kind, item)));
+            let _ = tx.send(Arc::new(change(self.domain, kind, item)));
         }
     }
 }
 
-fn change(kind: &str, item: &Item) -> Value {
-    json!({"change_type":kind,"input_boolean_id":item.id,"item":item})
+fn change(domain: &str, kind: &str, item: &Item) -> Value {
+    json!({"change_type":kind,(id_key(domain)):item.id,"item":item})
+}
+
+/// HA helpers.group.expand_entity_ids for group.* states. Walk iteratively
+/// so cyclic or deeply nested groups cannot recurse on the service stack.
+fn expand_groups(hass: &Hass, domain: &str, ids: &mut Vec<EntityId>) {
+    let mut seen = std::collections::HashSet::new();
+    let mut cursor = 0;
+    while cursor < ids.len() {
+        let id = &ids[cursor];
+        cursor += 1;
+        if id.domain() != "group" || !seen.insert(id.clone()) {
+            continue;
+        }
+        let Some(state) = hass.states().get(id) else {
+            continue;
+        };
+        let Some(members) = state.attributes.get("entity_id").and_then(Value::as_array) else {
+            continue;
+        };
+        for member in members.iter().filter_map(Value::as_str) {
+            let member = member.to_lowercase();
+            if member
+                .split_once('.')
+                .is_some_and(|(d, _)| d == domain || d == "group")
+                && let Ok(id) = EntityId::parse(&member)
+            {
+                ids.push(id)
+            }
+        }
+    }
+    ids.retain(|id| id.domain() == domain);
 }
 
 impl Inputs {
-    pub(crate) fn load(dir: &Path) -> Result<Arc<Self>, StoreError> {
-        let stored = store(dir).load()?.unwrap_or_default();
+    /// Hold the same lock as CRUD, reload and actions across a registry
+    /// rename, so a concurrent press cannot write to the old id.
+    pub fn rename(
+        &self,
+        hass: &Hass,
+        registry: &Registry,
+        old: &str,
+        new: &str,
+        patch: &EntityPatch,
+    ) -> Result<Arc<ha_registry::Entity>, ha_registry::RenameRefusal> {
+        let mut data = self.data.lock();
+        let row = registry.rename_entity(old, new, patch, &|platform| platform == data.domain)?;
+        if old != new
+            && let (Ok(old), Ok(new)) = (EntityId::parse(old), EntityId::parse(new))
+            && let Some(mut helper) = data.live.remove(&old)
+        {
+            let restore = hass.restore();
+            restore.unregister(hass, old.as_str());
+            hass.remove_state(&old);
+            // ButtonEntity is re-added on rename. A past press at the
+            // destination takes precedence over the current press.
+            if data.domain == BUTTON
+                && let Some(state) = restore.last_state(new.as_str())
+                && let Some(value) = state["state"].as_str().filter(|s| *s != "unavailable")
+            {
+                helper.value = value.to_owned().into();
+            }
+            restore.register(new.as_str(), None);
+            hass.set_state(new.clone(), helper.value.as_ref(), helper.attrs.clone());
+            data.live.insert(new, helper);
+        }
+        Ok(row)
+    }
+
+    pub(crate) fn load(dir: &Path, domain: &'static str) -> Result<Arc<Self>, StoreError> {
+        let stored = store(dir, domain).load()?.unwrap_or_default();
         Ok(Arc::new(Self {
             data: Mutex::new(Collection {
+                domain,
                 stored,
                 ..Default::default()
             }),
-            ..Default::default()
+            read_only: false,
+            save: OnceLock::new(),
         }))
     }
 
-    pub(crate) fn unavailable() -> Arc<Self> {
+    pub(crate) fn new(domain: &'static str) -> Self {
+        Self {
+            data: Mutex::new(Collection {
+                domain,
+                ..Default::default()
+            }),
+            read_only: false,
+            save: OnceLock::new(),
+        }
+    }
+    pub(crate) fn unavailable(domain: &'static str) -> Arc<Self> {
         Arc::new(Self {
             read_only: true,
-            ..Default::default()
+            ..Self::new(domain)
         })
     }
 
@@ -297,8 +397,9 @@ impl Inputs {
         dir: &Path,
     ) {
         let mut data = self.data.lock();
-        let items = yaml(config).unwrap_or_else(|e| {
-            tracing::error!("input_boolean: {e}");
+        let domain = data.domain;
+        let items = yaml(domain, config).unwrap_or_else(|e| {
+            tracing::error!("{domain}: {e}");
             vec![]
         });
         for item in &items {
@@ -314,25 +415,30 @@ impl Inputs {
         data.stored.items = stored;
         drop(data);
         let weak = Arc::downgrade(self);
-        let store = store(dir);
-        let _ = self.save.set(DelayedSave::spawn(DOMAIN, move || {
+        let store = store(dir, domain);
+        let _ = self.save.set(DelayedSave::spawn(domain, move || {
             let Some(inputs) = weak.upgrade() else {
                 return Ok(());
             };
             let snapshot = inputs.data.lock().stored.clone();
             store.save(&snapshot)
         }));
-        for name in ["turn_on", "turn_off", "toggle"] {
+        let actions: &[&str] = if domain == BUTTON {
+            &["press"]
+        } else {
+            &["turn_on", "turn_off", "toggle"]
+        };
+        for &name in actions {
             let (weak, reg, h) = (Arc::downgrade(self), Arc::downgrade(registry), hass.clone());
             hass.services().register_described(
-                DOMAIN,
+                domain,
                 name,
                 Schema::entity_service(),
                 SupportsResponse::None,
-                || json!({"fields":{},"target":{"entity":[{"domain":[DOMAIN]}]}}),
+                move || json!({"fields":{},"target":{"entity":[{"domain":[domain]}]}}),
                 move |call| {
                     let res = match (weak.upgrade(), reg.upgrade()) {
-                        (Some(inputs), Some(reg)) => inputs.turn(&h, &reg, name, &call),
+                        (Some(inputs), Some(reg)) => inputs.turn(&h, &reg, domain, name, &call),
                         _ => Ok(()),
                     };
                     async { res.map(|()| None) }
@@ -345,15 +451,21 @@ impl Inputs {
         &self,
         hass: &Hass,
         registry: &Registry,
+        domain: &str,
         name: &str,
         call: &ServiceCall,
     ) -> Result<(), ServiceError> {
         let target = call.entity_ids()?;
-        let apply = |entity: &EntityId, toggle: &mut Toggle| {
-            toggle.on = name == "turn_on" || (name == "toggle" && !toggle.on);
+        let apply = |entity: &EntityId, toggle: &mut Helper| {
+            toggle.value = match name {
+                "press" => std::borrow::Cow::Owned(ha_core::isoformat(hass.clock().now())),
+                "turn_on" => "on".into(),
+                "toggle" if toggle.value != "on" => "on".into(),
+                _ => "off".into(),
+            };
             hass.set_state_with_context(
                 entity.clone(),
-                if toggle.on { "on" } else { "off" },
+                toggle.value.as_ref(),
                 toggle.attrs.clone(),
                 Some(call.context.clone()),
             );
@@ -374,9 +486,15 @@ impl Inputs {
                             .snapshot()
                             .target_entities(&call.data)
                             .into_iter()
-                            .filter(|s| s.starts_with("input_boolean."))
+                            .filter(|s| {
+                                s.split_once('.')
+                                    .is_some_and(|(d, _)| d == domain || d == "group")
+                            })
                             .filter_map(|s| EntityId::parse(&s).ok()),
                     );
+                }
+                if ids.iter().any(|id| id.domain() == "group") {
+                    expand_groups(hass, domain, &mut ids);
                 }
                 // A helper addressed both directly and by an area toggles once.
                 ids.sort_unstable_by(|a, b| a.as_str().cmp(b.as_str()));
@@ -407,7 +525,7 @@ impl Inputs {
         );
         let serial = Arc::new(tokio::sync::Mutex::new(()));
         hass.services().register_with_schema(
-            DOMAIN,
+            self.data.lock().domain,
             "reload",
             Some(Schema::new()),
             SupportsResponse::None,
@@ -455,7 +573,7 @@ impl Inputs {
                 data.stored
                     .items
                     .iter()
-                    .map(|s| change("added", s))
+                    .map(|s| change(data.domain, "added", s))
                     .collect(),
             ),
             rx,
@@ -541,7 +659,7 @@ mod tests {
         ] {
             let config =
                 ha_core::yaml::parse(&format!("homeassistant:\n  packages: {packages}")).unwrap();
-            assert!(yaml(Some(&config)).is_err(), "{packages}");
+            assert!(yaml(BOOLEAN, Some(&config)).is_err(), "{packages}");
         }
     }
 
@@ -555,17 +673,17 @@ mod tests {
         hass.restore().register(entity.as_str(), None);
         hass.set_state(entity.clone(), "on", Attributes::new());
         hass.restore().dump(&hass).await;
-        store(&dir)
+        store(&dir, BOOLEAN)
             .save(&json!({"items":[{"id":"old_name","name":"New Name"}]}))
             .unwrap();
         let fresh = Hass::new();
         fresh.set_restore(ha_core::restore::RestoreState::load(&dir));
         let reg = Registry::new(&fresh, &dir, Default::default());
-        let inputs = Inputs::load(&dir).unwrap();
+        let inputs = Inputs::load(&dir, BOOLEAN).unwrap();
         inputs.setup(&fresh, &reg, None, &dir);
         assert_eq!(fresh.states().get(&entity).unwrap().state, "on");
         assert_eq!(
-            reg.entity_by_unique_id(DOMAIN, DOMAIN, "old_name")
+            reg.entity_by_unique_id(BOOLEAN, BOOLEAN, "old_name")
                 .unwrap()
                 .entity_id,
             entity.as_str()
@@ -573,7 +691,7 @@ mod tests {
         let call = json!({"entity_id":[entity.as_str(),entity.as_str()]});
         fresh
             .call_service(
-                DOMAIN,
+                BOOLEAN,
                 "toggle",
                 call.as_object().unwrap().clone(),
                 None,

@@ -49,7 +49,7 @@ pub fn has_homekit(dir: &Path) -> Result<bool, String> {
 /// Whether hars reads a key's contents: `recorder:` exactly, and every
 /// `automation` key (HA collects `automation <label>:` too).
 fn is_read(key: &str, domain: &str) -> bool {
-    matches!(key, "recorder" | "input_boolean") || domain == "automation"
+    matches!(key, "recorder" | "input_boolean" | "input_button") || domain == "automation"
 }
 
 /// Domains where a bare key (`default_config:`, `frontend:`) changes nothing

@@ -17,7 +17,7 @@ mod entities;
 mod entity_registry;
 mod frontend;
 mod history;
-mod input_boolean;
+mod inputs;
 mod logbook;
 pub(crate) mod manifest;
 mod mobile_app;

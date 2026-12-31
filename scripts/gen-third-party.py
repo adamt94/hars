@@ -89,6 +89,11 @@ def main():
         lines.append("Used by: " + ", ".join(users) + "\n")
         lines.append("=" * 76 + "\n\n")
         lines.append(text + "\n")
+    notice = pathlib.Path(__file__).parent / "vectors/text-unidecode-LICENSE.txt"
+    lines.append("\nSlug mappings generated via Home Assistant and text-unidecode 1.3\n"
+                 "Mikhail Korobov, https://github.com/kmike/text-unidecode (Artistic License)\n"
+                 "The generated data uses normalized, deduplicated slug fragments.\n\n")
+    lines.append(notice.read_text(encoding="utf-8").rstrip() + "\n")
     OUT.write_text("".join(lines), encoding="utf-8")
     print(f"{OUT.name}: {len(crates)} crates, {len(texts)} licence texts")
     if missing:

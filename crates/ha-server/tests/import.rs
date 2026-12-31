@@ -4492,7 +4492,7 @@ fn bthome_import_copies_and_validates_passive_restore_store() {
 }
 
 #[test]
-fn input_boolean_storage_is_imported_verbatim() {
+fn input_helper_storage_is_imported_verbatim() {
     let src = temp("boolean-src");
     let dest = temp("boolean-dest");
     ha_config(&src);
@@ -4503,9 +4503,17 @@ fn input_boolean_storage_is_imported_verbatim() {
     let bytes = serde_json::to_vec_pretty(&vector["store"]).unwrap();
     let file = ".storage/input_boolean";
     std::fs::write(src.join(file), &bytes).unwrap();
+    let buttons: Value = serde_json::from_str(include_str!(
+        "../../ha-api/src/ws/vectors/input_button.json"
+    ))
+    .unwrap();
+    let button_bytes = serde_json::to_vec_pretty(&buttons["store"]).unwrap();
+    let button_file = ".storage/input_button";
+    std::fs::write(src.join(button_file), &button_bytes).unwrap();
     let out = hars(&dest, &["import", src.to_str().unwrap()]);
     assert!(out.status.success(), "{out:?}");
     assert_eq!(std::fs::read(dest.join(file)).unwrap(), bytes);
+    assert_eq!(std::fs::read(dest.join(button_file)).unwrap(), button_bytes);
     std::fs::remove_dir_all(src).unwrap();
     std::fs::remove_dir_all(dest).unwrap();
 }

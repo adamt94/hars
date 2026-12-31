@@ -3862,7 +3862,7 @@ async fn input_boolean_collection_and_services_match_ha() {
             let yaml =
                 ha_core::yaml::parse("input_boolean:\n  quiet:\n    initial: false\n  new_one:")
                     .unwrap();
-            ha_components::input_boolean::yaml(Some(&yaml))
+            ha_components::inputs::yaml("input_boolean", Some(&yaml))
         },
     );
     let server = server_on(hass.clone(), config.clone()).await;
@@ -3986,6 +3986,163 @@ async fn input_boolean_collection_and_services_match_ha() {
             .is_some()
     );
     registry.flush().await;
+    reg.flush().await;
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn input_button_collection_press_and_restore_match_ha() {
+    let v: Value = serde_json::from_str(include_str!("vectors/input_button.json")).unwrap();
+    let dir = std::env::temp_dir().join(format!("hars-input-button-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let sim = ha_core::SimulatedClock::new(v["when"].as_str().unwrap().parse().unwrap());
+    let hass = Hass::with_clock(sim.clock());
+    hass.set_restore(ha_core::restore::RestoreState::load(&dir));
+    let reg = ha_registry::Registry::new(&hass, &dir, Default::default());
+    let config = crate::ApiConfig {
+        registry: Some(reg.clone()),
+        ..Default::default()
+    };
+    let yaml = ha_core::yaml::parse(&v["config"].to_string()).unwrap();
+    let inputs = &config.components.input_button;
+    inputs.setup(&hass, &reg, Some(&yaml), &dir);
+    let reload = yaml.clone();
+    inputs.register_reload(
+        &hass,
+        &reg,
+        |_| Some(true),
+        move || ha_components::inputs::yaml("input_button", Some(&reload)),
+    );
+    config
+        .components
+        .input_boolean
+        .setup(&hass, &reg, None, &dir);
+    let server = server_on(hass.clone(), config.clone()).await;
+    let token = token(&server.auth).0;
+    let mut client = Client::authed(&server, &token).await;
+    let mut sub = Client::authed(&server, &token).await;
+    sub.send(json!({"id":1,"type":"input_button/subscribe"}))
+        .await;
+    for reply in v["initial"].as_array().unwrap() {
+        assert_eq!(&sub.recv().await, reply)
+    }
+    assert_eq!(
+        sub.call(json!({"id":2,"type":"get_services"})).await["result"]["input_button"],
+        v["descriptions"]
+    );
+    let check = |h: &Hass, expected: &Value| {
+        let states: serde_json::Map<_, _> = h
+            .states()
+            .all()
+            .into_iter()
+            .filter(|s| s.entity_id.domain() == "input_button")
+            .map(|s| (s.entity_id.to_string(), json!([s.state, s.attributes])))
+            .collect();
+        assert_eq!(Value::Object(states), *expected);
+    };
+    for (group, members) in v["groups"].as_object().unwrap() {
+        hass.set_state(
+            EntityId::parse(group).unwrap(),
+            "on",
+            attrs(json!({"entity_id":members})),
+        );
+    }
+    let automation = ha_automation::Automations::setup(
+        &hass,
+        &reg.snapshot(),
+        &[json!({
+            "alias":"Press buttons","triggers":[],
+            "actions":[{"action":"input_button.press","target":v["steps"][1]["data"]}]
+        })],
+    )
+    .await;
+    automation.started();
+    for step in v["steps"].as_array().unwrap() {
+        if step["service"] == "press" {
+            tokio::time::pause();
+            sim.jump_to(v["when"].as_str().unwrap().parse().unwrap());
+            hass.call_service(
+                "automation",
+                "trigger",
+                json!({"entity_id":"automation.press_buttons"})
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+                None,
+                false,
+                None,
+            )
+            .await
+            .unwrap();
+            tokio::time::resume();
+        } else {
+            assert_eq!(client.call(step["msg"].clone()).await, step["reply"]);
+        }
+        if let Some(event) = step.get("event") {
+            assert_eq!(&sub.recv().await, event);
+        }
+        check(&hass, &step["states"]);
+    }
+    let expected = &v["steps"].as_array().unwrap().last().unwrap()["states"];
+    hass.call_service(
+        "input_button",
+        "reload",
+        Default::default(),
+        None,
+        false,
+        None,
+    )
+    .await
+    .unwrap();
+    check(&hass, expected);
+    assert_eq!(config.components.input_boolean.list(), json!([]));
+    // A registry rename moves the live service target, not its storage id.
+    let old = EntityId::parse("input_button.ping_2").unwrap();
+    let new = EntityId::parse("input_button.ring").unwrap();
+    let renamed=client.call(json!({"id":14,"type":"config/entity_registry/update","entity_id":old,"new_entity_id":new})).await;
+    assert_eq!(renamed["success"], true, "{renamed}");
+    assert!(hass.states().get(&old).is_none());
+    assert_eq!(
+        hass.states().get(&new).unwrap().state.as_str(),
+        v["when"].as_str().unwrap()
+    );
+    tokio::time::pause();
+    sim.jump_to(v["second"].as_str().unwrap().parse().unwrap());
+    hass.call_service(
+        "input_button",
+        "press",
+        json!({"entity_id":new}).as_object().unwrap().clone(),
+        None,
+        false,
+        None,
+    )
+    .await
+    .unwrap();
+    tokio::time::resume();
+    assert_eq!(
+        hass.states().get(&new).unwrap().state.as_str(),
+        v["second"].as_str().unwrap()
+    );
+    let back=client.call(json!({"id":15,"type":"config/entity_registry/update","entity_id":new,"new_entity_id":old})).await;
+    assert_eq!(back["success"], true, "{back}");
+    assert_eq!(
+        hass.states().get(&old).unwrap().state.as_str(),
+        v["returned"].as_str().unwrap()
+    );
+    check(&hass, expected);
+    config.components.flush().await;
+    reg.flush().await;
+    hass.restore().dump(&hass).await;
+    let stored: Value =
+        serde_json::from_slice(&std::fs::read(dir.join(".storage/input_button")).unwrap()).unwrap();
+    assert_eq!(stored, v["store"]);
+    let fresh = Hass::with_clock(sim.clock());
+    fresh.set_restore(ha_core::restore::RestoreState::load(&dir));
+    let reg =
+        ha_registry::Registry::new(&fresh, &dir, ha_registry::Registries::load(&dir).unwrap());
+    let loaded = ha_components::Components::load_strict(&dir).unwrap();
+    loaded.input_button.setup(&fresh, &reg, Some(&yaml), &dir);
+    check(&fresh, expected);
     reg.flush().await;
     std::fs::remove_dir_all(dir).unwrap();
 }

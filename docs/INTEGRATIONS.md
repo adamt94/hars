@@ -47,6 +47,7 @@ using it.
 | [Weather](#weather) | `met` | Cloud, fetched about once an hour | Onboarding |
 | [Sun](#sun) | `sun` | None, calculated | On by default |
 | [Companion app](#companion-app) | `mobile_app` | The app calls hars | Log in from the app |
+| [Button helpers](#button-helpers) | `input_button` | None | Always on |
 | [Toggle helpers](#toggle-helpers) | `input_boolean` | None | Always on |
 | [People and zones](#people-and-zones) | `person`, `zone` | None | Always on |
 
@@ -1157,6 +1158,14 @@ message can use Markdown. A second message with the same `notification_id`
 replaces the first. As in Home Assistant, a restart clears them.
 
 Not yet: the `persistent_notification` trigger.
+
+### Button helpers
+
+Create a button in the UI or under `input_button:` in `configuration.yaml`.
+An automation can watch its state for changes. Each `input_button.press`
+sets the state to the UTC time of the press. The state starts as `unknown`
+and the last press survives a restart. Administrators can reload YAML with
+`input_button.reload`. Import preserves `.storage/input_button`.
 
 ### Toggle helpers
 

@@ -1,0 +1,796 @@
+{
+  "config": {
+    "input_button": {
+      "ping": {
+        "name": "Ping"
+      }
+    }
+  },
+  "descriptions": {
+    "press": {
+      "fields": {},
+      "target": {
+        "entity": [
+          {
+            "domain": [
+              "input_button"
+            ]
+          }
+        ]
+      }
+    },
+    "reload": {
+      "fields": {}
+    }
+  },
+  "groups": {
+    "group.buttons": [
+      "group.nested",
+      "input_button.ping"
+    ],
+    "group.nested": [
+      "input_button.ping",
+      "input_button.ping_2"
+    ]
+  },
+  "initial": [
+    {
+      "id": 1,
+      "result": null,
+      "success": true,
+      "type": "result"
+    },
+    {
+      "event": [],
+      "id": 1,
+      "type": "event"
+    }
+  ],
+  "returned": "2026-06-01T12:00:00.123456+00:00",
+  "second": "2026-06-02T12:00:00.123456+00:00",
+  "steps": [
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "input_button_id": "ping_2",
+            "item": {
+              "icon": "mdi:bell",
+              "id": "ping_2",
+              "name": "Ping"
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "icon": "mdi:bell",
+        "id": 1,
+        "name": "Ping",
+        "type": "input_button/create"
+      },
+      "reply": {
+        "id": 1,
+        "result": {
+          "icon": "mdi:bell",
+          "id": "ping_2",
+          "name": "Ping"
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_button.ping": [
+          "unknown",
+          {
+            "editable": false,
+            "friendly_name": "Ping"
+          }
+        ],
+        "input_button.ping_2": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "icon": "mdi:bell"
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "group.buttons"
+      },
+      "service": "press",
+      "states": {
+        "input_button.ping": [
+          "2026-06-01T12:00:00.123456+00:00",
+          {
+            "editable": false,
+            "friendly_name": "Ping"
+          }
+        ],
+        "input_button.ping_2": [
+          "2026-06-01T12:00:00.123456+00:00",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "icon": "mdi:bell"
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "updated",
+            "input_button_id": "ping_2",
+            "item": {
+              "id": "ping_2",
+              "name": "Ring"
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 3,
+        "input_button_id": "ping_2",
+        "name": "Ring",
+        "type": "input_button/update"
+      },
+      "reply": {
+        "id": 3,
+        "result": {
+          "id": "ping_2",
+          "name": "Ring"
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_button.ping": [
+          "2026-06-01T12:00:00.123456+00:00",
+          {
+            "editable": false,
+            "friendly_name": "Ping"
+          }
+        ],
+        "input_button.ping_2": [
+          "2026-06-01T12:00:00.123456+00:00",
+          {
+            "editable": true,
+            "friendly_name": "Ring"
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 4,
+        "type": "input_button/list"
+      },
+      "reply": {
+        "id": 4,
+        "result": [
+          {
+            "id": "ping_2",
+            "name": "Ring"
+          }
+        ],
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_button.ping": [
+          "2026-06-01T12:00:00.123456+00:00",
+          {
+            "editable": false,
+            "friendly_name": "Ping"
+          }
+        ],
+        "input_button.ping_2": [
+          "2026-06-01T12:00:00.123456+00:00",
+          {
+            "editable": true,
+            "friendly_name": "Ring"
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 5,
+        "initial": true,
+        "name": "Invalid",
+        "type": "input_button/create"
+      },
+      "reply": {
+        "error": {
+          "code": "invalid_format",
+          "message": "extra keys not allowed @ data['initial']. Got True"
+        },
+        "id": 5,
+        "success": false,
+        "type": "result"
+      },
+      "states": {
+        "input_button.ping": [
+          "2026-06-01T12:00:00.123456+00:00",
+          {
+            "editable": false,
+            "friendly_name": "Ping"
+          }
+        ],
+        "input_button.ping_2": [
+          "2026-06-01T12:00:00.123456+00:00",
+          {
+            "editable": true,
+            "friendly_name": "Ring"
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "input_button_id": "delete",
+            "item": {
+              "id": "delete",
+              "name": "Delete"
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 6,
+        "name": "Delete",
+        "type": "input_button/create"
+      },
+      "reply": {
+        "id": 6,
+        "result": {
+          "id": "delete",
+          "name": "Delete"
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_button.delete": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "Delete"
+          }
+        ],
+        "input_button.ping": [
+          "2026-06-01T12:00:00.123456+00:00",
+          {
+            "editable": false,
+            "friendly_name": "Ping"
+          }
+        ],
+        "input_button.ping_2": [
+          "2026-06-01T12:00:00.123456+00:00",
+          {
+            "editable": true,
+            "friendly_name": "Ring"
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "removed",
+            "input_button_id": "delete",
+            "item": {
+              "id": "delete",
+              "name": "Delete"
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 7,
+        "input_button_id": "delete",
+        "type": "input_button/delete"
+      },
+      "reply": {
+        "id": 7,
+        "result": null,
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_button.ping": [
+          "2026-06-01T12:00:00.123456+00:00",
+          {
+            "editable": false,
+            "friendly_name": "Ping"
+          }
+        ],
+        "input_button.ping_2": [
+          "2026-06-01T12:00:00.123456+00:00",
+          {
+            "editable": true,
+            "friendly_name": "Ring"
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "input_button_id": "ni_hao",
+            "item": {
+              "id": "ni_hao",
+              "name": "\u4f60\u597d"
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 8,
+        "name": "\u4f60\u597d",
+        "type": "input_button/create"
+      },
+      "reply": {
+        "id": 8,
+        "result": {
+          "id": "ni_hao",
+          "name": "\u4f60\u597d"
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_button.ni_hao": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u4f60\u597d"
+          }
+        ],
+        "input_button.ping": [
+          "2026-06-01T12:00:00.123456+00:00",
+          {
+            "editable": false,
+            "friendly_name": "Ping"
+          }
+        ],
+        "input_button.ping_2": [
+          "2026-06-01T12:00:00.123456+00:00",
+          {
+            "editable": true,
+            "friendly_name": "Ring"
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "input_button_id": "zhurnal",
+            "item": {
+              "id": "zhurnal",
+              "name": "\u0416\u0443\u0440\u043d\u0430\u043b"
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 9,
+        "name": "\u0416\u0443\u0440\u043d\u0430\u043b",
+        "type": "input_button/create"
+      },
+      "reply": {
+        "id": 9,
+        "result": {
+          "id": "zhurnal",
+          "name": "\u0416\u0443\u0440\u043d\u0430\u043b"
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_button.ni_hao": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u4f60\u597d"
+          }
+        ],
+        "input_button.ping": [
+          "2026-06-01T12:00:00.123456+00:00",
+          {
+            "editable": false,
+            "friendly_name": "Ping"
+          }
+        ],
+        "input_button.ping_2": [
+          "2026-06-01T12:00:00.123456+00:00",
+          {
+            "editable": true,
+            "friendly_name": "Ring"
+          }
+        ],
+        "input_button.zhurnal": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u0416\u0443\u0440\u043d\u0430\u043b"
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "input_button_id": "ni_hao_2",
+            "item": {
+              "id": "ni_hao_2",
+              "name": "\u4f60\u597d"
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 10,
+        "name": "\u4f60\u597d",
+        "type": "input_button/create"
+      },
+      "reply": {
+        "id": 10,
+        "result": {
+          "id": "ni_hao_2",
+          "name": "\u4f60\u597d"
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_button.ni_hao": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u4f60\u597d"
+          }
+        ],
+        "input_button.ni_hao_2": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u4f60\u597d"
+          }
+        ],
+        "input_button.ping": [
+          "2026-06-01T12:00:00.123456+00:00",
+          {
+            "editable": false,
+            "friendly_name": "Ping"
+          }
+        ],
+        "input_button.ping_2": [
+          "2026-06-01T12:00:00.123456+00:00",
+          {
+            "editable": true,
+            "friendly_name": "Ring"
+          }
+        ],
+        "input_button.zhurnal": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u0416\u0443\u0440\u043d\u0430\u043b"
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "input_button_id": "hotan",
+            "item": {
+              "id": "hotan",
+              "name": "\u30dc\u30bf\u30f3"
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 11,
+        "name": "\u30dc\u30bf\u30f3",
+        "type": "input_button/create"
+      },
+      "reply": {
+        "id": 11,
+        "result": {
+          "id": "hotan",
+          "name": "\u30dc\u30bf\u30f3"
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_button.hotan": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u30dc\u30bf\u30f3"
+          }
+        ],
+        "input_button.ni_hao": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u4f60\u597d"
+          }
+        ],
+        "input_button.ni_hao_2": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u4f60\u597d"
+          }
+        ],
+        "input_button.ping": [
+          "2026-06-01T12:00:00.123456+00:00",
+          {
+            "editable": false,
+            "friendly_name": "Ping"
+          }
+        ],
+        "input_button.ping_2": [
+          "2026-06-01T12:00:00.123456+00:00",
+          {
+            "editable": true,
+            "friendly_name": "Ring"
+          }
+        ],
+        "input_button.zhurnal": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u0416\u0443\u0440\u043d\u0430\u043b"
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "input_button_id": "shchetka",
+            "item": {
+              "id": "shchetka",
+              "name": "\u0429\u0451\u0442\u043a\u0430"
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 12,
+        "name": "\u0429\u0451\u0442\u043a\u0430",
+        "type": "input_button/create"
+      },
+      "reply": {
+        "id": 12,
+        "result": {
+          "id": "shchetka",
+          "name": "\u0429\u0451\u0442\u043a\u0430"
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_button.hotan": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u30dc\u30bf\u30f3"
+          }
+        ],
+        "input_button.ni_hao": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u4f60\u597d"
+          }
+        ],
+        "input_button.ni_hao_2": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u4f60\u597d"
+          }
+        ],
+        "input_button.ping": [
+          "2026-06-01T12:00:00.123456+00:00",
+          {
+            "editable": false,
+            "friendly_name": "Ping"
+          }
+        ],
+        "input_button.ping_2": [
+          "2026-06-01T12:00:00.123456+00:00",
+          {
+            "editable": true,
+            "friendly_name": "Ring"
+          }
+        ],
+        "input_button.shchetka": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u0429\u0451\u0442\u043a\u0430"
+          }
+        ],
+        "input_button.zhurnal": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u0416\u0443\u0440\u043d\u0430\u043b"
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "input_button_id": "hangeul",
+            "item": {
+              "id": "hangeul",
+              "name": "\ud55c\uae00"
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 13,
+        "name": "\ud55c\uae00",
+        "type": "input_button/create"
+      },
+      "reply": {
+        "id": 13,
+        "result": {
+          "id": "hangeul",
+          "name": "\ud55c\uae00"
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_button.hangeul": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\ud55c\uae00"
+          }
+        ],
+        "input_button.hotan": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u30dc\u30bf\u30f3"
+          }
+        ],
+        "input_button.ni_hao": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u4f60\u597d"
+          }
+        ],
+        "input_button.ni_hao_2": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u4f60\u597d"
+          }
+        ],
+        "input_button.ping": [
+          "2026-06-01T12:00:00.123456+00:00",
+          {
+            "editable": false,
+            "friendly_name": "Ping"
+          }
+        ],
+        "input_button.ping_2": [
+          "2026-06-01T12:00:00.123456+00:00",
+          {
+            "editable": true,
+            "friendly_name": "Ring"
+          }
+        ],
+        "input_button.shchetka": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u0429\u0451\u0442\u043a\u0430"
+          }
+        ],
+        "input_button.zhurnal": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "\u0416\u0443\u0440\u043d\u0430\u043b"
+          }
+        ]
+      }
+    }
+  ],
+  "store": {
+    "data": {
+      "items": [
+        {
+          "id": "ping_2",
+          "name": "Ring"
+        },
+        {
+          "id": "ni_hao",
+          "name": "\u4f60\u597d"
+        },
+        {
+          "id": "zhurnal",
+          "name": "\u0416\u0443\u0440\u043d\u0430\u043b"
+        },
+        {
+          "id": "ni_hao_2",
+          "name": "\u4f60\u597d"
+        },
+        {
+          "id": "hotan",
+          "name": "\u30dc\u30bf\u30f3"
+        },
+        {
+          "id": "shchetka",
+          "name": "\u0429\u0451\u0442\u043a\u0430"
+        },
+        {
+          "id": "hangeul",
+          "name": "\ud55c\uae00"
+        }
+      ]
+    },
+    "key": "input_button",
+    "minor_version": 1,
+    "version": 1
+  },
+  "when": "2026-06-01T12:00:00.123456+00:00"
+}

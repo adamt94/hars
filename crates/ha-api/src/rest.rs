@@ -383,8 +383,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let hass = Hass::new();
         let registry = ha_registry::Registry::new(&hass, &dir, Default::default());
-        let inputs = ha_components::input_boolean::Inputs::default();
-        let inputs = std::sync::Arc::new(inputs);
+        let inputs = ha_components::Components::default().input_boolean;
         let yaml = ha_core::yaml::parse(
             r#"
 homeassistant:
@@ -411,15 +410,16 @@ input_boolean:
         inputs.setup(&hass, &registry, Some(&yaml), &dir);
         let reference: Value =
             serde_json::from_str(include_str!("ws/vectors/input_boolean.json")).unwrap();
-        let merged: serde_json::Map<_, _> = ha_components::input_boolean::yaml(Some(&yaml))
-            .unwrap()
-            .into_iter()
-            .map(|item| {
-                let mut fields = json!(item);
-                fields.as_object_mut().unwrap().remove("id");
-                (item.id, fields)
-            })
-            .collect();
+        let merged: serde_json::Map<_, _> =
+            ha_components::inputs::yaml("input_boolean", Some(&yaml))
+                .unwrap()
+                .into_iter()
+                .map(|item| {
+                    let mut fields = json!(item);
+                    fields.as_object_mut().unwrap().remove("id");
+                    (item.id, fields)
+                })
+                .collect();
         assert_eq!(Value::Object(merged), reference["merged"]);
         let check_registry = || {
             let row = registry
@@ -463,7 +463,7 @@ homeassistant:
 "#,
                 )
                 .unwrap();
-                ha_components::input_boolean::yaml(Some(&config))
+                ha_components::inputs::yaml("input_boolean", Some(&config))
             },
         );
         let automation=ha_automation::Automations::setup(&hass,&registry.snapshot(),&[json!({

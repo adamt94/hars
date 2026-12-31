@@ -17,7 +17,7 @@ use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Arc;
 
-pub mod input_boolean;
+pub mod inputs;
 pub mod persistent_notification;
 pub mod zone;
 
@@ -31,9 +31,10 @@ struct Collection {
 }
 
 /// The stored zones and people.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Components {
-    pub input_boolean: Arc<input_boolean::Inputs>,
+    pub input_boolean: Arc<inputs::Inputs>,
+    pub input_button: Arc<inputs::Inputs>,
     pub zones: Vec<Map<String, Value>>,
     /// The person store's items (changed at runtime when an app registers).
     persons: parking_lot::RwLock<Vec<Map<String, Value>>>,
@@ -41,6 +42,19 @@ pub struct Components {
     entities: parking_lot::Mutex<Tracked>,
     /// `.storage/person`'s delayed save, once [`Components::save_to`] ran.
     person_save: std::sync::OnceLock<Arc<ha_core::storage::DelayedSave>>,
+}
+
+impl Default for Components {
+    fn default() -> Self {
+        Self {
+            input_boolean: Arc::new(inputs::Inputs::new(inputs::BOOLEAN)),
+            input_button: Arc::new(inputs::Inputs::new(inputs::BUTTON)),
+            zones: Default::default(),
+            persons: Default::default(),
+            entities: Default::default(),
+            person_save: Default::default(),
+        }
+    }
 }
 
 /// `StorageCollection`'s save delay.
@@ -216,32 +230,42 @@ impl Components {
             Vec::new()
         });
         Self {
-            input_boolean: input_boolean::Inputs::load(config_dir).unwrap_or_else(|e| {
+            input_boolean: inputs::Inputs::load(config_dir, inputs::BOOLEAN).unwrap_or_else(|e| {
                 tracing::error!("{e}");
-                input_boolean::Inputs::unavailable()
+                inputs::Inputs::unavailable(inputs::BOOLEAN)
+            }),
+            input_button: inputs::Inputs::load(config_dir, inputs::BUTTON).unwrap_or_else(|e| {
+                tracing::error!("{e}");
+                inputs::Inputs::unavailable(inputs::BUTTON)
             }),
             zones: zones.unwrap_or_default().items,
             persons: parking_lot::RwLock::new(persons),
-            ..Default::default()
+            entities: Default::default(),
+            person_save: Default::default(),
         }
     }
 
     /// Any problem is an error: for the importer.
     pub fn load_strict(config_dir: &Path) -> Result<Self, StoreError> {
         Ok(Self {
-            input_boolean: input_boolean::Inputs::load(config_dir)?,
+            input_boolean: inputs::Inputs::load(config_dir, inputs::BOOLEAN)?,
+            input_button: inputs::Inputs::load(config_dir, inputs::BUTTON)?,
             zones: zone_store(config_dir)
                 .load::<Collection>()?
                 .unwrap_or_default()
                 .items,
             persons: parking_lot::RwLock::new(load_persons(config_dir)?),
-            ..Default::default()
+            entities: Default::default(),
+            person_save: Default::default(),
         })
     }
 
     /// Whether a `.storage` key is one of these stores.
     pub fn is_store(key: &str) -> bool {
-        matches!(key, ZONE_KEY | PERSON_KEY | input_boolean::DOMAIN)
+        matches!(
+            key,
+            ZONE_KEY | PERSON_KEY | inputs::BOOLEAN | inputs::BUTTON
+        )
     }
 
     /// Create the zone and person entities, as HA does at start-up. People
@@ -397,6 +421,7 @@ impl Components {
     /// Write the person store if a change is pending (at stop).
     pub async fn flush(&self) {
         self.input_boolean.flush().await;
+        self.input_button.flush().await;
         if let Some(save) = self.person_save.get() {
             save.flush().await;
         }
