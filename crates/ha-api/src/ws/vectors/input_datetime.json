@@ -1,0 +1,1532 @@
+{
+  "config": {
+    "input_datetime": {
+      "birthday": {
+        "has_date": true,
+        "initial": "2000-01-01"
+      },
+      "ping": {
+        "has_date": true,
+        "has_time": true,
+        "initial": "2024-02-29T12:34:56+03:00",
+        "name": "Ping"
+      }
+    }
+  },
+  "descriptions": {
+    "reload": {
+      "fields": {}
+    },
+    "set_datetime": {
+      "fields": {
+        "date": {
+          "example": "\"2019-04-20\"",
+          "selector": {
+            "text": {
+              "multiline": false,
+              "multiple": false
+            }
+          }
+        },
+        "datetime": {
+          "example": "\"2019-04-20 05:04:20\"",
+          "selector": {
+            "text": {
+              "multiline": false,
+              "multiple": false
+            }
+          }
+        },
+        "time": {
+          "example": "\"05:04:20\"",
+          "selector": {
+            "time": {}
+          }
+        },
+        "timestamp": {
+          "selector": {
+            "number": {
+              "max": 9.223372036854776e+18,
+              "min": 0.0,
+              "mode": "box",
+              "step": 1.0
+            }
+          }
+        }
+      },
+      "target": {
+        "entity": [
+          {
+            "domain": [
+              "input_datetime"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "initial": [
+    {
+      "id": 1,
+      "result": null,
+      "success": true,
+      "type": "result"
+    },
+    {
+      "event": [],
+      "id": 1,
+      "type": "event"
+    }
+  ],
+  "rejected": {
+    "msg": {
+      "has_time": true,
+      "id": 1,
+      "name": "Note",
+      "type": "input_datetime/create"
+    },
+    "reply": {
+      "error": {
+        "code": "unauthorized",
+        "message": "Unauthorized"
+      },
+      "id": 1,
+      "success": false,
+      "type": "result"
+    }
+  },
+  "restored": {
+    "input_datetime.birthday": [
+      "2000-01-01",
+      {
+        "day": 1,
+        "editable": false,
+        "has_date": true,
+        "has_time": false,
+        "month": 1,
+        "timestamp": 946684800.0,
+        "year": 2000
+      }
+    ],
+    "input_datetime.ping": [
+      "2024-02-29 04:34:56",
+      {
+        "day": 29,
+        "editable": false,
+        "friendly_name": "Ping",
+        "has_date": true,
+        "has_time": true,
+        "hour": 4,
+        "minute": 34,
+        "month": 2,
+        "second": 56,
+        "timestamp": 1709199296.0,
+        "year": 2024
+      }
+    ],
+    "input_datetime.ping_2": [
+      "17:13:20",
+      {
+        "editable": true,
+        "friendly_name": "Ring",
+        "has_date": false,
+        "has_time": true,
+        "hour": 17,
+        "minute": 13,
+        "second": 20,
+        "timestamp": 62000
+      }
+    ],
+    "input_datetime.restore": [
+      "07:08:09",
+      {
+        "editable": true,
+        "friendly_name": "Restore",
+        "has_date": false,
+        "has_time": true,
+        "hour": 7,
+        "minute": 8,
+        "second": 9,
+        "timestamp": 25689
+      }
+    ]
+  },
+  "steps": [
+    {
+      "capabilities": {
+        "input_datetime.birthday": {
+          "has_date": true,
+          "has_time": false
+        },
+        "input_datetime.ping": {
+          "has_date": true,
+          "has_time": true
+        },
+        "input_datetime.ping_2": {
+          "has_date": false,
+          "has_time": true
+        }
+      },
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "input_datetime_id": "ping_2",
+            "item": {
+              "has_date": false,
+              "has_time": true,
+              "icon": "mdi:bell",
+              "id": "ping_2",
+              "name": "Ping"
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "has_time": true,
+        "icon": "mdi:bell",
+        "id": 1,
+        "name": "Ping",
+        "type": "input_datetime/create"
+      },
+      "reply": {
+        "id": 1,
+        "result": {
+          "has_date": false,
+          "has_time": true,
+          "icon": "mdi:bell",
+          "id": "ping_2",
+          "name": "Ping"
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_datetime.birthday": [
+          "2000-01-01",
+          {
+            "day": 1,
+            "editable": false,
+            "has_date": true,
+            "has_time": false,
+            "month": 1,
+            "timestamp": 946684800.0,
+            "year": 2000
+          }
+        ],
+        "input_datetime.ping": [
+          "2024-02-29 04:34:56",
+          {
+            "day": 29,
+            "editable": false,
+            "friendly_name": "Ping",
+            "has_date": true,
+            "has_time": true,
+            "hour": 4,
+            "minute": 34,
+            "month": 2,
+            "second": 56,
+            "timestamp": 1709199296.0,
+            "year": 2024
+          }
+        ],
+        "input_datetime.ping_2": [
+          "00:00:00",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "has_date": false,
+            "has_time": true,
+            "hour": 0,
+            "icon": "mdi:bell",
+            "minute": 0,
+            "second": 0,
+            "timestamp": 0
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "date": "2025-12-01",
+        "entity_id": "input_datetime.ping"
+      },
+      "service": "set_datetime",
+      "states": {
+        "input_datetime.birthday": [
+          "2000-01-01",
+          {
+            "day": 1,
+            "editable": false,
+            "has_date": true,
+            "has_time": false,
+            "month": 1,
+            "timestamp": 946684800.0,
+            "year": 2000
+          }
+        ],
+        "input_datetime.ping": [
+          "2025-12-01 04:34:56",
+          {
+            "day": 1,
+            "editable": false,
+            "friendly_name": "Ping",
+            "has_date": true,
+            "has_time": true,
+            "hour": 4,
+            "minute": 34,
+            "month": 12,
+            "second": 56,
+            "timestamp": 1764581696.0,
+            "year": 2025
+          }
+        ],
+        "input_datetime.ping_2": [
+          "00:00:00",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "has_date": false,
+            "has_time": true,
+            "hour": 0,
+            "icon": "mdi:bell",
+            "minute": 0,
+            "second": 0,
+            "timestamp": 0
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "input_datetime.ping",
+        "time": "03:45"
+      },
+      "service": "set_datetime",
+      "states": {
+        "input_datetime.birthday": [
+          "2000-01-01",
+          {
+            "day": 1,
+            "editable": false,
+            "has_date": true,
+            "has_time": false,
+            "month": 1,
+            "timestamp": 946684800.0,
+            "year": 2000
+          }
+        ],
+        "input_datetime.ping": [
+          "2025-12-01 03:45:00",
+          {
+            "day": 1,
+            "editable": false,
+            "friendly_name": "Ping",
+            "has_date": true,
+            "has_time": true,
+            "hour": 3,
+            "minute": 45,
+            "month": 12,
+            "second": 0,
+            "timestamp": 1764578700.0,
+            "year": 2025
+          }
+        ],
+        "input_datetime.ping_2": [
+          "00:00:00",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "has_date": false,
+            "has_time": true,
+            "hour": 0,
+            "icon": "mdi:bell",
+            "minute": 0,
+            "second": 0,
+            "timestamp": 0
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "all",
+        "timestamp": 1700000000
+      },
+      "service": "set_datetime",
+      "states": {
+        "input_datetime.birthday": [
+          "2023-11-14",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": false,
+            "month": 11,
+            "timestamp": 1699920000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.ping": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "friendly_name": "Ping",
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.ping_2": [
+          "17:13:20",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "has_date": false,
+            "has_time": true,
+            "hour": 17,
+            "icon": "mdi:bell",
+            "minute": 13,
+            "second": 20,
+            "timestamp": 62000
+          }
+        ]
+      }
+    },
+    {
+      "capabilities": {
+        "input_datetime.birthday": {
+          "has_date": true,
+          "has_time": false
+        },
+        "input_datetime.ping": {
+          "has_date": true,
+          "has_time": true
+        },
+        "input_datetime.ping_2": {
+          "has_date": false,
+          "has_time": true
+        }
+      },
+      "event": {
+        "event": [
+          {
+            "change_type": "updated",
+            "input_datetime_id": "ping_2",
+            "item": {
+              "has_date": false,
+              "has_time": true,
+              "id": "ping_2",
+              "name": "Ring"
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "has_time": true,
+        "id": 5,
+        "input_datetime_id": "ping_2",
+        "name": "Ring",
+        "type": "input_datetime/update"
+      },
+      "reply": {
+        "id": 5,
+        "result": {
+          "has_date": false,
+          "has_time": true,
+          "id": "ping_2",
+          "name": "Ring"
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_datetime.birthday": [
+          "2023-11-14",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": false,
+            "month": 11,
+            "timestamp": 1699920000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.ping": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "friendly_name": "Ping",
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.ping_2": [
+          "17:13:20",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "has_date": false,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "second": 20,
+            "timestamp": 62000
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 6,
+        "type": "input_datetime/list"
+      },
+      "reply": {
+        "id": 6,
+        "result": [
+          {
+            "has_date": false,
+            "has_time": true,
+            "id": "ping_2",
+            "name": "Ring"
+          }
+        ],
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_datetime.birthday": [
+          "2023-11-14",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": false,
+            "month": 11,
+            "timestamp": 1699920000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.ping": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "friendly_name": "Ping",
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.ping_2": [
+          "17:13:20",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "has_date": false,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "second": 20,
+            "timestamp": 62000
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "has_date": false,
+        "has_time": false,
+        "id": 7,
+        "name": "Invalid",
+        "type": "input_datetime/create"
+      },
+      "reply": {
+        "error": {
+          "code": "invalid_format",
+          "message": "Entity needs at least a date or a time. Got {'has_date': False, 'has_time': False, 'name': 'Invalid'}"
+        },
+        "id": 7,
+        "success": false,
+        "type": "result"
+      },
+      "states": {
+        "input_datetime.birthday": [
+          "2023-11-14",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": false,
+            "month": 11,
+            "timestamp": 1699920000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.ping": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "friendly_name": "Ping",
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.ping_2": [
+          "17:13:20",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "has_date": false,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "second": 20,
+            "timestamp": 62000
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "input_datetime_id": "delete",
+            "item": {
+              "has_date": false,
+              "has_time": true,
+              "id": "delete",
+              "name": "Delete"
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "has_time": "yes",
+        "id": 8,
+        "name": "Delete",
+        "type": "input_datetime/create"
+      },
+      "reply": {
+        "id": 8,
+        "result": {
+          "has_date": false,
+          "has_time": true,
+          "id": "delete",
+          "name": "Delete"
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_datetime.birthday": [
+          "2023-11-14",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": false,
+            "month": 11,
+            "timestamp": 1699920000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.delete": [
+          "00:00:00",
+          {
+            "editable": true,
+            "friendly_name": "Delete",
+            "has_date": false,
+            "has_time": true,
+            "hour": 0,
+            "minute": 0,
+            "second": 0,
+            "timestamp": 0
+          }
+        ],
+        "input_datetime.ping": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "friendly_name": "Ping",
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.ping_2": [
+          "17:13:20",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "has_date": false,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "second": 20,
+            "timestamp": 62000
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "removed",
+            "input_datetime_id": "delete",
+            "item": {
+              "has_date": false,
+              "has_time": true,
+              "id": "delete",
+              "name": "Delete"
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 9,
+        "input_datetime_id": "delete",
+        "type": "input_datetime/delete"
+      },
+      "reply": {
+        "id": 9,
+        "result": null,
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_datetime.birthday": [
+          "2023-11-14",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": false,
+            "month": 11,
+            "timestamp": 1699920000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.ping": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "friendly_name": "Ping",
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.ping_2": [
+          "17:13:20",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "has_date": false,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "second": 20,
+            "timestamp": 62000
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "input_datetime_id": "restore",
+            "item": {
+              "has_date": false,
+              "has_time": true,
+              "id": "restore",
+              "name": "Restore"
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "has_time": true,
+        "id": 10,
+        "name": "Restore",
+        "type": "input_datetime/create"
+      },
+      "reply": {
+        "id": 10,
+        "result": {
+          "has_date": false,
+          "has_time": true,
+          "id": "restore",
+          "name": "Restore"
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_datetime.birthday": [
+          "2023-11-14",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": false,
+            "month": 11,
+            "timestamp": 1699920000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.ping": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "friendly_name": "Ping",
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.ping_2": [
+          "17:13:20",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "has_date": false,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "second": 20,
+            "timestamp": 62000
+          }
+        ],
+        "input_datetime.restore": [
+          "00:00:00",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "has_date": false,
+            "has_time": true,
+            "hour": 0,
+            "minute": 0,
+            "second": 0,
+            "timestamp": 0
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "datetime": "2020-04-03 07:08:09",
+        "entity_id": "input_datetime.restore"
+      },
+      "service": "set_datetime",
+      "states": {
+        "input_datetime.birthday": [
+          "2023-11-14",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": false,
+            "month": 11,
+            "timestamp": 1699920000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.ping": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "friendly_name": "Ping",
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.ping_2": [
+          "17:13:20",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "has_date": false,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "second": 20,
+            "timestamp": 62000
+          }
+        ],
+        "input_datetime.restore": [
+          "07:08:09",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "has_date": false,
+            "has_time": true,
+            "hour": 7,
+            "minute": 8,
+            "second": 9,
+            "timestamp": 25689
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "date": "2025-02-29",
+        "entity_id": "input_datetime.ping"
+      },
+      "error": "Could not parse date for dictionary value @ data['date']",
+      "service": "set_datetime",
+      "states": {
+        "input_datetime.birthday": [
+          "2023-11-14",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": false,
+            "month": 11,
+            "timestamp": 1699920000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.ping": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "friendly_name": "Ping",
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.ping_2": [
+          "17:13:20",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "has_date": false,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "second": 20,
+            "timestamp": 62000
+          }
+        ],
+        "input_datetime.restore": [
+          "07:08:09",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "has_date": false,
+            "has_time": true,
+            "hour": 7,
+            "minute": 8,
+            "second": 9,
+            "timestamp": 25689
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "input_datetime.ping",
+        "time": "12:60"
+      },
+      "error": "Invalid time specified: 12:60 for dictionary value @ data['time']",
+      "service": "set_datetime",
+      "states": {
+        "input_datetime.birthday": [
+          "2023-11-14",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": false,
+            "month": 11,
+            "timestamp": 1699920000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.ping": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "friendly_name": "Ping",
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.ping_2": [
+          "17:13:20",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "has_date": false,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "second": 20,
+            "timestamp": 62000
+          }
+        ],
+        "input_datetime.restore": [
+          "07:08:09",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "has_date": false,
+            "has_time": true,
+            "hour": 7,
+            "minute": 8,
+            "second": 9,
+            "timestamp": 25689
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "datetime": "invalid",
+        "entity_id": "input_datetime.ping"
+      },
+      "error": "Invalid datetime specified: invalid for dictionary value @ data['datetime']",
+      "service": "set_datetime",
+      "states": {
+        "input_datetime.birthday": [
+          "2023-11-14",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": false,
+            "month": 11,
+            "timestamp": 1699920000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.ping": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "friendly_name": "Ping",
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.ping_2": [
+          "17:13:20",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "has_date": false,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "second": 20,
+            "timestamp": 62000
+          }
+        ],
+        "input_datetime.restore": [
+          "07:08:09",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "has_date": false,
+            "has_time": true,
+            "hour": 7,
+            "minute": 8,
+            "second": 9,
+            "timestamp": 25689
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "input_datetime.ping"
+      },
+      "error": "must contain at least one of date, time, datetime, timestamp.",
+      "service": "set_datetime",
+      "states": {
+        "input_datetime.birthday": [
+          "2023-11-14",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": false,
+            "month": 11,
+            "timestamp": 1699920000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.ping": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "friendly_name": "Ping",
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.ping_2": [
+          "17:13:20",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "has_date": false,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "second": 20,
+            "timestamp": 62000
+          }
+        ],
+        "input_datetime.restore": [
+          "07:08:09",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "has_date": false,
+            "has_time": true,
+            "hour": 7,
+            "minute": 8,
+            "second": 9,
+            "timestamp": 25689
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "date": "2024-04-03",
+        "entity_id": "input_datetime.ping",
+        "timestamp": 0
+      },
+      "error": "Cannot use together: entity_id, date, timestamp",
+      "service": "set_datetime",
+      "states": {
+        "input_datetime.birthday": [
+          "2023-11-14",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": false,
+            "month": 11,
+            "timestamp": 1699920000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.ping": [
+          "2023-11-14 17:13:20",
+          {
+            "day": 14,
+            "editable": false,
+            "friendly_name": "Ping",
+            "has_date": true,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "month": 11,
+            "second": 20,
+            "timestamp": 1700000000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.ping_2": [
+          "17:13:20",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "has_date": false,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "second": 20,
+            "timestamp": 62000
+          }
+        ],
+        "input_datetime.restore": [
+          "07:08:09",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "has_date": false,
+            "has_time": true,
+            "hour": 7,
+            "minute": 8,
+            "second": 9,
+            "timestamp": 25689
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "datetime": "2025-07-01T10:12:13+03:00",
+        "entity_id": "input_datetime.ping"
+      },
+      "service": "set_datetime",
+      "states": {
+        "input_datetime.birthday": [
+          "2023-11-14",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": false,
+            "month": 11,
+            "timestamp": 1699920000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.ping": [
+          "2025-07-01 10:12:13",
+          {
+            "day": 1,
+            "editable": false,
+            "friendly_name": "Ping",
+            "has_date": true,
+            "has_time": true,
+            "hour": 10,
+            "minute": 12,
+            "month": 7,
+            "second": 13,
+            "timestamp": 1751379133.0,
+            "year": 2025
+          }
+        ],
+        "input_datetime.ping_2": [
+          "17:13:20",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "has_date": false,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "second": 20,
+            "timestamp": 62000
+          }
+        ],
+        "input_datetime.restore": [
+          "07:08:09",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "has_date": false,
+            "has_time": true,
+            "hour": 7,
+            "minute": 8,
+            "second": 9,
+            "timestamp": 25689
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "input_datetime.ping",
+        "timestamp": 1730615400
+      },
+      "service": "set_datetime",
+      "states": {
+        "input_datetime.birthday": [
+          "2023-11-14",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": false,
+            "month": 11,
+            "timestamp": 1699920000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.ping": [
+          "2024-11-03 01:30:00",
+          {
+            "day": 3,
+            "editable": false,
+            "friendly_name": "Ping",
+            "has_date": true,
+            "has_time": true,
+            "hour": 1,
+            "minute": 30,
+            "month": 11,
+            "second": 0,
+            "timestamp": 1730615400.0,
+            "year": 2024
+          }
+        ],
+        "input_datetime.ping_2": [
+          "17:13:20",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "has_date": false,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "second": 20,
+            "timestamp": 62000
+          }
+        ],
+        "input_datetime.restore": [
+          "07:08:09",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "has_date": false,
+            "has_time": true,
+            "hour": 7,
+            "minute": 8,
+            "second": 9,
+            "timestamp": 25689
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "datetime": "2024-11-03 01:30:00",
+        "entity_id": "input_datetime.ping"
+      },
+      "service": "set_datetime",
+      "states": {
+        "input_datetime.birthday": [
+          "2023-11-14",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": false,
+            "month": 11,
+            "timestamp": 1699920000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.ping": [
+          "2024-11-03 01:30:00",
+          {
+            "day": 3,
+            "editable": false,
+            "friendly_name": "Ping",
+            "has_date": true,
+            "has_time": true,
+            "hour": 1,
+            "minute": 30,
+            "month": 11,
+            "second": 0,
+            "timestamp": 1730611800.0,
+            "year": 2024
+          }
+        ],
+        "input_datetime.ping_2": [
+          "17:13:20",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "has_date": false,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "second": 20,
+            "timestamp": 62000
+          }
+        ],
+        "input_datetime.restore": [
+          "07:08:09",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "has_date": false,
+            "has_time": true,
+            "hour": 7,
+            "minute": 8,
+            "second": 9,
+            "timestamp": 25689
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "datetime": "2024-03-10 02:30:00",
+        "entity_id": "input_datetime.ping"
+      },
+      "service": "set_datetime",
+      "states": {
+        "input_datetime.birthday": [
+          "2023-11-14",
+          {
+            "day": 14,
+            "editable": false,
+            "has_date": true,
+            "has_time": false,
+            "month": 11,
+            "timestamp": 1699920000.0,
+            "year": 2023
+          }
+        ],
+        "input_datetime.ping": [
+          "2024-03-10 02:30:00",
+          {
+            "day": 10,
+            "editable": false,
+            "friendly_name": "Ping",
+            "has_date": true,
+            "has_time": true,
+            "hour": 2,
+            "minute": 30,
+            "month": 3,
+            "second": 0,
+            "timestamp": 1710055800.0,
+            "year": 2024
+          }
+        ],
+        "input_datetime.ping_2": [
+          "17:13:20",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "has_date": false,
+            "has_time": true,
+            "hour": 17,
+            "minute": 13,
+            "second": 20,
+            "timestamp": 62000
+          }
+        ],
+        "input_datetime.restore": [
+          "07:08:09",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "has_date": false,
+            "has_time": true,
+            "hour": 7,
+            "minute": 8,
+            "second": 9,
+            "timestamp": 25689
+          }
+        ]
+      }
+    }
+  ],
+  "store": {
+    "data": {
+      "items": [
+        {
+          "has_date": false,
+          "has_time": true,
+          "id": "ping_2",
+          "name": "Ring"
+        },
+        {
+          "has_date": false,
+          "has_time": true,
+          "id": "restore",
+          "name": "Restore"
+        }
+      ]
+    },
+    "key": "input_datetime",
+    "minor_version": 1,
+    "version": 1
+  },
+  "zone": "America/New_York"
+}

@@ -13,6 +13,7 @@ workspace = true
 [dependencies]
 ha-core.workspace = true
 ha-registry.workspace = true
+jiff = "0.2.43"
 md5 = { package = "md-5", version = "0.10" }
 parking_lot = "0.12.5"
 serde = { version = "1.0.229", features = ["derive"] }

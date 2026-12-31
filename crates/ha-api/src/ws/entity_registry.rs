@@ -254,6 +254,7 @@ fn update(conn: &Conn, id: u64, msg: &Map<String, Value>) -> Result<(), Invalid>
         Some("input_button") => Some(&components.input_button),
         Some("input_text") => Some(&components.input_text),
         Some("input_number") => Some(&components.input_number),
+        Some("input_datetime") => Some(&components.input_datetime),
         Some("input_select") => Some(&components.input_select),
         Some("input_boolean") => Some(&components.input_boolean),
         _ => None,

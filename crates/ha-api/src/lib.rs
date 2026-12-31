@@ -166,6 +166,9 @@ pub(crate) fn components(config: &ApiConfig) -> Vec<std::borrow::Cow<'static, st
     if config.components.input_number.writable() {
         c.push(Cow::Borrowed("input_number"));
     }
+    if config.components.input_datetime.writable() {
+        c.push(Cow::Borrowed("input_datetime"));
+    }
     if config.components.input_select.writable() {
         c.push(Cow::Borrowed("input_select"));
     }

@@ -289,7 +289,12 @@ fn call_service(conn: &mut Conn, id: u64, msg: &Map<String, Value>) -> Result<()
     if conn.principal.permission < Permission::Control
         || (matches!(
             domain.as_str(),
-            "input_boolean" | "input_button" | "input_text" | "input_number" | "input_select"
+            "input_boolean"
+                | "input_button"
+                | "input_text"
+                | "input_number"
+                | "input_datetime"
+                | "input_select"
         ) && service == "reload"
             && conn.principal.permission != Permission::Admin)
     {
