@@ -4193,9 +4193,9 @@ async fn input_select_collection_and_restore_match_ha() {
 async fn input_datetime_collection_and_restore_match_ha() {
     // Python's naive timestamp() uses the process zone. Match the generator
     // without changing the environment of concurrent tests.
-    if std::env::var("TZ").as_deref() != Ok("UTC") {
+    if std::env::var("TZ").as_deref() != Ok("America/Sao_Paulo") {
         let status = std::process::Command::new(std::env::current_exe().unwrap())
-            .env("TZ", "UTC")
+            .env("TZ", "America/Sao_Paulo")
             .args([
                 "--exact",
                 "ws::tests::input_datetime_collection_and_restore_match_ha",
@@ -4215,7 +4215,13 @@ async fn replay_input(
 ) {
     let dir = std::env::temp_dir().join(format!("hars-{domain}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    let sim = ha_core::SimulatedClock::new("2026-06-01T12:00:00Z".parse().unwrap());
+    let sim = ha_core::SimulatedClock::new(
+        v["now"]
+            .as_str()
+            .unwrap_or("2026-06-01T12:00:00Z")
+            .parse()
+            .unwrap(),
+    );
     let hass = Hass::with_clock(sim.clock());
     let configure = |h: &Hass| {
         if let Some(zone) = v["zone"].as_str() {

@@ -807,7 +807,7 @@ impl Ctx {
                     Some(v) => vec![v.clone()],
                     None => return Err(format!("required key not provided @ data{at}['at']")),
                 };
-                let at_times = list
+                let mut at_times:Vec<AtTime> = list
                     .iter()
                     .enumerate()
                     .map(|(i, v)| {
@@ -821,6 +821,12 @@ impl Ctx {
                         })
                     })
                     .collect::<R<_>>()?;
+                // HA replaces an existing tracker for the same entity and offset.
+                let mut seen = std::collections::HashSet::new();
+                at_times.retain(|at| match at {
+                    AtTime::Daily(_) => true,
+                    AtTime::Helper(id, offset) => seen.insert((id.clone(), *offset)),
+                });
                 TriggerKind::Time { at: at_times }
             }
             "template" => {

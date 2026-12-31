@@ -699,7 +699,9 @@ fn attach_trigger(
                     let mut from = hass.clock().now();
                     loop {
                         let next = match &at {
-                            config::AtTime::Daily(at) => time::next_local(&hass, from, *at, micro),
+                            config::AtTime::Daily(at) => {
+                                time::next_local(&hass, from, *at, micro).map(|t| (t, false))
+                            }
                             config::AtTime::Helper(id, offset) => {
                                 time::next_helper(&hass, id, *offset, from, micro)
                             }
@@ -715,18 +717,19 @@ fn attach_trigger(
                                     continue;
                                 }
                                 () = async {
-                                    if let Some(next) = next {
+                                    if let Some((next,_)) = next {
                                         time::sleep_until_wall(&hass, next).await;
                                     } else {
                                         std::future::pending::<()>().await;
                                     }
                                 } => {}
                             }
-                        } else if let Some(next) = next {
+                        } else if let Some((next, _)) = next {
                             time::sleep_until_wall(&hass, next).await;
                         } else {
                             return;
                         }
+                        let (scheduled, once) = next.expect("only a scheduled deadline can fire");
                         let (description, entity) = match &at {
                             config::AtTime::Helper(id, _) => {
                                 (format!("time set in {id}"), Some(id.as_str()))
@@ -739,13 +742,27 @@ fn attach_trigger(
                                 &t,
                                 "time",
                                 vec![
-                                    ("now", Var::datetime(hass.clock().now(), &tz)),
+                                    (
+                                        "now",
+                                        Var::datetime(
+                                            if once { scheduled } else { hass.clock().now() },
+                                            &tz,
+                                        ),
+                                    ),
                                     ("description", Var::str(&description)),
                                     ("entity_id", entity.map_or_else(Var::none, Var::str)),
                                 ],
                             )
                         });
                         sink(make_time(&t, var, description), None);
+                        // Never arm a dated point twice, even inside a fold.
+                        if once && let Some(rx) = changes.as_mut() {
+                            if rx.changed().await.is_err() {
+                                return;
+                            }
+                            from = hass.clock().now();
+                            continue;
+                        }
                         from = hass.clock().now() + jiff::SignedDuration::from_secs(1);
                     }
                 })));

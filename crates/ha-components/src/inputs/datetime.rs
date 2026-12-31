@@ -81,49 +81,50 @@ pub(super) fn validate(data: &Attributes, initial: Option<&Value>) -> Result<(),
 fn zone(hass: &Hass) -> TimeZone {
     TimeZone::get(&hass.config().time_zone).unwrap_or(TimeZone::UTC)
 }
-pub(super) fn start(hass: &Hass, item: &Item, restore: Option<&str>) -> String {
+/// Python retains fold even on an unambiguous date. The initial,
+/// timezone-naive midnight uses the host zone for timestamp() only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum LocalTime {
+    Naive,
+    First,
+    Second,
+}
+
+fn from_instant(t: Timestamp, tz: TimeZone) -> (DateTime, LocalTime) {
+    let dt = t.to_zoned(tz.clone()).datetime();
+    let amb = tz.to_ambiguous_timestamp(dt);
+    let local = if matches!(amb.offset(), jiff::tz::AmbiguousOffset::Fold { .. })
+        && amb.later().ok() == Some(t)
+    {
+        LocalTime::Second
+    } else {
+        LocalTime::First
+    };
+    (dt, local)
+}
+
+pub(super) fn start(hass: &Hass, item: &Item, restore: Option<&str>) -> (String, LocalTime) {
     let tz = zone(hass);
     let today = hass.clock().now().to_zoned(tz.clone()).date();
-    if item.extra["has_date"] == true
-        && item.extra["has_time"] == true
-        && let Some(t) = item
-            .initial
-            .as_ref()
-            .and_then(Value::as_str)
-            .and_then(|v| parse_datetime(v)?.1)
-    {
-        return instant(t, tz);
-    }
-    // HA leaves the very first midnight naive. Its timestamp is host
-    // local, even if the configured HA zone differs.
-    if restore.is_none()
-        && item
-            .initial
-            .as_ref()
-            .and_then(Value::as_str)
-            .is_none_or(str::is_empty)
-    {
-        let system = TimeZone::system();
-        if let Ok(t) = system.to_timestamp(today.at(0, 0, 0, 0)) {
-            return instant(t, system);
-        }
-    }
-    let dt = item
+    let initial = item
         .initial
         .as_ref()
         .and_then(Value::as_str)
-        .filter(|s| !s.is_empty())
-        .or(restore)
-        .and_then(|s| parse(s, &item.extra, today, &tz))
-        .unwrap_or_else(|| today.at(0, 0, 0, 0));
-    format!("{} {}", dt.date(), dt.time())
-}
-
-// Retain the offset internally for absolute instants. During a fall-back
-// transition the same wall clock represents two distinct timestamps.
-fn instant(t: Timestamp, tz: TimeZone) -> String {
-    let z = t.to_zoned(tz);
-    format!("{} {}{}", z.date(), z.time(), z.offset())
+        .filter(|s| !s.is_empty());
+    let (dt, local) = if item.extra["has_date"] == true
+        && item.extra["has_time"] == true
+        && let Some(t) = initial.and_then(|v| parse_datetime(v)?.1)
+    {
+        from_instant(t, tz)
+    } else if let Some(s) = initial.or(restore) {
+        (
+            parse(s, &item.extra, today, &tz).unwrap_or_else(|| today.at(0, 0, 0, 0)),
+            LocalTime::First,
+        )
+    } else {
+        (today.at(0, 0, 0, 0), LocalTime::Naive)
+    };
+    (format!("{} {}", dt.date(), dt.time()), local)
 }
 
 pub(super) fn display<'a>(s: &'a str, a: &Attributes) -> &'a str {
@@ -136,7 +137,7 @@ pub(super) fn display<'a>(s: &'a str, a: &Attributes) -> &'a str {
     }
 }
 
-pub(super) fn attributes(hass: &Hass, s: &str, a: &mut Attributes) {
+pub(super) fn attributes(hass: &Hass, s: &str, a: &mut Attributes, local: LocalTime) {
     let dt: DateTime = s.parse().expect("canonical helper datetime");
     let date = a["has_date"] == true;
     let time = a["has_time"] == true;
@@ -153,21 +154,22 @@ pub(super) fn attributes(hass: &Hass, s: &str, a: &mut Attributes) {
     let stamp = if !date {
         json!(i32::from(dt.hour()) * 3600 + i32::from(dt.minute()) * 60 + i32::from(dt.second()))
     } else {
-        let (wall, tz) = if time {
-            (dt, zone(hass))
+        let wall = if time { dt } else { dt.date().at(0, 0, 0, 0) };
+        let tz = if time && local != LocalTime::Naive {
+            zone(hass)
         } else {
-            (dt.date().at(0, 0, 0, 0), TimeZone::system())
+            TimeZone::system()
         };
-        let instant = if time {
-            s.parse::<Timestamp>().ok()
+        let amb = tz.to_ambiguous_timestamp(wall);
+        let instant = if time && local == LocalTime::Second {
+            match amb.offset() {
+                jiff::tz::AmbiguousOffset::Gap { .. } => amb.earlier(),
+                _ => amb.later(),
+            }
         } else {
-            None
+            amb.compatible()
         };
-        json!(
-            instant
-                .or_else(|| tz.to_timestamp(wall).ok())
-                .map(|t| t.as_microsecond() as f64 / 1e6)
-        )
+        json!(instant.ok().map(|t| t.as_microsecond() as f64 / 1e6))
     };
     a.insert("timestamp".into(), stamp);
 }
@@ -246,18 +248,12 @@ pub(super) fn apply(
     let data = &call.data;
     let invalid = || ServiceError::Invalid("Invalid date or time".into());
     let current: DateTime = helper.value.parse().map_err(|_| invalid())?;
+    let mut local = LocalTime::First;
     let full = if let Some(n) = data.get("timestamp").and_then(Value::as_f64) {
-        let stamp = Timestamp::from_microsecond((n * 1e6).round() as i64).map_err(|_| invalid())?;
-        let tz = zone(hass);
-        let wall = stamp.to_zoned(tz.clone()).datetime();
-        if wall.year() < 1 {
-            return Err(invalid());
-        }
-        if helper.attrs["has_date"] == true && helper.attrs["has_time"] == true {
-            let next = instant(stamp, tz);
-            attributes(hass, &next, &mut helper.attrs);
-            return Ok(next);
-        }
+        let stamp = Timestamp::from_microsecond((n * 1e6).round_ties_even() as i64)
+            .map_err(|_| invalid())?;
+        let (wall, occurrence) = from_instant(stamp, zone(hass));
+        local = occurrence;
         Some(wall)
     } else if let Some(s) = data.get("datetime").and_then(Value::as_str) {
         Some(wall_time(s).ok_or_else(invalid)?)
@@ -288,17 +284,14 @@ pub(super) fn apply(
         .unwrap_or(current.date())
         .to_datetime(clock.unwrap_or(current.time()));
     // Python's time() carries fold through a date-only write.
-    let tz = zone(hass);
-    let previous = tz.to_ambiguous_timestamp(current);
-    let next = if clock.is_none()
-        && matches!(previous.offset(), jiff::tz::AmbiguousOffset::Fold { .. })
-        && previous.later().ok() == helper.value.parse::<Timestamp>().ok()
-        && let Ok(t) = tz.to_ambiguous_timestamp(next).later()
-    {
-        instant(t, tz)
+    helper.local = if clock.is_some() {
+        local
+    } else if helper.local == LocalTime::Second {
+        LocalTime::Second
     } else {
-        format!("{} {}", next.date(), next.time())
+        LocalTime::First
     };
-    attributes(hass, &next, &mut helper.attrs);
+    let next = format!("{} {}", next.date(), next.time());
+    attributes(hass, &next, &mut helper.attrs, helper.local);
     Ok(next)
 }

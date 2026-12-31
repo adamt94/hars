@@ -45,7 +45,7 @@ async def run(directory):
     }}
     dt_util.set_default_time_zone(ZoneInfo("America/New_York"))
     dt_util.now = lambda time_zone=None: datetime.fromtimestamp(
-        1780315200, time_zone or dt_util.get_default_time_zone())
+        1541332800, time_zone or dt_util.get_default_time_zone())
     assert await async_setup_component(hass, "input_datetime", config)
     user = await hass.auth.async_create_user("Admin", group_ids=["system-admin"])
     replies = asyncio.Queue()
@@ -88,6 +88,8 @@ async def run(directory):
         ("set_datetime", {"entity_id": "input_datetime.ping", "datetime": "2026-6-1 1:02:03"}),
         ("set_datetime", {"entity_id": "input_datetime.ping", "timestamp": 1730615400}),
         ("set_datetime", {"entity_id": "input_datetime.ping", "date": "2024-11-03"}),
+        ("set_datetime", {"entity_id": "input_datetime.ping", "date": "2024-11-04"}),
+        ("set_datetime", {"entity_id": "input_datetime.ping", "date": "2024-11-03"}),
         ("set_datetime", {"entity_id": "input_datetime.ping", "datetime": "2024-11-03 01:30:00"}),
         ("set_datetime", {"entity_id": "input_datetime.ping", "datetime": "2024-03-10 02:30:00"}),
     ], 1):
@@ -115,7 +117,7 @@ async def run(directory):
     store = json.loads((Path(directory) / ".storage/input_datetime").read_text())
     restored = json.loads(subprocess.check_output(
         [sys.executable, "-I", __file__, directory, json.dumps(config)]))
-    result = {"zone": "America/New_York", "rejected": rejected,
+    result = {"now": "2018-11-04T12:00:00Z", "zone": "America/New_York", "rejected": rejected,
               "restored": restored, "config": config, "steps": steps, "initial": initial,
               "descriptions": descriptions, "store": store}
     OUT.write_text(json.dumps(result, indent=2, sort_keys=True, ensure_ascii=False, default=json.loads) + "\n")
@@ -138,7 +140,8 @@ async def restart(directory, config):
     print(json.dumps(restored))
 
 
-os.environ["TZ"] = "UTC"
+# Midnight was skipped on this day. Naive midnight remains 00:00:00.
+os.environ["TZ"] = "America/Sao_Paulo"
 time.tzset()
 if len(sys.argv) == 3:
     asyncio.run(restart(sys.argv[1], json.loads(sys.argv[2])))

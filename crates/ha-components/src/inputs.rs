@@ -317,6 +317,7 @@ pub fn yaml(domain: &str, config: Option<&Yaml>) -> Result<Vec<Item>, String> {
 /// its own value and metadata for the next service call.
 #[derive(Debug)]
 struct Helper {
+    local: datetime::LocalTime,
     value: std::borrow::Cow<'static, str>,
     attrs: Attributes,
 }
@@ -376,20 +377,23 @@ impl Collection {
         let restore = hass.restore();
         use std::borrow::Cow;
         let previous = self.live.remove(&entity);
+        let mut local = datetime::LocalTime::First;
         let value = if self.domain == DATETIME {
-            Cow::Owned(previous.as_ref().map_or_else(
-                || {
-                    datetime::start(
-                        hass,
-                        item,
-                        restore
-                            .last_state(entity.as_str())
-                            .as_ref()
-                            .and_then(|s| s["state"].as_str()),
-                    )
-                },
-                |old| old.value.to_string(),
-            ))
+            if let Some(old) = previous {
+                local = old.local;
+                old.value
+            } else {
+                let (value, kind) = datetime::start(
+                    hass,
+                    item,
+                    restore
+                        .last_state(entity.as_str())
+                        .as_ref()
+                        .and_then(|s| s["state"].as_str()),
+                );
+                local = kind;
+                Cow::Owned(value)
+            }
         } else if self.domain == NUMBER {
             Cow::Owned(number::state(
                 item,
@@ -461,7 +465,7 @@ impl Collection {
         }
         if self.domain == DATETIME {
             attrs.extend(item.extra.clone());
-            datetime::attributes(hass, &value, &mut attrs);
+            datetime::attributes(hass, &value, &mut attrs, local);
         }
         if matches!(self.domain, TEXT | NUMBER) {
             let specific = if self.domain == TEXT {
@@ -486,7 +490,11 @@ impl Collection {
         if let Some(icon) = row.icon.as_ref().or(item.icon.as_ref()) {
             attrs.insert("icon".into(), json!(icon));
         }
-        let helper = Helper { value, attrs };
+        let helper = Helper {
+            value,
+            attrs,
+            local,
+        };
         helper.publish(hass, &entity, None);
         self.live.insert(entity, helper);
     }
