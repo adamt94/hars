@@ -7,6 +7,7 @@ License, see THIRD-PARTY-LICENSES.txt). No Python dependency at runtime.
 from importlib.metadata import version
 from pathlib import Path
 from struct import pack
+import re
 import unicodedata
 import text_unidecode
 
@@ -45,9 +46,12 @@ from html.entities import name2codepoint
 
 refs = {name: chr(code) for name, code in name2codepoint.items()}
 for i in range(128, 0x110000):
-    norm = unicodedata.normalize("NFKD", chr(i))
-    if any(ch.isascii() and (ch.isalnum() or ch in ",'") for ch in norm):
-        refs[f"#{i}"] = slugify(f"x&#{i};x")[1:-1] if norm not in (",", "'") else norm
+    # Keep every comma until the runtime sees the adjacent characters.
+    # U+1F102, for instance, decomposes to "1," and may precede a digit.
+    norm = unicodedata.normalize("NFKD", chr(i)).lower().replace("'", "")
+    fragment = re.sub("[^a-z0-9,]+", "_", norm)
+    if fragment != "_":
+        refs[f"#{i}"] = fragment
 with out.with_name("slug_refs.bin").open("wb") as file:
     for key, value in sorted(refs.items()):
         assert len(key) <= 8 and len(value) <= 6
@@ -59,5 +63,9 @@ names = ["1，000", "1,000", "1﹐000", "A &#65; &#1114112; B",
          "&#38;#x41;", "&#38;#65;", "&#xFF11;，２", "1&#65292;2", "A &amp; B", "A&B", "Caf&eacute; Shop", "a&#x41;b",
          "a&#233;b", "&#x4f60;", "a&#39;b", "1,2,3", "1,,2", "a&bogus;b",
          "a&#x110000;b", "a&#44;b", "a&copy;b", "1&#44;2", "한글", "Щётка"]
+# All ten DIGIT ... COMMA characters, with and without a following digit.
+for code in range(0x1F101, 0x1F10B):
+    names.extend([f"Garage &#{code};1", f"Garage &#x{code:X};A"])
+names.extend(["Garage &#127234;&#50;", "Garage &#127234;,1", "Garage 1,&#65287;2"])
 out.with_name("slug_cases.json").write_text(
     json.dumps({name: slugify(name) for name in names}, indent=2) + "\n")
