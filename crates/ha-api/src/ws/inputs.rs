@@ -173,6 +173,23 @@ fn handle(
         );
         return Ok(());
     }
+    // HA raises a HomeAssistantError for invalid uniqueness before it
+    // reports any accumulated schema errors, even for other fields.
+    if domain == SELECT
+        && matches!(action, "create" | "update")
+        && let Some(options) = msg.get("options")
+        && (options.is_object()
+            || options
+                .as_array()
+                .is_some_and(|list| duplicate_options(list)))
+    {
+        conn.out.error(
+            json!(id),
+            "home_assistant_error",
+            "Duplicate options are not allowed",
+        );
+        return Ok(());
+    }
     let id_field = id_key(domain);
     match action {
         "create" | "update" if matches!(domain, TEXT | NUMBER) => {
@@ -211,21 +228,6 @@ fn handle(
             .map(|(k, v)| (k.clone(), v.clone()))
             .collect();
         let mut item = fields_without_initial(&data)?;
-        // HA's outer WS schema checks raw Python values before cv.string.
-        if domain == SELECT
-            && let Some(options) = data.get("options")
-            && (options.is_object()
-                || options
-                    .as_array()
-                    .is_some_and(|list| duplicate_options(list)))
-        {
-            conn.out.error(
-                json!(id),
-                "home_assistant_error",
-                "Duplicate options are not allowed",
-            );
-            return Ok(());
-        }
         helper_fields(domain, &mut data)?;
         data.remove("name");
         data.remove("icon");

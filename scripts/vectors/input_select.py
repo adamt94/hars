@@ -89,6 +89,10 @@ async def run(directory):
         ("create", {"name": "Invalid", "options": [["A"]]}),
         ("create", {"name": "Invalid", "options": [{"name": "A"}]}),
         ("create", {"name": "Invalid", "options": {"name": "A"}}),
+        ("create", {"name": "", "options": [[]]}),
+        ("create", {"name": "A", "options": [[]], "icon": "bad"}),
+        ("create", {"options": [[]], "unexpected": 1}),
+        ("update", {"name": "", "options": [[]]}),
     ], 1):
         if action.startswith("select_") or action == "set_options":
             from homeassistant.exceptions import HomeAssistantError
