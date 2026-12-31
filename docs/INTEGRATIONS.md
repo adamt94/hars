@@ -48,6 +48,7 @@ using it.
 | [Sun](#sun) | `sun` | None, calculated | On by default |
 | [Companion app](#companion-app) | `mobile_app` | The app calls hars | Log in from the app |
 | [Number helpers](#number-helpers) | `input_number` | None | Always on |
+| [Dropdown helpers](#dropdown-helpers) | `input_select` | None | Always on |
 | [Text helpers](#text-helpers) | `input_text` | None | Always on |
 | [Button helpers](#button-helpers) | `input_button` | None | Always on |
 | [Toggle helpers](#toggle-helpers) | `input_boolean` | None | Always on |
@@ -1173,6 +1174,19 @@ On startup, YAML `initial` takes precedence. Otherwise the helper restores
 the last value if it falls within the limits and uses the minimum if it
 doesn't. Import preserves `.storage/input_number` byte for byte. As in HA,
 the helper ignores legacy `initial` fields when loading that file.
+
+### Dropdown helpers
+
+Create a dropdown in the UI or under `input_select:` in `configuration.yaml`.
+Provide at least one choice in `options`. At startup the helper uses
+`initial` if configured, then a valid restored choice, then the first option.
+
+Use `input_select.select_option` to choose by name, or `select_first`,
+`select_last`, `select_next` and `select_previous` to move through the list.
+Set `cycle: false` to stop at either end. The `set_options` action replaces
+the choices at runtime and selects the first if the current choice disappears.
+Administrators can reload YAML with `input_select.reload`. Import preserves
+`.storage/input_select`. Startup removes duplicate choices from legacy stores.
 
 ### Text helpers
 

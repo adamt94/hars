@@ -1,7 +1,7 @@
 //! DictStorageCollectionWebsocket for input helpers.
 use super::{Conn, Invalid, Subscription, TaskSub, commands::required_str, only_keys};
 use ha_components::inputs::{
-    BOOLEAN, BUTTON, EditError, Item, NUMBER, TEXT, boolean, bounded_fields, id_key,
+    BOOLEAN, BUTTON, EditError, Item, NUMBER, SELECT, TEXT, boolean, helper_fields, id_key,
 };
 use serde_json::{Map, Value, json};
 use std::sync::Arc;
@@ -37,6 +37,7 @@ pub(super) fn is_update(msg: &Value) -> bool {
             "input_boolean/update"
                 | "input_button/update"
                 | "input_number/update"
+                | "input_select/update"
                 | "input_text/update"
         )
     )
@@ -83,7 +84,7 @@ pub(super) fn dispatch(
     order: &[String],
 ) -> Option<Result<(), Invalid>> {
     let (domain, action) = ty.split_once('/')?;
-    if !matches!(domain, BOOLEAN | BUTTON | TEXT | NUMBER) {
+    if !matches!(domain, BOOLEAN | BUTTON | TEXT | NUMBER | SELECT) {
         return None;
     }
     if !matches!(
@@ -104,7 +105,9 @@ fn handle(
     order: &[String],
 ) -> Result<(), Invalid> {
     let components = &conn.shared.config.components;
-    let inputs = if domain == NUMBER {
+    let inputs = if domain == SELECT {
+        &components.input_select
+    } else if domain == NUMBER {
         &components.input_number
     } else if domain == TEXT {
         &components.input_text
@@ -169,6 +172,10 @@ fn handle(
             }
             only_keys(msg, &keys)
         }
+        "create" if domain == SELECT => only_keys(msg, &["name", "initial", "icon", "options"]),
+        "update" if domain == SELECT => {
+            only_keys(msg, &[id_field, "name", "initial", "icon", "options"])
+        }
         "create" if domain == BUTTON => only_keys(msg, &["name", "icon"]),
         "update" if domain == BUTTON => only_keys(msg, &[id_field, "name", "icon"]),
         "create" => only_keys(msg, &["name", "initial", "icon"]),
@@ -178,14 +185,30 @@ fn handle(
     let key = (action != "create")
         .then(|| required_str(msg, id_field))
         .transpose()?;
-    let item = if matches!(domain, TEXT | NUMBER) && action != "delete" {
+    let item = if matches!(domain, TEXT | NUMBER | SELECT) && action != "delete" {
         let mut data: Map<_, _> = msg
             .iter()
             .filter(|(k, _)| !matches!(k.as_str(), "type" | "id") && *k != id_field)
             .map(|(k, v)| (k.clone(), v.clone()))
             .collect();
         let mut item = fields_without_initial(&data)?;
-        bounded_fields(domain, &mut data)?;
+        helper_fields(domain, &mut data)?;
+        if domain == SELECT {
+            let mut seen = std::collections::HashSet::new();
+            if data["options"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|o| !seen.insert(o))
+            {
+                conn.out.error(
+                    json!(id),
+                    "home_assistant_error",
+                    "Duplicate options are not allowed",
+                );
+                return Ok(());
+            }
+        }
         data.remove("name");
         data.remove("icon");
         item.initial = data.remove("initial");

@@ -1090,6 +1090,7 @@ integration items below for users.
 - [x] `input_boolean` (YAML, storage, restore, services and WebSocket collection)
 - [x] `input_button` (YAML, storage, press, restore and WebSocket collection)
 - [x] `input_number` (YAML, storage, restore, services and WebSocket collection)
+- [x] `input_select` (YAML, storage, restore, services and WebSocket collection)
 - [x] `input_text` (YAML, storage, set_value, restore and WebSocket collection)
 - Other `input_*` / `template` helpers, `todo`, TTS
 - Synthetic-scale HA vs `hars` benchmark harness

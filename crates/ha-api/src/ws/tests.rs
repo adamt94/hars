@@ -4168,6 +4168,27 @@ async fn input_number_collection_and_restore_match_ha() {
     replay_input("input_number", v, |c| &c.input_number).await;
 }
 
+#[tokio::test]
+async fn input_select_collection_and_restore_match_ha() {
+    let v: Value = serde_json::from_str(include_str!("vectors/input_select.json")).unwrap();
+    let dir = std::env::temp_dir().join(format!("hars-legacy-select-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join(".storage")).unwrap();
+    let path = dir.join(".storage/input_select");
+    let bytes = serde_json::to_vec(&v["legacy"]).unwrap();
+    std::fs::write(&path, &bytes).unwrap();
+    let components = ha_components::Components::load_strict(&dir).unwrap();
+    assert_eq!(std::fs::read(&path).unwrap(), bytes);
+    let hass = Hass::new();
+    let reg = ha_registry::Registry::new(&hass, &dir, Default::default());
+    components.input_select.setup(&hass, &reg, None, &dir);
+    components.flush().await;
+    reg.flush().await;
+    let saved: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    assert_eq!(saved, v["migrated"]);
+    std::fs::remove_dir_all(dir).unwrap();
+    replay_input("input_select", v, |c| &c.input_select).await;
+}
+
 async fn replay_input(
     domain: &'static str,
     v: Value,
@@ -4241,7 +4262,7 @@ async fn replay_input(
         &reg.snapshot(),
         &[json!({
             "alias":"Write helper","triggers":[],
-            "actions":[{"action":format!("{domain}.set_value"),"data":write["data"]}]
+            "actions":[{"action":format!("{domain}.{}",write["service"].as_str().unwrap()),"data":write["data"]}]
         })],
     )
     .await;
@@ -4273,8 +4294,10 @@ async fn replay_input(
                 )
                 .await;
             if let Some(error) = step.get("error") {
-                let Err(ha_core::ServiceError::Invalid(reason)) = outcome else {
-                    panic!("{outcome:?}")
+                let reason = match (domain, outcome) {
+                    ("input_select", Err(ha_core::ServiceError::Failed(reason))) => reason,
+                    ("input_number", Err(ha_core::ServiceError::Invalid(reason))) => reason,
+                    other => panic!("{other:?}"),
                 };
                 assert_eq!(reason, *error);
             } else {
@@ -4295,6 +4318,13 @@ async fn replay_input(
             assert_eq!(&sub.recv().await, event);
         }
         check(&hass, &step["states"]);
+        if let Some(expected) = step.get("capabilities").and_then(Value::as_object) {
+            let rows = reg.snapshot();
+            for (id, caps) in expected {
+                let row = rows.entities.iter().find(|e| e.entity_id == *id).unwrap();
+                assert_eq!(&row.capabilities.as_ref().unwrap().value(), caps);
+            }
+        }
     }
     config.components.flush().await;
     reg.flush().await;

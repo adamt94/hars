@@ -37,6 +37,7 @@ pub struct Components {
     pub input_button: Arc<inputs::Inputs>,
     pub input_text: Arc<inputs::Inputs>,
     pub input_number: Arc<inputs::Inputs>,
+    pub input_select: Arc<inputs::Inputs>,
     pub zones: Vec<Map<String, Value>>,
     /// The person store's items (changed at runtime when an app registers).
     persons: parking_lot::RwLock<Vec<Map<String, Value>>>,
@@ -53,6 +54,7 @@ impl Default for Components {
             input_button: Arc::new(inputs::Inputs::new(inputs::BUTTON)),
             input_text: Arc::new(inputs::Inputs::new(inputs::TEXT)),
             input_number: Arc::new(inputs::Inputs::new(inputs::NUMBER)),
+            input_select: Arc::new(inputs::Inputs::new(inputs::SELECT)),
             zones: Default::default(),
             persons: Default::default(),
             entities: Default::default(),
@@ -250,6 +252,10 @@ impl Components {
                 tracing::error!("{e}");
                 inputs::Inputs::unavailable(inputs::NUMBER)
             }),
+            input_select: inputs::Inputs::load(config_dir, inputs::SELECT).unwrap_or_else(|e| {
+                tracing::error!("{e}");
+                inputs::Inputs::unavailable(inputs::SELECT)
+            }),
             zones: zones.unwrap_or_default().items,
             persons: parking_lot::RwLock::new(persons),
             entities: Default::default(),
@@ -264,6 +270,7 @@ impl Components {
             input_button: inputs::Inputs::load(config_dir, inputs::BUTTON)?,
             input_text: inputs::Inputs::load(config_dir, inputs::TEXT)?,
             input_number: inputs::Inputs::load(config_dir, inputs::NUMBER)?,
+            input_select: inputs::Inputs::load(config_dir, inputs::SELECT)?,
             zones: zone_store(config_dir)
                 .load::<Collection>()?
                 .unwrap_or_default()
@@ -284,6 +291,7 @@ impl Components {
                 | inputs::BUTTON
                 | inputs::TEXT
                 | inputs::NUMBER
+                | inputs::SELECT
         )
     }
 
@@ -443,6 +451,7 @@ impl Components {
         self.input_button.flush().await;
         self.input_text.flush().await;
         self.input_number.flush().await;
+        self.input_select.flush().await;
         if let Some(save) = self.person_save.get() {
             save.flush().await;
         }
