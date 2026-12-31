@@ -160,6 +160,9 @@ pub(crate) fn components(config: &ApiConfig) -> Vec<std::borrow::Cow<'static, st
     if config.components.input_button.writable() {
         c.push(Cow::Borrowed("input_button"));
     }
+    if config.components.input_text.writable() {
+        c.push(Cow::Borrowed("input_text"));
+    }
     if config.components.input_boolean.writable() {
         c.push(Cow::Borrowed("input_boolean"));
     }

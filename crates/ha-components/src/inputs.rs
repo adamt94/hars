@@ -1,4 +1,4 @@
-//! HA's input_boolean and input_button. YAML and storage share an ID namespace, but only
+//! HA's input helpers. YAML and storage share an ID namespace, but only
 //! the latter belongs to the WebSocket collection and its delayed save.
 use ha_core::storage::{DelayedSave, Store, StoreError};
 use ha_core::yaml::Yaml;
@@ -14,11 +14,13 @@ use std::sync::{Arc, OnceLock};
 use tokio::sync::broadcast;
 
 pub const BOOLEAN: &str = "input_boolean";
+pub const TEXT: &str = "input_text";
 pub const BUTTON: &str = "input_button";
 
 pub fn id_key(domain: &str) -> &'static str {
     match domain {
         BUTTON => "input_button_id",
+        TEXT => "input_text_id",
         _ => "input_boolean_id",
     }
 }
@@ -31,7 +33,7 @@ pub struct Item {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub initial: Option<bool>,
+    pub initial: Option<Value>,
     #[serde(flatten)]
     pub extra: serde_json::Map<String, Value>,
 }
@@ -78,6 +80,60 @@ pub fn boolean(v: &Value) -> Result<bool, String> {
         "invalid boolean value {}",
         ha_core::py::str_json(v)
     ))
+}
+
+/// Coerce fields before HA checks the combined bounds and initial value.
+pub fn text_fields(fields: &mut serde_json::Map<String, Value>) -> Result<(), String> {
+    use ha_core::{Kind, Range};
+    let schema = Schema::new()
+        .optional("min", Kind::Int(Range::new(0., 255.)))
+        .optional("max", Kind::Int(Range::new(1., 255.)))
+        .optional("mode", Kind::OneOf(&["text", "password"]))
+        .optional("pattern", Kind::String)
+        .optional("unit_of_measurement", Kind::String)
+        .optional("initial", Kind::String)
+        .optional("icon", Kind::String)
+        .optional("name", Kind::String);
+    if let Some(coerced) = schema.validate(fields).map_err(|e| match e {
+        ServiceError::Invalid(reason) => reason,
+        other => other.to_string(),
+    })? {
+        *fields = coerced;
+    }
+    text_defaults(fields);
+    Ok(())
+}
+
+fn text_defaults(fields: &mut serde_json::Map<String, Value>) {
+    fields.entry("min").or_insert(json!(0));
+    fields.entry("max").or_insert(json!(100));
+    fields.entry("mode").or_insert_with(|| json!("text"));
+}
+
+fn text_bounds(
+    fields: &serde_json::Map<String, Value>,
+    initial: Option<&Value>,
+) -> Result<(), String> {
+    let min = fields["min"].as_u64().unwrap_or_default();
+    let max = fields["max"].as_u64().unwrap_or_default();
+    if min > max {
+        return Err(format!(
+            "Max len ({min}) is not greater than min len ({max})"
+        ));
+    }
+    if let Some(value) = initial.and_then(Value::as_str)
+        && !(min..=max).contains(&(value.chars().count() as u64))
+    {
+        return Err(format!(
+            "Initial value {value} length not in range {min}-{max}"
+        ));
+    }
+    Ok(())
+}
+
+fn fits(value: &str, min: &Value, max: &Value) -> bool {
+    (min.as_u64().unwrap_or(0)..=max.as_u64().unwrap_or(100))
+        .contains(&(value.chars().count() as u64))
 }
 
 // HA config._recursive_merge for a dictionary of helpers with scalar fields.
@@ -154,12 +210,28 @@ pub fn yaml(domain: &str, config: Option<&Yaml>) -> Result<Vec<Item>, String> {
         let mut fields = match value.to_json() {
             Value::Null => Default::default(),
             Value::Object(fields) => fields,
+            // input_text applies "value or {}" before its YAML schema.
+            Value::Bool(false) if domain == TEXT => Default::default(),
+            Value::Number(n) if domain == TEXT && n.as_f64() == Some(0.) => Default::default(),
+            Value::Array(a) if domain == TEXT && a.is_empty() => Default::default(),
+            Value::String(s) if domain == TEXT && s.is_empty() => Default::default(),
             _ => return Err(format!("invalid configuration for {id}")),
         };
         if domain == BUTTON && fields.contains_key("initial") {
             return Err("input_button does not accept initial".into());
         }
-        let initial = fields.remove("initial").as_ref().map(boolean).transpose()?;
+        let initial = if domain == TEXT {
+            text_fields(&mut fields)?;
+            text_bounds(&fields, fields.get("initial"))?;
+            fields.remove("initial")
+        } else {
+            fields
+                .remove("initial")
+                .as_ref()
+                .map(boolean)
+                .transpose()?
+                .map(Value::Bool)
+        };
         let name = fields
             .remove("name")
             .map(|v| match v {
@@ -170,7 +242,8 @@ pub fn yaml(domain: &str, config: Option<&Yaml>) -> Result<Vec<Item>, String> {
         let icon = fields
             .remove("icon")
             .map(|v| ha_core::py::str_json(&v).into_owned());
-        if icon.as_ref().is_some_and(|s| !s.contains(':')) || !fields.is_empty() {
+        if icon.as_ref().is_some_and(|s| !s.contains(':')) || (domain != TEXT && !fields.is_empty())
+        {
             return Err(format!("invalid {domain} configuration for {id}"));
         }
         items.push(Item {
@@ -217,6 +290,20 @@ impl Collection {
         use std::borrow::Cow;
         let value = if let Some(previous) = self.live.remove(&entity) {
             previous.value
+        } else if self.domain == TEXT {
+            item.initial
+                .as_ref()
+                .and_then(Value::as_str)
+                .map(|s| Cow::Owned(s.to_owned()))
+                .or_else(|| {
+                    restore.last_state(entity.as_str()).and_then(|s| {
+                        s["state"]
+                            .as_str()
+                            .filter(|v| fits(v, &item.extra["min"], &item.extra["max"]))
+                            .map(|v| Cow::Owned(v.to_owned()))
+                    })
+                })
+                .unwrap_or(Cow::Borrowed("unknown"))
         } else if self.domain == BUTTON {
             restore
                 .last_state(entity.as_str())
@@ -228,16 +315,28 @@ impl Collection {
                 })
                 .unwrap_or(Cow::Borrowed("unknown"))
         } else {
-            let on = item.initial.unwrap_or_else(|| {
-                restore
-                    .last_state(entity.as_str())
-                    .is_some_and(|s| s["state"] == "on")
-            });
+            let on = item
+                .initial
+                .as_ref()
+                .and_then(Value::as_bool)
+                .unwrap_or_else(|| {
+                    restore
+                        .last_state(entity.as_str())
+                        .is_some_and(|s| s["state"] == "on")
+                });
             Cow::Borrowed(if on { "on" } else { "off" })
         };
         restore.register(entity.as_str(), None);
         let mut attrs = Attributes::new();
         attrs.insert("editable".into(), json!(editable));
+        if self.domain == TEXT {
+            for key in ["min", "max", "mode", "pattern", "unit_of_measurement"] {
+                if let Some(v) = item.extra.get(key) {
+                    attrs.insert(key.into(), v.clone());
+                }
+            }
+            attrs.entry("pattern").or_insert(Value::Null);
+        }
         if let Some(name) = row.name.as_ref().or(item.name.as_ref()) {
             attrs.insert("friendly_name".into(), json!(name));
         }
@@ -324,6 +423,11 @@ fn expand_groups(hass: &Hass, domain: &str, ids: &mut Vec<EntityId>) {
     ids.retain(|id| id.domain() == domain);
 }
 
+pub enum EditError {
+    NotFound,
+    Invalid { reason: String, fields: Value },
+}
+
 impl Inputs {
     /// Hold the same lock as CRUD, reload and actions across a registry
     /// rename, so a concurrent press cannot write to the old id.
@@ -360,7 +464,25 @@ impl Inputs {
     }
 
     pub(crate) fn load(dir: &Path, domain: &'static str) -> Result<Arc<Self>, StoreError> {
-        let stored = store(dir, domain).load()?.unwrap_or_default();
+        let mut stored: Stored = store(dir, domain).load()?.unwrap_or_default();
+        for item in &mut stored.items {
+            // Sharing a collection must not weaken strict import of toggles.
+            if item.initial.as_ref().is_some_and(|v| {
+                if domain == TEXT {
+                    !v.is_string()
+                } else {
+                    !v.is_boolean()
+                }
+            }) {
+                return Err(StoreError::Json {
+                    path: dir.join(".storage").join(domain),
+                    source: serde::de::Error::custom("invalid helper initial value"),
+                });
+            }
+            if domain == TEXT {
+                text_defaults(&mut item.extra);
+            }
+        }
         Ok(Arc::new(Self {
             data: Mutex::new(Collection {
                 domain,
@@ -423,7 +545,9 @@ impl Inputs {
             let snapshot = inputs.data.lock().stored.clone();
             store.save(&snapshot)
         }));
-        let actions: &[&str] = if domain == BUTTON {
+        let actions: &[&str] = if domain == TEXT {
+            &["set_value"]
+        } else if domain == BUTTON {
             &["press"]
         } else {
             &["turn_on", "turn_off", "toggle"]
@@ -433,9 +557,24 @@ impl Inputs {
             hass.services().register_described(
                 domain,
                 name,
-                Schema::entity_service(),
+                if domain == TEXT {
+                    Schema::entity_service().required("value", ha_core::Kind::String)
+                } else {
+                    Schema::entity_service()
+                },
                 SupportsResponse::None,
-                move || json!({"fields":{},"target":{"entity":[{"domain":[domain]}]}}),
+                move || {
+                    let fields = if domain == TEXT {
+                        json!({"value": {
+                            "example":"This is an example text",
+                            "required": true,
+                            "selector":{"text":{"multiline":false,"multiple":false}}
+                        }})
+                    } else {
+                        json!({})
+                    };
+                    json!({"fields":fields,"target":{"entity":[{"domain":[domain]}]}})
+                },
                 move |call| {
                     let res = match (weak.upgrade(), reg.upgrade()) {
                         (Some(inputs), Some(reg)) => inputs.turn(&h, &reg, domain, name, &call),
@@ -458,6 +597,15 @@ impl Inputs {
         let target = call.entity_ids()?;
         let apply = |entity: &EntityId, toggle: &mut Helper| {
             toggle.value = match name {
+                "set_value" => {
+                    let Some(value) = call.data["value"].as_str() else {
+                        return;
+                    };
+                    if !fits(value, &toggle.attrs["min"], &toggle.attrs["max"]) {
+                        return;
+                    }
+                    value.to_owned().into()
+                }
                 "press" => std::borrow::Cow::Owned(ha_core::isoformat(hass.clock().now())),
                 "turn_on" => "on".into(),
                 "toggle" if toggle.value != "on" => "on".into(),
@@ -584,20 +732,42 @@ impl Inputs {
         !self.read_only && self.save.get().is_some()
     }
 
-    /// None for a missing storage id. A YAML item never becomes editable.
+    /// A YAML item never becomes editable.
     pub fn edit(
         &self,
         hass: &Hass,
         registry: &Registry,
         id: Option<&str>,
         item: Option<Item>,
-    ) -> Option<Value> {
+    ) -> Result<Value, EditError> {
         if !self.writable() {
-            return None;
+            return Err(EditError::NotFound);
         }
         let mut data = self.data.lock();
-        let result = if let Some(id) = id {
-            let index = data.stored.items.iter().position(|s| s.id == id)?;
+        // HA validates individual fields at the WebSocket boundary, but
+        // checks the combined configuration only after finding the item.
+        let target = if let Some(id) = id {
+            let index = data
+                .stored
+                .items
+                .iter()
+                .position(|s| s.id == id)
+                .ok_or(EditError::NotFound)?;
+            Some((id, index))
+        } else {
+            None
+        };
+        if data.domain == TEXT
+            && let Some(item) = &item
+            && let Err(reason) = text_bounds(&item.extra, item.initial.as_ref())
+        {
+            let mut fields = json!(item);
+            if let Some(map) = fields.as_object_mut() {
+                map.remove("id");
+            }
+            return Err(EditError::Invalid { reason, fields });
+        }
+        let result = if let Some((id, index)) = target {
             let shadowed = data.yaml.iter().any(|s| s.id == id);
             if let Some(mut item) = item {
                 item.id = id.into();
@@ -616,8 +786,8 @@ impl Inputs {
                 Value::Null
             }
         } else {
-            let mut item = item?;
-            let base = ha_core::slugify(item.name.as_deref()?);
+            let mut item = item.ok_or(EditError::NotFound)?;
+            let base = ha_core::slugify(item.name.as_deref().ok_or(EditError::NotFound)?);
             item.id = base.clone();
             let mut n = 1;
             while data
@@ -636,8 +806,11 @@ impl Inputs {
             data.stored.items.push(item);
             result
         };
-        self.save.get()?.schedule(super::COLLECTION_SAVE_DELAY);
-        Some(result)
+        self.save
+            .get()
+            .ok_or(EditError::NotFound)?
+            .schedule(super::COLLECTION_SAVE_DELAY);
+        Ok(result)
     }
 
     pub(crate) async fn flush(&self) {

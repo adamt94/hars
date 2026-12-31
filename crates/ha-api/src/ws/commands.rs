@@ -281,8 +281,10 @@ fn call_service(conn: &mut Conn, id: u64, msg: &Map<String, Value>) -> Result<()
         }
     };
     if conn.principal.permission < Permission::Control
-        || (matches!(domain.as_str(), "input_boolean" | "input_button")
-            && service == "reload"
+        || (matches!(
+            domain.as_str(),
+            "input_boolean" | "input_button" | "input_text"
+        ) && service == "reload"
             && conn.principal.permission != Permission::Admin)
     {
         conn.out.error(json!(id), "unauthorized", "Unauthorized");
