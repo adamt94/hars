@@ -83,8 +83,19 @@ async def run(directory):
         ("set_value", {"entity_id": "counter.plain", "value": -1}),
         ("wire", {"entity_id": "counter.ping", "value": 3}),
         ("wire", {"entity_id": "counter.ping", "value": -1}),
+        ("create", {"name": "Invalid", "minimum": "foo"}),
+        ("create", {"name": "Palette", "icon": {"color": "red"}}),
+        ("rename", {"entity_id": "counter.restore", "new_entity_id": "counter.away"}),
+        ("increment", {"entity_id": "counter.away"}),
+        ("rename", {"entity_id": "counter.away", "new_entity_id": "counter.restore"}),
+        ("create", {"name": "Largest", "initial": 2**64 - 1}),
+        ("increment", {"entity_id": "counter.largest"}),
     ], 1):
-        if action in ("set_value", "increment", "decrement", "reset"):
+        if action == "rename":
+            registry.async_update_entity(**data)
+            await hass.async_block_till_done()
+            step = {"id": index, "rename": data}
+        elif action in ("set_value", "increment", "decrement", "reset"):
             step = {"service": action, "data": data}
             try:
                 await hass.services.async_call("counter", action, data.copy(), blocking=True)
@@ -97,11 +108,13 @@ async def run(directory):
                        "service": "set_value", "service_data": data}
             conn.async_handle(msg.copy())
             step = {"msg": msg, "reply": await asyncio.wait_for(replies.get(), 5)}
-        if index in (1, 8, 11, 13, 14):
+        if index in (1, 8, 11, 13, 14, 22, 26):
             step["event"] = await asyncio.wait_for(events.get(), 5)
         step["states"] = {s.entity_id: [s.state, dict(s.attributes)]
                           for s in hass.states.async_all("counter")}
         if index in (1, 8):
+            row = registry.async_get("counter.ping_2")
+            step["metadata"] = [row.original_name, row.original_icon]
             step["capabilities"] = {s.entity_id: dict(registry.async_get(s.entity_id).capabilities or {})
                                     for s in hass.states.async_all("counter")}
         steps.append(step)
@@ -111,7 +124,18 @@ async def run(directory):
     store = json.loads((Path(directory) / ".storage/counter").read_text())
     restored = json.loads(subprocess.check_output(
         [sys.executable, "-I", __file__, directory, json.dumps(config)]))
-    result = {"rejected": rejected,
+    # orjson reads an integer above u64 in an existing file as a float.
+    large = {"key": "counter", "version": 1, "minor_version": 1, "data": {"items": [
+        {"id": "big", "name": "Big", "initial": 2**64, "step": 1, "minimum": None,
+         "maximum": None, "restore": True}]}}
+    raw = json.dumps(large)
+    with tempfile.TemporaryDirectory() as old:
+        path = Path(old) / ".storage"
+        path.mkdir()
+        (path / "counter").write_text(raw)
+        big = json.loads(subprocess.check_output(
+            [sys.executable, "-I", __file__, old, '{"counter":{}}']))
+    result = {"large_store": raw, "large_states": big, "rejected": rejected,
               "restored": restored, "config": config, "steps": steps, "initial": initial,
               "descriptions": descriptions, "store": store}
     OUT.write_text(json.dumps(result, indent=2, sort_keys=True, ensure_ascii=False, default=json.loads) + "\n")
@@ -129,6 +153,17 @@ async def restart(directory, config):
     assert await async_setup_component(fresh, "counter", config)
     restored = {s.entity_id: [s.state, dict(s.attributes)]
                 for s in fresh.states.async_all("counter")}
+    if "counter.big" in restored:
+        await fresh.services.async_call("counter", "increment", {"entity_id": "counter.big"}, blocking=True)
+        current = fresh.states.get("counter.big")
+        restored = {"before": restored, "after": [current.state, dict(current.attributes)]}
+        fresh.auth = await auth_manager_from_config(fresh, [{"type": "homeassistant"}], [])
+        user = await fresh.auth.async_create_user("Admin", group_ids=["system-admin"])
+        replies = asyncio.Queue()
+        conn = ActiveConnection(logging.getLogger(__name__), fresh, replies.put_nowait, user, None, None)
+        msg = {"id": 28, "type": "counter/create", "name": "Overflow", "initial": str(2**64)}
+        conn.async_handle(msg.copy())
+        restored["overflow"] = {"msg": msg, "reply": await asyncio.wait_for(replies.get(), 5)}
     await fresh.async_block_till_done()
     await fresh.async_stop(force=True)
     print(json.dumps(restored))

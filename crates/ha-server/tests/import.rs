@@ -4521,3 +4521,22 @@ fn input_helper_storage_is_imported_verbatim() {
     std::fs::remove_dir_all(src).unwrap();
     std::fs::remove_dir_all(dest).unwrap();
 }
+
+#[test]
+fn oversized_counter_store_is_preserved() {
+    let src = temp("big-counter-src");
+    let dest = temp("big-counter-dest");
+    ha_config(&src);
+    let v: Value =
+        serde_json::from_str(include_str!("../../ha-api/src/ws/vectors/counter.json")).unwrap();
+    let raw = v["large_store"].as_str().unwrap();
+    std::fs::write(src.join(".storage/counter"), raw).unwrap();
+    let out = hars(&dest, &["import", src.to_str().unwrap()]);
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(
+        std::fs::read_to_string(dest.join(".storage/counter")).unwrap(),
+        raw
+    );
+    std::fs::remove_dir_all(src).unwrap();
+    std::fs::remove_dir_all(dest).unwrap();
+}

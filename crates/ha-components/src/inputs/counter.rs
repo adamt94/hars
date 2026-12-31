@@ -10,6 +10,9 @@ pub(super) const NONNEGATIVE: Kind = Kind::Int(Range {
 });
 
 pub(super) fn fields(data: &mut Attributes) -> Result<(), String> {
+    if let Some(icon) = data.get_mut("icon") {
+        *icon = Value::String(ha_core::py::str_json(icon).into_owned());
+    }
     for key in ["minimum", "maximum"] {
         if data.get(key).is_some_and(Value::is_null) {
             data.remove(key);
@@ -18,16 +21,28 @@ pub(super) fn fields(data: &mut Attributes) -> Result<(), String> {
     let schema = Schema::new()
         .optional("name", Kind::String)
         .optional("icon", Kind::String)
-        .optional("initial", NONNEGATIVE)
-        .optional("step", NONNEGATIVE)
+        .optional("initial", Kind::BigInt)
+        .optional("step", Kind::BigInt)
         .optional("restore", Kind::Boolean)
-        .optional("minimum", Kind::Int(Range::ANY))
-        .optional("maximum", Kind::Int(Range::ANY));
+        .optional("minimum", Kind::BigInt)
+        .optional("maximum", Kind::BigInt);
     if let Some(fields) = schema.validate(data).map_err(|e| match e {
+        ServiceError::Invalid(s) if s.ends_with("['minimum']") || s.ends_with("['maximum']") => {
+            s.replace("expected int", "not a valid value")
+        }
         ServiceError::Invalid(s) => s,
         _ => e.to_string(),
     })? {
         *data = fields;
+    }
+    for key in ["initial", "step"] {
+        if data.get(key).is_some_and(|v| {
+            v.as_i64().is_some_and(|n| n < 0) || v.as_str().is_some_and(|s| s.starts_with('-'))
+        }) {
+            return Err(format!(
+                "value must be at least 0 for dictionary value @ data['{key}']"
+            ));
+        }
     }
     data.entry("minimum").or_insert(Value::Null);
     data.entry("maximum").or_insert(Value::Null);
@@ -37,11 +52,29 @@ pub(super) fn fields(data: &mut Attributes) -> Result<(), String> {
     Ok(())
 }
 
+// HA loads JSON integers outside the signed/unsigned 64-bit range as
+// floats. Its storage reader does not run the WebSocket creation schema.
+pub(super) fn load(item: &mut Item) -> Result<(), String> {
+    let mut wide = Attributes::new();
+    if let Some(initial) = item.initial.take() {
+        item.extra.insert("initial".into(), initial);
+    }
+    for k in ["initial", "step", "minimum", "maximum"] {
+        if item.extra.get(k).is_some_and(Value::is_f64) {
+            wide.insert(k.into(), item.extra.remove(k).unwrap());
+        }
+    }
+    fields(&mut item.extra)?;
+    item.extra.extend(wide);
+    item.initial = item.extra.remove("initial");
+    Ok(())
+}
+
 fn integer(value: &Value) -> Option<i128> {
     value.as_number()?.as_i128()
 }
 
-fn bounded(mut n: i128, config: &Attributes) -> i128 {
+pub(super) fn bounded(mut n: i128, config: &Attributes) -> i128 {
     // HA applies the minimum first even for inverted bounds.
     if let Some(min) = config.get("minimum").and_then(integer) {
         n = n.max(min);
@@ -57,20 +90,33 @@ pub(super) fn state(
     previous: Option<&str>,
     restore: impl FnOnce() -> Option<i128>,
 ) -> String {
-    let saved = previous.and_then(|s| s.parse().ok()).or_else(|| {
-        if item.extra["restore"] == true {
-            restore()
-        } else {
-            None
+    if let Some(previous) = previous {
+        if let Ok(n) = previous.parse() {
+            return bounded(n, &item.extra).to_string();
         }
-    });
-    // Only a restored state or config edit is clamped on installation.
-    saved
-        .map_or_else(
-            || item.initial.as_ref().and_then(integer).unwrap_or_default(),
-            |n| bounded(n, &item.extra),
-        )
-        .to_string()
+        if let Ok(n) = previous.parse() {
+            return float_state(n, &item.extra);
+        }
+    }
+    if item.extra["restore"] == true
+        && let Some(n) = restore()
+    {
+        return bounded(n, &item.extra).to_string();
+    }
+    // Initial values are not clamped.
+    item.initial
+        .as_ref()
+        .map_or_else(|| "0".into(), Value::to_string)
+}
+
+fn float_state(mut n: f64, attrs: &Attributes) -> String {
+    if let Some(min) = attrs.get("minimum").and_then(Value::as_f64) {
+        n = n.max(min)
+    }
+    if let Some(max) = attrs.get("maximum").and_then(Value::as_f64) {
+        n = n.min(max)
+    }
+    ha_core::py::repr_float(n)
 }
 
 pub(super) fn apply(
@@ -80,31 +126,75 @@ pub(super) fn apply(
     call: &ServiceCall,
 ) -> Result<String, ServiceError> {
     let attrs = &helper.attrs;
-    let step = integer(&attrs["step"]).expect("validated counter step");
-    let current = helper.value.parse::<i128>().expect("integer counter state");
+    let step = integer(&attrs["step"]);
+    let current = helper.value.parse::<i128>().ok();
+    let wide = match action {
+        "increment" | "decrement" => step.is_none() || current.is_none(),
+        "reset" => attrs["initial"].is_f64(),
+        _ => false,
+    };
+    if wide {
+        let n = helper
+            .value
+            .parse::<f64>()
+            .map_err(|_| ServiceError::Failed("invalid counter state".into()))?;
+        let delta = attrs["step"]
+            .as_f64()
+            .ok_or_else(|| ServiceError::Failed("invalid counter step".into()))?;
+        let value = match action {
+            "increment" => n + delta,
+            "decrement" => n - delta,
+            _ => attrs["initial"].as_f64().expect("validated float"),
+        };
+        return Ok(float_state(value, attrs));
+    }
     let next = match action {
-        "increment" => current.checked_add(step),
-        "decrement" => current.checked_sub(step),
+        "increment" => current.zip(step).and_then(|(n, d)| n.checked_add(d)),
+        "decrement" => current.zip(step).and_then(|(n, d)| n.checked_sub(d)),
         "reset" => integer(&attrs["initial"]),
         "set_value" => {
             let value = integer(&call.data["value"]).expect("validated counter value");
             let error =
                 |why: String| ServiceError::Unknown(format!("Value {value} for {entity} {why}"));
-            if let Some(max) = attrs.get("maximum").and_then(integer)
-                && value > max
-            {
-                return Err(error(format!("exceeding the maximum value of {max}")));
+            for key in ["maximum", "minimum"] {
+                if let Some(limit) = attrs.get(key) {
+                    let outside = if let Some(n) = integer(limit) {
+                        if key == "maximum" {
+                            value > n
+                        } else {
+                            value < n
+                        }
+                    } else if let Some(n) = limit.as_f64() {
+                        if key == "maximum" {
+                            value as f64 > n
+                        } else {
+                            (value as f64) < n
+                        }
+                    } else {
+                        false
+                    };
+                    if outside {
+                        return Err(error(format!(
+                            "exceeding the {key} value of {}",
+                            ha_core::py::str_json(limit)
+                        )));
+                    }
+                }
             }
-            if let Some(min) = attrs.get("minimum").and_then(integer)
-                && value < min
-            {
-                return Err(error(format!("exceeding the minimum value of {min}")));
+            let multiple = if let Some(step) = step {
+                value.checked_rem(step).map(|n| n == 0)
+            } else {
+                attrs["step"]
+                    .as_f64()
+                    .filter(|s| *s != 0.)
+                    .map(|s| value as f64 % s == 0.)
             }
-            if step == 0 {
-                return Err(ServiceError::Unknown("division by zero".into()));
-            }
-            if value % step != 0 {
-                return Err(error(format!("is not a multiple of the step size {step}")));
+            .ok_or_else(|| ServiceError::Unknown("division by zero".into()))?;
+            if !multiple {
+                return Err(error(format!(
+                    "is not a multiple of the step size {}",
+                    ha_core::py::str_json(&attrs["step"])
+                )));
             }
             return Ok(value.to_string());
         }

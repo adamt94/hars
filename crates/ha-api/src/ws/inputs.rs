@@ -291,6 +291,9 @@ fn handle(
         Ok(result) => {
             conn.out.result(id, result);
         }
+        Err(EditError::IntegerOverflow) => {
+            conn.out.error(json!(id), "unknown_error", "Unknown error");
+        }
         Err(EditError::DuplicateOptions) => {
             conn.out.error(
                 json!(id),

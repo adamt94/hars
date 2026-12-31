@@ -282,6 +282,16 @@ pub fn yaml(domain: &str, config: Option<&Yaml>) -> Result<Vec<Item>, String> {
         let initial = if matches!(domain, TEXT | NUMBER | SELECT | DATETIME | COUNTER) {
             helper_fields(domain, &mut fields)?;
             bounds(domain, &fields, fields.get("initial"))?;
+            if domain == COUNTER {
+                for key in ["initial", "step", "minimum", "maximum"] {
+                    if let Some(s) = fields[key].as_str() {
+                        fields.insert(
+                            key.into(),
+                            json!(s.parse::<f64>().map_err(|_| "invalid counter value")?),
+                        );
+                    }
+                }
+            }
             if domain == SELECT {
                 select::dedup(&mut fields);
             }
@@ -333,6 +343,14 @@ struct Helper {
 impl Helper {
     fn publish(&self, hass: &Hass, entity: &EntityId, context: Option<ha_core::Context>) {
         let mut state = self.value.as_ref();
+        let formatted;
+        if entity.domain() == COUNTER
+            && state.contains(['e', '.'])
+            && let Ok(n) = state.parse::<f64>()
+        {
+            formatted = ha_core::py::py_format(n, 15);
+            state = &formatted;
+        }
         if entity.domain() == DATETIME {
             state = datetime::display(state, &self.attrs);
         }
@@ -376,6 +394,15 @@ impl Collection {
                 ..Default::default()
             },
         );
+        self.publish_item(hass, item, editable, &row);
+    }
+    fn publish_item(
+        &mut self,
+        hass: &Hass,
+        item: &Item,
+        editable: bool,
+        row: &ha_registry::Entity,
+    ) {
         if row.disabled_by.is_some() {
             return;
         }
@@ -601,6 +628,7 @@ fn expand_groups(hass: &Hass, domain: &str, ids: &mut Vec<EntityId>) {
 
 pub enum EditError {
     DuplicateOptions,
+    IntegerOverflow,
     NotFound,
     Invalid { reason: String, fields: Value },
 }
@@ -632,6 +660,20 @@ impl Inputs {
                 && let Some(value) = state["state"].as_str().filter(|s| *s != "unavailable")
             {
                 helper.value = value.to_owned().into();
+            }
+            if data.domain == COUNTER
+                && let Some(id) = row.unique_id.as_ref().and_then(Value::as_str)
+                && let Some(item) = data
+                    .yaml
+                    .iter()
+                    .chain(&data.stored.items)
+                    .find(|i| i.id == id)
+                && item.extra["restore"] == true
+                && let Some(value) = restore
+                    .last_state(new.as_str())
+                    .and_then(|s| s["state"].as_str()?.parse().ok())
+            {
+                helper.value = counter::bounded(value, &item.extra).to_string().into();
             }
             restore.register(new.as_str(), None);
             helper.publish(hass, &new, None);
@@ -668,14 +710,10 @@ impl Inputs {
                 continue;
             }
             if domain == COUNTER {
-                if let Some(initial) = item.initial.take() {
-                    item.extra.insert("initial".into(), initial);
-                }
-                counter::fields(&mut item.extra).map_err(|reason| StoreError::Json {
+                counter::load(item).map_err(|reason| StoreError::Json {
                     path: dir.join(".storage").join(domain),
                     source: serde::de::Error::custom(reason),
                 })?;
-                item.initial = item.extra.remove("initial");
                 continue;
             }
             if domain == NUMBER {
@@ -1023,6 +1061,17 @@ impl Inputs {
         } else {
             None
         };
+        // HA validates Python integers first, then orjson rejects values
+        // outside its wire range when the collection hashes the item.
+        if data.domain == COUNTER
+            && let Some(item) = &item
+            && (item.initial.as_ref().is_some_and(Value::is_string)
+                || ["step", "minimum", "maximum"]
+                    .iter()
+                    .any(|key| item.extra[*key].is_string()))
+        {
+            return Err(EditError::IntegerOverflow);
+        }
         // The storage schema repeats uniqueness after coercion, once
         // the caller is authorized and the update target has been found.
         if data.domain == SELECT
@@ -1066,7 +1115,20 @@ impl Inputs {
                             ..Default::default()
                         },
                     );
-                    data.install(hass, registry, &item, true)
+                    if data.domain == COUNTER {
+                        // HA refreshes the name on config changes, but keeps
+                        // the original icon until the entity is added again.
+                        registry.update_entity(
+                            &row.entity_id,
+                            EntityPatch {
+                                original_name: Some(item.name.clone()),
+                                ..Default::default()
+                            },
+                        );
+                        data.publish_item(hass, &item, true, &row);
+                    } else {
+                        data.install(hass, registry, &item, true)
+                    }
                 }
                 data.change("updated", &item);
                 data.stored.items[index] = item;

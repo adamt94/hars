@@ -86,6 +86,46 @@
       "type": "event"
     }
   ],
+  "large_states": {
+    "after": [
+      "1.84467440737096e+19",
+      {
+        "editable": true,
+        "friendly_name": "Big",
+        "initial": 1.8446744073709552e+19,
+        "step": 1
+      }
+    ],
+    "before": {
+      "counter.big": [
+        "1.84467440737096e+19",
+        {
+          "editable": true,
+          "friendly_name": "Big",
+          "initial": 1.8446744073709552e+19,
+          "step": 1
+        }
+      ]
+    },
+    "overflow": {
+      "msg": {
+        "id": 28,
+        "initial": "18446744073709551616",
+        "name": "Overflow",
+        "type": "counter/create"
+      },
+      "reply": {
+        "error": {
+          "code": "unknown_error",
+          "message": "Unknown error"
+        },
+        "id": 28,
+        "success": false,
+        "type": "result"
+      }
+    }
+  },
+  "large_store": "{\"key\": \"counter\", \"version\": 1, \"minor_version\": 1, \"data\": {\"items\": [{\"id\": \"big\", \"name\": \"Big\", \"initial\": 18446744073709551616, \"step\": 1, \"minimum\": null, \"maximum\": null, \"restore\": true}]}}",
   "rejected": {
     "msg": {
       "id": 1,
@@ -104,6 +144,25 @@
     }
   },
   "restored": {
+    "counter.largest": [
+      "18446744073709551616",
+      {
+        "editable": true,
+        "friendly_name": "Largest",
+        "initial": 18446744073709551615,
+        "step": 1
+      }
+    ],
+    "counter.palette": [
+      "0",
+      {
+        "editable": true,
+        "friendly_name": "Palette",
+        "icon": "{'color': 'red'}",
+        "initial": 0,
+        "step": 1
+      }
+    ],
     "counter.ping": [
       "5",
       {
@@ -172,6 +231,10 @@
         "id": 1,
         "type": "event"
       },
+      "metadata": [
+        "Ping",
+        "mdi:bell"
+      ],
       "msg": {
         "icon": "mdi:bell",
         "id": 1,
@@ -479,6 +542,10 @@
         "id": 1,
         "type": "event"
       },
+      "metadata": [
+        "Ring",
+        "mdi:bell"
+      ],
       "msg": {
         "counter_id": "ping_2",
         "id": 8,
@@ -1251,6 +1318,507 @@
           }
         ]
       }
+    },
+    {
+      "msg": {
+        "id": 21,
+        "minimum": "foo",
+        "name": "Invalid",
+        "type": "counter/create"
+      },
+      "reply": {
+        "error": {
+          "code": "invalid_format",
+          "message": "not a valid value for dictionary value @ data['minimum']. Got 'foo'"
+        },
+        "id": 21,
+        "success": false,
+        "type": "result"
+      },
+      "states": {
+        "counter.ping": [
+          "5",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 9,
+            "maximum": 5,
+            "minimum": -2,
+            "step": 2
+          }
+        ],
+        "counter.ping_2": [
+          "1",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0,
+            "maximum": 1,
+            "minimum": 1,
+            "step": 1
+          }
+        ],
+        "counter.plain": [
+          "0",
+          {
+            "editable": false,
+            "initial": 0,
+            "step": 1
+          }
+        ],
+        "counter.restore": [
+          "3",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "initial": 0,
+            "minimum": 2,
+            "step": 3
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "counter_id": "palette",
+            "item": {
+              "icon": "{'color': 'red'}",
+              "id": "palette",
+              "initial": 0,
+              "maximum": null,
+              "minimum": null,
+              "name": "Palette",
+              "restore": true,
+              "step": 1
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "icon": {
+          "color": "red"
+        },
+        "id": 22,
+        "name": "Palette",
+        "type": "counter/create"
+      },
+      "reply": {
+        "id": 22,
+        "result": {
+          "icon": "{'color': 'red'}",
+          "id": "palette",
+          "initial": 0,
+          "maximum": null,
+          "minimum": null,
+          "name": "Palette",
+          "restore": true,
+          "step": 1
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "counter.palette": [
+          "0",
+          {
+            "editable": true,
+            "friendly_name": "Palette",
+            "icon": "{'color': 'red'}",
+            "initial": 0,
+            "step": 1
+          }
+        ],
+        "counter.ping": [
+          "5",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 9,
+            "maximum": 5,
+            "minimum": -2,
+            "step": 2
+          }
+        ],
+        "counter.ping_2": [
+          "1",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0,
+            "maximum": 1,
+            "minimum": 1,
+            "step": 1
+          }
+        ],
+        "counter.plain": [
+          "0",
+          {
+            "editable": false,
+            "initial": 0,
+            "step": 1
+          }
+        ],
+        "counter.restore": [
+          "3",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "initial": 0,
+            "minimum": 2,
+            "step": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": 23,
+      "rename": {
+        "entity_id": "counter.restore",
+        "new_entity_id": "counter.away"
+      },
+      "states": {
+        "counter.away": [
+          "3",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "initial": 0,
+            "minimum": 2,
+            "step": 3
+          }
+        ],
+        "counter.palette": [
+          "0",
+          {
+            "editable": true,
+            "friendly_name": "Palette",
+            "icon": "{'color': 'red'}",
+            "initial": 0,
+            "step": 1
+          }
+        ],
+        "counter.ping": [
+          "5",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 9,
+            "maximum": 5,
+            "minimum": -2,
+            "step": 2
+          }
+        ],
+        "counter.ping_2": [
+          "1",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0,
+            "maximum": 1,
+            "minimum": 1,
+            "step": 1
+          }
+        ],
+        "counter.plain": [
+          "0",
+          {
+            "editable": false,
+            "initial": 0,
+            "step": 1
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "counter.away"
+      },
+      "service": "increment",
+      "states": {
+        "counter.away": [
+          "6",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "initial": 0,
+            "minimum": 2,
+            "step": 3
+          }
+        ],
+        "counter.palette": [
+          "0",
+          {
+            "editable": true,
+            "friendly_name": "Palette",
+            "icon": "{'color': 'red'}",
+            "initial": 0,
+            "step": 1
+          }
+        ],
+        "counter.ping": [
+          "5",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 9,
+            "maximum": 5,
+            "minimum": -2,
+            "step": 2
+          }
+        ],
+        "counter.ping_2": [
+          "1",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0,
+            "maximum": 1,
+            "minimum": 1,
+            "step": 1
+          }
+        ],
+        "counter.plain": [
+          "0",
+          {
+            "editable": false,
+            "initial": 0,
+            "step": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": 25,
+      "rename": {
+        "entity_id": "counter.away",
+        "new_entity_id": "counter.restore"
+      },
+      "states": {
+        "counter.palette": [
+          "0",
+          {
+            "editable": true,
+            "friendly_name": "Palette",
+            "icon": "{'color': 'red'}",
+            "initial": 0,
+            "step": 1
+          }
+        ],
+        "counter.ping": [
+          "5",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 9,
+            "maximum": 5,
+            "minimum": -2,
+            "step": 2
+          }
+        ],
+        "counter.ping_2": [
+          "1",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0,
+            "maximum": 1,
+            "minimum": 1,
+            "step": 1
+          }
+        ],
+        "counter.plain": [
+          "0",
+          {
+            "editable": false,
+            "initial": 0,
+            "step": 1
+          }
+        ],
+        "counter.restore": [
+          "3",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "initial": 0,
+            "minimum": 2,
+            "step": 3
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "counter_id": "largest",
+            "item": {
+              "id": "largest",
+              "initial": 18446744073709551615,
+              "maximum": null,
+              "minimum": null,
+              "name": "Largest",
+              "restore": true,
+              "step": 1
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 26,
+        "initial": 18446744073709551615,
+        "name": "Largest",
+        "type": "counter/create"
+      },
+      "reply": {
+        "id": 26,
+        "result": {
+          "id": "largest",
+          "initial": 18446744073709551615,
+          "maximum": null,
+          "minimum": null,
+          "name": "Largest",
+          "restore": true,
+          "step": 1
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "counter.largest": [
+          "18446744073709551615",
+          {
+            "editable": true,
+            "friendly_name": "Largest",
+            "initial": 18446744073709551615,
+            "step": 1
+          }
+        ],
+        "counter.palette": [
+          "0",
+          {
+            "editable": true,
+            "friendly_name": "Palette",
+            "icon": "{'color': 'red'}",
+            "initial": 0,
+            "step": 1
+          }
+        ],
+        "counter.ping": [
+          "5",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 9,
+            "maximum": 5,
+            "minimum": -2,
+            "step": 2
+          }
+        ],
+        "counter.ping_2": [
+          "1",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0,
+            "maximum": 1,
+            "minimum": 1,
+            "step": 1
+          }
+        ],
+        "counter.plain": [
+          "0",
+          {
+            "editable": false,
+            "initial": 0,
+            "step": 1
+          }
+        ],
+        "counter.restore": [
+          "3",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "initial": 0,
+            "minimum": 2,
+            "step": 3
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "counter.largest"
+      },
+      "service": "increment",
+      "states": {
+        "counter.largest": [
+          "18446744073709551616",
+          {
+            "editable": true,
+            "friendly_name": "Largest",
+            "initial": 18446744073709551615,
+            "step": 1
+          }
+        ],
+        "counter.palette": [
+          "0",
+          {
+            "editable": true,
+            "friendly_name": "Palette",
+            "icon": "{'color': 'red'}",
+            "initial": 0,
+            "step": 1
+          }
+        ],
+        "counter.ping": [
+          "5",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 9,
+            "maximum": 5,
+            "minimum": -2,
+            "step": 2
+          }
+        ],
+        "counter.ping_2": [
+          "1",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0,
+            "maximum": 1,
+            "minimum": 1,
+            "step": 1
+          }
+        ],
+        "counter.plain": [
+          "0",
+          {
+            "editable": false,
+            "initial": 0,
+            "step": 1
+          }
+        ],
+        "counter.restore": [
+          "3",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "initial": 0,
+            "minimum": 2,
+            "step": 3
+          }
+        ]
+      }
     }
   ],
   "store": {
@@ -1273,6 +1841,25 @@
           "name": "Restore",
           "restore": true,
           "step": 3
+        },
+        {
+          "icon": "{'color': 'red'}",
+          "id": "palette",
+          "initial": 0,
+          "maximum": null,
+          "minimum": null,
+          "name": "Palette",
+          "restore": true,
+          "step": 1
+        },
+        {
+          "id": "largest",
+          "initial": 18446744073709551615,
+          "maximum": null,
+          "minimum": null,
+          "name": "Largest",
+          "restore": true,
+          "step": 1
         }
       ]
     },

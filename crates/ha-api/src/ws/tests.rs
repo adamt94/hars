@@ -4211,6 +4211,40 @@ async fn input_datetime_collection_and_restore_match_ha() {
 #[tokio::test]
 async fn counter_collection_and_restore_match_ha() {
     let v: Value = serde_json::from_str(include_str!("vectors/counter.json")).unwrap();
+    let dir = std::env::temp_dir().join(format!("hars-large-counter-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join(".storage")).unwrap();
+    std::fs::write(
+        dir.join(".storage/counter"),
+        v["large_store"].as_str().unwrap(),
+    )
+    .unwrap();
+    let h = Hass::new();
+    let reg = ha_registry::Registry::new(&h, &dir, Default::default());
+    let components = ha_components::Components::load_strict(&dir).unwrap();
+    components.counter.setup(&h, &reg, None, &dir);
+    let id = EntityId::parse("counter.big").unwrap();
+    let snapshot = || {
+        let state = h.states().get(&id).unwrap();
+        json!([state.state, state.attributes])
+    };
+    assert_eq!(snapshot(), v["large_states"]["before"]["counter.big"]);
+    h.call_service(
+        "counter",
+        "increment",
+        json!({"entity_id":"counter.big"})
+            .as_object()
+            .unwrap()
+            .clone(),
+        None,
+        false,
+        None,
+    )
+    .await
+    .unwrap();
+    assert_eq!(snapshot(), v["large_states"]["after"]);
+    reg.flush().await;
+    std::fs::remove_dir_all(&dir).unwrap();
     replay_input("counter", v, |c| &c.counter).await;
 }
 async fn replay_input(
@@ -4323,6 +4357,9 @@ async fn replay_input(
             )
             .await
             .unwrap();
+        } else if let Some(rename) = step.get("rename") {
+            let reply=client.call(json!({"id":step["id"],"type":"config/entity_registry/update","entity_id":rename["entity_id"],"new_entity_id":rename["new_entity_id"]})).await;
+            assert_eq!(reply["success"], true, "{reply}");
         } else if let Some(action) = step["service"].as_str() {
             let repeat = step.get("repeat").map(|expected| {
                 let id = EntityId::parse(step["data"]["entity_id"].as_str().unwrap()).unwrap();
@@ -4376,6 +4413,10 @@ async fn replay_input(
             assert_eq!(&sub.recv().await, event);
         }
         check(&hass, &step["states"]);
+        if let Some(expected) = step.get("metadata") {
+            let row = reg.entity_by_unique_id(domain, domain, "ping_2").unwrap();
+            assert_eq!(json!([row.original_name, row.original_icon]), *expected);
+        }
         if let Some(expected) = step.get("capabilities").and_then(Value::as_object) {
             let rows = reg.snapshot();
             for (id, caps) in expected {
@@ -4388,6 +4429,12 @@ async fn replay_input(
                 );
             }
         }
+    }
+    if let Some(overflow) = v["large_states"].get("overflow") {
+        assert_eq!(
+            client.call(overflow["msg"].clone()).await,
+            overflow["reply"]
+        );
     }
     config.components.flush().await;
     reg.flush().await;
