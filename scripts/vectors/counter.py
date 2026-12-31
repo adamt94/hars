@@ -90,6 +90,7 @@ async def run(directory):
         ("rename", {"entity_id": "counter.away", "new_entity_id": "counter.restore"}),
         ("create", {"name": "Largest", "initial": 2**64 - 1}),
         ("increment", {"entity_id": "counter.largest"}),
+        ("rename", {"entity_id": "counter.ping_2", "new_entity_id": "counter.ring"}),
     ], 1):
         if action == "rename":
             registry.async_update_entity(**data)
@@ -112,6 +113,9 @@ async def run(directory):
             step["event"] = await asyncio.wait_for(events.get(), 5)
         step["states"] = {s.entity_id: [s.state, dict(s.attributes)]
                           for s in hass.states.async_all("counter")}
+        if index == 28:
+            row = registry.async_get("counter.ring")
+            step["metadata"] = [row.original_name, row.original_icon]
         if index in (1, 8):
             row = registry.async_get("counter.ping_2")
             step["metadata"] = [row.original_name, row.original_icon]
@@ -127,6 +131,8 @@ async def run(directory):
     # orjson reads an integer above u64 in an existing file as a float.
     large = {"key": "counter", "version": 1, "minor_version": 1, "data": {"items": [
         {"id": "big", "name": "Big", "initial": 2**64, "step": 1, "minimum": None,
+         "maximum": None, "restore": True},
+        {"id": "floor", "name": "Floor", "initial": 0, "step": 1, "minimum": 2**64,
          "maximum": None, "restore": True}]}}
     raw = json.dumps(large)
     with tempfile.TemporaryDirectory() as old:
@@ -134,7 +140,7 @@ async def run(directory):
         path.mkdir()
         (path / "counter").write_text(raw)
         big = json.loads(subprocess.check_output(
-            [sys.executable, "-I", __file__, old, '{"counter":{}}']))
+            [sys.executable, "-I", __file__, old, json.dumps({"counter":{"wide":{"initial":2**64+1}}})]))
     result = {"large_store": raw, "large_states": big, "rejected": rejected,
               "restored": restored, "config": config, "steps": steps, "initial": initial,
               "descriptions": descriptions, "store": store}
@@ -154,19 +160,22 @@ async def restart(directory, config):
     restored = {s.entity_id: [s.state, dict(s.attributes)]
                 for s in fresh.states.async_all("counter")}
     if "counter.big" in restored:
-        await fresh.services.async_call("counter", "increment", {"entity_id": "counter.big"}, blocking=True)
-        current = fresh.states.get("counter.big")
-        restored = {"before": restored, "after": [current.state, dict(current.attributes)]}
+        before = {k: v[0] for k, v in restored.items()}
+        await fresh.services.async_call("counter", "increment", {"entity_id": "all"}, blocking=True)
+        restored = {"before": before, "after": {s.entity_id: s.state for s in fresh.states.async_all("counter")}}
         fresh.auth = await auth_manager_from_config(fresh, [{"type": "homeassistant"}], [])
         user = await fresh.auth.async_create_user("Admin", group_ids=["system-admin"])
         replies = asyncio.Queue()
         conn = ActiveConnection(logging.getLogger(__name__), fresh, replies.put_nowait, user, None, None)
-        msg = {"id": 28, "type": "counter/create", "name": "Overflow", "initial": str(2**64)}
+        msg = {"id": 29, "type": "counter/create", "name": "Overflow", "initial": str(2**64)}
         conn.async_handle(msg.copy())
         restored["overflow"] = {"msg": msg, "reply": await asyncio.wait_for(replies.get(), 5)}
+        retry = {"id": 30, "type": "counter/create", "name": "Overflow"}
+        conn.async_handle(retry.copy())
+        restored["retry"] = {"msg": retry, "reply": await asyncio.wait_for(replies.get(), 5)}
     await fresh.async_block_till_done()
     await fresh.async_stop(force=True)
-    print(json.dumps(restored))
+    print(json.dumps(restored, default=json.loads))
 
 
 if len(sys.argv) == 3:

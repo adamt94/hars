@@ -85,6 +85,8 @@ struct Stored {
 struct Collection {
     domain: &'static str,
     stored: Stored,
+    // HA reserves an ID before hashing a new counter. Failed hashes are not persisted.
+    reserved: Vec<String>,
     migrate_on_setup: bool,
     yaml: Vec<Item>,
     live: std::collections::HashMap<EntityId, Helper>,
@@ -282,16 +284,6 @@ pub fn yaml(domain: &str, config: Option<&Yaml>) -> Result<Vec<Item>, String> {
         let initial = if matches!(domain, TEXT | NUMBER | SELECT | DATETIME | COUNTER) {
             helper_fields(domain, &mut fields)?;
             bounds(domain, &fields, fields.get("initial"))?;
-            if domain == COUNTER {
-                for key in ["initial", "step", "minimum", "maximum"] {
-                    if let Some(s) = fields[key].as_str() {
-                        fields.insert(
-                            key.into(),
-                            json!(s.parse::<f64>().map_err(|_| "invalid counter value")?),
-                        );
-                    }
-                }
-            }
             if domain == SELECT {
                 select::dedup(&mut fields);
             }
@@ -645,7 +637,8 @@ impl Inputs {
         patch: &EntityPatch,
     ) -> Result<Arc<ha_registry::Entity>, ha_registry::RenameRefusal> {
         let mut data = self.data.lock();
-        let row = registry.rename_entity(old, new, patch, &|platform| platform == data.domain)?;
+        let mut row =
+            registry.rename_entity(old, new, patch, &|platform| platform == data.domain)?;
         if old != new
             && let (Ok(old), Ok(new)) = (EntityId::parse(old), EntityId::parse(new))
             && let Some(mut helper) = data.live.remove(&old)
@@ -668,12 +661,28 @@ impl Inputs {
                     .iter()
                     .chain(&data.stored.items)
                     .find(|i| i.id == id)
-                && item.extra["restore"] == true
-                && let Some(value) = restore
-                    .last_state(new.as_str())
-                    .and_then(|s| s["state"].as_str()?.parse().ok())
             {
-                helper.value = counter::bounded(value, &item.extra).to_string().into();
+                if row.original_icon != item.icon {
+                    registry.update_entity(
+                        new.as_str(),
+                        EntityPatch {
+                            original_icon: Some(item.icon.clone()),
+                            ..Default::default()
+                        },
+                    );
+                    if let Some(refreshed) =
+                        registry.entity_by_unique_id(COUNTER, COUNTER, &item.id)
+                    {
+                        row = refreshed;
+                    }
+                }
+                if item.extra["restore"] == true
+                    && let Some(value) = restore
+                        .last_state(new.as_str())
+                        .and_then(|s| s["state"].as_str()?.parse().ok())
+                {
+                    helper.value = counter::bounded(value, &item.extra).into();
+                }
             }
             restore.register(new.as_str(), None);
             helper.publish(hass, &new, None);
@@ -1063,13 +1072,14 @@ impl Inputs {
         };
         // HA validates Python integers first, then orjson rejects values
         // outside its wire range when the collection hashes the item.
-        if data.domain == COUNTER
-            && let Some(item) = &item
-            && (item.initial.as_ref().is_some_and(Value::is_string)
-                || ["step", "minimum", "maximum"]
-                    .iter()
-                    .any(|key| item.extra[*key].is_string()))
-        {
+        let overflow = data.domain == COUNTER
+            && item.as_ref().is_some_and(|item| {
+                item.initial.as_ref().is_some_and(Value::is_string)
+                    || ["step", "minimum", "maximum"]
+                        .iter()
+                        .any(|key| item.extra[*key].is_string())
+            });
+        if overflow && target.is_some() {
             return Err(EditError::IntegerOverflow);
         }
         // The storage schema repeats uniqueness after coercion, once
@@ -1152,9 +1162,14 @@ impl Inputs {
                 .iter()
                 .chain(&data.yaml)
                 .any(|s| s.id == item.id)
+                || data.reserved.contains(&item.id)
             {
                 n += 1;
                 item.id = format!("{base}_{n}");
+            }
+            if overflow {
+                data.reserved.push(item.id);
+                return Err(EditError::IntegerOverflow);
             }
             data.install(hass, registry, &item, true);
             data.change("added", &item);

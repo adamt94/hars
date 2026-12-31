@@ -4222,20 +4222,24 @@ async fn counter_collection_and_restore_match_ha() {
     let h = Hass::new();
     let reg = ha_registry::Registry::new(&h, &dir, Default::default());
     let components = ha_components::Components::load_strict(&dir).unwrap();
-    components.counter.setup(&h, &reg, None, &dir);
-    let id = EntityId::parse("counter.big").unwrap();
+    let yaml =
+        ha_core::yaml::parse("counter:\n  wide:\n    initial: 18446744073709551617").unwrap();
+    components.counter.setup(&h, &reg, Some(&yaml), &dir);
     let snapshot = || {
-        let state = h.states().get(&id).unwrap();
-        json!([state.state, state.attributes])
+        Value::Object(
+            h.states()
+                .all()
+                .iter()
+                .filter(|s| s.entity_id.domain() == "counter")
+                .map(|s| (s.entity_id.to_string(), json!(s.state)))
+                .collect(),
+        )
     };
-    assert_eq!(snapshot(), v["large_states"]["before"]["counter.big"]);
+    assert_eq!(snapshot(), v["large_states"]["before"]);
     h.call_service(
         "counter",
         "increment",
-        json!({"entity_id":"counter.big"})
-            .as_object()
-            .unwrap()
-            .clone(),
+        json!({"entity_id":"all"}).as_object().unwrap().clone(),
         None,
         false,
         None,
@@ -4243,6 +4247,18 @@ async fn counter_collection_and_restore_match_ha() {
     .await
     .unwrap();
     assert_eq!(snapshot(), v["large_states"]["after"]);
+    let config = crate::ApiConfig {
+        registry: Some(reg.clone()),
+        components: std::sync::Arc::new(components),
+        ..Default::default()
+    };
+    let server = server_on(h, config.clone()).await;
+    let mut client = Client::authed(&server, &token(&server.auth).0).await;
+    for key in ["overflow", "retry"] {
+        let request = &v["large_states"][key];
+        assert_eq!(client.call(request["msg"].clone()).await, request["reply"]);
+    }
+    config.components.flush().await;
     reg.flush().await;
     std::fs::remove_dir_all(&dir).unwrap();
     replay_input("counter", v, |c| &c.counter).await;
@@ -4429,12 +4445,6 @@ async fn replay_input(
                 );
             }
         }
-    }
-    if let Some(overflow) = v["large_states"].get("overflow") {
-        assert_eq!(
-            client.call(overflow["msg"].clone()).await,
-            overflow["reply"]
-        );
     }
     config.components.flush().await;
     reg.flush().await;

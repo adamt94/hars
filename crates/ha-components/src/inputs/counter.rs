@@ -71,18 +71,47 @@ pub(super) fn load(item: &mut Item) -> Result<(), String> {
 }
 
 fn integer(value: &Value) -> Option<i128> {
-    value.as_number()?.as_i128()
+    value
+        .as_number()
+        .and_then(|n| n.as_i128())
+        .or_else(|| value.as_str()?.parse().ok())
 }
 
-pub(super) fn bounded(mut n: i128, config: &Attributes) -> i128 {
-    // HA applies the minimum first even for inverted bounds.
-    if let Some(min) = config.get("minimum").and_then(integer) {
-        n = n.max(min);
+pub(super) fn bounded(n: i128, config: &Attributes) -> String {
+    // Compare integers exactly. An imported JSON bound outside orjson's
+    // integer range is a float, and only a winning bound changes the type.
+    let mut current = Some(n);
+    let mut float = n as f64;
+    for key in ["minimum", "maximum"] {
+        let Some(limit) = config.get(key).filter(|v| !v.is_null()) else {
+            continue;
+        };
+        let integer = integer(limit);
+        let Some(other) = integer.map(|i| i as f64).or_else(|| limit.as_f64()) else {
+            continue;
+        };
+        let outside = match (current, integer) {
+            (Some(a), Some(b)) => {
+                if key == "minimum" {
+                    a < b
+                } else {
+                    a > b
+                }
+            }
+            _ => {
+                if key == "minimum" {
+                    float <= other
+                } else {
+                    float >= other
+                }
+            }
+        };
+        if outside {
+            current = integer;
+            float = other;
+        }
     }
-    if let Some(max) = config.get("maximum").and_then(integer) {
-        n = n.min(max);
-    }
-    n
+    current.map_or_else(|| ha_core::py::repr_float(float), |n| n.to_string())
 }
 
 pub(super) fn state(
@@ -92,7 +121,7 @@ pub(super) fn state(
 ) -> String {
     if let Some(previous) = previous {
         if let Ok(n) = previous.parse() {
-            return bounded(n, &item.extra).to_string();
+            return bounded(n, &item.extra);
         }
         if let Ok(n) = previous.parse() {
             return float_state(n, &item.extra);
@@ -101,12 +130,12 @@ pub(super) fn state(
     if item.extra["restore"] == true
         && let Some(n) = restore()
     {
-        return bounded(n, &item.extra).to_string();
+        return bounded(n, &item.extra);
     }
     // Initial values are not clamped.
     item.initial
         .as_ref()
-        .map_or_else(|| "0".into(), Value::to_string)
+        .map_or_else(|| "0".into(), |v| ha_core::py::str_json(v).into_owned())
 }
 
 fn float_state(mut n: f64, attrs: &Attributes) -> String {
@@ -201,5 +230,5 @@ pub(super) fn apply(
         _ => unreachable!(),
     }
     .ok_or_else(|| ServiceError::Failed("counter overflow".into()))?;
-    Ok(bounded(next, attrs).to_string())
+    Ok(bounded(next, attrs))
 }

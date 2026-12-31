@@ -87,29 +87,19 @@
     }
   ],
   "large_states": {
-    "after": [
-      "1.84467440737096e+19",
-      {
-        "editable": true,
-        "friendly_name": "Big",
-        "initial": 1.8446744073709552e+19,
-        "step": 1
-      }
-    ],
+    "after": {
+      "counter.big": "1.84467440737096e+19",
+      "counter.floor": "1.84467440737096e+19",
+      "counter.wide": "18446744073709551618"
+    },
     "before": {
-      "counter.big": [
-        "1.84467440737096e+19",
-        {
-          "editable": true,
-          "friendly_name": "Big",
-          "initial": 1.8446744073709552e+19,
-          "step": 1
-        }
-      ]
+      "counter.big": "1.84467440737096e+19",
+      "counter.floor": "0",
+      "counter.wide": "18446744073709551617"
     },
     "overflow": {
       "msg": {
-        "id": 28,
+        "id": 29,
         "initial": "18446744073709551616",
         "name": "Overflow",
         "type": "counter/create"
@@ -119,13 +109,34 @@
           "code": "unknown_error",
           "message": "Unknown error"
         },
-        "id": 28,
+        "id": 29,
         "success": false,
+        "type": "result"
+      }
+    },
+    "retry": {
+      "msg": {
+        "id": 30,
+        "name": "Overflow",
+        "type": "counter/create"
+      },
+      "reply": {
+        "id": 30,
+        "result": {
+          "id": "overflow_2",
+          "initial": 0,
+          "maximum": null,
+          "minimum": null,
+          "name": "Overflow",
+          "restore": true,
+          "step": 1
+        },
+        "success": true,
         "type": "result"
       }
     }
   },
-  "large_store": "{\"key\": \"counter\", \"version\": 1, \"minor_version\": 1, \"data\": {\"items\": [{\"id\": \"big\", \"name\": \"Big\", \"initial\": 18446744073709551616, \"step\": 1, \"minimum\": null, \"maximum\": null, \"restore\": true}]}}",
+  "large_store": "{\"key\": \"counter\", \"version\": 1, \"minor_version\": 1, \"data\": {\"items\": [{\"id\": \"big\", \"name\": \"Big\", \"initial\": 18446744073709551616, \"step\": 1, \"minimum\": null, \"maximum\": null, \"restore\": true}, {\"id\": \"floor\", \"name\": \"Floor\", \"initial\": 0, \"step\": 1, \"minimum\": 18446744073709551616, \"maximum\": null, \"restore\": true}]}}",
   "rejected": {
     "msg": {
       "id": 1,
@@ -174,17 +185,6 @@
         "step": 2
       }
     ],
-    "counter.ping_2": [
-      "0",
-      {
-        "editable": true,
-        "friendly_name": "Ring",
-        "initial": 0,
-        "maximum": 1,
-        "minimum": 1,
-        "step": 1
-      }
-    ],
     "counter.plain": [
       "0",
       {
@@ -201,6 +201,17 @@
         "initial": 0,
         "minimum": 2,
         "step": 3
+      }
+    ],
+    "counter.ring": [
+      "0",
+      {
+        "editable": true,
+        "friendly_name": "Ring",
+        "initial": 0,
+        "maximum": 1,
+        "minimum": 1,
+        "step": 1
       }
     ]
   },
@@ -1816,6 +1827,78 @@
             "initial": 0,
             "minimum": 2,
             "step": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": 28,
+      "metadata": [
+        "Ring",
+        null
+      ],
+      "rename": {
+        "entity_id": "counter.ping_2",
+        "new_entity_id": "counter.ring"
+      },
+      "states": {
+        "counter.largest": [
+          "18446744073709551616",
+          {
+            "editable": true,
+            "friendly_name": "Largest",
+            "initial": 18446744073709551615,
+            "step": 1
+          }
+        ],
+        "counter.palette": [
+          "0",
+          {
+            "editable": true,
+            "friendly_name": "Palette",
+            "icon": "{'color': 'red'}",
+            "initial": 0,
+            "step": 1
+          }
+        ],
+        "counter.ping": [
+          "5",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 9,
+            "maximum": 5,
+            "minimum": -2,
+            "step": 2
+          }
+        ],
+        "counter.plain": [
+          "0",
+          {
+            "editable": false,
+            "initial": 0,
+            "step": 1
+          }
+        ],
+        "counter.restore": [
+          "3",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "initial": 0,
+            "minimum": 2,
+            "step": 3
+          }
+        ],
+        "counter.ring": [
+          "1",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0,
+            "maximum": 1,
+            "minimum": 1,
+            "step": 1
           }
         ]
       }
