@@ -32,6 +32,11 @@ async def run(directory):
     await bootstrap.async_load_base_functionality(hass)
     hass.auth = await auth_manager_from_config(hass, [{"type": "homeassistant"}], [])
     config = {"input_text": {"ping": {"name": "Ping", "initial": "Hi", "min": 1, "max": 3, "unit_of_measurement": "words"}}}
+    from homeassistant.components.input_text import CONFIG_SCHEMA
+
+    blanks = {"input_text": {"sibling": {"initial": "ok"}, "flag": False,
+                             "zero": 0, "empty_list": [], "empty_string": ""}}
+    normalized = CONFIG_SCHEMA(blanks)
     assert await async_setup_component(hass, "input_text", config)
     user = await hass.auth.async_create_user("Admin", group_ids=["system-admin"])
     replies = asyncio.Queue()
@@ -44,6 +49,12 @@ async def run(directory):
                                   user, None, None)
     subscriber.async_handle({"id": 1, "type": "input_text/subscribe"})
     initial = [await events.get(), await events.get()]
+    guest = await hass.auth.async_create_user("Guest", group_ids=["system-users"])
+    other = ActiveConnection(logging.getLogger(__name__), hass, replies.put_nowait,
+                             guest, None, None)
+    denied = {"id": 1, "type": "input_text/create", "name": "Note", "min": 4, "max": 2}
+    other.async_handle(denied.copy())
+    rejected = {"msg": denied, "reply": await asyncio.wait_for(replies.get(), 5)}
     steps = []
     for index, (action, data) in enumerate([
         ("create", {"name": "Ping", "icon": "mdi:bell", "mode": "password", "pattern": "[a-z]+", "max": 2}),
@@ -61,6 +72,7 @@ async def run(directory):
         ("set_value", {"entity_id": "all", "value": 42}),
         ("create", {"name": "Restore"}),
         ("set_value", {"entity_id": "input_text.restore", "value": "saved"}),
+        ("update", {"input_text_id": "missing", "name": "Note", "min": 4, "max": 2}),
     ], 1):
         if action == "set_value":
             await hass.services.async_call("input_text", action, data.copy(), blocking=True)
@@ -80,7 +92,8 @@ async def run(directory):
     store = json.loads((Path(directory) / ".storage/input_text").read_text())
     restored = json.loads(subprocess.check_output(
         [sys.executable, "-I", __file__, directory, json.dumps(config)]))
-    result = {"restored": restored, "config": config, "steps": steps, "initial": initial,
+    result = {"blanks": blanks, "normalized": normalized, "rejected": rejected,
+              "restored": restored, "config": config, "steps": steps, "initial": initial,
               "descriptions": descriptions, "store": store}
     OUT.write_text(json.dumps(result, indent=2, sort_keys=True, default=json.loads) + "\n")
 

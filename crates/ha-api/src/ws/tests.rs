@@ -4150,6 +4150,15 @@ async fn input_button_collection_press_and_restore_match_ha() {
 #[tokio::test]
 async fn input_text_collection_set_and_restore_match_ha() {
     let v: Value = serde_json::from_str(include_str!("vectors/input_text.json")).unwrap();
+    let blank_yaml = ha_core::yaml::parse(&v["blanks"].to_string()).unwrap();
+    let items = ha_components::inputs::yaml("input_text", Some(&blank_yaml)).unwrap();
+    let mut normalized = json!({});
+    for item in items {
+        let mut fields = json!(item);
+        fields.as_object_mut().unwrap().remove("id");
+        normalized[&item.id] = fields;
+    }
+    assert_eq!(normalized, v["normalized"]["input_text"]);
     let dir = std::env::temp_dir().join(format!("hars-input-text-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let sim = ha_core::SimulatedClock::new("2026-06-01T12:00:00Z".parse().unwrap());
@@ -4177,6 +4186,17 @@ async fn input_text_collection_set_and_restore_match_ha() {
     let server = server_on(hass.clone(), config.clone()).await;
     let token = token(&server.auth).0;
     let mut client = Client::authed(&server, &token).await;
+    server.auth.add_user("guest", "pw").unwrap();
+    let guest = token_of(&server.auth, "guest", "pw").0;
+    let user = server.auth.validate_access_token(&guest, None).unwrap();
+    server
+        .auth
+        .set_user_groups(&user.user_id, &[ha_auth::GROUP_ID_USER]);
+    let mut guest = Client::authed(&server, &guest).await;
+    assert_eq!(
+        guest.call(v["rejected"]["msg"].clone()).await,
+        v["rejected"]["reply"]
+    );
     let mut sub = Client::authed(&server, &token).await;
     sub.send(json!({"id":1,"type":"input_text/subscribe"}))
         .await;
@@ -4197,8 +4217,37 @@ async fn input_text_collection_set_and_restore_match_ha() {
             .collect();
         assert_eq!(Value::Object(states), *expected);
     };
-    for step in v["steps"].as_array().unwrap() {
-        if step["service"] == "set_value" {
+    let steps = v["steps"].as_array().unwrap();
+    let write = steps
+        .iter()
+        .find(|step| step["data"]["entity_id"] == "input_text.restore")
+        .unwrap();
+    let automation = ha_automation::Automations::setup(
+        &hass,
+        &reg.snapshot(),
+        &[json!({
+            "alias":"Write text","triggers":[],
+            "actions":[{"action":"input_text.set_value","data":write["data"]}]
+        })],
+    )
+    .await;
+    automation.started();
+    for step in steps {
+        if step == write {
+            hass.call_service(
+                "automation",
+                "trigger",
+                json!({"entity_id":"automation.write_text"})
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+                None,
+                false,
+                None,
+            )
+            .await
+            .unwrap();
+        } else if step["service"] == "set_value" {
             hass.call_service(
                 "input_text",
                 "set_value",

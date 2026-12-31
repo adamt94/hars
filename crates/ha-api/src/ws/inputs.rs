@@ -1,8 +1,6 @@
 //! DictStorageCollectionWebsocket for input helpers.
 use super::{Conn, Invalid, Subscription, TaskSub, commands::required_str, only_keys};
-use ha_components::inputs::{
-    BOOLEAN, BUTTON, Item, TEXT, boolean, id_key, text_bounds, text_fields,
-};
+use ha_components::inputs::{BOOLEAN, BUTTON, EditError, Item, TEXT, boolean, id_key, text_fields};
 use serde_json::{Map, Value, json};
 use std::sync::Arc;
 
@@ -146,14 +144,6 @@ fn handle(
             .collect();
         let mut item = fields_without_initial(&data)?;
         text_fields(&mut data)?;
-        if let Err(reason) = text_bounds(&data) {
-            conn.out.error(
-                json!(id),
-                "invalid_format",
-                &super::humanize(&Value::Object(data), &reason),
-            );
-            return Ok(());
-        }
         data.remove("name");
         data.remove("icon");
         item.initial = data.remove("initial");
@@ -180,17 +170,27 @@ fn handle(
         super::device_registry::unwritable(conn, id, ha_registry::ENTITY_KEY);
         return Ok(());
     }
-    if let Some(result) = inputs.edit(&conn.shared.hass, registry, key, item) {
-        conn.out.result(id, result);
-    } else {
-        conn.out.error(
-            json!(id),
-            "not_found",
-            &format!("Unable to find {id_field} {}", key.unwrap_or_default()),
-        );
-        // HA 2026.6.1 ws_delete_item falls through after ItemNotFound.
-        if action == "delete" {
-            conn.out.result(id, Value::Null);
+    match inputs.edit(&conn.shared.hass, registry, key, item) {
+        Ok(result) => {
+            conn.out.result(id, result);
+        }
+        Err(EditError::Invalid { reason, fields }) => {
+            conn.out.error(
+                json!(id),
+                "invalid_format",
+                &super::humanize(&fields, &reason),
+            );
+        }
+        Err(EditError::NotFound) => {
+            conn.out.error(
+                json!(id),
+                "not_found",
+                &format!("Unable to find {id_field} {}", key.unwrap_or_default()),
+            );
+            // HA 2026.6.1 ws_delete_item falls through after ItemNotFound.
+            if action == "delete" {
+                conn.out.result(id, Value::Null);
+            }
         }
     }
     Ok(())

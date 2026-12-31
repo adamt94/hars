@@ -1,4 +1,15 @@
 {
+  "blanks": {
+    "input_text": {
+      "empty_list": [],
+      "empty_string": "",
+      "flag": false,
+      "sibling": {
+        "initial": "ok"
+      },
+      "zero": 0
+    }
+  },
   "config": {
     "input_text": {
       "ping": {
@@ -51,6 +62,54 @@
       "type": "event"
     }
   ],
+  "normalized": {
+    "input_text": {
+      "empty_list": {
+        "max": 100,
+        "min": 0,
+        "mode": "text"
+      },
+      "empty_string": {
+        "max": 100,
+        "min": 0,
+        "mode": "text"
+      },
+      "flag": {
+        "max": 100,
+        "min": 0,
+        "mode": "text"
+      },
+      "sibling": {
+        "initial": "ok",
+        "max": 100,
+        "min": 0,
+        "mode": "text"
+      },
+      "zero": {
+        "max": 100,
+        "min": 0,
+        "mode": "text"
+      }
+    }
+  },
+  "rejected": {
+    "msg": {
+      "id": 1,
+      "max": 2,
+      "min": 4,
+      "name": "Note",
+      "type": "input_text/create"
+    },
+    "reply": {
+      "error": {
+        "code": "unauthorized",
+        "message": "Unauthorized"
+      },
+      "id": 1,
+      "success": false,
+      "type": "result"
+    }
+  },
   "restored": {
     "input_text.note": [
       "123",
@@ -854,6 +913,72 @@
         "value": "saved"
       },
       "service": "set_value",
+      "states": {
+        "input_text.note": [
+          "42",
+          {
+            "editable": true,
+            "friendly_name": "Note",
+            "max": 100,
+            "min": 2,
+            "mode": "text",
+            "pattern": null
+          }
+        ],
+        "input_text.ping": [
+          "42",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "max": 3,
+            "min": 1,
+            "mode": "text",
+            "pattern": null,
+            "unit_of_measurement": "words"
+          }
+        ],
+        "input_text.ping_2": [
+          "42",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "max": 100,
+            "min": 0,
+            "mode": "text",
+            "pattern": null
+          }
+        ],
+        "input_text.restore": [
+          "saved",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "max": 100,
+            "min": 0,
+            "mode": "text",
+            "pattern": null
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 16,
+        "input_text_id": "missing",
+        "max": 2,
+        "min": 4,
+        "name": "Note",
+        "type": "input_text/update"
+      },
+      "reply": {
+        "error": {
+          "code": "not_found",
+          "message": "Unable to find input_text_id missing"
+        },
+        "id": 16,
+        "success": false,
+        "type": "result"
+      },
       "states": {
         "input_text.note": [
           "42",

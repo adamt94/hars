@@ -110,7 +110,10 @@ fn text_defaults(fields: &mut serde_json::Map<String, Value>) {
     fields.entry("mode").or_insert_with(|| json!("text"));
 }
 
-pub fn text_bounds(fields: &serde_json::Map<String, Value>) -> Result<(), String> {
+fn text_bounds(
+    fields: &serde_json::Map<String, Value>,
+    initial: Option<&Value>,
+) -> Result<(), String> {
     let min = fields["min"].as_u64().unwrap_or_default();
     let max = fields["max"].as_u64().unwrap_or_default();
     if min > max {
@@ -118,7 +121,7 @@ pub fn text_bounds(fields: &serde_json::Map<String, Value>) -> Result<(), String
             "Max len ({min}) is not greater than min len ({max})"
         ));
     }
-    if let Some(value) = fields.get("initial").and_then(Value::as_str)
+    if let Some(value) = initial.and_then(Value::as_str)
         && !(min..=max).contains(&(value.chars().count() as u64))
     {
         return Err(format!(
@@ -207,6 +210,11 @@ pub fn yaml(domain: &str, config: Option<&Yaml>) -> Result<Vec<Item>, String> {
         let mut fields = match value.to_json() {
             Value::Null => Default::default(),
             Value::Object(fields) => fields,
+            // input_text applies "value or {}" before its YAML schema.
+            Value::Bool(false) if domain == TEXT => Default::default(),
+            Value::Number(n) if domain == TEXT && n.as_f64() == Some(0.) => Default::default(),
+            Value::Array(a) if domain == TEXT && a.is_empty() => Default::default(),
+            Value::String(s) if domain == TEXT && s.is_empty() => Default::default(),
             _ => return Err(format!("invalid configuration for {id}")),
         };
         if domain == BUTTON && fields.contains_key("initial") {
@@ -214,7 +222,7 @@ pub fn yaml(domain: &str, config: Option<&Yaml>) -> Result<Vec<Item>, String> {
         }
         let initial = if domain == TEXT {
             text_fields(&mut fields)?;
-            text_bounds(&fields)?;
+            text_bounds(&fields, fields.get("initial"))?;
             fields.remove("initial")
         } else {
             fields
@@ -413,6 +421,11 @@ fn expand_groups(hass: &Hass, domain: &str, ids: &mut Vec<EntityId>) {
         }
     }
     ids.retain(|id| id.domain() == domain);
+}
+
+pub enum EditError {
+    NotFound,
+    Invalid { reason: String, fields: Value },
 }
 
 impl Inputs {
@@ -719,20 +732,42 @@ impl Inputs {
         !self.read_only && self.save.get().is_some()
     }
 
-    /// None for a missing storage id. A YAML item never becomes editable.
+    /// A YAML item never becomes editable.
     pub fn edit(
         &self,
         hass: &Hass,
         registry: &Registry,
         id: Option<&str>,
         item: Option<Item>,
-    ) -> Option<Value> {
+    ) -> Result<Value, EditError> {
         if !self.writable() {
-            return None;
+            return Err(EditError::NotFound);
         }
         let mut data = self.data.lock();
-        let result = if let Some(id) = id {
-            let index = data.stored.items.iter().position(|s| s.id == id)?;
+        // HA validates individual fields at the WebSocket boundary, but
+        // checks the combined configuration only after finding the item.
+        let target = if let Some(id) = id {
+            let index = data
+                .stored
+                .items
+                .iter()
+                .position(|s| s.id == id)
+                .ok_or(EditError::NotFound)?;
+            Some((id, index))
+        } else {
+            None
+        };
+        if data.domain == TEXT
+            && let Some(item) = &item
+            && let Err(reason) = text_bounds(&item.extra, item.initial.as_ref())
+        {
+            let mut fields = json!(item);
+            if let Some(map) = fields.as_object_mut() {
+                map.remove("id");
+            }
+            return Err(EditError::Invalid { reason, fields });
+        }
+        let result = if let Some((id, index)) = target {
             let shadowed = data.yaml.iter().any(|s| s.id == id);
             if let Some(mut item) = item {
                 item.id = id.into();
@@ -751,8 +786,8 @@ impl Inputs {
                 Value::Null
             }
         } else {
-            let mut item = item?;
-            let base = ha_core::slugify(item.name.as_deref()?);
+            let mut item = item.ok_or(EditError::NotFound)?;
+            let base = ha_core::slugify(item.name.as_deref().ok_or(EditError::NotFound)?);
             item.id = base.clone();
             let mut n = 1;
             while data
@@ -771,8 +806,11 @@ impl Inputs {
             data.stored.items.push(item);
             result
         };
-        self.save.get()?.schedule(super::COLLECTION_SAVE_DELAY);
-        Some(result)
+        self.save
+            .get()
+            .ok_or(EditError::NotFound)?
+            .schedule(super::COLLECTION_SAVE_DELAY);
+        Ok(result)
     }
 
     pub(crate) async fn flush(&self) {
