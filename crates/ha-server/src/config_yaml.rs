@@ -51,7 +51,7 @@ pub fn has_homekit(dir: &Path) -> Result<bool, String> {
 fn is_read(key: &str, domain: &str) -> bool {
     matches!(
         key,
-        "recorder" | "input_boolean" | "input_button" | "input_text"
+        "recorder" | "input_boolean" | "input_button" | "input_text" | "input_number"
     ) || domain == "automation"
 }
 

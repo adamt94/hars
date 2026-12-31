@@ -36,6 +36,7 @@ pub struct Components {
     pub input_boolean: Arc<inputs::Inputs>,
     pub input_button: Arc<inputs::Inputs>,
     pub input_text: Arc<inputs::Inputs>,
+    pub input_number: Arc<inputs::Inputs>,
     pub zones: Vec<Map<String, Value>>,
     /// The person store's items (changed at runtime when an app registers).
     persons: parking_lot::RwLock<Vec<Map<String, Value>>>,
@@ -51,6 +52,7 @@ impl Default for Components {
             input_boolean: Arc::new(inputs::Inputs::new(inputs::BOOLEAN)),
             input_button: Arc::new(inputs::Inputs::new(inputs::BUTTON)),
             input_text: Arc::new(inputs::Inputs::new(inputs::TEXT)),
+            input_number: Arc::new(inputs::Inputs::new(inputs::NUMBER)),
             zones: Default::default(),
             persons: Default::default(),
             entities: Default::default(),
@@ -244,6 +246,10 @@ impl Components {
                 tracing::error!("{e}");
                 inputs::Inputs::unavailable(inputs::TEXT)
             }),
+            input_number: inputs::Inputs::load(config_dir, inputs::NUMBER).unwrap_or_else(|e| {
+                tracing::error!("{e}");
+                inputs::Inputs::unavailable(inputs::NUMBER)
+            }),
             zones: zones.unwrap_or_default().items,
             persons: parking_lot::RwLock::new(persons),
             entities: Default::default(),
@@ -257,6 +263,7 @@ impl Components {
             input_boolean: inputs::Inputs::load(config_dir, inputs::BOOLEAN)?,
             input_button: inputs::Inputs::load(config_dir, inputs::BUTTON)?,
             input_text: inputs::Inputs::load(config_dir, inputs::TEXT)?,
+            input_number: inputs::Inputs::load(config_dir, inputs::NUMBER)?,
             zones: zone_store(config_dir)
                 .load::<Collection>()?
                 .unwrap_or_default()
@@ -271,7 +278,12 @@ impl Components {
     pub fn is_store(key: &str) -> bool {
         matches!(
             key,
-            ZONE_KEY | PERSON_KEY | inputs::BOOLEAN | inputs::BUTTON | inputs::TEXT
+            ZONE_KEY
+                | PERSON_KEY
+                | inputs::BOOLEAN
+                | inputs::BUTTON
+                | inputs::TEXT
+                | inputs::NUMBER
         )
     }
 
@@ -430,6 +442,7 @@ impl Components {
         self.input_boolean.flush().await;
         self.input_button.flush().await;
         self.input_text.flush().await;
+        self.input_number.flush().await;
         if let Some(save) = self.person_save.get() {
             save.flush().await;
         }

@@ -792,7 +792,7 @@ fn bare_conn(hass: &Hass) -> (super::Conn, tokio::sync::mpsc::Receiver<super::Fr
 }
 
 fn handle(conn: &mut super::Conn, msg: Value) {
-    conn.handle(msg);
+    conn.handle(msg, &[]);
 }
 
 /// Wait for the command the connection is busy with, as its read loop does.
@@ -4159,7 +4159,21 @@ async fn input_text_collection_set_and_restore_match_ha() {
         normalized[&item.id] = fields;
     }
     assert_eq!(normalized, v["normalized"]["input_text"]);
-    let dir = std::env::temp_dir().join(format!("hars-input-text-{}", std::process::id()));
+    replay_input("input_text", v, |c| &c.input_text).await;
+}
+
+#[tokio::test]
+async fn input_number_collection_and_restore_match_ha() {
+    let v: Value = serde_json::from_str(include_str!("vectors/input_number.json")).unwrap();
+    replay_input("input_number", v, |c| &c.input_number).await;
+}
+
+async fn replay_input(
+    domain: &'static str,
+    v: Value,
+    select: fn(&ha_components::Components) -> &std::sync::Arc<ha_components::inputs::Inputs>,
+) {
+    let dir = std::env::temp_dir().join(format!("hars-{domain}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let sim = ha_core::SimulatedClock::new("2026-06-01T12:00:00Z".parse().unwrap());
     let hass = Hass::with_clock(sim.clock());
@@ -4170,14 +4184,14 @@ async fn input_text_collection_set_and_restore_match_ha() {
         ..Default::default()
     };
     let yaml = ha_core::yaml::parse(&v["config"].to_string()).unwrap();
-    let inputs = &config.components.input_text;
+    let inputs = select(&config.components);
     inputs.setup(&hass, &reg, Some(&yaml), &dir);
     let reload = yaml.clone();
     inputs.register_reload(
         &hass,
         &reg,
         |_| Some(true),
-        move || ha_components::inputs::yaml("input_text", Some(&reload)),
+        move || ha_components::inputs::yaml(domain, Some(&reload)),
     );
     config
         .components
@@ -4198,13 +4212,13 @@ async fn input_text_collection_set_and_restore_match_ha() {
         v["rejected"]["reply"]
     );
     let mut sub = Client::authed(&server, &token).await;
-    sub.send(json!({"id":1,"type":"input_text/subscribe"}))
+    sub.send(json!({"id":1,"type":format!("{domain}/subscribe")}))
         .await;
     for reply in v["initial"].as_array().unwrap() {
         assert_eq!(&sub.recv().await, reply)
     }
     assert_eq!(
-        sub.call(json!({"id":2,"type":"get_services"})).await["result"]["input_text"],
+        sub.call(json!({"id":2,"type":"get_services"})).await["result"][domain],
         v["descriptions"]
     );
     let check = |h: &Hass, expected: &Value| {
@@ -4212,7 +4226,7 @@ async fn input_text_collection_set_and_restore_match_ha() {
             .states()
             .all()
             .into_iter()
-            .filter(|s| s.entity_id.domain() == "input_text")
+            .filter(|s| s.entity_id.domain() == domain)
             .map(|s| (s.entity_id.to_string(), json!([s.state, s.attributes])))
             .collect();
         assert_eq!(Value::Object(states), *expected);
@@ -4220,14 +4234,14 @@ async fn input_text_collection_set_and_restore_match_ha() {
     let steps = v["steps"].as_array().unwrap();
     let write = steps
         .iter()
-        .find(|step| step["data"]["entity_id"] == "input_text.restore")
+        .find(|step| step["data"]["entity_id"] == format!("{domain}.restore"))
         .unwrap();
     let automation = ha_automation::Automations::setup(
         &hass,
         &reg.snapshot(),
         &[json!({
-            "alias":"Write text","triggers":[],
-            "actions":[{"action":"input_text.set_value","data":write["data"]}]
+            "alias":"Write helper","triggers":[],
+            "actions":[{"action":format!("{domain}.set_value"),"data":write["data"]}]
         })],
     )
     .await;
@@ -4237,7 +4251,7 @@ async fn input_text_collection_set_and_restore_match_ha() {
             hass.call_service(
                 "automation",
                 "trigger",
-                json!({"entity_id":"automation.write_text"})
+                json!({"entity_id":"automation.write_helper"})
                     .as_object()
                     .unwrap()
                     .clone(),
@@ -4247,17 +4261,33 @@ async fn input_text_collection_set_and_restore_match_ha() {
             )
             .await
             .unwrap();
-        } else if step["service"] == "set_value" {
-            hass.call_service(
-                "input_text",
-                "set_value",
-                step["data"].as_object().unwrap().clone(),
-                None,
-                false,
-                None,
-            )
-            .await
-            .unwrap();
+        } else if let Some(action) = step["service"].as_str() {
+            let outcome = hass
+                .call_service(
+                    domain,
+                    action,
+                    step["data"].as_object().unwrap().clone(),
+                    None,
+                    false,
+                    None,
+                )
+                .await;
+            if let Some(error) = step.get("error") {
+                let Err(ha_core::ServiceError::Invalid(reason)) = outcome else {
+                    panic!("{outcome:?}")
+                };
+                assert_eq!(reason, *error);
+            } else {
+                outcome.unwrap();
+            }
+        } else if let Some(batch) = step["batch"].as_str() {
+            client
+                .ws
+                .send(Message::Text(batch.to_owned().into()))
+                .await
+                .unwrap();
+            assert_eq!(client.recv().await, step["reply"]);
+            assert_eq!(client.recv().await["result"]["options"], v["options"]);
         } else {
             assert_eq!(client.call(step["msg"].clone()).await, step["reply"]);
         }
@@ -4270,15 +4300,87 @@ async fn input_text_collection_set_and_restore_match_ha() {
     reg.flush().await;
     hass.restore().dump(&hass).await;
     let stored: Value =
-        serde_json::from_slice(&std::fs::read(dir.join(".storage/input_text")).unwrap()).unwrap();
+        serde_json::from_slice(&std::fs::read(dir.join(format!(".storage/{domain}"))).unwrap())
+            .unwrap();
     assert_eq!(stored, v["store"]);
     let fresh = Hass::with_clock(sim.clock());
     fresh.set_restore(ha_core::restore::RestoreState::load(&dir));
     let reg =
         ha_registry::Registry::new(&fresh, &dir, ha_registry::Registries::load(&dir).unwrap());
     let loaded = ha_components::Components::load_strict(&dir).unwrap();
-    loaded.input_text.setup(&fresh, &reg, Some(&yaml), &dir);
+    select(&loaded).setup(&fresh, &reg, Some(&yaml), &dir);
     check(&fresh, &v["restored"]);
+    if let Some(collision) = v.get("collision") {
+        let h = Hass::with_clock(sim.clock());
+        let reg =
+            ha_registry::Registry::new(&h, &dir, ha_registry::Registries::load(&dir).unwrap());
+        let disabled = &v["lifecycle"]["disabled"];
+        let disabled_id = EntityId::parse("input_number.ping_2").unwrap();
+        reg.update_entity(
+            disabled_id.as_str(),
+            ha_registry::EntityPatch {
+                disabled_by: Some(Some("user".into())),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let c = std::sync::Arc::new(ha_components::Components::load_strict(&dir).unwrap());
+        let yaml = ha_core::yaml::parse(&collision.to_string()).unwrap();
+        let helpers = select(&c);
+        helpers.setup(&h, &reg, Some(&yaml), &dir);
+        helpers.register_reload(&h, &reg, |_| Some(true), || Ok(Vec::new()));
+        let id = EntityId::parse("input_number.restore").unwrap();
+        let snapshot = || {
+            json!({"state":h.states().get(&id).map(|s|s.state.to_string()),
+            "registered":reg.entity_by_unique_id(domain,domain,"restore").is_some()})
+        };
+        assert_eq!(snapshot(), v["lifecycle"]["before"]);
+        h.call_service(domain, "reload", Default::default(), None, false, None)
+            .await
+            .unwrap();
+        assert_eq!(snapshot(), v["lifecycle"]["after"]);
+        let disabled_snapshot = || {
+            let row = reg.entity_by_unique_id(domain, domain, "ping_2").unwrap();
+            json!({"name":row.original_name,"icon":row.original_icon,
+                   "options":row.options.value(),"live":h.states().get(&disabled_id).is_some()})
+        };
+        assert_eq!(disabled_snapshot(), disabled["before"]);
+        let restarted = server_on(
+            h.clone(),
+            crate::ApiConfig {
+                registry: Some(reg.clone()),
+                components: c.clone(),
+                ..Default::default()
+            },
+        )
+        .await;
+        let mut editor = Client::authed(&restarted, &self::token(&restarted.auth).0).await;
+        editor
+            .send(json!({"type":"input_number/subscribe","id":1}))
+            .await;
+        editor.recv().await;
+        editor.recv().await;
+        editor.send(disabled["msg"].clone()).await;
+        let mut replies = json!({});
+        for _ in 0..2 {
+            let reply = editor.recv().await;
+            let ty = reply["type"].as_str().unwrap().to_owned();
+            replies[ty] = reply;
+        }
+        assert_eq!(replies, disabled["replies"]);
+        assert_eq!(disabled_snapshot(), disabled["after"]);
+        c.flush().await;
+        let saved: Value =
+            serde_json::from_slice(&std::fs::read(dir.join(".storage/input_number")).unwrap())
+                .unwrap();
+        assert!(
+            saved["data"]["items"]
+                .as_array()
+                .unwrap()
+                .contains(&replies["result"]["result"])
+        );
+        reg.flush().await;
+    }
     reg.flush().await;
     std::fs::remove_dir_all(dir).unwrap();
 }

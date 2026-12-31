@@ -14,6 +14,8 @@ use std::sync::{Arc, OnceLock};
 use tokio::sync::broadcast;
 
 pub const BOOLEAN: &str = "input_boolean";
+mod number;
+pub const NUMBER: &str = "input_number";
 pub const TEXT: &str = "input_text";
 pub const BUTTON: &str = "input_button";
 
@@ -21,6 +23,7 @@ pub fn id_key(domain: &str) -> &'static str {
     match domain {
         BUTTON => "input_button_id",
         TEXT => "input_text_id",
+        NUMBER => "input_number_id",
         _ => "input_boolean_id",
     }
 }
@@ -36,6 +39,30 @@ pub struct Item {
     pub initial: Option<Value>,
     #[serde(flatten)]
     pub extra: serde_json::Map<String, Value>,
+}
+
+impl Item {
+    /// HA hashes the compact JSON of the validated update, ID first,
+    /// followed by the submitted fields and then any schema defaults.
+    fn collection_hash(&self, order: &[String]) -> String {
+        use md5::{Digest, Md5};
+        use serde::ser::{SerializeMap, Serializer};
+        let mut fields = json!(self);
+        let fields = fields.as_object_mut().expect("serialized item");
+        let mut bytes = Vec::new();
+        let mut writer = serde_json::Serializer::new(&mut bytes);
+        let mut map = writer.serialize_map(Some(fields.len())).unwrap();
+        for key in std::iter::once("id").chain(order.iter().map(String::as_str)) {
+            if let Some(value) = fields.remove(key) {
+                map.serialize_entry(key, &value).unwrap();
+            }
+        }
+        for (key, value) in fields {
+            map.serialize_entry(key, value).unwrap();
+        }
+        map.end().unwrap();
+        format!("{:x}", Md5::digest(bytes))
+    }
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
@@ -83,7 +110,13 @@ pub fn boolean(v: &Value) -> Result<bool, String> {
 }
 
 /// Coerce fields before HA checks the combined bounds and initial value.
-pub fn text_fields(fields: &mut serde_json::Map<String, Value>) -> Result<(), String> {
+pub fn bounded_fields(
+    domain: &str,
+    fields: &mut serde_json::Map<String, Value>,
+) -> Result<(), String> {
+    if domain == NUMBER {
+        return number::fields(fields);
+    }
     use ha_core::{Kind, Range};
     let schema = Schema::new()
         .optional("min", Kind::Int(Range::new(0., 255.)))
@@ -110,10 +143,14 @@ fn text_defaults(fields: &mut serde_json::Map<String, Value>) {
     fields.entry("mode").or_insert_with(|| json!("text"));
 }
 
-fn text_bounds(
+fn bounds(
+    domain: &str,
     fields: &serde_json::Map<String, Value>,
     initial: Option<&Value>,
 ) -> Result<(), String> {
+    if domain == NUMBER {
+        return number::bounds(fields, initial);
+    }
     let min = fields["min"].as_u64().unwrap_or_default();
     let max = fields["max"].as_u64().unwrap_or_default();
     if min > max {
@@ -220,9 +257,9 @@ pub fn yaml(domain: &str, config: Option<&Yaml>) -> Result<Vec<Item>, String> {
         if domain == BUTTON && fields.contains_key("initial") {
             return Err("input_button does not accept initial".into());
         }
-        let initial = if domain == TEXT {
-            text_fields(&mut fields)?;
-            text_bounds(&fields, fields.get("initial"))?;
+        let initial = if matches!(domain, TEXT | NUMBER) {
+            bounded_fields(domain, &mut fields)?;
+            bounds(domain, &fields, fields.get("initial"))?;
             fields.remove("initial")
         } else {
             fields
@@ -242,7 +279,8 @@ pub fn yaml(domain: &str, config: Option<&Yaml>) -> Result<Vec<Item>, String> {
         let icon = fields
             .remove("icon")
             .map(|v| ha_core::py::str_json(&v).into_owned());
-        if icon.as_ref().is_some_and(|s| !s.contains(':')) || (domain != TEXT && !fields.is_empty())
+        if icon.as_ref().is_some_and(|s| !s.contains(':'))
+            || (!matches!(domain, TEXT | NUMBER) && !fields.is_empty())
         {
             return Err(format!("invalid {domain} configuration for {id}"));
         }
@@ -288,7 +326,18 @@ impl Collection {
         };
         let restore = hass.restore();
         use std::borrow::Cow;
-        let value = if let Some(previous) = self.live.remove(&entity) {
+        let previous = self.live.remove(&entity);
+        let value = if self.domain == NUMBER {
+            Cow::Owned(number::state(
+                item,
+                previous.as_ref().map(|h| h.value.as_ref()),
+                || {
+                    restore
+                        .last_state(entity.as_str())
+                        .and_then(|s| s["state"].as_str()?.trim().parse().ok())
+                },
+            ))
+        } else if let Some(previous) = previous {
             previous.value
         } else if self.domain == TEXT {
             item.initial
@@ -329,13 +378,22 @@ impl Collection {
         restore.register(entity.as_str(), None);
         let mut attrs = Attributes::new();
         attrs.insert("editable".into(), json!(editable));
-        if self.domain == TEXT {
-            for key in ["min", "max", "mode", "pattern", "unit_of_measurement"] {
+        if matches!(self.domain, TEXT | NUMBER) {
+            let specific = if self.domain == TEXT {
+                "pattern"
+            } else {
+                "step"
+            };
+            for key in ["min", "max", "mode", specific, "unit_of_measurement"] {
                 if let Some(v) = item.extra.get(key) {
                     attrs.insert(key.into(), v.clone());
                 }
             }
-            attrs.entry("pattern").or_insert(Value::Null);
+            if self.domain == TEXT {
+                attrs.entry("pattern").or_insert(Value::Null);
+            } else {
+                attrs.insert("initial".into(), json!(item.initial));
+            }
         }
         if let Some(name) = row.name.as_ref().or(item.name.as_ref()) {
             attrs.insert("friendly_name".into(), json!(name));
@@ -366,11 +424,9 @@ impl Collection {
         });
         for old in std::mem::take(&mut self.yaml) {
             if !items.iter().any(|i| i.id == old.id) {
-                if let Some(stored) = self.stored.items.iter().find(|s| s.id == old.id).cloned() {
-                    self.install(hass, registry, &stored, true);
-                } else {
-                    self.remove(hass, registry, &old.id)
-                }
+                // Storage entities rejected as duplicates during startup
+                // are not added by a later YAML-only reload.
+                self.remove(hass, registry, &old.id)
             }
         }
         for item in &items {
@@ -466,6 +522,17 @@ impl Inputs {
     pub(crate) fn load(dir: &Path, domain: &'static str) -> Result<Arc<Self>, StoreError> {
         let mut stored: Stored = store(dir, domain).load()?.unwrap_or_default();
         for item in &mut stored.items {
+            if domain == NUMBER {
+                // HA drops a legacy frontend-written initial on every load.
+                item.initial = None;
+                number::fields(&mut item.extra)
+                    .and_then(|()| number::bounds(&item.extra, None))
+                    .map_err(|reason| StoreError::Json {
+                        path: dir.join(".storage").join(domain),
+                        source: serde::de::Error::custom(reason),
+                    })?;
+                continue;
+            }
             // Sharing a collection must not weaken strict import of toggles.
             if item.initial.as_ref().is_some_and(|v| {
                 if domain == TEXT {
@@ -545,7 +612,9 @@ impl Inputs {
             let snapshot = inputs.data.lock().stored.clone();
             store.save(&snapshot)
         }));
-        let actions: &[&str] = if domain == TEXT {
+        let actions: &[&str] = if domain == NUMBER {
+            &["set_value", "increment", "decrement"]
+        } else if domain == TEXT {
             &["set_value"]
         } else if domain == BUTTON {
             &["press"]
@@ -557,14 +626,21 @@ impl Inputs {
             hass.services().register_described(
                 domain,
                 name,
-                if domain == TEXT {
+                if domain == NUMBER && name == "set_value" {
+                    Schema::entity_service()
+                        .required("value", ha_core::Kind::Float(ha_core::Range::ANY))
+                } else if domain == TEXT {
                     Schema::entity_service().required("value", ha_core::Kind::String)
                 } else {
                     Schema::entity_service()
                 },
                 SupportsResponse::None,
                 move || {
-                    let fields = if domain == TEXT {
+                    let fields = if domain == NUMBER && name == "set_value" {
+                        json!({"value":{"required":true,"selector":{"number":{
+                            "min":0.0,"max":i64::MAX as f64,"mode":"box","step":0.001
+                        }}}})
+                    } else if domain == TEXT {
                         json!({"value": {
                             "example":"This is an example text",
                             "required": true,
@@ -597,12 +673,13 @@ impl Inputs {
         let target = call.entity_ids()?;
         let apply = |entity: &EntityId, toggle: &mut Helper| {
             toggle.value = match name {
+                _ if domain == NUMBER => number::apply(entity, toggle, name, call)?.into(),
                 "set_value" => {
                     let Some(value) = call.data["value"].as_str() else {
-                        return;
+                        return Ok(());
                     };
                     if !fits(value, &toggle.attrs["min"], &toggle.attrs["max"]) {
-                        return;
+                        return Ok(());
                     }
                     value.to_owned().into()
                 }
@@ -617,11 +694,13 @@ impl Inputs {
                 toggle.attrs.clone(),
                 Some(call.context.clone()),
             );
+            Ok::<(), ServiceError>(())
         };
+        let mut result = Ok(());
         match target {
             EntityTarget::All => {
                 for (id, toggle) in &mut self.data.lock().live {
-                    apply(id, toggle)
+                    result = result.and(apply(id, toggle));
                 }
             }
             EntityTarget::Ids(mut ids) => {
@@ -650,12 +729,12 @@ impl Inputs {
                 let mut data = self.data.lock();
                 for id in ids {
                     if let Some(toggle) = data.live.get_mut(&id) {
-                        apply(&id, toggle)
+                        result = result.and(apply(&id, toggle));
                     }
                 }
             }
         }
-        Ok(())
+        result
     }
 
     pub fn register_reload(
@@ -739,6 +818,7 @@ impl Inputs {
         registry: &Registry,
         id: Option<&str>,
         item: Option<Item>,
+        order: &[String],
     ) -> Result<Value, EditError> {
         if !self.writable() {
             return Err(EditError::NotFound);
@@ -757,9 +837,9 @@ impl Inputs {
         } else {
             None
         };
-        if data.domain == TEXT
+        if matches!(data.domain, TEXT | NUMBER)
             && let Some(item) = &item
-            && let Err(reason) = text_bounds(&item.extra, item.initial.as_ref())
+            && let Err(reason) = bounds(data.domain, &item.extra, item.initial.as_ref())
         {
             let mut fields = json!(item);
             if let Some(map) = fields.as_object_mut() {
@@ -771,7 +851,24 @@ impl Inputs {
             let shadowed = data.yaml.iter().any(|s| s.id == id);
             if let Some(mut item) = item {
                 item.id = id.into();
-                if !shadowed {
+                if !shadowed
+                    && let Some(row) = registry.entity_by_unique_id(data.domain, data.domain, id)
+                    && row.disabled_by.is_none()
+                    && let Ok(entity) = EntityId::parse(&row.entity_id)
+                    && data.live.contains_key(&entity)
+                {
+                    let mut options = row.options.object();
+                    options.insert(
+                        "collection".into(),
+                        json!({"hash":item.collection_hash(order)}),
+                    );
+                    registry.update_entity(
+                        &row.entity_id,
+                        EntityPatch {
+                            options: Some(Value::Object(options)),
+                            ..Default::default()
+                        },
+                    );
                     data.install(hass, registry, &item, true)
                 }
                 data.change("updated", &item);

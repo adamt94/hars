@@ -47,6 +47,7 @@ using it.
 | [Weather](#weather) | `met` | Cloud, fetched about once an hour | Onboarding |
 | [Sun](#sun) | `sun` | None, calculated | On by default |
 | [Companion app](#companion-app) | `mobile_app` | The app calls hars | Log in from the app |
+| [Number helpers](#number-helpers) | `input_number` | None | Always on |
 | [Text helpers](#text-helpers) | `input_text` | None | Always on |
 | [Button helpers](#button-helpers) | `input_button` | None | Always on |
 | [Toggle helpers](#toggle-helpers) | `input_boolean` | None | Always on |
@@ -1159,6 +1160,19 @@ message can use Markdown. A second message with the same `notification_id`
 replaces the first. As in Home Assistant, a restart clears them.
 
 Not yet: the `persistent_notification` trigger.
+
+### Number helpers
+
+Create a slider or number box in the UI or under `input_number:` in
+`configuration.yaml`. Set `min` and `max` and optionally a `step` (default 1).
+Use `input_number.set_value` for a value in range. The `increment` and
+`decrement` actions stop at the limits. Administrators can reload YAML
+with `input_number.reload`.
+
+On startup, YAML `initial` takes precedence. Otherwise the helper restores
+the last value if it falls within the limits and uses the minimum if it
+doesn't. Import preserves `.storage/input_number` byte for byte. As in HA,
+the helper ignores legacy `initial` fields when loading that file.
 
 ### Text helpers
 

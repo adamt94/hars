@@ -1,8 +1,46 @@
 //! DictStorageCollectionWebsocket for input helpers.
 use super::{Conn, Invalid, Subscription, TaskSub, commands::required_str, only_keys};
-use ha_components::inputs::{BOOLEAN, BUTTON, EditError, Item, TEXT, boolean, id_key, text_fields};
+use ha_components::inputs::{
+    BOOLEAN, BUTTON, EditError, Item, NUMBER, TEXT, boolean, bounded_fields, id_key,
+};
 use serde_json::{Map, Value, json};
 use std::sync::Arc;
+
+/// serde_json::Value sorts object keys. Only helper updates need the
+/// original wire order for HA's entity registry collection fingerprint.
+pub(super) fn update_order(raw: &str) -> Box<[String]> {
+    use serde::de::{Deserializer, IgnoredAny, MapAccess, Visitor};
+    struct Keys;
+    impl<'de> Visitor<'de> for Keys {
+        type Value = Box<[String]>;
+        fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("an input helper update")
+        }
+        fn visit_map<M: MapAccess<'de>>(self, mut map: M) -> Result<Self::Value, M::Error> {
+            let mut order = Vec::new();
+            while let Some(key) = map.next_key::<String>()? {
+                map.next_value::<IgnoredAny>()?;
+                order.push(key);
+            }
+            Ok(order.into_boxed_slice())
+        }
+    }
+    serde_json::Deserializer::from_str(raw)
+        .deserialize_map(Keys)
+        .unwrap_or_default()
+}
+
+pub(super) fn is_update(msg: &Value) -> bool {
+    matches!(
+        msg.get("type").and_then(Value::as_str),
+        Some(
+            "input_boolean/update"
+                | "input_button/update"
+                | "input_number/update"
+                | "input_text/update"
+        )
+    )
+}
 
 fn fields_without_initial(msg: &Map<String, Value>) -> Result<Item, Invalid> {
     let name = required_str(msg, "name")?;
@@ -42,9 +80,10 @@ pub(super) fn dispatch(
     id: u64,
     ty: &str,
     msg: &Map<String, Value>,
+    order: &[String],
 ) -> Option<Result<(), Invalid>> {
     let (domain, action) = ty.split_once('/')?;
-    if !matches!(domain, BOOLEAN | BUTTON | TEXT) {
+    if !matches!(domain, BOOLEAN | BUTTON | TEXT | NUMBER) {
         return None;
     }
     if !matches!(
@@ -53,7 +92,7 @@ pub(super) fn dispatch(
     ) {
         return None;
     }
-    Some(handle(conn, id, domain, action, msg))
+    Some(handle(conn, id, domain, action, msg, order))
 }
 
 fn handle(
@@ -62,9 +101,12 @@ fn handle(
     domain: &str,
     action: &str,
     msg: &Map<String, Value>,
+    order: &[String],
 ) -> Result<(), Invalid> {
     let components = &conn.shared.config.components;
-    let inputs = if domain == TEXT {
+    let inputs = if domain == NUMBER {
+        &components.input_number
+    } else if domain == TEXT {
         &components.input_text
     } else if domain == BUTTON {
         &components.input_button
@@ -111,7 +153,7 @@ fn handle(
     }
     let id_field = id_key(domain);
     match action {
-        "create" | "update" if domain == TEXT => {
+        "create" | "update" if matches!(domain, TEXT | NUMBER) => {
             let mut keys = vec![
                 "name",
                 "icon",
@@ -119,7 +161,7 @@ fn handle(
                 "max",
                 "initial",
                 "mode",
-                "pattern",
+                if domain == NUMBER { "step" } else { "pattern" },
                 "unit_of_measurement",
             ];
             if action == "update" {
@@ -136,14 +178,14 @@ fn handle(
     let key = (action != "create")
         .then(|| required_str(msg, id_field))
         .transpose()?;
-    let item = if domain == TEXT && action != "delete" {
+    let item = if matches!(domain, TEXT | NUMBER) && action != "delete" {
         let mut data: Map<_, _> = msg
             .iter()
-            .filter(|(k, _)| !matches!(k.as_str(), "type" | "id" | "input_text_id"))
+            .filter(|(k, _)| !matches!(k.as_str(), "type" | "id") && *k != id_field)
             .map(|(k, v)| (k.clone(), v.clone()))
             .collect();
         let mut item = fields_without_initial(&data)?;
-        text_fields(&mut data)?;
+        bounded_fields(domain, &mut data)?;
         data.remove("name");
         data.remove("icon");
         item.initial = data.remove("initial");
@@ -170,7 +212,7 @@ fn handle(
         super::device_registry::unwritable(conn, id, ha_registry::ENTITY_KEY);
         return Ok(());
     }
-    match inputs.edit(&conn.shared.hass, registry, key, item) {
+    match inputs.edit(&conn.shared.hass, registry, key, item, order) {
         Ok(result) => {
             conn.out.result(id, result);
         }

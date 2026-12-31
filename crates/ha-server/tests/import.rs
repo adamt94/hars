@@ -4496,30 +4496,25 @@ fn input_helper_storage_is_imported_verbatim() {
     let src = temp("boolean-src");
     let dest = temp("boolean-dest");
     ha_config(&src);
-    let vector: Value = serde_json::from_str(include_str!(
-        "../../ha-api/src/ws/vectors/input_boolean.json"
-    ))
-    .unwrap();
-    let bytes = serde_json::to_vec_pretty(&vector["store"]).unwrap();
-    let file = ".storage/input_boolean";
-    std::fs::write(src.join(file), &bytes).unwrap();
-    let buttons: Value = serde_json::from_str(include_str!(
-        "../../ha-api/src/ws/vectors/input_button.json"
-    ))
-    .unwrap();
-    let button_bytes = serde_json::to_vec_pretty(&buttons["store"]).unwrap();
-    let button_file = ".storage/input_button";
-    std::fs::write(src.join(button_file), &button_bytes).unwrap();
-    let texts: Value =
-        serde_json::from_str(include_str!("../../ha-api/src/ws/vectors/input_text.json")).unwrap();
-    let text_bytes = serde_json::to_vec_pretty(&texts["store"]).unwrap();
-    let text_file = ".storage/input_text";
-    std::fs::write(src.join(text_file), &text_bytes).unwrap();
+    let stores = [
+        include_str!("../../ha-api/src/ws/vectors/input_boolean.json"),
+        include_str!("../../ha-api/src/ws/vectors/input_button.json"),
+        include_str!("../../ha-api/src/ws/vectors/input_text.json"),
+        include_str!("../../ha-api/src/ws/vectors/input_number.json"),
+    ]
+    .map(|raw| {
+        let vector: Value = serde_json::from_str(raw).unwrap();
+        let store = &vector["store"];
+        let file = std::path::Path::new(".storage").join(store["key"].as_str().unwrap());
+        let bytes = serde_json::to_vec_pretty(store).unwrap();
+        std::fs::write(src.join(&file), &bytes).unwrap();
+        (file, bytes)
+    });
     let out = hars(&dest, &["import", src.to_str().unwrap()]);
     assert!(out.status.success(), "{out:?}");
-    assert_eq!(std::fs::read(dest.join(file)).unwrap(), bytes);
-    assert_eq!(std::fs::read(dest.join(button_file)).unwrap(), button_bytes);
-    assert_eq!(std::fs::read(dest.join(text_file)).unwrap(), text_bytes);
+    for (file, bytes) in stores {
+        assert_eq!(std::fs::read(dest.join(file)).unwrap(), bytes);
+    }
     std::fs::remove_dir_all(src).unwrap();
     std::fs::remove_dir_all(dest).unwrap();
 }
