@@ -4208,6 +4208,11 @@ async fn input_datetime_collection_and_restore_match_ha() {
     let v: Value = serde_json::from_str(include_str!("vectors/input_datetime.json")).unwrap();
     replay_input("input_datetime", v, |c| &c.input_datetime).await;
 }
+#[tokio::test]
+async fn counter_collection_and_restore_match_ha() {
+    let v: Value = serde_json::from_str(include_str!("vectors/counter.json")).unwrap();
+    replay_input("counter", v, |c| &c.counter).await;
+}
 async fn replay_input(
     domain: &'static str,
     v: Value,
@@ -4241,13 +4246,15 @@ async fn replay_input(
     let yaml = ha_core::yaml::parse(&v["config"].to_string()).unwrap();
     let inputs = select(&config.components);
     inputs.setup(&hass, &reg, Some(&yaml), &dir);
-    let reload = yaml.clone();
-    inputs.register_reload(
-        &hass,
-        &reg,
-        |_| Some(true),
-        move || ha_components::inputs::yaml(domain, Some(&reload)),
-    );
+    if domain != "counter" {
+        let reload = yaml.clone();
+        inputs.register_reload(
+            &hass,
+            &reg,
+            |_| Some(true),
+            move || ha_components::inputs::yaml(domain, Some(&reload)),
+        );
+    }
     config
         .components
         .input_boolean
@@ -4342,9 +4349,10 @@ async fn replay_input(
             }
             if let Some(error) = step.get("error") {
                 let reason = match (domain, outcome) {
+                    ("counter", Err(ha_core::ServiceError::Unknown(reason))) => reason,
                     ("input_select", Err(ha_core::ServiceError::Failed(reason))) => reason,
                     (
-                        "input_number" | "input_datetime",
+                        "input_number" | "input_datetime" | "counter",
                         Err(ha_core::ServiceError::Invalid(reason)),
                     ) => reason,
                     other => panic!("{other:?}"),
@@ -4372,7 +4380,12 @@ async fn replay_input(
             let rows = reg.snapshot();
             for (id, caps) in expected {
                 let row = rows.entities.iter().find(|e| e.entity_id == *id).unwrap();
-                assert_eq!(&row.capabilities.as_ref().unwrap().value(), caps);
+                assert_eq!(
+                    &row.capabilities
+                        .as_ref()
+                        .map_or_else(|| json!({}), |v| v.value()),
+                    caps
+                );
             }
         }
     }

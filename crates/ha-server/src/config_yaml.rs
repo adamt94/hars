@@ -56,6 +56,7 @@ fn is_read(key: &str, domain: &str) -> bool {
             | "input_button"
             | "input_text"
             | "input_number"
+            | "counter"
             | "input_datetime"
             | "input_select"
     ) || domain == "automation"
@@ -241,7 +242,6 @@ mod tests {
                 ("mqtt", Ignored::Unsupported),
                 ("sensor", Ignored::Unsupported),
                 ("logger", Ignored::Unsupported),
-                ("counter", Ignored::Unsupported),
             ]
         );
     }

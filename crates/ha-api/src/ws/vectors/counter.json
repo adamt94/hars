@@ -1,0 +1,1283 @@
+{
+  "config": {
+    "counter": {
+      "ping": {
+        "initial": 9,
+        "maximum": 5,
+        "minimum": -2,
+        "name": "Ping",
+        "step": 2
+      },
+      "plain": null
+    }
+  },
+  "descriptions": {
+    "decrement": {
+      "fields": {},
+      "target": {
+        "entity": [
+          {
+            "domain": [
+              "counter"
+            ]
+          }
+        ]
+      }
+    },
+    "increment": {
+      "fields": {},
+      "target": {
+        "entity": [
+          {
+            "domain": [
+              "counter"
+            ]
+          }
+        ]
+      }
+    },
+    "reset": {
+      "fields": {},
+      "target": {
+        "entity": [
+          {
+            "domain": [
+              "counter"
+            ]
+          }
+        ]
+      }
+    },
+    "set_value": {
+      "fields": {
+        "value": {
+          "required": true,
+          "selector": {
+            "number": {
+              "max": 9.223372036854776e+18,
+              "min": 0.0,
+              "mode": "box",
+              "step": 1.0
+            }
+          }
+        }
+      },
+      "target": {
+        "entity": [
+          {
+            "domain": [
+              "counter"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "initial": [
+    {
+      "id": 1,
+      "result": null,
+      "success": true,
+      "type": "result"
+    },
+    {
+      "event": [],
+      "id": 1,
+      "type": "event"
+    }
+  ],
+  "rejected": {
+    "msg": {
+      "id": 1,
+      "name": "Note",
+      "step": 1,
+      "type": "counter/create"
+    },
+    "reply": {
+      "error": {
+        "code": "unauthorized",
+        "message": "Unauthorized"
+      },
+      "id": 1,
+      "success": false,
+      "type": "result"
+    }
+  },
+  "restored": {
+    "counter.ping": [
+      "5",
+      {
+        "editable": false,
+        "friendly_name": "Ping",
+        "initial": 9,
+        "maximum": 5,
+        "minimum": -2,
+        "step": 2
+      }
+    ],
+    "counter.ping_2": [
+      "0",
+      {
+        "editable": true,
+        "friendly_name": "Ring",
+        "initial": 0,
+        "maximum": 1,
+        "minimum": 1,
+        "step": 1
+      }
+    ],
+    "counter.plain": [
+      "0",
+      {
+        "editable": false,
+        "initial": 0,
+        "step": 1
+      }
+    ],
+    "counter.restore": [
+      "3",
+      {
+        "editable": true,
+        "friendly_name": "Restore",
+        "initial": 0,
+        "minimum": 2,
+        "step": 3
+      }
+    ]
+  },
+  "steps": [
+    {
+      "capabilities": {
+        "counter.ping": {},
+        "counter.ping_2": {},
+        "counter.plain": {}
+      },
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "counter_id": "ping_2",
+            "item": {
+              "icon": "mdi:bell",
+              "id": "ping_2",
+              "initial": 2,
+              "maximum": null,
+              "minimum": null,
+              "name": "Ping",
+              "restore": false,
+              "step": 1
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "icon": "mdi:bell",
+        "id": 1,
+        "initial": "2",
+        "name": "Ping",
+        "restore": false,
+        "type": "counter/create"
+      },
+      "reply": {
+        "id": 1,
+        "result": {
+          "icon": "mdi:bell",
+          "id": "ping_2",
+          "initial": 2,
+          "maximum": null,
+          "minimum": null,
+          "name": "Ping",
+          "restore": false,
+          "step": 1
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "counter.ping": [
+          "9",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 9,
+            "maximum": 5,
+            "minimum": -2,
+            "step": 2
+          }
+        ],
+        "counter.ping_2": [
+          "2",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "icon": "mdi:bell",
+            "initial": 2,
+            "step": 1
+          }
+        ],
+        "counter.plain": [
+          "0",
+          {
+            "editable": false,
+            "initial": 0,
+            "step": 1
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "all"
+      },
+      "service": "increment",
+      "states": {
+        "counter.ping": [
+          "5",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 9,
+            "maximum": 5,
+            "minimum": -2,
+            "step": 2
+          }
+        ],
+        "counter.ping_2": [
+          "3",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "icon": "mdi:bell",
+            "initial": 2,
+            "step": 1
+          }
+        ],
+        "counter.plain": [
+          "1",
+          {
+            "editable": false,
+            "initial": 0,
+            "step": 1
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "counter.ping"
+      },
+      "service": "decrement",
+      "states": {
+        "counter.ping": [
+          "3",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 9,
+            "maximum": 5,
+            "minimum": -2,
+            "step": 2
+          }
+        ],
+        "counter.ping_2": [
+          "3",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "icon": "mdi:bell",
+            "initial": 2,
+            "step": 1
+          }
+        ],
+        "counter.plain": [
+          "1",
+          {
+            "editable": false,
+            "initial": 0,
+            "step": 1
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "counter.ping",
+        "value": 3
+      },
+      "error": "Value 3 for counter.ping is not a multiple of the step size 2",
+      "service": "set_value",
+      "states": {
+        "counter.ping": [
+          "3",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 9,
+            "maximum": 5,
+            "minimum": -2,
+            "step": 2
+          }
+        ],
+        "counter.ping_2": [
+          "3",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "icon": "mdi:bell",
+            "initial": 2,
+            "step": 1
+          }
+        ],
+        "counter.plain": [
+          "1",
+          {
+            "editable": false,
+            "initial": 0,
+            "step": 1
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "counter.ping",
+        "value": 6
+      },
+      "error": "Value 6 for counter.ping exceeding the maximum value of 5",
+      "service": "set_value",
+      "states": {
+        "counter.ping": [
+          "3",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 9,
+            "maximum": 5,
+            "minimum": -2,
+            "step": 2
+          }
+        ],
+        "counter.ping_2": [
+          "3",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "icon": "mdi:bell",
+            "initial": 2,
+            "step": 1
+          }
+        ],
+        "counter.plain": [
+          "1",
+          {
+            "editable": false,
+            "initial": 0,
+            "step": 1
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "counter.ping",
+        "value": "2"
+      },
+      "service": "set_value",
+      "states": {
+        "counter.ping": [
+          "2",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 9,
+            "maximum": 5,
+            "minimum": -2,
+            "step": 2
+          }
+        ],
+        "counter.ping_2": [
+          "3",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "icon": "mdi:bell",
+            "initial": 2,
+            "step": 1
+          }
+        ],
+        "counter.plain": [
+          "1",
+          {
+            "editable": false,
+            "initial": 0,
+            "step": 1
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "counter.ping"
+      },
+      "service": "reset",
+      "states": {
+        "counter.ping": [
+          "5",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 9,
+            "maximum": 5,
+            "minimum": -2,
+            "step": 2
+          }
+        ],
+        "counter.ping_2": [
+          "3",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "icon": "mdi:bell",
+            "initial": 2,
+            "step": 1
+          }
+        ],
+        "counter.plain": [
+          "1",
+          {
+            "editable": false,
+            "initial": 0,
+            "step": 1
+          }
+        ]
+      }
+    },
+    {
+      "capabilities": {
+        "counter.ping": {},
+        "counter.ping_2": {},
+        "counter.plain": {}
+      },
+      "event": {
+        "event": [
+          {
+            "change_type": "updated",
+            "counter_id": "ping_2",
+            "item": {
+              "id": "ping_2",
+              "initial": 0,
+              "maximum": 1,
+              "minimum": 1,
+              "name": "Ring",
+              "restore": false,
+              "step": 1
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "counter_id": "ping_2",
+        "id": 8,
+        "maximum": 1,
+        "minimum": 1,
+        "name": "Ring",
+        "restore": false,
+        "type": "counter/update"
+      },
+      "reply": {
+        "id": 8,
+        "result": {
+          "id": "ping_2",
+          "initial": 0,
+          "maximum": 1,
+          "minimum": 1,
+          "name": "Ring",
+          "restore": false,
+          "step": 1
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "counter.ping": [
+          "5",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 9,
+            "maximum": 5,
+            "minimum": -2,
+            "step": 2
+          }
+        ],
+        "counter.ping_2": [
+          "1",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0,
+            "maximum": 1,
+            "minimum": 1,
+            "step": 1
+          }
+        ],
+        "counter.plain": [
+          "1",
+          {
+            "editable": false,
+            "initial": 0,
+            "step": 1
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 9,
+        "type": "counter/list"
+      },
+      "reply": {
+        "id": 9,
+        "result": [
+          {
+            "id": "ping_2",
+            "initial": 0,
+            "maximum": 1,
+            "minimum": 1,
+            "name": "Ring",
+            "restore": false,
+            "step": 1
+          }
+        ],
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "counter.ping": [
+          "5",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 9,
+            "maximum": 5,
+            "minimum": -2,
+            "step": 2
+          }
+        ],
+        "counter.ping_2": [
+          "1",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0,
+            "maximum": 1,
+            "minimum": 1,
+            "step": 1
+          }
+        ],
+        "counter.plain": [
+          "1",
+          {
+            "editable": false,
+            "initial": 0,
+            "step": 1
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 10,
+        "name": "Invalid",
+        "step": -1,
+        "type": "counter/create"
+      },
+      "reply": {
+        "error": {
+          "code": "invalid_format",
+          "message": "value must be at least 0 for dictionary value @ data['step']. Got -1"
+        },
+        "id": 10,
+        "success": false,
+        "type": "result"
+      },
+      "states": {
+        "counter.ping": [
+          "5",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 9,
+            "maximum": 5,
+            "minimum": -2,
+            "step": 2
+          }
+        ],
+        "counter.ping_2": [
+          "1",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0,
+            "maximum": 1,
+            "minimum": 1,
+            "step": 1
+          }
+        ],
+        "counter.plain": [
+          "1",
+          {
+            "editable": false,
+            "initial": 0,
+            "step": 1
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "counter_id": "delete",
+            "item": {
+              "id": "delete",
+              "initial": 0,
+              "maximum": null,
+              "minimum": null,
+              "name": "Delete",
+              "restore": true,
+              "step": 0
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 11,
+        "name": "Delete",
+        "step": 0,
+        "type": "counter/create"
+      },
+      "reply": {
+        "id": 11,
+        "result": {
+          "id": "delete",
+          "initial": 0,
+          "maximum": null,
+          "minimum": null,
+          "name": "Delete",
+          "restore": true,
+          "step": 0
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "counter.delete": [
+          "0",
+          {
+            "editable": true,
+            "friendly_name": "Delete",
+            "initial": 0,
+            "step": 0
+          }
+        ],
+        "counter.ping": [
+          "5",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 9,
+            "maximum": 5,
+            "minimum": -2,
+            "step": 2
+          }
+        ],
+        "counter.ping_2": [
+          "1",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0,
+            "maximum": 1,
+            "minimum": 1,
+            "step": 1
+          }
+        ],
+        "counter.plain": [
+          "1",
+          {
+            "editable": false,
+            "initial": 0,
+            "step": 1
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "domain": "counter",
+        "id": 12,
+        "service": "set_value",
+        "service_data": {
+          "entity_id": "counter.delete",
+          "value": 0
+        },
+        "type": "call_service"
+      },
+      "reply": {
+        "error": {
+          "code": "unknown_error",
+          "message": "division by zero"
+        },
+        "id": 12,
+        "success": false,
+        "type": "result"
+      },
+      "states": {
+        "counter.delete": [
+          "0",
+          {
+            "editable": true,
+            "friendly_name": "Delete",
+            "initial": 0,
+            "step": 0
+          }
+        ],
+        "counter.ping": [
+          "5",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 9,
+            "maximum": 5,
+            "minimum": -2,
+            "step": 2
+          }
+        ],
+        "counter.ping_2": [
+          "1",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0,
+            "maximum": 1,
+            "minimum": 1,
+            "step": 1
+          }
+        ],
+        "counter.plain": [
+          "1",
+          {
+            "editable": false,
+            "initial": 0,
+            "step": 1
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "removed",
+            "counter_id": "delete",
+            "item": {
+              "id": "delete",
+              "initial": 0,
+              "maximum": null,
+              "minimum": null,
+              "name": "Delete",
+              "restore": true,
+              "step": 0
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "counter_id": "delete",
+        "id": 13,
+        "type": "counter/delete"
+      },
+      "reply": {
+        "id": 13,
+        "result": null,
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "counter.ping": [
+          "5",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 9,
+            "maximum": 5,
+            "minimum": -2,
+            "step": 2
+          }
+        ],
+        "counter.ping_2": [
+          "1",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0,
+            "maximum": 1,
+            "minimum": 1,
+            "step": 1
+          }
+        ],
+        "counter.plain": [
+          "1",
+          {
+            "editable": false,
+            "initial": 0,
+            "step": 1
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "counter_id": "restore",
+            "item": {
+              "id": "restore",
+              "initial": 0,
+              "maximum": null,
+              "minimum": 2,
+              "name": "Restore",
+              "restore": true,
+              "step": 3
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 14,
+        "minimum": 2,
+        "name": "Restore",
+        "step": 3,
+        "type": "counter/create"
+      },
+      "reply": {
+        "id": 14,
+        "result": {
+          "id": "restore",
+          "initial": 0,
+          "maximum": null,
+          "minimum": 2,
+          "name": "Restore",
+          "restore": true,
+          "step": 3
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "counter.ping": [
+          "5",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 9,
+            "maximum": 5,
+            "minimum": -2,
+            "step": 2
+          }
+        ],
+        "counter.ping_2": [
+          "1",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0,
+            "maximum": 1,
+            "minimum": 1,
+            "step": 1
+          }
+        ],
+        "counter.plain": [
+          "1",
+          {
+            "editable": false,
+            "initial": 0,
+            "step": 1
+          }
+        ],
+        "counter.restore": [
+          "0",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "initial": 0,
+            "minimum": 2,
+            "step": 3
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "counter.ping_2",
+        "value": 0
+      },
+      "error": "Value 0 for counter.ping_2 exceeding the minimum value of 1",
+      "service": "set_value",
+      "states": {
+        "counter.ping": [
+          "5",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 9,
+            "maximum": 5,
+            "minimum": -2,
+            "step": 2
+          }
+        ],
+        "counter.ping_2": [
+          "1",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0,
+            "maximum": 1,
+            "minimum": 1,
+            "step": 1
+          }
+        ],
+        "counter.plain": [
+          "1",
+          {
+            "editable": false,
+            "initial": 0,
+            "step": 1
+          }
+        ],
+        "counter.restore": [
+          "0",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "initial": 0,
+            "minimum": 2,
+            "step": 3
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "counter.restore"
+      },
+      "service": "increment",
+      "states": {
+        "counter.ping": [
+          "5",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 9,
+            "maximum": 5,
+            "minimum": -2,
+            "step": 2
+          }
+        ],
+        "counter.ping_2": [
+          "1",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0,
+            "maximum": 1,
+            "minimum": 1,
+            "step": 1
+          }
+        ],
+        "counter.plain": [
+          "1",
+          {
+            "editable": false,
+            "initial": 0,
+            "step": 1
+          }
+        ],
+        "counter.restore": [
+          "3",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "initial": 0,
+            "minimum": 2,
+            "step": 3
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "counter.plain"
+      },
+      "service": "decrement",
+      "states": {
+        "counter.ping": [
+          "5",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 9,
+            "maximum": 5,
+            "minimum": -2,
+            "step": 2
+          }
+        ],
+        "counter.ping_2": [
+          "1",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0,
+            "maximum": 1,
+            "minimum": 1,
+            "step": 1
+          }
+        ],
+        "counter.plain": [
+          "0",
+          {
+            "editable": false,
+            "initial": 0,
+            "step": 1
+          }
+        ],
+        "counter.restore": [
+          "3",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "initial": 0,
+            "minimum": 2,
+            "step": 3
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "counter.plain",
+        "value": -1
+      },
+      "error": "value must be at least 0 for dictionary value @ data['value']",
+      "service": "set_value",
+      "states": {
+        "counter.ping": [
+          "5",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 9,
+            "maximum": 5,
+            "minimum": -2,
+            "step": 2
+          }
+        ],
+        "counter.ping_2": [
+          "1",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0,
+            "maximum": 1,
+            "minimum": 1,
+            "step": 1
+          }
+        ],
+        "counter.plain": [
+          "0",
+          {
+            "editable": false,
+            "initial": 0,
+            "step": 1
+          }
+        ],
+        "counter.restore": [
+          "3",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "initial": 0,
+            "minimum": 2,
+            "step": 3
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "domain": "counter",
+        "id": 19,
+        "service": "set_value",
+        "service_data": {
+          "entity_id": "counter.ping",
+          "value": 3
+        },
+        "type": "call_service"
+      },
+      "reply": {
+        "error": {
+          "code": "unknown_error",
+          "message": "Value 3 for counter.ping is not a multiple of the step size 2"
+        },
+        "id": 19,
+        "success": false,
+        "type": "result"
+      },
+      "states": {
+        "counter.ping": [
+          "5",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 9,
+            "maximum": 5,
+            "minimum": -2,
+            "step": 2
+          }
+        ],
+        "counter.ping_2": [
+          "1",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0,
+            "maximum": 1,
+            "minimum": 1,
+            "step": 1
+          }
+        ],
+        "counter.plain": [
+          "0",
+          {
+            "editable": false,
+            "initial": 0,
+            "step": 1
+          }
+        ],
+        "counter.restore": [
+          "3",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "initial": 0,
+            "minimum": 2,
+            "step": 3
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "domain": "counter",
+        "id": 20,
+        "service": "set_value",
+        "service_data": {
+          "entity_id": "counter.ping",
+          "value": -1
+        },
+        "type": "call_service"
+      },
+      "reply": {
+        "error": {
+          "code": "invalid_format",
+          "message": "value must be at least 0 for dictionary value @ data['value']"
+        },
+        "id": 20,
+        "success": false,
+        "type": "result"
+      },
+      "states": {
+        "counter.ping": [
+          "5",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "initial": 9,
+            "maximum": 5,
+            "minimum": -2,
+            "step": 2
+          }
+        ],
+        "counter.ping_2": [
+          "1",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "initial": 0,
+            "maximum": 1,
+            "minimum": 1,
+            "step": 1
+          }
+        ],
+        "counter.plain": [
+          "0",
+          {
+            "editable": false,
+            "initial": 0,
+            "step": 1
+          }
+        ],
+        "counter.restore": [
+          "3",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "initial": 0,
+            "minimum": 2,
+            "step": 3
+          }
+        ]
+      }
+    }
+  ],
+  "store": {
+    "data": {
+      "items": [
+        {
+          "id": "ping_2",
+          "initial": 0,
+          "maximum": 1,
+          "minimum": 1,
+          "name": "Ring",
+          "restore": false,
+          "step": 1
+        },
+        {
+          "id": "restore",
+          "initial": 0,
+          "maximum": null,
+          "minimum": 2,
+          "name": "Restore",
+          "restore": true,
+          "step": 3
+        }
+      ]
+    },
+    "key": "counter",
+    "minor_version": 1,
+    "version": 1
+  }
+}

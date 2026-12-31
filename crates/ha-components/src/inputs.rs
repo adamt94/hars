@@ -14,6 +14,8 @@ use std::sync::{Arc, OnceLock};
 use tokio::sync::broadcast;
 
 pub const BOOLEAN: &str = "input_boolean";
+mod counter;
+pub const COUNTER: &str = "counter";
 mod datetime;
 pub const DATETIME: &str = "input_datetime";
 mod number;
@@ -28,6 +30,7 @@ pub fn id_key(domain: &str) -> &'static str {
         BUTTON => "input_button_id",
         TEXT => "input_text_id",
         NUMBER => "input_number_id",
+        COUNTER => "counter_id",
         DATETIME => "input_datetime_id",
         SELECT => "input_select_id",
         _ => "input_boolean_id",
@@ -123,6 +126,8 @@ pub fn helper_fields(
 ) -> Result<(), String> {
     if domain == NUMBER {
         return number::fields(fields);
+    } else if domain == COUNTER {
+        return counter::fields(fields);
     } else if domain == DATETIME {
         return datetime::fields(fields);
     } else if domain == SELECT {
@@ -161,6 +166,8 @@ fn bounds(
 ) -> Result<(), String> {
     if domain == NUMBER {
         return number::bounds(fields, initial);
+    } else if domain == COUNTER {
+        return Ok(());
     } else if domain == DATETIME {
         return datetime::validate(fields, initial);
     } else if domain == SELECT {
@@ -272,7 +279,7 @@ pub fn yaml(domain: &str, config: Option<&Yaml>) -> Result<Vec<Item>, String> {
         if domain == BUTTON && fields.contains_key("initial") {
             return Err("input_button does not accept initial".into());
         }
-        let initial = if matches!(domain, TEXT | NUMBER | SELECT | DATETIME) {
+        let initial = if matches!(domain, TEXT | NUMBER | SELECT | DATETIME | COUNTER) {
             helper_fields(domain, &mut fields)?;
             bounds(domain, &fields, fields.get("initial"))?;
             if domain == SELECT {
@@ -298,7 +305,8 @@ pub fn yaml(domain: &str, config: Option<&Yaml>) -> Result<Vec<Item>, String> {
             .remove("icon")
             .map(|v| ha_core::py::str_json(&v).into_owned());
         if icon.as_ref().is_some_and(|s| !s.contains(':'))
-            || (!matches!(domain, TEXT | NUMBER | SELECT | DATETIME) && !fields.is_empty())
+            || (!matches!(domain, TEXT | NUMBER | SELECT | DATETIME | COUNTER)
+                && !fields.is_empty())
         {
             return Err(format!("invalid {domain} configuration for {id}"));
         }
@@ -378,7 +386,17 @@ impl Collection {
         use std::borrow::Cow;
         let previous = self.live.remove(&entity);
         let mut local = datetime::LocalTime::First;
-        let value = if self.domain == DATETIME {
+        let value = if self.domain == COUNTER {
+            Cow::Owned(counter::state(
+                item,
+                previous.as_ref().map(|old| old.value.as_ref()),
+                || {
+                    restore
+                        .last_state(entity.as_str())
+                        .and_then(|s| s["state"].as_str()?.parse().ok())
+                },
+            ))
+        } else if self.domain == DATETIME {
             if let Some(old) = previous {
                 local = old.local;
                 old.value
@@ -466,6 +484,14 @@ impl Collection {
         if self.domain == DATETIME {
             attrs.extend(item.extra.clone());
             datetime::attributes(hass, &value, &mut attrs, local);
+        }
+        if self.domain == COUNTER {
+            attrs.insert("initial".into(), json!(item.initial));
+            for key in ["minimum", "maximum", "step"] {
+                if !item.extra[key].is_null() {
+                    attrs.insert(key.into(), item.extra[key].clone());
+                }
+            }
         }
         if matches!(self.domain, TEXT | NUMBER) {
             let specific = if self.domain == TEXT {
@@ -641,6 +667,17 @@ impl Inputs {
                     })?;
                 continue;
             }
+            if domain == COUNTER {
+                if let Some(initial) = item.initial.take() {
+                    item.extra.insert("initial".into(), initial);
+                }
+                counter::fields(&mut item.extra).map_err(|reason| StoreError::Json {
+                    path: dir.join(".storage").join(domain),
+                    source: serde::de::Error::custom(reason),
+                })?;
+                item.initial = item.extra.remove("initial");
+                continue;
+            }
             if domain == NUMBER {
                 // HA drops a legacy frontend-written initial on every load.
                 item.initial = None;
@@ -738,7 +775,9 @@ impl Inputs {
         if migrate && let Some(save) = self.save.get() {
             save.schedule(std::time::Duration::ZERO);
         }
-        let actions: &[&str] = if domain == DATETIME {
+        let actions: &[&str] = if domain == COUNTER {
+            &["increment", "decrement", "reset", "set_value"]
+        } else if domain == DATETIME {
             &["set_datetime"]
         } else if domain == SELECT {
             select::ACTIONS
@@ -756,7 +795,9 @@ impl Inputs {
             hass.services().register_described(
                 domain,
                 name,
-                if domain == DATETIME {
+                if domain == COUNTER && name == "set_value" {
+                    Schema::entity_service().required("value", counter::NONNEGATIVE)
+                } else if domain == DATETIME {
                     datetime::schema()
                 } else if domain == SELECT {
                     select::schema(name)
@@ -774,9 +815,9 @@ impl Inputs {
                         datetime::description()
                     } else if domain == SELECT {
                         select::description(name)
-                    } else if domain == NUMBER && name == "set_value" {
+                    } else if matches!(domain, NUMBER | COUNTER) && name == "set_value" {
                         json!({"value":{"required":true,"selector":{"number":{
-                            "min":0.0,"max":i64::MAX as f64,"mode":"box","step":0.001
+                            "min":0.0,"max":i64::MAX as f64,"mode":"box","step":if domain == COUNTER { 1.0 } else { 0.001 }
                         }}}})
                     } else if domain == TEXT {
                         json!({"value": {
@@ -811,6 +852,7 @@ impl Inputs {
         let target = call.entity_ids()?;
         let apply = |entity: &EntityId, toggle: &mut Helper| {
             toggle.value = match name {
+                _ if domain == COUNTER => counter::apply(entity, toggle, name, call)?.into(),
                 _ if domain == DATETIME => datetime::apply(hass, toggle, call)?.into(),
                 _ if domain == SELECT => select::apply(toggle, name, call)?.into(),
                 _ if domain == NUMBER => number::apply(entity, toggle, name, call)?.into(),
@@ -992,7 +1034,7 @@ impl Inputs {
                 return Err(EditError::DuplicateOptions);
             }
         }
-        if matches!(data.domain, TEXT | NUMBER | SELECT | DATETIME)
+        if matches!(data.domain, TEXT | NUMBER | SELECT | DATETIME | COUNTER)
             && let Some(item) = &item
             && let Err(reason) = bounds(data.domain, &item.extra, item.initial.as_ref())
         {
