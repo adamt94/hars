@@ -1,7 +1,8 @@
 //! DictStorageCollectionWebsocket for input helpers.
 use super::{Conn, Invalid, Subscription, TaskSub, commands::required_str, only_keys};
 use ha_components::inputs::{
-    BOOLEAN, BUTTON, EditError, Item, NUMBER, SELECT, TEXT, boolean, helper_fields, id_key,
+    BOOLEAN, BUTTON, DATETIME, EditError, Item, NUMBER, SELECT, TEXT, boolean, helper_fields,
+    id_key,
 };
 use serde_json::{Map, Value, json};
 use std::sync::Arc;
@@ -38,6 +39,7 @@ pub(super) fn is_update(msg: &Value) -> bool {
                 | "input_button/update"
                 | "input_number/update"
                 | "input_select/update"
+                | "input_datetime/update"
                 | "input_text/update"
         )
     )
@@ -103,7 +105,7 @@ pub(super) fn dispatch(
     order: &[String],
 ) -> Option<Result<(), Invalid>> {
     let (domain, action) = ty.split_once('/')?;
-    if !matches!(domain, BOOLEAN | BUTTON | TEXT | NUMBER | SELECT) {
+    if !matches!(domain, BOOLEAN | BUTTON | TEXT | NUMBER | SELECT | DATETIME) {
         return None;
     }
     if !matches!(
@@ -124,7 +126,9 @@ fn handle(
     order: &[String],
 ) -> Result<(), Invalid> {
     let components = &conn.shared.config.components;
-    let inputs = if domain == SELECT {
+    let inputs = if domain == DATETIME {
+        &components.input_datetime
+    } else if domain == SELECT {
         &components.input_select
     } else if domain == NUMBER {
         &components.input_number
@@ -208,6 +212,13 @@ fn handle(
             }
             only_keys(msg, &keys)
         }
+        "create" if domain == DATETIME => {
+            only_keys(msg, &["name", "initial", "icon", "has_date", "has_time"])
+        }
+        "update" if domain == DATETIME => only_keys(
+            msg,
+            &[id_field, "name", "initial", "icon", "has_date", "has_time"],
+        ),
         "create" if domain == SELECT => only_keys(msg, &["name", "initial", "icon", "options"]),
         "update" if domain == SELECT => {
             only_keys(msg, &[id_field, "name", "initial", "icon", "options"])
@@ -221,7 +232,7 @@ fn handle(
     let key = (action != "create")
         .then(|| required_str(msg, id_field))
         .transpose()?;
-    let item = if matches!(domain, TEXT | NUMBER | SELECT) && action != "delete" {
+    let item = if matches!(domain, TEXT | NUMBER | SELECT | DATETIME) && action != "delete" {
         let mut data: Map<_, _> = msg
             .iter()
             .filter(|(k, _)| !matches!(k.as_str(), "type" | "id") && *k != id_field)

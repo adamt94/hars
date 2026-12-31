@@ -14,6 +14,8 @@ use std::sync::{Arc, OnceLock};
 use tokio::sync::broadcast;
 
 pub const BOOLEAN: &str = "input_boolean";
+mod datetime;
+pub const DATETIME: &str = "input_datetime";
 mod number;
 mod select;
 pub const SELECT: &str = "input_select";
@@ -26,6 +28,7 @@ pub fn id_key(domain: &str) -> &'static str {
         BUTTON => "input_button_id",
         TEXT => "input_text_id",
         NUMBER => "input_number_id",
+        DATETIME => "input_datetime_id",
         SELECT => "input_select_id",
         _ => "input_boolean_id",
     }
@@ -120,6 +123,8 @@ pub fn helper_fields(
 ) -> Result<(), String> {
     if domain == NUMBER {
         return number::fields(fields);
+    } else if domain == DATETIME {
+        return datetime::fields(fields);
     } else if domain == SELECT {
         return select::fields(fields);
     }
@@ -156,6 +161,8 @@ fn bounds(
 ) -> Result<(), String> {
     if domain == NUMBER {
         return number::bounds(fields, initial);
+    } else if domain == DATETIME {
+        return datetime::validate(fields, initial);
     } else if domain == SELECT {
         return select::validate(fields, initial);
     }
@@ -265,7 +272,7 @@ pub fn yaml(domain: &str, config: Option<&Yaml>) -> Result<Vec<Item>, String> {
         if domain == BUTTON && fields.contains_key("initial") {
             return Err("input_button does not accept initial".into());
         }
-        let initial = if matches!(domain, TEXT | NUMBER | SELECT) {
+        let initial = if matches!(domain, TEXT | NUMBER | SELECT | DATETIME) {
             helper_fields(domain, &mut fields)?;
             bounds(domain, &fields, fields.get("initial"))?;
             if domain == SELECT {
@@ -291,7 +298,7 @@ pub fn yaml(domain: &str, config: Option<&Yaml>) -> Result<Vec<Item>, String> {
             .remove("icon")
             .map(|v| ha_core::py::str_json(&v).into_owned());
         if icon.as_ref().is_some_and(|s| !s.contains(':'))
-            || (!matches!(domain, TEXT | NUMBER | SELECT) && !fields.is_empty())
+            || (!matches!(domain, TEXT | NUMBER | SELECT | DATETIME) && !fields.is_empty())
         {
             return Err(format!("invalid {domain} configuration for {id}"));
         }
@@ -310,6 +317,7 @@ pub fn yaml(domain: &str, config: Option<&Yaml>) -> Result<Vec<Item>, String> {
 /// its own value and metadata for the next service call.
 #[derive(Debug)]
 struct Helper {
+    local: datetime::LocalTime,
     value: std::borrow::Cow<'static, str>,
     attrs: Attributes,
 }
@@ -317,6 +325,9 @@ struct Helper {
 impl Helper {
     fn publish(&self, hass: &Hass, entity: &EntityId, context: Option<ha_core::Context>) {
         let mut state = self.value.as_ref();
+        if entity.domain() == DATETIME {
+            state = datetime::display(state, &self.attrs);
+        }
         if entity.domain() == SELECT {
             // Config edits can leave the selection outside the new list.
             if !self.attrs["options"]
@@ -345,8 +356,11 @@ impl Collection {
             &item.id,
             None,
             EntityPatch {
-                capabilities: (self.domain == SELECT)
-                    .then(|| Some(json!({"options":item.extra["options"]}))),
+                capabilities: if self.domain == DATETIME {
+                    Some(Some(json!(item.extra)))
+                } else {
+                    (self.domain == SELECT).then(|| Some(json!({"options":item.extra["options"]})))
+                },
                 original_name: Some(item.name.clone()),
                 original_icon: Some(item.icon.clone()),
                 suggested_object_id: Some((!editable).then(|| item.id.clone())),
@@ -363,7 +377,24 @@ impl Collection {
         let restore = hass.restore();
         use std::borrow::Cow;
         let previous = self.live.remove(&entity);
-        let value = if self.domain == NUMBER {
+        let mut local = datetime::LocalTime::First;
+        let value = if self.domain == DATETIME {
+            if let Some(old) = previous {
+                local = old.local;
+                old.value
+            } else {
+                let (value, kind) = datetime::start(
+                    hass,
+                    item,
+                    restore
+                        .last_state(entity.as_str())
+                        .as_ref()
+                        .and_then(|s| s["state"].as_str()),
+                );
+                local = kind;
+                Cow::Owned(value)
+            }
+        } else if self.domain == NUMBER {
             Cow::Owned(number::state(
                 item,
                 previous.as_ref().map(|h| h.value.as_ref()),
@@ -432,6 +463,10 @@ impl Collection {
         if self.domain == SELECT {
             attrs.insert("options".into(), item.extra["options"].clone());
         }
+        if self.domain == DATETIME {
+            attrs.extend(item.extra.clone());
+            datetime::attributes(hass, &value, &mut attrs, local);
+        }
         if matches!(self.domain, TEXT | NUMBER) {
             let specific = if self.domain == TEXT {
                 "pattern"
@@ -455,7 +490,11 @@ impl Collection {
         if let Some(icon) = row.icon.as_ref().or(item.icon.as_ref()) {
             attrs.insert("icon".into(), json!(icon));
         }
-        let helper = Helper { value, attrs };
+        let helper = Helper {
+            value,
+            attrs,
+            local,
+        };
         helper.publish(hass, &entity, None);
         self.live.insert(entity, helper);
     }
@@ -593,6 +632,15 @@ impl Inputs {
                 })?;
                 continue;
             }
+            if domain == DATETIME {
+                datetime::fields(&mut item.extra)
+                    .and_then(|()| datetime::validate(&item.extra, item.initial.as_ref()))
+                    .map_err(|reason| StoreError::Json {
+                        path: dir.join(".storage").join(domain),
+                        source: serde::de::Error::custom(reason),
+                    })?;
+                continue;
+            }
             if domain == NUMBER {
                 // HA drops a legacy frontend-written initial on every load.
                 item.initial = None;
@@ -690,7 +738,9 @@ impl Inputs {
         if migrate && let Some(save) = self.save.get() {
             save.schedule(std::time::Duration::ZERO);
         }
-        let actions: &[&str] = if domain == SELECT {
+        let actions: &[&str] = if domain == DATETIME {
+            &["set_datetime"]
+        } else if domain == SELECT {
             select::ACTIONS
         } else if domain == NUMBER {
             &["set_value", "increment", "decrement"]
@@ -706,7 +756,9 @@ impl Inputs {
             hass.services().register_described(
                 domain,
                 name,
-                if domain == SELECT {
+                if domain == DATETIME {
+                    datetime::schema()
+                } else if domain == SELECT {
                     select::schema(name)
                 } else if domain == NUMBER && name == "set_value" {
                     Schema::entity_service()
@@ -718,7 +770,9 @@ impl Inputs {
                 },
                 SupportsResponse::None,
                 move || {
-                    let fields = if domain == SELECT {
+                    let fields = if domain == DATETIME {
+                        datetime::description()
+                    } else if domain == SELECT {
                         select::description(name)
                     } else if domain == NUMBER && name == "set_value" {
                         json!({"value":{"required":true,"selector":{"number":{
@@ -757,6 +811,7 @@ impl Inputs {
         let target = call.entity_ids()?;
         let apply = |entity: &EntityId, toggle: &mut Helper| {
             toggle.value = match name {
+                _ if domain == DATETIME => datetime::apply(hass, toggle, call)?.into(),
                 _ if domain == SELECT => select::apply(toggle, name, call)?.into(),
                 _ if domain == NUMBER => number::apply(entity, toggle, name, call)?.into(),
                 "set_value" => {
@@ -937,7 +992,7 @@ impl Inputs {
                 return Err(EditError::DuplicateOptions);
             }
         }
-        if matches!(data.domain, TEXT | NUMBER | SELECT)
+        if matches!(data.domain, TEXT | NUMBER | SELECT | DATETIME)
             && let Some(item) = &item
             && let Err(reason) = bounds(data.domain, &item.extra, item.initial.as_ref())
         {

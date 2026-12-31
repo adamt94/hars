@@ -172,7 +172,7 @@ impl Naive {
         })
     }
 
-    fn jiff(&self) -> jiff::civil::DateTime {
+    pub(super) fn jiff(&self) -> jiff::civil::DateTime {
         jiff::civil::DateTime::constant(
             self.y as i16,
             self.mo as i8,

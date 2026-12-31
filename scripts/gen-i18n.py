@@ -25,7 +25,7 @@ import zipfile
 DOMAINS = sorted(
     """api auth automation binary_sensor bluetooth bthome button cast climate config cover
     device_tracker esphome event fan frontend govee_light_local group history homeassistant homekit homekit_controller http hue
-    humidifier image input_boolean input_button input_number input_select input_text lifx light lock logbook lovelace matter media_player met mobile_app mqtt
+    humidifier image input_boolean input_button input_number input_datetime input_select input_text lifx light lock logbook lovelace matter media_player met mobile_app mqtt
     notify number onboarding person persistent_notification recorder remote
     repairs scene script select sensor siren shelly sun switch switchbot_cloud system_log
     tplink tuya vacuum weather websocket_api wiz wled zone zwave_js""".split()

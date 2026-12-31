@@ -4189,6 +4189,25 @@ async fn input_select_collection_and_restore_match_ha() {
     replay_input("input_select", v, |c| &c.input_select).await;
 }
 
+#[tokio::test]
+async fn input_datetime_collection_and_restore_match_ha() {
+    // Python's naive timestamp() uses the process zone. Match the generator
+    // without changing the environment of concurrent tests.
+    if std::env::var("TZ").as_deref() != Ok("America/Sao_Paulo") {
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .env("TZ", "America/Sao_Paulo")
+            .args([
+                "--exact",
+                "ws::tests::input_datetime_collection_and_restore_match_ha",
+            ])
+            .status()
+            .unwrap();
+        assert!(status.success());
+        return;
+    }
+    let v: Value = serde_json::from_str(include_str!("vectors/input_datetime.json")).unwrap();
+    replay_input("input_datetime", v, |c| &c.input_datetime).await;
+}
 async fn replay_input(
     domain: &'static str,
     v: Value,
@@ -4196,8 +4215,23 @@ async fn replay_input(
 ) {
     let dir = std::env::temp_dir().join(format!("hars-{domain}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    let sim = ha_core::SimulatedClock::new("2026-06-01T12:00:00Z".parse().unwrap());
+    let sim = ha_core::SimulatedClock::new(
+        v["now"]
+            .as_str()
+            .unwrap_or("2026-06-01T12:00:00Z")
+            .parse()
+            .unwrap(),
+    );
     let hass = Hass::with_clock(sim.clock());
+    let configure = |h: &Hass| {
+        if let Some(zone) = v["zone"].as_str() {
+            h.set_config(ha_core::config::CoreConfig {
+                time_zone: zone.into(),
+                ..Default::default()
+            });
+        }
+    };
+    configure(&hass);
     hass.set_restore(ha_core::restore::RestoreState::load(&dir));
     let reg = ha_registry::Registry::new(&hass, &dir, Default::default());
     let config = crate::ApiConfig {
@@ -4309,7 +4343,10 @@ async fn replay_input(
             if let Some(error) = step.get("error") {
                 let reason = match (domain, outcome) {
                     ("input_select", Err(ha_core::ServiceError::Failed(reason))) => reason,
-                    ("input_number", Err(ha_core::ServiceError::Invalid(reason))) => reason,
+                    (
+                        "input_number" | "input_datetime",
+                        Err(ha_core::ServiceError::Invalid(reason)),
+                    ) => reason,
                     other => panic!("{other:?}"),
                 };
                 assert_eq!(reason, *error);
@@ -4347,6 +4384,7 @@ async fn replay_input(
             .unwrap();
     assert_eq!(stored, v["store"]);
     let fresh = Hass::with_clock(sim.clock());
+    configure(&fresh);
     fresh.set_restore(ha_core::restore::RestoreState::load(&dir));
     let reg =
         ha_registry::Registry::new(&fresh, &dir, ha_registry::Registries::load(&dir).unwrap());

@@ -48,6 +48,7 @@ using it.
 | [Sun](#sun) | `sun` | None, calculated | On by default |
 | [Companion app](#companion-app) | `mobile_app` | The app calls hars | Log in from the app |
 | [Number helpers](#number-helpers) | `input_number` | None | Always on |
+| [Date and time helpers](#date-and-time-helpers) | `input_datetime` | None | Always on |
 | [Dropdown helpers](#dropdown-helpers) | `input_select` | None | Always on |
 | [Text helpers](#text-helpers) | `input_text` | None | Always on |
 | [Button helpers](#button-helpers) | `input_button` | None | Always on |
@@ -1174,6 +1175,23 @@ On startup, YAML `initial` takes precedence. Otherwise the helper restores
 the last value if it falls within the limits and uses the minimum if it
 doesn't. Import preserves `.storage/input_number` byte for byte. As in HA,
 the helper ignores legacy `initial` fields when loading that file.
+
+### Date and time helpers
+
+Create a helper in the UI or under `input_datetime:` in YAML. Enable
+`has_date`, `has_time` or both. An `initial` value takes precedence over
+the restored state. Without either, the helper starts at local midnight.
+
+Use `input_datetime.set_datetime` with `date`, `time` or both to change
+individual parts. Alternatively, pass a complete `datetime` or a Unix
+`timestamp`. A timestamp converts to the configured time zone.
+A time trigger can use `at: input_datetime.alarm` or an `entity_id` and
+a signed `offset`. A time alone repeats daily. A date schedules one
+occurrence, at midnight if it has no time. Editing the helper reschedules
+the trigger.
+
+Administrators can reload YAML with `input_datetime.reload`. Import
+preserves `.storage/input_datetime`.
 
 ### Dropdown helpers
 

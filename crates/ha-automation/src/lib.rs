@@ -674,7 +674,22 @@ fn attach_trigger(
         }
         TriggerKind::Time { at } => {
             for at in at {
-                let (at, sink) = (*at, sink.clone());
+                let (at, sink) = (at.clone(), sink.clone());
+                // A pending helper needs only an entity listener. Replacements
+                // cancel the previous deadline, including on removal.
+                let mut changes = if let config::AtTime::Helper(id, _) = &at {
+                    let (tx, rx) = tokio::sync::watch::channel(());
+                    out.push(Attached::Listening(shared.listeners.listen(
+                        id.as_str(),
+                        since,
+                        Arc::new(move |_, _| {
+                            tx.send_replace(());
+                        }),
+                    )));
+                    Some(rx)
+                } else {
+                    None
+                };
                 let hass = shared.hass.clone();
                 let t = t.clone();
                 out.push(Attached::Task(tokio::spawn(async move {
@@ -683,23 +698,71 @@ fn attach_trigger(
                     let micro = rand::random_range(50_000..=500_000);
                     let mut from = hass.clock().now();
                     loop {
-                        let Some(next) = time::next_local(&hass, from, at, micro) else {
-                            return;
+                        let next = match &at {
+                            config::AtTime::Daily(at) => {
+                                time::next_local(&hass, from, *at, micro).map(|t| (t, false))
+                            }
+                            config::AtTime::Helper(id, offset) => {
+                                time::next_helper(&hass, id, *offset, from, micro)
+                            }
                         };
-                        time::sleep_until_wall(&hass, next).await;
+                        if let Some(rx) = changes.as_mut() {
+                            tokio::select! {
+                                biased;
+                                event = rx.changed() => {
+                                    if event.is_err() {
+                                        return;
+                                    }
+                                    from = hass.clock().now();
+                                    continue;
+                                }
+                                () = async {
+                                    if let Some((next,_)) = next {
+                                        time::sleep_until_wall(&hass, next).await;
+                                    } else {
+                                        std::future::pending::<()>().await;
+                                    }
+                                } => {}
+                            }
+                        } else if let Some((next, _)) = next {
+                            time::sleep_until_wall(&hass, next).await;
+                        } else {
+                            return;
+                        }
+                        let (scheduled, once) = next.expect("only a scheduled deadline can fire");
+                        let (description, entity) = match &at {
+                            config::AtTime::Helper(id, _) => {
+                                (format!("time set in {id}"), Some(id.as_str()))
+                            }
+                            config::AtTime::Daily(_) => ("time".into(), None),
+                        };
                         let var = templated.then(|| {
                             let tz = hass.config().time_zone.clone();
                             trigger_var(
                                 &t,
                                 "time",
                                 vec![
-                                    ("now", Var::datetime(hass.clock().now(), &tz)),
-                                    ("description", Var::str("time")),
-                                    ("entity_id", Var::none()),
+                                    (
+                                        "now",
+                                        Var::datetime(
+                                            if once { scheduled } else { hass.clock().now() },
+                                            &tz,
+                                        ),
+                                    ),
+                                    ("description", Var::str(&description)),
+                                    ("entity_id", entity.map_or_else(Var::none, Var::str)),
                                 ],
                             )
                         });
-                        sink(make_time(&t, var), None);
+                        sink(make_time(&t, var, description), None);
+                        // Never arm a dated point twice, even inside a fold.
+                        if once && let Some(rx) = changes.as_mut() {
+                            if rx.changed().await.is_err() {
+                                return;
+                            }
+                            from = hass.clock().now();
+                            continue;
+                        }
                         from = hass.clock().now() + jiff::SignedDuration::from_secs(1);
                     }
                 })));
@@ -727,13 +790,13 @@ fn attach_trigger(
 }
 
 /// A time trigger's firing.
-fn make_time(t: &Trigger, var: Option<Var>) -> TriggerVars {
+fn make_time(t: &Trigger, var: Option<Var>, description: String) -> TriggerVars {
     TriggerVars {
         id: t.id.clone(),
         idx: t.idx.to_string(),
         alias: t.alias.clone(),
         platform: Some("time"),
-        description: Some("time".into()),
+        description: Some(description),
         var,
         extra: None,
     }

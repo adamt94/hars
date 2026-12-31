@@ -32,7 +32,7 @@ Eleven crates in `crates/`. `ha-server` builds the only binary, `hars`.
 | `ha-mqtt` | Optional packet codec, topic filters and trigger subscriptions shared by the client and automation engine | `components/mqtt` |
 | `ha-http` | The one outbound HTTP(S) client: HTTP/1.1, rustls with compiled-in roots, timeouts, redirects as aiohttp follows them (no `Authorization`, `Cookie` or `Proxy-Authorization` to another origin), server-sent events; raw TLS streams for MQTT, Tuya and Matter (`stream`) | `aiohttp` client session |
 | `ha-recorder` | History: an append-only segment log, its intake, retention, and the history and logbook queries | `components/recorder`, `history`, `logbook` |
-| `ha-components` | Built-in `zone`, `person`, `input_boolean`, `input_button`, `input_number`, `input_select` and `input_text`; the `persistent_notification` actions (the notifications are `Hass::notifications`); new entity ids for them (with `ha_core::slugify`, re-exported here) | `components/zone`, `components/person`, `components/input_boolean`, `components/input_button`, `components/input_number`, `components/input_select`, `components/input_text`, `components/persistent_notification` |
+| `ha-components` | Built-in `zone`, `person`, `input_boolean`, `input_button`, `input_datetime`, `input_number`, `input_select` and `input_text`; the `persistent_notification` actions (the notifications are `Hass::notifications`); new entity ids for them (with `ha_core::slugify`, re-exported here) | `components/zone`, `components/person`, `components/input_boolean`, `components/input_button`, `components/input_datetime`, `components/input_number`, `components/input_select`, `components/input_text`, `components/persistent_notification` |
 | `ha-integrations` | Config entries; the shared entity components (`light`, `switch`, `scene`, `button`, `climate`, `humidifier`, `vacuum`, `select`, `number`, `cover`, `lock`, `fan`, `media_player`, `remote`, `notify`, `weather`); every integration (`sun`, `met`, `hue`, `lifx`, `switchbot_cloud`, `mobile_app`, `matter`, `mqtt`, `shelly`, `tuya`, `esphome`, `cast`, `bthome`); `bluetooth` (what the ESPHome proxies hear, for those that need it); out-of-process plugins (`plugin`); config flows (`flow`: the engine, and `bthome`'s, `cast`'s, `esphome`'s, `shelly`'s, `switchbot_cloud`'s, `hue`'s, `lifx`'s and `tuya`'s); the config flows onboarding starts (`met`'s) | `config_entries.py`, `data_entry_flow.py`, `components/<domain>`, `components/onboarding/views.py` |
 | `ha-automation` | YAML automations: triggers, conditions, actions, modes | `components/automation`, `helpers/script.py` |
 | `ha-api` | Everything served over HTTP: REST, WebSocket, auth views, the companion app's webhook, the frontend, brands | `components/api`, `websocket_api`, `http`, `frontend`, `auth` views |
@@ -84,7 +84,7 @@ layer 0   ha-core   (no workspace dependencies)
    `automation:`.
 4. Starts the **recorder** first, so every state written from here on is
    history, then shadow mode's log if `HARS_SHADOW=1`.
-5. Loads the registries, the restore state, `zone`, `person`, `input_boolean`, `input_button`, `input_number`, `input_select` and `input_text`, and the
+5. Loads the registries, the restore state, `zone`, `person`, `input_boolean`, `input_button`, `input_datetime`, `input_number`, `input_select` and `input_text`, and the
    config entries (on a fresh install, saving `sun`'s, as HA's first start
    imports it).
 6. **Starts the integrations** (`ha_integrations::start`) and the companion

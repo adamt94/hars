@@ -4501,6 +4501,7 @@ fn input_helper_storage_is_imported_verbatim() {
         include_str!("../../ha-api/src/ws/vectors/input_button.json"),
         include_str!("../../ha-api/src/ws/vectors/input_text.json"),
         include_str!("../../ha-api/src/ws/vectors/input_number.json"),
+        include_str!("../../ha-api/src/ws/vectors/input_datetime.json"),
         include_str!("../../ha-api/src/ws/vectors/input_select.json"),
     ]
     .map(|raw| {

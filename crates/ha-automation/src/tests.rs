@@ -1036,3 +1036,70 @@ async fn an_empty_group_keeps_the_guard_until_dispatch() {
     super::template_tests::settle().await;
     assert_eq!(*calls.lock(), ["turn_on", "turn_off"]);
 }
+
+#[tokio::test(start_paused = true)]
+async fn input_datetime_time_trigger_reschedules_and_cancels() {
+    let (hass, autos, calls) = engine(
+        r#"
+- id: daily
+  triggers: [{trigger: time, at: [input_datetime.alarm, input_datetime.alarm]}]
+  actions: [{action: light.turn_on}]
+- id: once
+  triggers: [{trigger: time, at: {entity_id: input_datetime.once, offset: "-00:00:01"}}]
+  conditions: [{condition: template, value_template: "{{ trigger.now.second == 4 and trigger.entity_id == 'input_datetime.once' }}"}]
+  actions: [{action: light.turn_off}]
+"#,
+    )
+    .await;
+    let schedule = |id: &str, second: i32, dated: bool| {
+        let attrs = json!({"has_date":dated,"has_time":true,"year":2026,"month":11,"day":10,"hour":12,"minute":0,"second":second});
+        hass.set_state(
+            EntityId::parse(id).unwrap(),
+            format!("12:00:{second:02}"),
+            attrs.as_object().unwrap().clone(),
+        );
+    };
+    schedule("input_datetime.alarm", 2, false);
+    hass.start();
+    autos.started();
+    settle().await;
+    schedule("input_datetime.alarm", 6, false);
+    schedule("input_datetime.once", 5, true);
+    settle().await;
+    tokio::time::advance(Duration::from_secs(3)).await;
+    settle().await;
+    assert!(calls.lock().is_empty());
+    tokio::time::advance(Duration::from_secs(2)).await;
+    super::template_tests::settle().await;
+    assert_eq!(*calls.lock(), ["turn_off"]);
+    tokio::time::advance(Duration::from_secs(2)).await;
+    settle().await;
+    assert_eq!(*calls.lock(), ["turn_off", "turn_on"]);
+    set(&hass, "input_datetime.alarm", "unavailable");
+    settle().await;
+    tokio::time::advance(Duration::from_secs(86400)).await;
+    settle().await;
+    assert_eq!(calls.lock().len(), 2);
+}
+
+#[tokio::test(start_paused = true)]
+async fn dated_helper_in_second_fold_keeps_scheduled_time() {
+    let hass = Hass::new();
+    hass.set_config(ha_core::config::CoreConfig {
+        time_zone: "America/New_York".into(),
+        ..Default::default()
+    });
+    let id = EntityId::parse("input_datetime.fold").unwrap();
+    let attrs = json!({"has_date":true,"has_time":true,"year":2024,"month":11,"day":3,"hour":1,"minute":30,"second":0});
+    hass.set_state(
+        id.clone(),
+        "2024-11-03 01:30:00",
+        attrs.as_object().unwrap().clone(),
+    );
+    let from = "2024-11-03T06:15:00Z".parse().unwrap();
+    let scheduled = "2024-11-03T05:30:00Z".parse().unwrap();
+    assert_eq!(
+        time::next_helper(&hass, &id, jiff::SignedDuration::ZERO, from, 0),
+        Some((scheduled, true))
+    );
+}
