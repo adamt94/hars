@@ -16,6 +16,7 @@ pub const ALWAYS_UNRECORDED: [&str; 3] = ["attribution", "restored", "supported_
 /// hars has (HA 2026.6.1).
 pub fn domain_unrecorded(domain: &str) -> &'static [&'static str] {
     match domain {
+        "input_text" => &["editable", "max", "min", "mode", "pattern"],
         "input_boolean" | "input_button" => &["editable"],
         // `event/__init__.py` EventEntity.
         "event" => &["event_types"],

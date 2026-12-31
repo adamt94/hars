@@ -252,6 +252,7 @@ fn update(conn: &Conn, id: u64, msg: &Map<String, Value>) -> Result<(), Invalid>
     let components = &conn.shared.config.components;
     let helper = match entity_id.split_once('.').map(|(d, _)| d) {
         Some("input_button") => Some(&components.input_button),
+        Some("input_text") => Some(&components.input_text),
         Some("input_boolean") => Some(&components.input_boolean),
         _ => None,
     };

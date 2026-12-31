@@ -1,0 +1,938 @@
+{
+  "config": {
+    "input_text": {
+      "ping": {
+        "initial": "Hi",
+        "max": 3,
+        "min": 1,
+        "name": "Ping",
+        "unit_of_measurement": "words"
+      }
+    }
+  },
+  "descriptions": {
+    "reload": {
+      "fields": {}
+    },
+    "set_value": {
+      "fields": {
+        "value": {
+          "example": "This is an example text",
+          "required": true,
+          "selector": {
+            "text": {
+              "multiline": false,
+              "multiple": false
+            }
+          }
+        }
+      },
+      "target": {
+        "entity": [
+          {
+            "domain": [
+              "input_text"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "initial": [
+    {
+      "id": 1,
+      "result": null,
+      "success": true,
+      "type": "result"
+    },
+    {
+      "event": [],
+      "id": 1,
+      "type": "event"
+    }
+  ],
+  "restored": {
+    "input_text.note": [
+      "123",
+      {
+        "editable": true,
+        "friendly_name": "Note",
+        "max": 100,
+        "min": 2,
+        "mode": "text",
+        "pattern": null
+      }
+    ],
+    "input_text.ping": [
+      "Hi",
+      {
+        "editable": false,
+        "friendly_name": "Ping",
+        "max": 3,
+        "min": 1,
+        "mode": "text",
+        "pattern": null,
+        "unit_of_measurement": "words"
+      }
+    ],
+    "input_text.ping_2": [
+      "ok",
+      {
+        "editable": true,
+        "friendly_name": "Ring",
+        "max": 100,
+        "min": 0,
+        "mode": "text",
+        "pattern": null
+      }
+    ],
+    "input_text.restore": [
+      "saved",
+      {
+        "editable": true,
+        "friendly_name": "Restore",
+        "max": 100,
+        "min": 0,
+        "mode": "text",
+        "pattern": null
+      }
+    ]
+  },
+  "steps": [
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "input_text_id": "ping_2",
+            "item": {
+              "icon": "mdi:bell",
+              "id": "ping_2",
+              "max": 2,
+              "min": 0,
+              "mode": "password",
+              "name": "Ping",
+              "pattern": "[a-z]+"
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "icon": "mdi:bell",
+        "id": 1,
+        "max": 2,
+        "mode": "password",
+        "name": "Ping",
+        "pattern": "[a-z]+",
+        "type": "input_text/create"
+      },
+      "reply": {
+        "id": 1,
+        "result": {
+          "icon": "mdi:bell",
+          "id": "ping_2",
+          "max": 2,
+          "min": 0,
+          "mode": "password",
+          "name": "Ping",
+          "pattern": "[a-z]+"
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_text.ping": [
+          "Hi",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "max": 3,
+            "min": 1,
+            "mode": "text",
+            "pattern": null,
+            "unit_of_measurement": "words"
+          }
+        ],
+        "input_text.ping_2": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "icon": "mdi:bell",
+            "max": 2,
+            "min": 0,
+            "mode": "password",
+            "pattern": "[a-z]+"
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "all",
+        "value": "\ud83c\udfb5\u732b"
+      },
+      "service": "set_value",
+      "states": {
+        "input_text.ping": [
+          "\ud83c\udfb5\u732b",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "max": 3,
+            "min": 1,
+            "mode": "text",
+            "pattern": null,
+            "unit_of_measurement": "words"
+          }
+        ],
+        "input_text.ping_2": [
+          "\ud83c\udfb5\u732b",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "icon": "mdi:bell",
+            "max": 2,
+            "min": 0,
+            "mode": "password",
+            "pattern": "[a-z]+"
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "all",
+        "value": "123"
+      },
+      "service": "set_value",
+      "states": {
+        "input_text.ping": [
+          "123",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "max": 3,
+            "min": 1,
+            "mode": "text",
+            "pattern": null,
+            "unit_of_measurement": "words"
+          }
+        ],
+        "input_text.ping_2": [
+          "\ud83c\udfb5\u732b",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "icon": "mdi:bell",
+            "max": 2,
+            "min": 0,
+            "mode": "password",
+            "pattern": "[a-z]+"
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "updated",
+            "input_text_id": "ping_2",
+            "item": {
+              "id": "ping_2",
+              "initial": "ok",
+              "max": 100,
+              "min": 0,
+              "mode": "text",
+              "name": "Ring"
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 4,
+        "initial": "ok",
+        "input_text_id": "ping_2",
+        "name": "Ring",
+        "type": "input_text/update"
+      },
+      "reply": {
+        "id": 4,
+        "result": {
+          "id": "ping_2",
+          "initial": "ok",
+          "max": 100,
+          "min": 0,
+          "mode": "text",
+          "name": "Ring"
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_text.ping": [
+          "123",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "max": 3,
+            "min": 1,
+            "mode": "text",
+            "pattern": null,
+            "unit_of_measurement": "words"
+          }
+        ],
+        "input_text.ping_2": [
+          "\ud83c\udfb5\u732b",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "max": 100,
+            "min": 0,
+            "mode": "text",
+            "pattern": null
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 5,
+        "type": "input_text/list"
+      },
+      "reply": {
+        "id": 5,
+        "result": [
+          {
+            "id": "ping_2",
+            "initial": "ok",
+            "max": 100,
+            "min": 0,
+            "mode": "text",
+            "name": "Ring"
+          }
+        ],
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_text.ping": [
+          "123",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "max": 3,
+            "min": 1,
+            "mode": "text",
+            "pattern": null,
+            "unit_of_measurement": "words"
+          }
+        ],
+        "input_text.ping_2": [
+          "\ud83c\udfb5\u732b",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "max": 100,
+            "min": 0,
+            "mode": "text",
+            "pattern": null
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 6,
+        "max": 2,
+        "min": 4,
+        "mode": "text",
+        "name": "Invalid",
+        "type": "input_text/create"
+      },
+      "reply": {
+        "error": {
+          "code": "invalid_format",
+          "message": "Max len (4) is not greater than min len (2). Got {'max': 2, 'min': 4, 'mode': 'text', 'name': 'Invalid'}"
+        },
+        "id": 6,
+        "success": false,
+        "type": "result"
+      },
+      "states": {
+        "input_text.ping": [
+          "123",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "max": 3,
+            "min": 1,
+            "mode": "text",
+            "pattern": null,
+            "unit_of_measurement": "words"
+          }
+        ],
+        "input_text.ping_2": [
+          "\ud83c\udfb5\u732b",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "max": 100,
+            "min": 0,
+            "mode": "text",
+            "pattern": null
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 7,
+        "initial": "a",
+        "max": 100,
+        "min": 2,
+        "mode": "text",
+        "name": "Invalid",
+        "type": "input_text/create"
+      },
+      "reply": {
+        "error": {
+          "code": "invalid_format",
+          "message": "Initial value a length not in range 2-100. Got {'initial': 'a', 'max': 100, 'min': 2, 'mode': 'text', 'name': 'Invalid'}"
+        },
+        "id": 7,
+        "success": false,
+        "type": "result"
+      },
+      "states": {
+        "input_text.ping": [
+          "123",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "max": 3,
+            "min": 1,
+            "mode": "text",
+            "pattern": null,
+            "unit_of_measurement": "words"
+          }
+        ],
+        "input_text.ping_2": [
+          "\ud83c\udfb5\u732b",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "max": 100,
+            "min": 0,
+            "mode": "text",
+            "pattern": null
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 8,
+        "max": 256,
+        "name": "Invalid",
+        "type": "input_text/create"
+      },
+      "reply": {
+        "error": {
+          "code": "invalid_format",
+          "message": "value must be at most 255 for dictionary value @ data['max']. Got 256"
+        },
+        "id": 8,
+        "success": false,
+        "type": "result"
+      },
+      "states": {
+        "input_text.ping": [
+          "123",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "max": 3,
+            "min": 1,
+            "mode": "text",
+            "pattern": null,
+            "unit_of_measurement": "words"
+          }
+        ],
+        "input_text.ping_2": [
+          "\ud83c\udfb5\u732b",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "max": 100,
+            "min": 0,
+            "mode": "text",
+            "pattern": null
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 9,
+        "mode": "other",
+        "name": "Invalid",
+        "type": "input_text/create"
+      },
+      "reply": {
+        "error": {
+          "code": "invalid_format",
+          "message": "value must be one of ['password', 'text'] for dictionary value @ data['mode']. Got 'other'"
+        },
+        "id": 9,
+        "success": false,
+        "type": "result"
+      },
+      "states": {
+        "input_text.ping": [
+          "123",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "max": 3,
+            "min": 1,
+            "mode": "text",
+            "pattern": null,
+            "unit_of_measurement": "words"
+          }
+        ],
+        "input_text.ping_2": [
+          "\ud83c\udfb5\u732b",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "max": 100,
+            "min": 0,
+            "mode": "text",
+            "pattern": null
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "input_text_id": "delete",
+            "item": {
+              "id": "delete",
+              "max": 100,
+              "min": 0,
+              "mode": "text",
+              "name": "Delete"
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 10,
+        "name": "Delete",
+        "type": "input_text/create"
+      },
+      "reply": {
+        "id": 10,
+        "result": {
+          "id": "delete",
+          "max": 100,
+          "min": 0,
+          "mode": "text",
+          "name": "Delete"
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_text.delete": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "Delete",
+            "max": 100,
+            "min": 0,
+            "mode": "text",
+            "pattern": null
+          }
+        ],
+        "input_text.ping": [
+          "123",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "max": 3,
+            "min": 1,
+            "mode": "text",
+            "pattern": null,
+            "unit_of_measurement": "words"
+          }
+        ],
+        "input_text.ping_2": [
+          "\ud83c\udfb5\u732b",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "max": 100,
+            "min": 0,
+            "mode": "text",
+            "pattern": null
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "removed",
+            "input_text_id": "delete",
+            "item": {
+              "id": "delete",
+              "max": 100,
+              "min": 0,
+              "mode": "text",
+              "name": "Delete"
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 11,
+        "input_text_id": "delete",
+        "type": "input_text/delete"
+      },
+      "reply": {
+        "id": 11,
+        "result": null,
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_text.ping": [
+          "123",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "max": 3,
+            "min": 1,
+            "mode": "text",
+            "pattern": null,
+            "unit_of_measurement": "words"
+          }
+        ],
+        "input_text.ping_2": [
+          "\ud83c\udfb5\u732b",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "max": 100,
+            "min": 0,
+            "mode": "text",
+            "pattern": null
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "input_text_id": "note",
+            "item": {
+              "id": "note",
+              "initial": "123",
+              "max": 100,
+              "min": 2,
+              "mode": "text",
+              "name": "Note"
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 12,
+        "initial": 123,
+        "min": "2",
+        "name": "Note",
+        "type": "input_text/create"
+      },
+      "reply": {
+        "id": 12,
+        "result": {
+          "id": "note",
+          "initial": "123",
+          "max": 100,
+          "min": 2,
+          "mode": "text",
+          "name": "Note"
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_text.note": [
+          "123",
+          {
+            "editable": true,
+            "friendly_name": "Note",
+            "max": 100,
+            "min": 2,
+            "mode": "text",
+            "pattern": null
+          }
+        ],
+        "input_text.ping": [
+          "123",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "max": 3,
+            "min": 1,
+            "mode": "text",
+            "pattern": null,
+            "unit_of_measurement": "words"
+          }
+        ],
+        "input_text.ping_2": [
+          "\ud83c\udfb5\u732b",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "max": 100,
+            "min": 0,
+            "mode": "text",
+            "pattern": null
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "all",
+        "value": 42
+      },
+      "service": "set_value",
+      "states": {
+        "input_text.note": [
+          "42",
+          {
+            "editable": true,
+            "friendly_name": "Note",
+            "max": 100,
+            "min": 2,
+            "mode": "text",
+            "pattern": null
+          }
+        ],
+        "input_text.ping": [
+          "42",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "max": 3,
+            "min": 1,
+            "mode": "text",
+            "pattern": null,
+            "unit_of_measurement": "words"
+          }
+        ],
+        "input_text.ping_2": [
+          "42",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "max": 100,
+            "min": 0,
+            "mode": "text",
+            "pattern": null
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "input_text_id": "restore",
+            "item": {
+              "id": "restore",
+              "max": 100,
+              "min": 0,
+              "mode": "text",
+              "name": "Restore"
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 14,
+        "name": "Restore",
+        "type": "input_text/create"
+      },
+      "reply": {
+        "id": 14,
+        "result": {
+          "id": "restore",
+          "max": 100,
+          "min": 0,
+          "mode": "text",
+          "name": "Restore"
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_text.note": [
+          "42",
+          {
+            "editable": true,
+            "friendly_name": "Note",
+            "max": 100,
+            "min": 2,
+            "mode": "text",
+            "pattern": null
+          }
+        ],
+        "input_text.ping": [
+          "42",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "max": 3,
+            "min": 1,
+            "mode": "text",
+            "pattern": null,
+            "unit_of_measurement": "words"
+          }
+        ],
+        "input_text.ping_2": [
+          "42",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "max": 100,
+            "min": 0,
+            "mode": "text",
+            "pattern": null
+          }
+        ],
+        "input_text.restore": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "max": 100,
+            "min": 0,
+            "mode": "text",
+            "pattern": null
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "input_text.restore",
+        "value": "saved"
+      },
+      "service": "set_value",
+      "states": {
+        "input_text.note": [
+          "42",
+          {
+            "editable": true,
+            "friendly_name": "Note",
+            "max": 100,
+            "min": 2,
+            "mode": "text",
+            "pattern": null
+          }
+        ],
+        "input_text.ping": [
+          "42",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "max": 3,
+            "min": 1,
+            "mode": "text",
+            "pattern": null,
+            "unit_of_measurement": "words"
+          }
+        ],
+        "input_text.ping_2": [
+          "42",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "max": 100,
+            "min": 0,
+            "mode": "text",
+            "pattern": null
+          }
+        ],
+        "input_text.restore": [
+          "saved",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "max": 100,
+            "min": 0,
+            "mode": "text",
+            "pattern": null
+          }
+        ]
+      }
+    }
+  ],
+  "store": {
+    "data": {
+      "items": [
+        {
+          "id": "ping_2",
+          "initial": "ok",
+          "max": 100,
+          "min": 0,
+          "mode": "text",
+          "name": "Ring"
+        },
+        {
+          "id": "note",
+          "initial": "123",
+          "max": 100,
+          "min": 2,
+          "mode": "text",
+          "name": "Note"
+        },
+        {
+          "id": "restore",
+          "max": 100,
+          "min": 0,
+          "mode": "text",
+          "name": "Restore"
+        }
+      ]
+    },
+    "key": "input_text",
+    "minor_version": 1,
+    "version": 1
+  }
+}

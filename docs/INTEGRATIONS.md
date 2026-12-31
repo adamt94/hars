@@ -47,6 +47,7 @@ using it.
 | [Weather](#weather) | `met` | Cloud, fetched about once an hour | Onboarding |
 | [Sun](#sun) | `sun` | None, calculated | On by default |
 | [Companion app](#companion-app) | `mobile_app` | The app calls hars | Log in from the app |
+| [Text helpers](#text-helpers) | `input_text` | None | Always on |
 | [Button helpers](#button-helpers) | `input_button` | None | Always on |
 | [Toggle helpers](#toggle-helpers) | `input_boolean` | None | Always on |
 | [People and zones](#people-and-zones) | `person`, `zone` | None | Always on |
@@ -1158,6 +1159,17 @@ message can use Markdown. A second message with the same `notification_id`
 replaces the first. As in Home Assistant, a restart clears them.
 
 Not yet: the `persistent_notification` trigger.
+
+### Text helpers
+
+Create a text field in the UI or under `input_text:` in configuration.yaml.
+Use `input_text.set_value` with a `value` in automations. Values outside
+the configured length range are ignored. The default range is 0 to 100
+characters. The pattern is a frontend hint. Password mode masks the field
+in the UI but leaves the value visible in state and storage.
+
+At startup, `initial` takes precedence over a restored value. Administrators
+can reload YAML with `input_text.reload`. Import preserves `.storage/input_text`.
 
 ### Button helpers
 

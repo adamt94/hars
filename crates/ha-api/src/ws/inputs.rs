@@ -1,10 +1,12 @@
-//! DictStorageCollectionWebsocket for toggle and button helpers.
+//! DictStorageCollectionWebsocket for input helpers.
 use super::{Conn, Invalid, Subscription, TaskSub, commands::required_str, only_keys};
-use ha_components::inputs::{BOOLEAN, BUTTON, Item, boolean, id_key};
+use ha_components::inputs::{
+    BOOLEAN, BUTTON, Item, TEXT, boolean, id_key, text_bounds, text_fields,
+};
 use serde_json::{Map, Value, json};
 use std::sync::Arc;
 
-fn fields(msg: &Map<String, Value>) -> Result<Item, Invalid> {
+fn fields_without_initial(msg: &Map<String, Value>) -> Result<Item, Invalid> {
     let name = required_str(msg, "name")?;
     if name.is_empty() {
         return Err(
@@ -17,18 +19,24 @@ fn fields(msg: &Map<String, Value>) -> Result<Item, Invalid> {
     if icon.as_ref().is_some_and(|s| !s.contains(':')) {
         return Err("Icons should be specified in the form \"prefix:name\" for dictionary value @ data['icon']".into());
     }
+    Ok(Item {
+        id: String::new(),
+        name: Some(name.into()),
+        icon,
+        initial: None,
+        extra: Default::default(),
+    })
+}
+
+fn fields(msg: &Map<String, Value>) -> Result<Item, Invalid> {
+    let mut item = fields_without_initial(msg)?;
     let initial = msg
         .get("initial")
         .map(boolean)
         .transpose()
         .map_err(|e| format!("{e} for dictionary value @ data['initial']"))?;
-    Ok(Item {
-        id: String::new(),
-        name: Some(name.into()),
-        icon,
-        initial,
-        extra: Default::default(),
-    })
+    item.initial = initial.map(Value::Bool);
+    Ok(item)
 }
 
 pub(super) fn dispatch(
@@ -38,7 +46,7 @@ pub(super) fn dispatch(
     msg: &Map<String, Value>,
 ) -> Option<Result<(), Invalid>> {
     let (domain, action) = ty.split_once('/')?;
-    if !matches!(domain, BOOLEAN | BUTTON) {
+    if !matches!(domain, BOOLEAN | BUTTON | TEXT) {
         return None;
     }
     if !matches!(
@@ -58,7 +66,9 @@ fn handle(
     msg: &Map<String, Value>,
 ) -> Result<(), Invalid> {
     let components = &conn.shared.config.components;
-    let inputs = if domain == BUTTON {
+    let inputs = if domain == TEXT {
+        &components.input_text
+    } else if domain == BUTTON {
         &components.input_button
     } else {
         &components.input_boolean
@@ -103,6 +113,22 @@ fn handle(
     }
     let id_field = id_key(domain);
     match action {
+        "create" | "update" if domain == TEXT => {
+            let mut keys = vec![
+                "name",
+                "icon",
+                "min",
+                "max",
+                "initial",
+                "mode",
+                "pattern",
+                "unit_of_measurement",
+            ];
+            if action == "update" {
+                keys.push(id_field);
+            }
+            only_keys(msg, &keys)
+        }
         "create" if domain == BUTTON => only_keys(msg, &["name", "icon"]),
         "update" if domain == BUTTON => only_keys(msg, &[id_field, "name", "icon"]),
         "create" => only_keys(msg, &["name", "initial", "icon"]),
@@ -112,7 +138,30 @@ fn handle(
     let key = (action != "create")
         .then(|| required_str(msg, id_field))
         .transpose()?;
-    let item = (action != "delete").then(|| fields(msg)).transpose()?;
+    let item = if domain == TEXT && action != "delete" {
+        let mut data: Map<_, _> = msg
+            .iter()
+            .filter(|(k, _)| !matches!(k.as_str(), "type" | "id" | "input_text_id"))
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
+        let mut item = fields_without_initial(&data)?;
+        text_fields(&mut data)?;
+        if let Err(reason) = text_bounds(&data) {
+            conn.out.error(
+                json!(id),
+                "invalid_format",
+                &super::humanize(&Value::Object(data), &reason),
+            );
+            return Ok(());
+        }
+        data.remove("name");
+        data.remove("icon");
+        item.initial = data.remove("initial");
+        item.extra = data;
+        Some(item)
+    } else {
+        (action != "delete").then(|| fields(msg)).transpose()?
+    };
     if conn.principal.permission != ha_auth::Permission::Admin {
         conn.out.error(json!(id), "unauthorized", "Unauthorized");
         return Ok(());
