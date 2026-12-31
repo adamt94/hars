@@ -853,6 +853,9 @@ impl Inputs {
                 item.id = id.into();
                 if !shadowed
                     && let Some(row) = registry.entity_by_unique_id(data.domain, data.domain, id)
+                    && row.disabled_by.is_none()
+                    && let Ok(entity) = EntityId::parse(&row.entity_id)
+                    && data.live.contains_key(&entity)
                 {
                     let mut options = row.options.object();
                     options.insert(

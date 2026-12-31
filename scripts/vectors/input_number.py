@@ -125,14 +125,17 @@ async def restart(directory, config):
     fresh.config_entries = ConfigEntries(fresh, {})
     await fresh.config_entries.async_initialize()
     await bootstrap.async_load_base_functionality(fresh)
+    if "restore" in config["input_number"]:
+        from homeassistant.helpers import entity_registry
+        registry = entity_registry.async_get(fresh)
+        disabled = "input_number.ping_2"
+        registry.async_update_entity(disabled, disabled_by=entity_registry.RegistryEntryDisabler.USER)
+        fresh.auth = await auth_manager_from_config(fresh, [{"type": "homeassistant"}], [])
     assert await async_setup_component(fresh, "input_number", config)
     restored = {s.entity_id: [s.state, dict(s.attributes)]
                 for s in fresh.states.async_all("input_number")}
     if "restore" in config["input_number"]:
         from unittest.mock import patch
-        from homeassistant.helpers import entity_registry
-        registry = entity_registry.async_get(fresh)
-
         def snapshot():
             state = fresh.states.get("input_number.restore")
             return {"state": state.state if state else None,
@@ -144,8 +147,33 @@ async def restart(directory, config):
             await fresh.services.async_call("input_number", "reload", {}, blocking=True)
         await fresh.async_block_till_done()
         restored["after"] = snapshot()
+        user = await fresh.auth.async_create_user("Operator", group_ids=["system-admin"])
+        replies = asyncio.Queue()
+        conn = ActiveConnection(logging.getLogger(__name__), fresh, replies.put_nowait,
+                                user, None, None)
+        conn.async_handle({"id": 1, "type": "input_number/subscribe"})
+        await replies.get()
+        await replies.get()
+        msg = {"id": 2, "type": "input_number/update", "input_number_id": "ping_2",
+               "name": "Offline", "icon": "mdi:bell", "min": 1, "max": 6}
+
+        def disabled_snapshot():
+            row = registry.async_get(disabled)
+            return {"name": row.original_name, "icon": row.original_icon,
+                    "options": dict(row.options), "live": fresh.states.get(disabled) is not None}
+
+        before = disabled_snapshot()
+        conn.async_handle(msg.copy())
+        result = {}
+        for _ in range(2):
+            reply = await asyncio.wait_for(replies.get(), 5)
+            if isinstance(reply, bytes):
+                reply = json.loads(reply)
+            result[reply["type"]] = reply
+        restored["disabled"] = {"msg": msg, "before": before, "after": disabled_snapshot(),
+                                "replies": result}
     await fresh.async_stop(force=True)
-    print(json.dumps(restored))
+    print(json.dumps(restored, default=dict))
 
 
 if len(sys.argv) == 3:

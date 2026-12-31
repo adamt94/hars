@@ -4314,7 +4314,17 @@ async fn replay_input(
         let h = Hass::with_clock(sim.clock());
         let reg =
             ha_registry::Registry::new(&h, &dir, ha_registry::Registries::load(&dir).unwrap());
-        let c = ha_components::Components::load_strict(&dir).unwrap();
+        let disabled = &v["lifecycle"]["disabled"];
+        let disabled_id = EntityId::parse("input_number.ping_2").unwrap();
+        reg.update_entity(
+            disabled_id.as_str(),
+            ha_registry::EntityPatch {
+                disabled_by: Some(Some("user".into())),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let c = std::sync::Arc::new(ha_components::Components::load_strict(&dir).unwrap());
         let yaml = ha_core::yaml::parse(&collision.to_string()).unwrap();
         let helpers = select(&c);
         helpers.setup(&h, &reg, Some(&yaml), &dir);
@@ -4329,6 +4339,46 @@ async fn replay_input(
             .await
             .unwrap();
         assert_eq!(snapshot(), v["lifecycle"]["after"]);
+        let disabled_snapshot = || {
+            let row = reg.entity_by_unique_id(domain, domain, "ping_2").unwrap();
+            json!({"name":row.original_name,"icon":row.original_icon,
+                   "options":row.options.value(),"live":h.states().get(&disabled_id).is_some()})
+        };
+        assert_eq!(disabled_snapshot(), disabled["before"]);
+        let restarted = server_on(
+            h.clone(),
+            crate::ApiConfig {
+                registry: Some(reg.clone()),
+                components: c.clone(),
+                ..Default::default()
+            },
+        )
+        .await;
+        let mut editor = Client::authed(&restarted, &self::token(&restarted.auth).0).await;
+        editor
+            .send(json!({"type":"input_number/subscribe","id":1}))
+            .await;
+        editor.recv().await;
+        editor.recv().await;
+        editor.send(disabled["msg"].clone()).await;
+        let mut replies = json!({});
+        for _ in 0..2 {
+            let reply = editor.recv().await;
+            let ty = reply["type"].as_str().unwrap().to_owned();
+            replies[ty] = reply;
+        }
+        assert_eq!(replies, disabled["replies"]);
+        assert_eq!(disabled_snapshot(), disabled["after"]);
+        c.flush().await;
+        let saved: Value =
+            serde_json::from_slice(&std::fs::read(dir.join(".storage/input_number")).unwrap())
+                .unwrap();
+        assert!(
+            saved["data"]["items"]
+                .as_array()
+                .unwrap()
+                .contains(&replies["result"]["result"])
+        );
         reg.flush().await;
     }
     reg.flush().await;

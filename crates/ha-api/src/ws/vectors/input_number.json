@@ -93,6 +93,72 @@
     "before": {
       "registered": true,
       "state": "20.0"
+    },
+    "disabled": {
+      "after": {
+        "icon": null,
+        "live": false,
+        "name": "Ring",
+        "options": {
+          "collection": {
+            "hash": "37cd44487244c1d533ea222c9e972878"
+          }
+        }
+      },
+      "before": {
+        "icon": null,
+        "live": false,
+        "name": "Ring",
+        "options": {
+          "collection": {
+            "hash": "37cd44487244c1d533ea222c9e972878"
+          }
+        }
+      },
+      "msg": {
+        "icon": "mdi:bell",
+        "id": 2,
+        "input_number_id": "ping_2",
+        "max": 6,
+        "min": 1,
+        "name": "Offline",
+        "type": "input_number/update"
+      },
+      "replies": {
+        "event": {
+          "event": [
+            {
+              "change_type": "updated",
+              "input_number_id": "ping_2",
+              "item": {
+                "icon": "mdi:bell",
+                "id": "ping_2",
+                "max": 6.0,
+                "min": 1.0,
+                "mode": "slider",
+                "name": "Offline",
+                "step": 1.0
+              }
+            }
+          ],
+          "id": 1,
+          "type": "event"
+        },
+        "result": {
+          "id": 2,
+          "result": {
+            "icon": "mdi:bell",
+            "id": "ping_2",
+            "max": 6.0,
+            "min": 1.0,
+            "mode": "slider",
+            "name": "Offline",
+            "step": 1.0
+          },
+          "success": true,
+          "type": "result"
+        }
+      }
     }
   },
   "options": {
