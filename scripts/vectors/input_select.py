@@ -84,15 +84,33 @@ async def run(directory):
         ("create", {"name": "Long", "options": [long_option, boundary, "Short"]}),
         ("select_next", {"entity_id": "input_select.long"}),
         ("select_first", {"entity_id": "input_select.long"}),
+        ("select_first", {"entity_id": "input_select.long"}),
         ("select_previous", {"entity_id": "input_select.long"}),
+        ("create", {"name": "Invalid", "options": [["A"]]}),
+        ("create", {"name": "Invalid", "options": [{"name": "A"}]}),
+        ("create", {"name": "Invalid", "options": {"name": "A"}}),
     ], 1):
         if action.startswith("select_") or action == "set_options":
             from homeassistant.exceptions import HomeAssistantError
             step = {"service": action, "data": data}
+            if index == 29:
+                changes = []
+                @core.callback
+                def changed(event):
+                    if event.data["entity_id"] == "input_select.long":
+                        changes.append(event)
+                remove = hass.bus.async_listen("state_changed", changed)
+                previous = hass.states.get("input_select.long")
             try:
                 await hass.services.async_call("input_select", action, data.copy(), blocking=True)
             except HomeAssistantError as exc:
                 step["error"] = str(exc)
+            if index == 29:
+                await hass.async_block_till_done()
+                remove()
+                current = hass.states.get("input_select.long")
+                step["repeat"] = {"events": len(changes),
+                                  "advanced": current.last_changed > previous.last_changed}
         else:
             msg = {"id": index, "type": f"input_select/{action}", **data}
             conn.async_handle(msg.copy())

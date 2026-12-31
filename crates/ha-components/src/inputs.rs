@@ -315,20 +315,25 @@ struct Helper {
 }
 
 impl Helper {
-    // A config update may leave current_option outside the new options.
-    fn published(&self, domain: &str) -> &str {
-        if domain == SELECT
-            && (self.value.chars().nth(255).is_some()
-                || !self.attrs["options"]
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .any(|v| v == self.value.as_ref()))
-        {
-            "unknown"
-        } else {
-            &self.value
+    fn publish(&self, hass: &Hass, entity: &EntityId, context: Option<ha_core::Context>) {
+        let mut state = self.value.as_ref();
+        if entity.domain() == SELECT {
+            // Config edits can leave the selection outside the new list.
+            if !self.attrs["options"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|v| v == state)
+            {
+                state = "unknown";
+            } else if state.len() > 255 && state.chars().nth(255).is_some() {
+                // HA compares the raw selection before replacing an oversized
+                // state, so even a repeat advances last_changed and fires.
+                hass.set_state_forced(entity.clone(), "unknown", self.attrs.clone(), context);
+                return;
+            }
         }
+        hass.set_state_with_context(entity.clone(), state, self.attrs.clone(), context);
     }
 }
 
@@ -451,11 +456,7 @@ impl Collection {
             attrs.insert("icon".into(), json!(icon));
         }
         let helper = Helper { value, attrs };
-        hass.set_state(
-            entity.clone(),
-            helper.published(self.domain),
-            helper.attrs.clone(),
-        );
+        helper.publish(hass, &entity, None);
         self.live.insert(entity, helper);
     }
 
@@ -568,11 +569,7 @@ impl Inputs {
                 helper.value = value.to_owned().into();
             }
             restore.register(new.as_str(), None);
-            hass.set_state(
-                new.clone(),
-                helper.published(data.domain),
-                helper.attrs.clone(),
-            );
+            helper.publish(hass, &new, None);
             data.live.insert(new, helper);
         }
         Ok(row)
@@ -785,12 +782,7 @@ impl Inputs {
                     },
                 );
             }
-            hass.set_state_with_context(
-                entity.clone(),
-                toggle.published(domain),
-                toggle.attrs.clone(),
-                Some(call.context.clone()),
-            );
+            toggle.publish(hass, entity, Some(call.context.clone()));
             Ok::<(), ServiceError>(())
         };
         let mut result = Ok(());

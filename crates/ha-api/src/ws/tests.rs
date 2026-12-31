@@ -4283,6 +4283,12 @@ async fn replay_input(
             .await
             .unwrap();
         } else if let Some(action) = step["service"].as_str() {
+            let repeat = step.get("repeat").map(|expected| {
+                let id = EntityId::parse(step["data"]["entity_id"].as_str().unwrap()).unwrap();
+                let before = hass.states().get(&id).unwrap();
+                sim.jump_to("2026-06-01T12:01:00Z".parse().unwrap());
+                (id, before, hass.states().seq(), expected)
+            });
             let outcome = hass
                 .call_service(
                     domain,
@@ -4293,6 +4299,13 @@ async fn replay_input(
                     None,
                 )
                 .await;
+            if let Some((id, before, seq, expected)) = repeat {
+                let after = hass.states().get(&id).unwrap();
+                assert_eq!(
+                    json!({"events":hass.states().seq()-seq,"advanced":after.last_changed>before.last_changed}),
+                    *expected
+                );
+            }
             if let Some(error) = step.get("error") {
                 let reason = match (domain, outcome) {
                     ("input_select", Err(ha_core::ServiceError::Failed(reason))) => reason,

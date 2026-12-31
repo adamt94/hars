@@ -49,6 +49,8 @@ fn duplicate_options(options: &[Value]) -> bool {
     let mut seen = std::collections::HashSet::new();
     options.iter().any(|value| {
         let integer = match value {
+            // vol.Unique also rejects unhashable list and dict entries.
+            Value::Array(_) | Value::Object(_) => return true,
             Value::Bool(b) => Some(i128::from(*b)),
             Value::Number(n) => n.as_i128().or_else(|| {
                 let f = n.as_f64()?;
@@ -211,8 +213,11 @@ fn handle(
         let mut item = fields_without_initial(&data)?;
         // HA's outer WS schema checks raw Python values before cv.string.
         if domain == SELECT
-            && let Some(options) = data.get("options").and_then(Value::as_array)
-            && duplicate_options(options)
+            && let Some(options) = data.get("options")
+            && (options.is_object()
+                || options
+                    .as_array()
+                    .is_some_and(|list| duplicate_options(list)))
         {
             conn.out.error(
                 json!(id),
