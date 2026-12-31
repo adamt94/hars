@@ -1,7 +1,7 @@
 //! DictStorageCollectionWebsocket for input helpers.
 use super::{Conn, Invalid, Subscription, TaskSub, commands::required_str, only_keys};
 use ha_components::inputs::{
-    BOOLEAN, BUTTON, EditError, Item, NUMBER, TEXT, boolean, bounded_fields, id_key,
+    BOOLEAN, BUTTON, EditError, Item, NUMBER, SELECT, TEXT, boolean, helper_fields, id_key,
 };
 use serde_json::{Map, Value, json};
 use std::sync::Arc;
@@ -37,9 +37,29 @@ pub(super) fn is_update(msg: &Value) -> bool {
             "input_boolean/update"
                 | "input_button/update"
                 | "input_number/update"
+                | "input_select/update"
                 | "input_text/update"
         )
     )
+}
+
+// Python sets equate booleans, integers and equal whole-valued floats.
+// Keep strings distinct and avoid rounding large integers through f64.
+fn duplicate_options(options: &[Value]) -> bool {
+    let mut seen = std::collections::HashSet::new();
+    options.iter().any(|value| {
+        let integer = match value {
+            // vol.Unique also rejects unhashable list and dict entries.
+            Value::Array(_) | Value::Object(_) => return true,
+            Value::Bool(b) => Some(i128::from(*b)),
+            Value::Number(n) => n.as_i128().or_else(|| {
+                let f = n.as_f64()?;
+                (f.fract() == 0. && f.abs() < 1e38).then_some(f as i128)
+            }),
+            _ => None,
+        };
+        !seen.insert(integer.ok_or(value))
+    })
 }
 
 fn fields_without_initial(msg: &Map<String, Value>) -> Result<Item, Invalid> {
@@ -83,7 +103,7 @@ pub(super) fn dispatch(
     order: &[String],
 ) -> Option<Result<(), Invalid>> {
     let (domain, action) = ty.split_once('/')?;
-    if !matches!(domain, BOOLEAN | BUTTON | TEXT | NUMBER) {
+    if !matches!(domain, BOOLEAN | BUTTON | TEXT | NUMBER | SELECT) {
         return None;
     }
     if !matches!(
@@ -104,7 +124,9 @@ fn handle(
     order: &[String],
 ) -> Result<(), Invalid> {
     let components = &conn.shared.config.components;
-    let inputs = if domain == NUMBER {
+    let inputs = if domain == SELECT {
+        &components.input_select
+    } else if domain == NUMBER {
         &components.input_number
     } else if domain == TEXT {
         &components.input_text
@@ -151,6 +173,23 @@ fn handle(
         );
         return Ok(());
     }
+    // HA raises a HomeAssistantError for invalid uniqueness before it
+    // reports any accumulated schema errors, even for other fields.
+    if domain == SELECT
+        && matches!(action, "create" | "update")
+        && let Some(options) = msg.get("options")
+        && (options.is_object()
+            || options
+                .as_array()
+                .is_some_and(|list| duplicate_options(list)))
+    {
+        conn.out.error(
+            json!(id),
+            "home_assistant_error",
+            "Duplicate options are not allowed",
+        );
+        return Ok(());
+    }
     let id_field = id_key(domain);
     match action {
         "create" | "update" if matches!(domain, TEXT | NUMBER) => {
@@ -169,6 +208,10 @@ fn handle(
             }
             only_keys(msg, &keys)
         }
+        "create" if domain == SELECT => only_keys(msg, &["name", "initial", "icon", "options"]),
+        "update" if domain == SELECT => {
+            only_keys(msg, &[id_field, "name", "initial", "icon", "options"])
+        }
         "create" if domain == BUTTON => only_keys(msg, &["name", "icon"]),
         "update" if domain == BUTTON => only_keys(msg, &[id_field, "name", "icon"]),
         "create" => only_keys(msg, &["name", "initial", "icon"]),
@@ -178,14 +221,14 @@ fn handle(
     let key = (action != "create")
         .then(|| required_str(msg, id_field))
         .transpose()?;
-    let item = if matches!(domain, TEXT | NUMBER) && action != "delete" {
+    let item = if matches!(domain, TEXT | NUMBER | SELECT) && action != "delete" {
         let mut data: Map<_, _> = msg
             .iter()
             .filter(|(k, _)| !matches!(k.as_str(), "type" | "id") && *k != id_field)
             .map(|(k, v)| (k.clone(), v.clone()))
             .collect();
         let mut item = fields_without_initial(&data)?;
-        bounded_fields(domain, &mut data)?;
+        helper_fields(domain, &mut data)?;
         data.remove("name");
         data.remove("icon");
         item.initial = data.remove("initial");
@@ -215,6 +258,13 @@ fn handle(
     match inputs.edit(&conn.shared.hass, registry, key, item, order) {
         Ok(result) => {
             conn.out.result(id, result);
+        }
+        Err(EditError::DuplicateOptions) => {
+            conn.out.error(
+                json!(id),
+                "home_assistant_error",
+                "Duplicate options are not allowed",
+            );
         }
         Err(EditError::Invalid { reason, fields }) => {
             conn.out.error(

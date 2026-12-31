@@ -18,7 +18,7 @@ pub fn domain_unrecorded(domain: &str) -> &'static [&'static str] {
     match domain {
         "input_number" => &["editable", "max", "min", "mode", "step"],
         "input_text" => &["editable", "max", "min", "mode", "pattern"],
-        "input_boolean" | "input_button" => &["editable"],
+        "input_boolean" | "input_button" | "input_select" => &["editable"],
         // `event/__init__.py` EventEntity.
         "event" => &["event_types"],
         "image" => &["access_token", "entity_picture"],

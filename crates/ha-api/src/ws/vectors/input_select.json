@@ -1,0 +1,2226 @@
+{
+  "config": {
+    "input_select": {
+      "ping": {
+        "initial": "Away",
+        "name": "Ping",
+        "options": [
+          "Home",
+          "Away",
+          "Home",
+          3
+        ]
+      }
+    }
+  },
+  "descriptions": {
+    "reload": {
+      "fields": {}
+    },
+    "select_first": {
+      "fields": {},
+      "target": {
+        "entity": [
+          {
+            "domain": [
+              "input_select"
+            ]
+          }
+        ]
+      }
+    },
+    "select_last": {
+      "fields": {},
+      "target": {
+        "entity": [
+          {
+            "domain": [
+              "input_select"
+            ]
+          }
+        ]
+      }
+    },
+    "select_next": {
+      "fields": {
+        "cycle": {
+          "default": true,
+          "selector": {
+            "boolean": {}
+          }
+        }
+      },
+      "target": {
+        "entity": [
+          {
+            "domain": [
+              "input_select"
+            ]
+          }
+        ]
+      }
+    },
+    "select_option": {
+      "fields": {
+        "option": {
+          "example": "\"Item A\"",
+          "required": true,
+          "selector": {
+            "state": {
+              "hide_states": [
+                "unavailable",
+                "unknown"
+              ],
+              "multiple": false
+            }
+          }
+        }
+      },
+      "target": {
+        "entity": [
+          {
+            "domain": [
+              "input_select"
+            ]
+          }
+        ]
+      }
+    },
+    "select_previous": {
+      "fields": {
+        "cycle": {
+          "default": true,
+          "selector": {
+            "boolean": {}
+          }
+        }
+      },
+      "target": {
+        "entity": [
+          {
+            "domain": [
+              "input_select"
+            ]
+          }
+        ]
+      }
+    },
+    "set_options": {
+      "fields": {
+        "options": {
+          "example": "[\"Item A\", \"Item B\", \"Item C\"]",
+          "required": true,
+          "selector": {
+            "text": {
+              "multiline": false,
+              "multiple": true
+            }
+          }
+        }
+      },
+      "target": {
+        "entity": [
+          {
+            "domain": [
+              "input_select"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "initial": [
+    {
+      "id": 1,
+      "result": null,
+      "success": true,
+      "type": "result"
+    },
+    {
+      "event": [],
+      "id": 1,
+      "type": "event"
+    }
+  ],
+  "legacy": {
+    "data": {
+      "items": [
+        {
+          "id": "legacy",
+          "name": "Legacy",
+          "options": [
+            "A",
+            "B",
+            "A",
+            "C",
+            "B"
+          ]
+        }
+      ]
+    },
+    "key": "input_select",
+    "minor_version": 1,
+    "version": 1
+  },
+  "migrated": {
+    "data": {
+      "items": [
+        {
+          "id": "legacy",
+          "name": "Legacy",
+          "options": [
+            "A",
+            "B",
+            "C"
+          ]
+        }
+      ]
+    },
+    "key": "input_select",
+    "minor_version": 2,
+    "version": 1
+  },
+  "rejected": {
+    "msg": {
+      "id": 1,
+      "name": "Note",
+      "options": [
+        1,
+        "1"
+      ],
+      "type": "input_select/create"
+    },
+    "reply": {
+      "error": {
+        "code": "unauthorized",
+        "message": "Unauthorized"
+      },
+      "id": 1,
+      "success": false,
+      "type": "result"
+    }
+  },
+  "restored": {
+    "input_select.long": [
+      "Short",
+      {
+        "editable": true,
+        "friendly_name": "Long",
+        "options": [
+          "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界!",
+          "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界",
+          "Short"
+        ]
+      }
+    ],
+    "input_select.ping": [
+      "Away",
+      {
+        "editable": false,
+        "friendly_name": "Ping",
+        "options": [
+          "Home",
+          "Away",
+          "3"
+        ]
+      }
+    ],
+    "input_select.ping_2": [
+      "Y",
+      {
+        "editable": true,
+        "friendly_name": "Ring",
+        "options": [
+          "X",
+          "Y"
+        ]
+      }
+    ],
+    "input_select.restore": [
+      "Last",
+      {
+        "editable": true,
+        "friendly_name": "Restore",
+        "options": [
+          "First",
+          "Last"
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "capabilities": {
+        "input_select.ping": {
+          "options": [
+            "Home",
+            "Away",
+            "3"
+          ]
+        },
+        "input_select.ping_2": {
+          "options": [
+            "A",
+            "B",
+            "C"
+          ]
+        }
+      },
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "input_select_id": "ping_2",
+            "item": {
+              "icon": "mdi:bell",
+              "id": "ping_2",
+              "name": "Ping",
+              "options": [
+                "A",
+                "B",
+                "C"
+              ]
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "icon": "mdi:bell",
+        "id": 1,
+        "name": "Ping",
+        "options": [
+          "A",
+          "B",
+          "C"
+        ],
+        "type": "input_select/create"
+      },
+      "reply": {
+        "id": 1,
+        "result": {
+          "icon": "mdi:bell",
+          "id": "ping_2",
+          "name": "Ping",
+          "options": [
+            "A",
+            "B",
+            "C"
+          ]
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_select.ping": [
+          "Away",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Home",
+              "Away",
+              "3"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "A",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "icon": "mdi:bell",
+            "options": [
+              "A",
+              "B",
+              "C"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "cycle": false,
+        "entity_id": "all"
+      },
+      "service": "select_previous",
+      "states": {
+        "input_select.ping": [
+          "Home",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Home",
+              "Away",
+              "3"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "A",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "icon": "mdi:bell",
+            "options": [
+              "A",
+              "B",
+              "C"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "all"
+      },
+      "service": "select_previous",
+      "states": {
+        "input_select.ping": [
+          "3",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Home",
+              "Away",
+              "3"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "C",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "icon": "mdi:bell",
+            "options": [
+              "A",
+              "B",
+              "C"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "cycle": false,
+        "entity_id": "all"
+      },
+      "service": "select_next",
+      "states": {
+        "input_select.ping": [
+          "3",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Home",
+              "Away",
+              "3"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "C",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "icon": "mdi:bell",
+            "options": [
+              "A",
+              "B",
+              "C"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "all"
+      },
+      "service": "select_next",
+      "states": {
+        "input_select.ping": [
+          "Home",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Home",
+              "Away",
+              "3"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "A",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "icon": "mdi:bell",
+            "options": [
+              "A",
+              "B",
+              "C"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "all"
+      },
+      "service": "select_last",
+      "states": {
+        "input_select.ping": [
+          "3",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Home",
+              "Away",
+              "3"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "C",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "icon": "mdi:bell",
+            "options": [
+              "A",
+              "B",
+              "C"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "all"
+      },
+      "service": "select_first",
+      "states": {
+        "input_select.ping": [
+          "Home",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Home",
+              "Away",
+              "3"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "A",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "icon": "mdi:bell",
+            "options": [
+              "A",
+              "B",
+              "C"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "input_select.ping",
+        "option": 3
+      },
+      "service": "select_option",
+      "states": {
+        "input_select.ping": [
+          "3",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Home",
+              "Away",
+              "3"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "A",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "icon": "mdi:bell",
+            "options": [
+              "A",
+              "B",
+              "C"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "input_select.ping",
+        "option": "missing"
+      },
+      "error": "Invalid option: missing (possible options: Home, Away, 3)",
+      "service": "select_option",
+      "states": {
+        "input_select.ping": [
+          "3",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Home",
+              "Away",
+              "3"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "A",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "icon": "mdi:bell",
+            "options": [
+              "A",
+              "B",
+              "C"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "capabilities": {
+        "input_select.ping": {
+          "options": [
+            "New",
+            "3"
+          ]
+        },
+        "input_select.ping_2": {
+          "options": [
+            "A",
+            "B",
+            "C"
+          ]
+        }
+      },
+      "data": {
+        "entity_id": "input_select.ping",
+        "options": [
+          "New",
+          "3"
+        ]
+      },
+      "service": "set_options",
+      "states": {
+        "input_select.ping": [
+          "3",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "New",
+              "3"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "A",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "icon": "mdi:bell",
+            "options": [
+              "A",
+              "B",
+              "C"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "input_select.ping",
+        "options": [
+          "New",
+          "New"
+        ]
+      },
+      "error": "Duplicated options: ['New', 'New']",
+      "service": "set_options",
+      "states": {
+        "input_select.ping": [
+          "3",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "New",
+              "3"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "A",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "icon": "mdi:bell",
+            "options": [
+              "A",
+              "B",
+              "C"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "capabilities": {
+        "input_select.ping": {
+          "options": [
+            "Single"
+          ]
+        },
+        "input_select.ping_2": {
+          "options": [
+            "A",
+            "B",
+            "C"
+          ]
+        }
+      },
+      "data": {
+        "entity_id": "input_select.ping",
+        "options": "Single"
+      },
+      "service": "set_options",
+      "states": {
+        "input_select.ping": [
+          "Single",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Single"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "A",
+          {
+            "editable": true,
+            "friendly_name": "Ping",
+            "icon": "mdi:bell",
+            "options": [
+              "A",
+              "B",
+              "C"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "capabilities": {
+        "input_select.ping": {
+          "options": [
+            "Single"
+          ]
+        },
+        "input_select.ping_2": {
+          "options": [
+            "X",
+            "Y"
+          ]
+        }
+      },
+      "event": {
+        "event": [
+          {
+            "change_type": "updated",
+            "input_select_id": "ping_2",
+            "item": {
+              "id": "ping_2",
+              "name": "Ring",
+              "options": [
+                "X",
+                "Y"
+              ]
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 13,
+        "input_select_id": "ping_2",
+        "name": "Ring",
+        "options": [
+          "X",
+          "Y"
+        ],
+        "type": "input_select/update"
+      },
+      "reply": {
+        "id": 13,
+        "result": {
+          "id": "ping_2",
+          "name": "Ring",
+          "options": [
+            "X",
+            "Y"
+          ]
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_select.ping": [
+          "Single",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Single"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "options": [
+              "X",
+              "Y"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "input_select.ping_2"
+      },
+      "service": "select_next",
+      "states": {
+        "input_select.ping": [
+          "Single",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Single"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "Y",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "options": [
+              "X",
+              "Y"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 15,
+        "type": "input_select/list"
+      },
+      "reply": {
+        "id": 15,
+        "result": [
+          {
+            "id": "ping_2",
+            "name": "Ring",
+            "options": [
+              "X",
+              "Y"
+            ]
+          }
+        ],
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_select.ping": [
+          "Single",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Single"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "Y",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "options": [
+              "X",
+              "Y"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 16,
+        "initial": "C",
+        "name": "Invalid",
+        "options": [
+          "A",
+          "B"
+        ],
+        "type": "input_select/create"
+      },
+      "reply": {
+        "error": {
+          "code": "invalid_format",
+          "message": "initial state C is not part of the options: A,B. Got {'initial': 'C', 'name': 'Invalid', 'options': ['A', 'B']}"
+        },
+        "id": 16,
+        "success": false,
+        "type": "result"
+      },
+      "states": {
+        "input_select.ping": [
+          "Single",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Single"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "Y",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "options": [
+              "X",
+              "Y"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 17,
+        "name": "Empty",
+        "options": [],
+        "type": "input_select/create"
+      },
+      "reply": {
+        "error": {
+          "code": "invalid_format",
+          "message": "length of value must be at least 1 for dictionary value @ data['options']. Got []"
+        },
+        "id": 17,
+        "success": false,
+        "type": "result"
+      },
+      "states": {
+        "input_select.ping": [
+          "Single",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Single"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "Y",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "options": [
+              "X",
+              "Y"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 18,
+        "name": "Invalid",
+        "options": [
+          "A",
+          "A"
+        ],
+        "type": "input_select/create"
+      },
+      "reply": {
+        "error": {
+          "code": "home_assistant_error",
+          "message": "Duplicate options are not allowed"
+        },
+        "id": 18,
+        "success": false,
+        "type": "result"
+      },
+      "states": {
+        "input_select.ping": [
+          "Single",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Single"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "Y",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "options": [
+              "X",
+              "Y"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "input_select_id": "delete",
+            "item": {
+              "id": "delete",
+              "name": "Delete",
+              "options": [
+                "only"
+              ]
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 19,
+        "name": "Delete",
+        "options": "only",
+        "type": "input_select/create"
+      },
+      "reply": {
+        "id": 19,
+        "result": {
+          "id": "delete",
+          "name": "Delete",
+          "options": [
+            "only"
+          ]
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_select.delete": [
+          "only",
+          {
+            "editable": true,
+            "friendly_name": "Delete",
+            "options": [
+              "only"
+            ]
+          }
+        ],
+        "input_select.ping": [
+          "Single",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Single"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "Y",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "options": [
+              "X",
+              "Y"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "removed",
+            "input_select_id": "delete",
+            "item": {
+              "id": "delete",
+              "name": "Delete",
+              "options": [
+                "only"
+              ]
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 20,
+        "input_select_id": "delete",
+        "type": "input_select/delete"
+      },
+      "reply": {
+        "id": 20,
+        "result": null,
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_select.ping": [
+          "Single",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Single"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "Y",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "options": [
+              "X",
+              "Y"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "input_select_id": "restore",
+            "item": {
+              "id": "restore",
+              "name": "Restore",
+              "options": [
+                "First",
+                "Last"
+              ]
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 21,
+        "name": "Restore",
+        "options": [
+          "First",
+          "Last"
+        ],
+        "type": "input_select/create"
+      },
+      "reply": {
+        "id": 21,
+        "result": {
+          "id": "restore",
+          "name": "Restore",
+          "options": [
+            "First",
+            "Last"
+          ]
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_select.ping": [
+          "Single",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Single"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "Y",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "options": [
+              "X",
+              "Y"
+            ]
+          }
+        ],
+        "input_select.restore": [
+          "First",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "options": [
+              "First",
+              "Last"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "input_select.restore",
+        "option": "Last"
+      },
+      "service": "select_option",
+      "states": {
+        "input_select.ping": [
+          "Single",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Single"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "Y",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "options": [
+              "X",
+              "Y"
+            ]
+          }
+        ],
+        "input_select.restore": [
+          "Last",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "options": [
+              "First",
+              "Last"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 23,
+        "name": "Invalid",
+        "options": [
+          true,
+          1
+        ],
+        "type": "input_select/create"
+      },
+      "reply": {
+        "error": {
+          "code": "home_assistant_error",
+          "message": "Duplicate options are not allowed"
+        },
+        "id": 23,
+        "success": false,
+        "type": "result"
+      },
+      "states": {
+        "input_select.ping": [
+          "Single",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Single"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "Y",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "options": [
+              "X",
+              "Y"
+            ]
+          }
+        ],
+        "input_select.restore": [
+          "Last",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "options": [
+              "First",
+              "Last"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 24,
+        "name": "Invalid",
+        "options": [
+          1,
+          "1"
+        ],
+        "type": "input_select/create"
+      },
+      "reply": {
+        "error": {
+          "code": "home_assistant_error",
+          "message": "Duplicate options are not allowed"
+        },
+        "id": 24,
+        "success": false,
+        "type": "result"
+      },
+      "states": {
+        "input_select.ping": [
+          "Single",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Single"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "Y",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "options": [
+              "X",
+              "Y"
+            ]
+          }
+        ],
+        "input_select.restore": [
+          "Last",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "options": [
+              "First",
+              "Last"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 25,
+        "input_select_id": "missing",
+        "name": "Missing",
+        "options": [
+          1,
+          "1"
+        ],
+        "type": "input_select/update"
+      },
+      "reply": {
+        "error": {
+          "code": "not_found",
+          "message": "Unable to find input_select_id missing"
+        },
+        "id": 25,
+        "success": false,
+        "type": "result"
+      },
+      "states": {
+        "input_select.ping": [
+          "Single",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Single"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "Y",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "options": [
+              "X",
+              "Y"
+            ]
+          }
+        ],
+        "input_select.restore": [
+          "Last",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "options": [
+              "First",
+              "Last"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "event": {
+        "event": [
+          {
+            "change_type": "added",
+            "input_select_id": "long",
+            "item": {
+              "id": "long",
+              "name": "Long",
+              "options": [
+                "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界!",
+                "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界",
+                "Short"
+              ]
+            }
+          }
+        ],
+        "id": 1,
+        "type": "event"
+      },
+      "msg": {
+        "id": 26,
+        "name": "Long",
+        "options": [
+          "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界!",
+          "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界",
+          "Short"
+        ],
+        "type": "input_select/create"
+      },
+      "reply": {
+        "id": 26,
+        "result": {
+          "id": "long",
+          "name": "Long",
+          "options": [
+            "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界!",
+            "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界",
+            "Short"
+          ]
+        },
+        "success": true,
+        "type": "result"
+      },
+      "states": {
+        "input_select.long": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "Long",
+            "options": [
+              "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界!",
+              "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界",
+              "Short"
+            ]
+          }
+        ],
+        "input_select.ping": [
+          "Single",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Single"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "Y",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "options": [
+              "X",
+              "Y"
+            ]
+          }
+        ],
+        "input_select.restore": [
+          "Last",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "options": [
+              "First",
+              "Last"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "input_select.long"
+      },
+      "service": "select_next",
+      "states": {
+        "input_select.long": [
+          "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界",
+          {
+            "editable": true,
+            "friendly_name": "Long",
+            "options": [
+              "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界!",
+              "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界",
+              "Short"
+            ]
+          }
+        ],
+        "input_select.ping": [
+          "Single",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Single"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "Y",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "options": [
+              "X",
+              "Y"
+            ]
+          }
+        ],
+        "input_select.restore": [
+          "Last",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "options": [
+              "First",
+              "Last"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "input_select.long"
+      },
+      "service": "select_first",
+      "states": {
+        "input_select.long": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "Long",
+            "options": [
+              "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界!",
+              "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界",
+              "Short"
+            ]
+          }
+        ],
+        "input_select.ping": [
+          "Single",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Single"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "Y",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "options": [
+              "X",
+              "Y"
+            ]
+          }
+        ],
+        "input_select.restore": [
+          "Last",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "options": [
+              "First",
+              "Last"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "input_select.long"
+      },
+      "repeat": {
+        "advanced": true,
+        "events": 1
+      },
+      "service": "select_first",
+      "states": {
+        "input_select.long": [
+          "unknown",
+          {
+            "editable": true,
+            "friendly_name": "Long",
+            "options": [
+              "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界!",
+              "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界",
+              "Short"
+            ]
+          }
+        ],
+        "input_select.ping": [
+          "Single",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Single"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "Y",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "options": [
+              "X",
+              "Y"
+            ]
+          }
+        ],
+        "input_select.restore": [
+          "Last",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "options": [
+              "First",
+              "Last"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "data": {
+        "entity_id": "input_select.long"
+      },
+      "service": "select_previous",
+      "states": {
+        "input_select.long": [
+          "Short",
+          {
+            "editable": true,
+            "friendly_name": "Long",
+            "options": [
+              "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界!",
+              "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界",
+              "Short"
+            ]
+          }
+        ],
+        "input_select.ping": [
+          "Single",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Single"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "Y",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "options": [
+              "X",
+              "Y"
+            ]
+          }
+        ],
+        "input_select.restore": [
+          "Last",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "options": [
+              "First",
+              "Last"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 31,
+        "name": "Invalid",
+        "options": [
+          [
+            "A"
+          ]
+        ],
+        "type": "input_select/create"
+      },
+      "reply": {
+        "error": {
+          "code": "home_assistant_error",
+          "message": "Duplicate options are not allowed"
+        },
+        "id": 31,
+        "success": false,
+        "type": "result"
+      },
+      "states": {
+        "input_select.long": [
+          "Short",
+          {
+            "editable": true,
+            "friendly_name": "Long",
+            "options": [
+              "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界!",
+              "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界",
+              "Short"
+            ]
+          }
+        ],
+        "input_select.ping": [
+          "Single",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Single"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "Y",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "options": [
+              "X",
+              "Y"
+            ]
+          }
+        ],
+        "input_select.restore": [
+          "Last",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "options": [
+              "First",
+              "Last"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 32,
+        "name": "Invalid",
+        "options": [
+          {
+            "name": "A"
+          }
+        ],
+        "type": "input_select/create"
+      },
+      "reply": {
+        "error": {
+          "code": "home_assistant_error",
+          "message": "Duplicate options are not allowed"
+        },
+        "id": 32,
+        "success": false,
+        "type": "result"
+      },
+      "states": {
+        "input_select.long": [
+          "Short",
+          {
+            "editable": true,
+            "friendly_name": "Long",
+            "options": [
+              "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界!",
+              "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界",
+              "Short"
+            ]
+          }
+        ],
+        "input_select.ping": [
+          "Single",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Single"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "Y",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "options": [
+              "X",
+              "Y"
+            ]
+          }
+        ],
+        "input_select.restore": [
+          "Last",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "options": [
+              "First",
+              "Last"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 33,
+        "name": "Invalid",
+        "options": {
+          "name": "A"
+        },
+        "type": "input_select/create"
+      },
+      "reply": {
+        "error": {
+          "code": "home_assistant_error",
+          "message": "Duplicate options are not allowed"
+        },
+        "id": 33,
+        "success": false,
+        "type": "result"
+      },
+      "states": {
+        "input_select.long": [
+          "Short",
+          {
+            "editable": true,
+            "friendly_name": "Long",
+            "options": [
+              "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界!",
+              "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界",
+              "Short"
+            ]
+          }
+        ],
+        "input_select.ping": [
+          "Single",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Single"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "Y",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "options": [
+              "X",
+              "Y"
+            ]
+          }
+        ],
+        "input_select.restore": [
+          "Last",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "options": [
+              "First",
+              "Last"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 34,
+        "name": "",
+        "options": [
+          []
+        ],
+        "type": "input_select/create"
+      },
+      "reply": {
+        "error": {
+          "code": "home_assistant_error",
+          "message": "Duplicate options are not allowed"
+        },
+        "id": 34,
+        "success": false,
+        "type": "result"
+      },
+      "states": {
+        "input_select.long": [
+          "Short",
+          {
+            "editable": true,
+            "friendly_name": "Long",
+            "options": [
+              "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界!",
+              "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界",
+              "Short"
+            ]
+          }
+        ],
+        "input_select.ping": [
+          "Single",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Single"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "Y",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "options": [
+              "X",
+              "Y"
+            ]
+          }
+        ],
+        "input_select.restore": [
+          "Last",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "options": [
+              "First",
+              "Last"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "icon": "bad",
+        "id": 35,
+        "name": "A",
+        "options": [
+          []
+        ],
+        "type": "input_select/create"
+      },
+      "reply": {
+        "error": {
+          "code": "home_assistant_error",
+          "message": "Duplicate options are not allowed"
+        },
+        "id": 35,
+        "success": false,
+        "type": "result"
+      },
+      "states": {
+        "input_select.long": [
+          "Short",
+          {
+            "editable": true,
+            "friendly_name": "Long",
+            "options": [
+              "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界!",
+              "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界",
+              "Short"
+            ]
+          }
+        ],
+        "input_select.ping": [
+          "Single",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Single"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "Y",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "options": [
+              "X",
+              "Y"
+            ]
+          }
+        ],
+        "input_select.restore": [
+          "Last",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "options": [
+              "First",
+              "Last"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 36,
+        "options": [
+          []
+        ],
+        "type": "input_select/create",
+        "unexpected": 1
+      },
+      "reply": {
+        "error": {
+          "code": "home_assistant_error",
+          "message": "Duplicate options are not allowed"
+        },
+        "id": 36,
+        "success": false,
+        "type": "result"
+      },
+      "states": {
+        "input_select.long": [
+          "Short",
+          {
+            "editable": true,
+            "friendly_name": "Long",
+            "options": [
+              "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界!",
+              "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界",
+              "Short"
+            ]
+          }
+        ],
+        "input_select.ping": [
+          "Single",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Single"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "Y",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "options": [
+              "X",
+              "Y"
+            ]
+          }
+        ],
+        "input_select.restore": [
+          "Last",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "options": [
+              "First",
+              "Last"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "msg": {
+        "id": 37,
+        "name": "",
+        "options": [
+          []
+        ],
+        "type": "input_select/update"
+      },
+      "reply": {
+        "error": {
+          "code": "home_assistant_error",
+          "message": "Duplicate options are not allowed"
+        },
+        "id": 37,
+        "success": false,
+        "type": "result"
+      },
+      "states": {
+        "input_select.long": [
+          "Short",
+          {
+            "editable": true,
+            "friendly_name": "Long",
+            "options": [
+              "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界!",
+              "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界",
+              "Short"
+            ]
+          }
+        ],
+        "input_select.ping": [
+          "Single",
+          {
+            "editable": false,
+            "friendly_name": "Ping",
+            "options": [
+              "Single"
+            ]
+          }
+        ],
+        "input_select.ping_2": [
+          "Y",
+          {
+            "editable": true,
+            "friendly_name": "Ring",
+            "options": [
+              "X",
+              "Y"
+            ]
+          }
+        ],
+        "input_select.restore": [
+          "Last",
+          {
+            "editable": true,
+            "friendly_name": "Restore",
+            "options": [
+              "First",
+              "Last"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "store": {
+    "data": {
+      "items": [
+        {
+          "id": "ping_2",
+          "name": "Ring",
+          "options": [
+            "X",
+            "Y"
+          ]
+        },
+        {
+          "id": "restore",
+          "name": "Restore",
+          "options": [
+            "First",
+            "Last"
+          ]
+        },
+        {
+          "id": "long",
+          "name": "Long",
+          "options": [
+            "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界!",
+            "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界",
+            "Short"
+          ]
+        }
+      ]
+    },
+    "key": "input_select",
+    "minor_version": 2,
+    "version": 1
+  }
+}
