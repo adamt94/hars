@@ -27,6 +27,25 @@ const POLLED_ONCE: [&str; 2] = ["HK", "JBL"];
 
 /// A device that can't be reached has them asked for again, this often.
 const AGAIN: Duration = Duration::from_secs(60);
+/// A failed browse after the startup burst needs its own retry. There
+/// may be no known services yet whose expiry could prompt a refresh.
+#[derive(Default)]
+struct BrowseRetry {
+    delay: Duration,
+    at: Option<Instant>,
+}
+
+impl BrowseRetry {
+    fn sent(&mut self, now: Instant, success: bool) {
+        if success {
+            *self = Self::default();
+        } else {
+            self.delay = (self.delay * 2).clamp(Duration::from_secs(4), SOCKET);
+            self.at = Some(now + self.delay);
+        }
+    }
+}
+
 /// More devices, models or hosts than a home has: what the network can make
 /// `hars` keep, and connect to, is bounded.
 const MOST: usize = 256;
@@ -344,6 +363,7 @@ pub async fn run(hub: Arc<Hub>, known_hosts: Vec<String>) {
     // When to ask for devices: at the start, or because one isn't where
     // it was.
     let mut first = FIRST.map(|wait| start + wait).into_iter().peekable();
+    let mut retry = BrowseRetry::default();
     let mut asked = start;
     let mut again: Option<Instant> = None;
     let mut packet = vec![0; PACKET];
@@ -383,12 +403,20 @@ pub async fn run(hub: Arc<Hub>, known_hosts: Vec<String>) {
             browse = true;
         }
         if let Some(socket) = &socket {
-            for query in query.into_iter().chain(browse.then(mdns::browse)) {
+            if let Some(query) = query {
                 asked = now;
-                // One that isn't sent (the network is away) is asked again
-                // as the announcements age.
                 if let Err(e) = socket.send_to(&query, at).await {
                     tracing::debug!("cast: mDNS query: {e}");
+                }
+            }
+            if browse || retry.at.is_some_and(|at| at <= now) {
+                asked = now;
+                let sent = socket.send_to(&mdns::browse(), at).await;
+                if first.peek().is_none() {
+                    retry.sent(now, sent.is_ok());
+                }
+                if let Err(e) = sent {
+                    tracing::debug!("cast: mDNS browse: {e}");
                 }
             }
         }
@@ -403,6 +431,7 @@ pub async fn run(hub: Arc<Hub>, known_hosts: Vec<String>) {
             discovery.browser.next().filter(|_| socket.is_some()),
             first.peek().copied().filter(|_| socket.is_some()),
             again.filter(|_| socket.is_some()),
+            retry.at.filter(|_| socket.is_some()),
             poll_at,
             socket.is_none().then_some(socket_at),
         ];
@@ -444,6 +473,22 @@ pub async fn run(hub: Arc<Hub>, known_hosts: Vec<String>) {
 mod tests {
     use super::super::tests::{counted, hub, service, setup, tv};
     use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn failed_browses_back_off_until_the_network_returns() {
+        let mut retry = BrowseRetry::default();
+        for seconds in [4, 8, 16, 32, 60, 60] {
+            let now = Instant::now();
+            retry.sent(now, false);
+            let wait = Duration::from_secs(seconds);
+            assert_eq!(retry.at, Some(now + wait));
+            tokio::time::advance(wait).await;
+        }
+        retry.sent(Instant::now(), true);
+        assert_eq!(retry.at, None);
+        retry.sent(Instant::now(), false);
+        assert_eq!(retry.delay, Duration::from_secs(4));
+    }
 
     fn discovery(hub: Arc<Hub>) -> Discovery {
         Discovery {

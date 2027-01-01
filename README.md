@@ -45,7 +45,7 @@ to choose a message based on a sensor reading. Use `if`, `then` and optional
 - Use MQTT buttons and scenes, choose a device mode with a select, or set a number from a dashboard or automation.
 - Read JSON sensor messages in automation templates with `from_json` and set a fallback for invalid messages.
 - Group YAML automation steps with `sequence` to run them in order or disable the whole group.
-- See what your Chromecasts, Google Home speakers and Android TVs are playing, control playback and volume, and play a sound file, radio station or playlist on them from an automation.
+- See what your Chromecasts, Google Home speakers and Android TVs are playing, control playback and volume, and play a sound file, radio station or playlist on them from an automation. Cast discovery retries if the network is down at startup.
 - Control **Tuya** and Smart Life lights, thermostats, blinds, fans, vacuums, plugs and more, and see their sensors.
 - Renew a refused Tuya login in Settings.
 - Get local weather, sunrise and sunset times, and see who’s home.

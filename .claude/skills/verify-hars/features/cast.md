@@ -33,6 +33,12 @@ Preconditions:
 - **Play something on the TV.** `curl -d '{"playerState":"PLAYING","media":{"contentId":"https://example.com/a.mp3","duration":240,"metadata":{"metadataType":3,"title":"A made-up song","artist":"Nobody"}}}' $D/media`, then `$V api GET /api/states/media_player.living_room_tv --until "made-up song"`.
 - **Control it from the UI.** `$V browser .claude/skills/verify-hars/scripts/journeys/cast-control.mjs` pauses and mutes it; `curl $D/log` ends with the `PAUSE` and `SET_VOLUME` messages the TV got.
 - **Services.** `$V api POST /api/services/media_player/play_media '{"entity_id":"media_player.living_room_tv","media_content_type":"music","media_content_id":"https://example.com/doorbell.mp3"}'` makes the TV get a `LAUNCH` of `CC1AD845` and a `LOAD` with that address. `volume_set`, `volume_mute`, `media_seek` and `turn_off` each show in `$D/log` and in the state.
+- **Unanswered launches.** In a temporary copy of the TV stand-in, return
+  `None, False` on `LAUNCH` while still handling `PING`. Issue 40 overlapping
+  `play_media` calls to the idle TV. Check `$D/log` shows at most 32 launches.
+  After timeout, allow replies again and verify a new call plays.
+  `cargo test -p ha-integrations failed_browses_back_off` checks the
+  discovery retry schedule without taking the host network down.
 - **Away and back.** `curl -X POST $D/away`, then `--until unavailable`; `curl -X POST $D/back`, and within 10 s `--until '"state":"off"'`.
 - **Restart.** `$V stop && $V start`; both players return.
 - **Delete it.** `$V browser .claude/skills/verify-hars/scripts/journeys/cast-delete.mjs`; `/api/states` has no `media_player`, and `lsof -nP -iTCP:8009` no connection.

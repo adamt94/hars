@@ -86,7 +86,7 @@ impl Cast {
 }
 
 /// The commands that wait for a device that is slow to take them; more fail.
-const COMMANDS: usize = 32;
+pub(super) const COMMANDS: usize = 32;
 
 struct Inner {
     /// False once the entry is stopped: nothing of it writes a state after.

@@ -790,6 +790,12 @@ Linux. The Docker install on macOS and Windows can't find devices this way.
 Import brings `cast` entries with their known hosts, allowed UUIDs and ignored
 CEC settings.
 
+If hars cannot send the initial mDNS queries it retries with a delay that
+doubles from 4 seconds to a maximum of one minute. A successful query ends
+the retries. Each connected receiver can have up to 32 outstanding commands.
+Further commands fail while that limit is reached. A timed-out launch no
+longer holds its media or sends it when a late reply arrives.
+
 If mDNS doesn't reach a device, type its address under *Known hosts* when you
 add the integration. hars asks it directly, every 30 s until it answers. A
 speaker is asked on, and so is one that leads a group, because groups come and

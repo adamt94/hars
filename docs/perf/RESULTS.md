@@ -1779,3 +1779,18 @@ Criterion flagged a regression on alternating reports in the first two
 runs. The two revisions showed no significant change and then a small
 improvement. Concurrent builds varied across runs. The benchmark
 uses a single device with no shared keys and no retained readings.
+
+### Cast mDNS traffic, 2027-01-01
+
+Criterion on macOS arm64, `cargo bench -p ha-integrations --bench mdns`,
+main `22903cf1` with the benchmark added versus #161. The replay populates
+32 named instances from the pinned Cast discovery packet. Each iteration
+handles one packet and runs the browser's timer checks. No live traffic.
+
+| Packet | Main | #161 |
+|---|---:|---:|
+| Unrelated printer query | 15.82 µs | 0.58 µs |
+| One TV announcing again | 24.11 µs | 8.24 µs |
+
+The browser checks expiry on every pass. It only looks up service data for
+affected instances and prunes addresses on removals and target changes.

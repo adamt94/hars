@@ -222,6 +222,7 @@ async fn exchange(
         let wake = (pinged + PING_ALONE).min(ponged + DEAD);
         let wake = open_at.map_or(wake, |at| at.min(wake));
         tokio::select! {
+            () = session.cancelled() => {}
             read = stream.read_buf(&mut buffer) => match read {
                 Ok(0) => return "closed by the device".into(),
                 Err(e) => return e.to_string(),
