@@ -155,6 +155,9 @@ git switch -   && cargo bench -p ha-core --bench core -- --baseline main
 Criterion prints the change and whether it is significant. Add a bench to
 `core.rs` (or a new `benches/` file) when you add a hot path.
 
+`cargo bench -p ha-integrations --bench esphome` measures duplicate and
+changing sensor reports after decoding, including publication when needed.
+
 `crates/ha-integrations/benches/switchbot.rs`
 (`cargo bench -p ha-integrations`) has
 `switchbot_report/remote_unchanged`: what a SwitchBot Cloud entry writes

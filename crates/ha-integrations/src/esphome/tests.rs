@@ -3909,7 +3909,7 @@ async fn event_reconnect_recovers_the_last_press_without_triggering_another() {
     entities.on_state(report("hold"));
     let last = hass.states().get(&id).unwrap();
     assert_eq!(last.state.as_str(), v["event"]["state"]);
-    entities.on_disconnect(false);
+    entities.on_disconnect(false, false);
     tokio::time::advance(std::time::Duration::from_secs(5)).await;
     entities.on_connect(
         "127.0.0.1",
@@ -3929,4 +3929,103 @@ async fn event_reconnect_recovers_the_last_press_without_triggering_another() {
     assert!(hass.states().get(&id).is_none());
     assert!(registry.snapshot().entities.is_empty());
     assert!(hass.restore().extra_data_now(id.as_str()).is_none());
+}
+
+#[tokio::test(start_paused = true)]
+async fn sleep_and_repeated_reports_match_ha() {
+    use proto::{EntityInfo, EntityState};
+    let cases: Vec<Value> = serde_json::from_str(include_str!("vectors/reports.json")).unwrap();
+    let fixture = plaintext_node();
+    for case in cases {
+        let hass =
+            Hass::with_clock(SimulatedClock::new("2026-06-01T00:00:00Z".parse().unwrap()).clock());
+        let registry = Registry::in_memory(&hass, Registries::default());
+        let components = Components::new(&hass, registry, Profiles::default());
+        let mut node = super::entity::NodeEntities::new(components, "entry".into(), false);
+        let mut device = proto::DeviceInfoResponse::decode(&fixture.device_info_pb).unwrap();
+        device.has_deep_sleep = case["deep_sleep"].as_bool().unwrap();
+        let (tx, _rx) = mpsc::channel(1);
+        let connect = |node: &mut super::entity::NodeEntities| {
+            let infos = fixture
+                .entities
+                .iter()
+                .filter_map(|(mid, data)| {
+                    let mut info = EntityInfo::decode(*mid, data).unwrap()?;
+                    match &mut info {
+                        EntityInfo::Sensor(s) => s.force_update = s.key == 1002,
+                        EntityInfo::BinarySensor(_) | EntityInfo::Event(_) => {}
+                        _ => return None,
+                    }
+                    Some(info)
+                })
+                .collect();
+            node.on_connect("127.0.0.1", (1, 10), &device, listing(infos), tx.clone());
+        };
+        connect(&mut node);
+        let get = |id: &str| {
+            hass.states()
+                .get(&ha_core::EntityId::parse(id).unwrap())
+                .unwrap()
+        };
+        let sensor = |key| {
+            EntityState::Sensor(proto::SensorState {
+                key,
+                state: 10.0,
+                ..Default::default()
+            })
+        };
+        let motion = "binary_sensor.living_room_living_room_node_motion";
+        let packets = [
+            (
+                2,
+                motion,
+                EntityState::BinarySensor(proto::BinarySensorState {
+                    key: 3001,
+                    state: true,
+                    ..Default::default()
+                }),
+            ),
+            (
+                3,
+                "sensor.living_room_living_room_node_temperature",
+                sensor(1001),
+            ),
+            (
+                4,
+                "sensor.living_room_living_room_node_total_energy",
+                sensor(1002),
+            ),
+            (
+                5,
+                "event.study_desk_sub_keypad",
+                EntityState::Event(proto::EventState {
+                    key: 13001,
+                    device_id: 101,
+                    event_type: "hold".into(),
+                }),
+            ),
+        ];
+        let mut reports = Vec::new();
+        for batch in 0..3 {
+            if batch == 2 {
+                node.on_disconnect(false, case["expected"].as_bool().unwrap());
+                assert_eq!(get(motion).state.as_str(), case["contact"]);
+                assert_eq!(
+                    get("binary_sensor.living_room_living_room_node_status")
+                        .state
+                        .as_str(),
+                    case["status"]
+                );
+                connect(&mut node);
+            }
+            for (key, id, packet) in &packets {
+                tokio::time::advance(Duration::from_secs(1)).await;
+                node.on_state(packet.clone());
+                if get(id).last_reported.get() == hass.clock().now() {
+                    reports.push(*key);
+                }
+            }
+        }
+        assert_eq!(json!(reports), case["reports"]);
+    }
 }

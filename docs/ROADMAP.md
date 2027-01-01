@@ -1022,6 +1022,7 @@ integration items below for users.
   command to avoid sending it to a different topic or in the wrong unit.
   The [client](../crates/ha-integrations/src/mqtt/client.rs) only pings
   when idle and skips other integrations' config flow subscriptions.
+- [x] ESPHome [expected deep sleep and duplicate state reports](https://github.com/adamt94/hars/issues/158).
 - ESPHome native API ([#94](https://github.com/adamt94/hars/issues/94)):
   plaintext and `Noise_NNpsk0_25519_ChaChaPoly_SHA256` TCP client, user
   config flow (host/port, Noise PSK, API password), sub-devices and areas,

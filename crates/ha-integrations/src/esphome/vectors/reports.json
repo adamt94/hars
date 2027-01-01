@@ -1,0 +1,56 @@
+[
+ {
+  "deep_sleep": true,
+  "expected": true,
+  "contact": "on",
+  "status": "off",
+  "reports": [
+   2,
+   3,
+   4,
+   5,
+   4,
+   5,
+   2,
+   3,
+   4,
+   5
+  ]
+ },
+ {
+  "deep_sleep": true,
+  "expected": false,
+  "contact": "unavailable",
+  "status": "off",
+  "reports": [
+   2,
+   3,
+   4,
+   5,
+   4,
+   5,
+   2,
+   3,
+   4,
+   5
+  ]
+ },
+ {
+  "deep_sleep": false,
+  "expected": true,
+  "contact": "unavailable",
+  "status": "off",
+  "reports": [
+   2,
+   3,
+   4,
+   5,
+   4,
+   5,
+   2,
+   3,
+   4,
+   5
+  ]
+ }
+]

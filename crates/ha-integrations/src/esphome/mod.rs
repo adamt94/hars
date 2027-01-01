@@ -343,7 +343,7 @@ pub async fn run(
 
         if let Err(err) = session.subscribe(!hass.is_shadow()).await {
             tracing::warn!("esphome {}: subscribing failed: {err}", cfg.host);
-            nodes.on_disconnect(is_stopping(&hass));
+            nodes.on_disconnect(is_stopping(&hass), false);
             session.disconnect_gracefully().await;
             drop(session);
             tries = 1;
@@ -378,7 +378,7 @@ pub async fn run(
         let expected = matches!(disconnect_reason, Err(ApiError::ExpectedDisconnect));
 
         requests.on_disconnect();
-        nodes.on_disconnect(is_stopping(&hass));
+        nodes.on_disconnect(is_stopping(&hass), expected);
         if !expected && !matches!(disconnect_reason, Err(ApiError::Timeout(_))) {
             session.disconnect_gracefully().await;
         }
