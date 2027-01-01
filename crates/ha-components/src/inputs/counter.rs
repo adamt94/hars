@@ -2,9 +2,8 @@
 //! take the state below zero. Only set_value enforces multiples of step.
 use super::{Helper, Item};
 use ha_core::{Attributes, EntityId, Kind, Range, Schema, ServiceCall, ServiceError};
-use num_bigint::BigInt;
-use num_traits::FromPrimitive;
 use serde_json::{Value, json};
+use std::cmp::Ordering;
 
 pub(super) const NONNEGATIVE: Kind = Kind::Int(Range {
     min: Some(0.0),
@@ -104,37 +103,88 @@ fn compare_float(n: i128, f: f64) -> std::cmp::Ordering {
 
 // The YAML loader preserves Python integers outside the JSON range as
 // decimal text. Keep common counters on the allocation-free i128 path.
-fn big(v: &Value) -> Option<BigInt> {
-    if let Some(n) = integer(v) {
-        return Some(n.into());
+fn big(v: &Value) -> Option<String> {
+    if v.is_f64() || v.is_null() {
+        return None;
     }
-    v.as_str()?.parse().ok()
+    Some(ha_core::py::str_json(v).into_owned())
 }
 
-// Compare the integer against the exact integral part of a finite JSON
-// float. Rounding the state to f64 first can change which operand wins.
-fn big_cmp_float(n: &BigInt, f: f64) -> std::cmp::Ordering {
-    n.cmp(&BigInt::from_f64(f).expect("finite JSON number"))
-        .then_with(|| {
-            0.0_f64
-                .partial_cmp(&f.fract())
-                .unwrap_or(std::cmp::Ordering::Equal)
-        })
+fn magnitude(a: &str, b: &str) -> Ordering {
+    a.len().cmp(&b.len()).then_with(|| a.cmp(b))
 }
 
-fn big_bounds(mut n: BigInt, attrs: &Attributes) -> String {
+fn compare(a: &str, b: &str) -> Ordering {
+    match (a.strip_prefix('-'), b.strip_prefix('-')) {
+        (Some(x), Some(y)) => magnitude(y, x),
+        (Some(_), None) => Ordering::Less,
+        (None, Some(_)) => Ordering::Greater,
+        (None, None) => magnitude(a, b),
+    }
+}
+
+// Only the overflow path needs decimal arithmetic. Both inputs are
+// canonical integers and the schema guarantees a non-negative step.
+fn shift(value: &str, step: &str, decrement: bool) -> String {
+    let mut negative = value.starts_with('-');
+    let mut a = value.trim_start_matches('-');
+    let mut b = step;
+    let subtract = negative != decrement;
+    if magnitude(a, b).is_lt() {
+        std::mem::swap(&mut a, &mut b);
+        negative = decrement;
+    }
+    let mut digits = Vec::with_capacity(a.len() + 2);
+    let mut rhs = b.bytes().rev();
+    let mut carry = 0i16;
+    for x in a.bytes().rev() {
+        let y = i16::from(rhs.next().unwrap_or(b'0') - b'0');
+        let digit = i16::from(x - b'0') + carry + if subtract { -y } else { y };
+        carry = digit.div_euclid(10);
+        digits.push(b'0' + digit.rem_euclid(10) as u8);
+    }
+    if carry > 0 {
+        digits.push(b'1');
+    }
+    while digits.len() > 1 && digits.last() == Some(&b'0') {
+        digits.pop();
+    }
+    if negative && digits != b"0" {
+        digits.push(b'-');
+    }
+    digits.reverse();
+    String::from_utf8(digits).expect("decimal digits")
+}
+
+fn big_cmp_float(n: &str, f: f64) -> Ordering {
+    // Fixed precision prints every integral digit, even above 2**53.
+    let integral = f.trunc();
+    let text = if integral == 0.0 {
+        "0".to_owned()
+    } else {
+        format!("{integral:.0}")
+    };
+    compare(n, &text).then_with(|| 0.0_f64.partial_cmp(&f.fract()).unwrap_or(Ordering::Equal))
+}
+
+fn big_bounds(mut n: String, attrs: &Attributes) -> String {
     let mut float = None;
     if let Some(min) = attrs.get("minimum") {
         if let Some(limit) = big(min) {
-            n = n.max(limit);
+            if compare(&n, &limit).is_lt() {
+                n = limit;
+            }
         } else {
             float = min.as_f64().filter(|&f| !big_cmp_float(&n, f).is_gt());
         }
     }
     if let Some(max) = attrs.get("maximum") {
         if let Some(limit) = big(max) {
-            if float.map_or_else(|| n >= limit, |f| !big_cmp_float(&limit, f).is_gt()) {
-                return limit.to_string();
+            if float.map_or_else(
+                || !compare(&n, &limit).is_lt(),
+                |f| !big_cmp_float(&limit, f).is_gt(),
+            ) {
+                return limit;
             }
         } else if let Some(limit) = max.as_f64()
             && float.map_or_else(|| !big_cmp_float(&n, limit).is_lt(), |f| f >= limit)
@@ -142,14 +192,14 @@ fn big_bounds(mut n: BigInt, attrs: &Attributes) -> String {
             return ha_core::py::repr_float(limit);
         }
     }
-    float.map_or_else(|| n.to_string(), ha_core::py::repr_float)
+    float.map_or_else(|| n, ha_core::py::repr_float)
 }
 
 pub(super) fn restored(s: &str, attrs: &Attributes) -> Option<String> {
     if let Ok(n) = s.parse() {
         return Some(bounded(n, attrs));
     }
-    Some(big_bounds(s.parse().ok()?, attrs))
+    Some(big_bounds(ha_core::parse_python_big_int(s)?, attrs))
 }
 
 pub(super) fn bounded(n: i128, config: &Attributes) -> String {
@@ -163,7 +213,7 @@ pub(super) fn bounded(n: i128, config: &Attributes) -> String {
         };
         let exact = integer(limit);
         if exact.is_none() && limit.is_string() {
-            return big_bounds(n.into(), config);
+            return big_bounds(n.to_string(), config);
         }
         let other = limit.as_f64().unwrap_or_default();
         let order = match (current, exact) {
@@ -240,13 +290,9 @@ pub(super) fn apply(
             let next = if action == "reset" {
                 big(&attrs["initial"]).ok_or_else(invalid)?
             } else {
-                let value = helper.value.parse::<BigInt>().map_err(|_| invalid())?;
+                let value = ha_core::parse_python_big_int(&helper.value).ok_or_else(invalid)?;
                 let step = big(&attrs["step"]).ok_or_else(invalid)?;
-                if action == "increment" {
-                    value + step
-                } else {
-                    value - step
-                }
+                shift(&value, &step, action == "decrement")
             };
             return Ok(big_bounds(next, attrs));
         }
@@ -330,4 +376,15 @@ pub(super) fn apply(
     }
     .ok_or_else(|| ServiceError::Failed("counter overflow".into()))?;
     Ok(bounded(next, attrs))
+}
+
+#[test]
+fn decimal_carry_borrow_and_sign_match_integer_arithmetic() {
+    for n in [-10000i64, -999, -1, 0, 1, 999, 10000] {
+        for step in [0, 1, 999, 10000, 99999] {
+            let (a, b) = (n.to_string(), step.to_string());
+            assert_eq!(shift(&a, &b, false), (n + step).to_string());
+            assert_eq!(shift(&a, &b, true), (n - step).to_string());
+        }
+    }
 }
