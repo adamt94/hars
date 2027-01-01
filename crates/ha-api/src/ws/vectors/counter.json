@@ -92,6 +92,7 @@
       "counter.ceiling": "1",
       "counter.floor": "1.84467440737096e+19",
       "counter.giant": "170141183460469231731687303715884105729",
+      "counter.limited": "1e+38",
       "counter.near": "18446744073709551617",
       "counter.wide": "18446744073709551618"
     },
@@ -140,6 +141,7 @@
       "counter.ceiling": "0",
       "counter.floor": "0",
       "counter.giant": "170141183460469231731687303715884105728",
+      "counter.limited": "1e+38",
       "counter.near": "18446744073709551615",
       "counter.wide": "18446744073709551617"
     },
@@ -230,7 +232,7 @@
       }
     ]
   },
-  "large_store": "{\"key\": \"counter\", \"version\": 1, \"minor_version\": 1, \"data\": {\"items\": [{\"id\": \"big\", \"name\": \"Big\", \"initial\": 18446744073709551616, \"step\": 1, \"minimum\": null, \"maximum\": null, \"restore\": true}, {\"id\": \"floor\", \"name\": \"Floor\", \"initial\": 0, \"step\": 1, \"minimum\": 18446744073709551616, \"maximum\": null, \"restore\": true}, {\"id\": \"near\", \"name\": \"Near\", \"initial\": 18446744073709551615, \"step\": 2, \"minimum\": 18446744073709551616, \"maximum\": null, \"restore\": true}]}}",
+  "large_store": "{\"key\": \"counter\", \"version\": 1, \"minor_version\": 1, \"data\": {\"items\": [{\"id\": \"big\", \"name\": \"Big\", \"initial\": 18446744073709551616, \"step\": 1, \"minimum\": null, \"maximum\": null, \"restore\": true}, {\"id\": \"floor\", \"name\": \"Floor\", \"initial\": 0, \"step\": 1, \"minimum\": 18446744073709551616, \"maximum\": null, \"restore\": true}, {\"id\": \"near\", \"name\": \"Near\", \"initial\": 18446744073709551615, \"step\": 2, \"minimum\": 18446744073709551616, \"maximum\": null, \"restore\": true}, {\"id\": \"limited\", \"name\": \"Limited\", \"initial\": 0, \"step\": 1, \"minimum\": null, \"maximum\": 1e+38, \"restore\": true}]}}",
   "rejected": {
     "msg": {
       "id": 1,

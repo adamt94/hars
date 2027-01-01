@@ -3,6 +3,7 @@
 use super::{Helper, Item};
 use ha_core::{Attributes, EntityId, Kind, Range, Schema, ServiceCall, ServiceError};
 use num_bigint::BigInt;
+use num_traits::FromPrimitive;
 use serde_json::{Value, json};
 
 pub(super) const NONNEGATIVE: Kind = Kind::Int(Range {
@@ -110,14 +111,38 @@ fn big(v: &Value) -> Option<BigInt> {
     v.as_str()?.parse().ok()
 }
 
+// Compare the integer against the exact integral part of a finite JSON
+// float. Rounding the state to f64 first can change which operand wins.
+fn big_cmp_float(n: &BigInt, f: f64) -> std::cmp::Ordering {
+    n.cmp(&BigInt::from_f64(f).expect("finite JSON number"))
+        .then_with(|| {
+            0.0_f64
+                .partial_cmp(&f.fract())
+                .unwrap_or(std::cmp::Ordering::Equal)
+        })
+}
+
 fn big_bounds(mut n: BigInt, attrs: &Attributes) -> String {
-    if let Some(min) = attrs.get("minimum").and_then(big) {
-        n = n.max(min)
+    let mut float = None;
+    if let Some(min) = attrs.get("minimum") {
+        if let Some(limit) = big(min) {
+            n = n.max(limit);
+        } else {
+            float = min.as_f64().filter(|&f| !big_cmp_float(&n, f).is_gt());
+        }
     }
-    if let Some(max) = attrs.get("maximum").and_then(big) {
-        n = n.min(max)
+    if let Some(max) = attrs.get("maximum") {
+        if let Some(limit) = big(max) {
+            if float.map_or_else(|| n >= limit, |f| !big_cmp_float(&limit, f).is_gt()) {
+                return limit.to_string();
+            }
+        } else if let Some(limit) = max.as_f64()
+            && float.map_or_else(|| !big_cmp_float(&n, limit).is_lt(), |f| f >= limit)
+        {
+            return ha_core::py::repr_float(limit);
+        }
     }
-    n.to_string()
+    float.map_or_else(|| n.to_string(), ha_core::py::repr_float)
 }
 
 pub(super) fn restored(s: &str, attrs: &Attributes) -> Option<String> {

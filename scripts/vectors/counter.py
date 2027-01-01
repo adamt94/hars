@@ -136,6 +136,9 @@ async def run(directory):
          "maximum": None, "restore": True},
         {"id": "near", "name": "Near", "initial": 2**64 - 1, "step": 2, "minimum": 2**64,
          "maximum": None, "restore": True}]}}
+    large["data"]["items"].append({
+        "id": "limited", "name": "Limited", "initial": 0, "step": 1,
+        "minimum": None, "maximum": 1e38, "restore": True})
     raw = json.dumps(large)
     with tempfile.TemporaryDirectory() as old:
         path = Path(old) / ".storage"
@@ -158,6 +161,11 @@ async def restart(directory, config):
     fresh.config_entries = ConfigEntries(fresh, {})
     await fresh.config_entries.async_initialize()
     await bootstrap.async_load_base_functionality(fresh)
+    if "giant" in config["counter"]:
+        from homeassistant.helpers import restore_state
+        state = core.State("counter.limited", str(2**127))
+        restore_state.async_get(fresh).last_states[state.entity_id] = (
+            restore_state.StoredState(state, None, state.last_updated))
     assert await async_setup_component(fresh, "counter", config)
     restored = {s.entity_id: [s.state, dict(s.attributes)]
                 for s in fresh.states.async_all("counter")}

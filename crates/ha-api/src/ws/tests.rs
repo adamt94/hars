@@ -4220,6 +4220,16 @@ async fn counter_collection_and_restore_match_ha() {
     )
     .unwrap();
     let h = Hass::new();
+    std::fs::write(
+        dir.join(".storage/core.restore_state"),
+        json!({
+            "version":1,"minor_version":1,"key":"core.restore_state",
+            "data":[{"state":{"entity_id":"counter.limited","state":(1u128<<127).to_string()}}]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    h.set_restore(ha_core::restore::RestoreState::load(&dir));
     let reg = ha_registry::Registry::new(&h, &dir, Default::default());
     let components = ha_components::Components::load_strict(&dir).unwrap();
     let yaml =

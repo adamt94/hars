@@ -1127,6 +1127,7 @@ dependencies = [
  "jiff 0.2.43",
  "md-5 0.10.6",
  "num-bigint",
+ "num-traits",
  "parking_lot",
  "serde",
  "serde_json",
