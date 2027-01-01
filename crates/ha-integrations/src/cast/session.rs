@@ -185,8 +185,6 @@ impl Session {
     }
 
     fn wait_for(&mut self, id: u64, then: Then, reply: Reply) {
-        // Commands whose caller gave up are never answered.
-        self.pending.retain(|p| !p.reply.is_closed());
         self.pending.push(Pending { id, then, reply });
     }
 
@@ -194,7 +192,31 @@ impl Session {
         self.status.as_ref()?.app_id.as_deref()
     }
 
+    /// The hub's timeout drops its receiver. Wake the socket loop even if
+    /// the device is silent, without another timer for each command.
+    pub async fn cancelled(&mut self) {
+        std::future::poll_fn(|cx| {
+            let before = self.pending.len();
+            self.pending
+                .retain_mut(|p| p.reply.poll_closed(cx).is_pending());
+            if before == self.pending.len() {
+                std::task::Poll::Pending
+            } else {
+                std::task::Poll::Ready(())
+            }
+        })
+        .await
+    }
+
     pub fn command(&mut self, command: Command, reply: Reply) {
+        // Enforce the same bound as the input queue before sending anything.
+        if self.pending.len() >= super::hub::COMMANDS {
+            self.pending.retain(|p| !p.reply.is_closed());
+            if self.pending.len() >= super::hub::COMMANDS {
+                let _ = reply.send(Err(Failure::Failed));
+                return;
+            }
+        }
         match command {
             Command::Volume(volume) => {
                 let mut message = of_type("SET_VOLUME");
@@ -336,7 +358,10 @@ impl Session {
         let id = data.get("requestId").and_then(Value::as_u64);
         if let Some(at) = self.pending.iter().position(|p| Some(p.id) == id) {
             let Pending { then, reply, .. } = self.pending.swap_remove(at);
-            self.answered(then, reply, kind, &data);
+            // A late response must not start the next step of an expired launch.
+            if !reply.is_closed() {
+                self.answered(then, reply, kind, &data);
+            }
         }
     }
 
@@ -484,4 +509,45 @@ impl Session {
 
 pub fn of_type(kind: &str) -> Map<String, Value> {
     Map::from_iter([("type".to_owned(), json!(kind))])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn unanswered_commands_are_bounded_and_cancelled_without_traffic() {
+        let mut session = Session::start(CastType::Cast);
+        let mut callers = Vec::new();
+        for _ in 0..super::super::hub::COMMANDS {
+            let (reply, rx) = oneshot::channel();
+            session.command(Command::Start(MEDIA_RECEIVER.into()), reply);
+            callers.push(rx);
+        }
+        session.out.clear();
+        let (reply, rx) = oneshot::channel();
+        session.command(Command::Quit, reply);
+        assert_eq!(rx.await.unwrap(), Err(Failure::Failed));
+        assert!(session.out.is_empty());
+
+        // The hub times out even if the receiver keeps answering pings.
+        let timeout = std::time::Duration::from_secs(10);
+        let caller = callers.pop().unwrap();
+        let (expired, ()) =
+            tokio::join!(tokio::time::timeout(timeout, caller), session.cancelled());
+        assert!(expired.is_err());
+        assert_eq!(session.pending.len(), callers.len());
+
+        // If a response wins select! against cancellation, it must not
+        // launch a new app on behalf of the expired caller.
+        let id = session.pending.last().unwrap().id;
+        drop(callers.pop());
+        session.receive(&proto::Message {
+            source: RECEIVER,
+            namespace: NS_RECEIVER,
+            payload: &json!({"requestId":id,"type":"RECEIVER_STATUS","status":{}}).to_string(),
+        });
+        assert!(session.out.is_empty());
+        assert_eq!(session.pending.len(), callers.len());
+    }
 }

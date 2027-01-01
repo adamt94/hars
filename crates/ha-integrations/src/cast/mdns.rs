@@ -168,6 +168,58 @@ mod tests {
         }
     }
 
+    #[tokio::test(start_paused = true)]
+    async fn a_host_update_reaches_every_instance_using_it() {
+        let now = Instant::now();
+        let mut browser = Browser::default();
+        let mut packet = hex(&vectors()["mdns"][0]["packet"]);
+        assert_eq!(browser.receive(&packet, now).len(), 1);
+        // Change only the PTR name (the SRV and TXT owners point to it).
+        let name = b"Chromecast-1";
+        let start = packet.windows(name.len()).position(|w| w == name).unwrap();
+        packet[start + name.len() - 1] = b'2';
+        assert_eq!(browser.receive(&packet, now).len(), 1);
+        assert!(browser.receive(&browse(), now).is_empty());
+        // An A record alone changes both devices, with no new PTR.
+        let mut address = vec![0, 0, 0x84, 0, 0, 0, 0, 1, 0, 0, 0, 0];
+        mdns::write_name(&mut address, "chromecast-1.local.", TYPE);
+        address.extend([0, 1, 0, 1, 0, 0, 0, 120, 0, 4, 192, 0, 2, 99]);
+        let events = browser.receive(&address, now);
+        assert_eq!(events.len(), 2);
+        assert!(
+            events
+                .iter()
+                .all(|event| matches!(event, Event::Found(_, s) if s.host == "192.0.2.99"))
+        );
+        assert!(browser.receive(&address, now).is_empty());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_new_target_drops_the_old_address_and_falls_back_to_its_name() {
+        let mut packet = hex(&vectors()["mdns"][0]["packet"]);
+        let mut browser = Browser::default();
+        let now = Instant::now();
+        assert_eq!(browser.receive(&packet, now).len(), 1);
+        // The same instance moves, with no address for the new SRV target.
+        packet[11] = 2;
+        let host = b"chromecast-1";
+        let start = packet.windows(host.len()).position(|w| w == host).unwrap();
+        packet[start + host.len() - 1] = b'2';
+        assert!(browser.receive(&packet, now).is_empty());
+        assert!(browser.services.hosts.is_empty());
+        for attempt in 1..=TRIES {
+            let (query, events) = browser.tick(browser.next().unwrap());
+            assert!(query.is_some());
+            if attempt < TRIES {
+                assert!(events.is_empty());
+            } else {
+                assert!(
+                    matches!(&events[..], [Event::Found(_, s)] if s.host == "chromecast-2.local")
+                );
+            }
+        }
+    }
+
     /// Asked for again at 75, 85 and 95 % of its life, and gone at its end.
     #[tokio::test(start_paused = true)]
     async fn a_silent_device_is_asked_for_and_then_lost() {

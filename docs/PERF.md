@@ -158,6 +158,10 @@ Criterion prints the change and whether it is significant. Add a bench to
 `cargo bench -p ha-integrations --bench esphome` measures duplicate and
 changing sensor reports after decoding, including publication when needed.
 
+`cargo bench -p ha-integrations --bench mdns` replays unrelated queries
+and repeat announcements with 32 known Cast devices, including the timer
+work the browser does after each packet.
+
 `crates/ha-integrations/benches/switchbot.rs`
 (`cargo bench -p ha-integrations`) has
 `switchbot_report/remote_unchanged`: what a SwitchBot Cloud entry writes

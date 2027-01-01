@@ -48,6 +48,10 @@ name = "esphome"
 harness = false
 
 [[bench]]
+name = "mdns"
+harness = false
+
+[[bench]]
 name = "switchbot"
 harness = false
 

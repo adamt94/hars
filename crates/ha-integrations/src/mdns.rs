@@ -218,6 +218,8 @@ pub(crate) struct Instance {
     ask_at: Option<Instant>,
     /// What it said may be old: ask for all of it, once.
     doubted: bool,
+    /// Its service data or address list needs comparing with the last report.
+    dirty: bool,
     /// What was said of it last.
     told: Option<Service>,
 }
@@ -264,6 +266,8 @@ pub(crate) struct Browser {
     /// Whether IPv6 addresses do.
     v6: bool,
     pub(crate) instances: Vec<Instance>,
+    // An SRV changed host. Drop orphaned addresses after the whole packet.
+    prune_hosts: bool,
     /// The hosts' addresses. Kept while an instance names the host.
     pub(crate) hosts: Vec<(String, Vec<IpAddr>)>,
 }
@@ -276,6 +280,7 @@ impl Browser {
             v6,
             instances: Vec::new(),
             hosts: Vec::new(),
+            prune_hosts: false,
         }
     }
 
@@ -333,7 +338,12 @@ impl Browser {
                             (port, target, self.instance(&name))
                             && ttl > 0
                         {
-                            instance.target = Some((target.to_lowercase(), port));
+                            let target = (target.to_lowercase(), port);
+                            if instance.target.as_ref() != Some(&target) {
+                                let replaced = instance.target.replace(target).is_some();
+                                instance.dirty = true;
+                                self.prune_hosts |= replaced;
+                            }
                         }
                     }
                     (SRV, TXT) => {
@@ -341,7 +351,11 @@ impl Browser {
                         if let Some(instance) = self.instance(&name)
                             && ttl > 0
                         {
-                            instance.text = Some(parse_text(&packet[data..end], keys));
+                            let text = parse_text(&packet[data..end], keys);
+                            if instance.text.as_ref() != Some(&text) {
+                                instance.text = Some(text);
+                                instance.dirty = true;
+                            }
                         }
                     }
                     (A, A) if length == 4 && ttl > 0 => {
@@ -387,6 +401,7 @@ impl Browser {
             // What went unanswered is asked for again.
             if instance.asked >= TRIES && now.duration_since(instance.seen) >= REST {
                 instance.asked = 0;
+                instance.dirty = true;
             }
             instance.seen = now;
             instance.refreshed = 0;
@@ -404,6 +419,7 @@ impl Browser {
                 ask_at: None,
                 doubted: false,
                 told: None,
+                dirty: true,
             });
         }
     }
@@ -411,7 +427,14 @@ impl Browser {
     /// A packet's addresses of a family replace those that were known.
     fn address(&mut self, host: String, address: IpAddr, fresh: &mut Vec<(String, bool)>) {
         let named = |i: &Instance| i.target.as_ref().is_some_and(|(target, _)| *target == host);
-        if !self.instances.iter().any(named) {
+        let mut used = false;
+        for instance in &mut self.instances {
+            if named(instance) {
+                instance.dirty = true;
+                used = true;
+            }
+        }
+        if !used {
             return;
         }
         let v4 = address.is_ipv4();
@@ -438,6 +461,7 @@ impl Browser {
     /// of if they are news.
     pub(crate) fn settle(&mut self, now: Instant) -> Vec<Event> {
         let mut events = Vec::new();
+        let before = self.instances.len();
         self.instances.retain(|instance| {
             let stays = instance.expires() > now;
             if !stays && instance.told.is_some() {
@@ -445,12 +469,18 @@ impl Browser {
             }
             stays
         });
-        let instances = &self.instances;
-        self.hosts.retain(|(host, _)| {
-            let named = |i: &Instance| i.target.as_ref().is_some_and(|(target, _)| target == host);
-            instances.iter().any(named)
-        });
+        if std::mem::take(&mut self.prune_hosts) || before != self.instances.len() {
+            let instances = &self.instances;
+            self.hosts.retain(|(host, _)| {
+                let named =
+                    |i: &Instance| i.target.as_ref().is_some_and(|(target, _)| target == host);
+                instances.iter().any(named)
+            });
+        }
         for instance in &mut self.instances {
+            if !std::mem::take(&mut instance.dirty) {
+                continue;
+            }
             let (Some((target, port)), Some(text)) = (&instance.target, &instance.text) else {
                 // Its announcement was cut short: ask for the rest.
                 if instance.asked == 0 && instance.ask_at.is_none() {
@@ -521,6 +551,8 @@ impl Browser {
                 instance.doubted = false;
                 if due {
                     instance.asked += 1;
+                    // With no address, fall back to the host name on the last try.
+                    instance.dirty |= instance.asked == TRIES;
                     instance.ask_at = (instance.asked < TRIES)
                         .then(|| now + Duration::from_secs(1 << instance.asked));
                 }
