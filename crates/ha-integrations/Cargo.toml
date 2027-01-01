@@ -44,6 +44,10 @@ tracing-subscriber = { version = "0.3.23", default-features = false, features = 
 tokio = { version = "1.54.1", features = ["macros", "rt", "rt-multi-thread", "test-util", "net", "io-util"] }
 
 [[bench]]
+name = "esphome"
+harness = false
+
+[[bench]]
 name = "switchbot"
 harness = false
 

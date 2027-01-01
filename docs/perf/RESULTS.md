@@ -1763,3 +1763,19 @@ The 0.13–0.15 wakeups/s is the ESPHome proxy's 20 s TCP keepalive; no Bluetoot
 timer wakes during the quiet window. When no BTHome entry is active and no
 config flow is scanning, proxies stay unsubscribed and no Bluetooth task or
 timer runs.
+
+### ESPHome state reports, 2027-01-01
+
+Criterion on macOS arm64, `cargo bench -p ha-integrations --bench esphome`,
+main `22903cf1` with the bench added versus #158. One numeric sensor after
+discovery, excluding transport and decoding. Point estimates in ns/report.
+
+| Input | Main | First run | Repeat | Revision 1 | Revision 2 |
+|---|---:|---:|---:|---:|---:|
+| Identical | 1,118 | 148 | 68 | 66 | 69 |
+| Alternating | 960 | 1,173 | 990 | 950 | 914 |
+
+Criterion flagged a regression on alternating reports in the first two
+runs. The two revisions showed no significant change and then a small
+improvement. Concurrent builds varied across runs. The benchmark
+uses a single device with no shared keys and no retained readings.

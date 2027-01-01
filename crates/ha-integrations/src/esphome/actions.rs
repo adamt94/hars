@@ -198,7 +198,7 @@ async fn execute(
     let data_wanted = service.supports_response == ONLY
         || (service.supports_response == OPTIONAL && call.return_response);
 
-    if !link.is_available() {
+    if link.session().is_none() {
         return Err(failed(link.node().not_connected()));
     }
     let answer = if wait {

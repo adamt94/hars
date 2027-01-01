@@ -147,7 +147,11 @@ log (as much of it as hars's log level shows).
   missing/NaN -> `unknown`) and text sensors.
 - **Binary sensors:** contact, motion, connectivity, and status binary sensors
   (`is_status_binary_sensor` stays available and reports `off` while the device
-  is disconnected, while other entities go `unavailable`).
+  is disconnected). A node that announces deep sleep and disconnects
+  cleanly keeps its other entities available with their last readings.
+  Unexpected drops still mark them `unavailable`.
+- **Repeated reports** leave the reporting time unchanged. Events, sensors
+  with `force_update` and the first report on each connection still count.
 - **Events** show the last occurrence and its type. When a node reconnects,
   its event entities show the same timestamp until the next event arrives.
 - **Switches and buttons:** `switch.turn_on`/`turn_off`/`toggle` (including

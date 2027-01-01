@@ -2058,6 +2058,7 @@ async fn keepalive_pong_timeout_and_expected_disconnect_cooldown() {
                     e.str_field(2, "clock-node");
                     e.str_field(3, "AA:BB:CC:DD:EE:99");
                     e.str_field(4, "2026.5.0");
+                    e.bool_field(7, true); // deep sleep
                 }
                 let mut local_pings = 0u32;
                 while let Ok((mid, payload)) = read_srv_packet(&mut srv, &mut ciphers).await {
@@ -2072,6 +2073,8 @@ async fn keepalive_pong_timeout_and_expected_disconnect_cooldown() {
                                 write_srv_packet(&mut srv, &mut ciphers, msg::HELLO_RESPONSE, &b)
                                     .await;
                         }
+                        // The third connection drops during the wake-up listing.
+                        msg::DEVICE_INFO_REQUEST if n == 3 => break,
                         msg::DEVICE_INFO_REQUEST => {
                             let _ = write_srv_packet(
                                 &mut srv,
@@ -2082,6 +2085,19 @@ async fn keepalive_pong_timeout_and_expected_disconnect_cooldown() {
                             .await;
                         }
                         msg::LIST_ENTITIES_REQUEST => {
+                            let mut button = Vec::new();
+                            let mut e = Encoder::new(&mut button);
+                            e.str_field(1, "restart");
+                            e.fixed32_field(2, 1);
+                            e.str_field(3, "Restart");
+                            write_srv_packet(
+                                &mut srv,
+                                &mut ciphers,
+                                msg::LIST_ENTITIES_BUTTON_RESPONSE,
+                                &button,
+                            )
+                            .await
+                            .unwrap();
                             let _ = write_srv_packet(
                                 &mut srv,
                                 &mut ciphers,
@@ -2193,9 +2209,13 @@ async fn keepalive_pong_timeout_and_expected_disconnect_cooldown() {
     tokio::task::yield_now().await;
     assert_eq!(connects.load(Ordering::Acquire), 2);
 
+    let button = ha_core::EntityId::parse("button.clock_node_restart").unwrap();
+    let state = || hass.states().get(&button).unwrap();
+    assert_eq!(state().state.as_str(), "unknown");
     tokio::time::advance(EXPECTED_DISCONNECT_COOLDOWN).await;
     tokio::task::yield_now().await;
     assert_eq!(connects.load(Ordering::Acquire), 3);
+    assert_eq!(state().state.as_str(), "unavailable");
 
     task.abort();
     let _ = task.await;
@@ -3909,7 +3929,7 @@ async fn event_reconnect_recovers_the_last_press_without_triggering_another() {
     entities.on_state(report("hold"));
     let last = hass.states().get(&id).unwrap();
     assert_eq!(last.state.as_str(), v["event"]["state"]);
-    entities.on_disconnect(false);
+    entities.on_disconnect(false, false);
     tokio::time::advance(std::time::Duration::from_secs(5)).await;
     entities.on_connect(
         "127.0.0.1",
@@ -3929,4 +3949,262 @@ async fn event_reconnect_recovers_the_last_press_without_triggering_another() {
     assert!(hass.states().get(&id).is_none());
     assert!(registry.snapshot().entities.is_empty());
     assert!(hass.restore().extra_data_now(id.as_str()).is_none());
+}
+
+#[tokio::test(start_paused = true)]
+async fn sleep_and_repeated_reports_match_ha() {
+    use proto::{EntityInfo, EntityState};
+    let cases: Vec<Value> = serde_json::from_str(include_str!("vectors/reports.json")).unwrap();
+    let fixture = plaintext_node();
+    for case in cases {
+        let hass =
+            Hass::with_clock(SimulatedClock::new("2026-06-01T00:00:00Z".parse().unwrap()).clock());
+        let registry = Registry::in_memory(&hass, Registries::default());
+        let components = Components::new(&hass, registry, Profiles::default());
+        let mut node = super::entity::NodeEntities::new(components, "entry".into(), false);
+        let mut device = proto::DeviceInfoResponse::decode(&fixture.device_info_pb).unwrap();
+        device.has_deep_sleep = case["deep_sleep"].as_bool().unwrap();
+        let (tx, _rx) = mpsc::channel(1);
+        let connect = |node: &mut super::entity::NodeEntities| {
+            let mut infos: Vec<_> = fixture
+                .entities
+                .iter()
+                .filter_map(|(mid, data)| {
+                    let mut info = EntityInfo::decode(*mid, data).unwrap()?;
+                    match &mut info {
+                        EntityInfo::Sensor(s) => s.force_update = s.key == 1002,
+                        EntityInfo::BinarySensor(_) | EntityInfo::Event(_) => {}
+                        _ => return None,
+                    }
+                    Some(info)
+                })
+                .collect();
+            // List the same sensor key on the main device and its child.
+            for device_id in [0, 101] {
+                infos.push(EntityInfo::Sensor(proto::SensorInfo {
+                    device_id,
+                    key: 6,
+                    name: "Shared".into(),
+                    disabled_by_default: device_id != 0 && case["child_enabled"] == false,
+                    object_id: "shared".into(),
+                    ..Default::default()
+                }));
+            }
+            node.on_connect("127.0.0.1", (1, 10), &device, listing(infos), tx.clone());
+        };
+        connect(&mut node);
+        let get = |id: &str| {
+            hass.states()
+                .get(&ha_core::EntityId::parse(id).unwrap())
+                .unwrap()
+        };
+        let sensor = |key| {
+            EntityState::Sensor(proto::SensorState {
+                key,
+                state: 10.0,
+                ..Default::default()
+            })
+        };
+        let motion = "binary_sensor.living_room_living_room_node_motion";
+        let packets = [
+            (
+                2,
+                motion,
+                EntityState::BinarySensor(proto::BinarySensorState {
+                    key: 3001,
+                    state: true,
+                    ..Default::default()
+                }),
+            ),
+            (
+                3,
+                "sensor.living_room_living_room_node_temperature",
+                sensor(1001),
+            ),
+            (
+                4,
+                "sensor.living_room_living_room_node_total_energy",
+                sensor(1002),
+            ),
+            (
+                5,
+                "event.study_desk_sub_keypad",
+                EntityState::Event(proto::EventState {
+                    key: 13001,
+                    device_id: 101,
+                    event_type: "hold".into(),
+                }),
+            ),
+        ];
+        let mut reports = Vec::new();
+        for batch in 0..3 {
+            if batch == 2 {
+                node.on_disconnect(false, case["expected"].as_bool().unwrap());
+                assert_eq!(get(motion).state.as_str(), case["contact"]);
+                assert_eq!(
+                    get("binary_sensor.living_room_living_room_node_status")
+                        .state
+                        .as_str(),
+                    case["status"]
+                );
+                connect(&mut node);
+                if let Some(expected) = case.get("second_sleep") {
+                    node.on_disconnect(false, true);
+                    assert_eq!(get(motion).state.as_str(), expected);
+                    connect(&mut node);
+                }
+            }
+            for (key, id, packet) in &packets {
+                tokio::time::advance(Duration::from_secs(1)).await;
+                node.on_state(packet.clone());
+                if get(id).last_reported.get() == hass.clock().now() {
+                    reports.push(*key);
+                }
+            }
+        }
+        assert_eq!(json!(reports), case["reports"]);
+        let mut shared = Vec::new();
+        for device_id in [0, 101, 101, 0, 0, 101] {
+            tokio::time::advance(Duration::from_secs(1)).await;
+            node.on_state(EntityState::Sensor(proto::SensorState {
+                device_id,
+                key: 6,
+                state: 10.0,
+                ..Default::default()
+            }));
+            if device_id != 0 && case["child_enabled"] == false {
+                assert!(
+                    hass.states()
+                        .get(&ha_core::EntityId::parse("sensor.study_desk_sub_shared").unwrap())
+                        .is_none()
+                );
+                continue;
+            }
+            let id = if device_id == 0 {
+                "sensor.living_room_living_room_node_shared"
+            } else {
+                "sensor.study_desk_sub_shared"
+            };
+            if get(id).last_reported.get() == hass.clock().now() {
+                shared.push(device_id);
+            }
+        }
+        assert_eq!(json!(shared), case["shared"]);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn sleeping_platforms_keep_readings_but_refuse_commands() {
+    let hass =
+        Hass::with_clock(SimulatedClock::new("2026-06-01T00:00:00Z".parse().unwrap()).clock());
+    let registry = Registry::in_memory(&hass, Registries::default());
+    let components = Components::new(&hass, registry, Profiles::default());
+    let mut node = super::entity::NodeEntities::new(components, "entry".into(), false);
+    let mut fixture = plaintext_node();
+    for (json, case) in [
+        (include_str!("vectors/climate.json"), "metric"),
+        (include_str!("vectors/media_player.json"), "current"),
+    ] {
+        let vectors: Value = serde_json::from_str(json).unwrap();
+        fixture
+            .entities
+            .push(climate::packets(&vectors[case]["entities"]).remove(0));
+        fixture
+            .initial_states
+            .push(climate::packets(&vectors[case]["states"]).remove(0));
+    }
+    let mut device = proto::DeviceInfoResponse::decode(&fixture.device_info_pb).unwrap();
+    device.has_deep_sleep = true;
+    let (tx, mut rx) = mpsc::channel(4);
+    let connect = |node: &mut super::entity::NodeEntities| {
+        let mut list = listing(
+            fixture
+                .entities
+                .iter()
+                .filter_map(|(mid, data)| proto::EntityInfo::decode(*mid, data).unwrap())
+                .collect(),
+        );
+        list.services.push(proto::UserService {
+            name: "wake".into(),
+            key: 1,
+            ..Default::default()
+        });
+        node.on_connect("127.0.0.1", (1, 14), &device, list, tx.clone());
+    };
+    let report = |node: &mut super::entity::NodeEntities| {
+        for (mid, data) in &fixture.initial_states {
+            node.on_state(proto::EntityState::decode(*mid, data).unwrap().unwrap());
+        }
+    };
+    connect(&mut node);
+    report(&mut node);
+    let first = hass.states().all();
+    let now = hass.clock().now();
+    // The fixture includes every platform, including text sensors under sensor.
+    assert_eq!(
+        first
+            .iter()
+            .map(|s| s.entity_id.domain())
+            .collect::<std::collections::HashSet<_>>()
+            .len(),
+        13
+    );
+    tokio::time::advance(Duration::from_secs(1)).await;
+    report(&mut node);
+    for s in &first {
+        let current = hass.states().get(&s.entity_id).unwrap();
+        assert_eq!(
+            current.last_reported.get(),
+            now,
+            "duplicate {}",
+            s.entity_id
+        );
+    }
+    for _ in 0..2 {
+        node.on_disconnect(false, true);
+        for s in &first {
+            let current = hass.states().get(&s.entity_id).unwrap();
+            if s.entity_id.as_str().ends_with("_status") {
+                assert_eq!(current.state.as_str(), "off");
+            } else {
+                assert_eq!(current.state, s.state, "{}", s.entity_id);
+                assert_eq!(current.attributes, s.attributes, "{}", s.entity_id);
+            }
+        }
+        for (domain, service, data) in [
+            (
+                "switch",
+                "turn_on",
+                json!({"entity_id":"switch.living_room_living_room_node_relay"}),
+            ),
+            (DOMAIN, "livingroom_node_wake", json!({})),
+        ] {
+            let err = hass
+                .call_service(
+                    domain,
+                    service,
+                    data.as_object().unwrap().clone(),
+                    None,
+                    false,
+                    None,
+                )
+                .await
+                .unwrap_err();
+            assert!(err.to_string().contains("Not connected"), "{err}");
+        }
+        assert!(rx.try_recv().is_err());
+        connect(&mut node);
+    }
+    tokio::time::advance(Duration::from_secs(1)).await;
+    report(&mut node);
+    for s in &first {
+        if !matches!(s.entity_id.domain(), "event" | "button") {
+            assert_eq!(
+                hass.states().get(&s.entity_id).unwrap().last_reported.get(),
+                hass.clock().now(),
+                "{}",
+                s.entity_id
+            );
+        }
+    }
 }

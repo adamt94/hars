@@ -1,0 +1,77 @@
+[
+ {
+  "deep_sleep": true,
+  "expected": true,
+  "contact": "on",
+  "status": "off",
+  "reports": [
+   2,
+   3,
+   4,
+   5,
+   4,
+   5,
+   2,
+   3,
+   4,
+   5
+  ],
+  "second_sleep": "on",
+  "child_enabled": true,
+  "shared": [
+   0,
+   101,
+   0,
+   101
+  ]
+ },
+ {
+  "deep_sleep": true,
+  "expected": false,
+  "contact": "unavailable",
+  "status": "off",
+  "reports": [
+   2,
+   3,
+   4,
+   5,
+   4,
+   5,
+   2,
+   3,
+   4,
+   5
+  ],
+  "second_sleep": "on",
+  "child_enabled": true,
+  "shared": [
+   0,
+   101,
+   0,
+   101
+  ]
+ },
+ {
+  "deep_sleep": false,
+  "expected": true,
+  "contact": "unavailable",
+  "status": "off",
+  "reports": [
+   2,
+   3,
+   4,
+   5,
+   4,
+   5,
+   2,
+   3,
+   4,
+   5
+  ],
+  "child_enabled": false,
+  "shared": [
+   0,
+   0
+  ]
+ }
+]

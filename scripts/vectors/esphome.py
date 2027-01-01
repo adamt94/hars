@@ -16,6 +16,7 @@ disconnect/reconnect, and config flow, as Home Assistant 2026.6.1 runs them.
 
 Writes:
 - crates/ha-integrations/src/esphome/vectors/device.json
+- crates/ha-integrations/src/esphome/vectors/reports.json
 - crates/ha-integrations/src/esphome/vectors/climate.json
 - crates/ha-integrations/src/esphome/vectors/media_player.json
 - crates/ha-integrations/src/esphome/vectors/actions.json
@@ -2855,7 +2856,66 @@ async def run_log_scenarios() -> list:
     ]
 
 
+async def run_reports():
+    """Exercise HA's dispatch filter, reconnect and availability callbacks."""
+    from aioesphomeapi import (
+        APIVersion, BinarySensorInfo, BinarySensorState, DeviceInfo,
+        Event, SensorInfo, SensorState,
+    )
+    from homeassistant.components.esphome.binary_sensor import EsphomeBinarySensor
+    from homeassistant.components.esphome.entry_data import RuntimeEntryData
+    from homeassistant.components.esphome.manager import ESPHomeManager
+
+    result = []
+    for deep_sleep, expected in ((True, True), (True, False), (False, True)):
+        entry = RuntimeEntryData("entry", "Test", None, None)
+        manager = SimpleNamespace(entry_data=entry, host="node", hass=SimpleNamespace(is_stopping=False))
+        device = DeviceInfo(name="node", has_deep_sleep=deep_sleep)
+        entry.async_on_connect(manager.hass, device, APIVersion(1, 10))
+        status = EsphomeBinarySensor(entry, BinarySensorInfo(key=1, is_status_binary_sensor=True), BinarySensorState)
+        contact = EsphomeBinarySensor(entry, BinarySensorInfo(key=2), BinarySensorState)
+        entry.info[SensorInfo] = {(0, 4): SensorInfo(key=4, force_update=True)}
+        calls = []
+        packets = [
+            BinarySensorState(key=2, state=True),
+            SensorState(key=3, state=10),
+            SensorState(key=4, state=10),
+            Event(key=5, event_type="press"),
+        ]
+        for state in packets:
+            entry.state_subscriptions[type(state), 0, state.key] = lambda s=state: calls.append(s.key)
+        for state in packets * 2:
+            entry.async_update_state(state)
+        contact._update_state_from_entry_data()
+        await ESPHomeManager.on_disconnect(manager, expected)
+        contact._on_entry_data_changed()
+        status._on_entry_data_changed()
+        result.append({
+            "deep_sleep": deep_sleep, "expected": expected,
+            "contact": contact.state if contact.available else "unavailable",
+            "status": status.state, "reports": calls,
+        })
+        entry.async_on_connect(manager.hass, device, APIVersion(1, 10))
+        if deep_sleep:
+            await ESPHomeManager.on_disconnect(manager, True)
+            contact._on_entry_data_changed()
+            result[-1]["second_sleep"] = contact.state if contact.available else "unavailable"
+            entry.async_on_connect(manager.hass, device, APIVersion(1, 10))
+        for state in packets:
+            entry.async_update_state(state)
+        shared = []
+        # A disabled entity has no subscription, but its packet still counts.
+        result[-1]["child_enabled"] = deep_sleep
+        for dev in ((0, 101) if result[-1]["child_enabled"] else (0,)):
+            entry.state_subscriptions[SensorState, dev, 6] = lambda d=dev: shared.append(d)
+        for dev in (0, 101, 101, 0, 0, 101):
+            entry.async_update_state(SensorState(key=6, state=10, device_id=dev))
+        result[-1]["shared"] = shared
+    return result
+
+
 SETS = {
+    "reports.json": run_reports,
     "media_player.json": run_media_player_scenarios,
     "device.json": run_device_scenarios,
     "climate.json": run_climate_scenarios,

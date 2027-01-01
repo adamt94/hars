@@ -6,7 +6,7 @@ password when required). `hars` connects over TCP, creates the device and its
 entities (`sensor`, `text_sensor`, `binary_sensor`, `switch`, `button`,
 `number`, `select`, `light`, `cover`, `fan`, `lock`, `event`, `climate`, `media_player`), receives pushed state updates, forwards service
 calls back to the device, marks entities `unavailable` (and status binary
-sensors `off`) on disconnect, and keeps the entry working across restarts until
+sensors `off`) on unexpected disconnect, and keeps the entry working across restarts until
 the user deletes it.
 
 ## Sub-features
@@ -40,6 +40,12 @@ Preconditions:
 
 - **Add via UI.** Open `/config/integrations/dashboard` in `$V browser`, click `Add integration`, search/select `ESPHome`, enter `127.0.0.1` and `<port>`, and submit. Capture before/after screenshots and ARIA snapshots; the created device appears in the confirmation dialog and under **ESPHome** on `/config/integrations/dashboard`.
 - **Verify entities & states.** Run `$V api GET /api/states --save esphome-states` and `$V ws '{"type":"config/device_registry/list"}' --save esphome-devices`. All expected entities exist with live states and expected attributes; `core.config_entries` holds the `esphome` entry with `version: 1`, `minor_version: 1`, and `options.allow_service_calls: false`.
+- **Expected sleep.** Set `has_deep_sleep=True` in the stand-in’s device
+  info, report temperature and send `DisconnectRequest`. Check the temperature
+  stays available while the status sensor reports `off`. A dropped TCP
+  connection without that request should mark the temperature unavailable.
+  Run `cargo test -p ha-integrations sleep_and_repeated_reports_match_ha`
+  to check the live reporting timestamps (REST caches them).
 - **Events.** Use the keypad from `sample_device_fixture` in `scripts/vectors/esphome.py`.
   Push an `EventResponse` for key 13001 on sub-device 101 with type `hold`.
   Run `$V api GET /api/states/event.study_desk_sub_keypad --until hold`.

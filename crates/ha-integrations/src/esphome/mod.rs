@@ -259,6 +259,17 @@ pub async fn run(
             Ok(v) => v,
             Err(err) => {
                 tracing::warn!("esphome {}: setup failed: {err}", cfg.host);
+                // After hello, a transport loss ends the sleeping node's
+                // availability. HA closes a timed-out listing gracefully.
+                if nodes.link().is_available()
+                    && !matches!(
+                        err,
+                        ApiError::ExpectedDisconnect
+                            | ApiError::Timeout("device_info_and_list_entities")
+                    )
+                {
+                    nodes.on_disconnect(is_stopping(&hass), false);
+                }
                 session.disconnect_gracefully().await;
                 drop(session);
                 if err.is_auth_or_encryption_fatal() {
@@ -343,7 +354,7 @@ pub async fn run(
 
         if let Err(err) = session.subscribe(!hass.is_shadow()).await {
             tracing::warn!("esphome {}: subscribing failed: {err}", cfg.host);
-            nodes.on_disconnect(is_stopping(&hass));
+            nodes.on_disconnect(is_stopping(&hass), false);
             session.disconnect_gracefully().await;
             drop(session);
             tries = 1;
@@ -378,7 +389,7 @@ pub async fn run(
         let expected = matches!(disconnect_reason, Err(ApiError::ExpectedDisconnect));
 
         requests.on_disconnect();
-        nodes.on_disconnect(is_stopping(&hass));
+        nodes.on_disconnect(is_stopping(&hass), expected);
         if !expected && !matches!(disconnect_reason, Err(ApiError::Timeout(_))) {
             session.disconnect_gracefully().await;
         }
