@@ -75,6 +75,14 @@ stable handles, required state, commands and observable proof.
 
 Not mapped yet:
 
+- **SwitchBot IR climate** can be checked offline with
+  `cargo test --locked -p ha-integrations climate_in_fahrenheit_matches_ha`.
+  For a debug run set `HARS_DEV_SWITCHBOT_HOST` to a loopback stand-in that
+  lists the DIY remote, select US customary units and add SwitchBot Cloud.
+  Check the target starts at 70°F with limits 45–95°F. Set 72°F via
+  `climate.set_temperature` and check the stand-in receives `22,4,1,on`.
+  Restart and compare the restored target with HA's behavior in
+  [the integration guide](../../../../docs/INTEGRATIONS.md#switchbot-cloud).
 - **Devices & services** (adding Philips Hue, LIFX and SwitchBot Cloud from
   Settings). It needs a debug build and a 127.0.0.1 stand-in for each
   service (CONTRIBUTING.md, `HARS_DEV_*`); no stand-in ships in the repo yet.

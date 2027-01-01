@@ -847,3 +847,63 @@ async fn devices_another_entry_runs_are_left_alone() {
     first.poll().await;
     assert_eq!(server.count(), 2);
 }
+
+#[tokio::test]
+async fn climate_in_fahrenheit_matches_ha() {
+    let want: Value = serde_json::from_str(include_str!("vectors/climate_us.json")).unwrap();
+    let clock = ha_core::SimulatedClock::new("2026-06-01T00:00:00Z".parse().unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let mut config = (*hass.config()).clone();
+    config.unit_system_v2 = "us_customary".into();
+    hass.set_config(config);
+    let (_, server, _components) = started(&hass).await;
+    let id = "climate.air_conditioner";
+    let check = |expected: &Value| {
+        let current = state(&hass, id);
+        for (key, value) in expected.as_object().unwrap() {
+            assert_eq!(&current["attributes"][key], value, "{key}");
+        }
+    };
+    check(&want["capabilities"]);
+    check(&want["startup"]);
+    server.take();
+    let parameter = |server: &Server| {
+        let seen = server.take();
+        assert_eq!(seen.len(), 1);
+        serde_json::from_str::<Value>(&seen[0].body).unwrap()["parameter"].take()
+    };
+    for call in want["calls"].as_array().unwrap() {
+        let mut data = call["data"].as_object().unwrap().clone();
+        data.insert("entity_id".into(), json!(id));
+        let result = hass
+            .call_service("climate", "set_temperature", data, None, false, None)
+            .await;
+        if let Some(error) = call["error"].as_str() {
+            assert!(matches!(result, Err(ServiceError::Validation(r)) if r.key == error));
+            assert_eq!(server.count(), 0);
+        } else {
+            result.unwrap();
+            assert_eq!(parameter(&server), call["parameter"]);
+            check(&call["attributes"]);
+        }
+    }
+
+    // HA restores the displayed number verbatim as a native target.
+    hass.restore().unregister(&hass, id);
+    hass.remove_state(&EntityId::parse(id).unwrap());
+    let (_, server, _components) = started(&hass).await;
+    check(&want["restored"]);
+    server.take();
+    let data = json!({"entity_id": id, "fan_mode": "medium"});
+    hass.call_service(
+        "climate",
+        "set_fan_mode",
+        data.as_object().unwrap().clone(),
+        None,
+        false,
+        None,
+    )
+    .await
+    .unwrap();
+    assert_eq!(parameter(&server), want["fan_parameter"]);
+}

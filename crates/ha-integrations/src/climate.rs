@@ -254,20 +254,34 @@ fn unsupported<'a>() -> BoxFuture<'a> {
     Box::pin(async { Err(ServiceError::Unknown(String::new())) })
 }
 
-/// The entity's `capability_attributes` and `state_attributes`, for the
-/// features in scope. The platform adds the standard ones.
+/// HA's `show_temp` for a Celsius entity. Keep integer precision in °C.
+pub(crate) fn display_celsius(t: Option<Temp>, unit: &str, precision: Precision) -> Value {
+    let shown = t.map(|t| match unit {
+        "°C" => t,
+        _ => Temp::Float(crate::sensor::from_celsius(t.get(), unit)),
+    });
+    display_temp(shown, precision)
+}
+
+/// Attributes when the platform already supplies temperatures in the system unit.
 pub fn attributes(c: &dyn Climate) -> Attributes {
+    celsius_attributes(c, "°C")
+}
+
+/// `capability_attributes` and `state_attributes` for a Celsius entity.
+/// Convert only for display. Service validation still uses native bounds.
+pub(crate) fn celsius_attributes(c: &dyn Climate, unit: &str) -> Attributes {
     let features = c.supported_features();
     let precision = c.precision();
     let mut a = Map::new();
     a.insert("hvac_modes".into(), json!(c.hvac_modes()));
     a.insert(
         "min_temp".into(),
-        display_temp(Some(c.min_temp()), precision),
+        display_celsius(Some(c.min_temp()), unit, precision),
     );
     a.insert(
         "max_temp".into(),
-        display_temp(Some(c.max_temp()), precision),
+        display_celsius(Some(c.max_temp()), unit, precision),
     );
     if let Some(step) = c.target_temperature_step().filter(|s| s.get() != 0.0) {
         a.insert(
@@ -283,12 +297,12 @@ pub fn attributes(c: &dyn Climate) -> Attributes {
     }
     a.insert(
         "current_temperature".into(),
-        display_temp(c.current_temperature(), precision),
+        display_celsius(c.current_temperature(), unit, precision),
     );
     if features & feature::TARGET_TEMPERATURE != 0 {
         a.insert(
             "temperature".into(),
-            display_temp(c.target_temperature(), precision),
+            display_celsius(c.target_temperature(), unit, precision),
         );
     }
     if features & feature::FAN_MODE != 0 {

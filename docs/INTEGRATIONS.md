@@ -607,6 +607,10 @@ Home Assistant's interval.
   rule for its unit as [Hue's](#philips-hue).
 - **Infrared air conditioner:** a `climate` entity and a power switch. An
   infrared device can't report its state, so hars shows the last command.
+  Targets and limits follow the home's temperature unit. The remote takes
+  whole degrees Celsius. On restart, HA 2026.6.1 treats the saved display
+  value as Celsius, so a saved 70°F appears as 158°F. Set the temperature
+  again before using other controls to send the intended target.
 
 Not yet:
 

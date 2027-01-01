@@ -623,7 +623,7 @@ ids, addresses, names and coordinates replaced with fake ones
       600 s (HA stops polling the Bot once its webhook is set; `hars` never
       touches the webhook endpoints, so it keeps polling: ~290 req/day); the
       Bot's button (press never retried, time written first) and battery; the
-      IR climate (`assumed_state`, `setAll` maths, restore) and its switch
+      IR climate (`assumed_state`, `setAll` maths, °C and °F, restore) and its switch
       (`unknown` until commanded; HA doesn't restore it); HA's float state
       format. Matched against HA's own code on the real GET responses: all 6
       entities, the 40-call service sequence, command errors, polling,

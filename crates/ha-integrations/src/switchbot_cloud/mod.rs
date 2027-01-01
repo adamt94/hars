@@ -26,6 +26,7 @@ use crate::climate::{self, Climate, Precision, SetTemperature, Temp};
 use crate::components::Components;
 use crate::config_entries::{EntryState, Status};
 use crate::light::BoxFuture;
+use crate::sensor::system_unit;
 use crate::switch::Switch;
 use api::{Api, ApiError, Device};
 use ha_core::{Attributes, EntityId, Hass, ServiceError};
@@ -549,7 +550,7 @@ struct Row {
 
 /// The entities HA's platforms make for a device `hars` runs: what
 /// [`build`] makes of it, as registry rows.
-fn rows(d: &Device, status: Option<&Polled>) -> Vec<Row> {
+fn rows(hass: &Hass, d: &Device, status: Option<&Polled>) -> Vec<Row> {
     let row = |domain, unique_id: String| Row {
         domain,
         unique_id,
@@ -568,14 +569,16 @@ fn rows(d: &Device, status: Option<&Polled>) -> Vec<Row> {
         precision,
         ..row("sensor", format!("{}_{key}", d.id))
     };
+    let limit =
+        |t| climate::display_celsius(Some(Temp::Int(t)), system_unit(hass), Precision::Whole);
     match (d.remote, d.kind.as_str()) {
         (true, kind) if kind.ends_with("Air Conditioner") => vec![
             Row {
                 // `ClimateEntity.capability_attributes`.
                 capabilities: Some(json!({
                     "hvac_modes": HVAC_MODES,
-                    "min_temp": 7,
-                    "max_temp": 35,
+                    "min_temp": limit(climate::DEFAULT_MIN_TEMP),
+                    "max_temp": limit(climate::DEFAULT_MAX_TEMP),
                     "target_temp_step": 1,
                     "fan_modes": FAN_MODES,
                 })),
@@ -652,7 +655,7 @@ fn register(
     let before = registry.snapshot();
     for d in devices {
         let status = polled.get(&d.id);
-        let rows: Vec<Row> = rows(d, status)
+        let rows: Vec<Row> = rows(hass, d, status)
             .into_iter()
             .filter(|r| taken(hass, &before, r.domain, &r.unique_id).is_none())
             .collect();
@@ -1181,6 +1184,8 @@ impl AcState {
         if let Some(f) = attrs.get("fan_mode") {
             self.fan = f.as_str().map(str::to_owned);
         }
+        // SwitchBotCloudAirConditioner.async_added_to_hass copies the displayed
+        // number directly, even when the state was written in Fahrenheit.
         if let Some(t) = attrs.get("temperature") {
             self.target = match t {
                 Value::Number(n) if n.is_f64() => n.as_f64().map(Temp::Float),
@@ -1223,7 +1228,7 @@ impl AcClimate {
         self.ident.publish(
             entry,
             |friendly| {
-                let mut a = climate::attributes(self);
+                let mut a = climate::celsius_attributes(self, system_unit(&entry.hass));
                 a.insert("assumed_state".into(), json!(true));
                 a.insert("friendly_name".into(), json!(friendly));
                 a.insert(
@@ -1315,6 +1320,12 @@ impl Climate for AcClimate {
     }
     fn precision(&self) -> Precision {
         Precision::Whole
+    }
+    fn native_temperature(&self, value: f64) -> f64 {
+        match system_unit(&self.shared.hass) {
+            "°F" => (value - 32.0) / 1.8,
+            _ => value,
+        }
     }
     fn target_temperature_step(&self) -> Option<Temp> {
         Some(Temp::Int(1))

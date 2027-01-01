@@ -1,0 +1,84 @@
+{
+  "capabilities": {
+    "hvac_modes": [
+      "heat_cool",
+      "cool",
+      "dry",
+      "fan_only",
+      "heat",
+      "off"
+    ],
+    "min_temp": 45,
+    "max_temp": 95,
+    "target_temp_step": 1,
+    "fan_modes": [
+      "auto",
+      "low",
+      "medium",
+      "high"
+    ]
+  },
+  "startup": {
+    "current_temperature": null,
+    "temperature": 70,
+    "fan_mode": "auto"
+  },
+  "calls": [
+    {
+      "data": {
+        "temperature": 45
+      },
+      "parameter": "7,4,1,on",
+      "attributes": {
+        "current_temperature": null,
+        "temperature": 45,
+        "fan_mode": "auto"
+      }
+    },
+    {
+      "data": {
+        "temperature": 72
+      },
+      "parameter": "22,4,1,on",
+      "attributes": {
+        "current_temperature": null,
+        "temperature": 72,
+        "fan_mode": "auto"
+      }
+    },
+    {
+      "data": {
+        "temperature": 95
+      },
+      "parameter": "35,4,1,on",
+      "attributes": {
+        "current_temperature": null,
+        "temperature": 95,
+        "fan_mode": "auto"
+      }
+    },
+    {
+      "data": {
+        "temperature": 96
+      },
+      "error": "temp_out_of_range"
+    },
+    {
+      "data": {
+        "temperature": 70
+      },
+      "parameter": "21,4,1,on",
+      "attributes": {
+        "current_temperature": null,
+        "temperature": 70,
+        "fan_mode": "auto"
+      }
+    }
+  ],
+  "restored": {
+    "current_temperature": null,
+    "temperature": 158,
+    "fan_mode": "auto"
+  },
+  "fan_parameter": "70,4,3,on"
+}
