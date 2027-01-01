@@ -3985,6 +3985,7 @@ async fn sleep_and_repeated_reports_match_ha() {
                     device_id,
                     key: 6,
                     name: "Shared".into(),
+                    disabled_by_default: device_id != 0 && case["child_enabled"] == false,
                     object_id: "shared".into(),
                     ..Default::default()
                 }));
@@ -4071,6 +4072,14 @@ async fn sleep_and_repeated_reports_match_ha() {
                 state: 10.0,
                 ..Default::default()
             }));
+            if device_id != 0 && case["child_enabled"] == false {
+                assert!(
+                    hass.states()
+                        .get(&ha_core::EntityId::parse("sensor.study_desk_sub_shared").unwrap())
+                        .is_none()
+                );
+                continue;
+            }
             let id = if device_id == 0 {
                 "sensor.living_room_living_room_node_shared"
             } else {

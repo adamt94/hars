@@ -1770,12 +1770,12 @@ Criterion on macOS arm64, `cargo bench -p ha-integrations --bench esphome`,
 main `22903cf1` with the bench added versus #158. One numeric sensor after
 discovery, excluding transport and decoding. Point estimates in ns/report.
 
-| Input | Main | First run | Repeat | After review |
-|---|---:|---:|---:|---:|
-| Identical | 1,118 | 148 | 68 | 66 |
-| Alternating | 960 | 1,173 | 990 | 950 |
+| Input | Main | First run | Repeat | Revision 1 | Revision 2 |
+|---|---:|---:|---:|---:|---:|
+| Identical | 1,118 | 148 | 68 | 66 | 69 |
+| Alternating | 960 | 1,173 | 990 | 950 | 914 |
 
 Criterion flagged a regression on alternating reports in the first two
-runs. With the wake-up and shared key fixes it found no significant change
-on alternating reports. Concurrent builds varied across runs. The benchmark
+runs. The two revisions showed no significant change and then a small
+improvement. Concurrent builds varied across runs. The benchmark
 uses a single device with no shared keys and no retained readings.
