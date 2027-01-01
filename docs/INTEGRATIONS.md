@@ -48,6 +48,7 @@ using it.
 | [Sun](#sun) | `sun` | None, calculated | On by default |
 | [Companion app](#companion-app) | `mobile_app` | The app calls hars | Log in from the app |
 | [Number helpers](#number-helpers) | `input_number` | None | Always on |
+| [Counters](#counters) | `counter` | None | Always on |
 | [Date and time helpers](#date-and-time-helpers) | `input_datetime` | None | Always on |
 | [Dropdown helpers](#dropdown-helpers) | `input_select` | None | Always on |
 | [Text helpers](#text-helpers) | `input_text` | None | Always on |
@@ -1175,6 +1176,18 @@ On startup, YAML `initial` takes precedence. Otherwise the helper restores
 the last value if it falls within the limits and uses the minimum if it
 doesn't. Import preserves `.storage/input_number` byte for byte. As in HA,
 the helper ignores legacy `initial` fields when loading that file.
+
+### Counters
+
+Create counters in the UI or under `counter:` in YAML. A counter starts
+at `initial` (default 0) and restores its last value on startup unless
+`restore` is false. Import preserves `.storage/counter` byte for byte.
+
+Use `counter.increment` or `counter.decrement` to change the value by
+`step` (default 1). Both actions and `counter.reset` respect optional
+`minimum` and `maximum` bounds. Without a minimum, decrementing can take
+the count below zero. `counter.set_value` accepts a nonnegative multiple
+of the step within the configured bounds.
 
 ### Date and time helpers
 

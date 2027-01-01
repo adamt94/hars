@@ -1,8 +1,8 @@
 //! DictStorageCollectionWebsocket for input helpers.
 use super::{Conn, Invalid, Subscription, TaskSub, commands::required_str, only_keys};
 use ha_components::inputs::{
-    BOOLEAN, BUTTON, DATETIME, EditError, Item, NUMBER, SELECT, TEXT, boolean, helper_fields,
-    id_key,
+    BOOLEAN, BUTTON, COUNTER, DATETIME, EditError, Item, NUMBER, SELECT, TEXT, boolean,
+    helper_fields, id_key,
 };
 use serde_json::{Map, Value, json};
 use std::sync::Arc;
@@ -39,6 +39,7 @@ pub(super) fn is_update(msg: &Value) -> bool {
                 | "input_button/update"
                 | "input_number/update"
                 | "input_select/update"
+                | "counter/update"
                 | "input_datetime/update"
                 | "input_text/update"
         )
@@ -105,7 +106,10 @@ pub(super) fn dispatch(
     order: &[String],
 ) -> Option<Result<(), Invalid>> {
     let (domain, action) = ty.split_once('/')?;
-    if !matches!(domain, BOOLEAN | BUTTON | TEXT | NUMBER | SELECT | DATETIME) {
+    if !matches!(
+        domain,
+        BOOLEAN | BUTTON | TEXT | NUMBER | SELECT | DATETIME | COUNTER
+    ) {
         return None;
     }
     if !matches!(
@@ -117,6 +121,13 @@ pub(super) fn dispatch(
     Some(handle(conn, id, domain, action, msg, order))
 }
 
+// Out-of-range Python integers are carried as decimal text internally.
+// HA's WebSocket JSON encoder rejects the whole result or event.
+fn overflows(item: &Value) -> bool {
+    ["initial", "step", "minimum", "maximum"]
+        .iter()
+        .any(|k| item.get(*k).is_some_and(Value::is_string))
+}
 fn handle(
     conn: &mut Conn,
     id: u64,
@@ -126,7 +137,9 @@ fn handle(
     order: &[String],
 ) -> Result<(), Invalid> {
     let components = &conn.shared.config.components;
-    let inputs = if domain == DATETIME {
+    let inputs = if domain == COUNTER {
+        &components.counter
+    } else if domain == DATETIME {
         &components.input_datetime
     } else if domain == SELECT {
         &components.input_select
@@ -142,12 +155,32 @@ fn handle(
     if matches!(action, "list" | "subscribe") {
         only_keys(msg, &[])?;
         if action == "list" {
-            conn.out.result(id, inputs.list());
+            let items = inputs.list();
+            if domain == COUNTER
+                && items
+                    .as_array()
+                    .is_some_and(|rows| rows.iter().any(overflows))
+            {
+                conn.out
+                    .error(json!(id), "unknown_error", "Invalid JSON in response");
+            } else {
+                conn.out.result(id, items);
+            }
             return Ok(());
         }
         let (initial, mut rx) = inputs.subscribe();
         conn.out.result(id, Value::Null);
-        conn.out.event(id, &initial);
+        let counter = domain == COUNTER;
+        if counter
+            && initial
+                .as_array()
+                .is_some_and(|rows| rows.iter().any(|v| overflows(&v["item"])))
+        {
+            conn.out
+                .error(json!(id), "unknown_error", "Invalid JSON in response");
+        } else {
+            conn.out.event(id, &initial);
+        }
         let out = conn.out.clone();
         let live = Arc::new(parking_lot::Mutex::new(true));
         let task_live = live.clone();
@@ -156,7 +189,15 @@ fn handle(
                 match rx.recv().await {
                     Ok(change) => {
                         let active = task_live.lock();
-                        if !*active || !out.event(id, &json!([*change])) {
+                        if !*active {
+                            return;
+                        }
+                        let sent = if counter && overflows(&change["item"]) {
+                            out.error(json!(id), "unknown_error", "Invalid JSON in response")
+                        } else {
+                            out.event(id, &json!([*change]))
+                        };
+                        if !sent {
                             return;
                         }
                     }
@@ -212,6 +253,15 @@ fn handle(
             }
             only_keys(msg, &keys)
         }
+        "create" | "update" if domain == COUNTER => {
+            let mut keys = vec![
+                "name", "initial", "icon", "step", "minimum", "maximum", "restore",
+            ];
+            if action == "update" {
+                keys.push(id_field);
+            }
+            only_keys(msg, &keys)
+        }
         "create" if domain == DATETIME => {
             only_keys(msg, &["name", "initial", "icon", "has_date", "has_time"])
         }
@@ -232,22 +282,28 @@ fn handle(
     let key = (action != "create")
         .then(|| required_str(msg, id_field))
         .transpose()?;
-    let item = if matches!(domain, TEXT | NUMBER | SELECT | DATETIME) && action != "delete" {
-        let mut data: Map<_, _> = msg
-            .iter()
-            .filter(|(k, _)| !matches!(k.as_str(), "type" | "id") && *k != id_field)
-            .map(|(k, v)| (k.clone(), v.clone()))
-            .collect();
-        let mut item = fields_without_initial(&data)?;
-        helper_fields(domain, &mut data)?;
-        data.remove("name");
-        data.remove("icon");
-        item.initial = data.remove("initial");
-        item.extra = data;
-        Some(item)
-    } else {
-        (action != "delete").then(|| fields(msg)).transpose()?
-    };
+    let item =
+        if matches!(domain, TEXT | NUMBER | SELECT | DATETIME | COUNTER) && action != "delete" {
+            let mut data: Map<_, _> = msg
+                .iter()
+                .filter(|(k, _)| !matches!(k.as_str(), "type" | "id") && *k != id_field)
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect();
+            if domain == COUNTER {
+                helper_fields(domain, &mut data)?;
+            }
+            let mut item = fields_without_initial(&data)?;
+            if domain != COUNTER {
+                helper_fields(domain, &mut data)?;
+            }
+            data.remove("name");
+            data.remove("icon");
+            item.initial = data.remove("initial");
+            item.extra = data;
+            Some(item)
+        } else {
+            (action != "delete").then(|| fields(msg)).transpose()?
+        };
     if conn.principal.permission != ha_auth::Permission::Admin {
         conn.out.error(json!(id), "unauthorized", "Unauthorized");
         return Ok(());
@@ -269,6 +325,9 @@ fn handle(
     match inputs.edit(&conn.shared.hass, registry, key, item, order) {
         Ok(result) => {
             conn.out.result(id, result);
+        }
+        Err(EditError::IntegerOverflow) => {
+            conn.out.error(json!(id), "unknown_error", "Unknown error");
         }
         Err(EditError::DuplicateOptions) => {
             conn.out.error(

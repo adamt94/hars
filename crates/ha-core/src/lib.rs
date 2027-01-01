@@ -35,7 +35,7 @@ pub use context::{Context, ContextId, InvalidUlid};
 pub use entity_id::{EntityId, EntityIdError, decimal_value, valid_entity_id};
 pub use event::{Event, EventBus, EventFeed, EventKind, Origin};
 pub use lifecycle::{CoreState, SetupGuard};
-pub use schema::{Kind, Range, Schema};
+pub use schema::{Kind, Range, Schema, parse_python_big_int};
 pub use service::{
     EntityTarget, Raised, ServiceCall, ServiceData, ServiceError, ServiceRegistry, ServiceResponse,
     SupportsResponse,

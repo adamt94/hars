@@ -1087,6 +1087,7 @@ integration items below for users.
   zeroconf, YouTube by video id, media sources and browsing,
   `cast.show_lovelace_view`, the `media_player` image proxy, signed URLs for
   hars's own files, and removing one device
+- [x] `counter` (YAML, storage, restore, services and WebSocket collection)
 - [x] `input_boolean` (YAML, storage, restore, services and WebSocket collection)
 - [x] `input_button` (YAML, storage, press, restore and WebSocket collection)
 - [x] `input_number` (YAML, storage, restore, services and WebSocket collection)

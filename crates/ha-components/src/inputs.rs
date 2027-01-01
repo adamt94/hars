@@ -14,6 +14,8 @@ use std::sync::{Arc, OnceLock};
 use tokio::sync::broadcast;
 
 pub const BOOLEAN: &str = "input_boolean";
+mod counter;
+pub const COUNTER: &str = "counter";
 mod datetime;
 pub const DATETIME: &str = "input_datetime";
 mod number;
@@ -28,6 +30,7 @@ pub fn id_key(domain: &str) -> &'static str {
         BUTTON => "input_button_id",
         TEXT => "input_text_id",
         NUMBER => "input_number_id",
+        COUNTER => "counter_id",
         DATETIME => "input_datetime_id",
         SELECT => "input_select_id",
         _ => "input_boolean_id",
@@ -123,6 +126,8 @@ pub fn helper_fields(
 ) -> Result<(), String> {
     if domain == NUMBER {
         return number::fields(fields);
+    } else if domain == COUNTER {
+        return counter::fields(fields);
     } else if domain == DATETIME {
         return datetime::fields(fields);
     } else if domain == SELECT {
@@ -161,6 +166,8 @@ fn bounds(
 ) -> Result<(), String> {
     if domain == NUMBER {
         return number::bounds(fields, initial);
+    } else if domain == COUNTER {
+        return Ok(());
     } else if domain == DATETIME {
         return datetime::validate(fields, initial);
     } else if domain == SELECT {
@@ -272,7 +279,7 @@ pub fn yaml(domain: &str, config: Option<&Yaml>) -> Result<Vec<Item>, String> {
         if domain == BUTTON && fields.contains_key("initial") {
             return Err("input_button does not accept initial".into());
         }
-        let initial = if matches!(domain, TEXT | NUMBER | SELECT | DATETIME) {
+        let initial = if matches!(domain, TEXT | NUMBER | SELECT | DATETIME | COUNTER) {
             helper_fields(domain, &mut fields)?;
             bounds(domain, &fields, fields.get("initial"))?;
             if domain == SELECT {
@@ -298,7 +305,8 @@ pub fn yaml(domain: &str, config: Option<&Yaml>) -> Result<Vec<Item>, String> {
             .remove("icon")
             .map(|v| ha_core::py::str_json(&v).into_owned());
         if icon.as_ref().is_some_and(|s| !s.contains(':'))
-            || (!matches!(domain, TEXT | NUMBER | SELECT | DATETIME) && !fields.is_empty())
+            || (!matches!(domain, TEXT | NUMBER | SELECT | DATETIME | COUNTER)
+                && !fields.is_empty())
         {
             return Err(format!("invalid {domain} configuration for {id}"));
         }
@@ -325,6 +333,14 @@ struct Helper {
 impl Helper {
     fn publish(&self, hass: &Hass, entity: &EntityId, context: Option<ha_core::Context>) {
         let mut state = self.value.as_ref();
+        let formatted;
+        if entity.domain() == COUNTER
+            && state.contains(['e', '.'])
+            && let Ok(n) = state.parse::<f64>()
+        {
+            formatted = ha_core::py::py_format(n, 15);
+            state = &formatted;
+        }
         if entity.domain() == DATETIME {
             state = datetime::display(state, &self.attrs);
         }
@@ -368,6 +384,15 @@ impl Collection {
                 ..Default::default()
             },
         );
+        self.publish_item(hass, item, editable, &row);
+    }
+    fn publish_item(
+        &mut self,
+        hass: &Hass,
+        item: &Item,
+        editable: bool,
+        row: &ha_registry::Entity,
+    ) {
         if row.disabled_by.is_some() {
             return;
         }
@@ -378,7 +403,17 @@ impl Collection {
         use std::borrow::Cow;
         let previous = self.live.remove(&entity);
         let mut local = datetime::LocalTime::First;
-        let value = if self.domain == DATETIME {
+        let value = if self.domain == COUNTER {
+            Cow::Owned(counter::state(
+                item,
+                previous.as_ref().map(|old| old.value.as_ref()),
+                || {
+                    restore
+                        .last_state(entity.as_str())
+                        .and_then(|s| counter::restored(s["state"].as_str()?, &item.extra))
+                },
+            ))
+        } else if self.domain == DATETIME {
             if let Some(old) = previous {
                 local = old.local;
                 old.value
@@ -466,6 +501,14 @@ impl Collection {
         if self.domain == DATETIME {
             attrs.extend(item.extra.clone());
             datetime::attributes(hass, &value, &mut attrs, local);
+        }
+        if self.domain == COUNTER {
+            attrs.insert("initial".into(), json!(item.initial));
+            for key in ["minimum", "maximum", "step"] {
+                if !item.extra[key].is_null() {
+                    attrs.insert(key.into(), item.extra[key].clone());
+                }
+            }
         }
         if matches!(self.domain, TEXT | NUMBER) {
             let specific = if self.domain == TEXT {
@@ -575,6 +618,7 @@ fn expand_groups(hass: &Hass, domain: &str, ids: &mut Vec<EntityId>) {
 
 pub enum EditError {
     DuplicateOptions,
+    IntegerOverflow,
     NotFound,
     Invalid { reason: String, fields: Value },
 }
@@ -591,7 +635,8 @@ impl Inputs {
         patch: &EntityPatch,
     ) -> Result<Arc<ha_registry::Entity>, ha_registry::RenameRefusal> {
         let mut data = self.data.lock();
-        let row = registry.rename_entity(old, new, patch, &|platform| platform == data.domain)?;
+        let mut row =
+            registry.rename_entity(old, new, patch, &|platform| platform == data.domain)?;
         if old != new
             && let (Ok(old), Ok(new)) = (EntityId::parse(old), EntityId::parse(new))
             && let Some(mut helper) = data.live.remove(&old)
@@ -606,6 +651,36 @@ impl Inputs {
                 && let Some(value) = state["state"].as_str().filter(|s| *s != "unavailable")
             {
                 helper.value = value.to_owned().into();
+            }
+            if data.domain == COUNTER
+                && let Some(id) = row.unique_id.as_ref().and_then(Value::as_str)
+                && let Some(item) = data
+                    .yaml
+                    .iter()
+                    .chain(&data.stored.items)
+                    .find(|i| i.id == id)
+            {
+                if row.original_icon != item.icon {
+                    registry.update_entity(
+                        new.as_str(),
+                        EntityPatch {
+                            original_icon: Some(item.icon.clone()),
+                            ..Default::default()
+                        },
+                    );
+                    if let Some(refreshed) =
+                        registry.entity_by_unique_id(COUNTER, COUNTER, &item.id)
+                    {
+                        row = refreshed;
+                    }
+                }
+                if item.extra["restore"] == true
+                    && let Some(value) = restore
+                        .last_state(new.as_str())
+                        .and_then(|s| counter::restored(s["state"].as_str()?, &item.extra))
+                {
+                    helper.value = value.into();
+                }
             }
             restore.register(new.as_str(), None);
             helper.publish(hass, &new, None);
@@ -639,6 +714,13 @@ impl Inputs {
                         path: dir.join(".storage").join(domain),
                         source: serde::de::Error::custom(reason),
                     })?;
+                continue;
+            }
+            if domain == COUNTER {
+                counter::load(item).map_err(|reason| StoreError::Json {
+                    path: dir.join(".storage").join(domain),
+                    source: serde::de::Error::custom(reason),
+                })?;
                 continue;
             }
             if domain == NUMBER {
@@ -731,6 +813,12 @@ impl Inputs {
                 return Ok(());
             };
             let snapshot = inputs.data.lock().stored.clone();
+            if domain == COUNTER && snapshot.items.iter().any(counter::exceeds_wire_range) {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    "Integer exceeds 64-bit range",
+                ));
+            }
             store.save(&snapshot)
         }));
         // Strict import only loads the store. Persist migrations once
@@ -738,7 +826,9 @@ impl Inputs {
         if migrate && let Some(save) = self.save.get() {
             save.schedule(std::time::Duration::ZERO);
         }
-        let actions: &[&str] = if domain == DATETIME {
+        let actions: &[&str] = if domain == COUNTER {
+            &["increment", "decrement", "reset", "set_value"]
+        } else if domain == DATETIME {
             &["set_datetime"]
         } else if domain == SELECT {
             select::ACTIONS
@@ -756,7 +846,9 @@ impl Inputs {
             hass.services().register_described(
                 domain,
                 name,
-                if domain == DATETIME {
+                if domain == COUNTER && name == "set_value" {
+                    Schema::entity_service().required("value", counter::NONNEGATIVE)
+                } else if domain == DATETIME {
                     datetime::schema()
                 } else if domain == SELECT {
                     select::schema(name)
@@ -774,9 +866,9 @@ impl Inputs {
                         datetime::description()
                     } else if domain == SELECT {
                         select::description(name)
-                    } else if domain == NUMBER && name == "set_value" {
+                    } else if matches!(domain, NUMBER | COUNTER) && name == "set_value" {
                         json!({"value":{"required":true,"selector":{"number":{
-                            "min":0.0,"max":i64::MAX as f64,"mode":"box","step":0.001
+                            "min":0.0,"max":i64::MAX as f64,"mode":"box","step":if domain == COUNTER { 1.0 } else { 0.001 }
                         }}}})
                     } else if domain == TEXT {
                         json!({"value": {
@@ -811,6 +903,7 @@ impl Inputs {
         let target = call.entity_ids()?;
         let apply = |entity: &EntityId, toggle: &mut Helper| {
             toggle.value = match name {
+                _ if domain == COUNTER => counter::apply(entity, toggle, name, call)?.into(),
                 _ if domain == DATETIME => datetime::apply(hass, toggle, call)?.into(),
                 _ if domain == SELECT => select::apply(toggle, name, call)?.into(),
                 _ if domain == NUMBER => number::apply(entity, toggle, name, call)?.into(),
@@ -981,6 +1074,11 @@ impl Inputs {
         } else {
             None
         };
+        // HA validates Python integers first, then orjson rejects values
+        // outside its wire range when the collection hashes the item.
+        let overflow =
+            data.domain == COUNTER && item.as_ref().is_some_and(counter::exceeds_wire_range);
+        let save = self.save.get().ok_or(EditError::NotFound)?;
         // The storage schema repeats uniqueness after coercion, once
         // the caller is authorized and the update target has been found.
         if data.domain == SELECT
@@ -992,7 +1090,7 @@ impl Inputs {
                 return Err(EditError::DuplicateOptions);
             }
         }
-        if matches!(data.domain, TEXT | NUMBER | SELECT | DATETIME)
+        if matches!(data.domain, TEXT | NUMBER | SELECT | DATETIME | COUNTER)
             && let Some(item) = &item
             && let Err(reason) = bounds(data.domain, &item.extra, item.initial.as_ref())
         {
@@ -1006,6 +1104,11 @@ impl Inputs {
             let shadowed = data.yaml.iter().any(|s| s.id == id);
             if let Some(mut item) = item {
                 item.id = id.into();
+                if overflow {
+                    data.stored.items[index] = item;
+                    save.schedule(super::COLLECTION_SAVE_DELAY);
+                    return Err(EditError::IntegerOverflow);
+                }
                 if !shadowed
                     && let Some(row) = registry.entity_by_unique_id(data.domain, data.domain, id)
                     && row.disabled_by.is_none()
@@ -1024,7 +1127,20 @@ impl Inputs {
                             ..Default::default()
                         },
                     );
-                    data.install(hass, registry, &item, true)
+                    if data.domain == COUNTER {
+                        // HA refreshes the name on config changes, but keeps
+                        // the original icon until the entity is added again.
+                        registry.update_entity(
+                            &row.entity_id,
+                            EntityPatch {
+                                original_name: Some(item.name.clone()),
+                                ..Default::default()
+                            },
+                        );
+                        data.publish_item(hass, &item, true, &row);
+                    } else {
+                        data.install(hass, registry, &item, true)
+                    }
                 }
                 data.change("updated", &item);
                 data.stored.items[index] = item;
@@ -1052,16 +1168,20 @@ impl Inputs {
                 n += 1;
                 item.id = format!("{base}_{n}");
             }
+            if overflow {
+                // HA mutates the collection before hashing for notification.
+                // The failed item can still be deleted, freeing its ID.
+                data.stored.items.push(item);
+                save.schedule(super::COLLECTION_SAVE_DELAY);
+                return Err(EditError::IntegerOverflow);
+            }
             data.install(hass, registry, &item, true);
             data.change("added", &item);
             let result = json!(item);
             data.stored.items.push(item);
             result
         };
-        self.save
-            .get()
-            .ok_or(EditError::NotFound)?
-            .schedule(super::COLLECTION_SAVE_DELAY);
+        save.schedule(super::COLLECTION_SAVE_DELAY);
         Ok(result)
     }
 

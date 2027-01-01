@@ -156,6 +156,9 @@ async fn run(thp_disabled: std::io::Result<bool>) -> anyhow::Result<()> {
         .input_number
         .setup(&hass, &registry, config_yaml.as_ref(), &config_dir);
     components
+        .counter
+        .setup(&hass, &registry, config_yaml.as_ref(), &config_dir);
+    components
         .input_datetime
         .setup(&hass, &registry, config_yaml.as_ref(), &config_dir);
     components

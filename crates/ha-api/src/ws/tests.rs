@@ -4208,6 +4208,85 @@ async fn input_datetime_collection_and_restore_match_ha() {
     let v: Value = serde_json::from_str(include_str!("vectors/input_datetime.json")).unwrap();
     replay_input("input_datetime", v, |c| &c.input_datetime).await;
 }
+#[tokio::test]
+async fn counter_collection_and_restore_match_ha() {
+    let v: Value = serde_json::from_str(include_str!("vectors/counter.json")).unwrap();
+    let dir = std::env::temp_dir().join(format!("hars-large-counter-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join(".storage")).unwrap();
+    std::fs::write(
+        dir.join(".storage/counter"),
+        v["large_store"].as_str().unwrap(),
+    )
+    .unwrap();
+    let h = Hass::new();
+    std::fs::write(
+        dir.join(".storage/core.restore_state"),
+        json!({
+            "version":1,"minor_version":1,"key":"core.restore_state",
+            "data":[{"state":{"entity_id":"counter.limited","state":(1u128<<127).to_string()}}]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    h.set_restore(ha_core::restore::RestoreState::load(&dir));
+    let reg = ha_registry::Registry::new(&h, &dir, Default::default());
+    let components = ha_components::Components::load_strict(&dir).unwrap();
+    let yaml =
+        ha_core::yaml::parse("counter:\n  wide:\n    initial: 18446744073709551617\n  ceiling:\n    maximum: 170141183460469231731687303715884105728\n  giant:\n    initial: 170141183460469231731687303715884105728").unwrap();
+    components.counter.setup(&h, &reg, Some(&yaml), &dir);
+    let snapshot = || {
+        Value::Object(
+            h.states()
+                .all()
+                .iter()
+                .filter(|s| s.entity_id.domain() == "counter")
+                .map(|s| (s.entity_id.to_string(), json!(s.state)))
+                .collect(),
+        )
+    };
+    assert_eq!(snapshot(), v["large_states"]["before"]);
+    h.call_service(
+        "counter",
+        "increment",
+        json!({"entity_id":"all"}).as_object().unwrap().clone(),
+        None,
+        false,
+        None,
+    )
+    .await
+    .unwrap();
+    assert_eq!(snapshot(), v["large_states"]["after"]);
+    let config = crate::ApiConfig {
+        registry: Some(reg.clone()),
+        components: std::sync::Arc::new(components),
+        ..Default::default()
+    };
+    let server = server_on(h, config.clone()).await;
+    let mut client = Client::authed(&server, &token(&server.auth).0).await;
+    for key in ["overflow", "retry"] {
+        let request = &v["large_states"][key];
+        assert_eq!(client.call(request["msg"].clone()).await, request["reply"]);
+    }
+    assert_eq!(
+        client.call(json!({"id":31,"type":"counter/list"})).await,
+        v["large_states"]["list"]
+    );
+    let mut sub = Client::authed(&server, &token(&server.auth).0).await;
+    sub.send(json!({"id":1,"type":"counter/subscribe"})).await;
+    for reply in v["large_states"]["subscribe"].as_array().unwrap() {
+        assert_eq!(&sub.recv().await, reply);
+    }
+    for key in ["remove", "again"] {
+        let request = &v["large_states"][key];
+        assert_eq!(client.call(request["msg"].clone()).await, request["reply"]);
+        assert_eq!(sub.recv().await, request["event"]);
+    }
+    config.components.flush().await;
+    reg.flush().await;
+    std::fs::remove_dir_all(&dir).unwrap();
+    replay_input("counter", v, |c| &c.counter).await;
+}
 async fn replay_input(
     domain: &'static str,
     v: Value,
@@ -4241,13 +4320,15 @@ async fn replay_input(
     let yaml = ha_core::yaml::parse(&v["config"].to_string()).unwrap();
     let inputs = select(&config.components);
     inputs.setup(&hass, &reg, Some(&yaml), &dir);
-    let reload = yaml.clone();
-    inputs.register_reload(
-        &hass,
-        &reg,
-        |_| Some(true),
-        move || ha_components::inputs::yaml(domain, Some(&reload)),
-    );
+    if domain != "counter" {
+        let reload = yaml.clone();
+        inputs.register_reload(
+            &hass,
+            &reg,
+            |_| Some(true),
+            move || ha_components::inputs::yaml(domain, Some(&reload)),
+        );
+    }
     config
         .components
         .input_boolean
@@ -4316,6 +4397,9 @@ async fn replay_input(
             )
             .await
             .unwrap();
+        } else if let Some(rename) = step.get("rename") {
+            let reply=client.call(json!({"id":step["id"],"type":"config/entity_registry/update","entity_id":rename["entity_id"],"new_entity_id":rename["new_entity_id"]})).await;
+            assert_eq!(reply["success"], true, "{reply}");
         } else if let Some(action) = step["service"].as_str() {
             let repeat = step.get("repeat").map(|expected| {
                 let id = EntityId::parse(step["data"]["entity_id"].as_str().unwrap()).unwrap();
@@ -4342,9 +4426,10 @@ async fn replay_input(
             }
             if let Some(error) = step.get("error") {
                 let reason = match (domain, outcome) {
+                    ("counter", Err(ha_core::ServiceError::Unknown(reason))) => reason,
                     ("input_select", Err(ha_core::ServiceError::Failed(reason))) => reason,
                     (
-                        "input_number" | "input_datetime",
+                        "input_number" | "input_datetime" | "counter",
                         Err(ha_core::ServiceError::Invalid(reason)),
                     ) => reason,
                     other => panic!("{other:?}"),
@@ -4368,11 +4453,20 @@ async fn replay_input(
             assert_eq!(&sub.recv().await, event);
         }
         check(&hass, &step["states"]);
+        if let Some(expected) = step.get("metadata") {
+            let row = reg.entity_by_unique_id(domain, domain, "ping_2").unwrap();
+            assert_eq!(json!([row.original_name, row.original_icon]), *expected);
+        }
         if let Some(expected) = step.get("capabilities").and_then(Value::as_object) {
             let rows = reg.snapshot();
             for (id, caps) in expected {
                 let row = rows.entities.iter().find(|e| e.entity_id == *id).unwrap();
-                assert_eq!(&row.capabilities.as_ref().unwrap().value(), caps);
+                assert_eq!(
+                    &row.capabilities
+                        .as_ref()
+                        .map_or_else(|| json!({}), |v| v.value()),
+                    caps
+                );
             }
         }
     }

@@ -618,7 +618,7 @@ fn unicode_decimal_digit(c: char) -> Option<u8> {
 /// Normalize Python's `int(str)` (surrounding whitespace, optional sign,
 /// Unicode decimal digits with single `_` separators) into canonical base-10
 /// ASCII (`"0"`, `"-42"`, `"18446744073709551616"`).
-fn parse_python_big_int(s: &str) -> Option<String> {
+pub fn parse_python_big_int(s: &str) -> Option<String> {
     let t = s.trim();
     let (neg, digits) = if let Some(rest) = t.strip_prefix('-') {
         (true, rest)

@@ -47,48 +47,7 @@ pub fn round_int(x: f64) -> i64 {
     x.round_ties_even() as i64
 }
 
-/// Python's `format(x, ".{p}")` for a float (the format spec without a
-/// type): `g`-like with `p` significant digits, but fixed notation keeps
-/// at least one digit after the point, and scientific notation starts at
-/// an exponent of `p - 1`. HA formats float sensor states this way
-/// (`f"{value:.15}"`).
-pub fn py_format(x: f64, p: usize) -> String {
-    if x.is_nan() {
-        return "nan".into();
-    }
-    if x.is_infinite() {
-        return if x > 0.0 { "inf" } else { "-inf" }.into();
-    }
-    let p = p.max(1);
-    // Correctly rounded to p significant digits, as Python's.
-    let sci = format!("{:.*e}", p - 1, x);
-    let (mantissa, exp) = sci.split_once('e').unwrap_or((&sci, "0"));
-    let exp: i64 = exp.parse().unwrap_or(0);
-    let (sign, mantissa) = match mantissa.strip_prefix('-') {
-        Some(m) => ("-", m),
-        None => ("", mantissa),
-    };
-    let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
-    let digits = digits.trim_end_matches('0');
-    let digits = if digits.is_empty() { "0" } else { digits };
-    if exp < -4 || exp >= p as i64 - 1 {
-        let (first, rest) = digits.split_at(1);
-        let dot = if rest.is_empty() { "" } else { "." };
-        let esign = if exp < 0 { '-' } else { '+' };
-        return format!("{sign}{first}{dot}{rest}e{esign}{:02}", exp.abs());
-    }
-    if exp < 0 {
-        let zeros = "0".repeat((-exp - 1) as usize);
-        return format!("{sign}0.{zeros}{digits}");
-    }
-    let int_len = exp as usize + 1;
-    if digits.len() <= int_len {
-        let zeros = "0".repeat(int_len - digits.len());
-        return format!("{sign}{digits}{zeros}.0");
-    }
-    let (int, frac) = digits.split_at(int_len);
-    format!("{sign}{int}.{frac}")
-}
+pub use ha_core::py::py_format;
 
 /// A string as Python's `int()`/`float()` read it: whitespace stripped,
 /// Unicode decimal digits as ASCII, `_` allowed only between digits.
