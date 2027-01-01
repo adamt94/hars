@@ -192,7 +192,7 @@ fn big_bounds(mut n: String, attrs: &Attributes) -> String {
             return ha_core::py::repr_float(limit);
         }
     }
-    float.map_or_else(|| n, ha_core::py::repr_float)
+    float.map_or(n, ha_core::py::repr_float)
 }
 
 pub(super) fn restored(s: &str, attrs: &Attributes) -> Option<String> {
