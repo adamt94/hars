@@ -259,6 +259,17 @@ pub async fn run(
             Ok(v) => v,
             Err(err) => {
                 tracing::warn!("esphome {}: setup failed: {err}", cfg.host);
+                // After hello, a transport loss ends the sleeping node's
+                // availability. HA closes a timed-out listing gracefully.
+                if nodes.link().is_available()
+                    && !matches!(
+                        err,
+                        ApiError::ExpectedDisconnect
+                            | ApiError::Timeout("device_info_and_list_entities")
+                    )
+                {
+                    nodes.on_disconnect(is_stopping(&hass), false);
+                }
                 session.disconnect_gracefully().await;
                 drop(session);
                 if err.is_auth_or_encryption_fatal() {

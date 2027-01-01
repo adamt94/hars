@@ -2896,8 +2896,19 @@ async def run_reports():
             "status": status.state, "reports": calls,
         })
         entry.async_on_connect(manager.hass, device, APIVersion(1, 10))
+        if deep_sleep and expected:
+            await ESPHomeManager.on_disconnect(manager, True)
+            contact._on_entry_data_changed()
+            result[-1]["second_sleep"] = contact.state if contact.available else "unavailable"
+            entry.async_on_connect(manager.hass, device, APIVersion(1, 10))
         for state in packets:
             entry.async_update_state(state)
+        shared = []
+        for dev in (0, 101):
+            entry.state_subscriptions[SensorState, dev, 6] = lambda d=dev: shared.append(d)
+        for dev in (0, 101, 101, 0, 0, 101):
+            entry.async_update_state(SensorState(key=6, state=10, device_id=dev))
+        result[-1]["shared"] = shared
     return result
 
 

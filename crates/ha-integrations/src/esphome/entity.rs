@@ -1338,6 +1338,32 @@ enum ActiveEntity {
 }
 
 impl ActiveEntity {
+    // A short wake may end before this entity reports. Move its packet
+    // into the new handle without copying strings or reusing old metadata.
+    fn inherit_reading(&mut self, old: Self) {
+        use ActiveEntity::*;
+        match (self, old) {
+            (Sensor(a), Sensor(b)) => a.last = b.last,
+            (TextSensor(a), TextSensor(b)) => a.last = b.last,
+            (BinarySensor(a), BinarySensor(b)) => a.last = b.last,
+            (Switch(a), Switch(b)) => {
+                a.is_on
+                    .store(b.is_on.load(Ordering::Acquire), Ordering::Release);
+                a.has_state
+                    .store(b.has_state.load(Ordering::Acquire), Ordering::Release);
+            }
+            (Number(a), Number(b)) => *a.last.lock() = b.last.lock().take(),
+            (Select(a), Select(b)) => *a.last.lock() = b.last.lock().take(),
+            (Light(a), Light(b)) => *a.last.lock() = b.last.lock().take(),
+            (Cover(a), Cover(b)) => *a.last.lock() = b.last.lock().take(),
+            (Fan(a), Fan(b)) => *a.last.lock() = b.last.lock().take(),
+            (Lock(a), Lock(b)) => *a.last.lock() = b.last.lock().take(),
+            (Climate(a), Climate(b)) => *a.last.lock() = b.last.lock().take(),
+            (MediaPlayer(a), MediaPlayer(b)) => *a.last.lock() = b.last.lock().take(),
+            _ => {}
+        }
+    }
+
     fn entity_id(&self) -> &EntityId {
         match self {
             Self::Sensor(e) => &e.meta.entity_id,
@@ -1366,6 +1392,9 @@ pub struct NodeEntities {
     entry_id: String,
     pref_disable_new: bool,
     has_deep_sleep: bool,
+    // HA indexes the previous packet by platform and key, even across
+    // sub-devices. Only shared keys and retained readings need a marker.
+    reporters: HashMap<PlatformKey, Option<u32>>,
     link: Arc<Link>,
     device_id: Option<String>,
     entities: HashMap<PlatformKey, ActiveEntity>,
@@ -1381,6 +1410,7 @@ impl NodeEntities {
             entry_id,
             pref_disable_new,
             has_deep_sleep: false,
+            reporters: HashMap::new(),
             link: Arc::default(),
             device_id: None,
             entities: HashMap::new(),
@@ -1419,6 +1449,7 @@ impl NodeEntities {
             host: host.to_owned(),
             api_version,
         };
+        let waking = matches!(*self.link.connection.lock(), Connection::Sleeping);
         self.has_deep_sleep = device_info.has_deep_sleep;
         self.link.connect(node, cmd_tx);
 
@@ -1433,6 +1464,16 @@ impl NodeEntities {
         // collide or treat each other as a move candidate.
         let mut prev_entities = std::mem::take(&mut self.entities);
         let incoming_keys: HashSet<PlatformKey> = infos.iter().map(platform_key).collect();
+        self.reporters.clear();
+        if infos.iter().any(|i| i.device_id() != 0) {
+            let mut seen = HashSet::new();
+            for info in &infos {
+                let group = platform_key_for(info, 0);
+                if !seen.insert(group) {
+                    self.reporters.insert(group, None);
+                }
+            }
+        }
         let mut seen_entity_ids = HashSet::with_capacity(infos.len());
         let incoming_uids: HashSet<String> = infos
             .iter()
@@ -1554,12 +1595,18 @@ impl NodeEntities {
             }
             // On reconnect an event goes straight back to its last timestamp
             // without waiting for (or synthesising) a new occurrence.
-            let previous_event = match previous.or(moved_old) {
-                Some(ActiveEntity::Event(e)) if e.meta.entity_id == meta.entity_id => Some(e.last),
-                _ => None,
+            let (previous_event, retained) = match previous.or(moved_old) {
+                Some(ActiveEntity::Event(e)) if e.meta.entity_id == meta.entity_id => {
+                    (Some(e.last), None)
+                }
+                Some(old) if waking && !added => {
+                    self.reporters.insert(platform_key_for(&info, 0), None);
+                    (None, Some(old))
+                }
+                _ => (None, None),
             };
 
-            let active = self.make_entity(
+            let mut active = self.make_entity(
                 info,
                 meta,
                 row.as_deref(),
@@ -1567,6 +1614,9 @@ impl NodeEntities {
                 prev_button_press,
                 previous_event,
             );
+            if let Some(old) = retained {
+                active.inherit_reading(old);
+            }
             self.register_entity(&active);
             // Status binary sensors, events and buttons write their available state immediately.
             match &active {
@@ -1726,9 +1776,14 @@ impl NodeEntities {
     }
 
     /// `RuntimeEntryData.async_update_state`: compare the complete packet
-    /// before rendering attributes. Each connection makes new handles, so
-    /// the first report is always delivered. Events are never coalesced.
+    /// before rendering attributes. A retained packet is stale until the
+    /// first report. Events are never coalesced.
     pub fn on_state(&mut self, state: EntityState) {
+        let mut new_source = |group, id| {
+            self.reporters
+                .get_mut(&group)
+                .is_some_and(|last| last.replace(id) != Some(id))
+        };
         match state {
             EntityState::Event(st) => {
                 if let Some(ActiveEntity::Event(e)) = self
@@ -1743,7 +1798,9 @@ impl NodeEntities {
                 if let Some(ActiveEntity::Sensor(e)) = self
                     .entities
                     .get_mut(&PlatformKey::Sensor(st.device_id, st.key))
-                    && (e.info.force_update || e.last.as_ref() != Some(&st))
+                    && (new_source(PlatformKey::Sensor(0, st.key), st.device_id)
+                        || e.info.force_update
+                        || e.last.as_ref() != Some(&st))
                 {
                     e.last = Some(st);
                     write_sensor(&self.hass, e, true);
@@ -1753,7 +1810,8 @@ impl NodeEntities {
                 if let Some(ActiveEntity::TextSensor(e)) = self
                     .entities
                     .get_mut(&PlatformKey::TextSensor(st.device_id, st.key))
-                    && e.last.as_ref() != Some(&st)
+                    && (new_source(PlatformKey::TextSensor(0, st.key), st.device_id)
+                        || e.last.as_ref() != Some(&st))
                 {
                     e.last = Some(st);
                     write_text_sensor(&self.hass, e, true);
@@ -1763,7 +1821,8 @@ impl NodeEntities {
                 if let Some(ActiveEntity::BinarySensor(e)) = self
                     .entities
                     .get_mut(&PlatformKey::BinarySensor(st.device_id, st.key))
-                    && e.last.as_ref() != Some(&st)
+                    && (new_source(PlatformKey::BinarySensor(0, st.key), st.device_id)
+                        || e.last.as_ref() != Some(&st))
                 {
                     e.last = Some(st);
                     write_binary_sensor(&self.hass, e, true);
@@ -1774,7 +1833,8 @@ impl NodeEntities {
                     .entities
                     .get(&PlatformKey::Switch(st.device_id, st.key))
                 {
-                    if s.has_state.load(Ordering::Acquire)
+                    if !new_source(PlatformKey::Switch(0, st.key), st.device_id)
+                        && s.has_state.load(Ordering::Acquire)
                         && s.is_on.load(Ordering::Acquire) == st.state
                     {
                         return;
@@ -1788,7 +1848,11 @@ impl NodeEntities {
                 if let Some(ActiveEntity::Number(n)) = self
                     .entities
                     .get(&PlatformKey::Number(st.device_id, st.key))
-                    && replace_if_changed(&n.last, st)
+                    && replace_if_changed(
+                        &n.last,
+                        new_source(PlatformKey::Number(0, st.key), st.device_id),
+                        st,
+                    )
                 {
                     write_number(&self.hass, n);
                 }
@@ -1797,7 +1861,11 @@ impl NodeEntities {
                 if let Some(ActiveEntity::Select(s)) = self
                     .entities
                     .get(&PlatformKey::Select(st.device_id, st.key))
-                    && replace_if_changed(&s.last, st)
+                    && replace_if_changed(
+                        &s.last,
+                        new_source(PlatformKey::Select(0, st.key), st.device_id),
+                        st,
+                    )
                 {
                     write_select(&self.hass, s);
                 }
@@ -1805,7 +1873,11 @@ impl NodeEntities {
             EntityState::Light(st) => {
                 if let Some(ActiveEntity::Light(l)) =
                     self.entities.get(&PlatformKey::Light(st.device_id, st.key))
-                    && replace_if_changed(&l.last, st)
+                    && replace_if_changed(
+                        &l.last,
+                        new_source(PlatformKey::Light(0, st.key), st.device_id),
+                        st,
+                    )
                 {
                     l.write_state(&self.hass);
                 }
@@ -1813,7 +1885,11 @@ impl NodeEntities {
             EntityState::Cover(st) => {
                 if let Some(ActiveEntity::Cover(c)) =
                     self.entities.get(&PlatformKey::Cover(st.device_id, st.key))
-                    && replace_if_changed(&c.last, st)
+                    && replace_if_changed(
+                        &c.last,
+                        new_source(PlatformKey::Cover(0, st.key), st.device_id),
+                        st,
+                    )
                 {
                     write_cover(&self.hass, c);
                 }
@@ -1821,7 +1897,11 @@ impl NodeEntities {
             EntityState::Fan(st) => {
                 if let Some(ActiveEntity::Fan(f)) =
                     self.entities.get(&PlatformKey::Fan(st.device_id, st.key))
-                    && replace_if_changed(&f.last, st)
+                    && replace_if_changed(
+                        &f.last,
+                        new_source(PlatformKey::Fan(0, st.key), st.device_id),
+                        st,
+                    )
                 {
                     write_fan(&self.hass, f);
                 }
@@ -1829,7 +1909,11 @@ impl NodeEntities {
             EntityState::Lock(st) => {
                 if let Some(ActiveEntity::Lock(l)) =
                     self.entities.get(&PlatformKey::Lock(st.device_id, st.key))
-                    && replace_if_changed(&l.last, st)
+                    && replace_if_changed(
+                        &l.last,
+                        new_source(PlatformKey::Lock(0, st.key), st.device_id),
+                        st,
+                    )
                 {
                     write_lock(&self.hass, l);
                 }
@@ -1838,7 +1922,11 @@ impl NodeEntities {
                 if let Some(ActiveEntity::Climate(c)) = self
                     .entities
                     .get(&PlatformKey::Climate(st.device_id, st.key))
-                    && replace_if_changed(&c.last, st)
+                    && replace_if_changed(
+                        &c.last,
+                        new_source(PlatformKey::Climate(0, st.key), st.device_id),
+                        st,
+                    )
                 {
                     c.write();
                 }
@@ -1847,7 +1935,11 @@ impl NodeEntities {
                 if let Some(ActiveEntity::MediaPlayer(m)) = self
                     .entities
                     .get(&PlatformKey::MediaPlayer(st.device_id, st.key))
-                    && replace_if_changed(&m.last, st)
+                    && replace_if_changed(
+                        &m.last,
+                        new_source(PlatformKey::MediaPlayer(0, st.key), st.device_id),
+                        st,
+                    )
                 {
                     m.write();
                 }
@@ -2120,9 +2212,9 @@ impl Drop for NodeEntities {
 }
 
 // Release the guard before the entity reads its state again to publish it.
-fn replace_if_changed<T: PartialEq>(last: &Mutex<Option<T>>, state: T) -> bool {
+fn replace_if_changed<T: PartialEq>(last: &Mutex<Option<T>>, new_source: bool, state: T) -> bool {
     let mut last = last.lock();
-    if last.as_ref() == Some(&state) {
+    if !new_source && last.as_ref() == Some(&state) {
         return false;
     }
     *last = Some(state);
@@ -2130,7 +2222,11 @@ fn replace_if_changed<T: PartialEq>(last: &Mutex<Option<T>>, state: T) -> bool {
 }
 
 fn platform_key(info: &EntityInfo) -> PlatformKey {
-    let (d, k) = (info.device_id(), info.key());
+    platform_key_for(info, info.device_id())
+}
+
+fn platform_key_for(info: &EntityInfo, d: u32) -> PlatformKey {
+    let k = info.key();
     match info {
         EntityInfo::Sensor(_) => PlatformKey::Sensor(d, k),
         EntityInfo::TextSensor(_) => PlatformKey::TextSensor(d, k),
