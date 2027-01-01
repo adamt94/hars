@@ -461,6 +461,16 @@ async fn an_account_added_on_a_us_install_shows_fahrenheit() {
             assert_eq!(row[field], want[field], "{id}: {field}");
         }
     }
+    let ac: Value =
+        serde_json::from_str(include_str!("../switchbot_cloud/vectors/climate_us.json")).unwrap();
+    let row = home
+        .registry
+        .entity_by_unique_id("climate", "switchbot_cloud", AC)
+        .unwrap();
+    assert_eq!(
+        serde_json::to_value(&row.capabilities).unwrap(),
+        ac["capabilities"]
+    );
     let states = ha["states"].as_object().unwrap();
     assert_eq!(states["sensor.hub_2_9d_temperature"]["state"], "71.06");
     for (id, want) in states {

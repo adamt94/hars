@@ -21,6 +21,7 @@ rule have no script yet; they are listed
 
 | Generator | Writes | HA code it runs |
 |---|---|---|
+| `python -I scripts/vectors/switchbot_climate.py` | `ha-integrations/src/switchbot_cloud/vectors/climate_us.json` | HA 2026.6.1 SwitchBot IR climate capabilities, targets, validation, commands and restore with switchbot-api 2.11.0 |
 | `python -P scripts/vectors/home_connect.py /path/to/core-2026.6.1` | `scripts/vectors/home_connect.json`, `scripts/vectors/home_connect_sensors.json`, `plugins/home_connect/binary_sensors.json`, `plugins/home_connect/sensors.json`, `plugins/home_connect/icons.json`, `plugins/home_connect/buttons.json`, `scripts/vectors/home_connect_buttons.json` | Home Connect IDs, states, sensor descriptions and button calls (`aiohomeconnect==0.36.0`) |
 | `python -P scripts/vectors/smartthings.py > scripts/vectors/smartthings.json` | `scripts/vectors/smartthings.json` | HA 2026.6.1 SmartThings `process_status` and appliance/hub entity platforms with pysmartthings 4.0.1 |
 | `python -P scripts/vectors/dlna_dmr.py > scripts/vectors/dlna_dmr.json` | `scripts/vectors/dlna_dmr.json` | HA 2026.6.1 renderer transport states, metadata and control flags with async-upnp-client 0.46.2 |
