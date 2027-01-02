@@ -650,8 +650,30 @@ Prices use the [published standard unit rates and standing charges](https://docs
 including VAT, in pounds, assuming direct debit where prices differ. Costs
 are estimates. They use each interval's price, including negative Agile
 prices. Intelligent dispatch discounts, separate day/night registers, export,
-gas and billing adjustments are outside this scope. Use History for charts.
-hars does not yet store long-term statistics for the Energy dashboard.
+gas and billing adjustments are outside this scope.
+
+### Energy dashboard
+
+Open **Energy** in the sidebar, or **Settings → Dashboards → Energy** to
+edit an existing setup. For each grid connection choose **Octopus … Consumption**
+for electricity from the grid and **Octopus … Cost** for the total cost
+statistic. Set the home currency to GBP. Enter the standing charge in
+pounds per day as the daily adjustment if you want it included. The cost
+statistic covers usage only. The separate daily cost sensor already includes
+the standing charge. If you have a Home Mini, select its demand sensor for
+grid power.
+
+The first successful refresh imports available half hours since the start
+of the day before yesterday in London. Later refreshes replace corrected
+intervals. A reading appears at its original time, so check yesterday if
+today looks empty. Missing prices leave gaps in cost. The recorder keeps
+these statistics across restarts and raw history cleanup. It cannot recover
+readings that Octopus no longer returns in that window.
+
+The panel also accepts recorded energy, gas, water and individual device
+totals, direct power sensors and existing cost statistics. Generated price
+and transformed power sensors, forecast providers and carbon estimates
+are outside this release.
 
 ### Shelly
 

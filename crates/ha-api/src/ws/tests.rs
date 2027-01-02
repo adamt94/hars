@@ -388,7 +388,7 @@ async fn startup_commands_have_has_shapes() {
         })
     );
     // Nothing records here, so neither the components nor their panels.
-    for p in ["recorder", "history", "logbook"] {
+    for p in ["recorder", "history", "logbook", "energy"] {
         assert!(
             !config["components"].as_array().unwrap().contains(&json!(p)),
             "{p}"
@@ -2141,7 +2141,7 @@ async fn mobile_app_push_channel_as_ha() {
 }
 
 /// With the recorder running: `recorder/info` in HA's shape, and the
-/// statistics calls answer empty after HA's schema and time checks.
+/// empty database passes HA’s schema and time checks.
 #[tokio::test]
 async fn recorder_info_and_empty_statistics() {
     let dir = std::env::temp_dir().join(format!("hars-ws-recorder-{}", std::process::id()));
@@ -2162,7 +2162,7 @@ async fn recorder_info_and_empty_statistics() {
     // only when `get_config` lists these components.
     let mut c2 = Client::authed(&s, &token(&s.auth).0).await;
     let config = c2.call(json!({"id": 1, "type": "get_config"})).await["result"].clone();
-    for p in ["recorder", "history", "logbook"] {
+    for p in ["recorder", "history", "logbook", "energy"] {
         assert!(
             config["components"].as_array().unwrap().contains(&json!(p)),
             "{p}"
@@ -2173,6 +2173,7 @@ async fn recorder_info_and_empty_statistics() {
     let panels = c2.call(json!({"id": 2, "type": "get_panels"})).await["result"].clone();
     for (p, icon) in [
         ("history", "mdi:chart-box"),
+        ("energy", "mdi:lightning-bolt"),
         ("logbook", "mdi:format-list-bulleted-type"),
     ] {
         assert_eq!(
@@ -4558,4 +4559,126 @@ async fn replay_input(
     }
     reg.flush().await;
     std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn energy_preferences_and_settled_statistics() {
+    let dir = std::env::temp_dir().join(format!("hars-test-energy-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let clock = ha_core::SimulatedClock::new("2026-01-16T10:00:00Z".parse().unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let recorder =
+        ha_recorder::Recorder::start(&hass, dir.join("rec"), &ha_recorder::Settings::default())
+            .await
+            .unwrap();
+    let expected: Value = serde_json::from_str(include_str!("energy.json")).unwrap();
+    let stat = expected["metadata"][0]["statistic_id"].as_str().unwrap();
+    let start = 1_768_464_000;
+    for value in [1., 0.75, 0.75] {
+        recorder
+            .store()
+            .import_intervals(
+                stat,
+                "Example Consumption",
+                "kWh",
+                &[(start, 1.), (start + 1800, 0.25), (start + 3600, value)],
+            )
+            .unwrap();
+    }
+    let s = server_on(
+        hass,
+        crate::ApiConfig {
+            storage: Some(dir.clone()),
+            recorder: Some(std::sync::Arc::new(recorder)),
+            ..Default::default()
+        },
+    )
+    .await;
+    let mut c = Client::authed(&s, &token(&s.auth).0).await;
+    assert_eq!(
+        c.call(json!({"id":1,"type":"energy/get_prefs"})).await["error"]["code"],
+        "not_found"
+    );
+    let source = json!({"type":"grid","cost_adjustment_day":0.45,"stat_energy_from":stat});
+    assert_eq!(
+        c.call(json!({"id":2,"type":"energy/save_prefs","energy_sources":[source]}))
+            .await["result"],
+        expected["prefs"]
+    );
+    assert_eq!(
+        c.call(json!({"id":3,"type":"energy/save_prefs","energy_sources":[source,source]}))
+            .await["error"]["code"],
+        "invalid_format"
+    );
+    assert_eq!(
+        c.call(json!({"id":4,"type":"energy/get_prefs"})).await["result"],
+        expected["prefs"]
+    );
+    assert_eq!(
+        c.call(json!({"id":5,"type":"recorder/list_statistic_ids","statistic_type":"sum"}))
+            .await["result"],
+        expected["metadata"]
+    );
+    let rows=c.call(json!({"id":6,"type":"recorder/statistics_during_period","period":"hour","start_time":"2026-01-15T08:00:00Z","types":["change"],"statistic_ids":[stat]})).await;
+    for i in 0..2 {
+        assert_eq!(
+            rows["result"][stat][i]["change"],
+            expected["changes"][i]["change"]
+        );
+        assert!(rows["result"][stat][i].get("sum").is_none());
+    }
+    assert_eq!(
+        c.call(json!({"id":7,"type":"energy/validate"})).await["result"]["energy_sources"],
+        json!([[]])
+    );
+    let battery = &expected["battery"];
+    assert_eq!(
+        c.call(json!({"id":8,"type":"energy/save_prefs","energy_sources":battery}))
+            .await["result"]["energy_sources"],
+        *battery
+    );
+    for id in ["sensor.in", "sensor.out", "sensor.charge"] {
+        s.hass.set_state(
+            EntityId::parse(id).unwrap(),
+            "5",
+            attrs(json!({"state_class":"total","unit_of_measurement":"kWh"})),
+        );
+    }
+    // No manual flush. Validation and metadata must both see new sensors.
+    assert_eq!(
+        c.call(json!({"id":9,"type":"energy/validate"})).await["result"]["energy_sources"],
+        json!([[]])
+    );
+    s.hass.set_state(EntityId::parse("sensor.wind").unwrap(),"10",attrs(json!({"state_class":"measurement","device_class":"wind_speed","unit_of_measurement":"m/s"})));
+    let listed = c
+        .call(json!({"id":10,"type":"recorder/list_statistic_ids","statistic_type":"mean"}))
+        .await;
+    assert_eq!(listed["result"][0]["statistic_id"], "sensor.wind");
+    clock.jump_to("2026-01-16T11:00:00Z".parse().unwrap());
+    for (i, unit) in ["km/h", "Beaufort"].iter().enumerate() {
+        let result = c
+            .call(json!({
+                "id":11+i,"type":"recorder/statistics_during_period",
+                "period":"hour","start_time":"2026-01-16T10:00:00Z",
+                "statistic_ids":["sensor.wind"],"types":["mean"],"units":{"speed":unit}
+            }))
+            .await;
+        assert_eq!(
+            result["result"]["sensor.wind"][0]["mean"],
+            expected["speed"][i]
+        );
+    }
+    s.auth.add_user("reader", "pw").unwrap();
+    let token = token_of(&s.auth, "reader", "pw").0;
+    let user = s.auth.validate_access_token(&token, None).unwrap().user_id;
+    s.auth
+        .set_user_groups(&user, &[ha_auth::GROUP_ID_READ_ONLY]);
+    let mut reader = Client::authed(&s, &token).await;
+    assert_eq!(
+        reader
+            .call(json!({"id":1,"type":"energy/save_prefs","energy_sources":[]}))
+            .await["error"]["code"],
+        "unauthorized"
+    );
+    let _ = std::fs::remove_dir_all(dir);
 }

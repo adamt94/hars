@@ -85,6 +85,7 @@ pub(super) fn dispatch(
             .or_else(|| super::device_registry::dispatch(conn, id, ty, msg))
             .or_else(|| super::mobile_app::dispatch(conn, id, ty, msg))
             .or_else(|| super::recorder::dispatch(conn, id, ty, msg))
+            .or_else(|| super::energy::dispatch(conn, id, ty, msg))
             .or_else(|| super::history::dispatch(conn, id, ty, msg))
             .or_else(|| super::logbook::dispatch(conn, id, ty, msg))
             .or_else(|| super::config::dispatch(conn, id, ty, msg))
@@ -217,6 +218,13 @@ fn panels(is_admin: bool, recording: bool, dashboards: Vec<(String, Value)>) -> 
     // `history/__init__.py` and `logbook/__init__.py`: there with the
     // recorder, as the components `get_config` lists.
     let history = [
+        panel(
+            "energy",
+            Some("energy"),
+            Some("mdi:lightning-bolt"),
+            true,
+            false,
+        ),
         panel(
             "history",
             Some("history"),

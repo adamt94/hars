@@ -13,6 +13,7 @@ mod commands;
 mod config;
 pub(crate) mod config_entries;
 mod device_registry;
+mod energy;
 mod entities;
 mod entity_registry;
 mod frontend;

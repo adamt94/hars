@@ -295,6 +295,21 @@ days and 64 MiB by default, purged nightly at 04:12. The WebSocket history
 and logbook commands read the store on `spawn_blocking`; live streams follow
 the intake's rows.
 
+The Energy panel uses WebSocket preferences in `.storage/energy` and the
+recorder's statistics queries. A blocking reader aggregates numeric sensor
+state classes from pinned segments on demand. Before removing a segment,
+the writer atomically saves its sparse hourly summaries in a matching
+`.hourly` file. On recovery the raw segment takes precedence if both exist.
+The summaries retain the edges of each time bucket so queries can combine
+partial hours and account for resets across restarts. Calendar grouping
+uses the home time zone. Five-minute results use retained history only.
+
+Octopus sends timestamped deltas through a server-supplied callback. The
+recorder upserts them into UTC-day `.external` files. Both kinds of
+statistics live alongside the segments and are retained beyond the raw
+history age and size limits. Include the directory in backups. No additional
+timer runs when the house is idle.
+
 ### Automations
 
 `ha-automation` reads `automation:` from `configuration.yaml` at start.

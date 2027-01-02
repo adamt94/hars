@@ -188,7 +188,7 @@ pub(crate) fn components(config: &ApiConfig) -> Vec<std::borrow::Cow<'static, st
     // only when these are listed (`isComponentLoaded`).
     if config.recorder.is_some() {
         c.extend(
-            ["recorder", "history", "logbook"]
+            ["recorder", "history", "logbook", "energy"]
                 .into_iter()
                 .map(Cow::Borrowed),
         );

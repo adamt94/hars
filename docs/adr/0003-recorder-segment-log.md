@@ -17,8 +17,9 @@ segment synced when it closes. HA's database is never read or written.
 
 The numbered decisions made with it, referred to in the code as D1 to D9:
 
-- **D1:** the statistics calls answer empty, so `state_class` sensors show
-  the history line instead of long-term statistics.
+- **D1** (superseded by [#231](https://github.com/adamt94/hars/issues/231)):
+  the original empty statistics responses now use recorded sensor rows
+  and persistent hourly summaries. See [the recorder design](../ARCHITECTURE.md).
 - **D2:** attribute-only writes that repeat the previous row, outside HA's
   significant domains, aren't recorded (46 % fewer rows on the reference
   install).
@@ -31,7 +32,7 @@ The numbered decisions made with it, referred to in the code as D1 to D9:
 - **D7:** an append-only segment log in place of SQLite.
 - **D8:** HA's recorder database is never imported or written; history
   starts fresh at cutover.
-- **D9:** retention is 10 days **and** 64 MiB, whichever is reached first.
+- **D9:** raw history retention is 10 days **and** 64 MiB, whichever is reached first.
 
 ## Consequences
 

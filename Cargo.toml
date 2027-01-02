@@ -58,6 +58,11 @@ opt-level = "z"
 [profile.release.package.tracing-subscriber]
 opt-level = "z"
 
+# Keep the built-in panels and WebSocket commands within the image budget.
+# See docs/perf/RESULTS.md for the effect on subscribe_entities.
+[profile.release.package.ha-api]
+opt-level = "s"
+
 [profile.release.package.ha-http]
 opt-level = "s"
 
