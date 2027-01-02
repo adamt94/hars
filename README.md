@@ -85,8 +85,9 @@ irm https://raw.githubusercontent.com/adamt94/hars/main/install.ps1 | iex
    and Windows, you may need to enter a LIFX bulb’s IP address.
 
 Run the command again to update. Your settings stay in `~/hars/config`.
-The installer follows the latest build from `main`. You can also
-[install a specific release](docs/INSTALL.md#install-a-specific-version).
+New installs use `stable`. Updates keep your existing image, including
+`latest` (every build from `main`). [Choose a channel or pin a release](docs/INSTALL.md#install-a-specific-version).
+For Apple Home and Siri, use host networking on Linux.
 
 ## Move from Home Assistant
 

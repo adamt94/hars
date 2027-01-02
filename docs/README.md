@@ -58,7 +58,11 @@ Pushes to `main` still update `latest`. For an explicit
 version (including a major bump), push a new `vX.Y.Z` tag on a green main tip.
 [Publish image](../.github/workflows/publish.yml) creates the versioned images
 and GitHub Release. Run Weekly release on that same tip to promote it.
-Never move a published version tag.
+Never move a published version tag. If publication stops after the versioned
+image is pushed, retry on the same main commit. If main has advanced and
+the workflow reports that the version already points to a different build,
+choose the next unused patch version. Push that Git tag on a green main tip,
+wait for Publish image to finish, then run Weekly release on the same tip.
 
 ### Launch checklist
 

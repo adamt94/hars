@@ -3,13 +3,11 @@
 #
 #   docker compose up -d   # then open http://<host>:8123 and follow the onboarding
 #
-# The image is pulled from ghcr.io (published by .github/workflows/publish.yml).
-# If it can't be pulled and this file sits in a clone of the repository,
-# Compose builds it from the Dockerfile instead.
+# Set HARS_IMAGE in .env to pin a version or follow development builds.
+# Fail if the requested image is unavailable. Never build main as stable.
 services:
   hars:
-    image: ghcr.io/adamt94/hars:latest
-    build: .
+    image: ${HARS_IMAGE:-ghcr.io/adamt94/hars:stable}
     container_name: hars
     # LAN devices (LIFX broadcast discovery, mDNS) need the host's network.
     # hars listens on port 8123 of the host (set HARS_BIND to change it).

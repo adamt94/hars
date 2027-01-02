@@ -11,9 +11,9 @@
    selected but stopped, start it; for another stopped runtime (such as
    colima), tell you to start it instead of installing Docker Desktop. On
    Linux, if your user can't use Docker directly, use `sudo`.
-2. Download the hars image, `ghcr.io/adamt94/hars:latest`.
-   [A workflow](../.github/workflows/publish.yml) publishes it from every
-   commit to `main`, for x86-64 and ARM64.
+2. Download `ghcr.io/adamt94/hars:stable` on a new install. Upgrades keep
+   the container's image unless you [select another](INSTALL.md#install-a-specific-version).
+   The release workflow publishes images for x86-64 and ARM64.
 3. Make the `hars` folder (`hars/config` holds the data) and `hars/hars.env`
    (settings). If a container named `hars` already runs from that folder,
    stop it (giving hars its minute to save) and remove it; the data stays.
@@ -70,9 +70,11 @@ folder with `compose.yaml`:
 | upgrade | `docker compose pull && docker compose up -d` |
 | remove (data stays) | `docker compose down` |
 
-In a clone of this repository Compose builds the image from the
-[Dockerfile](../Dockerfile) when it can't pull it (`git pull && docker
-compose up -d --build` to upgrade). To change the port, add
+Compose defaults to `stable`. To choose another image, set
+`HARS_IMAGE=ghcr.io/adamt94/hars:latest` (or a version tag) in
+`.env` next to `compose.yaml` before running Compose. Older Compose files
+that specify `latest` keep using it until you edit them.
+To change the port, add
 `environment: [HARS_BIND=0.0.0.0:8124]` under the service. With Docker
 Desktop (macOS, Windows) host networking is off by default: turn it on in
 Docker Desktop's settings, or replace `network_mode: host` with
@@ -95,7 +97,7 @@ the installer, set `HARS_YES=1`, run it, then:
 
 ```sh
 docker stop hars
-docker run --rm -v ~/hars/config:/config ghcr.io/adamt94/hars auth add YOUR_NAME YOUR_PASSWORD
+docker run --rm -v ~/hars/config:/config ghcr.io/adamt94/hars:stable auth add YOUR_NAME YOUR_PASSWORD
 docker start hars
 ```
 
@@ -132,7 +134,7 @@ doesn't load, hars won't start and `docker logs hars` says why.
 - **The Linux binary:** the image's `/hars` is a static Linux binary:
 
   ```sh
-  id=$(docker create ghcr.io/adamt94/hars)
+  id=$(docker create ghcr.io/adamt94/hars:stable)
   docker cp "$id":/hars ./hars
   docker cp "$id":/frontend ./frontend
   docker rm "$id"

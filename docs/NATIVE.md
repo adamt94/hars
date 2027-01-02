@@ -21,11 +21,12 @@ cd hars-native
 sh scripts/build-native.sh
 ```
 
-The standard build includes MQTT. To leave it out, rebuild the binary
-after the script has installed the dashboard.
+The standard build includes MQTT and HomeKit. To omit MQTT and keep HomeKit,
+rebuild after the script installs the dashboard. Using `--no-default-features`
+alone disables both integrations.
 
 ```sh
-cargo build --release --locked -p ha-server --no-default-features
+cargo build --release --locked -p ha-server --no-default-features --features homekit
 ```
 
 ## 3. Start hars

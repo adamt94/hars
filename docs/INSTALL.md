@@ -12,8 +12,9 @@ before creating a new account.
 
 ## Update a Docker install
 
-If you used the one-command installer, run the [install command](../README.md#get-started) again to get the latest
-build from `main`. Your data stays in `~/hars/config`.
+If you used the one-command installer, run the [install command](../README.md#get-started) again. It keeps the image selected on the existing container.
+Your data stays in `~/hars/config`. Check your current image with
+`docker inspect -f '{{.Config.Image}}' hars`.
 
 ## Manage hars
 
@@ -56,10 +57,31 @@ backed-up `config` folder in its place and start hars.
 
 ## Install a specific version
 
-The normal install command tracks the latest build from `main`. To use a
+New installs use **stable**. Rerunning the installer keeps an existing
+container's channel or version, including older installs on **latest**.
+Back up the config before switching, especially if the release is older.
+
+| Tag | What you get |
+| --- | --- |
+| `stable` | Most recent promoted release, normally updated weekly |
+| `latest` | Development builds from each push to main |
+| `X.Y.Z` | A fixed version. |
+
+To switch channels, replace `stable` in the appropriate command with the tag you want.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/adamt94/hars/main/install.sh | HARS_IMAGE=ghcr.io/adamt94/hars:stable sh
+```
+
+```powershell
+$env:HARS_IMAGE = 'ghcr.io/adamt94/hars:stable'
+try { irm https://raw.githubusercontent.com/adamt94/hars/main/install.ps1 | iex }
+finally { Remove-Item Env:HARS_IMAGE }
+```
+
+To use a
 [GitHub Release](https://github.com/adamt94/hars/releases), replace `X.Y.Z`
-below with the version number, leaving off the leading `v`. Use the same
-command again to stay on that version. The installer doesn't save this choice.
+below with the version number, leaving off the leading `v`. Keep the version number if you remove the container.
 
 **Linux or macOS**
 

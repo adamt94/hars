@@ -13,13 +13,13 @@
 #   $env:HARS_IMPORT a copy of a Home Assistant 2026.6 to 2026.11 config
 #                    folder to bring over before hars starts (see the README)
 #   $env:HARS_YES=1  answer yes to every question
-#   $env:HARS_IMAGE  the image to run (default: the published one)
+#   $env:HARS_IMAGE  the image to run (default: stable, or keep the installed image)
 #
 # It never calls `exit`: under `| iex` that would close your window.
 
 function Install-Hars {
     $ErrorActionPreference = 'Continue'
-    $image = if ($env:HARS_IMAGE) { $env:HARS_IMAGE } else { 'ghcr.io/adamt94/hars:latest' }
+    $image = if ($env:HARS_IMAGE) { $env:HARS_IMAGE } else { 'ghcr.io/adamt94/hars:stable' }
     $dir = if ($env:HARS_DIR) { $env:HARS_DIR } else { Join-Path $HOME 'hars' }
     $import = $env:HARS_IMPORT
     if ($env:HARS_PORT -and $env:HARS_PORT -notmatch '^\d+$') { Fail "HARS_PORT must be a number, not '$($env:HARS_PORT)'"; return }
@@ -92,14 +92,6 @@ function Install-Hars {
         }
     }
 
-    Say 'Downloading hars'
-    & docker pull $image
-    if ($LASTEXITCODE -ne 0) {
-        & docker image inspect $image *> $null
-        if ($LASTEXITCODE -ne 0) { Fail "couldn't download $image. Check your internet connection and run this again."; return }
-        Say 'Couldn''t download a new version; using the one already here'
-    }
-
     New-Item -ItemType Directory -Force (Join-Path $dir 'config') | Out-Null
     $dir = (Resolve-Path $dir).Path
     $config = Join-Path $dir 'config'
@@ -122,9 +114,21 @@ function Install-Hars {
             Fail "hars is already installed in $dir, and HARS_IMPORT only goes into a new install. Run Remove-Item Env:HARS_IMPORT and the install command again, or import by hand: see docs/INSTALL.md, `"Importing by hand`"."
             return
         }
+        if (-not $env:HARS_IMAGE) {
+            if (-not $info.Config.Image) { Fail 'Could not identify the installed image. Set HARS_IMAGE explicitly.'; return }
+            $image = $info.Config.Image
+        }
         $replace = $true
         # The port hars holds while it runs (hars.env may have been edited since).
         if ($info.State.Running) { foreach ($e in @($info.Config.Env)) { if ($e -match '^HARS_BIND=.*:(\d+)$') { $runPort = $Matches[1] } } }
+    }
+
+    Say "Downloading $image"
+    & docker pull $image
+    if ($LASTEXITCODE -ne 0) {
+        & docker image inspect $image *> $null
+        if ($LASTEXITCODE -ne 0) { Fail "couldn't download $image. Check your internet connection and run this again."; return }
+        Say 'Couldn''t download a new version; using the one already here'
     }
 
     # Check the port before stopping anything.
