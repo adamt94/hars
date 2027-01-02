@@ -274,14 +274,19 @@ class TestSidecar(unittest.IsolatedAsyncioTestCase):
         self.path.parent.mkdir()
         with socket.socket(socket.AF_UNIX) as old:
             old.bind(str(self.path))
-        before = self.path.stat().st_ino
         server = asyncio.create_task(plugin.serve_socket(self.lib, Mock(), self.path))
         self.addAsyncCleanup(asyncio.gather, server, return_exceptions=True)
         self.addCleanup(server.cancel)
         async with asyncio.timeout(5):
-            while not self.path.exists() or self.path.stat().st_ino == before:
-                await asyncio.sleep(0.01)
-        stream = await asyncio.open_unix_connection(self.path)
+            # The filesystem can reuse the stale socket's inode immediately.
+            while True:
+                try:
+                    stream = await asyncio.open_unix_connection(self.path)
+                    break
+                except (FileNotFoundError, ConnectionRefusedError):
+                    if server.done():
+                        await server
+                    await asyncio.sleep(0.01)
         reply, _ = await self.request(stream, 1, "initialize")
         self.assertEqual(reply["result"]["protocol_version"], 1)
         stream[1].close()
