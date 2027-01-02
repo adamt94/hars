@@ -1823,3 +1823,20 @@ dashboard was closed during the idle measurement.
 | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
 |---|---|---|---|---|---|---|---|
 | 12.29 MiB | 54 ms | 10.5 MiB | 10.4 MiB | 0.000 % | 0.00 | 12 | 15s warm-up, 60s quiet |
+
+### HomeKit in the standard build, 2027-01-02
+
+Before the Energy rebase, the published ARM64 build from `32761651`
+was 13,464,464 bytes. The same base with the standard HomeKit features
+and skipped-key check, cross-compiled for aarch64 Linux musl with rust-lld,
+was 14,204,352 bytes (+739,888). This makes Apple Home available without a
+separate image. See [ADR 0012](../adr/0012-binary-size.md).
+
+Both ran in network-isolated Linux containers with fresh configs under
+`PERF_GATE=1 scripts/perf.sh <binary> 15 30`. The build environments
+differed. The single samples show budget compliance, not a memory improvement.
+
+| Build | Start | Idle RSS | Idle PSS | Idle CPU | Wakeups/s |
+|---|---|---|---|---|---|
+| Published | 12 ms | 11.0 MiB | 11.0 MiB | 0.000 % | 0.00 |
+| With HomeKit | 20 ms | 3.2 MiB | 3.1 MiB | 0.000 % | 0.00 |

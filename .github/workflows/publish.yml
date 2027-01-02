@@ -20,6 +20,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
     strategy:
       matrix:
         include:
@@ -76,11 +77,12 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ${{ steps.image.outputs.name }}
-          # Only main should move the default installer image.
+          # Weekly releases promote the exact main commit by its full SHA.
           flavor: latest=false
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=sha
+            type=raw,value=sha-${{ github.sha }},enable={{is_default_branch}}
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
       - name: Push the multi-arch manifest

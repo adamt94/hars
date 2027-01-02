@@ -34,8 +34,8 @@ using it.
 | [Google Cast](#google-cast) | `cast` | Local, found by mDNS, pushed over TLS | The UI, or import |
 | [Philips Hue](#philips-hue) | `hue` | Local, pushed by the bridge | The UI, or import |
 | [TP-Link Smart Home](#tp-link-smart-home) | `tplink` | Local, polled every 5 s | The UI, or import, with the `tplink` build feature |
-| [HomeKit Device](#homekit-device) | `homekit_controller` | Local, pushed, and polled every 60 s | The UI, or import, with the `homekit` build feature |
-| [HomeKit Bridge](#homekit-bridge) | `homekit` | Local, pushed to Apple Home | The UI, or import, with the `homekit` build feature |
+| [HomeKit Device](#homekit-device) | `homekit_controller` | Local, pushed, and polled every 60 s | The UI, or import |
+| [HomeKit Bridge](#homekit-bridge) | `homekit` | Local, pushed to Apple Home | The UI, or import |
 | [LIFX](#lifx) | `lifx` | Local, polled every 10 s | The UI, or import |
 | [SwitchBot Cloud](#switchbot-cloud) | `switchbot_cloud` | Cloud, polled every 600 s | The UI, or import |
 | [Z-Wave](#z-wave) | `zwave_js` | Local push from Z-Wave JS Server | The UI, or import |
@@ -389,9 +389,10 @@ remove the plug and add it again.
 ### HomeKit Device
 
 Accessories made for Apple Home that are paired with Home Assistant instead,
-controlled on your own network. The default binary doesn't have it: build with
-`cargo build --release --locked -p ha-server --features homekit`, and keep the
-feature when you upgrade.
+controlled on your own network. The standard Docker and native builds include HomeKit.
+For LAN discovery and pairing with Docker, use host networking on Linux.
+To build without HomeKit but keep MQTT, run
+`cargo build --release --locked -p ha-server --no-default-features --features mqtt`.
 
 To pair an accessory, open **Settings > Devices & services > Add integration**
 and pick **HomeKit Device**. hars lists the accessories on your network that no
@@ -437,8 +438,8 @@ Not yet in hars:
 ### HomeKit Bridge
 
 Your entities in Apple Home, through a bridge you add in Settings or the one you
-had in Home Assistant. It needs the `homekit` build feature, as HomeKit Device
-does.
+had in Home Assistant. The standard build includes both HomeKit integrations. Read the migration warning
+below before importing a bridge.
 
 To add one, go to **Settings > Devices & services > Add integration > HomeKit
 Bridge** and choose the domains to include. Then open **Notifications** and scan
@@ -446,6 +447,15 @@ the QR code there in Apple Home, or enter the code under it. Each lock,
 television, receiver and remote with activities becomes an entry of its own, to
 pair by itself, as in Home Assistant. **Configure** on the entry changes its
 mode and what it includes.
+
+**Upgrading a previous import.** Older builds could keep a bridge entry and
+skip its pairing keys. Before upgrading, back up the config and check
+`import-report.json` for a skipped `homekit.<entry_id>.state`. If that file
+is still missing, the bridge stays offline to preserve its identity. If the
+report itself is missing, hars cannot detect the skipped file and could start
+a new bridge. To keep the pairing, [import the original Home Assistant backup](IMPORT.md#importing-by-hand)
+into a fresh folder with the new build. Using `--force` on the current folder
+replaces hars data. Otherwise remove the old entry and pair a new bridge.
 
 **Before you move a bridge from Home Assistant, look at what it serves.** hars doesn't serve cameras or the
 buttons of devices (`devices` in the entry's options) yet, and leaves them out.

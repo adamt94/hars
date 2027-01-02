@@ -1036,6 +1036,7 @@ fn imports_every_release() {
             unsupported,
             [
                 "radio_browser",
+                #[cfg(not(feature = "homekit"))]
                 "homekit_controller",
                 #[cfg(not(feature = "mqtt"))]
                 "mqtt",

@@ -2,8 +2,8 @@
 
 ## Supported versions
 
-hars has no releases yet. Only the latest commit on `main`, and the
-`ghcr.io/adamt94/hars:latest` image built from it, get fixes.
+Fixes land on `main` and reach the `stable` images with the next release.
+Older version tags do not receive backports.
 
 ## Reporting a vulnerability
 

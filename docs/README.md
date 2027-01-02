@@ -46,15 +46,19 @@
 
 ### Publishing a release
 
-Choose a commit on `main` that passed CI. Tag that commit with a new
-version such as `v0.1.0` and push just that tag to `origin`. The
-[workflow](../.github/workflows/publish.yml) publishes both architectures
-and checks the combined image before creating a GitHub Release with
-generated notes and [installation instructions](INSTALL.md#install-a-specific-version).
+[Weekly release](../.github/workflows/weekly.yml) runs Mondays at 09:17 UTC.
+To release sooner or retry a failure, run it manually on `main`. Both CI and
+Publish image must have passed for the same commit. It checks both architectures
+of the standard image and promotes its digest without rebuilding.
+A `feat:` or `feat(scope):` commit bumps the minor version. Other changes
+bump the patch. An unchanged week creates no release and can repair the
+`stable` tag after an interrupted promotion.
 
-Only tags of the form `vX.Y.Z` create releases. Rerunning the workflow
-leaves existing release notes intact. Pushes to `main` keep updating
-`:latest` without creating a release.
+Pushes to `main` still update `latest`. For an explicit
+version (including a major bump), push a new `vX.Y.Z` tag on a green main tip.
+[Publish image](../.github/workflows/publish.yml) creates the versioned images
+and GitHub Release. Run Weekly release on that same tip to promote it.
+Never move a published version tag.
 
 ### Launch checklist
 
@@ -85,12 +89,12 @@ a public image. Before announcing hars, in this order:
 5. Make the image public. A new ghcr.io package starts private: open the
    package (**Packages** on the repository page), **Package settings**,
    **Change visibility**, **Public**.
-6. Check an anonymous pull gets both architectures:
+6. Run Weekly release after CI and image publishing pass. Check both architectures:
 
    ```sh
    docker logout ghcr.io
-   docker buildx imagetools inspect ghcr.io/adamt94/hars:latest
-   docker pull ghcr.io/adamt94/hars:latest
+   docker buildx imagetools inspect ghcr.io/adamt94/hars:stable
+   docker pull ghcr.io/adamt94/hars:stable
    ```
 
 7. Paste the README's install command, outside any clone, on Linux, macOS

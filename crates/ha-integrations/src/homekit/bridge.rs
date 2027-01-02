@@ -329,7 +329,10 @@ impl Bridge {
                 let file = serde_json::from_slice(&bytes).ok();
                 file.as_ref().and_then(Host::load)
             }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Host::new(),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                check_import(&config_dir, &entry_id).map_err(|e| broken(&e))?;
+                Host::new()
+            }
             Err(e) => return Err(broken(&e)),
         };
         let host = host.ok_or_else(|| broken(&format!("{} is damaged", path.display())))?;
@@ -1250,6 +1253,32 @@ impl Bridge {
         drop(parts);
         self.act(calls);
     }
+}
+
+// Older imports kept the config entry but skipped its keys. Never advertise a
+// replacement identity for that entry. Only consult the report on first setup.
+fn check_import(config: &std::path::Path, entry_id: &str) -> std::io::Result<()> {
+    #[derive(serde::Deserialize)]
+    struct Report {
+        skipped: Vec<Skipped>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Skipped {
+        key: String,
+    }
+    let file = match std::fs::File::open(config.join("import-report.json")) {
+        Ok(file) => file,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(e),
+    };
+    let report: Report = serde_json::from_reader(std::io::BufReader::new(file))?;
+    let key = format!("homekit.{entry_id}.state");
+    if report.skipped.iter().any(|s| s.key == key) {
+        return Err(std::io::Error::other(format!(
+            "an earlier import skipped {key}. Restore the original bridge keys or remove the entry and pair a new bridge"
+        )));
+    }
+    Ok(())
 }
 
 pub(super) fn state_file(config: &std::path::Path, entry_id: &str) -> PathBuf {
