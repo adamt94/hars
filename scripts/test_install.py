@@ -25,6 +25,7 @@ info) exit 0 ;;
 inspect)
     [ -n "${FAKE_MOUNT+x}" ] || exit 1
     case $* in
+    *Config.Image*) echo "${FAKE_IMAGE-ghcr.io/adamt94/hars:stable}" ;;
     *Mounts*) printf '%s\n' "$FAKE_MOUNT" ;;
     *Env*) [ -n "${FAKE_STOPPED:-}" ] || cat "$FAKE/container_env" 2>/dev/null ;;
     esac
@@ -106,11 +107,29 @@ class InstallTests(unittest.TestCase):
         self.assertIn("--network host", run)
         self.assertIn(f"-v {self.data()}/config:/config", run)
         self.assertIn(f"--env-file {self.data()}/hars.env", run)
-        self.assertTrue(run.endswith("ghcr.io/adamt94/hars:latest"))
+        self.assertTrue(run.endswith("ghcr.io/adamt94/hars:stable"))
         self.assertIn("HARS_BIND=0.0.0.0:8123\n",
                       (self.data() / "hars.env").read_text())
         self.assertIn("http://localhost:8123", result.stdout)
         self.assertIn("docker logs -f hars", result.stdout)
+
+    def test_upgrade_keeps_channel_or_pin_unless_overridden(self):
+        for tag in ("0.2.1", "latest", "sha-abc1234"):
+            image = "ghcr.io/adamt94/hars:" + tag
+            result, calls = self.install(FAKE_MOUNT=f"{self.data()}/config", FAKE_IMAGE=image)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("pull " + image, calls)
+            self.assertTrue(self.run_call(calls).endswith(image))
+        chosen = "ghcr.io/adamt94/hars:stable"
+        result, calls = self.install(FAKE_MOUNT=f"{self.data()}/config",
+                                     FAKE_IMAGE=image, HARS_IMAGE=chosen)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(self.run_call(calls).endswith(chosen))
+
+    def test_unknown_image_never_replaces_container(self):
+        result, calls = self.install(FAKE_MOUNT=f"{self.data()}/config", FAKE_IMAGE="")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("stop hars", calls)
 
     def test_macos_publishes_the_port(self):
         result, calls = self.install(system="Darwin")
@@ -161,7 +180,7 @@ class InstallTests(unittest.TestCase):
         (ha / ".storage").mkdir(parents=True)
         result, calls = self.install(HARS_IMPORT=str(ha))
         self.assertEqual(result.returncode, 0, result.stderr)
-        image = "ghcr.io/adamt94/hars:latest"
+        image = "ghcr.io/adamt94/hars:stable"
         imp = (f"run --rm -v {self.data()}/config:/config "
                f"-v {ha.resolve()}:/ha:ro {image} import /ha")
         self.assertLess(calls.index(imp), calls.index(self.run_call(calls)))

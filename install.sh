@@ -14,14 +14,14 @@
 #   HARS_IMPORT a copy of a Home Assistant 2026.6 to 2026.11 config folder to
 #               bring over before hars starts (see the README)
 #   HARS_YES=1  answer yes to every question (unattended installs)
-#   HARS_IMAGE  the image to run (default: the published one)
+#   HARS_IMAGE  the image to run (default: stable, or keep the installed image)
 #
 # Everything is in a function, so a half-downloaded script does nothing.
 
 set -eu
 
 main() {
-	IMAGE=${HARS_IMAGE:-ghcr.io/adamt94/hars:latest}
+	IMAGE=${HARS_IMAGE:-ghcr.io/adamt94/hars:stable}
 	DIR=${HARS_DIR:-$HOME/hars}
 	IMPORT=${HARS_IMPORT:-}
 	OS=$(uname -s)
@@ -42,13 +42,6 @@ main() {
 
 	need_docker
 
-	say "Downloading hars"
-	if ! dk pull "$IMAGE"; then
-		dk image inspect "$IMAGE" >/dev/null 2>&1 ||
-			die "couldn't download $IMAGE. Check your internet connection and run this again."
-		say "Couldn't download a new version; using the one already here"
-	fi
-
 	mkdir -p "$DIR/config"
 	DIR=$(cd "$DIR" && pwd -P)
 
@@ -65,10 +58,21 @@ main() {
 		[ -z "$IMPORT" ] ||
 			die "hars is already installed in $DIR, and HARS_IMPORT only goes into a new install.
        Run the install command without HARS_IMPORT, or import by hand: see docs/INSTALL.md, \"Importing by hand\"."
+		if [ -z "${HARS_IMAGE:-}" ]; then
+			IMAGE=$(dk inspect -f '{{.Config.Image}}' hars) && [ -n "$IMAGE" ] ||
+				die "could not identify the installed image. Set HARS_IMAGE explicitly."
+		fi
 		REPLACE=1
 		# The port hars holds while it runs (hars.env may have been edited since).
 		RUN_PORT=$(dk inspect -f '{{if .State.Running}}{{range .Config.Env}}{{println .}}{{end}}{{end}}' hars |
 			sed -n 's/^HARS_BIND=.*:\([0-9][0-9]*\)$/\1/p' | tail -n 1)
+	fi
+
+	say "Downloading $IMAGE"
+	if ! dk pull "$IMAGE"; then
+		dk image inspect "$IMAGE" >/dev/null 2>&1 ||
+			die "couldn't download $IMAGE. Check your internet connection and run this again."
+		say "Couldn't download a new version; using the one already here"
 	fi
 
 	# Check the port before stopping anything.

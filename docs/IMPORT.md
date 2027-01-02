@@ -8,17 +8,17 @@ Use this page to preview an import, troubleshoot files or check
 
 [Back up hars](INSTALL.md#your-data-and-backups) and stop Home Assistant.
 Replace `/path/to/ha-copy` with the path to a copy of your configuration.
-Preview the changes first:
+Preview the changes with the exact image used by the installed container.
 
 ```sh
 docker stop hars
-docker run --rm -v ~/hars/config:/config -v /path/to/ha-copy:/ha:ro ghcr.io/adamt94/hars import /ha --dry-run
+docker run --rm -v ~/hars/config:/config -v /path/to/ha-copy:/ha:ro "$(docker inspect -f '{{.Image}}' hars)" import /ha --dry-run
 ```
 
 Review the output before applying the import.
 
 ```sh
-docker run --rm -v ~/hars/config:/config -v /path/to/ha-copy:/ha:ro ghcr.io/adamt94/hars import /ha
+docker run --rm -v ~/hars/config:/config -v /path/to/ha-copy:/ha:ro "$(docker inspect -f '{{.Image}}' hars)" import /ha
 docker start hars
 ```
 
