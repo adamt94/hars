@@ -68,3 +68,18 @@ jobs:
           docker cp "$id":/hars ./hars-bin
           docker rm "$id"
           PERF_GATE=1 scripts/perf.sh ./hars-bin 15 30
+
+  docker-homekit:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --build-arg HARS_FEATURES=homekit -t hars-homekit .
+      - name: Check the installed image offers both HomeKit integrations and MQTT
+        run: |
+          docker run --rm -v hars-ci:/config hars-homekit auth add ci ci-password
+          docker run -d --name hars -p 127.0.0.1:8123:8123 -v hars-ci:/config hars-homekit
+          trap 'docker logs hars; docker rm -f hars' EXIT
+          curl -sS --retry 10 --retry-connrefused --retry-delay 1 -o /dev/null localhost:8123/api/
+          token=$(scripts/hars-token.sh http://localhost:8123 ci ci-password)
+          curl -fsS -H "Authorization: Bearer $token" localhost:8123/api/config/config_entries/flow_handlers |
+            jq -e 'contains(["homekit", "homekit_controller", "mqtt"])'
