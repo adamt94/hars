@@ -2,12 +2,13 @@
 
 import asyncio
 import json
+import socket
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace as NS
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "plugins/webostv"))
@@ -268,6 +269,63 @@ class TestSidecar(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(OSError):
             await plugin.serve_socket(self.lib, Mock(), self.path)
         self.assertEqual(self.path.read_text(), "keep")
+
+    async def test_removes_a_stale_socket(self):
+        self.path.parent.mkdir()
+        with socket.socket(socket.AF_UNIX) as old:
+            old.bind(str(self.path))
+        before = self.path.stat().st_ino
+        server = asyncio.create_task(plugin.serve_socket(self.lib, Mock(), self.path))
+        self.addAsyncCleanup(asyncio.gather, server, return_exceptions=True)
+        self.addCleanup(server.cancel)
+        async with asyncio.timeout(5):
+            while not self.path.exists() or self.path.stat().st_ino == before:
+                await asyncio.sleep(0.01)
+        stream = await asyncio.open_unix_connection(self.path)
+        reply, _ = await self.request(stream, 1, "initialize")
+        self.assertEqual(reply["result"]["protocol_version"], 1)
+        stream[1].close()
+
+    async def test_leaves_a_live_listener_alone(self):
+        await self.listen()
+        with self.assertRaises(SystemExit) as refused:
+            await plugin.serve_socket(self.lib, Mock(), self.path)
+        self.assertIn("in use", str(refused.exception))
+        stream = await asyncio.open_unix_connection(self.path)
+        reply, _ = await self.request(stream, 1, "initialize")
+        self.assertEqual(reply["result"]["protocol_version"], 1)
+        stream[1].close()
+
+    async def test_disconnects_a_hars_that_stopped_reading(self):
+        plugins = []
+
+        class Plugin(plugin.Plugin):
+            def __init__(self, *args):
+                super().__init__(*args)
+                plugins.append(self)
+
+        with patch.object(plugin, "Plugin", Plugin), patch("sys.stderr"):
+            await self.listen()
+            entry = {"entry_id": "e", "unique_id": "stable", "title": "Den"}
+            entry |= {"data": DATA, "options": {}}
+            stream = await asyncio.open_unix_connection(self.path)
+            await self.request(stream, 1, "entry.setup", **entry)
+            stream[0]._transport.pause_reading()
+            served = plugins[0]
+            # Far more than the limit: what is over it isn't kept.
+            for _ in range(4000):
+                served.emit(method="state.set", params={"filler": "x" * 1000})
+            async with asyncio.timeout(5):
+                while not served.entries["e"].closed:
+                    await asyncio.sleep(0.01)
+            stream[1].close()
+
+            again = await asyncio.open_unix_connection(self.path)
+            reply, notes = await self.request(again, 1, "entry.setup", **entry)
+            self.assertEqual(reply["result"], {})
+            states = [n for n in notes if n["method"] == "state.set"]
+            self.assertEqual(states[-1]["params"]["state"], "playing")
+            again[1].close()
 
     def test_manifests_differ_only_in_transport(self):
         folder = ROOT / "plugins/webostv"

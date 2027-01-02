@@ -5,12 +5,15 @@ import asyncio
 import json
 import os
 import re
+import socket
 import sys
 from pathlib import Path
 
 LIVE = "com.webos.app.livetv"
 BASE = 23345  # HA SUPPORT_WEBOSTV
 MAX_FRAME = 256 * 1024
+# What may wait for a hars that stopped reading: the largest frame, and some.
+MAX_UNSENT = 2 * MAX_FRAME
 KEYS = {
     "turn_off": "power_off",
     "volume_up": "volume_up",
@@ -426,15 +429,36 @@ async def serve_stdio(lib, wake):
     await serve(lib, wake, reader)
 
 
+def remove_stale(path):
+    """Remove a socket that a stopped container left. One in use stays."""
+    with socket.socket(socket.AF_UNIX) as probe:
+        probe.settimeout(1)
+        try:
+            probe.connect(str(path))
+        except ConnectionRefusedError:
+            path.unlink()
+            return
+        except TimeoutError:
+            pass  # Its queue is full: somebody listens.
+    raise SystemExit(f"{path} is in use by another webostv sidecar")
+
+
 async def serve_socket(lib, wake, path):
     """Listen for hars from a sidecar container. hars reconnects after a restart."""
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.is_socket():
-        path.unlink()  # Left by a stopped container. Anything else fails to bind.
+        remove_stale(path)  # Anything else there fails to bind.
 
     async def connected(reader, writer):
         def emit(**message):
+            if writer.transport.is_closing():
+                return
             writer.write(encode(message).encode() + b"\n")
+            if writer.transport.get_write_buffer_size() > MAX_UNSENT:
+                # hars stopped reading. Cut off, it connects again and gets
+                # the states afresh.
+                print("hars stopped reading: disconnected", file=sys.stderr)
+                writer.transport.abort()
 
         try:
             await serve(lib, wake, reader, emit)
