@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "domain": "webostv",
+  "name": "LG webOS TV",
+  "version": "0.1.0",
+  "iot_class": "local_push",
+  "config_flow": true,
+  "documentation": "https://www.home-assistant.io/integrations/webostv",
+  "description": "Control playback and apps over the local network",
+  "transport": {
+    "type": "unix_socket"
+  },
+  "capabilities": {
+    "entity_domains": [
+      "media_player"
+    ],
+    "config_entry_version": 1
+  }
+}

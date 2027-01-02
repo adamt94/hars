@@ -7,7 +7,27 @@ certificate verification disabled. The plugin checks the TV's advertised
 UUID before sending a saved key. This catches address reuse but cannot
 authenticate a malicious device.
 
-## Install or migrate
+## Install with Docker
+
+hars's image has no Python, so the plugin runs beside it in its own container
+on Linux. From a clone of this repository, with `HARS_CONFIG` set to your
+configuration folder (`~/hars/config` with the installer):
+
+```sh
+mkdir -p "$HARS_CONFIG/plugins/webostv/translations"
+cp plugins/webostv/plugin.sidecar.json "$HARS_CONFIG/plugins/webostv/plugin.json"
+cp plugins/webostv/translations/en.json "$HARS_CONFIG/plugins/webostv/translations/"
+docker build -t hars-webostv plugins/webostv
+docker run -d --name hars-webostv --restart unless-stopped --network host \
+  -v "$HARS_CONFIG/plugins/run:/config/plugins/run" hars-webostv
+docker restart hars
+```
+
+If the files belong to root, put `sudo` before `mkdir` and `cp`. The host's
+network lets Wake-on-LAN broadcasts reach the TV. Then add the TV as described
+below. To migrate, run `hars import` before these steps.
+
+## Install or migrate without Docker
 
 Stop hars and set `HARS_CONFIG` to the destination configuration directory.
 To migrate, run `hars import` first. It preserves v1 entries, client secrets,
