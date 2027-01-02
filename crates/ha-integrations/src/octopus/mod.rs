@@ -33,7 +33,10 @@ const SENSORS: [Sensor; 7] = [
     Sensor("Live demand", "W", Some("power")),
 ];
 
+/// Blocking sink for timestamped consumption and cost deltas.
+pub type Import = std::sync::Arc<dyn Fn(&str, &str, &str, &[(i64, f64)]) + Send + Sync>;
 struct Device {
+    statistics_id: Option<String>,
     id: String,
     name: String,
     live: bool,
@@ -43,6 +46,7 @@ impl Device {
         let id = format!("{entry}_{}_{}", m.mpan, m.serial);
         let name = format!("Octopus {}", m.serial);
         let live = live && m.device.is_some();
+        let mut statistics_id = None;
         let _lock = crate::switchbot_cloud::SETUP.lock();
         if let Some(reg) = c.registry().filter(|r| r.read_only().is_none()) {
             let device = reg.get_or_create_device(DeviceInfo {
@@ -52,6 +56,7 @@ impl Device {
                 name: Some(name.clone()),
                 ..Default::default()
             });
+            statistics_id = Some(device.id.clone());
             for Sensor(label, unit, class) in &SENSORS[..if live { 7 } else { 6 }] {
                 reg.get_or_create_entity(
                     "sensor",
@@ -72,7 +77,12 @@ impl Device {
                 );
             }
         }
-        Self { id, name, live }
+        Self {
+            id,
+            name,
+            live,
+            statistics_id,
+        }
     }
 
     fn write(&self, c: &Components, index: usize, value: Option<f64>, period: Option<&Period>) {
@@ -143,6 +153,7 @@ pub(crate) fn spawn(
 ) -> tokio::task::JoinHandle<()> {
     let c = c.clone();
     let base = endpoints.octopus.clone();
+    let import = endpoints.octopus_statistics.clone();
     let mut ready = Some(c.hass().setup_guard());
     tokio::spawn(async move {
         status.set(EntryState::SetupInProgress, None);
@@ -201,7 +212,37 @@ pub(crate) fn spawn(
             }
             devices = next;
             for (d, m) in &devices {
-                d.publish(&c, &api.readings(m, clock.now()).await)
+                let readings = api.readings(m, clock.now()).await;
+                d.publish(&c, &readings);
+                if let (Some(sink), Some(key)) = (&import, &d.statistics_id)
+                    && !readings.intervals.is_empty()
+                {
+                    let sink = sink.clone();
+                    let prefix = format!("{DOMAIN}:{key}");
+                    let name = d.name.clone();
+                    let _ = tokio::task::spawn_blocking(move || {
+                        let usage: Vec<_> =
+                            readings.intervals.iter().map(|&(t, v, _)| (t, v)).collect();
+                        let costs: Vec<_> = readings
+                            .intervals
+                            .iter()
+                            .filter_map(|&(t, _, c)| c.map(|v| (t, v)))
+                            .collect();
+                        sink(
+                            &format!("{prefix}_consumption"),
+                            &format!("{name} Consumption"),
+                            "kWh",
+                            &usage,
+                        );
+                        sink(
+                            &format!("{prefix}_cost"),
+                            &format!("{name} Cost"),
+                            "GBP",
+                            &costs,
+                        );
+                    })
+                    .await;
+                }
             }
             let mut first = true;
             loop {

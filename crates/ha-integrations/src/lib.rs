@@ -137,6 +137,7 @@ pub struct Endpoints {
     /// The SwitchBot API's base URL ([`switchbot_cloud::api::HOST`]).
     pub switchbot: String,
     pub octopus: String,
+    pub octopus_statistics: Option<octopus::Import>,
     /// Where Hue bridges announce themselves
     /// ([`hue::config_flow::DISCOVERY`]).
     pub hue_discovery: String,
@@ -185,6 +186,7 @@ impl std::fmt::Debug for Endpoints {
 impl Default for Endpoints {
     fn default() -> Self {
         Self {
+            octopus_statistics: None,
             octopus: "https://api.oegb-kraken.energy/v1".into(),
             switchbot: switchbot_cloud::api::HOST.to_owned(),
             hue_discovery: hue::config_flow::DISCOVERY.to_owned(),

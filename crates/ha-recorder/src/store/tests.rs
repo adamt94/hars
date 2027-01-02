@@ -453,3 +453,108 @@ async fn a_failed_unlink_keeps_the_segment() {
     assert_eq!(store.segment_files().len(), 1);
     assert_eq!(dir.files(), ["00000002.seg"]);
 }
+
+#[tokio::test]
+async fn statistics_survive_purge_and_restart() {
+    use serde_json::json;
+    let dir = Dir::new("statistics");
+    let store = Store::open(dir.config()).unwrap();
+    let start = T0 / 1_000_000;
+    for (id, kind, values) in [
+        (
+            "sensor.meter",
+            "total_increasing",
+            [(0, "12"), (1800, "14"), (3600, "1")],
+        ),
+        (
+            "sensor.watts",
+            "measurement",
+            [(0, "100"), (900, "200"), (3600, "0")],
+        ),
+    ] {
+        for (offset, value) in values {
+            let mut row = state(id, T0 + offset * 1_000_000, value);
+            if let Row::State(r) = &mut row {
+                r.attributes=json!({"state_class":kind,"unit_of_measurement":if kind=="measurement"{"W"}else{"kWh"},"device_class":if kind=="measurement"{"power"}else{"energy"}}).to_string().into()
+            }
+            store.record(row);
+        }
+    }
+    store.flush().await;
+    let query = |store: &Store, period: &str| {
+        store
+            .statistics(
+                &json!({"period":period,"units":{"energy":"Wh"}}),
+                start,
+                start + 7200,
+                start + 7200,
+                &jiff::tz::TimeZone::UTC,
+            )
+            .unwrap()
+    };
+    let expected = query(&store, "hour");
+    assert_eq!(expected["sensor.meter"][0]["change"], 2000.);
+    assert_eq!(expected["sensor.meter"][1]["sum"], 3000.);
+    assert_eq!(expected["sensor.watts"][0]["mean"], 175.);
+    assert_eq!(
+        query(&store, "5minute")["sensor.watts"]
+            .as_array()
+            .unwrap()
+            .len(),
+        24
+    );
+    store.record(state("light.test", T0 + DAY_US, "on"));
+    store.flush().await;
+    // A failed atomic replacement must leave the raw history readable.
+    let blocked = dir.0.join("00000001.hourly");
+    std::fs::create_dir(&blocked).unwrap();
+    store.purge(T0 + DAY_US).await;
+    assert_eq!(store.segment_files().len(), 2);
+    std::fs::remove_dir(blocked).unwrap();
+    store.purge(T0 + DAY_US).await;
+    assert!(dir.files().iter().any(|p| p.ends_with(".hourly")));
+    store.close().await;
+    let store = Store::open(dir.config()).unwrap();
+    assert_eq!(query(&store, "hour"), expected);
+    assert_eq!(query(&store, "5minute"), json!({}));
+    store.close().await;
+}
+
+#[tokio::test]
+async fn local_days_include_the_clock_change_and_carry_prior_cost() {
+    use serde_json::json;
+    let dir = Dir::new("settlement");
+    let store = Store::open(dir.config()).unwrap();
+    let t = "2026-03-29T00:00:00Z"
+        .parse::<jiff::Timestamp>()
+        .unwrap()
+        .as_second();
+    let id = "example:cost";
+    store
+        .import_intervals(
+            id,
+            "Cost",
+            "GBP",
+            &[
+                (t - 3600, 4.),
+                (t, 1.),
+                (t + 22 * 3600, 2.),
+                (t + 23 * 3600, 3.),
+            ],
+        )
+        .unwrap();
+    let rows = store
+        .statistics(
+            &json!({"period":"day","statistic_ids":[id]}),
+            t,
+            t + 22 * 3600,
+            t + 86400,
+            &jiff::tz::TimeZone::get("Europe/London").unwrap(),
+        )
+        .unwrap();
+    assert_eq!(rows[id].as_array().unwrap().len(), 1);
+    assert_eq!(rows[id][0]["end"], (t + 23 * 3600) * 1000);
+    assert_eq!(rows[id][0]["change"], 3.);
+    assert_eq!(rows[id][0]["sum"], 7.);
+    store.close().await;
+}

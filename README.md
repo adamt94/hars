@@ -19,6 +19,10 @@ to choose a message based on a sensor reading. Use `if`, `then` and optional
 
 ### Integrations
 
+- Use **Energy** to track consumption and cost, including
+  [Octopus half-hour readings](docs/INTEGRATIONS.md#energy-dashboard).
+  Hourly statistics survive history cleanup.
+
 - Add **BTHome, ESPHome, Google Cast, Philips Hue, LIFX, Matter, MQTT, Octopus Energy UK, Shelly, SwitchBot Cloud, Tuya and Z-Wave** in Settings. SwitchBot air conditioners show and accept temperatures in the home’s unit.
 - With the `tplink` feature, add or import Kasa and Tapo plugs, switches, fans, dimmers, bulbs and strips over XOR, KLAP or SMART AES.
 - With the `homekit` feature, pair HomeKit accessories, or import those paired with Home Assistant: switches, lights, thermostats, covers, locks, fans and sensors. It also puts your entities in Apple Home, through a HomeKit Bridge you add in Settings or an imported one, which stays paired: switches, lights, thermostats, covers, fans, locks, media players and sensors.

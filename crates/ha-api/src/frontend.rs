@@ -46,6 +46,7 @@ pub(crate) const PANEL_PATHS: &[&str] = &[
     "map",
     "config",
     "history",
+    "energy",
     "logbook",
 ];
 

@@ -101,7 +101,7 @@ as they are, and the importer carries them over.
 - Config flows for *adding* integrations beyond the first
   ([M4](#m4-integrations-binary-and-rss-cost-recorded-in-docsperfresultsmd-as-each-lands):
   SwitchBot Cloud's is in), the UI automation editor, dashboard
-  editing beyond `lovelace/config/save`, long-term statistics, the add-on store, HACS
+  editing beyond `lovelace/config/save`, the add-on store, HACS
 - Importing HA's history database: `hars` history starts fresh at cutover
 
 ---
@@ -880,10 +880,8 @@ ids, addresses, names and coordinates replaced with fake ones
       loss: the store `fdatasync`s when a segment closes
 - [x] WS `sensor/numeric_device_classes` and
       `sensor/device_class_convertible_units` (HA 2026.6.1's tables)
-- [x] WS `recorder/info`, and the statistics calls answering empty
-      (`recorder/get_statistics_metadata`, `recorder/list_statistic_ids`,
-      `recorder/statistics_during_period`), so the frontend falls back to
-      history (D1)
+- [x] WS `recorder/info`, `recorder/get_statistics_metadata`,
+      `recorder/list_statistic_ids` and `recorder/statistics_during_period`
 - [x] WS `history/history_during_period` and `history/stream`: HA's
       `get_significant_states` over the segment store (start-time state
       stamped at the start, significant-only and `minimal_response` rules,
@@ -951,7 +949,7 @@ integration items below for users.
   `repeat` actions), `custom_templates` imports; scripts, scenes YAML,
   blueprints
 - Config flows for adding the integrations beyond the MVP's; UI script editor
-- Long-term statistics
+- [x] [Long-term statistics and the Energy panel](https://github.com/adamt94/hars/issues/231)
 - [x] Connect imported MQTT entries over TLS with `certificate: auto` or
   an inline PEM CA bundle. Use the same trust settings for the MQTT 5
   probe and reconnects. Conflicting CA settings in data and options stop

@@ -1,8 +1,4 @@
-//! The recorder's WebSocket commands, present only while the recorder
-//! runs: `recorder/info` (`recorder/basic_websocket_api.py`) and the
-//! statistics calls the history screens make. hars compiles no long-term
-//! statistics (decision D1), so those answer empty, which makes more-info
-//! show the history line instead of "No statistics found".
+//! Recorder information and statistics commands.
 
 use super::{Conn, Invalid, only_keys};
 use jiff::Timestamp;
@@ -33,12 +29,12 @@ pub(super) fn dispatch(
         }),
         "recorder/get_statistics_metadata" => only_keys(msg, &["statistic_ids"]).and_then(|()| {
             str_list(msg, "statistic_ids", false)?;
-            conn.out.result(id, json!([]));
+            query(conn, id, msg, 0, None);
             Ok(())
         }),
         "recorder/list_statistic_ids" => only_keys(msg, &["statistic_type"]).and_then(|()| {
             one_of(msg, "statistic_type", &["sum", "mean"], false)?;
-            conn.out.result(id, json!([]));
+            query(conn, id, msg, 0, None);
             Ok(())
         }),
         "recorder/statistics_during_period" => statistics_during_period(conn, id, msg),
@@ -47,7 +43,28 @@ pub(super) fn dispatch(
     Some(res)
 }
 
-/// The schema, then HA's time checks, then `{}`: no statistic has rows.
+fn query(conn: &mut Conn, id: u64, msg: &Map<String, Value>, from: i64, to: Option<i64>) {
+    let recorder = conn.shared.config.recorder.clone().unwrap();
+    let out = conn.out.clone();
+    let msg = Value::Object(msg.clone());
+    let now = conn.shared.hass.clock().now().as_second();
+    let zone = conn.shared.hass.config().time_zone.clone();
+    conn.busy = Some(super::Busy::Save(tokio::task::spawn_blocking(move || {
+        let tz = jiff::tz::TimeZone::get(&zone).unwrap_or(jiff::tz::TimeZone::UTC);
+        match recorder
+            .store()
+            .statistics(&msg, from, to.unwrap_or(now), now, &tz)
+        {
+            Ok(v) => out.result(id, v),
+            Err(e) => {
+                tracing::error!("reading statistics: {e}");
+                out.error(json!(id), "unknown_error", "Cannot read statistics")
+            }
+        };
+        None
+    })));
+}
+
 fn statistics_during_period(
     conn: &mut Conn,
     id: u64,
@@ -92,19 +109,23 @@ fn statistics_during_period(
         }
     }
     let tz = conn.shared.hass.config().time_zone.clone();
-    if start.and_then(|s| parse_datetime(s, &tz)).is_none() {
+    let Some(from) = start.and_then(|s| parse_datetime(s, &tz)) else {
         conn.out
             .error(json!(id), "invalid_start_time", "Invalid start_time");
         return Ok(());
-    }
-    if let Some(end) = end.filter(|e| !e.is_empty())
-        && parse_datetime(end, &tz).is_none()
-    {
-        conn.out
-            .error(json!(id), "invalid_end_time", "Invalid end_time");
-        return Ok(());
-    }
-    conn.out.result(id, json!({}));
+    };
+    let to = match end.filter(|e| !e.is_empty()) {
+        Some(s) => {
+            let Some(t) = parse_datetime(s, &tz) else {
+                conn.out
+                    .error(json!(id), "invalid_end_time", "Invalid end_time");
+                return Ok(());
+            };
+            Some(t.as_second())
+        }
+        None => None,
+    };
+    query(conn, id, msg, from.as_second(), to);
     Ok(())
 }
 

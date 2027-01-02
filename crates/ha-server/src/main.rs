@@ -189,6 +189,14 @@ async fn run(thp_disabled: std::io::Result<bool>) -> anyhow::Result<()> {
         tokio::task::spawn_blocking(move || ha_integrations::light::Profiles::load(&dir)).await?
     };
     let mut endpoints = endpoints();
+    if let Some(recorder) = &api_config.recorder {
+        let store = recorder.store().clone();
+        endpoints.octopus_statistics = Some(std::sync::Arc::new(move |id, name, unit, values| {
+            if let Err(e) = store.import_intervals(id, name, unit, values) {
+                tracing::error!("importing Octopus statistics: {e}");
+            }
+        }));
+    }
     // Cast devices fetch what `hars` tells them to play from here.
     endpoints.cast.local.port = addr
         .rsplit_once(':')

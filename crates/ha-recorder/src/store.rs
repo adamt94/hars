@@ -10,11 +10,12 @@
 //! - Readers see a segment up to its published committed length, so never a
 //!   partial frame, and never block the writer.
 //! - Each process start and each UTC day opens a new segment, so dictionaries
-//!   are never reloaded, closed segments are immutable, and purge is an
-//!   `unlink`. At open every segment is scanned once (about 1.6 MB for ten
+//!   are never reloaded, closed segments are immutable, and purge saves their
+//!   hourly statistics before unlinking them. At open every segment is scanned once (about 1.6 MB for ten
 //!   days of the target install) to cut torn tails and build the small
 //!   summaries that pick segments for a query.
 
+mod statistics;
 use crate::format::{self, Dicts, ReadDicts, Rec, Row, StateRow};
 use parking_lot::{Mutex, RwLock};
 use smol_str::SmolStr;
@@ -82,6 +83,7 @@ impl Segment {
 
 #[derive(Default)]
 struct Shared {
+    statistics: Mutex<()>,
     /// Oldest first.
     segments: RwLock<Vec<Segment>>,
     /// Rows accepted and not yet written.
@@ -117,6 +119,7 @@ pub struct Info {
 }
 
 pub struct Store {
+    dir: PathBuf,
     shared: Arc<Shared>,
     tx: mpsc::Sender<Msg>,
     max_backlog: usize,
@@ -134,7 +137,12 @@ impl Store {
     pub fn open(config: Config) -> std::io::Result<Self> {
         std::fs::create_dir_all(&config.dir)?;
         let (segments, highest) = recover(&config.dir)?;
-        let next_seq = highest + 1;
+        let highest = statistics::archives(&config.dir)?
+            .last()
+            .map_or(highest, |p| highest.max(p.0));
+        let next_seq = highest
+            .checked_add(1)
+            .ok_or_else(|| std::io::Error::other("segment sequence exhausted"))?;
         let shared = Arc::new(Shared {
             segments: RwLock::new(segments),
             running: AtomicBool::new(true),
@@ -144,7 +152,7 @@ impl Store {
         let (tx, rx) = mpsc::channel();
         let writer = Writer {
             shared: shared.clone(),
-            dir: config.dir,
+            dir: config.dir.clone(),
             interval: config.commit_interval,
             max_bytes: config.max_bytes,
             next_seq,
@@ -162,6 +170,7 @@ impl Store {
                 running.running.store(false, Ordering::Release);
             })?;
         Ok(Self {
+            dir: config.dir,
             shared,
             tx,
             max_backlog: config.max_backlog,
@@ -742,15 +751,17 @@ impl Writer {
     /// Unlink a segment, then forget it. `false` if the unlink failed: it
     /// stays listed and readable, and its bytes still count.
     fn remove(&self, seq: u64) -> bool {
-        let Some(path) = self
-            .shared
-            .segments
-            .read()
-            .iter()
-            .find(|s| s.seq == seq)
-            .map(|s| s.path.clone())
-        else {
-            return true;
+        let _guard = self.shared.statistics.lock();
+        let path = {
+            let segments = self.shared.segments.read();
+            let Some(seg) = segments.iter().find(|s| s.seq == seq) else {
+                return true;
+            };
+            if let Err(e) = statistics::archive(seg) {
+                tracing::error!("preserving statistics before purging segment {seq}: {e}");
+                return false;
+            }
+            seg.path.clone()
         };
         match std::fs::remove_file(&path) {
             Ok(()) => {}

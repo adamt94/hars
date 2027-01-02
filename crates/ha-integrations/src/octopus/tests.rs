@@ -34,6 +34,8 @@ fn complete_local_days_only_and_interval_pricing() {
             readings::calculate(now, days, Some(since), rows, &rates, &[price(50.)])
         };
         let r = calculate(&rows, days[0]);
+        assert_eq!(r.intervals.len(), n as usize);
+        assert_eq!(r.intervals[0], (days[1].as_second(), 0.5, Some(-0.05)));
         let day = r.daily.unwrap();
         assert_eq!(day.energy, n as f64 / 2.);
         assert!((day.cost.unwrap() - (0.45 + (n - 1) as f64 * 0.1)).abs() < 1e-8);
@@ -132,12 +134,17 @@ async fn exercise_flow() {
     let hass = Hass::with_clock(clock.clock());
     let registry = Registry::in_memory(&hass, Default::default());
     let components = Components::new(&hass, registry.clone(), Profiles::default());
+    let (tx, rx) = std::sync::mpsc::channel();
     let flows = Manager::new(
         &hass,
         ConfigEntries::in_memory(&hass, vec![]),
         components,
         Endpoints {
             octopus: server().await,
+            octopus_statistics: Some(std::sync::Arc::new(move |id, _, unit, values| {
+                tx.send((id.to_owned(), unit.to_owned(), values.to_vec()))
+                    .unwrap();
+            })),
             ..Default::default()
         },
         vec![],
@@ -167,6 +174,12 @@ async fn exercise_flow() {
     };
     assert_eq!(entry["unique_id"], "A-TEST");
     assert_eq!(registry.snapshot().devices.len(), 1);
+    let (id, unit, usage) = rx.try_recv().unwrap();
+    assert!(id.starts_with("octopus_energy_uk:") && id.ends_with("_consumption"));
+    assert_eq!(unit, "kWh");
+    let (_, unit, cost) = rx.try_recv().unwrap();
+    assert_eq!(unit, "GBP");
+    assert_eq!(cost[0], (usage[0].0, 0.125));
     let states = hass.states().all();
     assert_eq!(states.len(), 7);
     for (sensor, value) in SENSORS.iter().zip([

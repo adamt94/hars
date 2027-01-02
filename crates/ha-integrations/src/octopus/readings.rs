@@ -11,6 +11,7 @@ pub(super) struct Readings {
     pub standing: Option<f64>,
     pub latest: Option<Period>,
     pub daily: Option<Period>,
+    pub intervals: Vec<(i64, f64, Option<f64>)>,
 }
 pub(super) struct Period {
     pub start: Timestamp,
@@ -96,6 +97,10 @@ pub(super) fn calculate(
             break;
         }
     }
+    result.intervals = intervals
+        .into_iter()
+        .map(|(t, v)| (t.as_second(), v, rate(t).map(|r| v * r)))
+        .collect();
     result
 }
 

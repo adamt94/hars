@@ -1794,3 +1794,17 @@ handles one packet and runs the browser's timer checks. No live traffic.
 
 The browser checks expiry on every pass. It only looks up service data for
 affected instances and prunes addresses on removals and target changes.
+
+### Energy dashboard and long-term statistics, 2027-01-02
+
+The default aarch64 Linux musl build grew from 13,420,480 bytes on
+`32761651` to 13,564,736 bytes (+144,256). Both used Zig 0.14.1 for C
+and rust-lld. In a network-isolated Linux container on macOS,
+`PERF_GATE=1 scripts/perf.sh <binary> 15 60` passed with `PERF_CONFIG`
+containing a grid connection and synthetic consumption and cost statistics.
+The figures below are from a repeat run after the VM reported zero RSS.
+The dashboard was closed. These are idle figures, not query benchmarks.
+
+| binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
+|---|---|---|---|---|---|---|---|
+| 12.94 MiB | 17 ms | 11.0 MiB | 11.0 MiB | 0.000 % | 0.00 | 12 | 15s warm-up, 60s quiet |
