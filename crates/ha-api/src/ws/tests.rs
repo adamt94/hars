@@ -4565,13 +4565,12 @@ async fn replay_input(
 async fn energy_preferences_and_settled_statistics() {
     let dir = std::env::temp_dir().join(format!("hars-test-energy-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    let recorder = ha_recorder::Recorder::start(
-        &Hass::new(),
-        dir.join("rec"),
-        &ha_recorder::Settings::default(),
-    )
-    .await
-    .unwrap();
+    let clock = ha_core::SimulatedClock::new("2026-01-16T10:00:00Z".parse().unwrap());
+    let hass = Hass::with_clock(clock.clock());
+    let recorder =
+        ha_recorder::Recorder::start(&hass, dir.join("rec"), &ha_recorder::Settings::default())
+            .await
+            .unwrap();
     let expected: Value = serde_json::from_str(include_str!("energy.json")).unwrap();
     let stat = expected["metadata"][0]["statistic_id"].as_str().unwrap();
     let start = 1_768_464_000;
@@ -4586,11 +4585,14 @@ async fn energy_preferences_and_settled_statistics() {
             )
             .unwrap();
     }
-    let s = server_with(crate::ApiConfig {
-        storage: Some(dir.clone()),
-        recorder: Some(std::sync::Arc::new(recorder)),
-        ..Default::default()
-    })
+    let s = server_on(
+        hass,
+        crate::ApiConfig {
+            storage: Some(dir.clone()),
+            recorder: Some(std::sync::Arc::new(recorder)),
+            ..Default::default()
+        },
+    )
     .await;
     let mut c = Client::authed(&s, &token(&s.auth).0).await;
     assert_eq!(
@@ -4629,6 +4631,43 @@ async fn energy_preferences_and_settled_statistics() {
         c.call(json!({"id":7,"type":"energy/validate"})).await["result"]["energy_sources"],
         json!([[]])
     );
+    let battery = &expected["battery"];
+    assert_eq!(
+        c.call(json!({"id":8,"type":"energy/save_prefs","energy_sources":battery}))
+            .await["result"]["energy_sources"],
+        *battery
+    );
+    for id in ["sensor.in", "sensor.out", "sensor.charge"] {
+        s.hass.set_state(
+            EntityId::parse(id).unwrap(),
+            "5",
+            attrs(json!({"state_class":"total","unit_of_measurement":"kWh"})),
+        );
+    }
+    // No manual flush. Validation and metadata must both see new sensors.
+    assert_eq!(
+        c.call(json!({"id":9,"type":"energy/validate"})).await["result"]["energy_sources"],
+        json!([[]])
+    );
+    s.hass.set_state(EntityId::parse("sensor.wind").unwrap(),"10",attrs(json!({"state_class":"measurement","device_class":"wind_speed","unit_of_measurement":"m/s"})));
+    let listed = c
+        .call(json!({"id":10,"type":"recorder/list_statistic_ids","statistic_type":"mean"}))
+        .await;
+    assert_eq!(listed["result"][0]["statistic_id"], "sensor.wind");
+    clock.jump_to("2026-01-16T11:00:00Z".parse().unwrap());
+    for (i, unit) in ["km/h", "Beaufort"].iter().enumerate() {
+        let result = c
+            .call(json!({
+                "id":11+i,"type":"recorder/statistics_during_period",
+                "period":"hour","start_time":"2026-01-16T10:00:00Z",
+                "statistic_ids":["sensor.wind"],"types":["mean"],"units":{"speed":unit}
+            }))
+            .await;
+        assert_eq!(
+            result["result"]["sensor.wind"][0]["mean"],
+            expected["speed"][i]
+        );
+    }
     s.auth.add_user("reader", "pw").unwrap();
     let token = token_of(&s.auth, "reader", "pw").0;
     let user = s.auth.validate_access_token(&token, None).unwrap().user_id;

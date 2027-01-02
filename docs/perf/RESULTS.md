@@ -1797,14 +1797,29 @@ affected instances and prunes addresses on removals and target changes.
 
 ### Energy dashboard and long-term statistics, 2027-01-02
 
-The default aarch64 Linux musl build grew from 13,420,480 bytes on
-`32761651` to 13,564,736 bytes (+144,256). Both used Zig 0.14.1 for C
-and rust-lld. In a network-isolated Linux container on macOS,
-`PERF_GATE=1 scripts/perf.sh <binary> 15 60` passed with `PERF_CONFIG`
-containing a grid connection and synthetic consumption and cost statistics.
-The figures below are from a repeat run after the VM reported zero RSS.
-The dashboard was closed. These are idle figures, not query benchmarks.
+The first x86-64 Docker build in CI was 15.17 MiB, over the 15 MiB
+budget. Building only `ha-api` at `opt-level = "s"` instead of 3 leaves
+the core and recorder profiles unchanged. Local x86-64 Linux musl builds
+with packed relative relocations measured 15,980,064 bytes at `4225b138`
+and 15,052,000 bytes after review fixes and the profile change. The arm64
+build measured 13,420,480 bytes on `32761651`, 13,592,384 with the review
+fixes at level 3 and 12,881,920 with the final profile. Cross-builds used
+Zig 0.14.1 for C and rust-lld.
+
+There is a small cost per WebSocket message. A temporary Criterion harness
+on Apple silicon compiled the unchanged `ws/entities.rs` at 3 and then
+`"s"` with the same release settings and `--baseline main`. Serializing a
+light with five attributes to JSON took 1.120 µs and 1.207 µs respectively
+for a compressed snapshot, and 1.378 µs and 1.567 µs for a brightness
+change. Criterion flagged both regressions. The extra time per message
+is below 0.2 µs for these inputs, in exchange for keeping the full panel
+and recorder within the binary budget.
+
+In a network-isolated Linux container on macOS, the final arm64 build ran
+`PERF_GATE=1 scripts/perf.sh <binary> 15 60` with `PERF_CONFIG` containing
+a grid connection and synthetic consumption and cost statistics. The
+dashboard was closed during the idle measurement.
 
 | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
 |---|---|---|---|---|---|---|---|
-| 12.94 MiB | 17 ms | 11.0 MiB | 11.0 MiB | 0.000 % | 0.00 | 12 | 15s warm-up, 60s quiet |
+| 12.29 MiB | 54 ms | 10.5 MiB | 10.4 MiB | 0.000 % | 0.00 | 12 | 15s warm-up, 60s quiet |

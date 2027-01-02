@@ -40,7 +40,12 @@ fn normalize(msg: &mut Value) -> Result<(), Invalid> {
                     "cost_adjustment_day",
                 ],
                 "solar" => &["stat_energy_from", "config_entry_solar_forecast"],
-                "battery" => &["stat_energy_from", "stat_energy_to", "power_config"],
+                "battery" => &[
+                    "stat_energy_from",
+                    "stat_energy_to",
+                    "power_config",
+                    "stat_soc",
+                ],
                 "gas" | "water" => &["stat_energy_from"],
                 "device" if key != "energy_sources" => &["stat_consumption", "included_in_stat"],
                 _ => return Err("invalid source type".into()),
@@ -228,7 +233,7 @@ pub(super) fn dispatch(
     let check = ty == "energy/validate";
     let dir = conn.shared.config.storage.clone();
     let out = conn.out.clone();
-    conn.busy = Some(super::Busy::Save(tokio::task::spawn_blocking(move || {
+    super::recorder::read_after_sync(conn, check.then(|| recorder.clone()), move || {
         let run = || -> std::io::Result<Option<Value>> {
             static LOCK: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
             let guard = LOCK.lock();
@@ -273,7 +278,6 @@ pub(super) fn dispatch(
                 out.error(json!(id), "unknown_error", "Energy storage error")
             }
         };
-        None
-    })));
+    });
     Some(Ok(()))
 }

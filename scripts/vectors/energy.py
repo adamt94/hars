@@ -24,7 +24,13 @@ with patch.object(stats, "get_instance"), patch.object(
     stats._augment_result_with_change(
         None, None, None, None, {"change"}, None, {stat: (1, meta)}, rows
     )
+speed = stats.UNIT_CLASS_TO_UNIT_CONVERTER["speed"]
 print(json.dumps(dict(
+    speed=[speed.convert(10, "m/s", u) for u in ("km/h", "Beaufort")],
+    battery=ENERGY_SOURCE_SCHEMA([{
+        "type": "battery", "stat_energy_from": "sensor.out",
+        "stat_energy_to": "sensor.in", "stat_soc": "sensor.charge",
+    }]),
     prefs=prefs, metadata=stats._flatten_list_statistic_ids_metadata_result({stat: meta}),
     changes=rows[stat],
 ), indent=2, sort_keys=True))

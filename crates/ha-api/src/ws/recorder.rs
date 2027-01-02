@@ -43,13 +43,30 @@ pub(super) fn dispatch(
     Some(res)
 }
 
+/// Match history reads: drain pending state changes before blocking I/O.
+pub(super) fn read_after_sync(
+    conn: &mut Conn,
+    recorder: Option<std::sync::Arc<ha_recorder::Recorder>>,
+    read: impl FnOnce() + Send + 'static,
+) {
+    conn.busy = Some(super::Busy::Save(tokio::spawn(async move {
+        if let Some(recorder) = recorder {
+            recorder.sync().await;
+        }
+        tokio::task::spawn_blocking(read)
+            .await
+            .expect("recorder reader panicked");
+        None
+    })));
+}
+
 fn query(conn: &mut Conn, id: u64, msg: &Map<String, Value>, from: i64, to: Option<i64>) {
     let recorder = conn.shared.config.recorder.clone().unwrap();
     let out = conn.out.clone();
     let msg = Value::Object(msg.clone());
     let now = conn.shared.hass.clock().now().as_second();
     let zone = conn.shared.hass.config().time_zone.clone();
-    conn.busy = Some(super::Busy::Save(tokio::task::spawn_blocking(move || {
+    read_after_sync(conn, Some(recorder.clone()), move || {
         let tz = jiff::tz::TimeZone::get(&zone).unwrap_or(jiff::tz::TimeZone::UTC);
         match recorder
             .store()
@@ -61,8 +78,7 @@ fn query(conn: &mut Conn, id: u64, msg: &Map<String, Value>, from: i64, to: Opti
                 out.error(json!(id), "unknown_error", "Cannot read statistics")
             }
         };
-        None
-    })));
+    });
 }
 
 fn statistics_during_period(

@@ -1,4 +1,12 @@
 {
+  "battery": [
+    {
+      "stat_energy_from": "sensor.out",
+      "stat_energy_to": "sensor.in",
+      "stat_soc": "sensor.charge",
+      "type": "battery"
+    }
+  ],
   "changes": [
     {
       "change": 1.25
@@ -37,5 +45,9 @@
         "type": "grid"
       }
     ]
-  }
+  },
+  "speed": [
+    36.0,
+    5.0
+  ]
 }
