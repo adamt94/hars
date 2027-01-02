@@ -106,6 +106,7 @@ pub const HANDLERS: &[&Handler] = &[
     #[cfg(feature = "tplink")]
     &crate::tplink::HANDLER,
     &crate::tuya::config_flow::HANDLER,
+    &crate::vesync::config_flow::HANDLER,
     &crate::wiz::config_flow::HANDLER,
     &crate::wled::config_flow::HANDLER,
     &crate::zwave_js::config_flow::HANDLER,
@@ -2091,6 +2092,16 @@ impl Manager {
                     .map(Cow::Borrowed)
                     .collect(),
             ),
+            Some(crate::vesync::DOMAIN) => (
+                Running::start_told(entry_id, status, attempted, |status| {
+                    crate::spawn_vesync(&self.components, entry.clone(), &self.endpoints, status)
+                }),
+                crate::vesync::COMPONENTS
+                    .iter()
+                    .copied()
+                    .map(Cow::Borrowed)
+                    .collect(),
+            ),
             Some(switchbot_cloud::DOMAIN) => (
                 Running::start_told(entry_id, status, attempted, |status| {
                     crate::spawn_switchbot(&self.components, entry.clone(), &self.endpoints, status)
@@ -2494,7 +2505,15 @@ impl Manager {
             plugins.unload_entry(domain, entry_id).await;
         }
         let domain = entry.get("domain").and_then(Value::as_str);
-        if loaded && matches!(domain, Some(crate::bthome::DOMAIN | crate::tuya::DOMAIN)) {
+        let unloads = [
+            crate::bthome::DOMAIN,
+            crate::tuya::DOMAIN,
+            crate::vesync::DOMAIN,
+        ];
+        // VeSync's are there too after a login that was refused later on.
+        let unloads =
+            domain.is_some_and(|d| unloads.contains(&d) && (loaded || d == crate::vesync::DOMAIN));
+        if unloads {
             let _one = switchbot_cloud::SETUP.lock();
             self.unload_entities(entry_id, true);
         }

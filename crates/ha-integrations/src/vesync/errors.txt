@@ -1,0 +1,109 @@
+-999999999 Unknown error
+-16906000 Request too frequent
+-12001000 Configkey expired
+-12000000 Configkey does not exist
+-11902000 Authkey does not exist
+-11901000 PID does not exist
+-11900000 Authkey PID mismatch
+-11504000 Away maximum reached
+-11503000 Maximum number of timers reached
+-11502000 Maximum number of schedules reached
+-11501000 Timer conflict
+-11500000 Timer does not exist
+-11307000 Device UUID not found
+-11306000 Device already associated with another account
+-11305000 Config module does not exist
+-11304000 Device timezone difference
+-11303000 No firmware update available
+-11302000 Device timeout
+-11301000 Device does not exist
+-11300000 Device offline
+-11260022 Cross region error
+-11203000 Account already exists
+-11202000 Account does not exist
+-11201000 Invalid password
+-11200000 Account format error
+-11108000 S3 error
+-11107000 MongoDB error
+-11106000 Redis error
+-11105000 MySQL error
+-11104000 Server timeout
+-11103000 Server busy
+-11102000 Internal server error
+-11101000 Database error
+-11100000 Database error
+-11005000 No device with ID found
+-11004000 Method not found
+-11003000 Rate limiting error
+-11001000 Invalid token
+11 Device offline
+4031005 No 7A Permissions
+4041004 Device offline
+11000000 Invalid bypass parameter
+11005000 Device is offDevice is off
+11006000 Open circuit error
+11007000 Short circuit error
+11012000 Device running error
+11013000 Voltage error
+11014000 Air Purifier E2 error
+11015000 Warm error
+11017000 Not supported error
+11018000 Cannot set mist level error
+11019000 Low voltage error
+11020000 Device stop error
+11021000 Device end error
+11022000 Cannot set level error
+11023000 NTC bottom open error
+11024000 NTC bottom short error
+11025000 NTC top short error
+11026000 NTC top open error
+11027000 Open heat pipe or fuse error
+11028000 Motor open error
+11029000 WiFi error
+11035000 Motor abnormal error
+11317000 Dimmer NCT error
+11502000 Maximum number of schedules reached
+11503000 Maximum number of timers reached
+11504000 Away maximum reached
+11507000 Schedule does not exist
+11508000 Timer does not exist
+11509000 Away does not exist
+11510000 Schedule conflict
+11601000 Dry burning error
+11602000 Humidifier PTC error
+11603000 Humidifier warm high error
+11604000 Humidifier water error
+11605000 Water lock error
+11607000 Humidifier connect message error
+11608000 Humidifier water pump error
+11609000 Humidifier fan motor error
+11610000 Value error
+11611000 Filter tray error
+11802000 Air Purifier motor error
+11901000 Door open error
+11902000 Error setting cook mode, air fryer is already cooking
+11903000 Error pausing, air fryer is not cooking
+11905000 No pot error
+11906000 Overheated error
+11907000 Low water error
+11908000 Cook timeout error
+11909000 Smart stop error
+11910000 Left zone cooking error
+11911000 Right zone cooking error
+11912000 All zone cooking error
+11916000 Right top short error
+11917000 Right top open error
+11918000 Bottom short error
+11919000 Bottom open error
+11924000 Right temperature fault
+11925000 Zone 2 motor error
+12001000 Lack of food error
+12002000 Jam food error
+12003000 Block food error
+12004000 Pump failure error
+12005000 Calibration failure error
+12101000 Sensor error
+12102000 Temperature sensor error
+12103000 Humidity sensor error
+77777777 Network timeout
+88888888 Network disabled

@@ -28,7 +28,7 @@ DOMAINS = sorted(
     humidifier image counter input_boolean input_button input_number input_datetime input_select input_text lifx light lock logbook lovelace matter media_player met mobile_app mqtt
     notify number onboarding person persistent_notification recorder remote
     repairs scene script select sensor siren shelly sun switch switchbot_cloud system_log
-    tplink tuya vacuum weather websocket_api wiz wled zone zwave_js""".split()
+    tplink tuya vacuum vesync weather websocket_api wiz wled zone zwave_js""".split()
 )
 
 # Only in builds with the feature that runs them.

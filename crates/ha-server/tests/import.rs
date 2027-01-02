@@ -3900,6 +3900,53 @@ fn cast_entry_imports_and_refuses_newer_version() {
     }
 }
 
+/// A `vesync` entry as HA 2026.6.1's config flow writes it, 1.3, imports as
+/// supported, disabled or not; a newer version is refused.
+#[test]
+fn vesync_entry_imports_and_refuses_newer_version() {
+    let data = json!({"username": "user@example.com", "password": "fake-password"});
+    let import = |version: u64, minor: u64, disabled_by: Value| {
+        let src = temp(&format!("vesync-{version}.{minor}-{disabled_by}"));
+        let dest = temp(&format!("vesync-{version}.{minor}-{disabled_by}-dest"));
+        release("2026.6.1", &src, &[]);
+        edit_store(&src, "core.config_entries", |s| {
+            s["data"]["entries"].as_array_mut().unwrap().push(json!({
+                "created_at": "2026-06-01T00:00:00.000000+00:00", "data": data,
+                "disabled_by": disabled_by, "discovery_keys": {}, "domain": "vesync",
+                "entry_id": "01J0000000000000000000VESYNC", "minor_version": minor,
+                "modified_at": "2026-06-01T00:00:00.000000+00:00", "options": {},
+                "pref_disable_new_entities": false, "pref_disable_polling": false,
+                "source": "user", "subentries": [], "title": "user@example.com",
+                "unique_id": "fake-account", "version": version
+            }));
+        });
+        let out = hars(&dest, &["import", src.to_str().unwrap()]);
+        (dest, out)
+    };
+    for disabled_by in [Value::Null, json!("user")] {
+        let (dest, out) = import(1, 3, disabled_by);
+        assert!(out.status.success(), "{out:?}");
+        let is_vesync = |e: &&Value| e["domain"] == "vesync";
+        let report = read_json(&dest.join("import-report.json"));
+        let entries = report["config_entries"].as_array().unwrap();
+        assert_eq!(entries.iter().find(is_vesync).unwrap()["supported"], true);
+        let store = read_json(&dest.join(".storage/core.config_entries"));
+        let entries = store["data"]["entries"].as_array().unwrap();
+        let entry = entries.iter().find(is_vesync).unwrap();
+        assert_eq!(entry["data"], data);
+        assert_eq!(entry["minor_version"], 3);
+    }
+    for (version, minor) in [(1, 4), (2, 1)] {
+        let (_, out) = import(version, minor, Value::Null);
+        assert!(!out.status.success(), "{version}.{minor} was taken");
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            stderr.contains("the vesync integration's config entry"),
+            "{version}.{minor}: {stderr}"
+        );
+    }
+}
+
 /// An `esphome` entry at version 1.1 (as HA 2026.6.1 writes it) imports as
 /// supported; a newer major or minor version is refused.
 #[test]

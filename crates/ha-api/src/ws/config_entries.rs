@@ -52,6 +52,7 @@ const HANDLERS: &[(&str, bool, bool)] = &[
     ("switchbot_cloud", false, true),
     ("tplink", false, true),
     ("tuya", false, true),
+    ("vesync", false, true),
     ("wiz", false, true),
     ("wled", true, true),
     ("zwave_js", false, true),

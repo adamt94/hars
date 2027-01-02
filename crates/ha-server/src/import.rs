@@ -1036,6 +1036,7 @@ fn check_entry_versions(entries: &[Map<String, Value>], ha_version: &str) -> any
             #[cfg(feature = "mqtt")]
             d if d == ha_integrations::mqtt::DOMAIN => 2,
             d if d == ha_integrations::shelly::DOMAIN => 3,
+            d if d == ha_integrations::vesync::DOMAIN => 3,
             #[cfg(feature = "tplink")]
             d if d == ha_integrations::tplink::DOMAIN => 5,
             _ => 1,

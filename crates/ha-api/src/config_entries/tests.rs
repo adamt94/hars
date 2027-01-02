@@ -50,6 +50,7 @@ fn expected_handlers() -> &'static [&'static str] {
             "switchbot_cloud",
             "tplink",
             "tuya",
+            "vesync",
             "wiz",
             "wled",
             "zwave_js",
@@ -73,6 +74,7 @@ fn expected_handlers() -> &'static [&'static str] {
             "shelly",
             "switchbot_cloud",
             "tuya",
+            "vesync",
             "wiz",
             "wled",
             "zwave_js",
@@ -1648,6 +1650,7 @@ async fn the_dialog_lists_what_can_be_added() {
     names["component.wled.title"] = ha["known"]["wled"]["description"]["name"].clone();
     names["component.zwave_js.title"] = ha["known"]["zwave_js"]["description"]["name"].clone();
     names["component.tuya.title"] = ha["known"]["tuya"]["description"]["name"].clone();
+    names["component.vesync.title"] = ha["known"]["vesync"]["description"]["name"].clone();
     if !expected_handlers().contains(&"mqtt") {
         names
             .as_object_mut()

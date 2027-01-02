@@ -56,6 +56,7 @@ pub mod switchbot_cloud;
 pub mod tplink;
 pub mod tuya;
 pub mod vacuum;
+pub mod vesync;
 pub mod weather;
 mod wiz;
 pub mod wled;
@@ -94,6 +95,7 @@ pub const SUPPORTED: &[&str] = &[
     #[cfg(feature = "tplink")]
     tplink::DOMAIN,
     tuya::DOMAIN,
+    vesync::DOMAIN,
     cast::DOMAIN,
     esphome::DOMAIN,
     govee_light_local::DOMAIN,
@@ -154,6 +156,9 @@ pub struct Endpoints {
     /// `None`: Tuya's API is at the address its entry names. A base URL:
     /// every Tuya entry talks to it instead (tests).
     pub tuya: Option<String>,
+    /// `None`: VeSync's two regions. A base URL: `/us` and `/eu` under it
+    /// instead (tests).
+    pub vesync: Option<String>,
     /// How ESPHome devices are dialed (`esphome::client::tcp()` in production).
     pub esphome: esphome::client::Dial,
     /// How MQTT brokers are dialed (`mqtt::client::tcp()` in production):
@@ -179,6 +184,7 @@ impl std::fmt::Debug for Endpoints {
             .field("lifx", &self.lifx)
             .field("cast", &self.cast)
             .field("tuya", &self.tuya)
+            .field("vesync", &self.vesync)
             .finish_non_exhaustive()
     }
 }
@@ -195,6 +201,7 @@ impl Default for Endpoints {
             lifx: lifx::Where::default(),
             cast: cast::Where::default(),
             tuya: None,
+            vesync: None,
             esphome: esphome::client::tcp(),
             #[cfg(feature = "mqtt")]
             mqtt: mqtt::client::tcp(),
@@ -368,6 +375,23 @@ pub(crate) fn spawn_tuya(
         entry,
         store,
         endpoints.tuya.clone(),
+        components.hass().setup_guard(),
+        status,
+    ))
+}
+
+/// Start a `vesync` entry. Its components exist before its setup.
+pub(crate) fn spawn_vesync(
+    components: &Arc<components::Components>,
+    entry: Map<String, Value>,
+    endpoints: &Endpoints,
+    status: config_entries::Status,
+) -> tokio::task::JoinHandle<()> {
+    let _ = (components.fans(), components.switches());
+    tokio::spawn(vesync::run(
+        components.clone(),
+        entry,
+        endpoints.vesync.clone(),
         components.hass().setup_guard(),
         status,
     ))
@@ -680,6 +704,17 @@ pub fn start(
             spawn_bthome(&components, entry, status)
         }));
         running.extend(bthome::COMPONENTS);
+    }
+    for entry in enabled(vesync::DOMAIN).cloned().collect::<Vec<_>>() {
+        let entry_id = field(&entry, "entry_id").unwrap_or_default();
+        let status = match store {
+            Some(store) => config_entries::Status::new(store.clone(), &entry_id),
+            None => config_entries::Status::none(),
+        };
+        tasks.push(Running::start(&entry_id, status, |status| {
+            spawn_vesync(&components, entry, endpoints, status)
+        }));
+        running.extend(vesync::COMPONENTS);
     }
     for entry in enabled(tuya::DOMAIN).cloned().collect::<Vec<_>>() {
         let entry_id = field(&entry, "entry_id").unwrap_or_default();
