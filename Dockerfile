@@ -26,6 +26,7 @@ RUN apk add --no-cache python3 && python3 /patch_frontend_map.py /out/hass_front
 
 FROM rust:1-alpine AS build
 RUN apk add --no-cache musl-dev ca-certificates tzdata
+ARG HARS_FEATURES=mqtt
 WORKDIR /src
 COPY . .
 # Build with the image's own toolchain: rust-toolchain.toml says `stable`,
@@ -36,7 +37,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
     export RUSTUP_TOOLCHAIN="$(rustup default | cut -d' ' -f1)" && \
     if [ "$(uname -m)" = x86_64 ]; then export RUSTFLAGS="-C link-arg=-Wl,-z,pack-relative-relocs"; fi && \
-    cargo build --release --locked && cp target/release/hars /hars
+    cargo build --release --locked -p ha-server --features "$HARS_FEATURES" && cp target/release/hars /hars
 
 FROM scratch
 # No CA bundle: the outbound client has Mozilla's roots compiled in.

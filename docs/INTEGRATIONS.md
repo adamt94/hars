@@ -389,7 +389,8 @@ remove the plug and add it again.
 ### HomeKit Device
 
 Accessories made for Apple Home that are paired with Home Assistant instead,
-controlled on your own network. The default binary doesn't have it: build with
+controlled on your own network. Use the Docker image `ghcr.io/adamt94/hars:stable-homekit` on Linux with
+host networking for LAN discovery. For a native build, use
 `cargo build --release --locked -p ha-server --features homekit`, and keep the
 feature when you upgrade.
 
@@ -438,7 +439,8 @@ Not yet in hars:
 
 Your entities in Apple Home, through a bridge you add in Settings or the one you
 had in Home Assistant. It needs the `homekit` build feature, as HomeKit Device
-does.
+does. The `stable-homekit` image includes both. Read the migration warning
+below before importing a bridge.
 
 To add one, go to **Settings > Devices & services > Add integration > HomeKit
 Bridge** and choose the domains to include. Then open **Notifications** and scan

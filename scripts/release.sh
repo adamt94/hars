@@ -19,4 +19,4 @@ image="ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr A-Z a-z):${tag#v}"
 guide="https://github.com/$GITHUB_REPOSITORY/blob/$tag/docs/INSTALL.md#install-a-specific-version"
 gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag \
     --title "hars $tag" --generate-notes \
-    --notes "Docker image for Linux x86-64 and ARM64: \`$image\`. [Install this version]($guide)."
+    --notes "Docker image for Linux x86-64 and ARM64: \`$image\` or \`$image-homekit\`. [Install this version]($guide)."
