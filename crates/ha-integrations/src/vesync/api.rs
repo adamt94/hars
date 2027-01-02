@@ -6,6 +6,8 @@
 //!   password (the library turns every exception there into a login error).
 //! - After a token expires, the request is made again once, with the new
 //!   token (the library repeats it with the old one).
+//! - Only an answer that names the account or the password counts as a
+//!   refused login; any other error while signing in is tried again.
 //! - Replies are never logged: they can carry the token.
 
 use ha_http::{Method, header};
@@ -43,6 +45,10 @@ pub enum ApiError {
     Unavailable(String),
 }
 
+fn failed(code: i64) -> ApiError {
+    ApiError::Unavailable(format!("error {code}"))
+}
+
 fn unexpected() -> ApiError {
     ApiError::Unavailable("unexpected reply".into())
 }
@@ -73,14 +79,44 @@ pub(super) fn classify(code: i64) -> Kind {
     }
 }
 
-/// `Helpers.parse_error_code`: the reply's own code, else the last one that
-/// isn't zero anywhere inside it. 0 is success.
+/// pyvesync's text for each code (`ErrorCodes.errors`), without those whose
+/// thousands say the same. `scripts/vectors/vesync.py` writes it.
+const ERRORS: &str = include_str!("errors.txt");
+
+/// `ErrorCodes.get_error_info`'s message: the library's text, then VeSync's.
+fn describe(code: i64, message: Option<&str>) -> String {
+    let text = |code: i64| {
+        let mut all = ERRORS.lines().filter_map(|l| l.split_once(' '));
+        all.find(|(known, _)| known.parse() == Ok(code))
+            .map(|(_, text)| text)
+    };
+    match (text(code).or_else(|| text(code / 1000 * 1000)), message) {
+        (None, _) => "Unknown error".into(),
+        (Some(text), None) => text.into(),
+        (Some(text), Some(message)) => format!("{text} - {message}"),
+    }
+}
+
+/// The code of [`error`], 0 if there is none.
 pub(super) fn error_code(reply: &Map<String, Value>) -> i64 {
-    fn find(key: &str, map: &Map<String, Value>, last: &mut i64) {
+    error(reply).map_or(0, |(code, _)| code)
+}
+
+/// `Helpers.parse_error_code`: the reply's own code, else the last one that
+/// isn't zero anywhere inside it, and what HA says about it.
+pub(super) fn error(reply: &Map<String, Value>) -> Option<(i64, String)> {
+    type Found<'a> = Option<(i64, Option<&'a str>)>;
+    fn find<'a>(key: &str, map: &'a Map<String, Value>, last: &mut Found<'a>) {
         for (k, v) in map {
             match v {
                 Value::Number(n) if k == key => {
-                    *last = n.as_i64().filter(|n| *n != 0).unwrap_or(*last);
+                    if let Some(code) = n.as_i64().filter(|n| *n != 0) {
+                        let text = |v: Option<&'a Value>| {
+                            v.and_then(Value::as_str).filter(|m| !m.is_empty())
+                        };
+                        let inner = || text(map.get("result").and_then(|r| r.get("msg")));
+                        *last = Some((code, text(map.get("msg")).or_else(inner)));
+                    }
                 }
                 Value::Object(inner) => find(key, inner, last),
                 Value::Array(list) => list
@@ -91,16 +127,16 @@ pub(super) fn error_code(reply: &Map<String, Value>) -> i64 {
             }
         }
     }
-    let mut last = match reply.get("code") {
-        None => 0,
-        Some(code) => code.as_i64().unwrap_or(-1),
-    };
-    if last == 0 {
+    let own = reply.get("code").map(|code| code.as_i64().unwrap_or(-1));
+    let mut last = own
+        .filter(|code| *code != 0)
+        .map(|code| (code, reply.get("msg").and_then(Value::as_str)));
+    if last.is_none() {
         for key in ["error", "code", "error_code", "errorCode"] {
             find(key, reply, &mut last);
         }
     }
-    last
+    last.map(|(code, message)| (code, describe(code, message)))
 }
 
 /// What signing in gives.
@@ -184,7 +220,7 @@ impl Api {
         match classify(code) {
             Kind::Auth => Err(ApiError::Auth),
             Kind::Token => Err(ApiError::Token),
-            Kind::Busy => Err(ApiError::Unavailable(format!("error {code}"))),
+            Kind::Busy => Err(failed(code)),
             Kind::Offline | Kind::Other => Ok(reply),
         }
     }
@@ -234,8 +270,10 @@ impl Api {
         body["sourceAppID"] = json!(APP_ID);
         let path = "/globalPlatform/api/accountAuth/v1/authByPWDOrOTM";
         let reply = self.post(false, path, "application/json", &body).await?;
-        if error_code(&reply) != 0 {
-            return Err(ApiError::Auth);
+        // `post` has told a refused email or password apart.
+        match error_code(&reply) {
+            0 => {}
+            code => return Err(failed(code)),
         }
         let code = text(&reply, "authorizeCode").ok_or_else(unexpected)?;
 
@@ -251,21 +289,21 @@ impl Api {
             let path = "/user/api/accountManage/v1/loginByAuthorizeCode4Vesync";
             let reply = self.post(eu, path, "application/json", &body).await?;
             let field = |key| text(&reply, key).ok_or_else(unexpected);
-            country = field("countryCode")?;
             match error_code(&reply) {
                 0 => {
                     return Ok(Session {
                         token: field("token")?,
                         account: field("accountID")?,
-                        country,
+                        country: field("countryCode")?,
                         eu,
                     });
                 }
                 CROSS_REGION if moved.is_none() => {
+                    country = field("countryCode")?;
                     eu = field("currentRegion")?.eq_ignore_ascii_case("EU");
                     moved = Some(field("bizToken")?);
                 }
-                _ => return Err(ApiError::Auth),
+                code => return Err(failed(code)),
             }
         }
     }
@@ -280,8 +318,8 @@ impl Api {
         }
         *held = None;
         let session = Arc::new(self.login().await.map_err(|e| match e {
-            // Signing in has no token to expire.
-            ApiError::Token => ApiError::Auth,
+            // Signing in has no token to expire: not about the password.
+            ApiError::Token => unexpected(),
             e => e,
         })?);
         *held = Some(session.clone());

@@ -2510,7 +2510,10 @@ impl Manager {
             crate::tuya::DOMAIN,
             crate::vesync::DOMAIN,
         ];
-        if loaded && domain.is_some_and(|d| unloads.contains(&d)) {
+        // VeSync's are there too after a login that was refused later on.
+        let unloads =
+            domain.is_some_and(|d| unloads.contains(&d) && (loaded || d == crate::vesync::DOMAIN));
+        if unloads {
             let _one = switchbot_cloud::SETUP.lock();
             self.unload_entities(entry_id, true);
         }

@@ -934,7 +934,8 @@ LAP-C201S, C202S, C301S, C302S, C401S and C601S.
   400S and 600S.
 - **Switches:** the display and the child lock.
 
-If VeSync can't be reached at start-up, hars tries again. After you change
+If VeSync can't be reached at start-up, hars tries again. A purifier it gets
+no state for is unavailable until a later poll; the others work. After you change
 your VeSync password, remove the integration and add it again. Your
 entities keep their ids.
 

@@ -23,7 +23,7 @@ Home Assistant Core 2026.6.1
   history, home_connect, homekit, homekit_controller, hue, humidifier, lifx, light, logbook, lovelace, media_player, met,
   mobile_app, mqtt, notify,
   onboarding, person, recorder, scene, shelly, sun, switch, switchbot_cloud,
-  system_log, tplink, tuya, weather, websocket_api, and zone. The translations, icons, manifests, and
+  system_log, tplink, tuya, vesync, weather, websocket_api, and zone. The translations, icons, manifests, and
   the country, currency, language, unit, and light-profile tables that hars
   compiles in are generated from Home Assistant's release files. The test
   vectors under each crate's `vectors` directory are the output of Home
@@ -90,6 +90,13 @@ switchbot-api 2.11.0
   MIT License. Copyright (c) 2023 Seraphic Corp.
   The request signing, response envelope, and error classes in
   crates/ha-integrations/src/switchbot_cloud are a port.
+
+pyvesync 3.4.2
+  https://github.com/webdjoe/pyvesync
+  MIT License. Copyright (c) 2019 Mark Perdue.
+  The sign-in, the requests, the reading of replies and the error classes in
+  crates/ha-integrations/src/vesync are a port, and its errors.txt is
+  generated from pyvesync's table.
 
 aioesphomeapi 45.3.1
   https://github.com/esphome/aioesphomeapi
@@ -176,7 +183,7 @@ Jinja 3.1.6
   The filters and tests in crates/ha-core/src/template reproduce Jinja's
   behaviour where minijinja's differs.
 
-The MIT License, which applies to PyMetno, aiolifx, switchbot-api,
+The MIT License, which applies to PyMetno, aiolifx, switchbot-api, pyvesync,
 aioesphomeapi, bleak-esphome, bthome-ble, PyYAML, and ciso8601:
 
   Permission is hereby granted, free of charge, to any person obtaining a

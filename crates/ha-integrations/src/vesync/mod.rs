@@ -7,7 +7,10 @@
 //! Where `hars` differs from HA 2026.6.1, on purpose:
 //! - Other VeSync devices are logged and skipped, and so are the Core
 //!   200S's night light select and the firmware update entities.
-//! - VeSync being away at start-up is retried, whichever request fails.
+//! - VeSync being away at start-up is retried, whichever request fails, if
+//!   no purifier could be asked. One that couldn't, next to others that
+//!   could, is asked again at the next poll, and has all its entities from
+//!   then on; HA adds those it found nothing for only at a reload.
 //! - When VeSync refuses a renewed login, the entities become unavailable
 //!   and the entry fails. HA goes on showing their last readings.
 //! - There is no reauthentication flow: after a changed password the entry
@@ -261,7 +264,7 @@ impl Shared {
     }
 
     /// Tell a device something, and keep what it changes. The error's
-    /// message is VeSync's.
+    /// message is pyvesync's (`last_response.message`).
     async fn tell(
         &self,
         p: &Purifier,
@@ -274,18 +277,14 @@ impl Shared {
             .bypass(&p.listed, method, data)
             .await
             .map_err(|e| e.to_string())?;
-        let code = api::error_code(&reply);
         let mut live = p.live.lock();
-        live.online = api::classify(code) != Kind::Offline;
-        if code == 0 {
+        let Some((code, message)) = api::error(&reply) else {
+            live.online = true;
             done(&mut live);
             return Ok(());
-        }
-        let message = reply.get("msg").and_then(Value::as_str);
-        Err(match message.filter(|m| !m.is_empty()) {
-            Some(message) => message.to_owned(),
-            None => format!("VeSync error {code}"),
-        })
+        };
+        live.online = api::classify(code) != Kind::Offline;
+        Err(message)
     }
 
     async fn power(&self, p: &Purifier, on: bool) -> Result<(), String> {
@@ -601,9 +600,11 @@ fn name(
 }
 
 /// Sign in, and every purifier with its first status. A device that is
-/// offline has none.
+/// offline has none, and neither has one that VeSync gave an error for
+/// while it answered for another (`update_all_devices`).
 async fn fetch(shared: &Shared) -> Result<Vec<Arc<Purifier>>, ApiError> {
     let mut found = Vec::new();
+    let (mut answered, mut failed) = (false, None);
     for listed in shared.api.devices().await? {
         let Some((speeds, measures)) = model(&listed.model) else {
             tracing::info!(
@@ -622,10 +623,20 @@ async fn fetch(shared: &Shared) -> Result<Vec<Arc<Purifier>>, ApiError> {
             live: Mutex::default(),
             turn: tokio::sync::Mutex::default(),
         };
-        shared.refresh(&p).await?;
+        match shared.refresh(&p).await {
+            Ok(()) => answered = true,
+            Err(e @ ApiError::Auth) => return Err(e),
+            Err(e) => {
+                tracing::warn!("vesync: no status of {}: {e}", p.listed.name);
+                failed = Some(e);
+            }
+        }
         found.push(Arc::new(p));
     }
-    Ok(found)
+    match failed {
+        Some(e) if !answered => Err(e),
+        _ => Ok(found),
+    }
 }
 
 /// The registry rows, made or brought up to date as HA's platforms do.
@@ -815,7 +826,7 @@ pub async fn run(
         true => Vec::new(),
         false => shared.api.firmware(&online).await.unwrap_or_default(),
     };
-    let entities = {
+    let mut entities = {
         let _one = crate::switchbot_cloud::SETUP.lock();
         let versions = versions.into_iter().collect();
         let entities = build(&components, &shared, &entry, purifiers, &versions);
@@ -845,6 +856,9 @@ pub async fn run(
         // Its entities run until the entry is stopped.
         return std::future::pending().await;
     }
+    // Those without a first status have no entities for what it would say.
+    let mut late: Vec<Arc<Purifier>> = devices.clone();
+    late.retain(|p| p.live.lock().mode.is_none());
     let every = INTERVAL + jitter();
     let mut away = false;
     loop {
@@ -870,6 +884,16 @@ pub async fn run(
             }
             let of_device = |e: &&Arc<Entity>| Arc::ptr_eq(&e.device, p);
             entities.iter().filter(of_device).for_each(|e| e.write());
+            let known = p.live.lock().mode.is_some();
+            if known && let Some(at) = late.iter().position(|l| Arc::ptr_eq(l, p)) {
+                let _one = crate::switchbot_cloud::SETUP.lock();
+                let late = vec![late.swap_remove(at)];
+                entities.extend(build(&components, &shared, &entry, late, &HashMap::new()));
+                let entry_id = entry.get("entry_id").and_then(Value::as_str);
+                if let Some(entry_id) = entry_id {
+                    components.follow(entry_id, Arc::new(Entities(entities.clone())));
+                }
+            }
         }
     }
 }

@@ -26,6 +26,8 @@ struct Cloud {
     refuse: Mutex<bool>,
     /// Error codes to answer with first, by the end of the path.
     first: Mutex<Vec<(&'static str, i64)>>,
+    /// An error code for every command to a device.
+    broken: Mutex<Option<(&'static str, i64)>>,
     logins: Mutex<u32>,
 }
 
@@ -83,6 +85,9 @@ impl Cloud {
             };
             let list = body["cidList"].as_array().unwrap().iter().map(item);
             return ok(json!({"cidFwInfoList": list.collect::<Vec<_>>()}));
+        }
+        if let Some((_, code)) = self.broken.lock().filter(|(cid, _)| body["cid"] == *cid) {
+            return error(code, "not now");
         }
         let inner = match body["payload"]["method"] == "getPurifierStatus" {
             true => self.details.lock()[body["cid"].as_str().unwrap()].clone(),
@@ -433,8 +438,6 @@ async fn states_and_commands_match_ha() {
             (Value::Null, Ok(_)) => {}
             (want, Err(e)) => {
                 let message = want["message"].as_str().unwrap();
-                // pyvesync puts its own name for the code before VeSync's.
-                let message = message.replace("Device offline - ", "");
                 assert_eq!(e.to_string(), message, "{label}");
                 let refused = matches!(e, ServiceError::Failed(_));
                 assert_eq!(refused, want["kind"] == "HomeAssistantError", "{label}");
@@ -471,12 +474,22 @@ fn error_codes_are_classified_as_the_library_does() {
             _ => Kind::Other,
         };
         assert_eq!(api::classify(code.parse().unwrap()), want, "{code}");
+        // And it says the same, before what VeSync says itself.
+        let said = |reply: Value| api::error(reply.as_object().unwrap()).unwrap().1;
+        let text = known[2].as_str().unwrap();
+        let code: i64 = code.parse().unwrap();
+        assert_eq!(said(json!({"code": code, "msg": null})), text, "{code}");
+        let inner = json!({"code": 0, "msg": "ok", "result": {"code": code, "msg": "why"}});
+        assert_eq!(said(inner), known[3].as_str().unwrap(), "{code}");
     }
     // `parse_error_code` looks inside a reply whose own code is 0.
     let code = |v: Value| api::error_code(v.as_object().unwrap());
     assert_eq!(code(json!({"code": 0, "result": {"code": 0}})), 0);
     assert_eq!(code(json!({"code": 0, "result": {"code": -1}})), -1);
     assert_eq!(code(json!({"code": 5, "result": {"code": -1}})), 5);
+    let unknown = json!({"code": -99_000_001, "msg": "odd"});
+    let (_, said) = api::error(unknown.as_object().unwrap()).unwrap();
+    assert_eq!(said, "Unknown error");
 }
 
 /// A poll shows what changed in the VeSync app. A token that expired is
@@ -518,6 +531,65 @@ async fn failures_while_running() {
     home.pass(61, "the failed login", failed).await;
     assert_eq!(home.state(fan), "unavailable");
     assert_eq!(home.state("sensor.bedroom_purifier_pm2_5"), "unavailable");
+
+    // A reload brings everything back, though the entry wasn't loaded.
+    *home.cloud.refuse.lock() = false;
+    home.flows.reload(&id).await;
+    let loaded = || home.entry_state(&id) == EntryState::Loaded;
+    home.pass(0, "the reload", loaded).await;
+    assert_eq!(home.state(fan), "on");
+    assert_eq!(home.states(), vector("setup")["states"]);
+}
+
+/// Only a refused email or password ends the entry: an answer hars doesn't
+/// know, at either step of signing in, is asked again at the next poll.
+#[tokio::test]
+async fn an_unknown_login_error_is_tried_again() {
+    for step in ["authByPWDOrOTM", "loginByAuthorizeCode4Vesync"] {
+        for code in [-11_000_000, -11_001_000] {
+            let (home, id) = Home::added().await;
+            let fan = "fan.bedroom_purifier";
+            home.cloud.details.lock()["fake-600s"]["enabled"] = json!(false);
+            // One for each purifier: every request of this poll fails.
+            let fail = [("bypassV2", -11_001_000)].into_iter();
+            let fail = fail.chain(std::iter::repeat_n((step, code), 3));
+            home.cloud.first.lock().extend(fail);
+            let asked = || home.cloud.first.lock().is_empty();
+            home.pass(61, "the failed logins", asked).await;
+            assert_eq!(home.state(fan), "on", "{step} {code}");
+            assert_eq!(home.entry_state(&id), EntryState::Loaded, "{step} {code}");
+            home.pass(61, "the next poll", || home.state(fan) == "off")
+                .await;
+        }
+    }
+}
+
+/// VeSync's error for one purifier leaves the others running, and it joins
+/// them when VeSync answers for it again.
+#[tokio::test]
+async fn one_failing_device_does_not_stop_the_others() {
+    let (home, id) = Home::added().await;
+    let (bedroom, nursery) = ("fan.bedroom_purifier", "fan.nursery");
+    let nursery_was = home.state(nursery);
+    let sensor = "sensor.bedroom_purifier_pm2_5";
+    *home.cloud.broken.lock() = Some(("fake-600s", -11_102_000));
+    home.flows.reload(&id).await;
+    let loaded = || home.entry_state(&id) == EntryState::Loaded;
+    home.pass(0, "the reload", loaded).await;
+    assert_eq!(home.state(bedroom), "unavailable");
+    assert_eq!(home.state(nursery), nursery_was);
+
+    *home.cloud.broken.lock() = None;
+    home.pass(61, "the recovery", || home.state(sensor) != "-")
+        .await;
+    assert_eq!(home.states(), vector("setup")["states"]);
+
+    // A refused account is still the whole entry's.
+    *home.cloud.broken.lock() = Some(("fake-600s", -11_201_022));
+    home.flows.reload(&id).await;
+    let failed = || home.entry_state(&id) == EntryState::SetupError;
+    home.pass(0, "the refused reload", failed).await;
+    assert_eq!(home.state(nursery), "-");
 }
 
 /// VeSync away while setting up is tried again; a wrong password is not.

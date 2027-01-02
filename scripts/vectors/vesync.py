@@ -13,7 +13,11 @@ pyvesync's sanitised test data, with made-up ids. Writes to
   loaded, and the registry rows and states HA then had;
 - commands.json: for each starting state, each service call with the
   requests it sent, the error HA raised and the states it changed;
-- codes.json: how pyvesync classifies each error code it knows.
+- codes.json: how pyvesync classifies each error code it knows, and its
+  message without and with one from VeSync ("why").
+
+and, beside that directory, errors.txt: pyvesync's text for each code, which
+hars's messages are made of.
 
 Kept to what hars runs: the fan, sensor and switch entities. Trace, terminal
 and mobile ids are written as placeholders. Running it again changes nothing.
@@ -372,7 +376,21 @@ async def main():
     for known in ErrorCodes.errors:
         for code in {int(known), int(known) - 22}:
             info = ErrorCodes.get_error_info(code)
-            codes[str(code)] = [str(info.error_type), info.device_online, info.message]
+            said = ErrorCodes.get_error_info(code, "why").message
+            codes[str(code)] = [
+                str(info.error_type),
+                info.device_online,
+                info.message,
+                said,
+            ]
+    # A code without its own text has that of its thousands.
+    texts = {int(code): info.message for code, info in ErrorCodes.errors.items()}
+    errors = [
+        f"{code} {text}\n"
+        for code, text in sorted(texts.items())
+        if code == (base := int(code / 1000) * 1000) or texts.get(base) != text
+    ]
+    (OUT.parent / "errors.txt").write_text("".join(errors))
     files = {"setup": setup, "commands": {"polled": polled, "calls": commands}, "codes": codes}
     for name, value in files.items():
         value = plain(value)
