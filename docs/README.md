@@ -105,4 +105,4 @@ a public image. Before announcing hars, in this order:
    and Windows. It downloads the raw `install.sh` or `install.ps1` and pulls
    the image, so this proves both are public. Create a login at the address
    it prints. Then follow [the Compose steps](INSTALL-ADVANCED.md#docker-compose) in
-   an empty folder (no Dockerfile there to fall back on).
+   an empty folder.

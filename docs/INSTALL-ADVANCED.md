@@ -73,7 +73,8 @@ folder with `compose.yaml`:
 Compose defaults to `stable`. To choose another image, set
 `HARS_IMAGE=ghcr.io/adamt94/hars:latest` (or a version tag) in
 `.env` next to `compose.yaml` before running Compose. Older Compose files
-that specify `latest` keep using it until you edit them.
+that specify `latest` keep using it until replaced. If you run Compose from
+a clone, set the override before `git pull` to stay on `latest`.
 To change the port, add
 `environment: [HARS_BIND=0.0.0.0:8124]` under the service. With Docker
 Desktop (macOS, Windows) host networking is off by default: turn it on in
@@ -97,7 +98,7 @@ the installer, set `HARS_YES=1`, run it, then:
 
 ```sh
 docker stop hars
-docker run --rm -v ~/hars/config:/config ghcr.io/adamt94/hars:stable auth add YOUR_NAME YOUR_PASSWORD
+docker run --rm -v ~/hars/config:/config "$(docker inspect -f '{{.Image}}' hars)" auth add YOUR_NAME YOUR_PASSWORD
 docker start hars
 ```
 
