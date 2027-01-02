@@ -1,0 +1,26 @@
+{
+  "title": "VeSync",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Enter username and password",
+        "description": "Enter the account used in the vesync app. 2FA is not supported and must be disabled.",
+        "data": {
+          "username": "Email",
+          "password": "Password"
+        },
+        "data_description": {
+          "username": "Email address associated with your VeSync account",
+          "password": "Password associated with your VeSync account"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Invalid authentication",
+      "missing_requirements": "Install the VeSync plugin requirements first."
+    },
+    "abort": {
+      "already_configured": "VeSync account is already configured"
+    }
+  }
+}

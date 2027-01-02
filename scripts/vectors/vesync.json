@@ -1,0 +1,2857 @@
+{
+ "cases": {
+  "manual": {
+   "reply": {
+    "enabled": true,
+    "filter_life": 80,
+    "mode": "manual",
+    "level": 1,
+    "air_quality": 1,
+    "air_quality_value": 3,
+    "display": true,
+    "child_lock": false,
+    "configuration": {
+     "display": true,
+     "display_forever": true,
+     "auto_preference": {
+      "type": "default",
+      "room_size": 0
+     }
+    },
+    "extension": {
+     "schedule_count": 0,
+     "timer_remain": 0
+    },
+    "device_error_code": 0
+   },
+   "device": {
+    "cid": "fake-cid",
+    "sub_device_no": null,
+    "device_name": "Bedroom purifier",
+    "device_type": "LAP-C601S-WEU",
+    "current_firm_version": null,
+    "modes": [
+     "sleep",
+     "manual",
+     "auto"
+    ],
+    "fan_levels": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "state": {
+     "connection_status": "online",
+     "device_status": "on",
+     "mode": "manual",
+     "fan_level": 1,
+     "filter_life": 80,
+     "air_quality_string": "excellent",
+     "pm1": null,
+     "pm10": null,
+     "pm25": 3,
+     "display_status": "on",
+     "display_set_status": "on",
+     "child_lock": false,
+     "nightlight_status": null,
+     "active_time": null
+    }
+   },
+   "entities": [
+    {
+     "domain": "fan",
+     "unique_id": "fake-cid",
+     "registration": {
+      "supported_features": 57,
+      "speed_count": 4,
+      "preset_modes": [
+       "auto",
+       "sleep"
+      ]
+     },
+     "state": "on",
+     "attributes": {
+      "percentage": 25,
+      "preset_mode": null,
+      "active_time": null,
+      "display_status": "on",
+      "child_lock": false,
+      "mode": "manual"
+     }
+    },
+    {
+     "domain": "sensor",
+     "unique_id": "fake-cid-filter-life",
+     "registration": {
+      "name": "Filter lifetime",
+      "unit_of_measurement": "%",
+      "state_class": "measurement",
+      "entity_category": "diagnostic"
+     },
+     "state": "80",
+     "attributes": {}
+    },
+    {
+     "domain": "sensor",
+     "unique_id": "fake-cid-air-quality",
+     "registration": {
+      "name": "Air quality"
+     },
+     "state": "excellent",
+     "attributes": {}
+    },
+    {
+     "domain": "sensor",
+     "unique_id": "fake-cid-pm25",
+     "registration": {
+      "name": "PM2.5",
+      "device_class": "pm25",
+      "unit_of_measurement": "μg/m³",
+      "state_class": "measurement"
+     },
+     "state": "3",
+     "attributes": {}
+    },
+    {
+     "domain": "switch",
+     "unique_id": "fake-cid-display",
+     "registration": {
+      "name": "Display"
+     },
+     "state": "on",
+     "attributes": {}
+    },
+    {
+     "domain": "switch",
+     "unique_id": "fake-cid-child_lock",
+     "registration": {
+      "name": "Child lock"
+     },
+     "state": "off",
+     "attributes": {}
+    }
+   ]
+  },
+  "top_speed": {
+   "reply": {
+    "enabled": true,
+    "filter_life": 80,
+    "mode": "manual",
+    "level": 4,
+    "air_quality": 1,
+    "air_quality_value": 3,
+    "display": true,
+    "child_lock": true,
+    "configuration": {
+     "display": true,
+     "display_forever": true,
+     "auto_preference": {
+      "type": "default",
+      "room_size": 0
+     }
+    },
+    "extension": {
+     "schedule_count": 0,
+     "timer_remain": 0
+    },
+    "device_error_code": 0
+   },
+   "device": {
+    "cid": "fake-cid",
+    "sub_device_no": null,
+    "device_name": "Bedroom purifier",
+    "device_type": "LAP-C601S-WEU",
+    "current_firm_version": null,
+    "modes": [
+     "sleep",
+     "manual",
+     "auto"
+    ],
+    "fan_levels": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "state": {
+     "connection_status": "online",
+     "device_status": "on",
+     "mode": "manual",
+     "fan_level": 4,
+     "filter_life": 80,
+     "air_quality_string": "excellent",
+     "pm1": null,
+     "pm10": null,
+     "pm25": 3,
+     "display_status": "on",
+     "display_set_status": "on",
+     "child_lock": true,
+     "nightlight_status": null,
+     "active_time": null
+    }
+   },
+   "entities": [
+    {
+     "domain": "fan",
+     "unique_id": "fake-cid",
+     "registration": {
+      "supported_features": 57,
+      "speed_count": 4,
+      "preset_modes": [
+       "auto",
+       "sleep"
+      ]
+     },
+     "state": "on",
+     "attributes": {
+      "percentage": 100,
+      "preset_mode": null,
+      "active_time": null,
+      "display_status": "on",
+      "child_lock": true,
+      "mode": "manual"
+     }
+    },
+    {
+     "domain": "sensor",
+     "unique_id": "fake-cid-filter-life",
+     "registration": {
+      "name": "Filter lifetime",
+      "unit_of_measurement": "%",
+      "state_class": "measurement",
+      "entity_category": "diagnostic"
+     },
+     "state": "80",
+     "attributes": {}
+    },
+    {
+     "domain": "sensor",
+     "unique_id": "fake-cid-air-quality",
+     "registration": {
+      "name": "Air quality"
+     },
+     "state": "excellent",
+     "attributes": {}
+    },
+    {
+     "domain": "sensor",
+     "unique_id": "fake-cid-pm25",
+     "registration": {
+      "name": "PM2.5",
+      "device_class": "pm25",
+      "unit_of_measurement": "μg/m³",
+      "state_class": "measurement"
+     },
+     "state": "3",
+     "attributes": {}
+    },
+    {
+     "domain": "switch",
+     "unique_id": "fake-cid-display",
+     "registration": {
+      "name": "Display"
+     },
+     "state": "on",
+     "attributes": {}
+    },
+    {
+     "domain": "switch",
+     "unique_id": "fake-cid-child_lock",
+     "registration": {
+      "name": "Child lock"
+     },
+     "state": "on",
+     "attributes": {}
+    }
+   ]
+  },
+  "auto": {
+   "reply": {
+    "enabled": true,
+    "filter_life": 80,
+    "mode": "auto",
+    "level": 2,
+    "air_quality": 4,
+    "air_quality_value": 3,
+    "display": true,
+    "child_lock": false,
+    "configuration": {
+     "display": true,
+     "display_forever": true,
+     "auto_preference": {
+      "type": "default",
+      "room_size": 0
+     }
+    },
+    "extension": {
+     "schedule_count": 0,
+     "timer_remain": 0
+    },
+    "device_error_code": 0
+   },
+   "device": {
+    "cid": "fake-cid",
+    "sub_device_no": null,
+    "device_name": "Bedroom purifier",
+    "device_type": "LAP-C601S-WEU",
+    "current_firm_version": null,
+    "modes": [
+     "sleep",
+     "manual",
+     "auto"
+    ],
+    "fan_levels": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "state": {
+     "connection_status": "online",
+     "device_status": "on",
+     "mode": "auto",
+     "fan_level": 2,
+     "filter_life": 80,
+     "air_quality_string": "poor",
+     "pm1": null,
+     "pm10": null,
+     "pm25": 3,
+     "display_status": "on",
+     "display_set_status": "on",
+     "child_lock": false,
+     "nightlight_status": null,
+     "active_time": null
+    }
+   },
+   "entities": [
+    {
+     "domain": "fan",
+     "unique_id": "fake-cid",
+     "registration": {
+      "supported_features": 57,
+      "speed_count": 4,
+      "preset_modes": [
+       "auto",
+       "sleep"
+      ]
+     },
+     "state": "on",
+     "attributes": {
+      "percentage": null,
+      "preset_mode": "auto",
+      "active_time": null,
+      "display_status": "on",
+      "child_lock": false,
+      "mode": "auto"
+     }
+    },
+    {
+     "domain": "sensor",
+     "unique_id": "fake-cid-filter-life",
+     "registration": {
+      "name": "Filter lifetime",
+      "unit_of_measurement": "%",
+      "state_class": "measurement",
+      "entity_category": "diagnostic"
+     },
+     "state": "80",
+     "attributes": {}
+    },
+    {
+     "domain": "sensor",
+     "unique_id": "fake-cid-air-quality",
+     "registration": {
+      "name": "Air quality"
+     },
+     "state": "poor",
+     "attributes": {}
+    },
+    {
+     "domain": "sensor",
+     "unique_id": "fake-cid-pm25",
+     "registration": {
+      "name": "PM2.5",
+      "device_class": "pm25",
+      "unit_of_measurement": "μg/m³",
+      "state_class": "measurement"
+     },
+     "state": "3",
+     "attributes": {}
+    },
+    {
+     "domain": "switch",
+     "unique_id": "fake-cid-display",
+     "registration": {
+      "name": "Display"
+     },
+     "state": "on",
+     "attributes": {}
+    },
+    {
+     "domain": "switch",
+     "unique_id": "fake-cid-child_lock",
+     "registration": {
+      "name": "Child lock"
+     },
+     "state": "off",
+     "attributes": {}
+    }
+   ]
+  },
+  "sleep": {
+   "reply": {
+    "enabled": true,
+    "filter_life": 80,
+    "mode": "sleep",
+    "level": 1,
+    "air_quality": 1,
+    "air_quality_value": 3,
+    "display": false,
+    "child_lock": false,
+    "configuration": {
+     "display": true,
+     "display_forever": true,
+     "auto_preference": {
+      "type": "default",
+      "room_size": 0
+     }
+    },
+    "extension": {
+     "schedule_count": 0,
+     "timer_remain": 0
+    },
+    "device_error_code": 0
+   },
+   "device": {
+    "cid": "fake-cid",
+    "sub_device_no": null,
+    "device_name": "Bedroom purifier",
+    "device_type": "LAP-C601S-WEU",
+    "current_firm_version": null,
+    "modes": [
+     "sleep",
+     "manual",
+     "auto"
+    ],
+    "fan_levels": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "state": {
+     "connection_status": "online",
+     "device_status": "on",
+     "mode": "sleep",
+     "fan_level": 1,
+     "filter_life": 80,
+     "air_quality_string": "excellent",
+     "pm1": null,
+     "pm10": null,
+     "pm25": 3,
+     "display_status": "off",
+     "display_set_status": "on",
+     "child_lock": false,
+     "nightlight_status": null,
+     "active_time": null
+    }
+   },
+   "entities": [
+    {
+     "domain": "fan",
+     "unique_id": "fake-cid",
+     "registration": {
+      "supported_features": 57,
+      "speed_count": 4,
+      "preset_modes": [
+       "auto",
+       "sleep"
+      ]
+     },
+     "state": "on",
+     "attributes": {
+      "percentage": null,
+      "preset_mode": "sleep",
+      "active_time": null,
+      "display_status": "off",
+      "child_lock": false,
+      "mode": "sleep"
+     }
+    },
+    {
+     "domain": "sensor",
+     "unique_id": "fake-cid-filter-life",
+     "registration": {
+      "name": "Filter lifetime",
+      "unit_of_measurement": "%",
+      "state_class": "measurement",
+      "entity_category": "diagnostic"
+     },
+     "state": "80",
+     "attributes": {}
+    },
+    {
+     "domain": "sensor",
+     "unique_id": "fake-cid-air-quality",
+     "registration": {
+      "name": "Air quality"
+     },
+     "state": "excellent",
+     "attributes": {}
+    },
+    {
+     "domain": "sensor",
+     "unique_id": "fake-cid-pm25",
+     "registration": {
+      "name": "PM2.5",
+      "device_class": "pm25",
+      "unit_of_measurement": "μg/m³",
+      "state_class": "measurement"
+     },
+     "state": "3",
+     "attributes": {}
+    },
+    {
+     "domain": "switch",
+     "unique_id": "fake-cid-display",
+     "registration": {
+      "name": "Display"
+     },
+     "state": "on",
+     "attributes": {}
+    },
+    {
+     "domain": "switch",
+     "unique_id": "fake-cid-child_lock",
+     "registration": {
+      "name": "Child lock"
+     },
+     "state": "off",
+     "attributes": {}
+    }
+   ]
+  },
+  "off": {
+   "reply": {
+    "enabled": false,
+    "filter_life": 0,
+    "mode": "manual",
+    "level": 0,
+    "air_quality": 1,
+    "air_quality_value": 3,
+    "display": true,
+    "child_lock": false,
+    "configuration": {
+     "display": true,
+     "display_forever": true,
+     "auto_preference": {
+      "type": "default",
+      "room_size": 0
+     }
+    },
+    "extension": {
+     "schedule_count": 0,
+     "timer_remain": 0
+    },
+    "device_error_code": 0
+   },
+   "device": {
+    "cid": "fake-cid",
+    "sub_device_no": null,
+    "device_name": "Bedroom purifier",
+    "device_type": "LAP-C601S-WEU",
+    "current_firm_version": null,
+    "modes": [
+     "sleep",
+     "manual",
+     "auto"
+    ],
+    "fan_levels": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "state": {
+     "connection_status": "online",
+     "device_status": "off",
+     "mode": "manual",
+     "fan_level": 0,
+     "filter_life": 0,
+     "air_quality_string": "excellent",
+     "pm1": null,
+     "pm10": null,
+     "pm25": 3,
+     "display_status": "on",
+     "display_set_status": "on",
+     "child_lock": false,
+     "nightlight_status": null,
+     "active_time": null
+    }
+   },
+   "entities": [
+    {
+     "domain": "fan",
+     "unique_id": "fake-cid",
+     "registration": {
+      "supported_features": 57,
+      "speed_count": 4,
+      "preset_modes": [
+       "auto",
+       "sleep"
+      ]
+     },
+     "state": "off",
+     "attributes": {
+      "percentage": 0,
+      "preset_mode": null,
+      "active_time": null,
+      "display_status": "on",
+      "child_lock": false,
+      "mode": "manual"
+     }
+    },
+    {
+     "domain": "sensor",
+     "unique_id": "fake-cid-filter-life",
+     "registration": {
+      "name": "Filter lifetime",
+      "unit_of_measurement": "%",
+      "state_class": "measurement",
+      "entity_category": "diagnostic"
+     },
+     "state": "0",
+     "attributes": {}
+    },
+    {
+     "domain": "sensor",
+     "unique_id": "fake-cid-air-quality",
+     "registration": {
+      "name": "Air quality"
+     },
+     "state": "excellent",
+     "attributes": {}
+    },
+    {
+     "domain": "sensor",
+     "unique_id": "fake-cid-pm25",
+     "registration": {
+      "name": "PM2.5",
+      "device_class": "pm25",
+      "unit_of_measurement": "μg/m³",
+      "state_class": "measurement"
+     },
+     "state": "3",
+     "attributes": {}
+    },
+    {
+     "domain": "switch",
+     "unique_id": "fake-cid-display",
+     "registration": {
+      "name": "Display"
+     },
+     "state": "on",
+     "attributes": {}
+    },
+    {
+     "domain": "switch",
+     "unique_id": "fake-cid-child_lock",
+     "registration": {
+      "name": "Child lock"
+     },
+     "state": "off",
+     "attributes": {}
+    }
+   ]
+  },
+  "offline": {
+   "reply": null,
+   "device": {
+    "cid": "fake-cid",
+    "sub_device_no": null,
+    "device_name": "Bedroom purifier",
+    "device_type": "LAP-C601S-WEU",
+    "current_firm_version": null,
+    "modes": [
+     "sleep",
+     "manual",
+     "auto"
+    ],
+    "fan_levels": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "state": {
+     "connection_status": "offline",
+     "device_status": "on",
+     "mode": "unknown",
+     "fan_level": null,
+     "filter_life": null,
+     "air_quality_string": null,
+     "pm1": null,
+     "pm10": null,
+     "pm25": null,
+     "display_status": null,
+     "display_set_status": null,
+     "child_lock": null,
+     "nightlight_status": null,
+     "active_time": null
+    }
+   },
+   "entities": [
+    {
+     "domain": "fan",
+     "unique_id": "fake-cid",
+     "registration": {
+      "supported_features": 57,
+      "speed_count": 4,
+      "preset_modes": [
+       "auto",
+       "sleep"
+      ]
+     },
+     "state": "unavailable",
+     "attributes": {}
+    }
+   ]
+  },
+  "night_light": {
+   "reply": {
+    "enabled": true,
+    "filter_life": 80,
+    "mode": "manual",
+    "level": 1,
+    "display": true,
+    "child_lock": false,
+    "configuration": {
+     "display": true,
+     "display_forever": true,
+     "auto_preference": {
+      "type": "default",
+      "room_size": 0
+     }
+    },
+    "extension": {
+     "schedule_count": 0,
+     "timer_remain": 0
+    },
+    "device_error_code": 0,
+    "night_light": "dim"
+   },
+   "device": {
+    "cid": "fake-cid",
+    "sub_device_no": null,
+    "device_name": "Bedroom purifier",
+    "device_type": "Core200S",
+    "current_firm_version": null,
+    "modes": [
+     "sleep",
+     "manual"
+    ],
+    "fan_levels": [
+     1,
+     2,
+     3
+    ],
+    "state": {
+     "connection_status": "online",
+     "device_status": "on",
+     "mode": "manual",
+     "fan_level": 1,
+     "filter_life": 80,
+     "air_quality_string": null,
+     "pm1": null,
+     "pm10": null,
+     "pm25": null,
+     "display_status": "on",
+     "display_set_status": "on",
+     "child_lock": false,
+     "nightlight_status": null,
+     "active_time": null
+    }
+   },
+   "entities": [
+    {
+     "domain": "fan",
+     "unique_id": "fake-cid",
+     "registration": {
+      "supported_features": 57,
+      "speed_count": 3,
+      "preset_modes": [
+       "sleep"
+      ]
+     },
+     "state": "on",
+     "attributes": {
+      "percentage": 33,
+      "preset_mode": null,
+      "active_time": null,
+      "display_status": "on",
+      "child_lock": false,
+      "mode": "manual"
+     }
+    },
+    {
+     "domain": "sensor",
+     "unique_id": "fake-cid-filter-life",
+     "registration": {
+      "name": "Filter lifetime",
+      "unit_of_measurement": "%",
+      "state_class": "measurement",
+      "entity_category": "diagnostic"
+     },
+     "state": "80",
+     "attributes": {}
+    },
+    {
+     "domain": "switch",
+     "unique_id": "fake-cid-display",
+     "registration": {
+      "name": "Display"
+     },
+     "state": "on",
+     "attributes": {}
+    },
+    {
+     "domain": "switch",
+     "unique_id": "fake-cid-child_lock",
+     "registration": {
+      "name": "Child lock"
+     },
+     "state": "off",
+     "attributes": {}
+    }
+   ]
+  },
+  "particles": {
+   "reply": {
+    "fanRotateAngle": 45,
+    "filterOpenState": 0,
+    "powerSwitch": 1,
+    "filterLifePercent": 80,
+    "workMode": "turbo",
+    "manualSpeedLevel": 2,
+    "fanSpeedLevel": 3,
+    "AQLevel": 2,
+    "AQPercent": 75,
+    "PM25": 3,
+    "PM1": 10,
+    "PM10": 5,
+    "screenState": 1,
+    "childLockSwitch": 1,
+    "screenSwitch": 1,
+    "lightDetectionSwitch": 0,
+    "environmentLightState": 1,
+    "autoPreference": {
+     "autoPreferenceType": "default",
+     "roomSize": 0
+    },
+    "routine": {
+     "routineType": "normal",
+     "runSeconds": 0
+    },
+    "scheduleCount": 0,
+    "timerRemain": 0,
+    "efficientModeTimeRemain": 0,
+    "ecoModeRunTime": 0,
+    "errorCode": 0
+   },
+   "device": {
+    "cid": "fake-cid",
+    "sub_device_no": null,
+    "device_name": "Bedroom purifier",
+    "device_type": "LAP-EL551S-WUS",
+    "current_firm_version": null,
+    "modes": [
+     "sleep",
+     "manual",
+     "auto",
+     "turbo"
+    ],
+    "fan_levels": [
+     1,
+     2,
+     3
+    ],
+    "state": {
+     "connection_status": "online",
+     "device_status": "on",
+     "mode": "turbo",
+     "fan_level": 3,
+     "filter_life": 80,
+     "air_quality_string": "good",
+     "pm1": 10,
+     "pm10": 5,
+     "pm25": 3,
+     "display_status": "on",
+     "display_set_status": "on",
+     "child_lock": true,
+     "nightlight_status": null,
+     "active_time": null
+    }
+   },
+   "entities": [
+    {
+     "domain": "fan",
+     "unique_id": "fake-cid",
+     "registration": {
+      "supported_features": 57,
+      "speed_count": 3,
+      "preset_modes": [
+       "auto",
+       "sleep",
+       "turbo"
+      ]
+     },
+     "state": "on",
+     "attributes": {
+      "percentage": null,
+      "preset_mode": "turbo",
+      "active_time": null,
+      "display_status": "on",
+      "child_lock": true,
+      "mode": "turbo"
+     }
+    },
+    {
+     "domain": "sensor",
+     "unique_id": "fake-cid-filter-life",
+     "registration": {
+      "name": "Filter lifetime",
+      "unit_of_measurement": "%",
+      "state_class": "measurement",
+      "entity_category": "diagnostic"
+     },
+     "state": "80",
+     "attributes": {}
+    },
+    {
+     "domain": "sensor",
+     "unique_id": "fake-cid-air-quality",
+     "registration": {
+      "name": "Air quality"
+     },
+     "state": "good",
+     "attributes": {}
+    },
+    {
+     "domain": "sensor",
+     "unique_id": "fake-cid-pm1",
+     "registration": {
+      "name": "PM1",
+      "device_class": "pm1",
+      "unit_of_measurement": "μg/m³",
+      "state_class": "measurement"
+     },
+     "state": "10",
+     "attributes": {}
+    },
+    {
+     "domain": "sensor",
+     "unique_id": "fake-cid-pm10",
+     "registration": {
+      "name": "PM10",
+      "device_class": "pm10",
+      "unit_of_measurement": "μg/m³",
+      "state_class": "measurement"
+     },
+     "state": "5",
+     "attributes": {}
+    },
+    {
+     "domain": "sensor",
+     "unique_id": "fake-cid-pm25",
+     "registration": {
+      "name": "PM2.5",
+      "device_class": "pm25",
+      "unit_of_measurement": "μg/m³",
+      "state_class": "measurement"
+     },
+     "state": "3",
+     "attributes": {}
+    },
+    {
+     "domain": "switch",
+     "unique_id": "fake-cid-display",
+     "registration": {
+      "name": "Display"
+     },
+     "state": "on",
+     "attributes": {}
+    },
+    {
+     "domain": "switch",
+     "unique_id": "fake-cid-child_lock",
+     "registration": {
+      "name": "Child lock"
+     },
+     "state": "on",
+     "attributes": {}
+    }
+   ]
+  }
+ },
+ "commands": [
+  {
+   "case": "manual",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "turn_on",
+   "data": {},
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "turn_on"
+    ]
+   ],
+   "requests": [
+    [
+     "setSwitch",
+     {
+      "enabled": true,
+      "id": 0
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {
+    "percentage": 25,
+    "preset_mode": null,
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "manual"
+   }
+  },
+  {
+   "case": "manual",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "turn_on",
+   "data": {
+    "percentage": 50
+   },
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "set_fan_speed",
+     2
+    ]
+   ],
+   "requests": [
+    [
+     "setLevel",
+     {
+      "id": 0,
+      "level": 2,
+      "type": "wind"
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {
+    "percentage": 50,
+    "preset_mode": null,
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "manual"
+   }
+  },
+  {
+   "case": "manual",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "turn_on",
+   "data": {
+    "preset_mode": "auto"
+   },
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "set_auto_mode"
+    ]
+   ],
+   "requests": [
+    [
+     "setPurifierMode",
+     {
+      "mode": "auto"
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {
+    "percentage": null,
+    "preset_mode": "auto",
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "auto"
+   }
+  },
+  {
+   "case": "manual",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "turn_off",
+   "data": {},
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "turn_off"
+    ]
+   ],
+   "requests": [
+    [
+     "setSwitch",
+     {
+      "enabled": false,
+      "id": 0
+     }
+    ]
+   ],
+   "state": "off",
+   "attributes": {
+    "percentage": 25,
+    "preset_mode": null,
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "manual"
+   }
+  },
+  {
+   "case": "manual",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "set_percentage",
+   "data": {
+    "percentage": 0
+   },
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "turn_off"
+    ]
+   ],
+   "requests": [
+    [
+     "setSwitch",
+     {
+      "enabled": false,
+      "id": 0
+     }
+    ]
+   ],
+   "state": "off",
+   "attributes": {
+    "percentage": 25,
+    "preset_mode": null,
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "manual"
+   }
+  },
+  {
+   "case": "manual",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "set_percentage",
+   "data": {
+    "percentage": 1
+   },
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "set_fan_speed",
+     1
+    ]
+   ],
+   "requests": [
+    [
+     "setLevel",
+     {
+      "id": 0,
+      "level": 1,
+      "type": "wind"
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {
+    "percentage": 25,
+    "preset_mode": null,
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "manual"
+   }
+  },
+  {
+   "case": "manual",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "set_percentage",
+   "data": {
+    "percentage": 25
+   },
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "set_fan_speed",
+     1
+    ]
+   ],
+   "requests": [
+    [
+     "setLevel",
+     {
+      "id": 0,
+      "level": 1,
+      "type": "wind"
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {
+    "percentage": 25,
+    "preset_mode": null,
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "manual"
+   }
+  },
+  {
+   "case": "manual",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "set_percentage",
+   "data": {
+    "percentage": 26
+   },
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "set_fan_speed",
+     2
+    ]
+   ],
+   "requests": [
+    [
+     "setLevel",
+     {
+      "id": 0,
+      "level": 2,
+      "type": "wind"
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {
+    "percentage": 50,
+    "preset_mode": null,
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "manual"
+   }
+  },
+  {
+   "case": "manual",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "set_percentage",
+   "data": {
+    "percentage": 75
+   },
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "set_fan_speed",
+     3
+    ]
+   ],
+   "requests": [
+    [
+     "setLevel",
+     {
+      "id": 0,
+      "level": 3,
+      "type": "wind"
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {
+    "percentage": 75,
+    "preset_mode": null,
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "manual"
+   }
+  },
+  {
+   "case": "manual",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "set_percentage",
+   "data": {
+    "percentage": 100
+   },
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "set_fan_speed",
+     4
+    ]
+   ],
+   "requests": [
+    [
+     "setLevel",
+     {
+      "id": 0,
+      "level": 4,
+      "type": "wind"
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {
+    "percentage": 100,
+    "preset_mode": null,
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "manual"
+   }
+  },
+  {
+   "case": "manual",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "set_preset_mode",
+   "data": {
+    "preset_mode": "auto"
+   },
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "set_auto_mode"
+    ]
+   ],
+   "requests": [
+    [
+     "setPurifierMode",
+     {
+      "mode": "auto"
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {
+    "percentage": null,
+    "preset_mode": "auto",
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "auto"
+   }
+  },
+  {
+   "case": "manual",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "set_preset_mode",
+   "data": {
+    "preset_mode": "sleep"
+   },
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "set_sleep_mode"
+    ]
+   ],
+   "requests": [
+    [
+     "setPurifierMode",
+     {
+      "mode": "sleep"
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {
+    "percentage": null,
+    "preset_mode": "sleep",
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "sleep"
+   }
+  },
+  {
+   "case": "manual",
+   "unique_id": "fake-cid-display",
+   "domain": "switch",
+   "service": "turn_on",
+   "data": {},
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "toggle_display",
+     true
+    ]
+   ],
+   "requests": [
+    [
+     "setDisplay",
+     {
+      "state": true
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {}
+  },
+  {
+   "case": "manual",
+   "unique_id": "fake-cid-display",
+   "domain": "switch",
+   "service": "turn_off",
+   "data": {},
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "toggle_display",
+     false
+    ]
+   ],
+   "requests": [
+    [
+     "setDisplay",
+     {
+      "state": false
+     }
+    ]
+   ],
+   "state": "off",
+   "attributes": {}
+  },
+  {
+   "case": "manual",
+   "unique_id": "fake-cid-child_lock",
+   "domain": "switch",
+   "service": "turn_on",
+   "data": {},
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "toggle_child_lock",
+     true
+    ]
+   ],
+   "requests": [
+    [
+     "setChildLock",
+     {
+      "child_lock": true
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {}
+  },
+  {
+   "case": "manual",
+   "unique_id": "fake-cid-child_lock",
+   "domain": "switch",
+   "service": "turn_off",
+   "data": {},
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "toggle_child_lock",
+     false
+    ]
+   ],
+   "requests": [
+    [
+     "setChildLock",
+     {
+      "child_lock": false
+     }
+    ]
+   ],
+   "state": "off",
+   "attributes": {}
+  },
+  {
+   "case": "auto",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "turn_on",
+   "data": {},
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "turn_on"
+    ]
+   ],
+   "requests": [
+    [
+     "setSwitch",
+     {
+      "enabled": true,
+      "id": 0
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {
+    "percentage": null,
+    "preset_mode": "auto",
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "auto"
+   }
+  },
+  {
+   "case": "auto",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "turn_on",
+   "data": {
+    "percentage": 50
+   },
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "set_manual_mode"
+    ],
+    [
+     "set_fan_speed",
+     2
+    ]
+   ],
+   "requests": [
+    [
+     "setLevel",
+     {
+      "id": 0,
+      "level": 2,
+      "type": "wind"
+     }
+    ],
+    [
+     "setLevel",
+     {
+      "id": 0,
+      "level": 2,
+      "type": "wind"
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {
+    "percentage": 50,
+    "preset_mode": null,
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "manual"
+   }
+  },
+  {
+   "case": "auto",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "turn_on",
+   "data": {
+    "preset_mode": "auto"
+   },
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "set_auto_mode"
+    ]
+   ],
+   "requests": [
+    [
+     "setPurifierMode",
+     {
+      "mode": "auto"
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {
+    "percentage": null,
+    "preset_mode": "auto",
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "auto"
+   }
+  },
+  {
+   "case": "auto",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "turn_off",
+   "data": {},
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "turn_off"
+    ]
+   ],
+   "requests": [
+    [
+     "setSwitch",
+     {
+      "enabled": false,
+      "id": 0
+     }
+    ]
+   ],
+   "state": "off",
+   "attributes": {
+    "percentage": null,
+    "preset_mode": "auto",
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "auto"
+   }
+  },
+  {
+   "case": "auto",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "set_percentage",
+   "data": {
+    "percentage": 0
+   },
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "turn_off"
+    ]
+   ],
+   "requests": [
+    [
+     "setSwitch",
+     {
+      "enabled": false,
+      "id": 0
+     }
+    ]
+   ],
+   "state": "off",
+   "attributes": {
+    "percentage": null,
+    "preset_mode": "auto",
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "auto"
+   }
+  },
+  {
+   "case": "auto",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "set_percentage",
+   "data": {
+    "percentage": 1
+   },
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "set_manual_mode"
+    ],
+    [
+     "set_fan_speed",
+     1
+    ]
+   ],
+   "requests": [
+    [
+     "setLevel",
+     {
+      "id": 0,
+      "level": 2,
+      "type": "wind"
+     }
+    ],
+    [
+     "setLevel",
+     {
+      "id": 0,
+      "level": 1,
+      "type": "wind"
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {
+    "percentage": 25,
+    "preset_mode": null,
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "manual"
+   }
+  },
+  {
+   "case": "auto",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "set_percentage",
+   "data": {
+    "percentage": 25
+   },
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "set_manual_mode"
+    ],
+    [
+     "set_fan_speed",
+     1
+    ]
+   ],
+   "requests": [
+    [
+     "setLevel",
+     {
+      "id": 0,
+      "level": 2,
+      "type": "wind"
+     }
+    ],
+    [
+     "setLevel",
+     {
+      "id": 0,
+      "level": 1,
+      "type": "wind"
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {
+    "percentage": 25,
+    "preset_mode": null,
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "manual"
+   }
+  },
+  {
+   "case": "auto",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "set_percentage",
+   "data": {
+    "percentage": 26
+   },
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "set_manual_mode"
+    ],
+    [
+     "set_fan_speed",
+     2
+    ]
+   ],
+   "requests": [
+    [
+     "setLevel",
+     {
+      "id": 0,
+      "level": 2,
+      "type": "wind"
+     }
+    ],
+    [
+     "setLevel",
+     {
+      "id": 0,
+      "level": 2,
+      "type": "wind"
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {
+    "percentage": 50,
+    "preset_mode": null,
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "manual"
+   }
+  },
+  {
+   "case": "auto",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "set_percentage",
+   "data": {
+    "percentage": 75
+   },
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "set_manual_mode"
+    ],
+    [
+     "set_fan_speed",
+     3
+    ]
+   ],
+   "requests": [
+    [
+     "setLevel",
+     {
+      "id": 0,
+      "level": 2,
+      "type": "wind"
+     }
+    ],
+    [
+     "setLevel",
+     {
+      "id": 0,
+      "level": 3,
+      "type": "wind"
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {
+    "percentage": 75,
+    "preset_mode": null,
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "manual"
+   }
+  },
+  {
+   "case": "auto",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "set_percentage",
+   "data": {
+    "percentage": 100
+   },
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "set_manual_mode"
+    ],
+    [
+     "set_fan_speed",
+     4
+    ]
+   ],
+   "requests": [
+    [
+     "setLevel",
+     {
+      "id": 0,
+      "level": 2,
+      "type": "wind"
+     }
+    ],
+    [
+     "setLevel",
+     {
+      "id": 0,
+      "level": 4,
+      "type": "wind"
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {
+    "percentage": 100,
+    "preset_mode": null,
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "manual"
+   }
+  },
+  {
+   "case": "auto",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "set_preset_mode",
+   "data": {
+    "preset_mode": "auto"
+   },
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "set_auto_mode"
+    ]
+   ],
+   "requests": [
+    [
+     "setPurifierMode",
+     {
+      "mode": "auto"
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {
+    "percentage": null,
+    "preset_mode": "auto",
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "auto"
+   }
+  },
+  {
+   "case": "auto",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "set_preset_mode",
+   "data": {
+    "preset_mode": "sleep"
+   },
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "set_sleep_mode"
+    ]
+   ],
+   "requests": [
+    [
+     "setPurifierMode",
+     {
+      "mode": "sleep"
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {
+    "percentage": null,
+    "preset_mode": "sleep",
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "sleep"
+   }
+  },
+  {
+   "case": "auto",
+   "unique_id": "fake-cid-display",
+   "domain": "switch",
+   "service": "turn_on",
+   "data": {},
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "toggle_display",
+     true
+    ]
+   ],
+   "requests": [
+    [
+     "setDisplay",
+     {
+      "state": true
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {}
+  },
+  {
+   "case": "auto",
+   "unique_id": "fake-cid-display",
+   "domain": "switch",
+   "service": "turn_off",
+   "data": {},
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "toggle_display",
+     false
+    ]
+   ],
+   "requests": [
+    [
+     "setDisplay",
+     {
+      "state": false
+     }
+    ]
+   ],
+   "state": "off",
+   "attributes": {}
+  },
+  {
+   "case": "auto",
+   "unique_id": "fake-cid-child_lock",
+   "domain": "switch",
+   "service": "turn_on",
+   "data": {},
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "toggle_child_lock",
+     true
+    ]
+   ],
+   "requests": [
+    [
+     "setChildLock",
+     {
+      "child_lock": true
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {}
+  },
+  {
+   "case": "auto",
+   "unique_id": "fake-cid-child_lock",
+   "domain": "switch",
+   "service": "turn_off",
+   "data": {},
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "toggle_child_lock",
+     false
+    ]
+   ],
+   "requests": [
+    [
+     "setChildLock",
+     {
+      "child_lock": false
+     }
+    ]
+   ],
+   "state": "off",
+   "attributes": {}
+  },
+  {
+   "case": "off",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "turn_on",
+   "data": {},
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "turn_on"
+    ]
+   ],
+   "requests": [
+    [
+     "setSwitch",
+     {
+      "enabled": true,
+      "id": 0
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {
+    "percentage": 0,
+    "preset_mode": null,
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "manual"
+   }
+  },
+  {
+   "case": "off",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "turn_on",
+   "data": {
+    "percentage": 50
+   },
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "turn_on"
+    ],
+    [
+     "set_fan_speed",
+     2
+    ]
+   ],
+   "requests": [
+    [
+     "setSwitch",
+     {
+      "enabled": true,
+      "id": 0
+     }
+    ],
+    [
+     "setLevel",
+     {
+      "id": 0,
+      "level": 2,
+      "type": "wind"
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {
+    "percentage": 50,
+    "preset_mode": null,
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "manual"
+   }
+  },
+  {
+   "case": "off",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "turn_on",
+   "data": {
+    "preset_mode": "auto"
+   },
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "turn_on"
+    ],
+    [
+     "set_auto_mode"
+    ]
+   ],
+   "requests": [
+    [
+     "setSwitch",
+     {
+      "enabled": true,
+      "id": 0
+     }
+    ],
+    [
+     "setPurifierMode",
+     {
+      "mode": "auto"
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {
+    "percentage": null,
+    "preset_mode": "auto",
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "auto"
+   }
+  },
+  {
+   "case": "off",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "turn_off",
+   "data": {},
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "turn_off"
+    ]
+   ],
+   "requests": [
+    [
+     "setSwitch",
+     {
+      "enabled": false,
+      "id": 0
+     }
+    ]
+   ],
+   "state": "off",
+   "attributes": {
+    "percentage": 0,
+    "preset_mode": null,
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "manual"
+   }
+  },
+  {
+   "case": "off",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "set_percentage",
+   "data": {
+    "percentage": 0
+   },
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "turn_off"
+    ]
+   ],
+   "requests": [
+    [
+     "setSwitch",
+     {
+      "enabled": false,
+      "id": 0
+     }
+    ]
+   ],
+   "state": "off",
+   "attributes": {
+    "percentage": 0,
+    "preset_mode": null,
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "manual"
+   }
+  },
+  {
+   "case": "off",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "set_percentage",
+   "data": {
+    "percentage": 1
+   },
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "turn_on"
+    ],
+    [
+     "set_fan_speed",
+     1
+    ]
+   ],
+   "requests": [
+    [
+     "setSwitch",
+     {
+      "enabled": true,
+      "id": 0
+     }
+    ],
+    [
+     "setLevel",
+     {
+      "id": 0,
+      "level": 1,
+      "type": "wind"
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {
+    "percentage": 25,
+    "preset_mode": null,
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "manual"
+   }
+  },
+  {
+   "case": "off",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "set_percentage",
+   "data": {
+    "percentage": 25
+   },
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "turn_on"
+    ],
+    [
+     "set_fan_speed",
+     1
+    ]
+   ],
+   "requests": [
+    [
+     "setSwitch",
+     {
+      "enabled": true,
+      "id": 0
+     }
+    ],
+    [
+     "setLevel",
+     {
+      "id": 0,
+      "level": 1,
+      "type": "wind"
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {
+    "percentage": 25,
+    "preset_mode": null,
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "manual"
+   }
+  },
+  {
+   "case": "off",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "set_percentage",
+   "data": {
+    "percentage": 26
+   },
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "turn_on"
+    ],
+    [
+     "set_fan_speed",
+     2
+    ]
+   ],
+   "requests": [
+    [
+     "setSwitch",
+     {
+      "enabled": true,
+      "id": 0
+     }
+    ],
+    [
+     "setLevel",
+     {
+      "id": 0,
+      "level": 2,
+      "type": "wind"
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {
+    "percentage": 50,
+    "preset_mode": null,
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "manual"
+   }
+  },
+  {
+   "case": "off",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "set_percentage",
+   "data": {
+    "percentage": 75
+   },
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "turn_on"
+    ],
+    [
+     "set_fan_speed",
+     3
+    ]
+   ],
+   "requests": [
+    [
+     "setSwitch",
+     {
+      "enabled": true,
+      "id": 0
+     }
+    ],
+    [
+     "setLevel",
+     {
+      "id": 0,
+      "level": 3,
+      "type": "wind"
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {
+    "percentage": 75,
+    "preset_mode": null,
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "manual"
+   }
+  },
+  {
+   "case": "off",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "set_percentage",
+   "data": {
+    "percentage": 100
+   },
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "turn_on"
+    ],
+    [
+     "set_fan_speed",
+     4
+    ]
+   ],
+   "requests": [
+    [
+     "setSwitch",
+     {
+      "enabled": true,
+      "id": 0
+     }
+    ],
+    [
+     "setLevel",
+     {
+      "id": 0,
+      "level": 4,
+      "type": "wind"
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {
+    "percentage": 100,
+    "preset_mode": null,
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "manual"
+   }
+  },
+  {
+   "case": "off",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "set_preset_mode",
+   "data": {
+    "preset_mode": "auto"
+   },
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "turn_on"
+    ],
+    [
+     "set_auto_mode"
+    ]
+   ],
+   "requests": [
+    [
+     "setSwitch",
+     {
+      "enabled": true,
+      "id": 0
+     }
+    ],
+    [
+     "setPurifierMode",
+     {
+      "mode": "auto"
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {
+    "percentage": null,
+    "preset_mode": "auto",
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "auto"
+   }
+  },
+  {
+   "case": "off",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "set_preset_mode",
+   "data": {
+    "preset_mode": "sleep"
+   },
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "turn_on"
+    ],
+    [
+     "set_sleep_mode"
+    ]
+   ],
+   "requests": [
+    [
+     "setSwitch",
+     {
+      "enabled": true,
+      "id": 0
+     }
+    ],
+    [
+     "setPurifierMode",
+     {
+      "mode": "sleep"
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {
+    "percentage": null,
+    "preset_mode": "sleep",
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "sleep"
+   }
+  },
+  {
+   "case": "off",
+   "unique_id": "fake-cid-display",
+   "domain": "switch",
+   "service": "turn_on",
+   "data": {},
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "toggle_display",
+     true
+    ]
+   ],
+   "requests": [
+    [
+     "setDisplay",
+     {
+      "state": true
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {}
+  },
+  {
+   "case": "off",
+   "unique_id": "fake-cid-display",
+   "domain": "switch",
+   "service": "turn_off",
+   "data": {},
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "toggle_display",
+     false
+    ]
+   ],
+   "requests": [
+    [
+     "setDisplay",
+     {
+      "state": false
+     }
+    ]
+   ],
+   "state": "off",
+   "attributes": {}
+  },
+  {
+   "case": "off",
+   "unique_id": "fake-cid-child_lock",
+   "domain": "switch",
+   "service": "turn_on",
+   "data": {},
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "toggle_child_lock",
+     true
+    ]
+   ],
+   "requests": [
+    [
+     "setChildLock",
+     {
+      "child_lock": true
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {}
+  },
+  {
+   "case": "off",
+   "unique_id": "fake-cid-child_lock",
+   "domain": "switch",
+   "service": "turn_off",
+   "data": {},
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "toggle_child_lock",
+     false
+    ]
+   ],
+   "requests": [
+    [
+     "setChildLock",
+     {
+      "child_lock": false
+     }
+    ]
+   ],
+   "state": "off",
+   "attributes": {}
+  },
+  {
+   "case": "manual",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "turn_on",
+   "data": {},
+   "refused": true,
+   "failed": true,
+   "calls": [
+    [
+     "turn_on"
+    ]
+   ],
+   "requests": [
+    [
+     "setSwitch",
+     {
+      "enabled": true,
+      "id": 0
+     }
+    ]
+   ],
+   "state": "unavailable",
+   "attributes": {}
+  },
+  {
+   "case": "manual",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "turn_off",
+   "data": {},
+   "refused": true,
+   "failed": true,
+   "calls": [
+    [
+     "turn_off"
+    ]
+   ],
+   "requests": [
+    [
+     "setSwitch",
+     {
+      "enabled": false,
+      "id": 0
+     }
+    ]
+   ],
+   "state": "unavailable",
+   "attributes": {}
+  },
+  {
+   "case": "manual",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "set_percentage",
+   "data": {
+    "percentage": 75
+   },
+   "refused": true,
+   "failed": true,
+   "calls": [
+    [
+     "set_fan_speed",
+     3
+    ]
+   ],
+   "requests": [
+    [
+     "setLevel",
+     {
+      "id": 0,
+      "level": 3,
+      "type": "wind"
+     }
+    ]
+   ],
+   "state": "unavailable",
+   "attributes": {}
+  },
+  {
+   "case": "manual",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "set_preset_mode",
+   "data": {
+    "preset_mode": "sleep"
+   },
+   "refused": true,
+   "failed": true,
+   "calls": [
+    [
+     "set_sleep_mode"
+    ]
+   ],
+   "requests": [
+    [
+     "setPurifierMode",
+     {
+      "mode": "sleep"
+     }
+    ]
+   ],
+   "state": "unavailable",
+   "attributes": {}
+  },
+  {
+   "case": "manual",
+   "unique_id": "fake-cid-display",
+   "domain": "switch",
+   "service": "turn_on",
+   "data": {},
+   "refused": true,
+   "failed": true,
+   "calls": [
+    [
+     "toggle_display",
+     true
+    ]
+   ],
+   "requests": [
+    [
+     "setDisplay",
+     {
+      "state": true
+     }
+    ]
+   ],
+   "state": "unavailable",
+   "attributes": {}
+  },
+  {
+   "case": "particles",
+   "unique_id": "fake-cid",
+   "domain": "fan",
+   "service": "set_preset_mode",
+   "data": {
+    "preset_mode": "turbo"
+   },
+   "refused": false,
+   "failed": false,
+   "calls": [
+    [
+     "set_turbo_mode"
+    ]
+   ],
+   "requests": [
+    [
+     "setPurifierMode",
+     {
+      "workMode": "turbo"
+     }
+    ]
+   ],
+   "state": "on",
+   "attributes": {
+    "percentage": null,
+    "preset_mode": "turbo",
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": true,
+    "mode": "turbo"
+   }
+  }
+ ]
+}

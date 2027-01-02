@@ -1076,6 +1076,9 @@ integration items below for users.
 - SmartThings ([#113](https://github.com/adamt94/hars/issues/113)) supports
   v3 imports, OAuth2 token rotation, SSE push (or PAT polling), appliances,
   hub devices and scenes via the [SmartThings plugin](../plugins/smartthings/README.md).
+- VeSync supports v1 imports, sign-in from Settings and air purifiers via the
+  [plugin](../plugins/vesync/README.md). Night lights, updates and the other
+  VeSync devices remain open.
 - [x] Google Cast [discovery retries, bounded commands and selective mDNS updates](https://github.com/adamt94/hars/issues/161).
 - Google Cast ([#97](https://github.com/adamt94/hars/issues/97)): a CastV2
   client over TLS, mDNS discovery and known hosts, speaker groups (static and

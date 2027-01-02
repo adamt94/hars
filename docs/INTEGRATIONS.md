@@ -31,6 +31,7 @@ using it.
 | [Sonos](#sonos) | `sonos` | Local UPnP events and SOAP | Install the plugin after import or before UI setup |
 | [Home Connect](#home-connect) | `home_connect` | Cloud SSE push | Install the plugin after importing an account |
 | [SmartThings](#smartthings) | `smartthings` | Cloud SSE push or PAT polling | Install the plugin after import or before token setup |
+| [VeSync](#vesync) | `vesync` | Cloud, polled every 60 s | Install the plugin after import or before UI setup |
 | [Google Cast](#google-cast) | `cast` | Local, found by mDNS, pushed over TLS | The UI, or import |
 | [Philips Hue](#philips-hue) | `hue` | Local, pushed by the bridge | The UI, or import |
 | [TP-Link Smart Home](#tp-link-smart-home) | `tplink` | Local, polled every 5 s | The UI, or import, with the `tplink` build feature |
@@ -805,6 +806,15 @@ unchanged updates. Supported devices cover Samsung air conditioners,
 thermostats, washers, dryers, dishwashers, refrigerators, ovens, hoods, Jet
 Bot vacuums and soundbars alongside SmartThings lights, switches, fans,
 covers, locks, button events, sensors and scenes.
+
+### VeSync
+
+Install the [VeSync plugin](../plugins/vesync/README.md) to control Levoit
+air purifiers with your VeSync account, or activate an imported one. It runs
+beside the Docker image as a sidecar container. Each purifier has a fan with
+its speeds and modes, and the filter life, air quality, PM, display and child
+lock entities that its model reports. Night lights, firmware updates and
+VeSync's other devices aren't supported yet.
 
 ### Google Cast
 

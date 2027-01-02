@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "domain": "vesync",
+  "name": "VeSync",
+  "version": "0.1.0",
+  "iot_class": "cloud_polling",
+  "config_flow": true,
+  "documentation": "https://www.home-assistant.io/integrations/vesync",
+  "description": "Control Levoit air purifiers through the VeSync cloud",
+  "transport": {
+    "type": "unix_socket"
+  },
+  "capabilities": {
+    "entity_domains": [
+      "fan",
+      "sensor",
+      "switch"
+    ],
+    "config_entry_version": 1
+  }
+}

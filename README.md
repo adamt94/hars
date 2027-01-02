@@ -40,6 +40,7 @@ to choose a message based on a sensor reading. Use `if`, `then` and optional
 - Control [Sonos speakers](plugins/sonos/README.md), groups, favorites and queues with the optional local Python plugin.
 - Monitor [Home Connect appliances](plugins/home_connect/README.md) after import. Pause, resume or stop programs and open supported doors.
 - Control [SmartThings appliances, hub devices and scenes](plugins/smartthings/README.md) with SSE push or Personal Access Tokens via the optional Python plugin.
+- Control [Levoit air purifiers](plugins/vesync/README.md) and read their air quality and filter life through VeSync with the optional Python plugin.
 - Show a message in the sidebar's notification panel from an automation.
 - Display still images from plugins on dashboards, including maps and snapshots.
 - Trigger automations from MQTT, ESPHome and plugin event entities, including repeated presses of the same button.
