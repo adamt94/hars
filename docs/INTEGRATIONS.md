@@ -774,7 +774,8 @@ remote share one connection. Power on requires a MAC address.
 Install the [LG webOS plugin](../plugins/webostv/README.md) and approve
 pairing on the TV or import a paired v1 entry. The media player controls
 apps, inputs, channels, playback and volume. Supply a MAC address during
-setup for Wake-on-LAN.
+setup for Wake-on-LAN. With Docker, the plugin runs beside hars as a sidecar
+container.
 
 ### Sonos
 

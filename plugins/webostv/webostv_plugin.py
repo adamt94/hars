@@ -1,12 +1,16 @@
 """LG webOS local push media player for hars."""
 
+import argparse
 import asyncio
 import json
+import os
 import re
 import sys
+from pathlib import Path
 
 LIVE = "com.webos.app.livetv"
 BASE = 23345  # HA SUPPORT_WEBOSTV
+MAX_FRAME = 256 * 1024
 KEYS = {
     "turn_off": "power_off",
     "volume_up": "volume_up",
@@ -17,8 +21,12 @@ KEYS = {
 }
 
 
+def encode(message):
+    return json.dumps({"jsonrpc": "2.0", **message}, separators=(",", ":"))
+
+
 def send(**message):
-    print(json.dumps({"jsonrpc": "2.0", **message}, separators=(",", ":")), flush=True)
+    print(encode(message), flush=True)
 
 
 def client_factory(lib):
@@ -377,15 +385,9 @@ class Plugin:
             await tv.close()
 
 
-async def main():
-    import aiowebostv
-    from wakeonlan import send_magic_packet
-
-    plugin = Plugin(aiowebostv, send_magic_packet)
-    reader = asyncio.StreamReader(limit=256 * 1024)
-    await asyncio.get_running_loop().connect_read_pipe(
-        lambda: asyncio.StreamReaderProtocol(reader), sys.stdin.buffer
-    )
+async def serve(lib, wake, reader, emit=send):
+    """Serve one connection from hars until it closes or asks for shutdown."""
+    plugin = Plugin(lib, wake, emit)
     tasks = set()
 
     async def respond(msg):
@@ -396,7 +398,7 @@ async def main():
         except Exception:  # noqa: BLE001 - never send device exceptions or PINs to the host
             reply = {"error": {"code": -32000, "message": "LG webOS TV request failed"}}
         if "id" in msg:
-            send(id=msg["id"], **reply)
+            emit(id=msg["id"], **reply)
 
     try:
         while line := await reader.readline():
@@ -416,5 +418,47 @@ async def main():
         await plugin.close()
 
 
+async def serve_stdio(lib, wake):
+    reader = asyncio.StreamReader(limit=MAX_FRAME)
+    await asyncio.get_running_loop().connect_read_pipe(
+        lambda: asyncio.StreamReaderProtocol(reader), sys.stdin.buffer
+    )
+    await serve(lib, wake, reader)
+
+
+async def serve_socket(lib, wake, path):
+    """Listen for hars from a sidecar container. hars reconnects after a restart."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.is_socket():
+        path.unlink()  # Left by a stopped container. Anything else fails to bind.
+
+    async def connected(reader, writer):
+        def emit(**message):
+            writer.write(encode(message).encode() + b"\n")
+
+        try:
+            await serve(lib, wake, reader, emit)
+        finally:
+            writer.close()
+
+    server = await asyncio.start_unix_server(connected, path=path, limit=MAX_FRAME)
+    os.chmod(path, 0o600)
+    async with server:
+        await server.serve_forever()
+
+
+def main():
+    import aiowebostv
+    from wakeonlan import send_magic_packet
+
+    parser = argparse.ArgumentParser(description="hars LG webOS TV plugin")
+    parser.add_argument("--socket", type=Path, help="listen here instead of on stdin")
+    path = parser.parse_args().socket
+    if path:
+        asyncio.run(serve_socket(aiowebostv, send_magic_packet, path))
+    else:
+        asyncio.run(serve_stdio(aiowebostv, send_magic_packet))
+
+
 if __name__ == "__main__":
-    asyncio.run(main())
+    main()

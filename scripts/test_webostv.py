@@ -3,6 +3,7 @@
 import asyncio
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -210,3 +211,68 @@ class TestWebOS(unittest.IsolatedAsyncioTestCase):
         self.params["unique_id"] = "other"
         await self.setup()
         self.assertEqual(self.out[-1]["params"]["state"], "setup_error")
+
+
+class TestSidecar(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        # Short: a Unix socket path is limited to about 100 bytes.
+        folder = tempfile.TemporaryDirectory(dir="/tmp")
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / "run/webostv.sock"
+        self.lib = NS(WebOsClient=Client, WebOsTvPairError=PermissionError)
+
+    async def listen(self):
+        server = asyncio.create_task(
+            plugin.serve_socket(self.lib, Mock(), self.path)
+        )
+        self.addAsyncCleanup(asyncio.gather, server, return_exceptions=True)
+        self.addCleanup(server.cancel)
+        async with asyncio.timeout(5):
+            while not self.path.is_socket():
+                await asyncio.sleep(0.01)
+
+    async def request(self, stream, number, method, **params):
+        reader, writer = stream
+        frame = {"jsonrpc": "2.0", "id": number, "method": method, "params": params}
+        writer.write(json.dumps(frame).encode() + b"\n")
+        notes = []
+        async with asyncio.timeout(5):
+            while True:
+                message = json.loads(await reader.readline())
+                if message.get("id") == number:
+                    return message, notes
+                notes.append(message)
+
+    async def test_socket_serves_hars_again_after_a_restart(self):
+        await self.listen()
+        self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)
+        entry = {"entry_id": "e", "unique_id": "stable", "title": "Den", "data": DATA}
+        for _ in range(2):
+            stream = await asyncio.open_unix_connection(self.path)
+            reply, _ = await self.request(stream, 1, "initialize")
+            self.assertEqual(reply["result"]["protocol_version"], 1)
+            reply, notes = await self.request(
+                stream, 2, "entry.setup", **entry, options={}
+            )
+            self.assertEqual(reply["result"], {})
+            states = [n for n in notes if n["method"] == "state.set"]
+            self.assertEqual(states[-1]["params"]["state"], "playing")
+            reply, _ = await self.request(stream, 3, "shutdown")
+            self.assertEqual(reply["result"], {})
+            self.assertEqual(await stream[0].read(), b"")
+            stream[1].close()
+
+    async def test_replaces_only_an_old_socket(self):
+        self.path.parent.mkdir()
+        self.path.write_text("keep")
+        with self.assertRaises(OSError):
+            await plugin.serve_socket(self.lib, Mock(), self.path)
+        self.assertEqual(self.path.read_text(), "keep")
+
+    def test_manifests_differ_only_in_transport(self):
+        folder = ROOT / "plugins/webostv"
+        local = json.loads((folder / "plugin.json").read_text())
+        sidecar = json.loads((folder / "plugin.sidecar.json").read_text())
+        self.assertEqual(local.pop("transport")["type"], "stdio")
+        self.assertEqual(sidecar.pop("transport"), {"type": "unix_socket"})
+        self.assertEqual(local, sidecar)
