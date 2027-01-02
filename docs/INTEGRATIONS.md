@@ -448,6 +448,15 @@ television, receiver and remote with activities becomes an entry of its own, to
 pair by itself, as in Home Assistant. **Configure** on the entry changes its
 mode and what it includes.
 
+**Upgrading a previous import.** Older builds could keep a bridge entry and
+skip its pairing keys. Before upgrading, back up the config and check
+`import-report.json` for a skipped `homekit.<entry_id>.state`. If that file
+is still missing, the bridge stays offline to preserve its identity. If the
+report itself is missing, hars cannot detect the skipped file and could start
+a new bridge. To keep the pairing, [import the original Home Assistant backup](IMPORT.md#importing-by-hand)
+into a fresh folder with the new build. Using `--force` on the current folder
+replaces hars data. Otherwise remove the old entry and pair a new bridge.
+
 **Before you move a bridge from Home Assistant, look at what it serves.** hars doesn't serve cameras or the
 buttons of devices (`devices` in the entry's options) yet, and leaves them out.
 Apple Home forgets an accessory that a bridge no longer has, with its room,

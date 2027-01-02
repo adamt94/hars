@@ -184,7 +184,7 @@ Both include a template light receiving raw power reports and a sensor
 with a nonmatching MQTT automation filter (`trigger_filter`). The broker
 uses its existing task to watch subscriptions. The watch channel is created
 only when a broker or trigger needs it. The default `mqtt` feature can be
-omitted with `cargo build --release --locked -p ha-server --no-default-features`.
+omitted with `cargo build --release --locked -p ha-server --no-default-features --features homekit`.
  Criterion also
 measures a light rendering power and brightness templates for each report.
 

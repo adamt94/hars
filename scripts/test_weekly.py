@@ -1,5 +1,6 @@
 """Release decisions with fake GitHub, Git and registry responses."""
 import json
+import subprocess
 import unittest
 from unittest.mock import patch
 
@@ -13,6 +14,7 @@ class WeeklyTests(unittest.TestCase):
         self.status = "success"
         self.arches = ["amd64", "arm64"]
         self.calls = []
+        self.existing = None
 
     def fake(self, *args):
         self.calls.append(" ".join(args))
@@ -25,6 +27,10 @@ class WeeklyTests(unittest.TestCase):
         if args[:2] == ("gh", "api"):
             return self.main
         if args[3:4] == ("inspect",):
+            if args[-1] == "{{.Manifest.Digest}}":
+                if self.existing is None:
+                    raise subprocess.CalledProcessError(1, args, stderr=f"ERROR: {args[4]}: not found")
+                return self.existing
             return json.dumps({"digest": "sha256:" + args[4].split(":")[1],
                                "manifests": [{"platform": {"os": "linux", "architecture": a}}
                                              for a in self.arches]})
@@ -41,6 +47,15 @@ class WeeklyTests(unittest.TestCase):
         self.assertIn("inspect ghcr.io/example/hars:sha-abc", calls)
         self.assertIn("create -t ghcr.io/example/hars:stable ghcr.io/example/hars@sha256:sha-abc", calls)
         self.assertNotIn(":latest", calls)
+        self.assertIn("INTEGRATIONS.md#homekit-bridge", calls)
+
+    def test_retry_does_not_move_an_existing_version(self):
+        self.existing = "sha256:older"
+        with self.assertRaises(SystemExit):
+            self.release()
+        self.assertNotIn("create", "\n".join(self.calls))
+        self.existing = "sha256:sha-abc"
+        self.assertIn("release create v0.11.0", self.release())
 
     def test_patch_week(self):
         self.subjects = "fix: a"

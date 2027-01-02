@@ -28,6 +28,7 @@ if [ "$2" = view ]; then exit "$VIEW_STATUS"; fi
         self.assertEqual(view, "release view v0.12.3 --repo Example/Hars")
         self.assertIn("release create v0.12.3 --repo Example/Hars --verify-tag", create)
         self.assertIn("--generate-notes", create)
+        self.assertIn("INTEGRATIONS.md#homekit-bridge", create)
         self.assertIn("ghcr.io/example/hars:0.12.3", create)
         self.assertIn("/blob/v0.12.3/docs/INSTALL.md#install-a-specific-version", create)
 

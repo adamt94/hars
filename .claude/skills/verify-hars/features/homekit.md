@@ -1,7 +1,6 @@
 # HomeKit Device
 
-Build with `--features homekit`; a default build doesn't have the
-integration. The stand-in is a HomeKit bridge on 127.0.0.1 that is already
+The standard build includes HomeKit. The stand-in is a HomeKit bridge on 127.0.0.1 that is already
 paired with the entry it writes. It needs HAP-python 5.0.0 in a virtual
 environment. An entry has hars look for accessories on the network (mDNS):
 use a debug build with `HARS_DEV_HOMEKIT=9`, and it asks nobody.

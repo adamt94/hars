@@ -104,6 +104,31 @@ impl Drop for Dir {
     }
 }
 
+#[test]
+fn skipped_pairing_keys_block_only_the_imported_bridge() {
+    let dir = Dir::new();
+    std::fs::write(
+        dir.0.join("import-report.json"),
+        br#"{"skipped":[{"key":"homekit.old.state","reason":"unsupported"}]}"#,
+    )
+    .unwrap();
+    let hass = Hass::new();
+    let entry = json!({"entry_id": "old", "title": "", "data": {"name": "Test"}, "options": {}});
+    let open = |id: &str| {
+        Bridge::load(
+            &hass,
+            Wanted::parse(entry.as_object().unwrap()).unwrap(),
+            id.to_owned(),
+            dir.0.clone(),
+            names,
+            Arc::new(AtomicBool::new(true)),
+        )
+    };
+    assert!(open("old").is_err_and(|why| why.contains("skipped homekit.old.state")));
+    assert!(!dir.0.join(".storage/homekit.old.state").exists());
+    assert!(open("new").is_ok());
+}
+
 struct Run {
     v: Value,
     hass: Hass,
