@@ -1,0 +1,626 @@
+{
+ "shown": {
+  "type": "form",
+  "step_id": "user",
+  "errors": {}
+ },
+ "refused": {
+  "type": "form",
+  "step_id": "user",
+  "errors": {
+   "base": "invalid_auth"
+  }
+ },
+ "refused_requests": [
+  {
+   "region": "us",
+   "path": "/globalPlatform/api/accountAuth/v1/authByPWDOrOTM",
+   "content_type": "application/json",
+   "body": {
+    "email": "user@example.com",
+    "method": "authByPWDOrOTM",
+    "password": "adc114e7875eeeecca8437398e1fe3f3",
+    "acceptLanguage": "en",
+    "accountID": "",
+    "authProtocolType": "generic",
+    "clientInfo": "pyvesync",
+    "clientType": "vesyncApp",
+    "clientVersion": "VeSync 5.6.60",
+    "debugMode": false,
+    "osInfo": "Android",
+    "terminalId": "<terminalId>",
+    "timeZone": "America/New_York",
+    "token": "",
+    "userCountryCode": "US",
+    "appID": "eldodkfj",
+    "sourceAppID": "eldodkfj",
+    "traceId": "<traceId>"
+   }
+  }
+ ],
+ "created": {
+  "type": "create_entry",
+  "title": "user@example.com",
+  "data": {
+   "username": "user@example.com",
+   "password": "fake-password"
+  },
+  "version": 1,
+  "minor_version": 3
+ },
+ "unique_id": "fake-account",
+ "requests": [
+  {
+   "region": "us",
+   "path": "/globalPlatform/api/accountAuth/v1/authByPWDOrOTM",
+   "content_type": "application/json",
+   "body": {
+    "email": "user@example.com",
+    "method": "authByPWDOrOTM",
+    "password": "adc114e7875eeeecca8437398e1fe3f3",
+    "acceptLanguage": "en",
+    "accountID": "",
+    "authProtocolType": "generic",
+    "clientInfo": "pyvesync",
+    "clientType": "vesyncApp",
+    "clientVersion": "VeSync 5.6.60",
+    "debugMode": false,
+    "osInfo": "Android",
+    "terminalId": "<terminalId>",
+    "timeZone": "America/New_York",
+    "token": "",
+    "userCountryCode": "US",
+    "appID": "eldodkfj",
+    "sourceAppID": "eldodkfj",
+    "traceId": "<traceId>"
+   }
+  },
+  {
+   "region": "us",
+   "path": "/user/api/accountManage/v1/loginByAuthorizeCode4Vesync",
+   "content_type": "application/json",
+   "body": {
+    "method": "loginByAuthorizeCode4Vesync",
+    "authorizeCode": "fake-code",
+    "acceptLanguage": "en",
+    "accountID": "",
+    "clientInfo": "pyvesync",
+    "clientType": "vesyncApp",
+    "clientVersion": "VeSync 5.6.60",
+    "debugMode": false,
+    "emailSubscriptions": false,
+    "osInfo": "Android",
+    "terminalId": "<terminalId>",
+    "timeZone": "America/New_York",
+    "token": "",
+    "userCountryCode": "US",
+    "traceId": "<traceId>"
+   }
+  },
+  {
+   "region": "eu",
+   "path": "/user/api/accountManage/v1/loginByAuthorizeCode4Vesync",
+   "content_type": "application/json",
+   "body": {
+    "method": "loginByAuthorizeCode4Vesync",
+    "authorizeCode": "fake-code",
+    "acceptLanguage": "en",
+    "accountID": "",
+    "clientInfo": "pyvesync",
+    "clientType": "vesyncApp",
+    "clientVersion": "VeSync 5.6.60",
+    "debugMode": false,
+    "emailSubscriptions": false,
+    "osInfo": "Android",
+    "terminalId": "<terminalId>",
+    "timeZone": "America/New_York",
+    "token": "",
+    "bizToken": "fake-biz",
+    "regionChange": "lastRegion",
+    "userCountryCode": "GB",
+    "traceId": "<traceId>"
+   }
+  },
+  {
+   "region": "eu",
+   "path": "/cloud/v1/deviceManaged/devices",
+   "content_type": "application/json; charset=UTF-8",
+   "body": {
+    "token": "fake-token",
+    "accountID": "fake-account",
+    "timeZone": "Europe/London",
+    "method": "devices",
+    "pageNo": 1,
+    "pageSize": 100,
+    "appVersion": "5.6.60",
+    "phoneBrand": "pyvesync",
+    "phoneOS": "Android",
+    "acceptLanguage": "en",
+    "traceId": "<traceId>"
+   }
+  },
+  {
+   "region": "eu",
+   "path": "/cloud/v2/deviceManaged/bypassV2",
+   "content_type": "application/json; charset=UTF-8",
+   "body": {
+    "acceptLanguage": "en",
+    "accountID": "fake-account",
+    "appVersion": "5.6.60",
+    "cid": "fake-200s",
+    "configModule": "module-fake-200s",
+    "debugMode": false,
+    "method": "bypassV2",
+    "phoneBrand": "pyvesync",
+    "phoneOS": "Android",
+    "traceId": "<traceId>",
+    "timeZone": "Europe/London",
+    "token": "fake-token",
+    "userCountryCode": "GB",
+    "deviceId": "fake-200s",
+    "configModel": "module-fake-200s",
+    "payload": {
+     "data": {},
+     "method": "getPurifierStatus",
+     "source": "APP"
+    }
+   }
+  },
+  {
+   "region": "eu",
+   "path": "/cloud/v2/deviceManaged/bypassV2",
+   "content_type": "application/json; charset=UTF-8",
+   "body": {
+    "acceptLanguage": "en",
+    "accountID": "fake-account",
+    "appVersion": "5.6.60",
+    "cid": "fake-300s",
+    "configModule": "module-fake-300s",
+    "debugMode": false,
+    "method": "bypassV2",
+    "phoneBrand": "pyvesync",
+    "phoneOS": "Android",
+    "traceId": "<traceId>",
+    "timeZone": "Europe/London",
+    "token": "fake-token",
+    "userCountryCode": "GB",
+    "deviceId": "fake-300s",
+    "configModel": "module-fake-300s",
+    "payload": {
+     "data": {},
+     "method": "getPurifierStatus",
+     "source": "APP"
+    }
+   }
+  },
+  {
+   "region": "eu",
+   "path": "/cloud/v2/deviceManaged/bypassV2",
+   "content_type": "application/json; charset=UTF-8",
+   "body": {
+    "acceptLanguage": "en",
+    "accountID": "fake-account",
+    "appVersion": "5.6.60",
+    "cid": "fake-600s",
+    "configModule": "module-fake-600s",
+    "debugMode": false,
+    "method": "bypassV2",
+    "phoneBrand": "pyvesync",
+    "phoneOS": "Android",
+    "traceId": "<traceId>",
+    "timeZone": "Europe/London",
+    "token": "fake-token",
+    "userCountryCode": "GB",
+    "deviceId": "fake-600s",
+    "configModel": "module-fake-600s",
+    "payload": {
+     "data": {},
+     "method": "getPurifierStatus",
+     "source": "APP"
+    }
+   }
+  },
+  {
+   "region": "eu",
+   "path": "/cloud/v2/deviceManaged/getFirmwareUpdateInfoList",
+   "content_type": "application/json",
+   "body": {
+    "accountID": "fake-account",
+    "timeZone": "Europe/London",
+    "token": "fake-token",
+    "userCountryCode": "GB",
+    "cidList": [
+     "fake-200s",
+     "fake-600s"
+    ],
+    "acceptLanguage": "en",
+    "traceId": "<traceId>",
+    "appVersion": "5.6.60",
+    "phoneBrand": "pyvesync",
+    "phoneOS": "Android",
+    "method": "getFirmwareUpdateInfoList",
+    "debugMode": false
+   }
+  }
+ ],
+ "details": {
+  "fake-600s": {
+   "enabled": true,
+   "filter_life": 80,
+   "mode": "manual",
+   "level": 1,
+   "air_quality": 1,
+   "air_quality_value": 3,
+   "display": true,
+   "child_lock": false,
+   "configuration": {
+    "display": true,
+    "display_forever": true,
+    "auto_preference": {
+     "type": "default",
+     "room_size": 0
+    }
+   },
+   "extension": {
+    "schedule_count": 0,
+    "timer_remain": 0
+   },
+   "device_error_code": 0
+  },
+  "fake-200s": {
+   "enabled": true,
+   "filter_life": 80,
+   "mode": "sleep",
+   "level": 0,
+   "display": true,
+   "child_lock": false,
+   "configuration": {
+    "display": true,
+    "display_forever": true,
+    "auto_preference": {
+     "type": "default",
+     "room_size": 0
+    }
+   },
+   "extension": {
+    "schedule_count": 0,
+    "timer_remain": 0
+   },
+   "device_error_code": 0,
+   "night_light": "dim"
+  },
+  "fake-300s": null
+ },
+ "entities": [
+  {
+   "entity_id": "fan.bedroom_purifier",
+   "unique_id": "fake-600s",
+   "capabilities": {
+    "preset_modes": [
+     "auto",
+     "sleep"
+    ]
+   },
+   "entity_category": null,
+   "has_entity_name": true,
+   "options": {},
+   "original_device_class": null,
+   "original_icon": null,
+   "original_name": null,
+   "supported_features": 57,
+   "translation_key": "vesync",
+   "unit_of_measurement": null,
+   "device": "fake-600s"
+  },
+  {
+   "entity_id": "fan.garage",
+   "unique_id": "fake-300s",
+   "capabilities": {
+    "preset_modes": [
+     "auto",
+     "sleep"
+    ]
+   },
+   "entity_category": null,
+   "has_entity_name": true,
+   "options": {},
+   "original_device_class": null,
+   "original_icon": null,
+   "original_name": null,
+   "supported_features": 57,
+   "translation_key": "vesync",
+   "unit_of_measurement": null,
+   "device": "fake-300s"
+  },
+  {
+   "entity_id": "fan.nursery",
+   "unique_id": "fake-200s",
+   "capabilities": {
+    "preset_modes": [
+     "sleep"
+    ]
+   },
+   "entity_category": null,
+   "has_entity_name": true,
+   "options": {},
+   "original_device_class": null,
+   "original_icon": null,
+   "original_name": null,
+   "supported_features": 57,
+   "translation_key": "vesync",
+   "unit_of_measurement": null,
+   "device": "fake-200s"
+  },
+  {
+   "entity_id": "sensor.bedroom_purifier_air_quality",
+   "unique_id": "fake-600s-air-quality",
+   "capabilities": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "options": {},
+   "original_device_class": null,
+   "original_icon": null,
+   "original_name": "Air quality",
+   "supported_features": 0,
+   "translation_key": "air_quality",
+   "unit_of_measurement": null,
+   "device": "fake-600s"
+  },
+  {
+   "entity_id": "sensor.bedroom_purifier_filter_lifetime",
+   "unique_id": "fake-600s-filter-life",
+   "capabilities": {
+    "state_class": "measurement"
+   },
+   "entity_category": "diagnostic",
+   "has_entity_name": true,
+   "options": {},
+   "original_device_class": null,
+   "original_icon": null,
+   "original_name": "Filter lifetime",
+   "supported_features": 0,
+   "translation_key": "filter_life",
+   "unit_of_measurement": "%",
+   "device": "fake-600s"
+  },
+  {
+   "entity_id": "sensor.bedroom_purifier_pm2_5",
+   "unique_id": "fake-600s-pm25",
+   "capabilities": {
+    "state_class": "measurement"
+   },
+   "entity_category": null,
+   "has_entity_name": true,
+   "options": {},
+   "original_device_class": "pm25",
+   "original_icon": null,
+   "original_name": "PM2.5",
+   "supported_features": 0,
+   "translation_key": null,
+   "unit_of_measurement": "μg/m³",
+   "device": "fake-600s"
+  },
+  {
+   "entity_id": "sensor.nursery_filter_lifetime",
+   "unique_id": "fake-200s-filter-life",
+   "capabilities": {
+    "state_class": "measurement"
+   },
+   "entity_category": "diagnostic",
+   "has_entity_name": true,
+   "options": {},
+   "original_device_class": null,
+   "original_icon": null,
+   "original_name": "Filter lifetime",
+   "supported_features": 0,
+   "translation_key": "filter_life",
+   "unit_of_measurement": "%",
+   "device": "fake-200s"
+  },
+  {
+   "entity_id": "switch.bedroom_purifier_child_lock",
+   "unique_id": "fake-600s-child_lock",
+   "capabilities": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "options": {},
+   "original_device_class": null,
+   "original_icon": null,
+   "original_name": "Child lock",
+   "supported_features": 0,
+   "translation_key": "child_lock",
+   "unit_of_measurement": null,
+   "device": "fake-600s"
+  },
+  {
+   "entity_id": "switch.bedroom_purifier_display",
+   "unique_id": "fake-600s-display",
+   "capabilities": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "options": {},
+   "original_device_class": null,
+   "original_icon": null,
+   "original_name": "Display",
+   "supported_features": 0,
+   "translation_key": "display",
+   "unit_of_measurement": null,
+   "device": "fake-600s"
+  },
+  {
+   "entity_id": "switch.nursery_child_lock",
+   "unique_id": "fake-200s-child_lock",
+   "capabilities": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "options": {},
+   "original_device_class": null,
+   "original_icon": null,
+   "original_name": "Child lock",
+   "supported_features": 0,
+   "translation_key": "child_lock",
+   "unit_of_measurement": null,
+   "device": "fake-200s"
+  },
+  {
+   "entity_id": "switch.nursery_display",
+   "unique_id": "fake-200s-display",
+   "capabilities": null,
+   "entity_category": null,
+   "has_entity_name": true,
+   "options": {},
+   "original_device_class": null,
+   "original_icon": null,
+   "original_name": "Display",
+   "supported_features": 0,
+   "translation_key": "display",
+   "unit_of_measurement": null,
+   "device": "fake-200s"
+  }
+ ],
+ "devices": [
+  {
+   "identifiers": [
+    [
+     "vesync",
+     "fake-600s"
+    ]
+   ],
+   "manufacturer": "VeSync",
+   "model": "LAP-C601S-WEU",
+   "name": "Bedroom purifier",
+   "sw_version": "1.0.16"
+  },
+  {
+   "identifiers": [
+    [
+     "vesync",
+     "fake-300s"
+    ]
+   ],
+   "manufacturer": "VeSync",
+   "model": "LAP-C302S-WUSB",
+   "name": "Garage",
+   "sw_version": null
+  },
+  {
+   "identifiers": [
+    [
+     "vesync",
+     "fake-200s"
+    ]
+   ],
+   "manufacturer": "VeSync",
+   "model": "Core200S",
+   "name": "Nursery",
+   "sw_version": "1.0.16"
+  }
+ ],
+ "states": {
+  "fan.bedroom_purifier": {
+   "state": "on",
+   "attributes": {
+    "preset_modes": [
+     "auto",
+     "sleep"
+    ],
+    "percentage": 25,
+    "percentage_step": 25.0,
+    "preset_mode": null,
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "manual",
+    "friendly_name": "Bedroom purifier",
+    "supported_features": 57
+   }
+  },
+  "fan.garage": {
+   "state": "unavailable",
+   "attributes": {
+    "preset_modes": [
+     "auto",
+     "sleep"
+    ],
+    "friendly_name": "Garage",
+    "supported_features": 57
+   }
+  },
+  "fan.nursery": {
+   "state": "on",
+   "attributes": {
+    "preset_modes": [
+     "sleep"
+    ],
+    "percentage": null,
+    "percentage_step": 33.333333333333336,
+    "preset_mode": "sleep",
+    "active_time": null,
+    "display_status": "on",
+    "child_lock": false,
+    "mode": "sleep",
+    "friendly_name": "Nursery",
+    "supported_features": 57
+   }
+  },
+  "sensor.bedroom_purifier_air_quality": {
+   "state": "excellent",
+   "attributes": {
+    "friendly_name": "Bedroom purifier Air quality"
+   }
+  },
+  "sensor.bedroom_purifier_filter_lifetime": {
+   "state": "80",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "%",
+    "friendly_name": "Bedroom purifier Filter lifetime"
+   }
+  },
+  "sensor.bedroom_purifier_pm2_5": {
+   "state": "3",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "μg/m³",
+    "device_class": "pm25",
+    "friendly_name": "Bedroom purifier PM2.5"
+   }
+  },
+  "sensor.nursery_filter_lifetime": {
+   "state": "80",
+   "attributes": {
+    "state_class": "measurement",
+    "unit_of_measurement": "%",
+    "friendly_name": "Nursery Filter lifetime"
+   }
+  },
+  "switch.bedroom_purifier_child_lock": {
+   "state": "off",
+   "attributes": {
+    "friendly_name": "Bedroom purifier Child lock"
+   }
+  },
+  "switch.bedroom_purifier_display": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Bedroom purifier Display"
+   }
+  },
+  "switch.nursery_child_lock": {
+   "state": "off",
+   "attributes": {
+    "friendly_name": "Nursery Child lock"
+   }
+  },
+  "switch.nursery_display": {
+   "state": "on",
+   "attributes": {
+    "friendly_name": "Nursery Display"
+   }
+  }
+ },
+ "again": {
+  "type": "abort",
+  "reason": "already_configured"
+ }
+}

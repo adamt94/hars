@@ -142,6 +142,7 @@
       "switchbot_cloud",
       "tplink",
       "tuya",
+      "vesync",
       "wiz",
       "wled",
       "zwave_js"
@@ -170,6 +171,7 @@
       "switchbot_cloud",
       "tplink",
       "tuya",
+      "vesync",
       "wiz",
       "wled",
       "zwave_js"
@@ -3747,6 +3749,7 @@
       "switchbot_cloud",
       "tplink",
       "tuya",
+      "vesync",
       "wiz",
       "wled",
       "zwave_js"

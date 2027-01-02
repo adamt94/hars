@@ -44,6 +44,7 @@ using it.
 | [Octopus Energy UK](#octopus-energy-uk) | `octopus_energy_uk` | Kraken REST and GraphQL | The UI |
 | [Shelly](#shelly) | `shelly` | Local CoIoT (selected Gen1 models) and WebSocket JSON-RPC (Gen2/3/4) | The UI, or import |
 | [Tuya](#tuya) | `tuya` | Cloud, pushed over MQTT | UI or import |
+| [VeSync](#vesync) | `vesync` | Cloud, polled every 60 s | UI or import |
 | [Weather](#weather) | `met` | Cloud, fetched about once an hour | Onboarding |
 | [Sun](#sun) | `sun` | None, calculated | On by default |
 | [Companion app](#companion-app) | `mobile_app` | The app calls hars | Log in from the app |
@@ -66,7 +67,7 @@ An integration reaches hars in one of four ways:
 
 - **The UI.** Open **Settings > Devices & services**, choose **Add
   integration**, and pick the integration. Today the list holds ESPHome,
-  Google Cast, Philips Hue, LIFX, Matter, MQTT, Octopus Energy UK, Shelly, SwitchBot Cloud, Tuya and Z-Wave. Builds with the `tplink` feature also offer TP-Link Smart Home. hars checks what you type before it saves
+  Google Cast, Philips Hue, LIFX, Matter, MQTT, Octopus Energy UK, Shelly, SwitchBot Cloud, Tuya, VeSync and Z-Wave. Builds with the `tplink` feature also offer TP-Link Smart Home. hars checks what you type before it saves
   anything, starts the integration at once, and shows the devices that it
   found. In that last step you can give each device an area, or make a new
   area there, and give it a name. A device that you
@@ -915,6 +916,34 @@ Not yet:
 - Your own quirks in `tuya_quirks`. Those that come with Home Assistant are
   built in.
 - Local control (the custom integrations `localtuya` and `tuya_local`).
+
+### VeSync
+
+hars controls Levoit's Core air purifiers through VeSync's cloud. In
+**Settings > Devices & services > Add integration**, choose **VeSync** and
+enter the email and password of your VeSync app, or import an install that
+has it. hars asks each purifier for its state every 60 seconds, which is
+Home Assistant's interval.
+
+Supported: Core 200S, 300S, 400S and 600S, and the same purifiers sold as
+LAP-C201S, C202S, C301S, C302S, C401S and C601S.
+
+- **Fan:** on and off, the speeds, and the auto and sleep modes (the 200S
+  has no auto mode).
+- **Sensors:** filter lifetime on all, air quality and PM2.5 on the 300S,
+  400S and 600S.
+- **Switches:** the display and the child lock.
+
+If VeSync can't be reached at start-up, hars tries again. After you change
+your VeSync password, remove the integration and add it again. Your
+entities keep their ids.
+
+Not yet:
+
+- Other VeSync devices: Vital and EverestAir purifiers, humidifiers, tower
+  fans, plugs, bulbs, switches and air fryers. hars logs and skips them.
+- The Core 200S's night light, and firmware updates.
+- Signing in again from the integration's page.
 
 ### Weather
 

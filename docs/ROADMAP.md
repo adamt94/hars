@@ -18,6 +18,9 @@ plan looks like this is in [ADR 0009](adr/0009-mvp-reference-install.md).
 - [x] [Tuya](https://github.com/adamt94/hars/issues/99): every category Home
   Assistant has entities for, in the components hars has. What is left is
   listed under [Tuya](INTEGRATIONS.md#tuya).
+- [x] VeSync: Levoit's Core 200S, 300S, 400S and 600S air purifiers, from the
+  UI or an import. What is left is listed under
+  [VeSync](INTEGRATIONS.md#vesync).
 
 ## The MVP
 

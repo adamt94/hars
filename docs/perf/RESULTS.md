@@ -1840,3 +1840,16 @@ differed. The single samples show budget compliance, not a memory improvement.
 |---|---|---|---|---|---|
 | Published | 12 ms | 11.0 MiB | 11.0 MiB | 0.000 % | 0.00 |
 | With HomeKit | 20 ms | 3.2 MiB | 3.1 MiB | 0.000 % | 0.00 |
+
+### VeSync, 2027-01-02
+
+Static x86-64 musl builds of `6e1b064` and of it with `vesync`, made with the
+Dockerfile's flags in `rust:1-alpine`: 15,907,752 and 15,989,864 bytes
+(+82,112). Both ran at the same time in network-isolated containers with
+fresh configs under `PERF_GATE=1 scripts/perf.sh <binary> 15 30`, without a
+VeSync account.
+
+| Build | Start | Idle RSS | Idle PSS | Idle CPU | Wakeups/s |
+|---|---|---|---|---|---|
+| Before | 12 ms | 11.6 MiB | 11.6 MiB | 0.000 % | 0.00 |
+| With VeSync | 12 ms | 11.6 MiB | 11.6 MiB | 0.000 % | 0.00 |

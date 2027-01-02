@@ -23,7 +23,7 @@ to choose a message based on a sensor reading. Use `if`, `then` and optional
   [Octopus half-hour readings](docs/INTEGRATIONS.md#energy-dashboard).
   Hourly statistics survive history cleanup.
 
-- Add **BTHome, ESPHome, Google Cast, Philips Hue, LIFX, Matter, MQTT, Octopus Energy UK, Shelly, SwitchBot Cloud, Tuya and Z-Wave** in Settings. SwitchBot air conditioners show and accept temperatures in the home’s unit.
+- Add **BTHome, ESPHome, Google Cast, Philips Hue, LIFX, Matter, MQTT, Octopus Energy UK, Shelly, SwitchBot Cloud, Tuya, VeSync and Z-Wave** in Settings. SwitchBot air conditioners show and accept temperatures in the home’s unit.
 - With the `tplink` feature, add or import Kasa and Tapo plugs, switches, fans, dimmers, bulbs and strips over XOR, KLAP or SMART AES.
 - [HomeKit Device](docs/INTEGRATIONS.md#homekit-device) and [HomeKit Bridge](docs/INTEGRATIONS.md#homekit-bridge) are included by default. Pair accessories directly or import them from Home Assistant. Add a bridge in Settings to control selected devices with Apple Home and Siri.
 - Add or import online Shelly Gen1 single-relay switches and plugs for local control and metering.
@@ -52,6 +52,7 @@ to choose a message based on a sensor reading. Use `if`, `then` and optional
 - See what your Chromecasts, Google Home speakers and Android TVs are playing, control playback and volume, and play a sound file, radio station or playlist on them from an automation. Cast discovery retries if the network is down at startup.
 - Control **Tuya** and Smart Life lights, thermostats, blinds, fans, vacuums, plugs and more, and see their sensors.
 - Renew a refused Tuya login in Settings.
+- Control **Levoit Core** air purifiers through VeSync, and see their air quality and filter life.
 - Get local weather, sunrise and sunset times, and see who’s home.
 - Format dates in reminders with `{{ now().day | ordinal }}` for days like “1st” and “23rd”.
 
