@@ -1823,3 +1823,11 @@ dashboard was closed during the idle measurement.
 | binary | start→/api/ | idle RSS | idle PSS | idle CPU | wakeups/s | threads | run |
 |---|---|---|---|---|---|---|---|
 | 12.29 MiB | 54 ms | 10.5 MiB | 10.4 MiB | 0.000 % | 0.00 | 12 | 15s warm-up, 60s quiet |
+
+### HomeKit in the standard build, 2027-01-02
+
+The [pre-change CI run](https://github.com/adamt94/hars/actions/runs/53326948300/job/165148365641)
+reported 14.99 MiB on x86-64 Linux with 11.8 MiB idle RSS. Enabling both
+HomeKit integrations cost 1,062,848 bytes in the December 29 comparison
+above. That historical delta motivates [ADR 0012](../adr/0012-binary-size.md).
+CI continues to measure the shipping binary and enforce idle runtime budgets.

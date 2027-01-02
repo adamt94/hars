@@ -628,7 +628,7 @@ and to the diagram above in the same pull request.
   The optional `tplink` feature of
   `ha-server` enables the Kasa and Tapo clients in `ha-integrations`. Their
   protocol dependencies and polling tasks are absent from default builds.
-  The optional `homekit` feature enables `ha_integrations::hap` (the HomeKit
+  The default server feature `homekit` enables `ha_integrations::hap` (the HomeKit
   Accessory Protocol: handshakes, session, accessory database) and
   `homekit_controller`, which runs on it. Each entry is one task with one
   connection. While there is an entry, or a flow looks for one, one task

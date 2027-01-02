@@ -34,8 +34,8 @@ using it.
 | [Google Cast](#google-cast) | `cast` | Local, found by mDNS, pushed over TLS | The UI, or import |
 | [Philips Hue](#philips-hue) | `hue` | Local, pushed by the bridge | The UI, or import |
 | [TP-Link Smart Home](#tp-link-smart-home) | `tplink` | Local, polled every 5 s | The UI, or import, with the `tplink` build feature |
-| [HomeKit Device](#homekit-device) | `homekit_controller` | Local, pushed, and polled every 60 s | The UI, or import, with the `homekit` build feature |
-| [HomeKit Bridge](#homekit-bridge) | `homekit` | Local, pushed to Apple Home | The UI, or import, with the `homekit` build feature |
+| [HomeKit Device](#homekit-device) | `homekit_controller` | Local, pushed, and polled every 60 s | The UI, or import |
+| [HomeKit Bridge](#homekit-bridge) | `homekit` | Local, pushed to Apple Home | The UI, or import |
 | [LIFX](#lifx) | `lifx` | Local, polled every 10 s | The UI, or import |
 | [SwitchBot Cloud](#switchbot-cloud) | `switchbot_cloud` | Cloud, polled every 600 s | The UI, or import |
 | [Z-Wave](#z-wave) | `zwave_js` | Local push from Z-Wave JS Server | The UI, or import |
@@ -389,10 +389,10 @@ remove the plug and add it again.
 ### HomeKit Device
 
 Accessories made for Apple Home that are paired with Home Assistant instead,
-controlled on your own network. Use the Docker image `ghcr.io/adamt94/hars:stable-homekit` on Linux with
-host networking for LAN discovery. For a native build, use
-`cargo build --release --locked -p ha-server --features homekit`, and keep the
-feature when you upgrade.
+controlled on your own network. The standard Docker and native builds include HomeKit.
+For LAN discovery and pairing with Docker, use host networking on Linux.
+To build without HomeKit but keep MQTT, run
+`cargo build --release --locked -p ha-server --no-default-features --features mqtt`.
 
 To pair an accessory, open **Settings > Devices & services > Add integration**
 and pick **HomeKit Device**. hars lists the accessories on your network that no
@@ -438,8 +438,7 @@ Not yet in hars:
 ### HomeKit Bridge
 
 Your entities in Apple Home, through a bridge you add in Settings or the one you
-had in Home Assistant. It needs the `homekit` build feature, as HomeKit Device
-does. The `stable-homekit` image includes both. Read the migration warning
+had in Home Assistant. The standard build includes both HomeKit integrations. Read the migration warning
 below before importing a bridge.
 
 To add one, go to **Settings > Devices & services > Add integration > HomeKit

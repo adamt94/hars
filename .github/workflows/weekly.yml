@@ -27,7 +27,7 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Promote the tested main images and publish release notes
+      - name: Promote the tested main image and publish release notes
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/weekly.py

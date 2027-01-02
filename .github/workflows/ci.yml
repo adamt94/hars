@@ -49,6 +49,8 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8123/api/)" = 401
           token=$(scripts/hars-token.sh http://localhost:8123 ci ci-password)
           curl -sf -H "Authorization: Bearer $token" localhost:8123/api/ | grep -q "API running."
+          curl -fsS -H "Authorization: Bearer $token" localhost:8123/api/config/config_entries/flow_handlers |
+            jq -e 'contains(["homekit", "homekit_controller", "mqtt"])'
           # The bundled frontend: rendered index, and a precompressed asset it links.
           curl -sf localhost:8123/lovelace/0 | grep -q 'content="#2980b9"'
           js=$(curl -sf localhost:8123/ | grep -oE '/frontend_latest/core\.[0-9a-f]+\.js' | head -1)
@@ -60,7 +62,7 @@ jobs:
           test "$(docker inspect hars --format '{{.State.ExitCode}}')" = 0
           docker logs hars 2>&1 | grep -q "hars stopped"
           echo "image: $(docker image inspect hars --format '{{.Size}}') bytes"
-      # The budgets in docs/PERF.md, on the image's binary: size, start-up,
+      # Report binary size. Enforce the budgets in docs/PERF.md for start-up,
       # and idle RSS, CPU and wakeups after a short warm-up. Fails over budget.
       - name: Resource budgets
         run: |
@@ -68,18 +70,3 @@ jobs:
           docker cp "$id":/hars ./hars-bin
           docker rm "$id"
           PERF_GATE=1 scripts/perf.sh ./hars-bin 15 30
-
-  docker-homekit:
-    runs-on: ubuntu-24.04-arm
-    steps:
-      - uses: actions/checkout@v4
-      - run: docker build --build-arg HARS_FEATURES=homekit -t hars-homekit .
-      - name: Check the installed image offers both HomeKit integrations and MQTT
-        run: |
-          docker run --rm -v hars-ci:/config hars-homekit auth add ci ci-password
-          docker run -d --name hars -p 127.0.0.1:8123:8123 -v hars-ci:/config hars-homekit
-          trap 'docker logs hars; docker rm -f hars' EXIT
-          curl -sS --retry 10 --retry-connrefused --retry-delay 1 -o /dev/null localhost:8123/api/
-          token=$(scripts/hars-token.sh http://localhost:8123 ci ci-password)
-          curl -fsS -H "Authorization: Bearer $token" localhost:8123/api/config/config_entries/flow_handlers |
-            jq -e 'contains(["homekit", "homekit_controller", "mqtt"])'

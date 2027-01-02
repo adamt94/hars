@@ -10,7 +10,7 @@ class PerfReportTests(unittest.TestCase):
     def report(self, **changes):
         values = dict(size=15 * 1048576, start_ns=1000000000, rss=20 * 1024,
                       pss=1024, dt=1000, hz=100, sw=10000, q=10000,
-                      threads=4, w=15, gate=1, max_bin=15, max_start=1000,
+                      threads=4, w=15, gate=1, max_start=1000,
                       max_rss=20, max_cpu=0.1, max_wake=1)
         values.update(changes)
         args = ["awk"]
@@ -29,7 +29,7 @@ class PerfReportTests(unittest.TestCase):
     def test_just_over_each_budget_fails_even_when_display_rounds_down(self):
         baseline = self.report().stdout
         for metric, values in (
-            ("binary", dict(size=15 * 1048576 + 1)),
+            ("binary", dict(size=15 * 1048576 + 1, max_bin=15)),
             ("start-up", dict(start_ns=1000000001)),
             ("idle RSS", dict(rss=20 * 1024 + 1)),
             ("idle CPU", dict(dt=1001)),
@@ -40,6 +40,12 @@ class PerfReportTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 3, result.stderr)
                 self.assertIn(f"over budget: {metric}", result.stderr)
                 self.assertEqual(result.stdout, baseline)
+
+    def test_binary_size_is_reported_without_a_default_cap(self):
+        result = self.report(size=24 * 1048576, max_bin="")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("24.00 MiB", result.stdout)
+        self.assertEqual(self.report(size=24 * 1048576, rss=21000).returncode, 3)
 
     def test_overrides_and_non_gating_report(self):
         self.assertEqual(self.report(max_bin=14).returncode, 3)

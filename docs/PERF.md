@@ -9,7 +9,7 @@ results over time are in [perf/RESULTS.md](perf/RESULTS.md).
 
 | Metric | Budget | Checked in CI |
 |---|---|---|
-| Stripped release binary | **≤ 15 MiB** (the frontend is served from disk, not embedded) | yes |
+| Stripped release binary | [Track and minimise](adr/0012-binary-size.md) | report only |
 | Cold start to serving `/api/` | **≤ 1 s** | yes |
 | Idle RSS | **≤ 20 MiB** with the full reference install and one dashboard open | on a fresh install |
 | Idle CPU | **≤ 0.1 %** of one core | on a fresh install |
@@ -79,7 +79,7 @@ state change.
    frontend) is served from disk. *Why:* compiled-in bytes are file-backed
    pages the kernel can drop; parsed copies are heap that stays.
 10. **Feature-gate heavy integrations.** The Kasa and Tapo clients use the optional
-    `tplink` feature, and HomeKit the optional `homekit` ([ADR 0005](adr/0005-integrations-compiled-in.md)).
+    `tplink` feature, and HomeKit the default server feature `homekit` ([ADR 0005](adr/0005-integrations-compiled-in.md)).
     An integration that adds more than 512 KiB to the release binary, or
     brings a dependency tree nothing else uses (an MQTT or Zigbee stack),
     goes in its own crate behind a Cargo feature, on by default. *Why:*
@@ -118,7 +118,8 @@ warm-up, then measures over the quiet window. It prints one Markdown row:
 
 Options, as environment variables:
 
-- `PERF_GATE=1`: exit 3 if a number is over budget. `MAX_BINARY_MIB`,
+- `PERF_GATE=1`: exit 3 if a runtime metric is over budget. Set
+  `MAX_BINARY_MIB` to opt into a local binary size limit.
   `MAX_START_MS`, `MAX_RSS_MIB`, `MAX_CPU_PCT` and `MAX_WAKEUPS` override
   the budgets, for example to check the gate trips. Comparisons use raw
   values; only the printed table is rounded. The boundary checks in

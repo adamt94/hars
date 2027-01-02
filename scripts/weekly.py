@@ -1,4 +1,4 @@
-"""Promote an already published pair of main images. No rebuilds or PAT."""
+"""Promote an already published main image. No rebuilds or PAT."""
 import json
 import os
 import re
@@ -36,34 +36,29 @@ def promote(repo, sha):
     tag = next_tag(previous, subjects) if subjects else previous
     image = "ghcr.io/" + repo.lower()
     tools = ("docker", "buildx", "imagetools")
-    # Resolve both immutable inputs before making any changes. A retry after
-    # release creation only reconciles the stable pointers from that release.
-    sources = {}
-    for suffix in ("", "-homekit"):
-        source = f"sha-{sha}" if subjects else tag[1:]
-        manifest = json.loads(run(*tools, "inspect", f"{image}:{source}{suffix}",
-                                  "--format", "{{json .Manifest}}"))
-        platforms = {(m["platform"]["os"], m["platform"]["architecture"])
-                     for m in manifest["manifests"]}
-        if not {("linux", "amd64"), ("linux", "arm64")} <= platforms:
-            raise SystemExit("Missing release architecture")
-        sources[suffix] = f'{image}@{manifest["digest"]}'
+    # A retry after release creation repairs stable from the versioned image.
+    source = f"sha-{sha}" if subjects else tag[1:]
+    manifest = json.loads(run(*tools, "inspect", f"{image}:{source}",
+                              "--format", "{{json .Manifest}}"))
+    platforms = {(m["platform"]["os"], m["platform"]["architecture"])
+                 for m in manifest["manifests"]}
+    if not {("linux", "amd64"), ("linux", "arm64")} <= platforms:
+        raise SystemExit("Missing release architecture")
+    digest = f'{image}@{manifest["digest"]}'
 
     if run("gh", "api", f"repos/{repo}/commits/main", "--jq", ".sha") != sha:
         raise SystemExit("main moved, rerun on the new commit")
     if subjects:
-        for suffix, source in sources.items():
-            run(*tools, "create", "-t", f"{image}:{tag[1:]}{suffix}",
-                "-t", f"{image}:{tag[1:].rsplit('.', 1)[0]}{suffix}", source)
+        run(*tools, "create", "-t", f"{image}:{tag[1:]}",
+            "-t", f"{image}:{tag[1:].rsplit('.', 1)[0]}", digest)
         # GitHub's workflow token does not trigger another push workflow.
         run("gh", "release", "create", tag, "--target", sha, "--generate-notes",
             "--title", f"hars {tag}", "--notes",
-            f"Docker: `{image}:{tag[1:]}` or `{image}:{tag[1:]}-homekit`. "
+            f"Docker: `{image}:{tag[1:]}`. "
             f"[Install this version](https://github.com/{repo}/blob/{tag}/docs/INSTALL.md#install-a-specific-version)")
     else:
         run("gh", "release", "view", tag)
-    for suffix, source in sources.items():
-        run(*tools, "create", "-t", f"{image}:stable{suffix}", source)
+    run(*tools, "create", "-t", f"{image}:stable", digest)
 
 
 if __name__ == "__main__":

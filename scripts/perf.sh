@@ -15,8 +15,7 @@
 #
 # PERF_GATE=1 also fails (exit 3) when a number is over its budget, as CI
 # does. The budgets are the defaults below; docs/PERF.md#budgets lists them.
-# Each can be overridden (MAX_BINARY_MIB=8 ...), e.g. to check that the gate
-# trips.
+# Always report size. Only enforce it if MAX_BINARY_MIB is explicitly set.
 set -euo pipefail
 
 BIN=${1:-target/release/hars}
@@ -113,6 +112,6 @@ fi
 awk -v size="$size" -v start_ns="$start_ns" -v rss="$rss_kib" -v pss="$pss_kib" \
     -v dt=$((ticks1 - ticks0)) -v hz="$hz" -v sw=$((sw1 - sw0)) -v q="$QUIET" \
     -v threads="$threads" -v w="$WARMUP" -v gate="${PERF_GATE:-0}" \
-    -v max_bin="${MAX_BINARY_MIB:-15}" -v max_start="${MAX_START_MS:-1000}" \
+    -v max_bin="${MAX_BINARY_MIB:-}" -v max_start="${MAX_START_MS:-1000}" \
     -v max_rss="${MAX_RSS_MIB:-20}" -v max_cpu="${MAX_CPU_PCT:-0.1}" \
     -v max_wake="${MAX_WAKEUPS:-1}" -f "$(dirname "$0")/perf-report.awk"

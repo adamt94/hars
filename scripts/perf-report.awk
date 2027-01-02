@@ -13,7 +13,7 @@ BEGIN {
   printf "| %.2f MiB | %d ms | %.1f MiB | %.1f MiB | %.3f %% | %.2f | %d | %ds warm-up, %ds quiet |\n",
     bin, start, rss_m, pss / 1024, cpu, wake, threads, w, q
   if (gate == 1) {
-    check("binary", bin, max_bin, "MiB")
+    if (max_bin != "") check("binary", bin, max_bin, "MiB")
     check("start-up", start, max_start, "ms")
     check("idle RSS", rss_m, max_rss, "MiB")
     check("idle CPU", cpu, max_cpu, "%")

@@ -49,12 +49,12 @@
 [Weekly release](../.github/workflows/weekly.yml) runs Mondays at 09:17 UTC.
 To release sooner or retry a failure, run it manually on `main`. Both CI and
 Publish image must have passed for the same commit. It checks both architectures
-of the standard and HomeKit images and promotes their digests without rebuilding.
+of the standard image and promotes its digest without rebuilding.
 A `feat:` or `feat(scope):` commit bumps the minor version. Other changes
 bump the patch. An unchanged week creates no release and can repair the
-`stable` and `stable-homekit` tags after an interrupted promotion.
+`stable` tag after an interrupted promotion.
 
-Pushes to `main` still update `latest` and `latest-homekit`. For an explicit
+Pushes to `main` still update `latest`. For an explicit
 version (including a major bump), push a new `vX.Y.Z` tag on a green main tip.
 [Publish image](../.github/workflows/publish.yml) creates the versioned images
 and GitHub Release. Run Weekly release on that same tip to promote it.

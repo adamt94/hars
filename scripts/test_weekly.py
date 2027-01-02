@@ -38,8 +38,7 @@ class WeeklyTests(unittest.TestCase):
     def test_feature_week(self):
         calls = self.release()
         self.assertIn("release create v0.11.0 --target abc", calls)
-        self.assertIn("inspect ghcr.io/example/hars:sha-abc-homekit", calls)
-        self.assertIn("create -t ghcr.io/example/hars:stable-homekit ghcr.io/example/hars@sha256:sha-abc-homekit", calls)
+        self.assertIn("inspect ghcr.io/example/hars:sha-abc", calls)
         self.assertIn("create -t ghcr.io/example/hars:stable ghcr.io/example/hars@sha256:sha-abc", calls)
         self.assertNotIn(":latest", calls)
 
@@ -52,7 +51,7 @@ class WeeklyTests(unittest.TestCase):
         calls = self.release()
         self.assertNotIn("release create", calls)
         self.assertIn("release view v0.10.1", calls)
-        self.assertIn("inspect ghcr.io/example/hars:0.10.1-homekit", calls)
+        self.assertIn("inspect ghcr.io/example/hars:0.10.1", calls)
 
     def test_fail_closed(self):
         for key, value in [("main", "new"), ("status", "failure"), ("status", ""),
